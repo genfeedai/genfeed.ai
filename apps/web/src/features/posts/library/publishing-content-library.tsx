@@ -15,6 +15,7 @@ import {
   ITEMS_PER_PAGE,
 } from '@genfeedai/contracts/constants';
 import type { IPost } from '@genfeedai/contracts/interfaces';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import {
   getPublishingPostHref,
   getPublishingReleaseHref,
@@ -90,7 +91,6 @@ import {
   canRetryTarget,
   isTargetLive,
 } from '@/features/posts/shared/release-status.helpers';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import PublishingContentBoard from './publishing-content-board';
 import PublishingViewToggle from './publishing-view-toggle';
 import { usePublishingContentColumns } from './use-publishing-content-columns';

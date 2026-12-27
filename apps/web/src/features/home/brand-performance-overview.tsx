@@ -16,6 +16,7 @@ import type {
   IAccountAnalytics,
   IAccountAnalyticsList,
 } from '@genfeedai/contracts/interfaces';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import {
   formatCompactNumberIntl,
@@ -50,7 +51,6 @@ import { toAccountConnection } from '@/features/analytics/accounts/account-analy
 import { useTimeseries } from '@/features/analytics/hooks/use-timeseries/use-timeseries';
 import AccountCell from '@/features/brands/components/integrations/AccountCell';
 import type { BrandPerformanceOverviewProps } from '@/features/home/props/operational-home-sections.props';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import { useAnalytics } from '@/hooks/data/analytics/use-analytics/use-analytics';
 import type { TopPostData } from '@/hooks/data/analytics/use-top-posts/use-top-posts';
 

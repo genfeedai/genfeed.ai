@@ -16,46 +16,24 @@ describe('normalizeAgentAppHref', () => {
   });
 
   it.each(['agent', 'publishing', 'skills', 'knowledge'])(
-    'repairs brand-only settings %s using actual route context',
+    'opens brand settings %s over the brand the conversation is in',
     (page) => {
       expect(
-        normalizeAgentAppHref(`/acme/~/settings/${page}?q=1#top`, {
+        normalizeAgentAppHref(`/agent?settings=brand%2F${page}#top`, {
           orgSlug: 'acme',
           brandSlug: 'launch',
         }),
-      ).toBe(`/acme/launch/settings/${page}?q=1#top`);
-      expect(
-        normalizeAgentAppHref(`/settings/${page}`, {
-          orgSlug: 'acme',
-          brandSlug: 'launch',
-        }),
-      ).toBe(`/acme/launch/settings/${page}`);
+      ).toBe(`/acme/launch/agent?settings=brand%2F${page}#top`);
     },
   );
 
-  it('keeps explicit brands and falls back to Brands without inventing a brand', () => {
+  it('keeps the brand a link already names', () => {
     expect(
-      normalizeAgentAppHref('/acme/other/settings/skills', {
+      normalizeAgentAppHref('/acme/other/agent?settings=brand%2Fskills', {
         orgSlug: 'acme',
         brandSlug: 'launch',
       }),
-    ).toBe('/acme/other/settings/skills');
-    expect(
-      normalizeAgentAppHref('/acme/~/settings/skills?platform=x#top'),
-    ).toBe('/acme/~/settings/brands?platform=x#top');
-    expect(
-      normalizeAgentAppHref('/foreign/~/settings/skills', {
-        orgSlug: 'acme',
-        brandSlug: 'launch',
-      }),
-    ).toBe('/foreign/~/settings/brands');
-    expect(normalizeAgentAppHref('/acme/launch/settings')).toBe(
-      '/acme/launch/settings',
-    );
-    expect(normalizeAgentAppHref('/acme/~/settings')).toBe('/acme/~/settings');
-    expect(normalizeAgentAppHref('/acme/~/settings/personal')).toBe(
-      '/settings/personal',
-    );
+    ).toBe('/acme/other/agent?settings=brand%2Fskills');
   });
 
   it('uses current canonical scope for bare destinations and preserves external URLs', () => {
@@ -66,27 +44,12 @@ describe('normalizeAgentAppHref', () => {
     expect(normalizeAgentAppHref('/agent/new', scope)).toBe(
       '/acme/~/agent/new',
     );
-    expect(normalizeAgentAppHref('/settings/profile?platform=x', scope)).toBe(
-      '/acme/launch/settings/profile?platform=x',
-    );
-    expect(
-      normalizeAgentAppHref('/settings/profile?platform=x', {
-        brandSlug: '',
-        orgSlug: 'acme',
-      }),
-    ).toBe('/acme/~/settings/brands?platform=x');
     expect(
       normalizeAgentAppHref('/agent?settings=organization%2Fapi-keys', scope),
     ).toBe('/acme/~/agent?settings=organization%2Fapi-keys');
     expect(
       normalizeAgentAppHref('/agent?settings=brand%2Faccounts', scope),
     ).toBe('/acme/launch/agent?settings=brand%2Faccounts');
-    expect(normalizeAgentAppHref('/settings/subscription', scope)).toBe(
-      '/acme/~/settings/subscription',
-    );
-    expect(normalizeAgentAppHref('/settings/personal', scope)).toBe(
-      '/settings/personal',
-    );
     expect(
       normalizeAgentAppHref('https://example.com/settings/skills', scope),
     ).toBe('https://example.com/settings/skills');

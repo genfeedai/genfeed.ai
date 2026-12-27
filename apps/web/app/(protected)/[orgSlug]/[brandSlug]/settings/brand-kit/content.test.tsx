@@ -55,7 +55,10 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mocks.push }),
 }));
 vi.mock('@hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ href: (path: string) => `/acme/acme${path}` }),
+  useOrgUrl: () => ({
+    brandSlug: 'brand',
+    href: (path: string) => `/acme/acme${path}`,
+  }),
 }));
 vi.mock('@/hooks/auth/use-user-role/use-user-role', () => ({
   useUserRole: () => mocks.role,

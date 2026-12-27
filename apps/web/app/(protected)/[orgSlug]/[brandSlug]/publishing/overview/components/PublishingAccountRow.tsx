@@ -1,9 +1,9 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { Button } from '@ui/primitives/button';
 import Link from 'next/link';
 import AccountCell from '@/features/brands/components/integrations/AccountCell';
 import type { PublishingAccountRowProps } from '@/features/posts/props/publishing-overview.props';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 
 export default function PublishingAccountRow({
   accountLabel,

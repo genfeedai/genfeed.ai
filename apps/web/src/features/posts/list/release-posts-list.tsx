@@ -14,6 +14,7 @@ import {
   parsePublishingPostsViewMode,
 } from '@genfeedai/contracts/constants';
 import type { IReleaseGroup } from '@genfeedai/contracts/interfaces';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import {
   getPublishingPostHref,
   normalizePostsPlatform,
@@ -62,7 +63,6 @@ import {
 import ReleaseDetailDrawer from '@/features/posts/release/release-detail-drawer';
 import { createReleaseMutationRunner } from '@/features/posts/release/release-mutation-runner';
 import { useReleasePendingActions } from '@/features/posts/release/use-release-pending-actions';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import CapturedPostsList from './captured-posts-list';
 import {
   CAPTURED_POSTS_SORT_OPTIONS,

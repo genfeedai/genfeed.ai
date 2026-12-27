@@ -1,7 +1,10 @@
 'use client';
 
 import { CardPadding } from '@genfeedai/contracts';
-import { getSettingsLandingPath } from '@genfeedai/contracts/constants';
+import {
+  CONNECTORS_AGENT_PARAM,
+  getSettingsLandingPath,
+} from '@genfeedai/contracts/constants';
 import {
   CONNECT_CLIENTS,
   type ConnectClientTabId,
@@ -13,7 +16,6 @@ import ConnectSetupGuide from '@ui/feedback/connect-setup-guide/ConnectSetupGuid
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { SettingsModalTrail } from '@/features/settings/modal/settings-modal-trail.context';
 import ConnectorsAgentList from './agent-list';
-import { CONNECTORS_AGENT_PARAM } from './connectors-agent.constants';
 
 /**
  * The agents Genfeed connects to as a list; picking one opens its setup

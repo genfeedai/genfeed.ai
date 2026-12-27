@@ -35,7 +35,12 @@ describe('AgentPrepareToolHandler.suggestNextSteps', () => {
     expect(result.success).toBe(true);
     expect(readSteps(result)).toEqual([
       {
-        ctas: [{ href: '/settings/brands', label: 'Open brand settings' }],
+        ctas: [
+          {
+            href: '/agent?settings=organization%2Fbrands',
+            label: 'Open brand settings',
+          },
+        ],
         description: undefined,
         id: 'next-step-1-brand_settings',
         title: 'Brand setup',

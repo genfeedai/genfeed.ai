@@ -4,7 +4,7 @@ import type { DesktopRuntimeSnapshot } from '@genfeedai/services/core/desktop-ru
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mockPathname = vi.hoisted(() => ({ value: '/settings/personal' }));
+const mockPathname = vi.hoisted(() => ({ value: '/agent' }));
 const mockAccess = vi.hoisted(() => ({
   canRender: true,
   redirectTarget: null as string | null,
@@ -92,8 +92,8 @@ describe('useSettingsCommandsRegistration', () => {
     mockAccess.redirectTarget = null;
     mockDesktop.value = false;
     mockBilling.value = false;
-    mockPathname.value = '/settings/personal';
-    window.history.replaceState({}, '', '/settings/personal');
+    mockPathname.value = '/agent';
+    window.history.replaceState({}, '', '/agent');
     mockRegisterCommands.mockImplementation((commands: { id: string }[]) =>
       commands.map((command) => command.id),
     );
@@ -114,7 +114,7 @@ describe('useSettingsCommandsRegistration', () => {
     expect(
       ids.every(
         (id) =>
-          id.startsWith('settings-catalog:personal:') ||
+          id.startsWith('settings-catalog:personal/') ||
           id.startsWith('settings-catalog:personal-section:'),
       ),
     ).toBe(true);
@@ -128,9 +128,9 @@ describe('useSettingsCommandsRegistration', () => {
     renderHook(() => useSettingsCommandsRegistration());
 
     const ids = getRegisteredIds();
-    expect(ids).toContain('settings-catalog:personal:/settings/personal');
-    expect(ids).toContain('settings-catalog:personal:/settings/notifications');
-    expect(ids).toContain('settings-catalog:personal:/settings/help');
+    expect(ids).toContain('settings-catalog:personal/personal');
+    expect(ids).toContain('settings-catalog:personal/notifications');
+    expect(ids).toContain('settings-catalog:personal/help');
   });
 
   it('does not register organization or brand commands without a known org', () => {
@@ -138,9 +138,9 @@ describe('useSettingsCommandsRegistration', () => {
 
     const ids = getRegisteredIds();
     expect(
-      ids.some((id) => id.startsWith('settings-catalog:organization:')),
+      ids.some((id) => id.startsWith('settings-catalog:organization/')),
     ).toBe(false);
-    expect(ids.some((id) => id.startsWith('settings-catalog:brand:'))).toBe(
+    expect(ids.some((id) => id.startsWith('settings-catalog:brand/'))).toBe(
       false,
     );
   });
@@ -156,12 +156,12 @@ describe('useSettingsCommandsRegistration', () => {
     renderHook(() => useSettingsCommandsRegistration());
 
     const ids = getRegisteredIds();
-    expect(ids).toContain('settings-catalog:organization:/settings/members');
+    expect(ids).toContain('settings-catalog:organization/members');
     // No longer excluded — commands.registry.ts no longer registers
     // reloading duplicates of these destinations.
-    expect(ids).toContain('settings-catalog:organization:/settings/general');
-    expect(ids).toContain('settings-catalog:organization:/settings/brands');
-    expect(ids).toContain('settings-catalog:organization:/settings/credits');
+    expect(ids).toContain('settings-catalog:organization/general');
+    expect(ids).toContain('settings-catalog:organization/brands');
+    expect(ids).toContain('settings-catalog:organization/credits');
   });
 
   it('still does not register brand commands with only an org known', () => {
@@ -175,7 +175,7 @@ describe('useSettingsCommandsRegistration', () => {
     renderHook(() => useSettingsCommandsRegistration());
 
     const ids = getRegisteredIds();
-    expect(ids.some((id) => id.startsWith('settings-catalog:brand:'))).toBe(
+    expect(ids.some((id) => id.startsWith('settings-catalog:brand/'))).toBe(
       false,
     );
   });
@@ -198,7 +198,7 @@ describe('useSettingsCommandsRegistration', () => {
     renderHook(() => useSettingsCommandsRegistration());
 
     const ids = getRegisteredIds();
-    expect(ids.some((id) => id.startsWith('settings-catalog:brand:'))).toBe(
+    expect(ids.some((id) => id.startsWith('settings-catalog:brand/'))).toBe(
       true,
     );
     expect(ids).toContain(
@@ -209,8 +209,7 @@ describe('useSettingsCommandsRegistration', () => {
       keywords?: string[];
     }[];
     const agentsCommand = commands.find(
-      (command) =>
-        command.id === 'settings-catalog:organization:/settings/agents',
+      (command) => command.id === 'settings-catalog:organization/agents',
     );
     expect(agentsCommand?.keywords).toEqual(
       expect.arrayContaining(['automation', 'workflows', 'scheduled']),
@@ -236,9 +235,9 @@ describe('useSettingsCommandsRegistration', () => {
 
     const ids = getRegisteredIds();
     expect(
-      ids.some((id) => id.startsWith('settings-catalog:organization:')),
+      ids.some((id) => id.startsWith('settings-catalog:organization/')),
     ).toBe(true);
-    expect(ids.some((id) => id.startsWith('settings-catalog:brand:'))).toBe(
+    expect(ids.some((id) => id.startsWith('settings-catalog:brand/'))).toBe(
       true,
     );
   });
@@ -326,15 +325,46 @@ describe('useSettingsCommandsRegistration', () => {
 
     act(() => appearanceCommand?.action());
 
-    expect(mockPush).toHaveBeenCalledWith('/settings/personal#appearance', {
-      scroll: false,
-    });
+    expect(mockPush).toHaveBeenCalledWith(
+      '/agent?settings=personal%2Fpersonal#appearance',
+      { scroll: false },
+    );
     expect(scrollIntoView).toHaveBeenCalledWith({
       behavior: 'auto',
       block: 'start',
     });
 
     document.body.removeChild(anchorEl);
+  });
+
+  it('opens a page over the screen the person is on, when it is the same organization', () => {
+    mockPathname.value = '/acme/moonrise/library/assets';
+    window.history.replaceState(
+      {},
+      '',
+      '/acme/moonrise/library/assets?type=video',
+    );
+    mockUseRoutedOrganization.mockReturnValue({
+      status: 'matched',
+      organizations: [],
+      isRouteConfirmed: true,
+      confirmedOrganizationSlug: 'acme',
+    });
+    renderHook(() => useSettingsCommandsRegistration());
+    const commands = mockRegisterCommands.mock.calls.at(-1)?.[0] as {
+      action: () => void;
+      id: string;
+    }[];
+
+    act(() =>
+      commands
+        .find(({ id }) => id === 'settings-catalog:organization/members')
+        ?.action(),
+    );
+
+    expect(mockPush).toHaveBeenCalledWith(
+      '/acme/moonrise/library/assets?type=video&settings=organization%2Fmembers',
+    );
   });
 
   it.each(['loading', 'switching', 'unauthorized', 'failed'])(
@@ -351,7 +381,7 @@ describe('useSettingsCommandsRegistration', () => {
       });
       renderHook(() => useSettingsCommandsRegistration());
       expect(
-        getRegisteredIds().some((id) => /:(organization|brand):/.test(id)),
+        getRegisteredIds().some((id) => /:(organization|brand)\//.test(id)),
       ).toBe(false);
     },
   );
@@ -359,7 +389,7 @@ describe('useSettingsCommandsRegistration', () => {
   it.each([false, true])(
     'requires a scoped organization route to be confirmed (%s)',
     (isRouteConfirmed) => {
-      mockPathname.value = '/acme/~/settings/general';
+      mockPathname.value = '/acme/~/library/assets';
       mockUseRoutedOrganization.mockReturnValue({
         status: 'matched',
         organizations: [],
@@ -368,7 +398,7 @@ describe('useSettingsCommandsRegistration', () => {
       });
       const { rerender } = renderHook(() => useSettingsCommandsRegistration());
       expect(
-        getRegisteredIds().some((id) => id.includes(':organization:')),
+        getRegisteredIds().some((id) => id.includes(':organization/')),
       ).toBe(isRouteConfirmed);
       mockUseRoutedOrganization.mockReturnValue({
         status: 'matched',
@@ -378,7 +408,7 @@ describe('useSettingsCommandsRegistration', () => {
       });
       rerender();
       expect(
-        getRegisteredIds().some((id) => id.includes(':organization:')),
+        getRegisteredIds().some((id) => id.includes(':organization/')),
       ).toBe(false);
     },
   );
@@ -413,13 +443,14 @@ describe('useSettingsCommandsRegistration', () => {
         action: () => void;
       }[];
       const organizationCommand = commands.find(
-        (command) =>
-          command.id === 'settings-catalog:organization:/settings/general',
+        (command) => command.id === 'settings-catalog:organization/general',
       );
       expect(organizationCommand).toBeDefined();
       act(() => organizationCommand?.action());
-      expect(mockPush).toHaveBeenCalledWith('/acme/~/settings/general');
-      expect(getRegisteredIds().some((id) => id.includes(':brand:'))).toBe(
+      expect(mockPush).toHaveBeenCalledWith(
+        '/acme/~/agent?settings=organization%2Fgeneral',
+      );
+      expect(getRegisteredIds().some((id) => id.includes(':brand/'))).toBe(
         false,
       );
     },
@@ -429,7 +460,7 @@ describe('useSettingsCommandsRegistration', () => {
     'preserves keyless scoped organization access with brand organization %s',
     (brandOrgSlug) => {
       mockAuthEnabled.value = false;
-      mockPathname.value = '/acme/~/settings/general';
+      mockPathname.value = '/acme/~/library/assets';
       mockUseRoutedOrganization.mockReturnValue({
         confirmedOrganizationSlug: null,
         isRouteConfirmed: true,
@@ -449,20 +480,21 @@ describe('useSettingsCommandsRegistration', () => {
         action: () => void;
       }[];
       const organizationCommand = commands.find(
-        (command) =>
-          command.id === 'settings-catalog:organization:/settings/general',
+        (command) => command.id === 'settings-catalog:organization/general',
       );
       expect(organizationCommand).toBeDefined();
       act(() => organizationCommand?.action());
-      expect(mockPush).toHaveBeenCalledWith('/acme/~/settings/general');
-      expect(getRegisteredIds().some((id) => id.includes(':brand:'))).toBe(
+      expect(mockPush).toHaveBeenCalledWith(
+        '/acme/~/agent?settings=organization%2Fgeneral',
+      );
+      expect(getRegisteredIds().some((id) => id.includes(':brand/'))).toBe(
         brandOrgSlug === 'acme',
       );
     },
   );
 
   it('does not apply the keyless scoped bypass when authentication is enabled', () => {
-    mockPathname.value = '/acme/~/settings/general';
+    mockPathname.value = '/acme/~/library/assets';
     mockUseRoutedOrganization.mockReturnValue({
       confirmedOrganizationSlug: null,
       isRouteConfirmed: true,
@@ -474,7 +506,7 @@ describe('useSettingsCommandsRegistration', () => {
     });
     renderHook(() => useSettingsCommandsRegistration());
     expect(
-      getRegisteredIds().some((id) => /:(organization|brand):/.test(id)),
+      getRegisteredIds().some((id) => /:(organization|brand)\//.test(id)),
     ).toBe(false);
   });
 
@@ -489,10 +521,10 @@ describe('useSettingsCommandsRegistration', () => {
       selectedBrand: { slug: 'brand', organization: { slug: 'other' } },
     });
     renderHook(() => useSettingsCommandsRegistration());
-    expect(getRegisteredIds().some((id) => id.includes(':organization:'))).toBe(
+    expect(getRegisteredIds().some((id) => id.includes(':organization/'))).toBe(
       true,
     );
-    expect(getRegisteredIds().some((id) => id.includes(':brand:'))).toBe(false);
+    expect(getRegisteredIds().some((id) => id.includes(':brand/'))).toBe(false);
   });
 
   it('unregisters settings when destination access becomes blocked and preserves desktop bypass', () => {
@@ -522,7 +554,7 @@ describe('useSettingsCommandsRegistration', () => {
       renderHook(() => useSettingsCommandsRegistration());
       expect(
         getRegisteredIds().includes(
-          'settings-catalog:organization:/settings/subscription',
+          'settings-catalog:organization/subscription',
         ),
       ).toBe(isEnabled);
     },
@@ -671,7 +703,7 @@ describe('desktop Credits navigation', () => {
     vi.clearAllMocks();
     mockAccess.canRender = true;
     mockAccess.redirectTarget = null;
-    mockPathname.value = '/acme/~/settings/general';
+    mockPathname.value = '/acme/~/library/assets';
     mockUseBrand.mockReturnValue({ selectedBrand: null });
     mockUseRoutedOrganization.mockReturnValue({
       status: 'matched',
@@ -689,12 +721,10 @@ describe('desktop Credits navigation', () => {
       mockCreditsRuntime.mockReturnValue(runtime);
       const { unmount } = renderHook(() => useSettingsCommandsRegistration());
       expect(
-        getRegisteredIds().includes(
-          'settings-catalog:organization:/settings/credits',
-        ),
+        getRegisteredIds().includes('settings-catalog:organization/credits'),
       ).toBe(allowed);
       expect(getRegisteredIds()).toContain(
-        'settings-catalog:organization:/settings/general',
+        'settings-catalog:organization/general',
       );
       unmount();
     },
@@ -705,13 +735,11 @@ describe('desktop Credits navigation', () => {
       useSettingsCommandsRegistration(),
     );
     let previousIds = getRegisteredIds();
-    expect(previousIds).not.toContain(
-      'settings-catalog:organization:/settings/credits',
-    );
+    expect(previousIds).not.toContain('settings-catalog:organization/credits');
     creditsRuntimeTransitions.slice(1).forEach((runtime, offset) => {
       const allowed = offset === 1 || offset === 4;
       const wasAllowed = previousIds.includes(
-        'settings-catalog:organization:/settings/credits',
+        'settings-catalog:organization/credits',
       );
       mockRegisterCommands.mockClear();
       mockUnregisterCommands.mockClear();
@@ -725,11 +753,9 @@ describe('desktop Credits navigation', () => {
         previousIds = getRegisteredIds();
       }
       expect(
-        previousIds.includes('settings-catalog:organization:/settings/credits'),
+        previousIds.includes('settings-catalog:organization/credits'),
       ).toBe(allowed);
-      expect(previousIds).toContain(
-        'settings-catalog:organization:/settings/general',
-      );
+      expect(previousIds).toContain('settings-catalog:organization/general');
     });
     mockUnregisterCommands.mockClear();
     unmount();
@@ -771,7 +797,7 @@ describe('Subscription runtime boundary', () => {
     vi.clearAllMocks();
     mockAccess.canRender = true;
     mockAccess.redirectTarget = null;
-    mockPathname.value = '/acme/~/settings/general';
+    mockPathname.value = '/acme/~/library/assets';
     mockBilling.value = true;
     mockDesktop.value = true;
     mockUseBrand.mockReturnValue({ selectedBrand: null });
@@ -819,15 +845,15 @@ describe('Subscription runtime boundary', () => {
       const { unmount } = renderHook(() => useSettingsCommandsRegistration());
       expect(
         getRegisteredIds().includes(
-          'settings-catalog:organization:/settings/subscription',
+          'settings-catalog:organization/subscription',
         ),
       ).toBe(allowed);
       expect(getRegisteredIds()).toEqual(
         expect.arrayContaining([
-          'settings-catalog:organization:/settings/general',
-          'settings-catalog:organization:/settings/memory',
-          'settings-catalog:organization:/settings/referrals',
-          'settings-catalog:organization:/settings/earnings',
+          'settings-catalog:organization/general',
+          'settings-catalog:organization/memory',
+          'settings-catalog:organization/referrals',
+          'settings-catalog:organization/earnings',
         ]),
       );
       unmount();
@@ -855,7 +881,7 @@ describe('Subscription runtime boundary', () => {
       );
       let previousIds = getRegisteredIds();
       expect(previousIds).not.toContain(
-        'settings-catalog:organization:/settings/subscription',
+        'settings-catalog:organization/subscription',
       );
       for (const [snapshot, allowed] of transitions) {
         mockRegisterCommands.mockClear();
@@ -870,16 +896,14 @@ describe('Subscription runtime boundary', () => {
           previousIds = getRegisteredIds();
         }
         expect(
-          previousIds.includes(
-            'settings-catalog:organization:/settings/subscription',
-          ),
+          previousIds.includes('settings-catalog:organization/subscription'),
         ).toBe(allowed);
         expect(previousIds).toEqual(
           expect.arrayContaining([
-            'settings-catalog:organization:/settings/general',
-            'settings-catalog:organization:/settings/memory',
-            'settings-catalog:organization:/settings/referrals',
-            'settings-catalog:organization:/settings/earnings',
+            'settings-catalog:organization/general',
+            'settings-catalog:organization/memory',
+            'settings-catalog:organization/referrals',
+            'settings-catalog:organization/earnings',
           ]),
         );
       }
@@ -893,7 +917,7 @@ describe('Subscription runtime boundary', () => {
     mockCreditsRuntime.mockReturnValue({ status: 'web', context: null });
     const { unmount } = renderHook(() => useSettingsCommandsRegistration());
     expect(getRegisteredIds()).not.toContain(
-      'settings-catalog:organization:/settings/subscription',
+      'settings-catalog:organization/subscription',
     );
     unmount();
   });

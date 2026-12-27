@@ -170,7 +170,9 @@ describe('ModalBrandCreate', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create brand' }));
 
     await waitFor(() => {
-      expect(pushMock).toHaveBeenCalledWith('/acme-org/acme/settings/profile');
+      expect(pushMock).toHaveBeenCalledWith(
+        '/acme-org/acme/agent?settings=brand%2Fprofile',
+      );
     });
     expect(onConfirm).toHaveBeenCalledWith('brand-created');
   });

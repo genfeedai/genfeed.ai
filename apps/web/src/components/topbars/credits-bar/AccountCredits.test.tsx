@@ -279,7 +279,7 @@ describe('AccountCredits', () => {
     );
     expect(screen.getByTestId('credits-link')).toHaveAttribute(
       'href',
-      '/genfeed/settings/credits',
+      expect.stringContaining('settings=organization%2Fcredits'),
     );
     expect(mockLoggerError).not.toHaveBeenCalled();
     expect(mockLoggerWarn).not.toHaveBeenCalled();
@@ -348,7 +348,7 @@ describe('AccountCredits', () => {
 
     expect(screen.getByTestId('credits-link')).toHaveAttribute(
       'href',
-      '/genfeed/settings/credits',
+      expect.stringContaining('settings=organization%2Fcredits'),
     );
   });
 

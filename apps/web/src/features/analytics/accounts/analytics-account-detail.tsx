@@ -12,6 +12,7 @@ import type {
   ITopContent,
 } from '@genfeedai/contracts/interfaces';
 import { useRouteParams } from '@genfeedai/hooks/navigation/use-route-params';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import { formatCompactNumberIntl } from '@helpers/formatting/format/format.helper';
 import { getDateRangeWithDefaults } from '@helpers/utils/date-range.util';
@@ -36,7 +37,6 @@ import AnalyticsAccountXGrowth from '@/features/analytics/accounts/analytics-acc
 import { useAccountAnalyticsDetail } from '@/features/analytics/accounts/use-account-analytics-detail';
 import { buildAnalyticsPerformanceQuery } from '@/features/analytics/reporting-selection';
 import PostDetailPanel from '@/features/posts/detail/PostDetailPanel';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 
 export default function AnalyticsAccountDetail() {
   const translateText = useTranslations('pages.analytics.accounts');

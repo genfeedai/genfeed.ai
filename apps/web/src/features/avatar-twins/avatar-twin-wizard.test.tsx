@@ -20,7 +20,7 @@ const api = vi.hoisted(() => ({
   uploaded: null as Record<string, unknown> | null,
 }));
 
-vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
   useSettingsModalHref: () => (pageId: string) =>
     `?settings=${encodeURIComponent(pageId)}`,
 }));

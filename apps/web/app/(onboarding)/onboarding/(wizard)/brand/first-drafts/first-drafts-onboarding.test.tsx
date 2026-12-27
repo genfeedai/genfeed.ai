@@ -255,6 +255,7 @@ vi.mock(
   }),
 );
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
   useRouter: () => ({ replace: mocks.replace }),
   useSearchParams: () => mocks.search,
 }));

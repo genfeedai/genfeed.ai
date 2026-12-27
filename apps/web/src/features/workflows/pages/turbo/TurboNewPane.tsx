@@ -14,6 +14,7 @@ import type {
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { useMountedRef } from '@hooks/utils/use-mounted-ref/use-mounted-ref';
 import {
   getJsonApiErrorMember,
@@ -92,6 +93,7 @@ export default function TurboNewPane() {
   );
   const isWorkflowEnabled = automationAccess.isAllowed;
   const { href, orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const router = useRouter();
   const isIdeasEnabled = useFeatureFlag('turbo_ideas');
   const getService = useAuthedService(createTurboProjectsApi);
@@ -322,7 +324,7 @@ export default function TurboNewPane() {
     return (
       <SubscriptionRequiredState
         message={error ?? t('saveFailed')}
-        manageHref={orgHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}
+        manageHref={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}
         manageLabel={t('manageSubscription')}
       />
     );
@@ -339,10 +341,13 @@ export default function TurboNewPane() {
   const workflowNoticeLink =
     automationAccess.reason === 'subscription-required'
       ? {
-          href: APP_ROUTES.SETTINGS.SUBSCRIPTION,
+          href: settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION),
           label: t('manageSubscription'),
         }
-      : { href: APP_ROUTES.APPS.ORGANIZATION, label: t('manageModules') };
+      : {
+          href: orgHref(APP_ROUTES.APPS.ORGANIZATION),
+          label: t('manageModules'),
+        };
   const hasNoWorkflows =
     !isIdeas && isWorkflowEnabled && !loading && workflows.length === 0;
 
@@ -492,7 +497,7 @@ export default function TurboNewPane() {
           <p className="text-center text-sm text-muted-foreground">
             {workflowNotice}{' '}
             <Link
-              href={orgHref(workflowNoticeLink.href)}
+              href={workflowNoticeLink.href}
               className="underline underline-offset-4"
             >
               {workflowNoticeLink.label}

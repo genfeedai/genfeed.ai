@@ -29,7 +29,10 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ href: (path: string) => `/acme/brand${path}` }),
+  useOrgUrl: () => ({
+    brandSlug: 'brand',
+    href: (path: string) => `/acme/brand${path}`,
+  }),
 }));
 
 vi.mock('@ui/layout/container/Container', () => ({
@@ -197,10 +200,16 @@ describe('BrandSettingsAgentContextPage', () => {
     ).toBeInTheDocument();
     expect(
       within(voice).getByRole('link', { name: 'Open Brand voice' }),
-    ).toHaveAttribute('href', '/acme/brand/settings/brand-kit#voice');
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=brand%2Fbrand-kit#voice'),
+    );
     expect(
       within(voice).getByRole('link', { name: 'Run interview' }),
-    ).toHaveAttribute('href', '/acme/brand/settings/brand-kit/setup');
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=brand%2Fbrand-kit%2Fsetup'),
+    );
 
     const prompting = screen.getByTestId('agent-context-layer-prompting');
     expect(

@@ -18,7 +18,7 @@ import {
   parseOrganizationModuleOverrides,
 } from '@genfeedai/contracts/constants';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { useMountedRef } from '@hooks/utils/use-mounted-ref/use-mounted-ref';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { logger } from '@services/core/logger.service';
@@ -66,7 +66,7 @@ export default function OrganizationModulesCard() {
     : isSingleLoading;
   const { flags } = useFeatureFlagContext();
   const role = useUserRole();
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const getService = useAuthedService(
     useCallback((token: string) => OrganizationsService.getInstance(token), []),
   );
@@ -291,7 +291,7 @@ export default function OrganizationModulesCard() {
                     }}
                     subscriptionHref={
                       canManage
-                        ? orgHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)
+                        ? settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)
                         : undefined
                     }
                   />

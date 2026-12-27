@@ -8,7 +8,7 @@ import AnalyticsOverview from '@/features/analytics/overview/analytics-overview'
 import type { UseLeaderboardsReturn } from '@/hooks/data/analytics/use-leaderboards/use-leaderboards';
 import type { TopPostData } from '@/hooks/data/analytics/use-top-posts/use-top-posts';
 
-vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
   useSettingsModalHref: () => (pageId: string) =>
     `?settings=${encodeURIComponent(
       pageId.startsWith('brand/') && !mockRoute.brandSlug

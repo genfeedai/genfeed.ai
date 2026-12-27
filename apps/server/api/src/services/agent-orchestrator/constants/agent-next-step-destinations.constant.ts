@@ -98,7 +98,7 @@ export const AGENT_NEXT_STEP_DESTINATIONS = {
   },
   settings: {
     ctaLabel: 'Open settings',
-    href: APP_ROUTES.SETTINGS.ROOT,
+    href: APP_ROUTES.SETTINGS.GENERAL,
     label: 'Default settings',
   },
   studio: {

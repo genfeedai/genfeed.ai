@@ -9,9 +9,14 @@ import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { getBrandOrganizationSlug } from '@genfeedai/contexts/user/brand-context/brand-context.helpers';
 import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
 import { SettingsSurface } from '@genfeedai/contracts';
-import { APP_ROUTES, parseScopedAppPath } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  parseScopedAppPath,
+  SETTINGS_MODAL_PARAM,
+} from '@genfeedai/contracts/constants';
 import type { AppContext } from '@genfeedai/contracts/interfaces';
 import type { ICommand } from '@genfeedai/contracts/interfaces/ui/command-palette.interface';
+import { buildSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { CommandPaletteService } from '@genfeedai/services/core/command-palette.service';
 import { getDesktopCreditsVisibility } from '@genfeedai/services/core/desktop-runtime.service';
 import { Settings } from 'lucide-react';
@@ -37,17 +42,42 @@ interface BuildScopeCommandsOptions {
   priority: number;
 }
 
+/**
+ * `href` opens the Settings window over the agent conversation. When the page
+ * on screen has that organization and brand, or the settings are the person's
+ * own, it opens there instead.
+ */
+function openOverCurrentPage(href: string): string {
+  const target = new URL(href, window.location.origin);
+  const pageId = target.searchParams.get(SETTINGS_MODAL_PARAM);
+  const current = parseScopedAppPath(window.location.pathname);
+  const wanted = parseScopedAppPath(target.pathname);
+  const isSameOrganization =
+    !wanted.orgSlug || wanted.orgSlug === current.orgSlug;
+  const isSameBrand =
+    !wanted.brandSlug || wanted.brandSlug === current.brandSlug;
+  if (!pageId || !isSameOrganization || !isSameBrand) {
+    return href;
+  }
+
+  return `${buildSettingsModalHref(
+    window.location.pathname,
+    window.location.search,
+    pageId,
+  )}${target.hash}`;
+}
+
 function toCommand(
   item: SettingsSearchItem,
   href: string,
   options: BuildScopeCommandsOptions,
 ): ICommand {
   const extraKeywords =
-    item.id === `organization:${APP_ROUTES.SETTINGS.AGENTS}`
+    item.id === 'organization/agents'
       ? ['automation', 'workflows', 'scheduled']
       : [];
   return {
-    action: () => options.navigate(href),
+    action: () => options.navigate(openOverCurrentPage(href)),
     category: 'settings',
     description: item.description,
     icon: Settings,
@@ -186,8 +216,7 @@ export function useSettingsCommandsRegistration(currentApp?: AppContext): void {
     ].filter(
       (command) =>
         isSubscriptionAvailable ||
-        command.id !==
-          `settings-catalog:organization:${APP_ROUTES.SETTINGS.SUBSCRIPTION}`,
+        command.id !== 'settings-catalog:organization/subscription',
     );
 
     const registeredIds =

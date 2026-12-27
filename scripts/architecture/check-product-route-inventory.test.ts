@@ -287,11 +287,12 @@ describe('runCheckProductRouteInventory', () => {
     // The start page gained Library, Calendar and Analytics examples (#14428).
     // Ads gained Creatives and Overview, per brand and per organization (#13403).
     // The brand readiness page left: Accounts in the settings window replaced it.
+    // The settings pages left: they only open in the Settings window.
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 31,
       issues: [],
-      protectedPageCount: 251,
-      protectedRouteCount: 280,
+      protectedPageCount: 214,
+      protectedRouteCount: 243,
       publicRouteCount: 165,
       websitePublicRouteCount: 134,
     });

@@ -43,12 +43,6 @@ test.describe('All App Pages', () => {
     await sweepProtectedBucket(authenticatedPage, 'protected studio apps');
   });
 
-  test('protected brand settings pages render', async ({
-    authenticatedPage,
-  }) => {
-    await sweepProtectedBucket(authenticatedPage, 'protected brand settings');
-  });
-
   test('admin economics pages render', async ({ adminPage }) => {
     await sweepAdminBucket(adminPage, 'admin economics');
   });

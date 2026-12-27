@@ -33,6 +33,7 @@ import {
 } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ApiKeyScope, BillingAccountMemberRole } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
   type ISubscriptionsService,
   SUBSCRIPTIONS_SERVICE,
@@ -286,10 +287,10 @@ export class StripeController {
         emailAddresses: [{ emailAddress: email }],
       },
       {
-        cancelUrl: `${appUrl}/settings/credits`,
+        cancelUrl: `${appUrl}${APP_ROUTES.SETTINGS.CREDITS}`,
         quantity: dto.credits,
         stripePriceId,
-        successUrl: `${appUrl}/settings/credits?credits=success`,
+        successUrl: `${appUrl}${APP_ROUTES.SETTINGS.CREDITS}&credits=success`,
       },
       checkoutRequest,
     );

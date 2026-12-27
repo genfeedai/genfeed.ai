@@ -5,6 +5,7 @@ import {
   APP_ROUTES,
   createBrandAppRoute,
 } from '@genfeedai/contracts/constants';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
@@ -38,6 +39,7 @@ export function DiscoveryOrgBrandGate({ children }: { children: ReactNode }) {
   const { replace } = useRouter();
   const { brands, isReady } = useBrand();
   const { orgSlug } = useOrgUrl();
+  const settingsModalHref = useSettingsModalHref();
 
   const isOrgDiscoveryRoute = Boolean(
     orgSlug && pathname.includes(`/${orgSlug}/~/discovery`),
@@ -94,7 +96,9 @@ export function DiscoveryOrgBrandGate({ children }: { children: ReactNode }) {
             size={ButtonSize.SM}
             variant={ButtonVariant.SECONDARY}
           >
-            <Link href={`/${orgSlug}/~/settings/brands`}>Open Brands</Link>
+            <Link href={settingsModalHref('organization/brands')}>
+              Open Brands
+            </Link>
           </Button>
         }
         className="mx-auto max-w-xl"

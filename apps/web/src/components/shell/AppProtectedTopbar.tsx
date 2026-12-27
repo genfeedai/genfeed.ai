@@ -56,12 +56,7 @@ function AppProtectedTopbarContent({
   orgSlug,
 }: AppProtectedTopbarProps = {}) {
   const pathname = usePathname();
-  // Settings routes (/:org/~/settings or /:org/:brand/settings) show
-  // "Settings" as the breadcrumb root. Inspect the app-route segment so a
-  // brand slug named "settings" cannot trigger the settings breadcrumb.
   const isAppsRoute = pathname?.split('/').filter(Boolean)[2] === 'apps';
-  const isSettingsRoute =
-    pathname?.split('/').filter(Boolean)[2] === 'settings';
   const translateApps = useTranslations('common.apps');
 
   const isAdminChrome = chrome === 'admin';
@@ -83,7 +78,6 @@ function AppProtectedTopbarContent({
             fallbackRootLabel={
               TOPBAR_BREADCRUMB_ROOT_LABELS[breadcrumbFallbackApp]
             }
-            rootLabel={isSettingsRoute ? 'Settings' : undefined}
           />
         )
       }

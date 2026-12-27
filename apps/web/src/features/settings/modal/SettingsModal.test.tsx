@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -14,6 +15,7 @@ import { SettingsModalTrail } from './settings-modal-trail.context';
 const modal = vi.hoisted(() => ({
   hasSelectedRow: false,
   hasSubPage: false,
+  runtimeStatus: 'web',
   close: vi.fn(),
   onBack: vi.fn(),
   pageId: 'organization/general' as string | null,
@@ -77,6 +79,20 @@ vi.mock('@/components/shell/modal-organization-scope.context', () => {
   };
 });
 
+vi.mock(
+  '@/hooks/ui/use-desktop-runtime-context/use-desktop-runtime-context',
+  () => ({
+    useDesktopRuntimeContext: () => ({
+      context: null,
+      status: modal.runtimeStatus,
+    }),
+  }),
+);
+vi.mock('@genfeedai/config/license', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@genfeedai/config/license')>()),
+  hasOrganizationBillingHint: () => true,
+}));
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
@@ -110,8 +126,10 @@ vi.mock('./BrandSettingsPages', async () => {
   };
 });
 vi.mock('./OrganizationSettingsPages', () => ({
-  default: ({ page }: { page: string }) => (
-    <div data-testid="page-stub">{`organization:${page}`}</div>
+  default: ({ page, subpage }: { page: string; subpage?: string }) => (
+    <div data-testid="page-stub">
+      {['organization', page, subpage].filter(Boolean).join(':')}
+    </div>
   ),
 }));
 vi.mock('./ConnectionSettingsPages', () => ({
@@ -159,6 +177,7 @@ describe('SettingsModal', () => {
   beforeEach(() => {
     modal.hasSelectedRow = false;
     modal.hasSubPage = false;
+    modal.runtimeStatus = 'web';
     modal.onBack.mockReset();
     modal.close.mockReset();
     modal.select.mockReset();
@@ -179,11 +198,16 @@ describe('SettingsModal', () => {
     expect(screen.queryByTestId('settings-modal')).not.toBeInTheDocument();
   });
 
-  it.each(['agents', 'credits'])('insets the bare %s page', async (page) => {
-    modal.pageId = `organization/${page}`;
+  it.each([
+    'organization/agents',
+    'organization/credits',
+    'personal/personal',
+    'personal/notifications',
+  ])('insets the bare %s page', async (pageId) => {
+    modal.pageId = pageId;
     render(<SettingsModal />);
     const stub = await screen.findByTestId('page-stub');
-    expect(stub).toHaveTextContent(`organization:${page}`);
+    expect(stub).toHaveTextContent(pageId.replace('/', ':'));
     expect(stub.parentElement).toHaveClass('p-5', 'sm:p-6');
   });
 
@@ -204,6 +228,32 @@ describe('SettingsModal', () => {
     expect(screen.getByTestId('settings-modal-title')).toHaveTextContent(
       /^Agent settings$/i,
     );
+  });
+
+  it('opens the trainings under Models', async () => {
+    modal.pageId = 'organization/models/trainings';
+    render(<SettingsModal />);
+    expect(await screen.findByTestId('page-stub')).toHaveTextContent(
+      'organization:models:trainings',
+    );
+    expect(screen.getByTestId('settings-modal-title')).toHaveTextContent(
+      /^Models$/,
+    );
+  });
+
+  it('offers Credits and Subscription only once the server can take a payment', () => {
+    const { rerender } = render(<SettingsModal />);
+    const names = ['Credits', 'Subscription'];
+    for (const name of names) {
+      expect(menu().getByRole('button', { name })).toBeInTheDocument();
+    }
+
+    modal.runtimeStatus = 'loading';
+    rerender(<SettingsModal key="loading" />);
+    for (const name of names) {
+      expect(menu().queryByRole('button', { name })).toBeNull();
+    }
+    expect(menu().getByRole('button', { name: 'Usage' })).toBeInTheDocument();
   });
 
   it('opens the parent of an unknown page inside a page', async () => {
@@ -237,7 +287,7 @@ describe('SettingsModal', () => {
       expect(menu().getByRole('button', { name })).toBeInTheDocument();
     }
     // Brand and account pages belong to their own gear; one organization manages its apps on Apps.
-    for (const name of ['Profile', 'Help', 'Models', 'Apps']) {
+    for (const name of ['Profile', 'Help', 'Apps']) {
       expect(menu().queryByRole('button', { name })).toBeNull();
     }
     expect(screen.getByTestId('modal-context-label')).toHaveTextContent(
@@ -400,6 +450,24 @@ describe('SettingsModal', () => {
         'Row detail',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('opens the detail of a tapped row over the window on a phone and closes it from its header', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, query }));
+    modal.pageId = 'organization/webhooks';
+    modal.hasSelectedRow = true;
+    render(<SettingsModal />);
+    await screen.findByTestId('page-stub');
+
+    // jsdom lays nothing out, so the layout is read from the breakpoint
+    // classes; the phone browser spec for members covers the real layout.
+    const sidebar = screen.getByTestId('settings-modal-sidebar');
+    await waitFor(() =>
+      expect(sidebar).toHaveClass('max-md:flex', 'max-md:inset-0'),
+    );
+    fireEvent.click(within(sidebar).getByTestId('context-sidebar-close'));
+    expect(sidebar).not.toHaveClass('max-md:flex');
+    vi.unstubAllGlobals();
   });
 
   it('switches page from the menu', () => {

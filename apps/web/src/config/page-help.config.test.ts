@@ -46,6 +46,6 @@ describe('page help routing', () => {
   });
 
   it('returns null for pages without help copy', () => {
-    expect(resolvePageHelpKey('/acme/brand/settings/general')).toBeNull();
+    expect(resolvePageHelpKey('/acme/~/connect/social')).toBeNull();
   });
 });

@@ -7,6 +7,7 @@ import {
   APP_ROUTES,
   createBrandAppRoute,
 } from '@genfeedai/contracts/constants';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import {
   buildDefaultVoiceRefFromVoice,
   type DefaultVoiceRef,
@@ -36,7 +37,6 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import AvatarScenes from '@/features/avatar-scenes/AvatarScenes';
 import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import { useAvatarImages } from '@/hooks/data/ingredients/use-avatar-images/use-avatar-images';
 import { useHeyGenCatalog } from '@/hooks/data/integrations/use-heygen-catalog';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';

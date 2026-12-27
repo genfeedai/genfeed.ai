@@ -60,6 +60,7 @@ vi.mock('@/components/topbars/credits-bar/AccountCredits', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   usePathname: () => route.pathname,
 }));
 

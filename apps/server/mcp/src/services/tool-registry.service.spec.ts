@@ -813,7 +813,9 @@ describe('ToolRegistryService', () => {
         structuredContent: {
           brands: [],
           code: 'brand_required',
-          nextStepUrl: expect.stringContaining('/settings/brands'),
+          nextStepUrl: expect.stringContaining(
+            '/agent?settings=organization%2Fbrands',
+          ),
         },
       });
       expect(JSON.stringify(result)).toContain('Create a brand in Genfeed');

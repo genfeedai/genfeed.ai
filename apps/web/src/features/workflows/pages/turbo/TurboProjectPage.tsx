@@ -12,6 +12,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { IngredientsService } from '@services/content/ingredients.service';
 import CollectionGrid from '@ui/collection/CollectionGrid';
 import CollectionSection from '@ui/collection/CollectionSection';
@@ -46,6 +47,7 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
   const { brandId, selectedBrand, credentials } = useBrand();
   const { genfeedBalance } = useTopbarBalances();
   const { href } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const router = useRouter();
   const isIdeasEnabled = useFeatureFlag('turbo_ideas');
   const {
@@ -273,7 +275,9 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
               {readiness.reasons.map((reason) => (
                 <li key={reason}>
                   <Button asChild variant={ButtonVariant.LINK}>
-                    <Link href={href(APP_ROUTES.SETTINGS.AGENT)}>{reason}</Link>
+                    <Link href={settingsHref(APP_ROUTES.SETTINGS.AGENT)}>
+                      {reason}
+                    </Link>
                   </Button>
                 </li>
               ))}

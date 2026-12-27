@@ -66,7 +66,7 @@ vi.mock(
   () => ({ usePlatformOAuthConnect: () => state.connect }),
 );
 
-vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
   useSettingsModalHref: () => (tab: string) => `/settings-modal/${tab}`,
 }));
 

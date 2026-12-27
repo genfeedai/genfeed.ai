@@ -1,71 +1,9 @@
 'use client';
 
-import { CONNECTORS_AGENT_PARAM } from '@app/(protected)/[orgSlug]/~/connectors/agents/connectors-agent.constants';
-import {
-  SETTINGS_MODAL_PARAM,
-  type SettingsModalPageId,
-} from '@genfeedai/contracts/constants';
-import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
+import { SETTINGS_MODAL_PARAM } from '@genfeedai/contracts/constants';
+import { buildSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo } from 'react';
-
-/** The parameters a settings page keeps its own selection in. */
-const PAGE_SELECTION_PARAMS = [CONNECTORS_AGENT_PARAM, 'receiptId', 'revision'];
-
-/**
- * The page the URL points at: the same page and query, with `?settings=` set
- * to `pageId`, or removed. A page's
- * selection belongs to that page, so the previous one's is dropped and
- * `selection` is what the next page opens with.
- */
-export function buildSettingsModalHref(
-  pathname: string,
-  searchString: string,
-  pageId: string | null,
-  selection?: URLSearchParams,
-): string {
-  const params = new URLSearchParams(searchString);
-  for (const param of PAGE_SELECTION_PARAMS) {
-    params.delete(param);
-  }
-  for (const [key, value] of selection ?? []) {
-    params.set(key, value);
-  }
-  if (pageId) {
-    params.set(SETTINGS_MODAL_PARAM, pageId);
-  } else {
-    params.delete(SETTINGS_MODAL_PARAM);
-  }
-  const query = params.toString();
-
-  return query ? `${pathname}?${query}` : pathname;
-}
-
-/**
- * Hrefs that open the Settings modal over the current page, for `<Link>`s. A
- * brand page with no brand in scope opens the organization's brands, where one
- * is picked first.
- */
-export function useSettingsModalHref(): (
-  pageId: SettingsModalPageId,
-) => string {
-  const pathname = usePathname();
-  // Null outside the app router (a static shell, a test): no query to keep.
-  const searchString = useSearchParams()?.toString() ?? '';
-  const hasBrandScope = Boolean(useOrgUrl().brandSlug);
-
-  return useCallback(
-    (pageId: SettingsModalPageId) =>
-      buildSettingsModalHref(
-        pathname,
-        searchString,
-        pageId.startsWith('brand/') && !hasBrandScope
-          ? 'organization/brands'
-          : pageId,
-      ),
-    [hasBrandScope, pathname, searchString],
-  );
-}
 
 export interface SettingsModalState {
   /** The requested page id (`organization/general`), or `null` while closed. */

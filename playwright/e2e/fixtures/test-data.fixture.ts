@@ -1004,7 +1004,6 @@ export const testRoutes = {
       publicationState: 'not-posted',
     }),
   },
-  settings: '/settings',
   studio: APP_ROUTES.STUDIO.PLAYGROUND,
   workflow: {
     editor: '/automation/workflows/new',

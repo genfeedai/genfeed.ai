@@ -61,7 +61,7 @@ async function assertRouteLoads(page: Page, route: string): Promise<void> {
  */
 function buildProtectedRoutes(orgSlug: string, brandSlug: string): string[] {
   return [
-    APP_ROUTES.SETTINGS.ROOT,
+    APP_ROUTES.SETTINGS.PERSONAL,
     `/${orgSlug}`,
     createBrandAppRoute(orgSlug, brandSlug, APP_ROUTES.AUTOMATION.WORKFLOWS),
     createBrandAppRoute(orgSlug, brandSlug, APP_ROUTES.PUBLISHING.ROOT),

@@ -8,11 +8,8 @@ import { SettingsPage } from '../../pages/settings.page';
 import { brandPath } from '../../utils/app-chrome';
 
 /**
- * The page header on brand settings pages: the title on the left, every button
- * to its right on the same row, then one full-width search row when the page
- * has a search. Pages without a search have no second row. In the Settings
- * modal the title is a crumb in the window header and the buttons are in the
- * page's toolbar.
+ * The Settings window: the open page is a crumb in the window bar and its
+ * buttons are in the toolbar at the top of the page.
  */
 
 async function top(locator: Locator): Promise<number> {
@@ -73,63 +70,36 @@ test.describe('Settings page header', () => {
     });
   });
 
-  test('Knowledge keeps its buttons right of the title and a full-width search under it', async ({
+  test('Knowledge keeps its buttons in the page toolbar and gives its search the width', async ({
     authenticatedPage,
   }) => {
     const settingsPage = new SettingsPage(authenticatedPage);
     await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.KNOWLEDGE));
 
-    const header = authenticatedPage.getByTestId('page-header');
-    const title = header.getByTestId('page-header-title');
-    const addSource = header
-      .getByTestId('page-header-primary')
-      .getByRole('button', { name: /^Add source/i });
-    const refresh = header
-      .getByTestId('page-header-icon-actions')
-      .getByRole('button', { name: /refresh/i });
-    const search = header
-      .getByTestId('page-header-tools')
-      .getByRole('textbox', { name: /^Search/i });
-    await expect(addSource).toBeVisible();
-    await expect(refresh).toBeVisible();
+    await expect(settingsPage.title).toHaveText('Knowledge');
+    const page = settingsPage.modalPage;
+    await expect(
+      page
+        .getByTestId('page-header-primary')
+        .getByRole('button', { name: /^Add source/i }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: /refresh/i })).toBeVisible();
+    const search = page.getByRole('textbox', { name: /^Search/i });
     await expect(search).toBeVisible();
-
-    // Buttons share the title's row; the search is on the row below it.
-    expect(Math.abs((await top(addSource)) - (await top(title)))).toBeLessThan(
-      24,
-    );
-    expect(Math.abs((await top(refresh)) - (await top(title)))).toBeLessThan(
-      24,
-    );
-    expect(await top(search)).toBeGreaterThan(
-      (await title.boundingBox())?.y ?? 0,
-    );
-    // The search takes the width of the header, not a fixed 20rem.
-    const headerBox = await header.boundingBox();
-    const searchBox = await search.boundingBox();
-    expect(searchBox?.width ?? 0).toBeGreaterThan(
-      (headerBox?.width ?? 0) * 0.6,
+    expect((await search.boundingBox())?.width ?? 0).toBeGreaterThan(
+      ((await page.boundingBox())?.width ?? 0) * 0.5,
     );
   });
 
-  test('Credits leaves its title to the breadcrumb, and shows it on phones, which have none', async ({
+  test('Credits is named in the window bar on every screen', async ({
     authenticatedPage,
   }) => {
     const settingsPage = new SettingsPage(authenticatedPage);
     await settingsPage.goToBilling();
-
-    const header = authenticatedPage.getByTestId('page-header');
-    const title = header.getByRole('heading', { level: 1, name: 'Credits' });
-    await expect(title).toBeAttached();
-    await expect
-      .poll(async () => (await header.boundingBox())?.height)
-      .toBeLessThanOrEqual(1);
+    await expect(settingsPage.title).toHaveText('Credits');
 
     await authenticatedPage.setViewportSize({ height: 667, width: 375 });
-    await expect
-      .poll(async () => (await header.boundingBox())?.height)
-      .toBeGreaterThan(24);
-    await expect(title).toBeInViewport();
+    await expect(settingsPage.title).toBeInViewport();
   });
 
   test('Publishing is a titled page like the rest of settings', async ({
@@ -138,13 +108,9 @@ test.describe('Settings page header', () => {
     const settingsPage = new SettingsPage(authenticatedPage);
     await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.PUBLISHING));
 
+    await expect(settingsPage.title).toHaveText('Publishing');
     await expect(
-      authenticatedPage
-        .getByTestId('page-header')
-        .getByTestId('page-header-title'),
-    ).toHaveText('Publishing defaults');
-    await expect(
-      settingsPage.canvas.getByLabel('Recurring schedule'),
+      settingsPage.modalPage.getByLabel('Recurring schedule'),
     ).toBeVisible();
   });
 

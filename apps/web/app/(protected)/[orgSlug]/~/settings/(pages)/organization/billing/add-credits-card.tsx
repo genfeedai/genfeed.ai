@@ -2,7 +2,10 @@ import { EnvironmentService } from '@services/core/environment.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useState } from 'react';
-import { useStartCheckout } from '@/hooks/data/subscription/use-start-checkout/use-start-checkout';
+import {
+  getCheckoutReturnUrl,
+  useStartCheckout,
+} from '@/hooks/data/subscription/use-start-checkout/use-start-checkout';
 import CreditTopUpPanel from '../credits/credit-top-up-panel';
 
 export default function AddCreditsCard() {
@@ -25,7 +28,7 @@ export default function AddCreditsCard() {
       await openCheckout({
         quantity: credits,
         stripePriceId: paygPriceId,
-        successUrl: `${window.location.origin}${window.location.pathname}?credits=success`,
+        successUrl: getCheckoutReturnUrl('credits', 'success'),
       });
     } catch (error) {
       const isForbidden =

@@ -351,7 +351,10 @@ describe('OperationalHomeContent', () => {
     expect(queue.queryByRole('status')).not.toBeInTheDocument();
     expect(
       queue.getByRole('link', { name: 'Attention queue' }),
-    ).toHaveAttribute('href', '/acme/~/settings/brands');
+    ).toHaveAttribute(
+      'href',
+      '/acme/~/workspace/overview?settings=organization%2Fbrands',
+    );
     expect(screen.queryByTestId('performance')).not.toBeInTheDocument();
   });
 

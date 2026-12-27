@@ -13,7 +13,7 @@ import { formatDate } from '@helpers/formatting/date/date.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useRefreshScope } from '@hooks/auth/use-refresh-scope/use-refresh-scope';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import type { TableColumn } from '@props/ui/display/table.props';
 import { AgentMemoriesService } from '@services/automation/agent-memories.service';
 import { logger } from '@services/core/logger.service';
@@ -56,7 +56,7 @@ export default function SettingsOrganizationMemoryPage() {
   const { sort, sortKey, sortDirection, onSortChange } = useTableSort({
     allowedKeys: MEMORY_SORT_KEYS,
   });
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const { organizationId } = useBrand();
   const isBillingEnabled = hasOrganizationBillingHint();
   const canGovern =
@@ -283,7 +283,7 @@ export default function SettingsOrganizationMemoryPage() {
         surface="card"
         actions={
           <Button asChild variant={ButtonVariant.DEFAULT} withWrapper={false}>
-            <Link href={orgHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
+            <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
               {translate('actions.viewSubscription')}
             </Link>
           </Button>

@@ -27,7 +27,7 @@ import {
 import { closeModal } from '@genfeedai/helpers/ui/modal/modal.helper';
 import { useAuthedQuery } from '@genfeedai/hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
-import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import type {
   ModalPostBatchProps,
   ModalPostBatchView,
@@ -78,7 +78,7 @@ export function useModalPostBatch(props: ModalPostBatchProps) {
   } = props;
 
   const { organizationId, refreshBrands } = useBrand();
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const { push } = useRouter();
   const startOAuth = usePlatformOAuthConnect();
   const translate = useTranslations('ui.postBatch.channels');
@@ -250,7 +250,7 @@ export function useModalPostBatch(props: ModalPostBatchProps) {
     } catch (error) {
       if (error instanceof OAuthBrandRequiredError) {
         closeModalPost();
-        push(orgHref(APP_ROUTES.SETTINGS.BRANDS));
+        push(settingsHref(APP_ROUTES.SETTINGS.BRANDS));
         return;
       }
       setError(

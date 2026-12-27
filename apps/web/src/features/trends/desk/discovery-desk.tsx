@@ -5,7 +5,9 @@ import { useBrandId } from '@contexts/user/brand-context/brand-context';
 import { ButtonVariant, ViewType } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { AdsPlatform } from '@genfeedai/contracts/interfaces';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import type { ViewOption } from '@props/ui/navigation/view-option.props';
 import { NotificationsService } from '@services/core/notifications.service';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
@@ -46,7 +48,6 @@ import {
   toTrendContentFinding,
   toTrendVideoFinding,
 } from '@/features/research/work-surface/research-work-surface.types';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import {
   DeskEmptyState,
   DiscoveryReadinessCards,
@@ -145,7 +146,8 @@ function SignalDesk() {
   const translateAds = useTranslations('pages.adsResearch');
   const brandId = useBrandId();
   const [isFollowOpen, setIsFollowOpen] = useState(false);
-  const { brandSlug, href, orgHref } = useOrgUrl();
+  const { brandSlug, href } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const settingsModalHref = useSettingsModalHref();
   const surface = useOptionalResearchWorkSurface();
   const [search, setSearch] = useResearchQueryState();
@@ -430,7 +432,7 @@ function SignalDesk() {
 
   const publishingHref = brandSlug
     ? settingsModalHref('brand/accounts')
-    : orgHref(APP_ROUTES.SETTINGS.BRANDS);
+    : settingsHref(APP_ROUTES.SETTINGS.BRANDS);
   const sourceHealthHref = href(APP_ROUTES.DISCOVERY.TRENDS);
 
   const handleRefresh = useCallback(() => {
@@ -558,7 +560,7 @@ function SignalDesk() {
             </span>,
             <a
               className="underline"
-              href={href(APP_ROUTES.SETTINGS.PROFILE)}
+              href={settingsHref(APP_ROUTES.SETTINGS.PROFILE)}
               key="context"
             >
               {translateDesk('editContext')}

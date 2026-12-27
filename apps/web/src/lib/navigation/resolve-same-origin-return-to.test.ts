@@ -67,8 +67,8 @@ describe('resolveSameOriginReturnTo', () => {
   });
 
   it('accepts a plain same-origin relative path', () => {
-    expect(
-      resolveSameOriginReturnTo('/settings/publishing', DEFAULT_PATH),
-    ).toBe('/settings/publishing');
+    expect(resolveSameOriginReturnTo('/publishing/posts', DEFAULT_PATH)).toBe(
+      '/publishing/posts',
+    );
   });
 });

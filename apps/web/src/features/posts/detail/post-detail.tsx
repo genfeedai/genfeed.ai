@@ -23,6 +23,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { toConnectedAccount } from '@genfeedai/helpers/publisher/connected-account.helper';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import {
   getPostsPlatformLabel,
   getPublishingPostHref,
@@ -68,7 +69,6 @@ import { usePostDetail } from '@/features/posts/hooks/use-post-detail/use-post-d
 import { usePostDetailFailedTargets } from '@/features/posts/hooks/use-post-detail/use-post-detail-failed-targets';
 import { usePostTranslation } from '@/features/posts/hooks/use-post-translation/use-post-translation';
 import { useProviderDraftLabel } from '@/features/posts/shared/use-provider-draft-label';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import type {
   PostReviewSummary,
   PostSidebarPublishedPage,

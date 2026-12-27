@@ -551,42 +551,6 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
       },
     ],
   },
-  [APP_ROUTES.SETTINGS.ROOT]: {
-    placeholder: 'Describe what you want to configure...',
-    suggestedActions: [
-      {
-        icon: createElement(Settings, {
-          className: 'size-5 text-foreground/50',
-        }),
-        label: 'Configure',
-        prompt: 'Help me configure my account settings',
-      },
-      {
-        icon: createElement(Wrench, { className: 'size-5 text-foreground/50' }),
-        label: 'Connect',
-        prompt: 'Help me connect a new social media account',
-      },
-    ],
-  },
-  [APP_ROUTES.SETTINGS.MODEL_TRAININGS]: {
-    placeholder: 'Ask about your trainings...',
-    suggestedActions: [
-      {
-        icon: createElement(Sparkles, {
-          className: 'size-5 text-foreground/50',
-        }),
-        label: 'Train',
-        prompt: 'Help me start a new AI model training',
-      },
-      {
-        icon: createElement(ChartColumn, {
-          className: 'size-5 text-foreground/50',
-        }),
-        label: 'Status',
-        prompt: 'Show me the status of my model trainings',
-      },
-    ],
-  },
   ...Object.fromEntries(
     STUDIO_APP_ROUTE_PREFIXES.map((prefix) => [prefix, STUDIO_PAGE_CONTEXT]),
   ),

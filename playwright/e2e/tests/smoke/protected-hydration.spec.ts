@@ -67,11 +67,17 @@ for (const width of [390, 1440]) {
       for (const [index, route] of routes.entries()) {
         await test.step(route, async () => {
           await assertRouteRenders(page, route);
-          await expect(page).toHaveURL((url) => url.pathname === route);
-          const canvas = page.getByRole('region', {
-            name: 'Primary workspace canvas',
-            exact: true,
-          });
+          await expect(page).toHaveURL(
+            (url) => `${url.pathname}${url.search}` === route,
+          );
+          // A settings route opens its window, which hides the page behind it
+          // from the accessibility tree.
+          const canvas = route.includes('settings=')
+            ? page.getByTestId('settings-modal-page')
+            : page.getByRole('region', {
+                name: 'Primary workspace canvas',
+                exact: true,
+              });
           await expect(canvas).toBeVisible();
           await expect(canvas).not.toBeEmpty();
           expect(errors, `Browser errors on ${route}`).toEqual([]);

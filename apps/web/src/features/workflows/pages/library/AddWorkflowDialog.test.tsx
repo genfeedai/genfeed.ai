@@ -85,6 +85,7 @@ vi.mock('next/link', () => ({
 vi.mock('next/navigation', () => {
   const router = { push: mocks.push, replace: mocks.replace };
   return {
+    usePathname: () => '/',
     useRouter: () => router,
     useSearchParams: () => mocks.searchParams,
   };

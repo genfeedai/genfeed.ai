@@ -2,6 +2,7 @@
 
 import { ButtonVariant, CardEmptySize } from '@genfeedai/contracts';
 import { createPublishingCampaignRoute } from '@genfeedai/contracts/constants';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { toConnectedAccount } from '@helpers/publisher/connected-account.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
@@ -30,7 +31,6 @@ import { useRef, useState } from 'react';
 import { summarizeCampaignLifecycleItems } from '@/features/campaigns/campaigns-status';
 import { useCampaignAccounts } from '@/features/campaigns/hooks/use-campaign-accounts';
 import type { CampaignGenerateDialogProps } from '@/features/campaigns/props/campaign-setup.props';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 
 export default function CampaignGenerateDialog({
   campaign,

@@ -345,7 +345,7 @@ describe('AppRail', () => {
     render(
       <AppRail
         orgSlug="acme"
-        currentPath="/settings/personal"
+        currentPath="/support"
         onNavigationEvent={onNavigationEvent}
       />,
     );
@@ -1541,11 +1541,11 @@ describe('AppRail', () => {
     ).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Messages' })).toBeInTheDocument();
   });
-  it('does not highlight a product app on settings routes', () => {
+  it('does not highlight a product app on a page of none of them', () => {
     render(
       <AppRail
         orgSlug="acme"
-        currentPath="/acme/~/settings/brands"
+        currentPath="/acme/~/connect/social"
         pinnedAppIds={LAUNCHER_APP_IDS}
       />,
     );
@@ -1741,7 +1741,7 @@ describe('AppRail', () => {
 
     it.each([
       '/acme/my-brand/publishing/posts/post-1',
-      '/acme/~/settings/brands',
+      '/acme/~/agent?settings=organization%2Fbrands',
     ])('leaves every pinned app unselected on %s', (currentPath) => {
       render(
         <AppRail

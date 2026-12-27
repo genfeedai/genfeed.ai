@@ -119,7 +119,7 @@ describe('ResearchScanLimitAlert', () => {
     expect(alert).toHaveTextContent('Pro gives you 5 scans a day.');
     expect(screen.getByRole('link', { name: 'See plans' })).toHaveAttribute(
       'href',
-      '/acme/settings/subscription',
+      expect.stringContaining('settings=organization%2Fsubscription'),
     );
   });
 

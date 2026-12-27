@@ -81,6 +81,7 @@ vi.mock('next-intl', async () => {
 });
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/',
   useRouter: () => ({
     replace: mocks.replace,
@@ -347,7 +348,7 @@ describe('OrgLandingContent', () => {
     );
     expect(screen.getByRole('link', { name: /new brand/i })).toHaveAttribute(
       'href',
-      '/acme/~/settings/brands',
+      expect.stringContaining('settings=organization%2Fbrands'),
     );
   });
 
