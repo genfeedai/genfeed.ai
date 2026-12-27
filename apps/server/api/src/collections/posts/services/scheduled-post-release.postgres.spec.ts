@@ -124,7 +124,9 @@ describe.skipIf(!connectionString)(
       );
     /** Runs the publish job the post asked for last. */
     async function publish(id: string) {
-      const job = world.publishJobs.findLast(({ postId }) => postId === id);
+      const job = world.publishJobs
+        .filter(({ postId }) => postId === id)
+        .at(-1);
       if (!job) throw new Error('Scheduling asked for no publish job');
       await publisher.run(job);
     }
