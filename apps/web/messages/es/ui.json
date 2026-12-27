@@ -1637,7 +1637,6 @@
     "autoDescription": "Genfeed asigna a cada petición la opción adecuada.",
     "autoUsesDefault": "Auto usa tu opción predeterminada, {choice}.",
     "brandModels": "Modelos de marca",
-    "changeChoices": "Cambiar opciones…",
     "choices": {
       "article": {
         "draft": "Rápido y barato, para probar enfoques.",

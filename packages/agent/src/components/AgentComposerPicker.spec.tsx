@@ -1,4 +1,4 @@
-import { AgentModelChoices } from '@genfeedai/agent/components/AgentModelChoices';
+import { AgentComposerPicker } from '@genfeedai/agent/components/AgentComposerPicker';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import {
   CostTier,
@@ -67,7 +67,10 @@ vi.mock('next-intl', async () => {
   const { default: ui } = await import(
     '../../../../apps/web/messages/en/ui.json'
   );
-  return { useTranslations: createTranslateFromCatalog({ ui }) };
+  const { default: agent } = await import(
+    '../../../../apps/web/messages/en/agent.json'
+  );
+  return { useTranslations: createTranslateFromCatalog({ agent, ui }) };
 });
 
 function createModel(
@@ -109,9 +112,10 @@ interface ConversationProps {
 function Conversation({ apiService, initial, onChange }: ConversationProps) {
   const [choices, setChoices] = useState(initial);
   return (
-    <AgentModelChoices
+    <AgentComposerPicker
       apiService={apiService}
       creditsAvailable={100}
+      isChoosingModels
       modelChoices={choices}
       onModelChoiceChange={(type, selection) => {
         onChange(type, selection);
@@ -140,7 +144,23 @@ function renderChoices(
 const trigger = () =>
   screen.getByRole('button', { name: /results for this conversation/i });
 
-describe('AgentModelChoices', () => {
+/** Opens the picker, on one type when a name is given. */
+async function openPicker(
+  user: ReturnType<typeof userEvent.setup>,
+  name?: RegExp,
+) {
+  await user.click(trigger());
+  const picker = within(await screen.findByRole('dialog'));
+  const types = within(
+    await picker.findByRole('navigation', { name: 'What to make' }),
+  );
+  if (name) {
+    await user.click(types.getByRole('button', { name }));
+  }
+  return { picker, types };
+}
+
+describe('AgentComposerPicker on the web', () => {
   beforeAll(() => {
     Element.prototype.scrollIntoView = vi.fn();
     Element.prototype.hasPointerCapture = vi.fn(() => false);
@@ -152,35 +172,34 @@ describe('AgentModelChoices', () => {
     account.patchSettings.mockReset().mockResolvedValue({});
   });
 
-  it('lists every type on Auto without reading any model', async () => {
+  it('lists every type and reads only the one it opens on', async () => {
     const getModels = vi.fn().mockResolvedValue([]);
     const { user } = renderChoices(getModels);
 
-    expect(trigger().textContent).toBe('Auto');
-    await user.click(trigger());
+    expect(trigger()).toHaveTextContent('Auto');
+    const { types } = await openPicker(user);
 
-    const rows = await screen.findAllByRole('menuitem');
-    expect(rows.map((row) => row.textContent)).toEqual([
-      'ImageAuto',
-      'VideoAuto',
-      'Talking videosAuto',
-      'ArticlesAuto',
-      'PostsAuto',
-      'ConversationAuto',
-      'VoiceAuto',
-      'Change choices…',
+    expect(types.getAllByRole('button').map((row) => row.textContent)).toEqual([
+      'Image',
+      'Video',
+      'Talking videos',
+      'Articles',
+      'Posts',
+      'Conversation',
+      'Voice',
     ]);
-    expect(getModels).not.toHaveBeenCalled();
+    expect(getModels).toHaveBeenCalledTimes(1);
+    expect(getModels).toHaveBeenCalledWith(
+      expect.objectContaining({ category: ModelCategory.IMAGE }),
+    );
   });
 
-  it('opens the modal on the clicked type and keeps the picked result', async () => {
+  it('keeps the picked result and counts it on the button', async () => {
     const getModels = vi.fn().mockResolvedValue([draftImage, hdImage]);
     const { onChange, user } = renderChoices(getModels);
 
-    await user.click(trigger());
-    await user.click(await screen.findByRole('menuitem', { name: /^Image/ }));
-    const dialog = within(await screen.findByRole('dialog'));
-    const hd = await dialog.findByRole('radio', { name: /^HD/ });
+    const { picker, types } = await openPicker(user, /^Image/);
+    const hd = await picker.findByRole('radio', { name: /^HD/ });
     expect(hd).toHaveTextContent('Large One');
     expect(hd).toHaveTextContent('12');
     await user.click(hd);
@@ -189,7 +208,10 @@ describe('AgentModelChoices', () => {
       choiceId: 'hd',
       modelKey: '',
     });
-    await user.click(dialog.getByRole('button', { name: 'Done' }));
+    expect(types.getByRole('button', { name: /^Image/ })).toHaveTextContent(
+      'HD',
+    );
+    await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(trigger()).toHaveTextContent('Auto, 1 set');
   });
@@ -197,12 +219,8 @@ describe('AgentModelChoices', () => {
   it('shows no credit price for writing, which is billed by length', async () => {
     const { user } = renderChoices(vi.fn().mockResolvedValue([]));
 
-    await user.click(trigger());
-    await user.click(
-      await screen.findByRole('menuitem', { name: /^Articles/ }),
-    );
-    const dialog = within(await screen.findByRole('dialog'));
-    const choices = await dialog.findAllByRole('radio');
+    const { picker } = await openPicker(user, /^Articles/);
+    const choices = await picker.findAllByRole('radio');
 
     expect(choices).toHaveLength(3);
     for (const choice of choices) {
@@ -221,8 +239,8 @@ describe('AgentModelChoices', () => {
       { image: { choiceId: '', modelKey: hdImage.key } },
     );
 
-    await user.click(trigger());
-    const row = await screen.findByRole('menuitem', { name: /^Image/ });
+    const { types } = await openPicker(user);
+    const row = types.getByRole('button', { name: /^Image/ });
     expect(row).toHaveTextContent('Specific model');
     resolveModels([draftImage, hdImage]);
 
@@ -236,15 +254,13 @@ describe('AgentModelChoices', () => {
       .mockResolvedValue([draftImage, hdImage]);
     const { user } = renderChoices(getModels);
 
-    await user.click(trigger());
-    await user.click(await screen.findByRole('menuitem', { name: /^Image/ }));
-    const dialog = within(await screen.findByRole('dialog'));
+    const { picker } = await openPicker(user);
     expect(
-      await dialog.findByText('Could not load the models.'),
+      await picker.findByText('Could not load the models.'),
     ).toBeInTheDocument();
-    await user.click(dialog.getByRole('button', { name: 'Try again' }));
+    await user.click(picker.getByRole('button', { name: 'Try again' }));
 
-    expect(await dialog.findByRole('radio', { name: /^HD/ })).toBeEnabled();
+    expect(await picker.findByRole('radio', { name: /^HD/ })).toBeEnabled();
   });
 
   it('never offers a result on a model the organization turned off', async () => {
@@ -253,12 +269,10 @@ describe('AgentModelChoices', () => {
       vi.fn().mockResolvedValue([draftImage, hdImage]),
     );
 
-    await user.click(trigger());
-    await user.click(await screen.findByRole('menuitem', { name: /^Image/ }));
-    const dialog = within(await screen.findByRole('dialog'));
-    await dialog.findByRole('radio', { name: /^Draft/ });
+    const { picker } = await openPicker(user, /^Image/);
+    await picker.findByRole('radio', { name: /^Draft/ });
 
-    expect(dialog.queryByText('Large One')).toBeNull();
+    expect(picker.queryByText('Large One')).toBeNull();
   });
 
   async function openType(
@@ -270,40 +284,39 @@ describe('AgentModelChoices', () => {
   ) {
     brandState.settings = { enabledModelIds: models.map(({ key }) => key) };
     const { user } = renderChoices(vi.fn().mockResolvedValue(models), initial);
-    await user.click(trigger());
-    await user.click(await screen.findByRole('menuitem', { name }));
-    return { dialog: within(await screen.findByRole('dialog')), user };
+    const { picker } = await openPicker(user, name);
+    return { picker, user };
   }
 
   it('makes the picked result the default, and removes it again', async () => {
-    const { dialog, user } = await openType(/^Image/, {
+    const { picker, user } = await openType(/^Image/, {
       initial: { image: { choiceId: 'hd', modelKey: '' } },
     });
 
-    await user.click(dialog.getByRole('button', { name: 'Make default' }));
+    await user.click(picker.getByRole('button', { name: 'Make default' }));
     expect(account.patchSettings).toHaveBeenLastCalledWith('user-1', {
       defaultImageModel: 'choice:hd',
     });
     expect(
-      await dialog.findByText('This is your default in every conversation.'),
+      await picker.findByText('This is your default in every conversation.'),
     ).toBeInTheDocument();
 
-    await user.click(dialog.getByRole('button', { name: 'Remove default' }));
+    await user.click(picker.getByRole('button', { name: 'Remove default' }));
     expect(account.patchSettings).toHaveBeenLastCalledWith('user-1', {
       defaultImageModel: null,
     });
     expect(
-      await dialog.findByRole('button', { name: 'Make default' }),
+      await picker.findByRole('button', { name: 'Make default' }),
     ).toBeInTheDocument();
   });
 
   it('saves a video result for videos with and without a first picture', async () => {
-    const { dialog, user } = await openType(/^Video/, {
+    const { picker, user } = await openType(/^Video/, {
       initial: { video: { choiceId: 'hd', modelKey: '' } },
       models: [],
     });
 
-    await user.click(dialog.getByRole('button', { name: 'Make default' }));
+    await user.click(picker.getByRole('button', { name: 'Make default' }));
     expect(account.patchSettings).toHaveBeenCalledWith('user-1', {
       defaultImageToVideoModel: 'choice:hd',
       defaultVideoModel: 'choice:hd',
@@ -311,7 +324,7 @@ describe('AgentModelChoices', () => {
   });
 
   it('saves an exact video model only where that model can start', async () => {
-    const { dialog, user } = await openType(/^Video/, {
+    const { picker, user } = await openType(/^Video/, {
       initial: {
         video: {
           choiceId: '',
@@ -321,7 +334,7 @@ describe('AgentModelChoices', () => {
       models: [],
     });
 
-    await user.click(dialog.getByRole('button', { name: 'Make default' }));
+    await user.click(picker.getByRole('button', { name: 'Make default' }));
     expect(account.patchSettings).toHaveBeenCalledWith('user-1', {
       defaultVideoModel: MODEL_KEYS.REPLICATE_WAN_VIDEO_WAN_2_7_T2V,
     });
@@ -329,45 +342,45 @@ describe('AgentModelChoices', () => {
 
   it('says what Auto starts on when a default is saved', async () => {
     account.settings = { defaultImageModel: 'choice:hd' };
-    const { dialog } = await openType(/^Image/);
+    const { picker } = await openType(/^Image/);
 
     expect(
-      await dialog.findByText('Auto uses your default, HD.'),
+      await picker.findByText('Auto uses your default, HD.'),
     ).toBeInTheDocument();
     expect(
-      dialog.getByRole('button', { name: 'Remove default' }),
+      picker.getByRole('button', { name: 'Remove default' }),
     ).toBeInTheDocument();
   });
 
   it('keeps the pick and says so when the default cannot be saved', async () => {
     account.patchSettings.mockRejectedValue(new Error('offline'));
-    const { dialog, user } = await openType(/^Articles/, {
+    const { picker, user } = await openType(/^Articles/, {
       initial: { article: { choiceId: 'finished', modelKey: '' } },
     });
 
     await user.click(
-      dialog.getByRole('button', {
+      picker.getByRole('button', {
         name: 'Make default for articles and posts',
       }),
     );
-    expect(await dialog.findByRole('alert')).toHaveTextContent(
+    expect(await picker.findByRole('alert')).toHaveTextContent(
       'Could not save your default. Try again.',
     );
     expect(
-      dialog.getByRole('button', {
+      picker.getByRole('button', {
         name: 'Make default for articles and posts',
       }),
     ).toBeEnabled();
   });
 
   it('offers no default for a type that has nowhere to save one', async () => {
-    const { dialog } = await openType(/^Talking videos/, {
+    const { picker } = await openType(/^Talking videos/, {
       initial: { avatar: { choiceId: 'hd', modelKey: '' } },
       models: [],
     });
 
     expect(
-      dialog.queryByRole('button', { name: /default/i }),
+      picker.queryByRole('button', { name: /default/i }),
     ).not.toBeInTheDocument();
   });
 });

@@ -57,7 +57,7 @@ describe('AgentChatInputToolbar', () => {
     expect(screen.queryByText(/^Lock /)).not.toBeInTheDocument();
   });
 
-  it('labels real setup and attachment controls only inside the sidebar', async () => {
+  it('opens attachments and the Library from a bare plus', async () => {
     const onInsertReference = vi.fn();
     render(
       <ConversationComposerShellProvider
@@ -80,7 +80,7 @@ describe('AgentChatInputToolbar', () => {
       screen.queryByRole('button', { name: 'Enhance prompt' }),
     ).not.toBeInTheDocument();
     const attach = screen.getByRole('button', { name: 'Add context' });
-    expect(attach).toHaveTextContent('Reference');
+    expect(attach.textContent).toBe('');
     fireEvent.pointerDown(attach);
     fireEvent.click(
       await screen.findByRole('menuitem', {
@@ -90,7 +90,7 @@ describe('AgentChatInputToolbar', () => {
     expect(onInsertReference).toHaveBeenCalledOnce();
   });
 
-  it('keeps only Send on the right and Add context last on the left', () => {
+  it('keeps Add context on the left, and the picker before Send on the right', () => {
     render(
       <ConversationComposerShellProvider
         contextLabel="Library"
@@ -102,6 +102,7 @@ describe('AgentChatInputToolbar', () => {
         <AgentChatInputToolbar
           {...buildDefaultProps({
             isEmptyComposer: false,
+            modelChoices: <button type="button" aria-label="Picker" />,
             promptText: 'Plan next week',
           })}
         />
@@ -119,7 +120,7 @@ describe('AgentChatInputToolbar', () => {
       Array.from(right?.querySelectorAll('button') ?? []).map((button) =>
         button.getAttribute('aria-label'),
       ),
-    ).toEqual(['Send message']);
+    ).toEqual(['Picker', 'Send message']);
   });
 
   it('hides the agent-only controls but keeps Send for other hosts', () => {

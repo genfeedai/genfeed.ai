@@ -1,7 +1,7 @@
 import { orgPath } from '@e2e/utils/app-chrome';
 import { ModelLifecycle } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { AgentPage } from '../../pages/agent.page';
 import { mockAgentSocketHandshake } from '../../utils/agent-socket';
@@ -154,12 +154,18 @@ async function mockConversation(page: Page, messages: object[]): Promise<void> {
 const choicesButton = (page: Page) =>
   page.getByRole('button', { name: /^Results for this conversation: / });
 
-async function openChoices(page: Page, type: string): Promise<void> {
+const typeRow = (panel: Locator, type: string) =>
+  panel
+    .getByRole('navigation', { name: 'What to make' })
+    .getByRole('button', { name: new RegExp(`^${type}`) });
+
+async function openChoices(page: Page, type: string): Promise<Locator> {
   await choicesButton(page).click();
-  await page.getByRole('menuitem', { name: new RegExp(`^${type}`) }).click();
-  await expect(
-    page.getByRole('dialog', { name: 'What do you want to make?' }),
-  ).toBeVisible();
+  const panel = page.getByRole('dialog', {
+    name: 'Results for this conversation',
+  });
+  await typeRow(panel, type).click();
+  return panel;
 }
 
 test.describe('Results picked for a conversation', () => {
@@ -178,30 +184,16 @@ test.describe('Results picked for a conversation', () => {
 
     const agentPage = new AgentPage(page);
     await agentPage.goto();
-    await openChoices(page, 'Image');
+    const panel = await openChoices(page, 'Image');
+    await panel.getByRole('radio', { name: /^HD/ }).click();
+    await typeRow(panel, 'Video').click();
+    await panel.getByRole('radio', { name: /^Draft/ }).click();
 
-    const dialog = page.getByRole('dialog', {
-      name: 'What do you want to make?',
-    });
-    await dialog.getByRole('radio', { name: /^HD/ }).click();
-    await dialog
-      .getByRole('navigation', { name: 'What to make' })
-      .getByRole('button', { name: /^Video/ })
-      .click();
-    await dialog.getByRole('radio', { name: /^Draft/ }).click();
-    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
-
-    await choicesButton(page).click();
-    await expect(page.getByRole('menuitem', { name: /^Image/ })).toContainText(
-      'HD',
-    );
-    await expect(page.getByRole('menuitem', { name: /^Video/ })).toContainText(
-      'Draft',
-    );
-    await expect(page.getByRole('menuitem', { name: /^Voice/ })).toContainText(
-      'Auto',
-    );
+    await expect(typeRow(panel, 'Image')).toContainText('HD');
+    await expect(typeRow(panel, 'Video')).toContainText('Draft');
+    await expect(typeRow(panel, 'Voice')).toHaveText('Voice');
     await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
 
     await agentPage.chatInput.click();
     await agentPage.chatInput.pressSequentially('One launch image');
@@ -235,12 +227,9 @@ test.describe('Results picked for a conversation', () => {
     await expect(choicesButton(page)).toContainText('1 set', {
       timeout: 20_000,
     });
-    await openChoices(page, 'Image');
-    const dialog = page.getByRole('dialog', {
-      name: 'What do you want to make?',
-    });
-    await dialog.getByRole('button', { name: 'Use a specific model' }).click();
-    await dialog
+    const panel = await openChoices(page, 'Image');
+    await panel.getByRole('button', { name: 'Use a specific model' }).click();
+    await panel
       .getByRole('option')
       .filter({ has: page.getByText('FLUX.3', { exact: true }) })
       .click();
@@ -251,7 +240,6 @@ test.describe('Results picked for a conversation', () => {
         image: { choiceId: '', modelKey: 'black-forest-labs/flux-3-image' },
         ...saved,
       });
-    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(choicesButton(page)).toContainText('2 set');
   });
 
@@ -388,14 +376,11 @@ test.describe('Results picked for a conversation', () => {
     });
 
     await new AgentPage(page).goto();
-    await openChoices(page, 'Video');
-    const dialog = page.getByRole('dialog', {
-      name: 'What do you want to make?',
-    });
-    await dialog.getByRole('radio', { name: /^Draft/ }).click();
-    await dialog.getByRole('button', { name: 'Make default' }).click();
+    const panel = await openChoices(page, 'Video');
+    await panel.getByRole('radio', { name: /^Draft/ }).click();
+    await panel.getByRole('button', { name: 'Make default' }).click();
     await expect(
-      dialog.getByText('This is your default in every conversation.'),
+      panel.getByText('This is your default in every conversation.'),
     ).toBeVisible();
     expect(settings).toEqual({
       defaultImageToVideoModel: 'choice:draft',

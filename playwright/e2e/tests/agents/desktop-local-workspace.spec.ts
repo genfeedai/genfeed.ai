@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { mockAgentSocketHandshake } from '../../utils/agent-socket';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
@@ -243,10 +243,22 @@ async function mockLocalThread(page: Page): Promise<void> {
   });
 }
 
+/** Opens the prompt bar's one setup control, where the CLI's settings live. */
+async function openPicker(page: Page): Promise<Locator> {
+  await page
+    .getByRole('button', { name: /^What runs this conversation: Claude Code/ })
+    .click();
+  const picker = page.getByRole('dialog', {
+    name: 'What runs this conversation',
+  });
+  await expect(picker).toBeVisible();
+  return picker;
+}
+
 test.describe('Local agent work on this computer', () => {
   test.setTimeout(120_000);
 
-  test('the project folder sits next to the runtime picker and follows the choice', async ({
+  test('the project folder sits in the picker with the CLI and follows the choice', async ({
     authenticatedPage: page,
   }) => {
     await page.setViewportSize({ height: 900, width: 1440 });
@@ -257,12 +269,14 @@ test.describe('Local agent work on this computer', () => {
     await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page, page.url());
 
-    const bar = page.getByTestId('agent-desktop-runtime-bar');
-    await bar.getByRole('button', { name: 'Choose a project folder' }).click();
+    const picker = await openPicker(page);
+    await picker
+      .getByRole('button', { name: 'Choose a project folder' })
+      .click();
     await page.getByRole('menuitem', { name: 'Choose folder…' }).click();
 
     await expect(
-      bar.getByRole('button', { name: `Project folder ${FOLDER}` }),
+      picker.getByRole('button', { name: `Project folder ${FOLDER}` }),
     ).toContainText('Koro');
   });
 
@@ -277,7 +291,8 @@ test.describe('Local agent work on this computer', () => {
     await page.goto(`${ORG}/agent/${THREAD_ID}`);
     await assertNoErrorBoundaryFallback(page, page.url());
 
-    await page
+    const picker = await openPicker(page);
+    await picker
       .getByRole('button', { name: 'Tools on this computer, 1 missing' })
       .click();
 
