@@ -13,6 +13,7 @@ import { IngredientsService } from '@api/collections/ingredients/services/ingred
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { AssetAccessGuard } from '@api/guards/asset-access.guard';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -57,6 +58,7 @@ import { ModuleRef } from '@nestjs/core';
 import type { Request } from 'express';
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('ingredients')
 @UseGuards(RolesGuard)
 export class IngredientsRelationshipsController {
@@ -329,6 +331,8 @@ export class IngredientsRelationshipsController {
     };
   }
 
+  // Lists posts, so it follows the rule of the post lists.
+  @AssignedBrandsOnly()
   @Get(':ingredientId/posts')
   @UseGuards(AssetAccessGuard)
   @LogMethod({ logEnd: false, logError: true, logStart: true })

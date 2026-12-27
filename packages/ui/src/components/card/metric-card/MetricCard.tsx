@@ -109,6 +109,7 @@ const MetricCard = memo(function MetricCard({
   className,
   icon: _Icon,
   isLoading = false,
+  isTrendNeutral = false,
   label,
   size = 'md',
   tone = 'default',
@@ -156,9 +157,11 @@ const MetricCard = memo(function MetricCard({
         <span
           className={cn(
             'inline-flex items-center gap-1 text-xs font-medium tabular-nums',
-            isPositiveTrend && 'text-success',
-            isNegativeTrend && 'text-destructive',
-            !isPositiveTrend && !isNegativeTrend && 'text-muted-foreground',
+            isTrendNeutral || !TrendIcon
+              ? 'text-muted-foreground'
+              : isPositiveTrend
+                ? 'text-success'
+                : 'text-destructive',
           )}
         >
           {TrendIcon ? (

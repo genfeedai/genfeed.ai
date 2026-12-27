@@ -64,6 +64,11 @@ describe('MetricCard', () => {
     expect(screen.getByText('Total tags')).toBeInTheDocument();
   });
 
+  it('does not judge a trend that is neither good nor bad', () => {
+    render(<MetricCard isTrendNeutral label="Spend" trend={12} value="€6" />);
+    expect(screen.getByText('+12%')).toHaveClass('text-muted-foreground');
+  });
+
   it('hides trend when the prop is omitted or non-finite', () => {
     const { container, rerender } = render(
       <MetricCard label="Pending posts" value="9" />,

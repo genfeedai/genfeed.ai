@@ -167,6 +167,12 @@
     "total": "anuncios",
     "noPreview": "La plataforma publicitaria no devolvió ninguna imagen de este anuncio.",
     "rankedBy": "Todos los anuncios activos en estas fechas, de mayor a menor {metric}.",
+    "rankedMetrics": {
+      "spend": "gasto",
+      "roas": "ROAS",
+      "conversions": "conversiones",
+      "clicks": "clics"
+    },
     "rankedByCtr": "Todos los anuncios activos en estas fechas, de mayor a menor CTR. Los anuncios con menos de {minimum} impresiones van al final, porque su tasa se debe sobre todo al azar.",
     "empty": {
       "title": "Ningún anuncio estuvo activo en estas fechas",
@@ -175,6 +181,44 @@
     "errors": {
       "results": "No se pudieron cargar los resultados de estos anuncios",
       "previews": "No se pudieron cargar las imágenes de los anuncios. Los resultados siguen abajo."
+    }
+  },
+  "overview": {
+    "title": "Resumen de anuncios",
+    "accounts": "Cuentas publicitarias",
+    "currency": "Moneda",
+    "compared": "Comparado con los {days} días anteriores.",
+    "notCompared": "Sin comparación: no se pudieron leer los resultados del periodo anterior de todas las cuentas.",
+    "nothingBefore": "Ningún anuncio estuvo activo en los {days} días anteriores, así que no hay nada con qué comparar.",
+    "openCampaigns": "Abrir las campañas de {name}",
+    "openCreatives": "Abrir {name} en Creatividades",
+    "perDay": {
+      "spend": "Gasto por día",
+      "clicks": "Clics por día",
+      "empty": "Ningún anuncio estuvo activo en estas fechas"
+    },
+    "highlights": {
+      "strongest": "Mejores anuncios",
+      "weakest": "Peores anuncios",
+      "basis": "Por CTR, entre los anuncios con al menos {minimum} impresiones.",
+      "empty": "No hay suficientes anuncios con tantas impresiones"
+    },
+    "notes": {
+      "failedLogins": "Faltan algunas cuentas publicitarias: no se pudo leer {platforms}.",
+      "failedAccounts": "No se pudieron cargar los resultados de {accounts}, así que los totales no los incluyen.",
+      "tooMany": "Se muestran {shown} de {total} cuentas publicitarias. Elige otras en Filtros.",
+      "currency": "Los totales, las tendencias y los gráficos cubren las cuentas en {currency}. Los importes en otras monedas no se suman.",
+      "withoutDays": "No aparecen en los gráficos, porque la plataforma no da resultados por día aquí: {accounts}.",
+      "failedDays": "No aparecen en los gráficos, porque no se pudieron cargar sus resultados diarios: {accounts}.",
+      "failedAds": "No se pudieron clasificar los anuncios de {accounts}."
+    },
+    "failed": {
+      "title": "No se pudieron cargar los resultados de tus anuncios",
+      "description": "Inténtalo de nuevo. Si sigue fallando, vuelve a conectar la plataforma publicitaria."
+    },
+    "noAccounts": {
+      "title": "No hay cuentas publicitarias en tus conexiones",
+      "description": "Pide acceso a una cuenta en la plataforma publicitaria y actualiza esta página."
     }
   }
 }
