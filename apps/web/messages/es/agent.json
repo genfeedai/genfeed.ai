@@ -630,6 +630,7 @@
     "stopAndRetry": "Detener y reintentar"
   },
   "threadView": {
+    "quote": "Citar",
     "scrollToLatest": "Ir al último mensaje"
   },
   "referenceMentions": {
