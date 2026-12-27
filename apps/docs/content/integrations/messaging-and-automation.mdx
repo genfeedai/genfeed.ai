@@ -1,5 +1,5 @@
 ---
-description: 'Configure Discord, Slack, Telegram, WhatsApp, Messenger, and Unipile messaging integrations with their authentication, scope, and verification boundaries.'
+description: 'Configure Discord, Slack, Telegram, WhatsApp, and Messenger messaging integrations with their authentication, scope, and verification boundaries.'
 ---
 
 # Messaging and Automation
@@ -152,20 +152,6 @@ To talk to the Genfeed agent, connect Messenger under Chat apps in your settings
 and press Get Started in the chat that opens. The conversation also appears in
 your Genfeed threads. Messenger accepts answers for 24 hours after your last
 message. Messages to this Page do not appear in the social inbox.
-
-## Unipile
-
-Unipile provides one organization integration for connected accounts,
-messages, email, and calendars. Configure it with:
-
-- the dashboard API key;
-- the account-specific DSN base URL ending in `/api/v1`;
-- an optional default account ID; and
-- an optional allowlist of account IDs.
-
-Organization configuration is preferred. Self-hosted deployments can provide
-`UNIPILE_API_KEY` and `UNIPILE_API_BASE_URL` as a fallback. Genfeed normalizes
-the DSN, encrypts the token, and enforces the configured account allowlist.
 
 ## Automation checklist
 

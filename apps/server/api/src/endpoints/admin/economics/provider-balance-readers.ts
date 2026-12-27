@@ -341,9 +341,4 @@ export const PLATFORM_PROVIDERS: readonly PlatformProvider[] = [
     name: 'TypeSafe Jev',
     key: 'TYPESAFE_API_KEY',
   },
-  {
-    provider: 'unipile',
-    name: 'Unipile',
-    key: 'UNIPILE_API_KEY',
-  },
 ];
