@@ -22,8 +22,8 @@ import { MarketplaceCreditPurchaseService } from '@api/marketplace-integration/m
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import {
   ActivitySource,
-  BillingAccountMemberRole,
   CreditTransactionCategory,
+  MemberRole,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -179,6 +179,16 @@ describe.skipIf(!connectionString)(
     let credits: CreditsUtilsService;
     let signServiceToken: ReturnType<typeof vi.fn>;
 
+    // Role keys are unique and shared by every organization, so they stay.
+    const roleId = async (key: MemberRole): Promise<string> => {
+      const role = await database().role.upsert({
+        create: { key, label: key },
+        update: {},
+        where: { key },
+      });
+      return role.id;
+    };
+
     async function seedWallet(balance: number): Promise<void> {
       const db = database();
       await db.user.create({
@@ -194,10 +204,19 @@ describe.skipIf(!connectionString)(
           userId,
         },
       });
-      await db.billingAccountMember.create({
+      const brand = await db.brand.create({
         data: {
-          billingAccountId,
-          role: BillingAccountMemberRole.OWNER,
+          label: 'Brand',
+          organizationId,
+          slug: `brand-${suffix}`,
+          userId,
+        },
+      });
+      await db.member.create({
+        data: {
+          currentBrandId: brand.id,
+          organizationId,
+          roleId: await roleId(MemberRole.OWNER),
           userId,
         },
       });
@@ -305,8 +324,9 @@ describe.skipIf(!connectionString)(
       const scoped = { organizationId };
       await db.creditTransaction.deleteMany({ where: scoped });
       await db.creditBalance.deleteMany({ where: scoped });
+      await db.member.deleteMany({ where: scoped });
+      await db.brand.deleteMany({ where: scoped });
       await db.organization.deleteMany({ where: { id: organizationId } });
-      await db.billingAccountMember.deleteMany({ where: { billingAccountId } });
       await db.billingAccount.deleteMany({ where: { id: billingAccountId } });
       await db.user.deleteMany({ where: { id: userId } });
     });
@@ -613,15 +633,15 @@ describe.skipIf(!connectionString)(
       expect(marketplace.recordCalls).toBe(0);
     });
 
-    const revokeBillingRole = () =>
-      database().billingAccountMember.updateMany({
-        data: { isDeleted: true },
-        where: { billingAccountId, userId },
+    const demoteBuyer = async () =>
+      database().member.updateMany({
+        data: { roleId: await roleId(MemberRole.CREATOR) },
+        where: { organizationId, userId },
       });
 
     it('takes nothing from a member who may not spend for the workspace', async () => {
       await seedWallet(5000);
-      await revokeBillingRole();
+      await demoteBuyer();
 
       await expect(pay()).rejects.toMatchObject({
         message: 'An owner or admin of this workspace can do this.',
@@ -638,7 +658,7 @@ describe.skipIf(!connectionString)(
       marketplace.recordMode = 'down';
       marketplace.refundMode = 'down';
       await expect(pay()).rejects.toThrow('could not confirm');
-      await revokeBillingRole();
+      await demoteBuyer();
 
       marketplace.recordMode = 'ok';
 

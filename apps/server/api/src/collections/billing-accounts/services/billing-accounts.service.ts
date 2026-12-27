@@ -295,9 +295,8 @@ export class BillingAccountsService {
   }
 
   /**
-   * Who may spend for an organization: its owners and admins, and whoever
-   * administers the billing account behind it. A key is checked as the member
-   * it belongs to.
+   * Who may spend an organization's credits on the marketplace: its owners and
+   * admins. A key is checked as the member it belongs to.
    */
   async requirePurchaser(
     organizationId: string,
@@ -308,16 +307,7 @@ export class BillingAccountsService {
       where: scopedWhere(organizationId, { isActive: true, userId }),
     });
     const roleKey = member?.role.key;
-    if (roleKey === MemberRole.OWNER || roleKey === MemberRole.ADMIN) return;
-
-    const organization = await this.prisma.organization.findFirst({
-      select: { billingAccountId: true },
-      where: { id: organizationId, isDeleted: false },
-    });
-    const billingRole = organization?.billingAccountId
-      ? await this.findRole(organization.billingAccountId, userId)
-      : null;
-    if (!billingAccountRoleSatisfies(billingRole, MUTATING_ROLE)) {
+    if (roleKey !== MemberRole.OWNER && roleKey !== MemberRole.ADMIN) {
       throw new ForbiddenException(
         'An owner or admin of this workspace can do this.',
       );

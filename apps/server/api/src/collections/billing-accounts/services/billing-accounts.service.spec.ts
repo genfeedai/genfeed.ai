@@ -448,65 +448,44 @@ describe('BillingAccountsService', () => {
   });
 
   describe('requirePurchaser', () => {
-    it.each<[string, (w: World) => void]>([
-      [
-        'a workspace owner',
-        (w) => w.orgRole('org_1', 'buyer', MemberRole.OWNER),
-      ],
-      [
-        'a workspace admin',
-        (w) => w.orgRole('org_1', 'buyer', MemberRole.ADMIN),
-      ],
-      [
-        'a member who administers the billing account',
-        (w) => {
-          w.orgRole('org_1', 'buyer', MemberRole.CREATOR);
-          w.billingRole(
-            'ba_1',
-            'buyer',
-            BillingAccountMemberRole.ADMINISTRATOR,
-          );
-        },
-      ],
-    ])('lets %s spend', async (_name, arrange) => {
-      const w = sharedAccount();
-      arrange(w);
+    it.each([MemberRole.OWNER, MemberRole.ADMIN])(
+      'lets a workspace %s spend',
+      async (role) => {
+        const w = sharedAccount();
+        w.orgRole('org_1', 'buyer', role);
 
-      await expect(
-        w.service.requirePurchaser('org_1', 'buyer'),
-      ).resolves.toBeUndefined();
-    });
+        await expect(
+          w.service.requirePurchaser('org_1', 'buyer'),
+        ).resolves.toBeUndefined();
+      },
+    );
 
     it.each<[string, (w: World) => void]>([
       ['a plain member', () => undefined],
       [
-        'a member who may only view billing',
-        (w) => w.billingRole('ba_1', 'buyer', BillingAccountMemberRole.VIEWER),
+        'a member who owns the billing account',
+        (w) => w.billingRole('ba_1', 'buyer', BillingAccountMemberRole.OWNER),
       ],
       [
         'an owner of another workspace',
         (w) => w.orgRole('org_2', 'buyer', MemberRole.OWNER),
-      ],
-      [
-        'the owner of another billing account',
-        (w) => w.billingRole('ba_2', 'buyer', BillingAccountMemberRole.OWNER),
       ],
     ])('tells %s who can', async (_name, arrange) => {
       const w = sharedAccount();
       w.orgRole('org_1', 'buyer', MemberRole.CREATOR);
       arrange(w);
 
-      await expect(
-        w.service.requirePurchaser('org_1', 'buyer'),
-      ).rejects.toThrow('An owner or admin of this workspace can do this.');
+      const refused = w.service.requirePurchaser('org_1', 'buyer');
+
+      await expect(refused).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(refused).rejects.toThrow(
+        'An owner or admin of this workspace can do this.',
+      );
     });
 
-    it('refuses a member of a workspace without a billing account', async () => {
-      const w = sharedAccount();
-      w.orgRole('org_2', 'buyer', MemberRole.CREATOR);
-
+    it('refuses a person who is not a member', async () => {
       await expect(
-        w.service.requirePurchaser('org_2', 'buyer'),
+        sharedAccount().service.requirePurchaser('org_1', 'stranger'),
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
   });

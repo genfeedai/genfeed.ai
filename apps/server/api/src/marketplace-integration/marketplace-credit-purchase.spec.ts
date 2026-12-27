@@ -41,9 +41,7 @@ function setup(role: MemberRole) {
     { signServiceToken: async () => 'token' } as unknown as BetterAuthService,
     new BillingAccountsService(
       asPrismaService({
-        billingAccountMember: { findFirst: async () => null },
         member: { findFirst: async () => ({ role: { key: role } }) },
-        organization: { findFirst: async () => ({ billingAccountId: 'ba-1' }) },
       }),
       createMockLogger(),
     ),
@@ -79,7 +77,7 @@ describe('who may pay for a marketplace listing with credits', () => {
     expect(charged).toEqual([]);
   });
 
-  it('has the billing roles in its module', () => {
+  it('has the buyer check in its module', () => {
     expect(
       Reflect.getMetadata(
         MODULE_METADATA.IMPORTS,
