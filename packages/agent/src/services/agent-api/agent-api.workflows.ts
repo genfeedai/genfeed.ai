@@ -1,5 +1,6 @@
 import type {
   ManualReviewTurboRunPayload,
+  TurboRunItemDecision,
   WorkflowInterfaceField,
   WorkflowInterfaceSchema,
   WorkflowTriggerScope,
@@ -85,6 +86,25 @@ export async function getTurboRun(
     `${api.config.baseUrl}${API_ENDPOINTS.TURBO_RUNS}/${encodeURIComponent(turboRunId)}`,
     { signal },
     'Failed to fetch the Turbo run',
+    'Invalid Turbo run response.',
+  );
+}
+
+/** Approves or refuses one draft of a run and returns the run as it now is. */
+export async function decideTurboRunItem(
+  api: AgentBaseApiService,
+  turboRunId: string,
+  itemId: string,
+  decision: TurboRunItemDecision,
+): Promise<ITurboRunSummary> {
+  return api.fetchResource<ITurboRunSummary>(
+    `${api.config.baseUrl}${API_ENDPOINTS.TURBO_RUNS}/${encodeURIComponent(turboRunId)}/items/action`,
+    {
+      body: JSON.stringify({ ...decision, itemIds: [itemId] }),
+      headers: await api.headers(),
+      method: 'POST',
+    },
+    'Could not save this decision.',
     'Invalid Turbo run response.',
   );
 }

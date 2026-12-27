@@ -552,7 +552,27 @@
     "reviewAria": "Diesen {platform}-Beitrag in der Freigabewarteschlange prüfen",
     "rework": "Überarbeiten",
     "reworkAria": "Den Agent bitten, diesen {platform}-Beitrag zu überarbeiten",
-    "reworkRequested": "Überarbeitung angefordert"
+    "reworkRequested": "Überarbeitung angefordert",
+    "approve": "Genehmigen",
+    "approveAria": "Diesen {platform}-Beitrag genehmigen",
+    "refuse": "Ablehnen",
+    "refuseAria": "Diesen {platform}-Beitrag ablehnen",
+    "approved": "Genehmigt",
+    "approvedNoDate": "Genehmigt. Ein Datum fehlt noch.",
+    "changesRequested": "Änderungen angefordert",
+    "refused": "Abgelehnt",
+    "refusedBecause": "Abgelehnt: {reason}",
+    "decisionFailed": "Deine Entscheidung konnte nicht gespeichert werden. Versuche es erneut.",
+    "why": "Warum?",
+    "cancel": "Abbrechen",
+    "refuseNote": "Was stimmt nicht?",
+    "reasons": {
+      "off_voice": "Nicht meine Stimme",
+      "weak_idea": "Schwache Idee",
+      "wrong_facts": "Falsche Fakten",
+      "weak_visual": "Schlechtes Bild",
+      "other": "Etwas anderes"
+    }
   },
   "reviewGateCard": {
     "approve": "Genehmigen ({count})",
