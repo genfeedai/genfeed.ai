@@ -59,6 +59,7 @@ export const SCHEDULER_POST_TARGET_SELECT = {
   isDeleted: true,
   label: true,
   lastAttemptAt: true,
+  nextScheduledDate: true,
   order: true,
   organizationId: true,
   platform: true,

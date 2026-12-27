@@ -78,6 +78,7 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { validateChannelTargetSettings } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
+import type { ScheduleRecoveryFrom } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type {
   IReleaseGroup,
   PostGroupCreateProvenance,
@@ -233,19 +234,14 @@ export class PostGroupsService {
     );
   }
 
-  /**
-   * Publish one target immediately, stamped with server time. A client
-   * timestamp round-tripped through the strict future validator turns
-   * "Publish now" into a 400 (clock skew / latency puts it >1s in the past)
-   * or a silent schedule (skew ahead pushes it past the due-now window), so
-   * the explicit action carries no timestamp at all.
-   */
+  /** The server stamps publish-now. A previous date is only a replay guard. */
   async publishTargetNow(
     organizationId: string,
     userId: string,
     groupId: string,
     targetId: string,
     provenance?: PostGroupCreateProvenance,
+    recoveryFrom?: ScheduleRecoveryFrom,
   ): Promise<IReleaseGroup> {
     return this.scheduleTargetAt(
       organizationId,
@@ -254,6 +250,8 @@ export class PostGroupsService {
       targetId,
       new Date(),
       provenance,
+      'publish_now',
+      recoveryFrom,
     );
   }
 
@@ -283,12 +281,14 @@ export class PostGroupsService {
     scheduledDate: Date,
     provenance?: PostGroupCreateProvenance,
     workflowSource: ScheduledPostWorkflowSource = 'publish_now',
+    recoveryFrom?: ScheduleRecoveryFrom,
   ): Promise<IReleaseGroup> {
     return schedulePostGroupTarget(
       {
         groupId,
         organizationId,
         provenance,
+        recoveryFrom,
         scheduledDate,
         targetId,
         userId,

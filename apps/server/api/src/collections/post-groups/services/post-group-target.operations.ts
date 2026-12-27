@@ -4,7 +4,10 @@ import type {
   SchedulerPostTarget,
   SchedulerTx,
 } from '@api/collections/post-groups/services/post-group.types';
-import { resolveManualRetry } from '@api/collections/post-groups/services/post-group-approvals.util';
+import {
+  assertRecoverySchedule,
+  resolveManualRetry,
+} from '@api/collections/post-groups/services/post-group-approvals.util';
 import {
   syncAttachmentPostsAfterUpdate,
   syncReleaseAttachmentPosts,
@@ -57,6 +60,7 @@ import {
 import {
   type ChannelTargetInput,
   parseKnownPostVisibility,
+  type ScheduleRecoveryFrom,
   type UpdateChannelTargetInput,
   type UpdateReleaseGroupInput,
 } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
@@ -115,13 +119,10 @@ export type ReleaseTargetUpdateContext = {
   userId: string;
 };
 
-type SchedulePostGroupTargetParams = {
-  groupId: string;
-  organizationId: string;
+type SchedulePostGroupTargetParams = CanonicalReleaseLookup & {
   provenance?: PostGroupCreateProvenance;
+  recoveryFrom?: ScheduleRecoveryFrom;
   scheduledDate: Date;
-  targetId: string;
-  userId: string;
   workflowSource: ScheduledPostWorkflowSource;
   timezone?: string;
 };
@@ -388,6 +389,7 @@ async function scheduleTargetInTransaction(
     params.targetId,
   );
 
+  assertRecoverySchedule(target, params.recoveryFrom);
   await transitionScheduledTarget(
     tx,
     params,

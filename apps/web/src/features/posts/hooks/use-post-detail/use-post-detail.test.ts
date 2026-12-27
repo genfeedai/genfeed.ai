@@ -6,6 +6,10 @@ import {
   PostStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import {
+  ACCOUNT_GENERATION_POST_SOURCE,
+  GENERATION_PLACEHOLDER_TEXT,
+} from '@genfeedai/contracts/constants/account-generation.constant';
 import type { ICredential, IPost } from '@genfeedai/contracts/interfaces';
 import { createPostFixture } from '@genfeedai/helpers/testing/entity-fixtures';
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -156,6 +160,83 @@ describe('usePostDetail', () => {
     expect(result.current.post?.id).toBe('post-1');
     expect(result.current.isEditable).toBe(true);
     expect(mockFindOne).toHaveBeenCalledWith('post-1');
+  });
+
+  it('refreshes an open scheduled post after pickup and sees it published', async () => {
+    const scheduled = {
+      ...post,
+      scheduledDate: new Date(Date.now() + 2000).toISOString(),
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+    };
+    mockFindOne.mockResolvedValueOnce(scheduled).mockResolvedValue({
+      ...scheduled,
+      targetExecutionState: TargetExecutionState.PUBLISHED,
+      status: PostStatus.PUBLIC,
+    });
+    vi.useFakeTimers();
+    const { result, unmount } = renderHook(
+      () => usePostDetail({ postId: post.id, scope: PageScope.PUBLISHING }),
+      { wrapper: queryClientWrapper() },
+    );
+    try {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(500);
+      });
+      expect(result.current.post?.targetExecutionState).toBe(
+        TargetExecutionState.SCHEDULED,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(63000);
+      });
+      expect(result.current.post?.targetExecutionState).toBe(
+        TargetExecutionState.PUBLISHED,
+      );
+    } finally {
+      unmount();
+      vi.useRealTimers();
+    }
+  });
+
+  it('opens the completed recovery draft without seeding the editor with placeholder text', async () => {
+    const draft = {
+      ...post,
+      description: 'New caption for the video',
+      originalPostId: 'old',
+      source: ACCOUNT_GENERATION_POST_SOURCE,
+      targetExecutionState: TargetExecutionState.DRAFT,
+    };
+    mockFindOne
+      .mockResolvedValueOnce({
+        ...draft,
+        description: GENERATION_PLACEHOLDER_TEXT,
+        targetExecutionState: TargetExecutionState.PUBLISHING,
+      })
+      .mockResolvedValue(draft);
+    vi.useFakeTimers();
+    const { result, unmount } = renderHook(
+      () => usePostDetail({ postId: post.id, scope: PageScope.PUBLISHING }),
+      { wrapper: queryClientWrapper() },
+    );
+    try {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(500);
+      });
+      expect(result.current.descriptionDraft).not.toBe(
+        GENERATION_PLACEHOLDER_TEXT,
+      );
+      expect(result.current.isLoading).toBe(true);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(16000);
+      });
+      expect(result.current.post?.targetExecutionState).toBe(
+        TargetExecutionState.DRAFT,
+      );
+      expect(result.current.descriptionDraft).toBe(draft.description);
+      expect(result.current.isLoading).toBe(false);
+    } finally {
+      unmount();
+      vi.useRealTimers();
+    }
   });
 
   it('treats a response without a post id as missing', async () => {

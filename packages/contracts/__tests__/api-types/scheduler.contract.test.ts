@@ -21,6 +21,7 @@ import {
   isTerminalTargetExecutionState,
   MAX_THREAD_DELAY_MINUTES,
   mapPostStatusToCanonicalWrite,
+  needsScheduleRecovery,
   normalizeThreadDelayMinutes,
   postExecutionStateReadFilter,
   postVisibilityReadFilter,
@@ -40,6 +41,55 @@ const validTarget = {
   scheduledDate: '2026-08-01T09:00:00Z',
   timezone: 'Europe/Amsterdam',
 } as const;
+
+describe('schedule recovery', () => {
+  const due = Date.parse(validTarget.scheduledDate);
+  const post = {
+    scheduledDate: validTarget.scheduledDate,
+    targetExecutionState: TargetExecutionState.SCHEDULED,
+  };
+  test('waits a full hour since the latest due time or attempt', () => {
+    const hour = 60 * 60 * 1000;
+    expect(needsScheduleRecovery(post, due + hour)).toBe(false);
+    expect(needsScheduleRecovery(post, due + hour + 1)).toBe(true);
+    expect(
+      needsScheduleRecovery(
+        { ...post, lastAttemptAt: new Date(due + hour) },
+        due + hour + 1,
+      ),
+    ).toBe(false);
+    expect(
+      needsScheduleRecovery(
+        { ...post, nextScheduledDate: new Date(due + hour) },
+        due + hour + 1,
+      ),
+    ).toBe(false);
+  });
+  test('shows confirmed failures and refusals immediately', () => {
+    expect(
+      needsScheduleRecovery(
+        { ...post, targetExecutionState: TargetExecutionState.FAILED },
+        due - 1,
+      ),
+    ).toBe(true);
+    expect(
+      needsScheduleRecovery(
+        {
+          ...post,
+          targetExecutionState: TargetExecutionState.PAUSED,
+          targetError: { code: 'schedule_approval_refused' },
+        },
+        due - 1,
+      ),
+    ).toBe(true);
+    expect(
+      needsScheduleRecovery(
+        { ...post, targetExecutionState: TargetExecutionState.PUBLISHED },
+        due + 86400000,
+      ),
+    ).toBe(false);
+  });
+});
 
 describe('createReleaseGroupSchema', () => {
   test('accepts a minimal valid release with one target', () => {
