@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { recordExternalPublicationWrite } from '@api/collections/posts/services/post-publication-capture.write';
 import { SocialInboxIngestionService } from '@api/collections/social-inbox/services/social-inbox-ingestion.service';
 import { LinkedInCommentsService } from '@api/services/integrations/linkedin/services/linkedin-comments.service';
-import { SocialMessageDirection } from '@genfeedai/contracts';
+import {
+  PostStatus,
+  SocialMessageDirection,
+  TargetExecutionState,
+} from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -154,8 +158,8 @@ describe.skipIf(!connectionString)(
           externalId: postUrn,
           organizationId,
           platform: 'linkedin',
-          status: 'PUBLIC',
-          targetExecutionState: 'PUBLISHED',
+          status: PostStatus.PUBLIC,
+          targetExecutionState: TargetExecutionState.PUBLISHED,
           url: `https://www.linkedin.com/feed/update/${postUrn}`,
           userId,
         },
