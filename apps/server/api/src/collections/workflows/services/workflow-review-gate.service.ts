@@ -19,7 +19,6 @@ import {
   WorkflowExecutorDocumentService,
 } from '@api/collections/workflows/services/workflow-executor-document.service';
 import {
-  buildRevokedWorkflowActorMessage,
   requireRecordedWorkflowActor,
   type WorkflowActorMembershipVerifier,
 } from '@api/collections/workflows/services/workflow-resume-actor.util';
@@ -123,12 +122,17 @@ export class WorkflowReviewGateService {
       executionId,
       execution.userId,
     );
-    // Approval resumes the graph as the recorded actor; a removed member must
-    // not keep spending credits or writing under their identity. Rejection
-    // spends nothing, so it stays available to close the paused run.
-    const isActorRevoked =
-      approved &&
-      !(await this.actorMembership.isActiveMember(organizationId, actorUserId));
+    // Approval resumes the graph as the recorded actor; a member who was
+    // removed or lost the run's brand must not keep spending credits or writing
+    // under their identity. Rejection spends nothing, so it stays available to
+    // close the paused run.
+    const refusal = approved
+      ? await this.actorMembership.findResumeRefusal(
+          execution,
+          organizationId,
+          actorUserId,
+        )
+      : undefined;
     let normalizedWorkflowDoc: WorkflowDocument | null;
     try {
       normalizedWorkflowDoc = await this.documentService.findPinnedWorkflow(
@@ -192,7 +196,7 @@ export class WorkflowReviewGateService {
     let reviewResult: ReviewGateApprovalResult;
     try {
       const result =
-        !approved || isActorRevoked
+        !approved || refusal
           ? await this.rejectReviewGate({
               approvedAt,
               approvedAtIso,
@@ -201,9 +205,7 @@ export class WorkflowReviewGateService {
               keepsWorkflowActive: execution.metadata?.isSystemAction === true,
               nodeId,
               pendingApproval,
-              rejectionReason: isActorRevoked
-                ? buildRevokedWorkflowActorMessage(executionId)
-                : rejectionReason,
+              rejectionReason: refusal ?? rejectionReason,
               userId,
               workflowId,
               workflowLabel,
@@ -232,12 +234,10 @@ export class WorkflowReviewGateService {
         .catch(() => false);
       throw error;
     }
-    if (isActorRevoked) {
+    if (refusal) {
       // The run is already failed and its claim settled; surface the typed
       // denial to the approver instead of reporting a successful approval.
-      throw new ForbiddenException(
-        buildRevokedWorkflowActorMessage(executionId),
-      );
+      throw new ForbiddenException(refusal);
     }
     return reviewResult;
   }

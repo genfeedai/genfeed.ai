@@ -20,7 +20,6 @@ import {
 import { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflows/services/workflow-generation-admission-plan.service';
 import { WorkflowNodeGraphRunnerService } from '@api/collections/workflows/services/workflow-node-graph-runner.service';
 import {
-  buildRevokedWorkflowActorMessage,
   requireRecordedWorkflowActor,
   WorkflowActorMembershipVerifier,
 } from '@api/collections/workflows/services/workflow-resume-actor.util';
@@ -122,29 +121,30 @@ export class WorkflowExecutionRunnerService {
       id: executionId,
       organizationId,
     });
+    const run = {
+      executionId,
+      organizationId,
+      startedAt: delayedExecution?.startedAt ?? new Date(),
+      workflowId,
+    };
     if (isSettled(delayedExecution?.status)) {
       // Settled while it waited, for instance by a cancel: nothing to resume.
-      return this.buildSettledExecutionResult({
-        executionId,
-        organizationId,
-        startedAt: delayedExecution?.startedAt ?? new Date(),
-        workflowId,
-      });
+      return this.buildSettledExecutionResult(run);
     }
     const actorUserId = requireRecordedWorkflowActor(
       executionId,
       delayedExecution?.userId,
     );
-    if (
-      !(await this.actorMembership.isActiveMember(organizationId, actorUserId))
-    ) {
+    const refusal = await this.actorMembership.findResumeRefusal(
+      { ...delayedExecution, id: executionId, workflowId },
+      organizationId,
+      actorUserId,
+    );
+    if (refusal) {
       return this.failUnavailablePinnedExecution({
-        errorMessage: buildRevokedWorkflowActorMessage(executionId),
-        executionId,
-        organizationId,
-        startedAt: delayedExecution?.startedAt ?? new Date(),
+        ...run,
+        errorMessage: refusal,
         userId: actorUserId,
-        workflowId,
       });
     }
     const triggerEvent: TriggerEvent = {
@@ -155,12 +155,9 @@ export class WorkflowExecutionRunnerService {
       await this.loadDelayedWorkflow(jobData, delayedExecution);
     if (!pinnedWorkflowDoc) {
       return this.failUnavailablePinnedExecution({
+        ...run,
         errorMessage: unavailableMessage,
-        executionId,
-        organizationId,
-        startedAt: delayedExecution?.startedAt ?? new Date(),
-        userId: triggerEvent.userId,
-        workflowId,
+        userId: actorUserId,
       });
     }
 

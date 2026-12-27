@@ -1,5 +1,6 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -70,6 +71,7 @@ function sendArtifact(
 export class BrandOsExportController {
   constructor(private readonly service: BrandOsExportService) {}
   @TenantReadPolicy('owner')
+  @AssignedBrandsOnly('content')
   @Get('export')
   @Header('Cache-Control', 'no-store')
   async state(
@@ -84,6 +86,7 @@ export class BrandOsExportController {
     );
   }
   @TenantReadPolicy('owner')
+  @AssignedBrandsOnly('content')
   @Get('design.md')
   async download(
     @Param('id') id: string,
@@ -92,6 +95,7 @@ export class BrandOsExportController {
   ): Promise<void> {
     sendArtifact(response, await this.service.download(id, user), 'attachment');
   }
+  @AssignedBrandsOnly('content')
   @Post('publication')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @UseGuards(RolesGuard)
@@ -109,6 +113,7 @@ export class BrandOsExportController {
       await this.service.publish(id, body.revisionId, user),
     );
   }
+  @AssignedBrandsOnly('content')
   @Delete('publication')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @UseGuards(RolesGuard)
