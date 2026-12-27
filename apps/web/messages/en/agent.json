@@ -552,7 +552,27 @@
     "reviewAria": "Review this {platform} post in the approval queue",
     "rework": "Rework",
     "reworkAria": "Ask the agent to rework this {platform} post",
-    "reworkRequested": "Rework requested"
+    "reworkRequested": "Rework requested",
+    "approve": "Approve",
+    "approveAria": "Approve this {platform} post",
+    "refuse": "Refuse",
+    "refuseAria": "Refuse this {platform} post",
+    "approved": "Approved",
+    "approvedNoDate": "Approved. It still needs a date.",
+    "changesRequested": "Changes requested",
+    "refused": "Refused",
+    "refusedBecause": "Refused: {reason}",
+    "decisionFailed": "Could not save your decision. Try again.",
+    "why": "Why?",
+    "cancel": "Cancel",
+    "refuseNote": "What is wrong with it?",
+    "reasons": {
+      "off_voice": "Not my voice",
+      "weak_idea": "Weak idea",
+      "wrong_facts": "Wrong facts",
+      "weak_visual": "Bad visual",
+      "other": "Something else"
+    }
   },
   "reviewGateCard": {
     "approve": "Approve ({count})",
@@ -630,6 +650,7 @@
     "stopAndRetry": "Stop and retry"
   },
   "threadView": {
+    "quote": "Quote",
     "scrollToLatest": "Scroll to latest message"
   },
   "referenceMentions": {

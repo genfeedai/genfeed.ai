@@ -1,6 +1,7 @@
 'use client';
 
 import { useAgentChatStore } from '@genfeedai/agent';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import type { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { useGeometryRunGuard } from '@genfeedai/workflows/ui';
 import {
@@ -131,6 +132,7 @@ export default function WorkflowDetailPageClient({
   } = useCloudWorkflow({ autoSave: true, workflowId });
   const currentWorkflowId = useWorkflowStore((state) => state.workflowId);
   const workflowName = useWorkflowStore((state) => state.workflowName);
+  useRegisterBreadcrumbLeaf(currentWorkflowId ?? '', workflowName);
   const hasRunInputs = inputVariables.length > 0;
   const checkGeometry = useGeometryRunGuard();
 

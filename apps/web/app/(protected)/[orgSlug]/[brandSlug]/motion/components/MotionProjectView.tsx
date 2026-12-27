@@ -1,6 +1,7 @@
 'use client';
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { ButtonVariant, IngredientCategory } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
@@ -75,6 +76,7 @@ function MotionProjectViewBody({
     source,
     viewSource,
   } = controller;
+  useRegisterBreadcrumbLeaf(project?.id ?? '', project?.label);
 
   return (
     <Container label={project?.label ?? t('title')}>

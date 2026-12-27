@@ -881,7 +881,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       {
         path: '/discovery/trends/:id',
         scopes: ['brand'],
-        title: 'Trend Detail',
+        title: 'Trend',
         parent: { label: 'Trends', href: '/discovery/trends' },
       },
     ],
@@ -974,6 +974,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       '/newsletter/write',
       {
         path: '/newsletter/issues/:id',
+        title: 'Issue',
         parent: { label: 'Issues', href: '/newsletter/issues' },
       },
       '/newsletter/subscribers',
@@ -995,7 +996,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       { path: '/publishing/posts', help: 'publishingPosts' },
       {
         path: '/publishing/posts/:id',
-        title: 'Content',
+        title: 'Post',
         parent: { label: 'Posts', href: '/publishing/posts' },
         rootHref: '/publishing/overview',
       },
@@ -1013,7 +1014,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       },
       {
         path: '/publishing/batches/:approvalId',
-        title: 'Scheduled posts',
+        title: 'Batch',
         parent: { label: 'Approvals', href: '/publishing/approvals' },
       },
       { path: '/publishing/campaigns', help: 'publishingCampaigns' },

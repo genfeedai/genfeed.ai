@@ -313,6 +313,38 @@ test.describe('Agent master conversation layout', () => {
     expect(answers).toHaveLength(1);
   });
 
+  test('quotes a double-clicked row and sends it with the answer', async ({
+    authenticatedPage: page,
+  }, testInfo) => {
+    await openMaster(page);
+    const row = page
+      .getByText('Tuesday: one carousel queued for 09:00.')
+      .last();
+    await row.dblclick();
+    const quote = page.getByRole('button', { exact: true, name: 'Quote' });
+    await expect(quote).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('quote-row.png') });
+    await quote.click();
+
+    const composer = page.locator(
+      '[data-testid="agent-chat-input-shell"] [contenteditable="true"]',
+    );
+    await expect(composer).toContainText(
+      '> Tuesday: one carousel queued for 09:00.',
+    );
+    await expect(composer).toBeFocused();
+    await page.keyboard.type('Move this one to Friday.');
+    await page.screenshot({ path: testInfo.outputPath('quote-composer.png') });
+    await page.keyboard.press('Enter');
+
+    const sent = page.locator('[data-message-role="user"]').last();
+    await expect(sent.getByRole('blockquote')).toHaveText(
+      'Tuesday: one carousel queued for 09:00.',
+    );
+    await expect(sent).toContainText('Move this one to Friday.');
+    await page.screenshot({ path: testInfo.outputPath('quote-sent.png') });
+  });
+
   test('keeps the prompt bar anchored while the transcript scrolls', async ({
     authenticatedPage: page,
   }) => {

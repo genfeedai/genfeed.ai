@@ -9,3 +9,11 @@ export const ReviewRejectionReason = {
 
 export type ReviewRejectionReason =
   (typeof ReviewRejectionReason)[keyof typeof ReviewRejectionReason];
+
+/** The one-tap answers to "Why?", in the order they are offered. */
+export const REVIEW_REFUSAL_REASONS = [
+  ReviewRejectionReason.OFF_VOICE,
+  ReviewRejectionReason.WEAK_IDEA,
+  ReviewRejectionReason.WRONG_FACTS,
+  ReviewRejectionReason.WEAK_VISUAL,
+] as const;

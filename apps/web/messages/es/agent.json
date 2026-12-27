@@ -552,7 +552,27 @@
     "reviewAria": "Revisar esta publicación de {platform} en la cola de aprobación",
     "rework": "Rehacer",
     "reworkAria": "Pedir al agente que rehaga esta publicación de {platform}",
-    "reworkRequested": "Rehacer solicitado"
+    "reworkRequested": "Rehacer solicitado",
+    "approve": "Aprobar",
+    "approveAria": "Aprobar esta publicación de {platform}",
+    "refuse": "Rechazar",
+    "refuseAria": "Rechazar esta publicación de {platform}",
+    "approved": "Aprobada",
+    "approvedNoDate": "Aprobada. Todavía le falta una fecha.",
+    "changesRequested": "Cambios solicitados",
+    "refused": "Rechazada",
+    "refusedBecause": "Rechazada: {reason}",
+    "decisionFailed": "No se pudo guardar tu decisión. Inténtalo de nuevo.",
+    "why": "¿Por qué?",
+    "cancel": "Cancelar",
+    "refuseNote": "¿Qué está mal?",
+    "reasons": {
+      "off_voice": "No es mi voz",
+      "weak_idea": "Idea floja",
+      "wrong_facts": "Datos incorrectos",
+      "weak_visual": "Mala imagen",
+      "other": "Otra cosa"
+    }
   },
   "reviewGateCard": {
     "approve": "Aprobar ({count})",
@@ -630,6 +650,7 @@
     "stopAndRetry": "Detener y reintentar"
   },
   "threadView": {
+    "quote": "Citar",
     "scrollToLatest": "Ir al último mensaje"
   },
   "referenceMentions": {

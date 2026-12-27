@@ -1,5 +1,6 @@
 'use client';
 
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
@@ -92,6 +93,7 @@ export default function TrendDetail({ trendId }: TrendDetailProps) {
   });
   const { errorUpdatedAt, isError, isPending: isLoading } = trendQuery;
   const data = trendQuery.data ?? null;
+  useRegisterBreadcrumbLeaf(trendId, data?.trend?.topic);
 
   useNotifyOnLoadError({
     errorUpdatedAt,

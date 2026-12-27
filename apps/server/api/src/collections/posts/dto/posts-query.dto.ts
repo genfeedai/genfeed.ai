@@ -21,6 +21,10 @@ export class PostsQueryDto extends BaseQueryDto {
   @IsIn(['extension'])
   source?: 'extension';
 
+  @IsOptional()
+  @IsIn(['pending'])
+  reviewState?: 'pending';
+
   @ApiProperty({
     description:
       'Separate posts that have been published from work in progress',
