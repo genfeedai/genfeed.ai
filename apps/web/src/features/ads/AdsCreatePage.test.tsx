@@ -260,6 +260,7 @@ describe('AdsCreatePage', () => {
         step: 'time_limit',
       })
       .mockRejectedValueOnce(new Error('timeout'))
+      .mockRejectedValueOnce(new Error('timeout'))
       .mockResolvedValueOnce({ ...complete, adIds: ['1', '2'] });
     show();
     await fillIn();
@@ -276,11 +277,48 @@ describe('AdsCreatePage', () => {
       screen.getByRole('link', { name: 'View campaigns' }),
     ).toHaveAttribute('href', expect.stringContaining('campaign=campaign-1'));
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(state.gateway.createMetaDraft).toHaveBeenCalledTimes(3),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled(),
+    );
+    expect(screen.getByText('1 of 2 ads created so far')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'View campaigns' }),
+    ).toHaveAttribute('href', expect.stringContaining('campaign=campaign-1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(
       await screen.findByText('2 ads are created and paused'),
     ).toBeInTheDocument();
-    const [[first], , [third]] = state.gateway.createMetaDraft.mock.calls;
-    expect(third).toEqual(first);
+    const [[first], , , [last]] = state.gateway.createMetaDraft.mock.calls;
+    expect(last).toEqual(first);
+  });
+
+  it('warns before the page closes only while ads are being created', async () => {
+    let answer: (result: typeof complete) => void = () => undefined;
+    state.gateway.createMetaDraft.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const leave = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    show();
+    await fillIn();
+    fireEvent.click(screen.getByRole('button', { name: 'Review ad' }));
+    const confirm = await screen.findByRole('button', {
+      name: 'Create paused ad',
+    });
+    expect(leave()).toBe(false);
+    fireEvent.click(confirm);
+    expect(leave()).toBe(true);
+    answer(complete);
+    await screen.findByRole('link', { name: 'View campaigns' });
+    expect(leave()).toBe(false);
   });
 
   it('stops and says how many exist when a further request gets no further', async () => {

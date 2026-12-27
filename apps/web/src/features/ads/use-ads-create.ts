@@ -11,7 +11,7 @@ import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { useQueryClient } from '@tanstack/react-query';
 import { getErrorStatus } from '@utils/error/json-api-status.util';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type {
   AdsCreateOutcome,
   ReviewedAdDraft,
@@ -45,6 +45,10 @@ export function useAdDraftDefaults(scope: AdsAccountScope | undefined) {
   });
 }
 
+function warnBeforeUnload(event: BeforeUnloadEvent): void {
+  event.preventDefault();
+}
+
 /**
  * Creates the reviewed ads. A retry repeats the same request under the same id,
  * which resumes it: what Meta already has is never created twice.
@@ -56,14 +60,6 @@ export function useAdsCreate(scope: AdsAccountScope) {
   const [outcome, setOutcome] = useState<AdsCreateOutcome>();
   const [isCreating, setIsCreating] = useState(false);
   const [createdCount, setCreatedCount] = useState(0);
-
-  // The rest of a batch is only asked for while this page is open.
-  useEffect(() => {
-    if (!isCreating) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [isCreating]);
 
   async function send(
     input: MetaLibraryDraftInput,
@@ -95,10 +91,13 @@ export function useAdsCreate(scope: AdsAccountScope) {
     isRetry: boolean,
   ): Promise<void> {
     setIsCreating(true);
+    // The rest of a batch is only asked for while the app stays open.
+    window.addEventListener('beforeunload', warnBeforeUnload);
     setRequest(input);
     let next = await send(input, isRetry);
     let created = 0;
-    let confirmed: AdsCreateOutcome | undefined;
+    let confirmed =
+      isRetry && outcome?.status === 'answered' ? outcome : undefined;
     // The API answers in time and leaves the rest to the next request. Each
     // one makes at least one ad; without that, a person decides.
     while (
@@ -115,6 +114,7 @@ export function useAdsCreate(scope: AdsAccountScope) {
     // A lost answer does not undo what an earlier one confirmed.
     setOutcome(next.status === 'unknown' && confirmed ? confirmed : next);
     setIsCreating(false);
+    window.removeEventListener('beforeunload', warnBeforeUnload);
   }
 
   return {
