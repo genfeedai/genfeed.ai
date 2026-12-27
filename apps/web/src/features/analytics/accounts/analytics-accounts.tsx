@@ -15,11 +15,9 @@ import {
 import { APP_ROUTES, ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import type {
   IAccountAnalytics,
-  IAccountAnalyticsIdentity,
   IAccountAnalyticsList,
   IFleetEvaluationPolicy,
 } from '@genfeedai/contracts/interfaces';
-import type { BrandDetailSocialConnection } from '@genfeedai/props/pages/brand-detail.props';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { formatCompactNumberIntl } from '@helpers/formatting/format/format.helper';
 import { getDateRangeWithDefaults } from '@helpers/utils/date-range.util';
@@ -44,6 +42,7 @@ import { Button } from '@ui/primitives/button';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { toAccountConnection } from '@/features/analytics/accounts/account-analytics-connection';
 import AnalyticsAccountSummary from '@/features/analytics/accounts/analytics-account-summary';
 import AccountCell from '@/features/brands/components/integrations/AccountCell';
 
@@ -86,20 +85,6 @@ const MANUAL_HEALTH_BADGE = {
 
 const EVALUATION_WINDOW_WEEKS = [1, 2, 4, 8, 12] as const;
 const DEFAULT_EVALUATION_WINDOW_WEEKS = 4;
-
-function toConnection(
-  identity: IAccountAnalyticsIdentity,
-): BrandDetailSocialConnection {
-  return {
-    avatarUrl: identity.externalAvatar,
-    credentialId: identity.credentialId,
-    handle: identity.externalHandle,
-    isConnected: identity.isConnected,
-    label: identity.label,
-    name: identity.externalName,
-    platform: identity.platform,
-  };
-}
 
 function metricLabel(
   account: IAccountAnalytics,
@@ -388,7 +373,7 @@ export default function AnalyticsAccounts() {
         key: 'account',
         header: translate('account'),
         render: (row) => (
-          <AccountCell connection={toConnection(row.identity)} />
+          <AccountCell connection={toAccountConnection(row.identity)} />
         ),
       },
       ...(isBrandColumnVisible

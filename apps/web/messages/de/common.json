@@ -1443,22 +1443,6 @@
     "updateFailed": "Aktualisieren fehlgeschlagen. Bitte versuchen Sie es erneut."
   },
   "home": {
-    "activity": {
-      "empty": "Noch keine aktuelle Aktivität.",
-      "open": "Aktivität ansehen",
-      "title": "Letzte Aktivität",
-      "unavailable": "Die letzte Aktivität ist vorübergehend nicht verfügbar. Zusammenfassungen zu Freigaben, Veröffentlichung und Zugangsdaten bleiben verfügbar.",
-      "modulesLabel": "Aktivitätsmodule",
-      "fullHistory": "Vollständiger Verlauf",
-      "openObject": "{title} öffnen",
-      "modules": {
-        "all": "Alle Aktivitäten",
-        "library": "Mediathek",
-        "publishing": "Veröffentlichung",
-        "automation": "Automatisierung",
-        "discovery": "Entdecken"
-      }
-    },
     "approvals": {
       "empty": "Nichts wartet auf Prüfung.",
       "open": "Warteschlange öffnen",
@@ -1491,36 +1475,7 @@
       "accountNeedsReconnect": "{account} muss neu verbunden werden"
     },
     "credentials": {
-      "addBrand": "Marke hinzufügen",
-      "empty": "Es sind noch keine Konten verbunden.",
-      "loading": "Zustand der Zugangsdaten wird geladen…",
-      "manage": "Konten verwalten",
-      "reconnect": "Erneut verbinden",
-      "title": "Konten",
-      "unavailable": "Der Zustand der Zugangsdaten ist vorübergehend nicht verfügbar. Zusammenfassungen zu Freigaben, Veröffentlichung und Aktivität bleiben verfügbar.",
-      "attentionAbove": "Kontoprobleme stehen oben in der Aufgabenliste."
-    },
-    "publishing": {
-      "empty": "Noch keine Beiträge. Erstellen Sie einen Beitrag, um mit dem Veröffentlichen zu beginnen.",
-      "open": "Veröffentlichung öffnen",
-      "title": "Veröffentlichung",
-      "unavailable": "Der Veröffentlichungsstatus konnte nicht geladen werden. Zustand der Zugangsdaten und Aktivität bleiben verfügbar.",
-      "addBrand": "Fügen Sie eine Marke hinzu, bevor Sie die markenbezogene Veröffentlichung öffnen."
-    },
-    "schedule": {
-      "empty": "In den nächsten 7 Tagen ist nichts geplant.",
-      "open": "Kalender öffnen",
-      "title": "Nächste 7 Tage",
-      "unavailable": "Der kommende Zeitplan ist vorübergehend nicht verfügbar. Zusammenfassungen zu Freigaben, Veröffentlichung und Zugangsdaten bleiben verfügbar.",
-      "retry": "Kommenden Zeitplan erneut laden",
-      "scheduled": "geplant"
-    },
-    "metrics": {
-      "readyToReview": "Bereit zur Prüfung",
-      "pendingPosts": "Ausstehende Beiträge",
-      "active": "Aktiv",
-      "failedToday": "Heute fehlgeschlagen",
-      "needAttention": "Brauchen Aufmerksamkeit"
+      "reconnect": "Erneut verbinden"
     },
     "timeUnavailable": "Zeit nicht verfügbar"
   },

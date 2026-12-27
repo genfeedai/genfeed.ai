@@ -1443,22 +1443,6 @@
     "updateFailed": "No se pudo actualizar. Inténtalo de nuevo."
   },
   "home": {
-    "activity": {
-      "empty": "Aún no hay actividad reciente.",
-      "open": "Ver actividad",
-      "title": "Actividad reciente",
-      "unavailable": "La actividad reciente no está disponible temporalmente. Los resúmenes de aprobaciones, publicación y credenciales siguen disponibles.",
-      "modulesLabel": "Módulos de actividad",
-      "fullHistory": "Historial completo",
-      "openObject": "Abrir {title}",
-      "modules": {
-        "all": "Toda la actividad",
-        "library": "Biblioteca",
-        "publishing": "Publicación",
-        "automation": "Automatización",
-        "discovery": "Descubrimiento"
-      }
-    },
     "approvals": {
       "empty": "Nada espera revisión.",
       "open": "Abrir la cola",
@@ -1491,36 +1475,7 @@
       "accountNeedsReconnect": "Hay que reconectar {account}"
     },
     "credentials": {
-      "addBrand": "Añadir una marca",
-      "empty": "Aún no hay cuentas conectadas.",
-      "loading": "Cargando el estado de las credenciales…",
-      "manage": "Gestionar cuentas",
-      "reconnect": "Reconectar",
-      "title": "Cuentas",
-      "unavailable": "El estado de las credenciales no está disponible temporalmente. Los resúmenes de aprobaciones, publicación y actividad siguen disponibles.",
-      "attentionAbove": "Los problemas de cuenta aparecen en la cola de arriba."
-    },
-    "publishing": {
-      "empty": "Aún no hay publicaciones. Crea una publicación para empezar a publicar.",
-      "open": "Abrir publicación",
-      "title": "Publicación",
-      "unavailable": "No se pudo cargar el estado de la publicación. El estado de las credenciales y la actividad siguen disponibles.",
-      "addBrand": "Añade una marca antes de abrir la publicación por marca."
-    },
-    "schedule": {
-      "empty": "No hay nada programado para los próximos 7 días.",
-      "open": "Abrir calendario",
-      "title": "Próximos 7 días",
-      "unavailable": "La programación próxima no está disponible temporalmente. Los resúmenes de aprobaciones, publicación y credenciales siguen disponibles.",
-      "retry": "Reintentar la programación próxima",
-      "scheduled": "programado"
-    },
-    "metrics": {
-      "readyToReview": "Listo para revisar",
-      "pendingPosts": "Publicaciones pendientes",
-      "active": "Activos",
-      "failedToday": "Fallidos hoy",
-      "needAttention": "Requieren atención"
+      "reconnect": "Reconectar"
     },
     "timeUnavailable": "Hora no disponible"
   },
