@@ -232,9 +232,11 @@ export class QueueHealthMonitorService {
         threshold: thresholds.maxOldestWaitingAgeSeconds,
       });
     }
-    if (snapshot.failed > thresholds.maxFailed) {
+    // Not `snapshot.failed`: queues keep up to 100 or more old failed jobs, so
+    // that count stays over the limit and the incident would never recover.
+    if (snapshot.failedEvents > thresholds.maxFailed) {
       breaches.push({
-        actual: snapshot.failed,
+        actual: snapshot.failedEvents,
         kind: 'failed',
         threshold: thresholds.maxFailed,
       });

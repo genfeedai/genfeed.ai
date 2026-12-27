@@ -218,11 +218,19 @@ describe('QueueMetricsService', () => {
     vi.spyOn(Date, 'now').mockReturnValue(now);
     mockGetJobCounts.mockImplementation(async (name: string) =>
       name === 'workflow-execution'
-        ? { active: 1, delayed: 2, failed: 26, waiting: 101 }
+        ? { active: 1, delayed: 2, failed: 4, waiting: 101 }
         : { active: 0, delayed: 0, failed: 0, waiting: 0 },
     );
     mockGetJobs.mockImplementation(async (name: string) =>
       name === 'workflow-execution' ? [{ timestamp: now - 901_000 }] : [],
+    );
+    mockRedisPublisher.xrange.mockImplementation(async (key: string) =>
+      key.includes('workflow-execution')
+        ? Array.from({ length: 26 }, (_, index) => [
+            `${index}-0`,
+            ['event', 'failed', 'jobId', `job-${index}`],
+          ])
+        : [],
     );
 
     await service.publishQueueMetrics();
