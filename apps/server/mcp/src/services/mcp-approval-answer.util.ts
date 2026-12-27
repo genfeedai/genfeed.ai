@@ -83,11 +83,8 @@ async function isReviewStale(
   if (!readDigest || !answer.reviewDigest) return true;
   try {
     return (await readDigest(approval)) !== answer.reviewDigest;
-  } catch (error: unknown) {
-    logger.warn(
-      `Could not re-read the posts of approval ${approval.id}`,
-      error,
-    );
+  } catch {
+    logger.warn('Could not re-read the posts for approval');
     return true;
   }
 }
@@ -146,8 +143,8 @@ export async function settleApprovalAnswer(
   let approval: McpApprovalResource | null;
   try {
     approval = await clientService.getApproval(answer.approvalId);
-  } catch (error: unknown) {
-    logger.warn(`Could not read approval ${answer.approvalId}`, error);
+  } catch {
+    logger.warn('Could not read approval');
     return {
       failure: 'approval_not_run',
       kind: 'message',
@@ -200,11 +197,8 @@ export async function settleApprovalAnswer(
         answer.decision,
         excludedIndexes,
       );
-    } catch (error: unknown) {
-      logger.warn(
-        `In-conversation answer to approval ${approval.id} was not accepted`,
-        error,
-      );
+    } catch {
+      logger.warn('In-conversation answer to approval was not accepted');
       // A second click can lose the race to the first: settle on what the
       // first one recorded instead of showing the approval as pending again.
       const current = await clientService
@@ -418,7 +412,7 @@ export async function attachApprovalResultSafely(
 ): Promise<void> {
   try {
     await clientService.attachApprovalResult(approvalId, result);
-  } catch (error: unknown) {
-    logger.error(`Failed to attach result to approval ${approvalId}:`, error);
+  } catch {
+    logger.error('Failed to attach result to approval');
   }
 }

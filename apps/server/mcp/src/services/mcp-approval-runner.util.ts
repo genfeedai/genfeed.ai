@@ -446,8 +446,7 @@ export class McpApprovalRunner {
     } catch (error: unknown) {
       if (!isCardReview) throw error;
       this.deps.logger.warn(
-        `Could not queue the review card for ${name}; asking in the conversation`,
-        error,
+        'Could not queue the review card. Asking in the conversation.',
       );
       return null;
     }
@@ -474,11 +473,8 @@ export class McpApprovalRunner {
       approval = await this.deps.client.createApproval(name, args, {
         isRecentRunIncluded: true,
       });
-    } catch (error: unknown) {
-      this.deps.logger.warn(
-        `Could not look up the review card for ${name}`,
-        error,
-      );
+    } catch {
+      this.deps.logger.warn('Could not look up the review card');
       throw new Error(
         'The review card for these posts could not be checked, so nothing was scheduled. Try again in a moment.',
       );
@@ -489,10 +485,9 @@ export class McpApprovalRunner {
       try {
         await this.deps.client.confirmApproval(approval.id, 'decline');
         return undefined;
-      } catch (error: unknown) {
+      } catch {
         this.deps.logger.warn(
-          `Could not retire review card ${approval.id}; re-reading it`,
-          error,
+          'Could not retire review card. Reading it again.',
         );
         approval = await this.deps.client
           .getApproval(approval.id)

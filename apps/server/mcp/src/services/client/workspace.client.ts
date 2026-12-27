@@ -42,8 +42,6 @@ export class WorkspaceClient {
   }
 
   private loadOrganizations(): Promise<OrganizationOption[]> {
-    this.base.logger.debug('Listing organizations');
-
     return this.base.requestWithSafeFailure(
       'listing organizations',
       async (http) => {
@@ -103,8 +101,6 @@ export class WorkspaceClient {
   listPersonas(
     params: { status?: string; limit?: number; offset?: number } = {},
   ): Promise<PersonaResponse[]> {
-    this.base.logger.debug('Listing personas', { params });
-
     return this.base.request(
       'listing personas',
       async (http) => {
@@ -128,14 +124,13 @@ export class WorkspaceClient {
         );
       },
       this.base.failWith('Failed to list personas'),
+      params,
     );
   }
 
   createTurboRun(
     params: CreateTurboRunParams,
   ): Promise<Record<string, unknown>> {
-    this.base.logger.debug('Creating content batch', { params });
-
     return this.base.request(
       'creating batch',
       async (http) => {
@@ -149,14 +144,13 @@ export class WorkspaceClient {
         return this.base.unwrapAttributes(response);
       },
       this.base.failWithDetail('Failed to create batch'),
+      params,
     );
   }
 
   listTurboRuns(
     params: ListTurboRunsParams = {},
   ): Promise<Array<Record<string, unknown>>> {
-    this.base.logger.debug('Listing content batches', { params });
-
     return this.base.request(
       'listing batches',
       async (http) => {
@@ -179,6 +173,7 @@ export class WorkspaceClient {
         }));
       },
       this.base.failWith('Failed to list batches'),
+      params,
     );
   }
 

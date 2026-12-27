@@ -381,8 +381,6 @@ export class ContentClient {
   }
 
   searchArticles(params: ArticleSearchParams): Promise<ArticleSearchResult[]> {
-    this.base.logger.debug('Searching articles', { params });
-
     return this.base.request(
       'searching articles',
       async (http) => {
@@ -412,12 +410,11 @@ export class ContentClient {
         );
       },
       this.base.failWith('Failed to search articles'),
+      params,
     );
   }
 
   getArticle(articleId: string, brandId?: string): Promise<ArticleResponse> {
-    this.base.logger.debug(`Getting article: ${articleId}`);
-
     // The upstream body can carry the article, so only its status is logged.
     return this.base.requestWithSafeFailure(
       'getting article',
@@ -446,8 +443,6 @@ export class ContentClient {
   }
 
   publishContent(params: PublishContentParams): Promise<PostResponse[]> {
-    this.base.logger.debug('Publishing content', { params });
-
     return this.base.request(
       'publishing content',
       async (http) => {
@@ -511,12 +506,11 @@ export class ContentClient {
         ];
       },
       this.base.failWithDetail('Failed to publish content'),
+      params,
     );
   }
 
   listPosts(params: PostListParams = {}): Promise<PostResponse[]> {
-    this.base.logger.debug('Listing posts', { params });
-
     return this.base.request(
       'listing posts',
       async (http) => {
@@ -549,14 +543,13 @@ export class ContentClient {
         );
       },
       this.base.failWith('Failed to list posts'),
+      params,
     );
   }
 
   getTrendingTopics(
     params: TrendingTopicsParams = {},
   ): Promise<TrendingTopic[]> {
-    this.base.logger.debug('Getting trending topics', { params });
-
     return this.base.request(
       'getting trending topics',
       async (http) => {
@@ -578,6 +571,7 @@ export class ContentClient {
         );
       },
       this.base.failWith('Failed to get trending topics'),
+      params,
     );
   }
 }

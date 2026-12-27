@@ -34,8 +34,8 @@ export async function nameBrands(
         .map((brand) => [brand.id, brand.label]),
     );
     return { ...result, data: withBrandNames(result.data, names) };
-  } catch (error: unknown) {
-    logger.warn('Could not name brands in a tool result', error);
+  } catch {
+    logger.warn('Could not name brands in a tool result');
     return result;
   }
 }

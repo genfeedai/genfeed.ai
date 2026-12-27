@@ -377,7 +377,6 @@ describe('AuthService (MCP)', () => {
       });
       expect(mockLoggerService.warn).toHaveBeenCalledWith(
         'Authentication check timed out',
-        { message: 'timeout of 5000ms exceeded' },
       );
       expect(mockLoggerService.error).not.toHaveBeenCalled();
     });

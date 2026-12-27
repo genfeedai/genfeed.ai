@@ -14,8 +14,6 @@ export class MediaClient {
   constructor(private readonly base: BaseApiClient) {}
 
   createImage(params: ImageCreationParams): Promise<ImageResponse> {
-    this.base.logger.debug('Creating image', { params });
-
     return this.base.request(
       'creating image',
       async (http) => {
@@ -43,12 +41,11 @@ export class MediaClient {
         };
       },
       this.base.failWithDetail('Failed to create image'),
+      params,
     );
   }
 
   createMusic(params: MusicCreationParams): Promise<MusicResponse> {
-    this.base.logger.debug('Creating music', { params });
-
     return this.base.request(
       'creating music',
       async (http) => {
@@ -77,6 +74,7 @@ export class MediaClient {
         };
       },
       this.base.failWithDetail('Failed to create music'),
+      params,
     );
   }
 }

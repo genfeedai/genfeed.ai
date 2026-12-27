@@ -180,8 +180,8 @@ export async function batchPendingFor(
   const releases = approvalReleases(approval);
   try {
     return await buildBatchPending(client.scheduler, releases, invalid);
-  } catch (error: unknown) {
-    logger.warn('Could not preview the scheduled release batch', error);
+  } catch {
+    logger.warn('Could not preview the scheduled release batch');
     return {
       invalid,
       isApprovableHere: false,

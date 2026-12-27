@@ -127,7 +127,7 @@ export class McpController {
     @Param('resourceUri') resourceUri: string,
     @Req() request: McpRequest,
   ) {
-    this.logger.log(`Reading resource: ${resourceUri}`);
+    this.logger.log('Reading MCP resource');
 
     const toolRegistry = this.streamableHttpService.createToolRegistry(
       request.authContext,

@@ -1653,7 +1653,6 @@ describe('ToolRegistryService', () => {
 
     expect(logger.error).toHaveBeenCalledWith(
       expect.stringContaining('get_account'),
-      expect.any(Error),
     );
   });
 
@@ -1673,7 +1672,7 @@ describe('ToolRegistryService', () => {
     expect(result).toMatchObject({ isError: true });
     expect(logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('get_account'),
-      expect.any(McpUpstreamError),
+      { status: 409 },
     );
     expect(logger.error).not.toHaveBeenCalled();
   });

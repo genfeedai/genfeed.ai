@@ -204,11 +204,8 @@ export class AuthService {
       });
       this.identityInFlight.set(cacheKey, lookup);
       return await lookup;
-    } catch (error: unknown) {
-      this.logger.error(
-        'Authentication check error:',
-        (error as Error)?.message,
-      );
+    } catch {
+      this.logger.error('Authentication check failed');
       return {
         error: 'Auth service temporarily unavailable',
         isUnavailable: true,
@@ -333,11 +330,9 @@ export class AuthService {
         (typeof errorObj?.message === 'string' &&
           TIMEOUT_ERROR_PATTERN.test(errorObj.message));
       if (isTimeout) {
-        this.logger.warn('Authentication check timed out', {
-          message: errorObj.message,
-        });
+        this.logger.warn('Authentication check timed out');
       } else {
-        this.logger.error('Authentication check error:', errorObj.message);
+        this.logger.error('Authentication check failed');
       }
       return {
         error: 'Auth service temporarily unavailable',

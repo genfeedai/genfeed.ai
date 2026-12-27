@@ -156,10 +156,10 @@ export class StreamableHttpService {
       error instanceof Error &&
       error.message.startsWith(REJECTED_INBOUND_REQUEST_PREFIX)
     ) {
-      this.logger.warn(message, error.message);
+      this.logger.warn(message);
       return;
     }
-    this.logger.error(message, error);
+    this.logger.error(message);
   }
 
   /**
@@ -202,8 +202,7 @@ export class StreamableHttpService {
         : undefined;
     const handleRequest = toNodeHandler(handler, {
       maxRequestBodySize: 1024 * 1024,
-      onerror: (error) =>
-        this.logger.error('MCP request adapter failed', error),
+      onerror: () => this.logger.error('MCP request adapter failed'),
     });
 
     try {
@@ -211,8 +210,8 @@ export class StreamableHttpService {
       // boundary can classify public discovery methods. GET/DELETE have no
       // body, and the SDK accepts `undefined` for those verbs.
       await handleRequest(req, res, request.body ?? undefined);
-    } catch (error: unknown) {
-      this.logger.error('Failed to handle MCP request', error);
+    } catch {
+      this.logger.error('Failed to handle MCP request');
       if (!res.headersSent) {
         res.status(500).json({
           error: { code: -32603, message: 'Internal server error' },
@@ -481,8 +480,8 @@ export class StreamableHttpService {
       return typeof key === 'string' && typeof keyId === 'string'
         ? { key, keyId }
         : null;
-    } catch (error: unknown) {
-      this.logger.warn('Approval card session refused', error);
+    } catch {
+      this.logger.warn('Approval card session refused');
       return null;
     }
   }
@@ -496,9 +495,9 @@ export class StreamableHttpService {
       await firstValueFrom(
         this.httpService.delete(request.url, request.config),
       );
-    } catch (error: unknown) {
+    } catch {
       // The key expires on its own within minutes.
-      this.logger.warn('Approval card session was not revoked', error);
+      this.logger.warn('Approval card session was not revoked');
     }
   }
 

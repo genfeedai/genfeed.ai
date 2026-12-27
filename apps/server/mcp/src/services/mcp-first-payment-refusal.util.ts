@@ -38,8 +38,8 @@ export async function firstPaymentRefusal(
       typeof profile.organizationSlug === 'string'
       ? firstPaymentRequiredToolResult(profile.organizationSlug)
       : null;
-  } catch (error: unknown) {
-    logger.warn('Could not check the first payment for a refused tool', error);
+  } catch {
+    logger.warn('Could not check the first payment for a refused tool');
     return null;
   }
 }

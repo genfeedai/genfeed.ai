@@ -396,11 +396,6 @@ export class ToolRegistryService implements OnModuleInit {
     // is routed before the merged tool is resolved.
     let { args, name } = routeBrandCreationCall(params);
 
-    this.logger.debug(
-      `Handling tool call: ${name}`,
-      describeToolArguments(args),
-    );
-
     try {
       if (!isToolAllowedInMcpAccessMode(this.requestAccessMode, name)) {
         return mcpToolErrorResult({
@@ -409,6 +404,11 @@ export class ToolRegistryService implements OnModuleInit {
         });
       }
       const catalogCall = this.resolveAuthorizedCall(name, args);
+      this.logger.debug(
+        `Handling tool call: ${name}`,
+        describeToolArguments(args),
+      );
+
       if (catalogCall) {
         name = catalogCall.executionName;
         args = catalogCall.arguments;
@@ -541,17 +541,19 @@ export class ToolRegistryService implements OnModuleInit {
     // A failure the classifier names (publishing held, rate limited, bad
     // input) or the API refused with a 4xx is a handled refusal the caller
     // is told about, not a fault.
+    const tool = getToolByName(name)?.name ?? 'unknown';
+    const context =
+      error instanceof McpUpstreamError
+        ? { ...error.report, status: error.status }
+        : undefined;
     if (isMcpToolRefusal(error)) {
-      this.logger.warn(`Tool call ${name} was refused:`, error);
+      this.logger.warn(`Tool call ${tool} was refused`, context);
     } else if (error instanceof McpUpstreamError && error.report) {
       // The API client already reported this failure as the fault. Log the
       // tool-level outcome under the same id so the two read as one failure.
-      this.logger.warn(`Tool call ${name} failed upstream:`, {
-        ...error.report,
-        status: error.status,
-      });
+      this.logger.warn(`Tool call ${tool} failed upstream:`, context);
     } else {
-      this.logger.error(`Error handling tool call ${name}:`, error);
+      this.logger.error(`Error handling tool call ${tool}`);
     }
     return mcpToolFailureResult(error);
   }
@@ -852,8 +854,6 @@ export class ToolRegistryService implements OnModuleInit {
   private async readResource(params: ResourceReadParams) {
     const { uri } = params;
 
-    this.logger.debug(`Reading resource: ${uri}`);
-
     try {
       if (isContentCardsUri(uri)) {
         return {
@@ -925,7 +925,7 @@ export class ToolRegistryService implements OnModuleInit {
           throw new Error(`Unknown resource: ${uri}`);
       }
     } catch (error: unknown) {
-      this.logger.error(`Error reading resource ${uri}:`, error);
+      this.logger.error('Error reading MCP resource');
       throw error;
     }
   }

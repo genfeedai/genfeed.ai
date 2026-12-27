@@ -22,8 +22,6 @@ export class ClipperClient {
   analyzeClipperProject(
     params: AnalyzeClipperProjectParams,
   ): Promise<Record<string, unknown>> {
-    this.base.logger.debug('Analyzing clip project', { params });
-
     return this.base.request(
       'analyzing clip project',
       async (http) => {
@@ -38,12 +36,11 @@ export class ClipperClient {
         return this.base.unwrapObject(response);
       },
       this.base.failWithDetail('Failed to analyze clip project'),
+      params,
     );
   }
 
   getClipperHighlights(projectId: string): Promise<Record<string, unknown>> {
-    this.base.logger.debug(`Getting clip highlights: ${projectId}`);
-
     return this.base.request(
       'getting clip highlights',
       async (http) => {
@@ -57,8 +54,6 @@ export class ClipperClient {
   }
 
   getClipperProject(projectId: string): Promise<Record<string, unknown>> {
-    this.base.logger.debug(`Getting clip project: ${projectId}`);
-
     return this.base.request(
       'getting clip project',
       async (http) => {

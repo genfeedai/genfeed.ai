@@ -163,10 +163,8 @@ export class RateLimitService {
           Math.ceil((oldestScore + this.windowMs - now) / 1000),
         ),
       };
-    } catch (error: unknown) {
-      this.logger.error('MCP rate limit check failed, limiting in process', {
-        error: (error as Error)?.message,
-      });
+    } catch {
+      this.logger.error('MCP rate limit check failed, limiting in process');
       return this.consumeLocally(key, limit);
     }
   }

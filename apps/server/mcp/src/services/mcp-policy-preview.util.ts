@@ -75,8 +75,8 @@ export async function previewPolicyHolds(
       };
     }
     return undefined;
-  } catch (error: unknown) {
-    logger.warn('Could not preview the brand Policy holds', error);
+  } catch {
+    logger.warn('Could not preview the brand Policy holds');
     return { kind: 'unavailable' };
   }
 }
