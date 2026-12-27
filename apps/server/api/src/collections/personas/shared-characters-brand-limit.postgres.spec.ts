@@ -216,10 +216,8 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
   /** One step of a saved content plan, with the provider and storage faked. */
   const runPlanStep = async (assetId: string) => {
     let step: SystemWorkflowActionExecutor | undefined;
-    const orchestration = Object.assign(
-      Object.create(
-        ContentOrchestrationService.prototype,
-      ) as ContentOrchestrationService,
+    const orchestration: ContentOrchestrationService = Object.assign(
+      Object.create(ContentOrchestrationService.prototype),
       {
         filesClientService: { uploadToS3: async () => ({}) },
         ingredientsService: { patch: async () => undefined },
@@ -291,7 +289,7 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
   const createImage = async (
     name: string,
     brandId: string,
-    organizationId = org,
+    organizationId: string = org,
   ) => {
     image[name] = randomUUID();
     await raw.ingredient.create({

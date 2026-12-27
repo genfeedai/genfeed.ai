@@ -75,7 +75,7 @@ describe.skipIf(!connectionString)(
     };
 
     const saveWorkflow = (
-      brandLimit?: string[],
+      brandIds?: string[],
       brandId: string | null = brandA,
     ) =>
       (bare as PrismaClient).$transaction((transaction) =>
@@ -83,7 +83,7 @@ describe.skipIf(!connectionString)(
           transaction,
           { brandId, label: 'saved', organizationId, userId },
           { nodes: [] },
-          { brandLimit },
+          brandIds ? { brandLimit: { brandIds } } : {},
         ),
       );
 

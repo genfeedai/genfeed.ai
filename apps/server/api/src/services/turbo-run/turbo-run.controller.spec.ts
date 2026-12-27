@@ -216,6 +216,7 @@ describe('TurboRunController', () => {
           hasBrandKitGrantAllBrands: false,
           hasNoAssignedBrand: false,
           membershipRole: MemberRole.CREATOR,
+          reachesSharedCharacters: true,
           role: MemberRole.CREATOR,
           where: { organizationId: 'org', isDeleted: false },
         });
