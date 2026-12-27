@@ -71,7 +71,7 @@ describe('characters shared with a limited caller', () => {
         ['brand-b'],
         () => {
           admitSharedImages(['picture']);
-          const limit = getFullBrandLimit() ?? key;
+          const limit = getFullBrandLimit() ?? plain;
           return whereOf('Ingredient', 'findMany', limit).includes('picture');
         },
         sharedCharactersIn,
