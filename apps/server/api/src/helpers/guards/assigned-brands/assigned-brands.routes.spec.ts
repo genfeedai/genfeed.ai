@@ -1,6 +1,12 @@
 import { AuthBootstrapController } from '@api/auth/controllers/auth-bootstrap.controller';
+import { AgentMemoriesController } from '@api/collections/agent-memories/controllers/agent-memories.controller';
 import { BrandsController } from '@api/collections/brands/controllers/brands.controller';
 import { BrandsSetupController } from '@api/collections/brands/controllers/brands-setup.controller';
+import { ContextsController } from '@api/collections/contexts/controllers/contexts.controller';
+import { KnowledgeSourceGovernanceController } from '@api/collections/contexts/controllers/knowledge-source-governance.controller';
+import { KnowledgeSourceUploadsController } from '@api/collections/contexts/controllers/knowledge-source-uploads.controller';
+import { KnowledgeSourcesController } from '@api/collections/contexts/controllers/knowledge-sources.controller';
+import { KnowledgeSpacesController } from '@api/collections/contexts/controllers/knowledge-spaces.controller';
 import { HarnessProfilesController } from '@api/collections/harness-profiles/controllers/harness-profiles.controller';
 import { InvitationsController } from '@api/collections/members/controllers/invitations.controller';
 import { MembersController } from '@api/collections/members/controllers/members.controller';
@@ -9,6 +15,9 @@ import { OrganizationsController } from '@api/collections/organizations/controll
 import { OrganizationsMembersController } from '@api/collections/organizations/controllers/organizations-members.controller';
 import { OrganizationsOperationsController } from '@api/collections/organizations/controllers/organizations-operations.controller';
 import { OrganizationsSettingsController } from '@api/collections/organizations/controllers/organizations-settings.controller';
+import { SkillLibraryController } from '@api/collections/skills/controllers/skill-library.controller';
+import { SkillPackageImportController } from '@api/collections/skills/controllers/skill-package-import.controller';
+import { SkillsController } from '@api/collections/skills/controllers/skills.controller';
 import { SourcePostsController } from '@api/collections/source-posts/controllers/source-posts.controller';
 import { StudioLooksController } from '@api/collections/studio-looks/controllers/studio-looks.controller';
 import { TrendsController } from '@api/collections/trends/controllers/trends.controller';
@@ -237,6 +246,61 @@ const ROUTES: ReadonlyArray<[Type, string]> = [
   [CredentialsPublishingController, 'getVideoConversionSetting'],
   [CredentialsPublishingController, 'findNextPostingSlot'],
   [CredentialsPublishingController, 'getQuotaStatus'],
+  [ContextsController, 'create'],
+  [ContextsController, 'findAll'],
+  [ContextsController, 'findOne'],
+  [ContextsController, 'update'],
+  [ContextsController, 'remove'],
+  [ContextsController, 'addEntry'],
+  [ContextsController, 'backfillEmbeddings'],
+  [ContextsController, 'removeEntry'],
+  [ContextsController, 'autoCreateFromAccount'],
+  [ContextsController, 'enhancePrompt'],
+  [ContextsController, 'queryContext'],
+  [ContextsController, 'getStats'],
+  [KnowledgeSpacesController, 'create'],
+  [KnowledgeSpacesController, 'inbox'],
+  [KnowledgeSpacesController, 'list'],
+  [KnowledgeSpacesController, 'find'],
+  [KnowledgeSpacesController, 'update'],
+  [KnowledgeSpacesController, 'remove'],
+  [KnowledgeSpacesController, 'memberships'],
+  [KnowledgeSpacesController, 'add'],
+  [KnowledgeSpacesController, 'removeMembership'],
+  [KnowledgeSourcesController, 'create'],
+  [KnowledgeSourcesController, 'backfill'],
+  [KnowledgeSourcesController, 'list'],
+  [KnowledgeSourcesController, 'eligible'],
+  [KnowledgeSourcesController, 'find'],
+  [KnowledgeSourcesController, 'update'],
+  [KnowledgeSourcesController, 'remove'],
+  [KnowledgeSourcesController, 'version'],
+  [KnowledgeSourcesController, 'refreshPolicy'],
+  [KnowledgeSourcesController, 'refreshNow'],
+  [KnowledgeSourcesController, 'retry'],
+  [KnowledgeSourcesController, 'versions'],
+  [KnowledgeSourcesController, 'receipt'],
+  [KnowledgeSourcesController, 'processing'],
+  [KnowledgeSourcesController, 'eligibility'],
+  [KnowledgeSourcesController, 'verify'],
+  [KnowledgeSourceUploadsController, 'upload'],
+  [KnowledgeSourceGovernanceController, 'schedule'],
+  [KnowledgeSourceGovernanceController, 'purge'],
+  [KnowledgeSourceGovernanceController, 'legalHold'],
+  [KnowledgeSourceGovernanceController, 'erase'],
+  [AgentMemoriesController, 'list'],
+  [AgentMemoriesController, 'listPersonal'],
+  [AgentMemoriesController, 'listBrand'],
+  [AgentMemoriesController, 'archivePersonal'],
+  [AgentMemoriesController, 'listOrganization'],
+  [AgentMemoriesController, 'create'],
+  [AgentMemoriesController, 'correct'],
+  [AgentMemoriesController, 'listRevisions'],
+  [AgentMemoriesController, 'getRevision'],
+  [AgentMemoriesController, 'archive'],
+  [AgentMemoriesController, 'promote'],
+  [AgentMemoriesController, 'reject'],
+  [AgentMemoriesController, 'remove'],
   [CreditsController, 'listTransactions'],
   [DistributionsController, 'list'],
   [DistributionsController, 'findOne'],
@@ -259,6 +323,22 @@ const ROUTES: ReadonlyArray<[Type, string]> = [
   [DraftFeedbackController, 'history'],
   [PostsController, 'findAll'],
   [PostsController, 'findOne'],
+  [SkillsController, 'listSkills'],
+  [SkillsController, 'getSkill'],
+  [SkillsController, 'createSkill'],
+  [SkillsController, 'customizeSkill'],
+  [SkillsController, 'updateSkill'],
+  [SkillLibraryController, 'listVersions'],
+  [SkillLibraryController, 'getVersion'],
+  [SkillLibraryController, 'createScopedSkill'],
+  [SkillLibraryController, 'forkSkill'],
+  [SkillLibraryController, 'grantSkill'],
+  [SkillLibraryController, 'revokeGrant'],
+  [SkillLibraryController, 'publishSkill'],
+  [SkillLibraryController, 'archiveSkill'],
+  [SkillLibraryController, 'exportSkill'],
+  [SkillLibraryController, 'rollbackSkill'],
+  [SkillPackageImportController, 'importSkillPackage'],
   [SavedAdsController, 'list'],
   [SocialReplyCampaignController, 'list'],
   [SocialReplyCampaignController, 'get'],

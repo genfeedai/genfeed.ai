@@ -1,4 +1,5 @@
 import { readRecordOrEmpty as readRecord } from '@api/shared/utils/object/read-record-or-empty.util';
+import { uniqueViolationIndex } from '@api/shared/utils/unique-violation.util';
 import {
   SocialWarmupEnrollmentState,
   SocialWarmupEventAction,
@@ -150,17 +151,11 @@ function socialWarmupSignalStatusFromStorage(
 }
 
 export function isEnrollmentUniqueViolation(error: unknown): boolean {
-  return isNamedUniqueViolation(error, ENROLLMENT_UNIQUE_CONSTRAINT, [
-    'organizationId',
-    'credentialId',
-  ]);
+  return uniqueViolationIndex(error) === ENROLLMENT_UNIQUE_CONSTRAINT;
 }
 
 export function isSignalUniqueViolation(error: unknown): boolean {
-  return isNamedUniqueViolation(error, SIGNAL_UNIQUE_CONSTRAINT, [
-    'enrollmentId',
-    'key',
-  ]);
+  return uniqueViolationIndex(error) === SIGNAL_UNIQUE_CONSTRAINT;
 }
 
 export function completedItemIdsFromEvents(
@@ -455,31 +450,6 @@ function daysFromEvidence(evidence: unknown, now: Date): number | null {
 function eventTime(value: Date | string): number {
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? 0 : date.getTime();
-}
-
-function isNamedUniqueViolation(
-  error: unknown,
-  constraint: string,
-  fields: readonly string[],
-): boolean {
-  const candidate = error as {
-    code?: unknown;
-    meta?: { target?: unknown };
-  };
-  if (candidate?.code !== 'P2002') {
-    return false;
-  }
-
-  const target = candidate.meta?.target;
-  if (typeof target === 'string') {
-    return (
-      target === constraint || fields.every((field) => target.includes(field))
-    );
-  }
-
-  return (
-    Array.isArray(target) && fields.every((field) => target.includes(field))
-  );
 }
 
 function readUnixSeconds(value: unknown): number | undefined {
