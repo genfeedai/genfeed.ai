@@ -760,20 +760,27 @@ describe('listing the members who do not see a brand', () => {
     { brands: ['brand-b'], role: MemberRole.USER, userId: 'elsewhere' },
     { brands: [], role: MemberRole.ANALYTICS, userId: 'unassigned' },
   ];
+  const crowd = Array.from({ length: 1200 }, (_, index) => ({
+    brands: [] as string[],
+    role: MemberRole.USER,
+    userId: `crowd-${String(index).padStart(4, '0')}`,
+  }));
   const service = new BrandAccessService(
     asPrismaService({
       member: {
-        findMany: async ({ where }: Prisma.MemberFindManyArgs) => {
+        findMany: async ({ take, where }: Prisma.MemberFindManyArgs) => {
           const role = where?.role as { is: { key: { notIn: string[] } } };
           const brands = where?.brands as { none: { id: string } };
-          return people
+          const after = (where?.id as { gt: string } | undefined)?.gt ?? '';
+          return (where?.organizationId === 'org-a' ? people : crowd)
             .filter(
               (person) =>
-                where?.organizationId === 'org-a' &&
+                person.userId > after &&
                 !role.is.key.notIn.includes(person.role) &&
                 !person.brands.includes(brands.none.id),
             )
-            .map(({ userId }) => ({ userId }));
+            .slice(0, take)
+            .map(({ userId }) => ({ id: userId, userId }));
         },
       },
     }),
@@ -785,6 +792,13 @@ describe('listing the members who do not see a brand', () => {
       'elsewhere',
       'unassigned',
     ]);
+  });
+
+  it('names every one of them in a large organization', async () => {
+    runtime.cloud = true;
+    expect(await service.membersOutsideBrand('org-large', 'brand-a')).toEqual(
+      crowd.map(({ userId }) => userId),
+    );
   });
 
   it('names nobody when self-hosted, where assignments are ignored', async () => {

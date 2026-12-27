@@ -54,7 +54,6 @@ interface PostBrandContext {
 
 export interface PostEvaluationContent {
   brand?: PostBrandContext;
-  brandId?: string | null;
   description?: string;
   id?: string;
   label?: string;
