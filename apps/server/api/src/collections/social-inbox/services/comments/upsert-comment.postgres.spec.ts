@@ -524,6 +524,60 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
       expect(queueCommentTrigger).not.toHaveBeenCalled();
     });
 
+    it('keeps an own reply outbound when it is reported while the sync stores it', async () => {
+      const id = nextId();
+      let hasReported = false;
+      // The report commits after the sync looked for it, before the sync writes.
+      const racing = prisma.$extends({
+        query: {
+          socialMessage: {
+            async create({ args, query }) {
+              if (!hasReported) {
+                hasReported = true;
+                await upsertComment(
+                  prisma,
+                  reply(id, {
+                    direction: SocialMessageDirection.OBSERVED,
+                    origin: SocialMessageOrigin.EXTENSION,
+                  }),
+                );
+              }
+              return query(args);
+            },
+          },
+        },
+      });
+
+      await ingestInboundSocialMessage(
+        {
+          accountExternalId: 'member-id',
+          body: 'good point',
+          brandId,
+          conversationType: SocialConversationType.COMMENT,
+          createdAt: new Date(),
+          externalConversationId: id,
+          externalMessageId: id,
+          externalParentId: id,
+          organizationId,
+          participantExternalId: 'urn:li:person:member-id',
+          platform: 'twitter',
+          userId,
+        },
+        {
+          hasWorkflowQueue: () => true,
+          prisma: asPrismaService(racing),
+          queueCommentTrigger,
+          realtime: { emit: vi.fn() },
+        },
+      );
+
+      expect(hasReported).toBe(true);
+      const stored = await row(id);
+      expect(stored.direction).toBe('outbound');
+      expect(stored.conversation.unreadCount).toBe(0);
+      expect(queueCommentTrigger).not.toHaveBeenCalled();
+    });
+
     it('claims a reported reply once its account is connected', async () => {
       const [parentId, id] = [nextId(), nextId()];
       await capture(id, parentId, 'late');
