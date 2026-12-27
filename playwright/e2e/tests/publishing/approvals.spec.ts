@@ -312,13 +312,18 @@ test.describe('Publishing: Approvals', () => {
 
       await page.getByRole('button', { name: 'Cancel' }).click();
       await page.getByRole('button', { exact: true, name: 'Next' }).click();
+      await expect(page.getByText('Late', { exact: true })).toBeVisible();
       await approve.click();
+      await expect(page.getByText(/Its time has passed/)).toBeVisible();
       await expect(approve).toBeInViewport({ ratio: 1 });
       await page.screenshot({ path: testInfo.outputPath('phone-date.png') });
       await page.clock.runFor(700);
       await approve.click();
       const undo = page.getByRole('button', { exact: true, name: 'Undo' });
       await expect(undo).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId('review-undo-bar')).toContainText(
+        'Approved for',
+      );
       await page.screenshot({ path: testInfo.outputPath('phone-undo.png') });
       await assertNoErrorBoundaryFallback(page, ROUTE);
     });
