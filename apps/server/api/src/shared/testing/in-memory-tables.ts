@@ -19,6 +19,13 @@ type InMemoryPrismaOptions = {
   onQuery?: (statement: string, args: Row) => void | Promise<void>;
 };
 
+/** What puts back the writes of one transaction, in the order they were made. */
+type UndoLog = Array<() => void>;
+
+const undoAll = (log: UndoLog): void => {
+  for (const undo of log.reverse()) undo();
+};
+
 const isRow = (value: unknown): value is Row =>
   typeof value === 'object' &&
   value !== null &&
@@ -33,28 +40,46 @@ const isNullMarker = (value: unknown): boolean =>
 const comparable = (value: unknown): unknown =>
   value instanceof Date ? value.getTime() : value;
 
-/** One operator of a Prisma scalar filter; an unknown one throws. */
+const SCALAR_OPERATORS: ReadonlySet<string> = new Set([
+  'gt',
+  'gte',
+  'in',
+  'lt',
+  'lte',
+  'not',
+  'notIn',
+]);
+
+/**
+ * One operator of a Prisma scalar filter; an unknown one throws. As in SQL, an
+ * empty value passes no filter but `equals: null`.
+ */
 function passes(value: unknown, operator: string, operand: unknown): boolean {
-  const actual = comparable(value);
+  const actual = comparable(value ?? null);
   const wanted = comparable(isNullMarker(operand) ? null : operand);
-  const isOrdered = actual !== null && actual !== undefined;
+  if (operator === 'equals') return actual === wanted;
+  if (actual === null && !SCALAR_OPERATORS.has(operator))
+    throw new Error(`Unsupported filter operator ${operator}`);
+  if (actual === null) return false;
   switch (operator) {
-    case 'equals':
-      return actual === wanted;
     case 'not':
-      return actual !== wanted;
+      return isRow(wanted)
+        ? !Object.entries(wanted).every(([nested, nestedOperand]) =>
+            passes(value, nested, nestedOperand),
+          )
+        : actual !== wanted;
     case 'in':
-      return (operand as unknown[]).includes(value);
+      return (operand as unknown[]).map(comparable).includes(actual);
     case 'notIn':
-      return value !== null && !(operand as unknown[]).includes(value);
+      return !(operand as unknown[]).map(comparable).includes(actual);
     case 'gt':
-      return isOrdered && (actual as number) > (wanted as number);
+      return (actual as number) > (wanted as number);
     case 'gte':
-      return isOrdered && (actual as number) >= (wanted as number);
+      return (actual as number) >= (wanted as number);
     case 'lt':
-      return isOrdered && (actual as number) < (wanted as number);
+      return (actual as number) < (wanted as number);
     case 'lte':
-      return isOrdered && (actual as number) <= (wanted as number);
+      return (actual as number) <= (wanted as number);
     default:
       throw new Error(`Unsupported filter operator ${operator}`);
   }
@@ -85,9 +110,22 @@ export function createInMemoryTables({
         row[relation.from] != null && other[relation.to] === row[relation.from],
     );
 
+  const matchesRelation = (relation: Relation, row: Row, wanted: unknown) => {
+    const others = joined(relation, row);
+    const filter = isRow(wanted) && 'is' in wanted ? wanted.is : wanted;
+    if (filter === null) return others.length === 0;
+    for (const operator of ['every', 'isNot', 'none'])
+      if (operator in (filter as Row))
+        throw new Error(`Unsupported relation filter ${operator}`);
+    return others.some((other) =>
+      matches(relation.table, other, ((filter as Row).some ?? filter) as Row),
+    );
+  };
+
   const matches = (name: string, row: Row, where: Row = {}): boolean =>
-    Object.entries(where).every(([field, wanted]) => {
-      if (wanted === undefined) return true;
+    Object.entries(where).every(([field, condition]) => {
+      if (condition === undefined) return true;
+      const wanted = isNullMarker(condition) ? null : condition;
       if (field === 'AND')
         return ([wanted].flat() as Row[]).every((part) =>
           matches(name, row, part),
@@ -97,12 +135,7 @@ export function createInMemoryTables({
       if (field === unique[name]?.join('_'))
         return matches(name, row, wanted as Row);
       const relation = relations[name]?.[field];
-      if (relation && isRow(wanted)) {
-        const filter = (wanted.is ?? wanted.some ?? wanted) as Row;
-        return joined(relation, row).some((other) =>
-          matches(relation.table, other, filter),
-        );
-      }
+      if (relation) return matchesRelation(relation, row, wanted);
       const value = row[field] ?? null;
       if (!isRow(wanted)) return comparable(value) === comparable(wanted);
       const { path, ...operators } = wanted;
@@ -127,10 +160,18 @@ export function createInMemoryTables({
         joined(relation, a)[0] ?? {},
         joined(relation, b)[0] ?? {},
       );
-    const [left, right] = [comparable(a[field]), comparable(b[field])];
+    const left = comparable(a[field] ?? null);
+    const right = comparable(b[field] ?? null);
     if (left === right) return 0;
+    const { nulls, sort } = isRow(direction)
+      ? direction
+      : { nulls: undefined, sort: direction };
+    // Postgres puts empty values last going up and first going down.
+    const isNullFirst = nulls ? nulls === 'first' : sort === 'desc';
+    if (left === null || right === null)
+      return (left === null) === isNullFirst ? -1 : 1;
     const isBefore = (left as string) < (right as string);
-    return isBefore === (direction !== 'desc') ? -1 : 1;
+    return isBefore === (sort !== 'desc') ? -1 : 1;
   };
 
   const select = (name: string, source: Row[], args: Row): Row[] => {
@@ -183,9 +224,13 @@ export function createInMemoryTables({
     return result;
   };
 
-  const write = (row: Row, data: Row): Row => {
+  const write = (row: Row, data: Row, log: UndoLog = []): Row => {
     for (const [field, value] of Object.entries(data)) {
       if (value === undefined) continue;
+      const { [field]: before } = row;
+      log.push(() => {
+        row[field] = before;
+      });
       if (isNullMarker(value)) row[field] = null;
       else if (isRow(value) && 'increment' in value)
         row[field] = Number(row[field] ?? 0) + Number(value.increment);
@@ -194,32 +239,45 @@ export function createInMemoryTables({
     return row;
   };
 
-  const insert = (name: string, data: Row): Row => {
-    const isTaken = table(name).some((row) =>
-      unique[name]?.every(
-        (field) => data[field] != null && row[field] === data[field],
-      ),
+  const assertUnique = (name: string, row: Row): void => {
+    const isTaken = table(name).some(
+      (other) =>
+        other !== row &&
+        unique[name]?.every(
+          (field) =>
+            row[field] != null &&
+            comparable(other[field]) === comparable(row[field]),
+        ),
     );
     if (isTaken)
       throw Object.assign(new Error('Unique constraint failed'), {
         code: 'P2002',
       });
-    created += 1;
+  };
+
+  const insert = (name: string, data: Row, log: UndoLog = []): Row => {
     const now = new Date();
     const row = write(
       {
         createdAt: now,
-        id: `${name}-${created}`,
+        id: `${name}-${created + 1}`,
         isDeleted: false,
         updatedAt: now,
       },
       data,
     );
-    table(name).push(row);
+    assertUnique(name, row);
+    created += 1;
+    const rows = table(name);
+    rows.push(row);
+    log.push(() => {
+      rows.splice(rows.indexOf(row), 1);
+    });
     return row;
   };
 
-  const model = (name: string) => {
+  /** The queries of one table; `log` collects how to undo what they write. */
+  const model = (name: string, log: UndoLog = []) => {
     const find = (args: Row) => select(name, table(name), args);
     const findFirst = async (args: Row) => {
       const [row] = find(args);
@@ -230,12 +288,24 @@ export function createInMemoryTables({
       if (!row) throw new Error(`No ${name} found`);
       return row;
     };
-    const update = (row: Row, data: Row) =>
-      write(row, { updatedAt: new Date(), ...data });
+    /** Writes every row or, when one breaks a unique key, none. */
+    const update = (rows: Row[], data: Row) => {
+      const written: UndoLog = [];
+      try {
+        for (const row of rows) {
+          write(row, { updatedAt: new Date(), ...data }, written);
+          assertUnique(name, row);
+        }
+      } catch (error: unknown) {
+        undoAll(written);
+        throw error;
+      }
+      log.push(...written);
+    };
     return {
       count: async (args: Row) => find(args).length,
       create: async (args: Row) =>
-        project(name, insert(name, args.data as Row), args),
+        project(name, insert(name, args.data as Row, log), args),
       findFirst,
       findFirstOrThrow: findOrThrow,
       findMany: async (args: Row) =>
@@ -245,69 +315,62 @@ export function createInMemoryTables({
       update: async (args: Row) => {
         const [row] = find(args);
         if (!row) throw new Error(`No ${name} to update`);
-        return project(name, update(row, args.data as Row), args);
+        update([row], args.data as Row);
+        return project(name, row, args);
       },
       updateMany: async (args: Row) => {
         const found = find(args);
-        for (const row of found) update(row, args.data as Row);
+        update(found, args.data as Row);
         return { count: found.length };
       },
     };
   };
 
-  /** Puts every table back to how it is now. */
-  const snapshot = () => {
-    const saved = [...tables].map(([name, rows]) => ({
-      name,
-      rows: rows.map((row) => ({ copy: structuredClone(row), row })),
-    }));
-    return () => {
-      for (const rows of tables.values()) rows.length = 0;
-      for (const { name, rows } of saved)
-        for (const { copy, row } of rows) {
-          for (const field of Object.keys(row)) delete row[field];
-          table(name).push(Object.assign(row, copy));
-        }
-    };
-  };
-
-  return { insert, model, snapshot, table };
+  return { insert, model, table };
 }
 
 /**
- * A Prisma client on in-memory tables. Transactions run one after another, and
- * one that throws leaves nothing behind.
+ * A Prisma client on in-memory tables. Transactions run one after another. One
+ * that throws takes back its own writes and leaves those of others.
  */
 export function createInMemoryPrisma(
   tables: ReturnType<typeof createInMemoryTables>,
   { methods = {}, onQuery }: InMemoryPrismaOptions = {},
 ): unknown {
-  const delegates = new Map<string, unknown>();
-  const delegate = (name: string) => {
-    const known = delegates.get(name);
-    if (known) return known;
-    const created = Object.fromEntries(
-      Object.entries(tables.model(name)).map(([method, query]) => [
-        method,
-        async (args: Row = {}) => {
-          await onQuery?.(`${name}.${method}`, args);
-          return query(args);
-        },
-      ]),
-    );
-    delegates.set(name, created);
-    return created;
+  const createClient = (clientMethods: Row, log?: UndoLog): unknown => {
+    const delegates = new Map<string, unknown>();
+    const delegate = (name: string) => {
+      const known = delegates.get(name);
+      if (known) return known;
+      const created = Object.fromEntries(
+        Object.entries(tables.model(name, log)).map(([method, query]) => [
+          method,
+          async (args: Row = {}) => {
+            await onQuery?.(`${name}.${method}`, args);
+            return query(args);
+          },
+        ]),
+      );
+      delegates.set(name, created);
+      return created;
+    };
+    return new Proxy(clientMethods, {
+      get: (known, name) => {
+        if (typeof name !== 'string' || name === 'then') return undefined;
+        return name in known ? known[name] : delegate(name);
+      },
+    });
   };
 
   let lastTransaction: Promise<unknown> = Promise.resolve();
-  const clientMethods: Row = {
+  return createClient({
     $transaction: async (work: (client: unknown) => Promise<unknown>) => {
       const run = lastTransaction.then(async () => {
-        const restore = tables.snapshot();
+        const log: UndoLog = [];
         try {
-          return await work(client);
+          return await work(createClient(methods, log));
         } catch (error: unknown) {
-          restore();
+          undoAll(log);
           throw error;
         }
       });
@@ -315,12 +378,5 @@ export function createInMemoryPrisma(
       return run;
     },
     ...methods,
-  };
-  const client: unknown = new Proxy(clientMethods, {
-    get: (known, name) => {
-      if (typeof name !== 'string' || name === 'then') return undefined;
-      return name in known ? known[name] : delegate(name);
-    },
   });
-  return client;
 }
