@@ -54,8 +54,8 @@ function splitRequest({
 }
 
 /**
- * A brand-restricted key gets 404 for a brand, post or ingredient outside its
- * list, wherever the request names it (#9130). A member with some brands is
+ * A brand-restricted key gets 404 for a brand, post, connected account or
+ * ingredient outside its list, wherever the request names it (#9130). A member with some brands is
  * held the same way.
  */
 export const assertRequestWithinKeyBrands = traced(

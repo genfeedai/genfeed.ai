@@ -5,6 +5,7 @@ import {
 } from '@api/collections/outliers/dto/breakout-response-query.dto';
 import { BreakoutResponseReadsService } from '@api/collections/outliers/services/breakout-response-reads.service';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -30,6 +31,7 @@ import type { Request } from 'express';
 
 @ApiTags('Breakout responses')
 @FeatureFlag('analytics')
+@AssignedBrandsOnly('content')
 @Controller('brands/:brandId/breakout-responses')
 @UseGuards(RolesGuard)
 @UsePipes(

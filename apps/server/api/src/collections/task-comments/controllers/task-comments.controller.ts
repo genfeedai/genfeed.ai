@@ -7,6 +7,7 @@ import {
 import { CreateTaskCommentDto } from '@api/collections/task-comments/dto/create-task-comment.dto';
 import { TaskCommentsService } from '@api/collections/task-comments/services/task-comments.service';
 import { UsersService } from '@api/collections/users/services/users.service';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -33,6 +34,7 @@ import type { Request } from 'express';
 
 @ApiTags('Task Comments')
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('tasks/:taskId/comments')
 export class TaskCommentsController {
   constructor(
