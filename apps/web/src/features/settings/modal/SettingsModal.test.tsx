@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -454,6 +455,24 @@ describe('SettingsModal', () => {
         'Row detail',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('opens the detail of a tapped row over the window on a phone and closes it from its header', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, query }));
+    modal.pageId = 'organization/webhooks';
+    modal.hasSelectedRow = true;
+    render(<SettingsModal />);
+    await screen.findByTestId('page-stub');
+
+    // jsdom lays nothing out, so the layout is read from the breakpoint
+    // classes; the phone browser spec for members covers the real layout.
+    const sidebar = screen.getByTestId('settings-modal-sidebar');
+    await waitFor(() =>
+      expect(sidebar).toHaveClass('max-md:flex', 'max-md:inset-0'),
+    );
+    fireEvent.click(within(sidebar).getByTestId('context-sidebar-close'));
+    expect(sidebar).not.toHaveClass('max-md:flex');
+    vi.unstubAllGlobals();
   });
 
   it('switches page from the menu', () => {

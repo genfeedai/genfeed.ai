@@ -36,10 +36,9 @@ test.describe('Brand Skills settings', () => {
       .getByText('YouTube Script Setup', { exact: true })
       .click();
     await expect(
-      authenticatedPage.getByRole('button', {
-        name: 'Open agent',
-        exact: true,
-      }),
+      authenticatedPage
+        .getByTestId('settings-modal-sidebar')
+        .getByRole('button', { name: 'Open sample prompt', exact: true }),
     ).toBeVisible();
   });
 

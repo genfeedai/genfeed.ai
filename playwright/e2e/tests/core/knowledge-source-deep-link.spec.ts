@@ -205,13 +205,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
         body: await page.screenshot({ animations: 'disabled', fullPage: true }),
         contentType: 'image/png',
       });
-      if (width === 390) await page.keyboard.press('Escape');
-      else {
-        const close = page.getByTestId('topbar-context-toggle');
-        await close.focus();
-        await expect(close).toBeFocused();
-        await page.keyboard.press('Enter');
-      }
+      const close = page
+        .getByTestId('settings-modal-sidebar')
+        .getByTestId('context-sidebar-close');
+      await close.focus();
+      await expect(close).toBeFocused();
+      await page.keyboard.press('Enter');
       await expect(detail).not.toBeVisible();
       await expect
         .poll(() => new URL(page.url()).searchParams.has('sourceId'))

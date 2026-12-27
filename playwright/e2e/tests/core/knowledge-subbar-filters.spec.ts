@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { brandPath, currentRoute } from '../../utils/app-chrome';
+import { chooseFilterOption } from '../../utils/filter-menu';
 
 const ROUTE = brandPath(APP_ROUTES.SETTINGS.KNOWLEDGE);
 const RAW_ERROR =

@@ -97,7 +97,7 @@ describe('AgentContextCoveragePanel', () => {
       screen.getByRole('link', { name: 'Open Pricing page' }),
     ).toHaveAttribute(
       'href',
-      expect.stringContaining('settings=brand%2Fknowledge&sourceId=source%201'),
+      expect.stringContaining('sourceId=source+1&settings=brand%2Fknowledge'),
     );
 
     expect(

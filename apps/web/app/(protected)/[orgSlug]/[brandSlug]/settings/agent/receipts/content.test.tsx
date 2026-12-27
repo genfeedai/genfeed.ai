@@ -226,7 +226,7 @@ describe('mounted saved receipt customer read flow', () => {
     expect(row).toHaveAttribute(
       'href',
       expect.stringContaining(
-        'settings=brand%2Fagent%2Freceipts&receiptId=receipt',
+        'receiptId=receipt&settings=brand%2Fagent%2Freceipts',
       ),
     );
     expect(
@@ -247,7 +247,7 @@ describe('mounted saved receipt customer read flow', () => {
     expect(revision).toHaveAttribute(
       'href',
       expect.stringContaining(
-        'settings=brand%2Fagent%2Freceipts&receiptId=receipt&revision=1',
+        'receiptId=receipt&revision=1&settings=brand%2Fagent%2Freceipts',
       ),
     );
     mocks.query = new URLSearchParams('receiptId=receipt&revision=1');
@@ -384,7 +384,7 @@ describe('mounted saved receipt customer read flow', () => {
     expect(row).toHaveAttribute(
       'href',
       expect.stringContaining(
-        'settings=brand%2Fagent%2Freceipts&receiptId=image-receipt',
+        'receiptId=image-receipt&settings=brand%2Fagent%2Freceipts',
       ),
     );
     const item = row.closest('li');

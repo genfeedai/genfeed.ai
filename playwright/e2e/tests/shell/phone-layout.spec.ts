@@ -13,24 +13,21 @@ test.describe('Shell — phone layout', () => {
   test.setTimeout(90_000);
   test.use({ viewport: { height: 844, width: 390 } });
 
-  test('shares a row between the tabs and Filters on a settings page', async ({
+  test('shows the tabs and Filters whole on a settings page', async ({
     authenticatedPage: page,
   }) => {
     await assertRouteRenders(page, brandPath(APP_ROUTES.SETTINGS.BRAND_USAGE));
 
+    // The window is narrower than the phone, so its toolbar wraps: the tabs
+    // and Filters may take a row each, but neither is cut off.
     const window = page.getByTestId('settings-modal-page');
-    const tabs = await window.getByTestId('section-topbar-tabs').boundingBox();
-    const filters = await window
-      .getByRole('button', { name: /^Filters/ })
-      .boundingBox();
-    if (!tabs || !filters) {
-      throw new Error('Expected the tabs and Filters to show');
-    }
-
-    const middle = (box: { height: number; y: number }) =>
-      box.y + box.height / 2;
-    expect(Math.abs(middle(filters) - middle(tabs))).toBeLessThan(6);
-    expect(filters.x + filters.width).toBeLessThanOrEqual(390);
+    const tabs = window.getByTestId('section-topbar-tabs');
+    const filters = window.getByRole('button', { name: /^Filters/ });
+    await expect(tabs).toBeInViewport({ ratio: 1 });
+    await expect(filters).toBeInViewport({ ratio: 1 });
+    expect(await window.evaluate((node) => node.scrollWidth)).toBe(
+      await window.evaluate((node) => node.clientWidth),
+    );
   });
 
   test('opens a page with its tab in view', async ({ adminPage: page }) => {

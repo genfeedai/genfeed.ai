@@ -168,7 +168,7 @@ describe('PostDraftGenerator', () => {
     expect(link).toHaveAttribute(
       'href',
       expect.stringContaining(
-        'settings=brand%2Fagent%2Freceipts&receiptId=receipt-1',
+        'receiptId=receipt-1&settings=brand%2Fagent%2Freceipts',
       ),
     );
     expect(screen.getByText(/provisional style/)).toBeInTheDocument();

@@ -88,7 +88,9 @@ test.describe('Knowledge context sidebar', () => {
     await mockKnowledge(page);
     await page.goto(`${ROUTE}&sourceId=source-a`);
 
-    const sidebar = page.getByTestId('context-sidebar');
+    const sidebar = page
+      .getByTestId('settings-modal-sidebar')
+      .getByTestId('context-sidebar');
     const detail = page.getByTestId('knowledge-source-detail');
     await expect(detail).toContainText('Detail text for source-a');
 
@@ -98,7 +100,9 @@ test.describe('Knowledge context sidebar', () => {
       win.__sidebarGaps = 0;
       new MutationObserver(() => {
         const hasRail = Boolean(
-          document.querySelector('[data-testid="context-sidebar"]'),
+          document.querySelector(
+            '[data-testid="settings-modal-sidebar"] [data-testid="context-sidebar"]',
+          ),
         );
         const hasDetail = Boolean(
           document.querySelector('[data-testid="knowledge-source-detail"]'),
