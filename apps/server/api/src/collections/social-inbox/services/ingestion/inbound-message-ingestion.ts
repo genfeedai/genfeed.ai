@@ -4,6 +4,7 @@ import type {
   SocialMessage,
   SocialMessageDocument,
 } from '@api/collections/social-inbox/schemas/social-inbox.schema';
+import { isAccountOwnComment } from '@api/collections/social-inbox/services/ingestion/comment-trigger-ingestion';
 import {
   clamp,
   getAvailability,
@@ -153,10 +154,32 @@ export async function ingestInboundSocialMessage(
         platform,
       }),
     });
+  const observedWhere = scopedWhere(input.organizationId, {
+    brandId: input.brandId ?? null,
+    direction: SocialMessageDirection.OBSERVED,
+    externalMessageId: input.externalMessageId,
+    platform,
+  });
   const existing = await findStored();
   // The brand's own reply, read back by a sync: it is already stored, so it
   // neither opens a thread nor starts a workflow.
   if (existing?.direction === SocialMessageDirection.OUTBOUND) return existing;
+  // The brand's own reply, stored before anything proved who wrote it. The
+  // platform names the author here, so it becomes a sent reply, not a new one.
+  if (!existing && isAccountOwnComment(input)) {
+    const claimed = await ports.prisma.socialMessage.updateMany({
+      data: {
+        credentialId: input.credentialId,
+        direction: SocialMessageDirection.OUTBOUND,
+        isInboxVisible: true,
+        messageType: SocialMessageType.REPLY,
+        status: 'sent',
+      },
+      where: observedWhere,
+    });
+    const own = claimed.count > 0 ? await findStored() : null;
+    if (own) return own;
+  }
 
   const conversation = await findOrCreateConversation(
     {
@@ -226,12 +249,7 @@ export async function ingestInboundSocialMessage(
     const claimed = await unlessTaken(
       ports.prisma.socialMessage.updateMany({
         data,
-        where: scopedWhere(input.organizationId, {
-          brandId: input.brandId ?? null,
-          direction: SocialMessageDirection.OBSERVED,
-          externalMessageId: input.externalMessageId,
-          platform,
-        }),
+        where: observedWhere,
       }),
     );
     const received = await findStored();
