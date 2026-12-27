@@ -1051,13 +1051,13 @@ stays for buttons, links and other non-field controls in content.
 The app's one navigation column (see Shell Layout). Below its header row and the
 brand and organization switcher, from the top:
 
-1. The pages the person keeps. Library, Calendar and Analytics come first and are
-   kept by default; the rest follow the registry. A page that is not kept still
-   shows while it is open. A kept page shows an unpin button on hover.
+1. The pages the person keeps, in their order. Library, Calendar and Analytics come
+   first and are kept by default; the rest follow the registry. Opening a page never
+   changes these rows. A kept page shows an unpin button on hover.
 2. More, a popover beside the menu (under it in the phone drawer) with the pages
-   that are not kept, in the manifest's Daily and Apps groups, each with what it
-   is for and a pin on hover. Customize sidebar, at its end, opens a dialog with a
-   switch per page.
+   that are not kept, by name, each with a pin on hover. It is highlighted while one
+   of them is open. Customize sidebar, at its end, replaces 1 and 2 in place with
+   every page: a round checkbox, its name and a drag handle, until Done.
 3. The body: the threads, under a header with Search, Filters and New thread as icons. The
    assistant is the first row, then the threads by what they need, with idle ones
    under Earlier. Snoozed and Resolved hold the bottom, closed, each a full-width
@@ -1092,7 +1092,7 @@ a checkbox takes the picture's place and the menu takes the time's. Touch keeps
 the picture, the time and the menu in view; Select in the menu brings the
 checkboxes. A row without a picture keeps its status icon in front.
 
-Kept pages are stored per device. The pages scroll on a short screen, so the body
+Kept pages and their order are stored per device. The pages scroll on a short screen, so the body
 and the foot stay in reach. In Admin the pages are Back to app and the admin
 categories, and the body is the open category's menu. The phone drawer holds the
 same sidebar with Search on top, and closes once a link is followed.
