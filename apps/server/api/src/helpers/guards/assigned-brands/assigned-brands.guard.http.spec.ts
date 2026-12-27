@@ -347,14 +347,18 @@ describe('assigned brands over HTTP', () => {
         .expect(404);
     });
 
-    it('stays closed to a brand-limited API key', async () => {
-      apiKey.brandIds = [BRAND_1];
+    it('is the same for a brand-limited API key, within its member', async () => {
+      for (const brandIds of [[BRAND_1], [BRAND_1, BRAND_2]]) {
+        apiKey.brandIds = brandIds;
 
-      await make().expect(404);
-      const other = await request(app.getHttpServer())
-        .post('/library')
-        .expect(201);
-      expect(other.body).toEqual({ limit: [BRAND_1] });
+        expect((await make().expect(201)).body).toEqual({
+          limit: [BRAND_1],
+          sharedCharactersIn: 'org-1',
+        });
+        await request(app.getHttpServer())
+          .get(`/library?id=${SHARED_PICTURE}`)
+          .expect(404);
+      }
     });
   });
 

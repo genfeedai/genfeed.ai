@@ -63,6 +63,7 @@ interface StoredRecord {
 interface RecordWhere {
   brandId: { not?: null; notIn: string[] };
   id: { in: string[] };
+  NOT?: unknown;
   OR: Array<{ isDeleted: boolean }>;
   organizationId: string;
 }
@@ -81,12 +82,16 @@ const SIBLING_INGREDIENT = record('siblingingredient', SIBLING_BRAND);
 const SHARED_INGREDIENT = record('sharedingredient', null);
 const TRASHED_INGREDIENT = record('trashedingredient', SIBLING_BRAND, true);
 
+/** The other brand's picture of a character it shares. */
+const SHARED_PICTURE = record('sharedpicture', SIBLING_BRAND);
+
 function table(rows: StoredRecord[]) {
   return {
     findFirst: async ({ where }: { where: RecordWhere }) =>
       rows.find(
         (row) =>
           where.id.in.includes(row.id) &&
+          !(where.NOT && row === SHARED_PICTURE) &&
           row.organizationId === where.organizationId &&
           where.OR.some((arm) => arm.isDeleted === row.isDeleted) &&
           !(row.brandId === null && where.brandId.not === null) &&
@@ -143,6 +148,7 @@ const fakePrisma = {
   ingredient: table([
     SIBLING_INGREDIENT,
     SHARED_INGREDIENT,
+    SHARED_PICTURE,
     TRASHED_INGREDIENT,
   ]),
   post: table([OWN_POST, SIBLING_POST]),
@@ -462,6 +468,24 @@ describe('API keys limited to some brands', () => {
 
     expect(response.status).toBe(404);
     expect(response.body.detail).toBe('Ingredient not found');
+  });
+
+  it('lets a restricted key make things from a shared picture, not open or change it', async () => {
+    const { id } = SHARED_PICTURE;
+    const http = request(app.getHttpServer());
+    const key = ['Authorization', 'Bearer gf_test_restricted'] as const;
+
+    const made = await http
+      .post('/images')
+      .set(...key)
+      .send({ references: [id] });
+    const read = await http.get(`/ingredients/batch?ids=${id}`).set(...key);
+    const changed = await http
+      .patch('/posts/batch')
+      .set(...key)
+      .send({ ids: [id] });
+
+    expect([made.status, read.status, changed.status]).toEqual([201, 404, 404]);
   });
 
   it('lets a restricted key send its own, shared and unrelated ids', async () => {

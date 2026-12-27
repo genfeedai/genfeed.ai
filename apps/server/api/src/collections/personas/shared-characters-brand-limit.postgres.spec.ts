@@ -26,6 +26,7 @@ import {
 import { PrismaClient } from '@genfeedai/prisma';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import {
   crossOrgUnsafe,
   runWithTenantContext,
@@ -82,7 +83,7 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
   const [brandA, brandB, brandC, partnerBrand] = Array.from({ length: 4 }, () =>
     randomUUID(),
   );
-  const [owner, member, limitedKey] = Array.from({ length: 3 }, () =>
+  const [owner, member, limitedKey, widerKey] = Array.from({ length: 4 }, () =>
     randomUUID(),
   );
   /** Ids by the name each fixture is created with. */
@@ -104,9 +105,19 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
       apiKeyId: limitedKey,
       isApiKey: true,
       scopes: [],
+      sharedCharactersIn: org,
     } as AuthenticatedUser,
     member: session(member),
     owner: session(owner),
+    /** Names a brand its member does not have. */
+    widerKey: {
+      ...session(member),
+      allowedBrandIds: [brandB, brandC],
+      apiKeyId: widerKey,
+      isApiKey: true,
+      scopes: [],
+      sharedCharactersIn: org,
+    } as AuthenticatedUser,
   };
   type Actor = keyof typeof actors;
 
@@ -124,8 +135,11 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
       req.user = user;
       const allowed = user.allowedBrandIds;
       if (allowed) {
-        await assertRequestWithinKeyBrands(req, allowed, (ids) =>
-          findRecordOutsideBrands(db, org, allowed, ids),
+        await assertRequestWithinKeyBrands(
+          req,
+          { brandIds: allowed, sharedCharactersIn: org },
+          (ids, usable) =>
+            findRecordOutsideBrands(db, org, allowed, ids, usable),
         );
       }
       return true;
@@ -464,17 +478,22 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
         },
       });
     }
-    await raw.apiKey.create({
-      data: {
-        id: limitedKey,
-        key: limitedKey,
-        label: 'Limited',
-        metadata: { allowedBrandIds: [brandB] },
-        organizationId: org,
-        scopes: [],
-        userId: owner,
-      },
-    });
+    for (const [id, userId, allowedBrandIds] of [
+      [limitedKey, owner, [brandB]],
+      [widerKey, member, [brandB, brandC]],
+    ] as const) {
+      await raw.apiKey.create({
+        data: {
+          id,
+          key: id,
+          label: 'Limited',
+          metadata: { allowedBrandIds: [...allowedBrandIds] },
+          organizationId: org,
+          scopes: [],
+          userId,
+        },
+      });
+    }
 
     const reach = {
       deleted: { availabilityMode: ALL_BRANDS, isDeleted: true },
@@ -573,52 +592,69 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
   const SHARED = ['everyone:1', 'own:1', 'selected:1'];
   const GRANTED = ['granted-selected:1', 'granted:1'];
 
-  describe('a member of brand B', () => {
-    it('finds characters shared with or granted to the brand, with pictures', async () => {
-      const { result } = await as('member', mentions);
+  describe.each(['member', 'key', 'widerKey'] as const)(
+    'a %s of brand B',
+    (caller) => {
+      it('finds characters shared with or granted to the brand, with pictures', async () => {
+        const { result } = await as(caller, mentions);
 
-      expect(result).toEqual([...SHARED, ...GRANTED].sort());
-    });
+        expect(result).toEqual([...SHARED, ...GRANTED].sort());
+      });
 
-    it('finds Library elements shared with the brand, with pictures', async () => {
-      const { result } = await as('member', elementHandles);
+      it('finds Library elements shared with the brand, with pictures', async () => {
+        const { result } = await as(caller, elementHandles);
 
-      expect(result).toEqual(SHARED.map((handle) => `el-${handle}`));
-    });
+        expect(result).toEqual(SHARED.map((handle) => `el-${handle}`));
+      });
 
-    it('reads nothing of a character without naming the brand either', async () => {
-      const { result } = await as('member', async () => ({
-        elements: (
-          await db.libraryElement.findMany({
-            where: { isDeleted: false, organizationId: org },
-          })
-        ).map((row) => row.handle),
-        grants: await db.personaGrant.count({
-          where: { recipientOrganizationId: org },
-        }),
-        personas: (
-          await db.persona.findMany({
-            where: { isDeleted: false, organizationId: org },
-          })
-        ).map((row) => row.handle),
-      }));
+      it('reads nothing of a character without naming the brand either', async () => {
+        const { result } = await as(caller, async () => ({
+          elements: (
+            await db.libraryElement.findMany({
+              where: { isDeleted: false, organizationId: org },
+            })
+          ).map((row) => row.handle),
+          grants: await db.personaGrant.count({
+            where: { recipientOrganizationId: org },
+          }),
+          personas: (
+            await db.persona.findMany({
+              where: { isDeleted: false, organizationId: org },
+            })
+          ).map((row) => row.handle),
+        }));
 
-      expect(result.personas.sort()).toEqual(['everyone', 'own', 'selected']);
-      expect(result.elements.sort()).toEqual([
-        'el-everyone',
-        'el-own',
-        'el-selected',
-      ]);
-      expect(result.grants).toBe(2);
-    });
+        expect(result.personas.sort()).toEqual(['everyone', 'own', 'selected']);
+        expect(result.elements.sort()).toEqual([
+          'el-everyone',
+          'el-own',
+          'el-selected',
+        ]);
+        expect(result.grants).toBe(2);
+      });
 
-    it('resolves a shared handle and a granted one', async () => {
-      const { result } = await as('member', () =>
-        personas.resolveCharacterHandles({
-          brandId: brandB,
-          handles: [
-            'everyone',
-            'granted',
+      it('resolves a shared handle and a granted one', async () => {
+        const { result } = await as(caller, () =>
+          personas.resolveCharacterHandles({
+            brandId: brandB,
+            handles: [
+              'everyone',
+              'granted',
+              'private',
+              'elsewhere',
+              'deleted',
+              'granted-withdrawn',
+              'granted-elsewhere',
+              'granted-stranger',
+              'granted-deleted',
+            ],
+            organizationId: org,
+          }),
+        );
+
+        expect(result).toEqual({
+          resolvedIngredientIds: [image.everyone, image.granted],
+          unresolvedHandles: [
             'private',
             'elsewhere',
             'deleted',
@@ -627,431 +663,396 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
             'granted-stranger',
             'granted-deleted',
           ],
-          organizationId: org,
-        }),
+        });
+      });
+
+      it.each(['everyone', 'selected'])(
+        'generates with the picture of the %s character and links the result',
+        async (name) => {
+          const { result, status } = await as(caller, generate(image[name]), [
+            image[name],
+          ]);
+
+          expect(status).toBe(200);
+          expect(result).toEqual({
+            personaId: persona[name],
+            sources: [image[name]],
+          });
+        },
       );
 
-      expect(result).toEqual({
-        resolvedIngredientIds: [image.everyone, image.granted],
-        unresolvedHandles: [
-          'private',
-          'elsewhere',
-          'deleted',
-          'granted-withdrawn',
-          'granted-elsewhere',
-          'granted-stranger',
-          'granted-deleted',
-        ],
-      });
-    });
+      it.each(['el-everyone', 'el-selected'])(
+        'generates with the picture of the %s element',
+        async (name) => {
+          const { result, status } = await as(caller, generate(image[name]), [
+            image[name],
+          ]);
 
-    it.each(['everyone', 'selected'])(
-      'generates with the picture of the %s character and links the result',
-      async (name) => {
-        const { result, status } = await as('member', generate(image[name]), [
-          image[name],
-        ]);
+          expect(status).toBe(200);
+          expect(result.sources).toEqual([image[name]]);
+        },
+      );
 
-        expect(status).toBe(200);
-        expect(result).toEqual({
-          personaId: persona[name],
-          sources: [image[name]],
-        });
-      },
-    );
-
-    it.each(['el-everyone', 'el-selected'])(
-      'generates with the picture of the %s element',
-      async (name) => {
-        const { result, status } = await as('member', generate(image[name]), [
-          image[name],
-        ]);
-
-        expect(status).toBe(200);
-        expect(result.sources).toEqual([image[name]]);
-      },
-    );
-
-    it('reads the picture of a granted character once it is allowed', async () => {
-      const read = () =>
-        db.ingredient.findFirst({
-          select: { id: true },
-          where: {
-            id: image.granted,
-            isDeleted: false,
-            organizationId: partner,
-          },
-        });
-      const { result } = await as('member', async () => {
-        const before = await crossOrgUnsafe(read);
-        const { grantedAvatarOwners } = await admit([image.granted]);
-        const after = await crossOrgUnsafe(read);
-        return { after, before, owner: grantedAvatarOwners.get(image.granted) };
-      });
-
-      expect(result).toEqual({
-        after: { id: image.granted },
-        before: null,
-        owner: partner,
-      });
-    });
-
-    it.each([
-      'plain',
-      'private',
-      'narrowed',
-      'elsewhere',
-      'deleted',
-      'el-private',
-      'el-narrowed',
-      'el-elsewhere',
-      'el-deleted',
-    ])('gets 404 for the %s file of another brand', async (name) => {
-      const { status } = await as('member', generate(image[name]), [
-        image[name],
-      ]);
-      expect(status).toBe(404);
-
-      // Unnamed in the request, it is still not there.
-      const { result } = await as('member', () => readImages([image[name]]));
-      expect(result).toEqual([]);
-    });
-
-    it.each([
-      'granted-withdrawn',
-      'granted-elsewhere',
-      'granted-stranger',
-      'granted-deleted',
-    ])('gets no use of the %s character', async (name) => {
-      const { result } = await as('member', async () => ({
-        admitted: await admit([image[name]]).then(
-          (admission) => [...admission.availableAvatarIds],
-          // Granted, but to another brand: refused as not found.
-          (error: unknown) => {
-            if (error instanceof NotFoundException) return [];
-            throw error;
-          },
-        ),
-        character: await personas.findAvailableToBrand({
-          brandId: brandB,
-          organizationId: org,
-          personaId: persona[name],
-        }),
-        file: await crossOrgUnsafe(() =>
+      it('reads the picture of a granted character once it is allowed', async () => {
+        const read = () =>
           db.ingredient.findFirst({
+            select: { id: true },
             where: {
-              id: image[name],
+              id: image.granted,
               isDeleted: false,
               organizationId: partner,
             },
-          }),
-        ),
-      }));
+          });
+        const { result } = await as(caller, async () => {
+          const before = await crossOrgUnsafe(read);
+          const { grantedAvatarOwners } = await admit([image.granted]);
+          const after = await crossOrgUnsafe(read);
+          return {
+            after,
+            before,
+            owner: grantedAvatarOwners.get(image.granted),
+          };
+        });
 
-      expect(result).toEqual({ admitted: [], character: null, file: null });
-    });
-
-    it('gets 404 for a picture taken off the character or put in the trash', async () => {
-      await createCharacter('changing', { availabilityMode: ALL_BRANDS });
-      onTestFinished(async () => {
-        await raw.persona.update({
-          data: { isDeleted: true },
-          where: { id: persona.changing },
+        expect(result).toEqual({
+          after: { id: image.granted },
+          before: null,
+          owner: partner,
         });
       });
-      const id = image.changing;
-      expect((await as('member', generate(id), [id])).status).toBe(200);
 
-      await raw.ingredient.update({ data: { isDeleted: true }, where: { id } });
-      expect((await as('member', generate(id), [id])).status).toBe(404);
+      it.each([
+        'plain',
+        'private',
+        'narrowed',
+        'elsewhere',
+        'deleted',
+        'el-private',
+        'el-narrowed',
+        'el-elsewhere',
+        'el-deleted',
+      ])('gets 404 for the %s file of another brand', async (name) => {
+        const { status } = await as(caller, generate(image[name]), [
+          image[name],
+        ]);
+        expect(status).toBe(404);
 
-      await raw.ingredient.update({
-        data: { isDeleted: false },
-        where: { id },
+        // Unnamed in the request, it is still not there.
+        const { result } = await as(caller, () => readImages([image[name]]));
+        expect(result).toEqual([]);
       });
-      await createImage('replacement', brandA);
-      await raw.personaReference.updateMany({
-        data: { ingredientId: image.replacement },
-        where: { personaId: persona.changing },
-      });
-      await raw.persona.update({
-        data: { avatarIngredientId: image.replacement },
-        where: { id: persona.changing },
-      });
-      expect((await as('member', generate(id), [id])).status).toBe(404);
-    });
 
-    it('sees shared pictures in no list and by no id before the check', async () => {
-      const { result } = await as('member', async () => ({
-        byId: await readImages([image.everyone, image['el-everyone']]),
-        listed: (
-          await db.ingredient.findMany({
-            select: { brandId: true },
-            where: { isDeleted: false, organizationId: org },
-          })
-        ).filter((row) => row.brandId !== brandB),
-      }));
-
-      expect(result).toEqual({ byId: [], listed: [] });
-    });
-
-    it.each(['get', 'patch', 'put', 'delete'] as const)(
-      'cannot %s the shared picture itself',
-      async (method) => {
-        route.work = async () => 'reached';
-        for (const id of [image.everyone, image['el-everyone']]) {
-          await request(app.getHttpServer())
-            [method](`/work/${id}`)
-            .set('x-actor', 'member')
-            .expect(404);
-        }
-      },
-    );
-
-    it('cannot edit, share, delete or change the pictures of a shared character', async () => {
-      const own = { id: persona.everyone, organizationId: org };
-      const attempts: Array<() => Promise<unknown>> = [
-        () => db.persona.update({ data: { label: 'x' }, where: own }),
-        () => db.persona.update({ data: { isDeleted: true }, where: own }),
-        () =>
-          db.persona.update({
-            data: { availabilityMode: OWNING_BRAND },
-            where: own,
-          }),
-        () =>
-          db.personaReference.create({
-            data: {
-              ingredientId: image.mine,
-              organizationId: org,
-              personaId: persona.everyone,
-              position: 5,
+      it.each([
+        'granted-withdrawn',
+        'granted-elsewhere',
+        'granted-stranger',
+        'granted-deleted',
+      ])('gets no use of the %s character', async (name) => {
+        const { result } = await as(caller, async () => ({
+          admitted: await admit([image[name]]).then(
+            (admission) => [...admission.availableAvatarIds],
+            // Granted, but to another brand: refused as not found.
+            (error: unknown) => {
+              if (error instanceof NotFoundException) return [];
+              throw error;
             },
-          }),
-        () =>
-          db.personaGrant.create({
-            data: {
-              grantedByUserId: member,
-              ownerOrganizationId: org,
-              personaId: persona.everyone,
-              recipientOrganizationId: partner,
-            },
-          }),
-        () =>
-          db.libraryElement.update({
-            data: { label: 'x' },
-            where: { id: element['el-everyone'], organizationId: org },
-          }),
-        () =>
-          db.libraryElementReference.create({
-            data: {
-              elementId: element['el-everyone'],
-              ingredientId: image.mine,
-              organizationId: org,
-              position: 5,
-            },
-          }),
-        async () => {
-          await admit([image.everyone]);
-          return db.ingredient.update({
-            data: { isDeleted: true },
-            where: { id: image.everyone, organizationId: org },
-          });
-        },
-      ];
-      for (const attempt of attempts) {
-        const { failure } = await as('member', attempt);
-        expect(failure).toMatchObject({ code: 'P2025' });
-      }
-      const { result } = await as('member', async () => [
-        await db.persona.updateMany({ data: { label: 'x' }, where: own }),
-        await db.personaReference.deleteMany({
-          where: { organizationId: org, personaId: persona.everyone },
-        }),
-        await db.libraryElement.updateMany({
-          data: { isDeleted: true },
-          where: { id: element['el-everyone'], organizationId: org },
-        }),
-        await db.libraryElementReference.deleteMany({
-          where: { elementId: element['el-everyone'], organizationId: org },
-        }),
-      ]);
-      expect(result).toEqual(Array.from({ length: 4 }, () => ({ count: 0 })));
-    });
-
-    it('plans content with a shared character and drafts its posts', async () => {
-      const plan = (name: string) =>
-        as('member', async () => {
-          const planner = new PersonaContentPlanService(
-            createMockLogger(),
-            personas,
-            {
-              create: async ({
-                brandId,
-                description,
-                organizationId,
-                personaId,
-                userId,
-              }: Record<string, string>) =>
-                db.post.create({
-                  data: {
-                    brandId,
-                    description,
-                    organizationId,
-                    personaId,
-                    userId,
-                  },
-                }),
-            } as never,
-            { assertAccess: async () => undefined } as never,
-          );
-          const input = {
+          ),
+          character: await personas.findAvailableToBrand({
             brandId: brandB,
-            credentialId: 'credential',
-            days: 2,
             organizationId: org,
             personaId: persona[name],
-            userId: member,
-          };
-          const { entries } = await planner.generateContentPlan(input);
-          return planner.createDraftPosts(input, entries);
-        });
-
-      expect(await plan('everyone')).toMatchObject({ result: 2, status: 200 });
-      expect((await plan('private')).status).toBe(404);
-      expect(
-        await raw.post.count({
-          where: { brandId: brandB, personaId: persona.everyone },
-        }),
-      ).toBe(2);
-    });
-
-    it.each([
-      ["the character's own picture", 'everyone', 'everyone'],
-      ['an image of its brand made with it', 'made-with-everyone', 'everyone'],
-    ])(
-      'runs a saved plan on %s and links the result to the character',
-      async (_label, reference, character) => {
-        const { result, status } = await as('member', () =>
-          runPlanStep(image[reference]),
-        );
-
-        expect(status).toBe(200);
-        const { ingredientId } = result as { ingredientId: string };
-        expect(
-          await raw.ingredient.findUniqueOrThrow({
-            select: { brandId: true, personaId: true },
-            where: { id: ingredientId },
           }),
-        ).toEqual({ brandId: brandB, personaId: persona[character] });
-      },
-    );
+          file: await crossOrgUnsafe(() =>
+            db.ingredient.findFirst({
+              where: {
+                id: image[name],
+                isDeleted: false,
+                organizationId: partner,
+              },
+            }),
+          ),
+        }));
 
-    it('runs no saved plan on an image made with a hidden character', async () => {
-      const { status } = await as('member', () =>
-        runPlanStep(image['made-with-private']),
+        expect(result).toEqual({ admitted: [], character: null, file: null });
+      });
+
+      it('gets 404 for a picture taken off the character or put in the trash', async () => {
+        const changing = `changing-${caller}`;
+        await createCharacter(changing, { availabilityMode: ALL_BRANDS });
+        onTestFinished(async () => {
+          await raw.persona.update({
+            data: { isDeleted: true },
+            where: { id: persona[changing] },
+          });
+        });
+        const id = image[changing];
+        expect((await as(caller, generate(id), [id])).status).toBe(200);
+
+        await raw.ingredient.update({
+          data: { isDeleted: true },
+          where: { id },
+        });
+        expect((await as(caller, generate(id), [id])).status).toBe(404);
+
+        await raw.ingredient.update({
+          data: { isDeleted: false },
+          where: { id },
+        });
+        await createImage('replacement', brandA);
+        await raw.personaReference.updateMany({
+          data: { ingredientId: image.replacement },
+          where: { personaId: persona[changing] },
+        });
+        await raw.persona.update({
+          data: { avatarIngredientId: image.replacement },
+          where: { id: persona[changing] },
+        });
+        expect((await as(caller, generate(id), [id])).status).toBe(404);
+      });
+
+      it('sees shared pictures in no list and by no id before the check', async () => {
+        const { result } = await as(caller, async () => ({
+          byId: await readImages([image.everyone, image['el-everyone']]),
+          listed: (
+            await db.ingredient.findMany({
+              select: { brandId: true },
+              where: { isDeleted: false, organizationId: org },
+            })
+          ).filter((row) => row.brandId !== brandB),
+        }));
+
+        expect(result).toEqual({ byId: [], listed: [] });
+      });
+
+      it.each(['get', 'patch', 'put', 'delete'] as const)(
+        'cannot %s the shared picture itself',
+        async (method) => {
+          route.work = async () => 'reached';
+          for (const id of [image.everyone, image['el-everyone']]) {
+            await request(app.getHttpServer())
+              [method](`/work/${id}`)
+              .set('x-actor', caller)
+              .expect(404);
+          }
+        },
       );
 
-      expect(status).toBe(404);
-    });
-
-    it('is told a handle is taken in any brand, and not where or by whom', async () => {
-      const take = (handle: string, availabilityMode = OWNING_BRAND) =>
-        as('member', () =>
-          personas.assertNoHandleCollision({
-            availability: { availabilityMode, availableBrandIds: [] },
-            handle,
-            organizationId: org,
-            owningBrandId: brandB,
+      it('cannot edit, share, delete or change the pictures of a shared character', async () => {
+        const own = { id: persona.everyone, organizationId: org };
+        const attempts: Array<() => Promise<unknown>> = [
+          () => db.persona.update({ data: { label: 'x' }, where: own }),
+          () => db.persona.update({ data: { isDeleted: true }, where: own }),
+          () =>
+            db.persona.update({
+              data: { availabilityMode: OWNING_BRAND },
+              where: own,
+            }),
+          () =>
+            db.personaReference.create({
+              data: {
+                ingredientId: image.mine,
+                organizationId: org,
+                personaId: persona.everyone,
+                position: 5,
+              },
+            }),
+          () =>
+            db.personaGrant.create({
+              data: {
+                grantedByUserId: member,
+                ownerOrganizationId: org,
+                personaId: persona.everyone,
+                recipientOrganizationId: partner,
+              },
+            }),
+          () =>
+            db.libraryElement.update({
+              data: { label: 'x' },
+              where: { id: element['el-everyone'], organizationId: org },
+            }),
+          () =>
+            db.libraryElementReference.create({
+              data: {
+                elementId: element['el-everyone'],
+                ingredientId: image.mine,
+                organizationId: org,
+                position: 5,
+              },
+            }),
+          async () => {
+            await admit([image.everyone]);
+            return db.ingredient.update({
+              data: { isDeleted: true },
+              where: { id: image.everyone, organizationId: org },
+            });
+          },
+        ];
+        for (const attempt of attempts) {
+          const { failure } = await as(caller, attempt);
+          expect(failure).toMatchObject({ code: 'P2025' });
+        }
+        const { result } = await as(caller, async () => [
+          await db.persona.updateMany({ data: { label: 'x' }, where: own }),
+          await db.personaReference.deleteMany({
+            where: { organizationId: org, personaId: persona.everyone },
           }),
+          await db.libraryElement.updateMany({
+            data: { isDeleted: true },
+            where: { id: element['el-everyone'], organizationId: org },
+          }),
+          await db.libraryElementReference.deleteMany({
+            where: { elementId: element['el-everyone'], organizationId: org },
+          }),
+        ]);
+        expect(result).toEqual(Array.from({ length: 4 }, () => ({ count: 0 })));
+      });
+
+      it('plans content with a shared character and drafts its posts', async () => {
+        const drafts = () =>
+          raw.post.count({
+            where: { brandId: brandB, personaId: persona.everyone },
+          });
+        const before = await drafts();
+        const plan = (name: string) =>
+          as(caller, async () => {
+            const planner = new PersonaContentPlanService(
+              createMockLogger(),
+              personas,
+              {
+                create: async ({
+                  brandId,
+                  description,
+                  organizationId,
+                  personaId,
+                  userId,
+                }: Record<string, string>) =>
+                  db.post.create({
+                    data: {
+                      brandId,
+                      description,
+                      organizationId,
+                      personaId,
+                      userId,
+                    },
+                  }),
+              } as never,
+              { assertAccess: async () => undefined } as never,
+            );
+            const input = {
+              brandId: brandB,
+              credentialId: 'credential',
+              days: 2,
+              organizationId: org,
+              personaId: persona[name],
+              userId: member,
+            };
+            const { entries } = await planner.generateContentPlan(input);
+            return planner.createDraftPosts(input, entries);
+          });
+
+        expect(await plan('everyone')).toMatchObject({
+          result: 2,
+          status: 200,
+        });
+        expect((await plan('private')).status).toBe(404);
+        expect((await drafts()) - before).toBe(2);
+      });
+
+      it.each([
+        ["the character's own picture", 'everyone', 'everyone'],
+        [
+          'an image of its brand made with it',
+          'made-with-everyone',
+          'everyone',
+        ],
+      ])(
+        'runs a saved plan on %s and links the result to the character',
+        async (_label, reference, character) => {
+          const { result, status } = await as(caller, () =>
+            runPlanStep(image[reference]),
+          );
+
+          expect(status).toBe(200);
+          const { ingredientId } = result as { ingredientId: string };
+          expect(
+            await raw.ingredient.findUniqueOrThrow({
+              select: { brandId: true, personaId: true },
+              where: { id: ingredientId },
+            }),
+          ).toEqual({ brandId: brandB, personaId: persona[character] });
+        },
+      );
+
+      it('runs no saved plan on an image made with a hidden character', async () => {
+        const { status } = await as(caller, () =>
+          runPlanStep(image['made-with-private']),
         );
 
-      // A private handle of brand A only matters to a character it would meet.
-      expect((await take('private')).status).toBe(200);
-      for (const { failure } of [
-        await take('everyone'),
-        await take('el-everyone'),
-        await take('private', ALL_BRANDS),
-        await take('el-private', ALL_BRANDS),
-      ]) {
-        const message = refusal(failure);
-        expect(message).toContain('is already taken');
-        expect(message).not.toMatch(/Secret brand|Character |Element /);
-      }
-    });
+        expect(status).toBe(404);
+      });
 
-    it('cannot use a file of its own brand that is a hidden character', async () => {
-      await createCharacter('hidden', { imageBrandId: brandB });
+      it('is told a handle is taken in any brand, and not where or by whom', async () => {
+        const take = (handle: string, availabilityMode = OWNING_BRAND) =>
+          as(caller, () =>
+            personas.assertNoHandleCollision({
+              availability: { availabilityMode, availableBrandIds: [] },
+              handle,
+              organizationId: org,
+              owningBrandId: brandB,
+            }),
+          );
 
-      const { failure, status } = await as('member', generate(image.hidden), [
-        image.hidden,
-      ]);
+        // A private handle of brand A only matters to a character it would meet.
+        expect((await take('private')).status).toBe(200);
+        for (const { failure } of [
+          await take('everyone'),
+          await take('el-everyone'),
+          await take('private', ALL_BRANDS),
+          await take('el-private', ALL_BRANDS),
+        ]) {
+          const message = refusal(failure);
+          expect(message).toContain('is already taken');
+          expect(message).not.toMatch(/Secret brand|Character |Element /);
+        }
+      });
 
-      expect(status).toBe(404);
-      expect(refusal(failure)).toContain('Reference image');
-      expect(refusal(failure)).not.toMatch(/hidden|Secret brand/);
-    });
-  });
+      it('cannot use a file of its own brand that is a hidden character', async () => {
+        const hidden = `hidden-${caller}`;
+        await createCharacter(hidden, { imageBrandId: brandB });
 
-  describe('an API key limited to brand B', () => {
-    it('still sees the characters and elements of brand B only', async () => {
-      const { result } = await as('key', async () => ({
+        const { failure, status } = await as(caller, generate(image[hidden]), [
+          image[hidden],
+        ]);
+
+        expect(status).toBe(404);
+        expect(refusal(failure)).toContain('Reference image');
+        expect(refusal(failure)).not.toMatch(/hidden|Secret brand/);
+      });
+    },
+  );
+
+  describe('work a limited key saved before keys could use shared characters', () => {
+    /** Runs `work` the way a run stored without shared characters does. */
+    const asSaved = <T>(work: () => Promise<T>) =>
+      as('key', () => runWithBrandLimit([brandB], work));
+
+    it('keeps to the characters and elements of brand B', async () => {
+      const { result } = await asSaved(async () => ({
         elements: await elementHandles(),
-        grants: await db.personaGrant.count({
-          where: { recipientOrganizationId: org },
-        }),
         mentions: await mentions(),
-        resolved: (
-          await personas.resolveCharacterHandles({
-            brandId: brandB,
-            handles: ['own', 'everyone', 'selected', 'granted'],
-            organizationId: org,
-          })
-        ).unresolvedHandles,
       }));
 
-      expect(result).toEqual({
-        elements: ['el-own:1'],
-        grants: 0,
-        mentions: ['own:1'],
-        resolved: ['everyone', 'selected', 'granted'],
-      });
+      expect(result).toEqual({ elements: ['el-own:1'], mentions: ['own:1'] });
     });
 
     it.each(['everyone', 'selected', 'el-everyone', 'plain'])(
-      'still gets 404 for the %s picture, named or not',
+      'makes nothing from the %s picture',
       async (name) => {
-        const named = await as('key', generate(image[name]), [image[name]]);
-        expect(named.status).toBe(404);
+        const { result } = await asSaved(generate(image[name]));
 
-        const { result } = await as('key', generate(image[name]));
         expect(result).toEqual({ sources: [] });
       },
     );
-
-    it('still generates with its own character', async () => {
-      const { result } = await as('key', generate(image.own), [image.own]);
-
-      expect(result).toEqual({
-        personaId: persona.own,
-        sources: [image.own],
-      });
-    });
-
-    it('still checks a handle against brand B only', async () => {
-      const { status } = await as('key', () =>
-        personas.assertNoHandleCollision({
-          availability: {
-            availabilityMode: OWNING_BRAND,
-            availableBrandIds: [],
-          },
-          handle: 'everyone',
-          organizationId: org,
-          owningBrandId: brandB,
-        }),
-      );
-
-      expect(status).toBe(200);
-    });
   });
 
   describe('a workflow step that names the picture of an element', () => {
@@ -1081,7 +1082,7 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
     };
 
     it.each(
-      (['owner', 'member'] as const).flatMap((actor) =>
+      (['owner', 'member', 'key'] as const).flatMap((actor) =>
         ['el-everyone', 'el-selected'].map((name) => ({ actor, name })),
       ),
     )('accepts $name from $actor', async ({ actor, name }) => {
@@ -1091,7 +1092,7 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
     });
 
     it.each(
-      (['owner', 'member'] as const).flatMap((actor) =>
+      (['owner', 'member', 'key'] as const).flatMap((actor) =>
         ['el-private', 'el-narrowed', 'el-deleted', 'plain'].map((name) => ({
           actor,
           name,
@@ -1099,12 +1100,6 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
       ),
     )('refuses $name from $actor', async ({ actor, name }) => {
       const { status } = await as(actor, useInWorkflow(name));
-
-      expect(status).not.toBe(200);
-    });
-
-    it('still refuses it from a key limited to brand B', async () => {
-      const { status } = await as('key', useInWorkflow('el-everyone'));
 
       expect(status).not.toBe(200);
     });

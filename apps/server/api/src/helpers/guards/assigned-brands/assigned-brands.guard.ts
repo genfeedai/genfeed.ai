@@ -10,7 +10,6 @@ import {
 import { assertRequestWithinKeyBrands } from '@api/helpers/utils/auth/assert-within-key-brands.util';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { sharedReferenceImageWhere } from '@libs/prisma/brand-limit.shared';
 import {
   type CanActivate,
   type ExecutionContext,
@@ -26,10 +25,11 @@ type AssignedBrandsRequest = Omit<Request, 'user'> & {
 
 /**
  * Global guard for `@AssignedBrandsOnly()` routes. It gives the request of a
- * member limited to some brands the brand limit a brand-limited API key carries,
- * plus the characters and Library elements shared with those brands.
+ * member limited to some brands the brand limit a brand-limited API key carries:
+ * their brands, plus the characters and Library elements shared with those.
  * `BrandLimitInterceptor` then holds every query to that, and no shared cache is
- * read or written. A member without a brand is refused. Owners, admins, unrestricted keys and self-hosted installs
+ * read or written. A key is narrowed to what its member sees. A member without a
+ * brand is refused. Owners, admins, unrestricted keys and self-hosted installs
  * are left as they were.
  */
 @Injectable()
@@ -71,11 +71,7 @@ export class AssignedBrandsGuard implements CanActivate {
     }
 
     const brandIds = [...limit.brandIds];
-    // Only a POST makes something from a picture it names. Every other request
-    // reads or changes the file itself, which stays with its own brand.
-    const usable =
-      request.method === 'POST' ? sharedReferenceImageWhere(limit) : undefined;
-    await assertRequestWithinKeyBrands(request, brandIds, (ids) =>
+    await assertRequestWithinKeyBrands(request, limit, (ids, usable) =>
       findRecordOutsideBrands(
         this.prisma,
         organizationId,

@@ -28,13 +28,20 @@ export class ApiKeyBrandFormInterceptor implements NestInterceptor {
     const allowedBrandIds = user?.allowedBrandIds;
 
     if (user && allowedBrandIds) {
-      await assertRequestWithinKeyBrands(request, allowedBrandIds, (ids) =>
-        findRecordOutsideBrands(
-          this.prisma,
-          user.organizationId,
-          allowedBrandIds,
-          ids,
-        ),
+      await assertRequestWithinKeyBrands(
+        request,
+        {
+          brandIds: allowedBrandIds,
+          sharedCharactersIn: user.sharedCharactersIn,
+        },
+        (ids, usable) =>
+          findRecordOutsideBrands(
+            this.prisma,
+            user.organizationId,
+            allowedBrandIds,
+            ids,
+            usable,
+          ),
       );
     }
 

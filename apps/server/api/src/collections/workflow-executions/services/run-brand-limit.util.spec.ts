@@ -124,19 +124,53 @@ describe('shared characters in a run', () => {
     );
   };
 
-  it('stay with what a member saved', async () => {
+  it('stay with what a member or a limited key saves', async () => {
     await expect(limitInside(savedWith(byMember))).resolves.toEqual([
       ['brand-1', 'brand-2'],
       'org-1',
     ]);
   });
 
-  it('are left out once a limited key is involved', async () => {
+  it('stay left out of what a limited key saved without them', async () => {
     await expect(
       limitInside(savedWith({ brandLimit: ['brand-1'] })),
     ).resolves.toEqual([['brand-1'], undefined]);
     await expect(
       runWithBrandLimit(['brand-1'], () => limitInside(savedWith(byMember))),
     ).resolves.toEqual([['brand-1'], undefined]);
+  });
+
+  it('do not appear in a run that started without them', async () => {
+    const started = { metadata: withStoredBrandLimit({}, { brandIds: ['b'] }) };
+    const limit = await runWithBrandLimit(
+      ['b'],
+      () =>
+        runUnderStoredBrandLimit(
+          { findOne: async () => started } as never,
+          { executionId: 'run-1', organizationId: 'org-1' },
+          async () => getFullBrandLimit(),
+        ),
+      'org-1',
+    );
+
+    expect(limit?.brandIds).toEqual(['b']);
+    expect(limit?.sharedCharactersIn).toBeUndefined();
+  });
+
+  it('are added for the limited key a queued turn acts for', async () => {
+    const forKey = asPrismaService({
+      apiKey: {
+        findFirst: async () => ({ metadata: { allowedBrandIds: ['brand-1'] } }),
+      },
+      workflowVersion: { findFirst: async () => null },
+    });
+
+    await expect(
+      resolveRunBrandLimit(forKey, 'org-1', {
+        ...run,
+        inputValues: { request: { initiatingPrincipal: { apiKeyId: 'key' } } },
+        trigger: WorkflowExecutionTrigger.API,
+      }),
+    ).resolves.toEqual({ brandIds: ['brand-1'], sharedCharactersIn: 'org-1' });
   });
 });
