@@ -21,7 +21,7 @@ import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ORG = 'org-1';
 const ACTION = 'action-1';
@@ -248,6 +248,9 @@ function createWorld(crun?: object) {
     },
     mediaGenerationDispatch: {
       createMany: async ({ data: [row] }: { data: [Row] }) => {
+        const { category, organizationId, sourceActionId } = row;
+        const key = { category, organizationId, sourceActionId };
+        if (claims.some((claim) => matches(claim, key))) return { count: 0 };
         claims.push({ ...row });
         return { count: 1 };
       },
@@ -289,7 +292,9 @@ function createWorld(crun?: object) {
     world.beforeSubmission();
     await onStarted?.();
     const job: Job = {
-      held: [...holds.keys()],
+      held: [...holds].flatMap(([id, { state }]) =>
+        state === 'held' ? [id] : [],
+      ),
       input,
       key,
       model,
@@ -652,6 +657,11 @@ const expectUncertain = async (world: World) => {
 };
 
 describe('ImageGenerationProviderDispatchService', () => {
+  beforeEach(() => {
+    // Without a public webhook address, Replicate jobs are always polled.
+    vi.stubEnv('GENFEEDAI_WEBHOOKS_URL', '');
+  });
+
   describe('provider choice', () => {
     it('sends KlingAI the typed prompt, the size and the reference', async () => {
       const world = createWorld();
@@ -1308,7 +1318,11 @@ describe('ImageGenerationProviderDispatchService', () => {
         seed: 42,
       };
       expect(world.jobs.map((job) => job.input)).toEqual([input, input]);
-      expect(world.jobs[1].held).toEqual(['image-1', 'image-2']);
+      // The first picture is already paid for when the second job starts.
+      expect(world.jobs.map(({ held }) => held)).toEqual([
+        ['image-1'],
+        ['image-2'],
+      ]);
       expect(world.uploads).toEqual([
         'https://fal/job-1.png',
         'https://fal/job-2.png',
