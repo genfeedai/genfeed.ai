@@ -648,7 +648,9 @@ describe('SettingsModal', () => {
   describe('switching from the top of the menu', () => {
     const openSwitcher = () =>
       fireEvent.click(screen.getByTestId('settings-scope-switcher'));
-    const option = (name: string) => screen.findByRole('option', { name });
+    // A row's name starts with its avatar's initials.
+    const option = (label: string) =>
+      screen.findByRole('option', { name: (name) => name.endsWith(label) });
 
     it.each([
       ['organization/general', 'Acme Studio'],
