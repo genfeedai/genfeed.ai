@@ -124,6 +124,7 @@ describe('AgentContextAssemblyService', () => {
   let prisma: {
     contentPerformance: { findFirst: ReturnType<typeof vi.fn> };
     credential: { findFirst: ReturnType<typeof vi.fn> };
+    model: { findMany: ReturnType<typeof vi.fn> };
     post: {
       findFirst: ReturnType<typeof vi.fn>;
       findMany: ReturnType<typeof vi.fn>;
@@ -167,6 +168,7 @@ describe('AgentContextAssemblyService', () => {
     prisma = {
       contentPerformance: { findFirst: noRow() },
       credential: { findFirst: noRow() },
+      model: { findMany: vi.fn().mockResolvedValue([]) },
       sourcePost: { findFirst: noRow() },
       post: {
         findFirst: noRow(),
@@ -242,6 +244,21 @@ describe('AgentContextAssemblyService', () => {
         values: ['speed', 'taste'],
       },
     });
+  });
+
+  it('leaves the agent model unset when the saved one only reads images', async () => {
+    prisma.model.findMany.mockResolvedValue([
+      { key: 'anthropic/claude-sonnet-5' },
+    ]);
+
+    const context = await service.assembleContext({
+      brandId: 'brand-1',
+      layers: { brandMemory: false },
+      organizationId: 'org-1',
+      platform: 'linkedin',
+    });
+
+    expect(context?.defaultModel).toBeUndefined();
   });
 
   it('assembles context for an existing onboarding brand with a text audience', async () => {
