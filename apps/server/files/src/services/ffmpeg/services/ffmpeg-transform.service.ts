@@ -239,8 +239,11 @@ export class FFmpegTransformService {
   ): Promise<string> {
     const width = target.maxWidth ? `'min(iw,${target.maxWidth})'` : 'iw';
     const height = target.maxHeight ? `'min(ih,${target.maxHeight})'` : 'ih';
+    const isX = target.platform === 'twitter';
     const filters = [
+      ...(isX ? ['yadif=deint=interlaced'] : []),
       `scale=w=${width}:h=${height}:force_original_aspect_ratio=decrease:force_divisible_by=2`,
+      ...(isX ? ['setsar=1'] : []),
       ...(target.frameRate ? [`fps=${target.frameRate}`] : []),
     ];
     const rateControl = target.maxVideoBitrate
@@ -268,6 +271,16 @@ export class FFmpegTransformService {
         'medium',
         '-crf',
         '18',
+        ...(isX
+          ? [
+              '-profile:v',
+              'high',
+              '-x264-params',
+              'open-gop=0',
+              '-profile:a',
+              'aac_low',
+            ]
+          : []),
         ...rateControl,
         '-pix_fmt',
         'yuv420p',

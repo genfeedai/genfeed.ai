@@ -210,6 +210,7 @@ export class ChannelVideoCompletionService {
     const result = await this.postLifecycleService.transition({
       error: {
         code: CONVERSION_FAILED_CODE,
+        failedAt: new Date().toISOString(),
         isRetryable: false,
         message,
       },
@@ -224,7 +225,9 @@ export class ChannelVideoCompletionService {
     }
     try {
       await this.activityRecorder.record(
-        createPublishFailedActivity(result.target, message),
+        createPublishFailedActivity(result.target, message, {
+          isRefusal: true,
+        }),
       );
     } catch (error: unknown) {
       // The post is already paused with the reason; the others still must be.

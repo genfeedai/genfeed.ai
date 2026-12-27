@@ -143,6 +143,7 @@ export class HttpExceptionFilter extends AllExceptionFilter {
     }
 
     this.writeJsonApiError(res, {
+      refusedTargets: this.scheduleRefusals(exception),
       brandedGenerationReceiptId:
         exception instanceof BrandedGenerationBlockedException
           ? exception.brandedGenerationReceiptId

@@ -14,7 +14,10 @@ import {
   type ServerLogger,
   type ServerPrisma,
 } from '@api/server.dependencies';
+import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { recordActivityInTransaction } from '@api/services/activity-recording/activity-recording.core';
+import type { RecordingCommit } from '@api/services/activity-recording/activity-recording.types';
+import { createPublishFailedActivity } from '@api/services/activity-recording/publish-failed-activity.util';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   ActivityKey,
@@ -146,6 +149,8 @@ export interface PostLifecycleTransitionInput {
   groupId?: string;
   guard?: PostLifecycleTransitionGuard;
   mutation?: PostLifecycleMutation;
+  /** Only a system refusal of a committed schedule asks to notify its owner. */
+  notifyFailure?: boolean;
   nextState: TargetExecutionState;
   organizationId: string;
   postId: string;
@@ -154,9 +159,9 @@ export interface PostLifecycleTransitionInput {
 }
 
 export type PostLifecycleTransitionResult =
-  | { kind: 'idempotent'; target: Post }
+  | { kind: 'idempotent'; target: Post; alertCommit?: RecordingCommit }
   | { kind: 'stale' }
-  | { kind: 'transitioned'; target: Post };
+  | { kind: 'transitioned'; target: Post; alertCommit?: RecordingCommit };
 
 export type PostLifecycleTransaction = Prisma.TransactionClient;
 
@@ -186,22 +191,55 @@ export class PostLifecycleService {
     >,
     @Inject(SERVER_TOKENS.logger)
     private readonly logger: ServerLogger,
+    @Inject(SERVER_TOKENS.activityRecorder)
+    private readonly recorder?: Pick<
+      ActivityRecorderService,
+      'afterCommit' | 'recordInTransaction'
+    >,
   ) {}
+
+  async afterCommit(commit: RecordingCommit): Promise<void> {
+    await this.recorder?.afterCommit(commit);
+  }
+
+  private async transitionWithAlert(
+    transaction: PostLifecycleTransaction,
+    input: PostLifecycleTransitionInput,
+  ): Promise<PostLifecycleTransitionResult> {
+    const result = await this.persistTransition(transaction, input);
+    if (
+      !input.notifyFailure ||
+      !input.error ||
+      result.kind === 'stale' ||
+      !this.recorder
+    )
+      return result;
+    const alert = await this.recorder.recordInTransaction(
+      transaction,
+      createPublishFailedActivity(result.target, input.error.message, {
+        isRefusal: true,
+      }),
+    );
+    return { ...result, alertCommit: alert.commit };
+  }
 
   async transition(
     input: PostLifecycleTransitionInput,
     transaction?: PostLifecycleTransaction,
   ): Promise<PostLifecycleTransitionResult> {
     if (transaction) {
-      return this.persistTransition(transaction, input);
+      return this.transitionWithAlert(transaction, input);
     }
 
     for (let attempt = 1; attempt <= MAX_SERIALIZABLE_ATTEMPTS; attempt++) {
       try {
-        return await this.prisma.$transaction(
-          (tx) => this.persistTransition(tx, input),
+        const result = await this.prisma.$transaction(
+          (tx) => this.transitionWithAlert(tx, input),
           { isolationLevel: 'Serializable' },
         );
+        if (result.kind !== 'stale' && result.alertCommit)
+          await this.afterCommit(result.alertCommit);
+        return result;
       } catch (error: unknown) {
         if (
           !this.isSerializationFailure(error) ||
@@ -219,6 +257,34 @@ export class PostLifecycleService {
     }
 
     throw new ConflictException('Post lifecycle transition did not converge.');
+  }
+
+  private guardMismatch(
+    input: PostLifecycleTransitionInput,
+    target: Post,
+    currentState: TargetExecutionState,
+  ): string | undefined {
+    if (
+      input.guard?.expectedUpdatedAt &&
+      target.updatedAt.getTime() !== input.guard.expectedUpdatedAt.getTime()
+    ) {
+      return 'updated_at_mismatch';
+    }
+    if (
+      input.guard?.expectedWorkflowExecutionId &&
+      target.workflowExecutionId !== input.guard.expectedWorkflowExecutionId
+    ) {
+      return 'workflow_execution_mismatch';
+    }
+
+    // A replay of an automatic pause must not claim a member's own pause.
+    if (
+      (input.notifyFailure || currentState !== input.nextState) &&
+      input.guard?.priorExecutionStates?.length &&
+      !input.guard.priorExecutionStates.includes(currentState)
+    )
+      return 'prior_state_mismatch';
+    return undefined;
   }
 
   private async persistTransition(
@@ -257,18 +323,8 @@ export class PostLifecycleService {
     }
 
     const currentState = this.parseState(target.targetExecutionState);
-    if (
-      input.guard?.expectedUpdatedAt &&
-      target.updatedAt.getTime() !== input.guard.expectedUpdatedAt.getTime()
-    ) {
-      return this.stale(input, currentState, 'updated_at_mismatch');
-    }
-    if (
-      input.guard?.expectedWorkflowExecutionId &&
-      target.workflowExecutionId !== input.guard.expectedWorkflowExecutionId
-    ) {
-      return this.stale(input, currentState, 'workflow_execution_mismatch');
-    }
+    const mismatch = this.guardMismatch(input, target, currentState);
+    if (mismatch) return this.stale(input, currentState, mismatch);
 
     input = this.withPublishedAtWrittenOnce(target, input);
     input = await this.applyScheduleValidation(transaction, target, input);
@@ -292,13 +348,6 @@ export class PostLifecycleService {
       return updated
         ? { kind: 'idempotent', target: updated }
         : { kind: 'stale' };
-    }
-
-    if (
-      input.guard?.priorExecutionStates?.length &&
-      !input.guard.priorExecutionStates.includes(currentState)
-    ) {
-      return this.stale(input, currentState, 'prior_state_mismatch');
     }
 
     resolvePublishRetry(target, input.nextState);

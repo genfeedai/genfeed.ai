@@ -22,7 +22,3 @@ export interface ChannelVideoAlertProps {
   /** Names the video when the post carries more than one. */
   videoLabel?: string;
 }
-
-export interface ChannelVideoSettingToggleProps {
-  credentialId: string;
-}

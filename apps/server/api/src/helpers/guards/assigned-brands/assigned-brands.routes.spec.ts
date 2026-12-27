@@ -356,7 +356,6 @@ const ROUTES: ReadonlyArray<[Type, string]> = [
   [ContentLearningController, 'policy'],
   [ContentLearningController, 'experiments'],
   [CredentialsPublishingController, 'listPostingTimes'],
-  [CredentialsPublishingController, 'getVideoConversionSetting'],
   [CredentialsPublishingController, 'findNextPostingSlot'],
   [CredentialsPublishingController, 'getQuotaStatus'],
   [ContextsController, 'create'],

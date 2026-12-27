@@ -8,7 +8,6 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ChannelVideoAlerts from './ChannelVideoAlerts';
-import ChannelVideoSettingToggle from './ChannelVideoSettingToggle';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
@@ -31,7 +30,6 @@ const COMPLIANT: ChannelVideoStatus = {
   assetId: 'video-1',
   conversion: null,
   diagnostics: [],
-  isAutoConvertEnabled: false,
   isAvailable: true,
   isConvertible: false,
 };
@@ -68,13 +66,6 @@ beforeEach(() => {
       return stored[id];
     }),
     getVideoConversion: vi.fn(async (id: string) => stored[id]),
-    getVideoConversionSetting: vi.fn(async (id: string) => stored[id]),
-    updateVideoConversionSetting: vi.fn(
-      async (id: string, isAutoConvertEnabled: boolean) => {
-        stored[id] = { ...stored[id], isAutoConvertEnabled };
-        return stored[id];
-      },
-    ),
   } as unknown as CredentialsService;
   vi.spyOn(CredentialsService, 'getInstance').mockImplementation(() => service);
 });
@@ -123,30 +114,14 @@ describe('ChannelVideoAlerts', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows the same stored value in the alert and in the account settings', async () => {
+  it('explains automatic scheduling without a preference', async () => {
     renderWithQuery(
-      <>
-        <ChannelVideoAlerts channels={[INSTAGRAM]} media={[VIDEO]} />
-        <ChannelVideoSettingToggle credentialId="ig-1" />
-      </>,
+      <ChannelVideoAlerts channels={[INSTAGRAM]} media={[VIDEO]} />,
     );
-    const checkbox = await screen.findByRole('checkbox', {
-      name: 'Always convert automatically for Instagram',
-    });
-    const toggle = await screen.findByRole('switch');
-    expect(checkbox).not.toBeChecked();
-    expect(toggle).not.toBeChecked();
-
-    await userEvent.click(checkbox);
-    await waitFor(() => expect(screen.getByRole('switch')).toBeChecked());
-    expect(stored['ig-1'].isAutoConvertEnabled).toBe(true);
-
-    await userEvent.click(screen.getByRole('switch'));
-    await waitFor(() =>
-      expect(
-        screen.getByRole('checkbox', { name: /Always convert/ }),
-      ).not.toBeChecked(),
-    );
+    expect(
+      await screen.findByText(/when you schedule the post/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
 
   it('gives the reason a conversion failed and offers another try', async () => {
@@ -218,18 +193,5 @@ describe('ChannelVideoAlerts', () => {
       />,
     );
     expect(service.getVideoConversion).not.toHaveBeenCalled();
-  });
-});
-
-describe('ChannelVideoSettingToggle', () => {
-  it('is hidden for a channel that cannot convert yet', async () => {
-    stored['yt-1'] = { ...COMPLIANT, isAvailable: false };
-    const { container } = renderWithQuery(
-      <ChannelVideoSettingToggle credentialId="yt-1" />,
-    );
-    await waitFor(() =>
-      expect(service.getVideoConversionSetting).toHaveBeenCalled(),
-    );
-    expect(container).toBeEmptyDOMElement();
   });
 });

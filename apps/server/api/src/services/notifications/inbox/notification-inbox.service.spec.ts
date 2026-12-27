@@ -981,6 +981,43 @@ describe('NotificationInboxService', () => {
     });
   });
 
+  it('links a refusal to its post only in a visible brand', async () => {
+    const { service, prisma } = await setup();
+    prisma.notificationInboxItem.findMany.mockResolvedValue([
+      fixture(1, {
+        topic: 'publishing.status',
+        event: {
+          sourceId: 'activity-1',
+          sourceType: 'activity',
+          eventKey: 'content-publish-failed',
+          payload: {
+            kind: 'alert_email',
+            event: 'post_failed',
+            postId: 'p1',
+            brandId: 'brand-1',
+            version: 1,
+            label: 'Launch',
+            headline: 'This post won’t go out on X',
+            summary: 'Needs approval.',
+          },
+        },
+      }),
+    ]);
+    prisma.brand.findMany
+      .mockResolvedValueOnce([{ id: 'brand-1', slug: 'main' }])
+      .mockResolvedValueOnce([]);
+    expect((await service.list('org', 'recipient')).docs[0]).toMatchObject({
+      sourceHref: '/acme/main/publishing/posts/p1',
+      failure: {
+        title: 'This post won’t go out on X',
+        summary: 'Needs approval.',
+      },
+    });
+    expect(
+      (await service.list('org', 'recipient')).docs[0].sourceHref,
+    ).toBeNull();
+  });
+
   describe('drafts ready alerts', () => {
     const draftsReadyItem = (
       id: string,

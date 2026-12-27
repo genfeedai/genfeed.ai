@@ -1,3 +1,4 @@
+import { CredentialPlatform } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@files/helpers/utils/security/security.util', () => ({
@@ -269,6 +270,21 @@ describe('FFmpegTransformService', () => {
       expect(readOption('-vf')).toBe(
         "scale=w='min(iw,1920)':h=ih:force_original_aspect_ratio=decrease:force_divisible_by=2",
       );
+    });
+
+    it('encodes progressive square-pixel X copies with closed GOP and AAC LC', async () => {
+      await service.convertForChannel('/in/video.mov', '/out/copy.mp4', {
+        audioBitrate: 128000,
+        platform: CredentialPlatform.TWITTER,
+        maxHeight: 1280,
+        maxWidth: 1024,
+      });
+      expect(readOption('-vf')).toContain('yadif=deint=interlaced');
+      expect(readOption('-vf')).toContain('setsar=1');
+      expect(readOption('-x264-params')).toBe('open-gop=0');
+      expect(readOption('-profile:a')).toBe('aac_low');
+      expect(readOption('-pix_fmt')).toBe('yuv420p');
+      expect(readOption('-ac')).toBe('2');
     });
 
     it('never trims or crops the content', async () => {

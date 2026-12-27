@@ -191,6 +191,9 @@ describe('ChannelVideoCompletionService', () => {
     expect(activities).toEqual([
       expect.objectContaining({
         alert: {
+          deduplicationKey: expect.stringContaining(
+            'post-refused/org-1/post-1/',
+          ),
           payload: expect.objectContaining({
             event: 'post_failed',
             label: 'Race recap',

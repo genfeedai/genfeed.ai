@@ -1,3 +1,4 @@
+import { reportScheduleRefusals } from '@api/collections/posts/services/post-schedule-refusal.util';
 import { PublishingPaymentRequiredException } from '@api/exceptions/business-logic.exception';
 import { BrandedGenerationBlockedException } from '@api/helpers/exceptions/branded-generation-blocked/branded-generation-blocked.exception';
 import { ClientClosedRequestException } from '@api/helpers/exceptions/client-closed-request/client-closed-request.exception';
@@ -72,6 +73,27 @@ function answer(
 }
 
 describe('HttpExceptionFilter', () => {
+  it('keeps individual schedule refusals on the wire without changing the first status', () => {
+    const error = new HttpException('Needs member approval.', 403);
+    expect(() =>
+      reportScheduleRefusals([
+        { targetId: 'a', error },
+        { targetId: 'b', error: new HttpException('Video too long.', 422) },
+      ]),
+    ).toThrow(error);
+    expect(answer(error)).toMatchObject({
+      status: 403,
+      error: {
+        meta: {
+          refusedTargets: [
+            { targetId: 'a', reason: 'Needs member approval.' },
+            { targetId: 'b', reason: 'Video too long.' },
+          ],
+        },
+      },
+    });
+  });
+
   beforeEach(() => {
     reported.length = 0;
   });

@@ -118,6 +118,67 @@ describe('PostLifecycleService', () => {
     ).toBe(false);
   });
 
+  it('commits a refusal alert for the owner with the pause, and leaves manual pauses quiet', async () => {
+    const alerts: unknown[] = [];
+    const commit = { activities: [], inbox: [], pendingDeliveryIds: ['email'] };
+    const delivered: string[] = [];
+    const recorder = {
+      recordInTransaction: vi.fn(async (_tx, input) => {
+        alerts.push(input);
+        return { activity: {} as never, commit };
+      }),
+      afterCommit: vi.fn(async () => {
+        delivered.push(...commit.pendingDeliveryIds);
+      }),
+    };
+    const transaction = createTransaction();
+    const owner = {
+      ...target,
+      userId: 'owner',
+      platform: CredentialPlatform.TWITTER,
+    };
+    transaction.post.findFirst.mockReset().mockResolvedValue(owner);
+    const service = new PostLifecycleService(
+      {
+        $transaction: async (callback: (tx: unknown) => Promise<unknown>) =>
+          callback(transaction),
+      } as never,
+      { warn: vi.fn() } as never,
+      recorder,
+    );
+    const input = {
+      actorId: 'editor',
+      nextState: TargetExecutionState.PAUSED,
+      postId: owner.id,
+      organizationId: owner.organizationId,
+    };
+    await service.transition(input);
+    expect(alerts).toEqual([]);
+    await service.transition({
+      ...input,
+      notifyFailure: true,
+      error: {
+        code: 'schedule_approval_refused',
+        message: 'Video too long',
+        isRetryable: false,
+      },
+    });
+    expect(alerts).toEqual([
+      expect.objectContaining({
+        userId: 'owner',
+        entityId: 'post-1',
+        value: 'Video too long',
+        alert: expect.objectContaining({
+          payload: expect.objectContaining({
+            event: 'post_failed',
+            postId: 'post-1',
+          }),
+        }),
+      }),
+    ]);
+    expect(delivered).toEqual(['email']);
+  });
+
   it('persists the state and audit entry through the same transaction client', async () => {
     const transaction = createTransaction();
     const prisma = {
