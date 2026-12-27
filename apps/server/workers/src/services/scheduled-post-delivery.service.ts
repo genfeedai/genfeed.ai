@@ -37,11 +37,7 @@ import {
   logPublishFailure,
   toPublishFailureCause,
 } from '@workers/crons/posts/post-publish-error.util';
-import {
-  SCHEDULED_POST_MISSED_CODE,
-  SCHEDULED_POST_MISSED_MESSAGE,
-  SCHEDULED_POST_RETRY_BACKOFF_SECONDS,
-} from '@workers/services/scheduled-post.constants';
+import { SCHEDULED_POST_RETRY_BACKOFF_SECONDS } from '@workers/services/scheduled-post.constants';
 import {
   readPostString,
   resolveAppliedVisibility,
@@ -63,7 +59,10 @@ import {
   readScheduledDeliveryResult,
 } from '@workers/services/scheduled-post-delivery-input.util';
 import { ScheduledPostFailureService } from '@workers/services/scheduled-post-failure.service';
-import { isScheduledTimeMissed } from '@workers/services/scheduled-post-missed.util';
+import {
+  describeTerminalFailure,
+  isScheduledTimeMissed,
+} from '@workers/services/scheduled-post-missed.util';
 import { ScheduledPostPreparedUploads } from '@workers/services/scheduled-post-prepared-uploads';
 import { ScheduledPostProviderAttempts } from '@workers/services/scheduled-post-provider-attempts';
 import {
@@ -437,15 +436,8 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
     post: PostEntity,
     error: unknown,
   ): Promise<PublishResult> {
-    // An overdue post can stop on something unrelated first, such as an
-    // approval an earlier run still holds. Its owner reads why it is not sent.
-    const isMissed = await isScheduledTimeMissed(this.prisma, post);
-    const errorMessage = isMissed
-      ? SCHEDULED_POST_MISSED_MESSAGE
-      : getErrorMessage(error, {
-          fallback: () => 'Publish validation failed',
-          messageSource: 'error-instance',
-        });
+    const failure = await describeTerminalFailure(this.prisma, post, error);
+    const errorMessage = failure.message;
 
     // Hold the occurrence while failing it, so no delivery can reserve it and
     // reach the provider between this check and the FAILED write.
@@ -473,7 +465,7 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
         post,
         false,
         errorMessage,
-        isMissed ? SCHEDULED_POST_MISSED_CODE : 'publish_validation_failed',
+        failure.code,
         undefined,
         {
           expectedProviderAttempt: toAttemptFence(hold.attempt),

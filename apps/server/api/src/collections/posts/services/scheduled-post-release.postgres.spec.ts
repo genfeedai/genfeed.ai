@@ -18,6 +18,7 @@ import {
   CredentialPlatform,
   PostCategory,
   PostFormat,
+  PostProviderPublishReceiptStatus,
   PublishApprovalStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
@@ -33,11 +34,14 @@ import {
 } from '@genfeedai/workflows/engine';
 import {
   SCHEDULED_POST_MISSED_AFTER_SECONDS,
+  SCHEDULED_POST_MISSED_CODE,
   SCHEDULED_POST_MISSED_MESSAGE,
   SCHEDULED_POST_RELEASE_UNAVAILABLE_MESSAGE,
 } from '@workers/services/scheduled-post.constants';
+import { occurrenceScope } from '@workers/services/scheduled-post-provider-receipt.util';
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -380,7 +384,10 @@ describe.skipIf(!connectionString)(
 
         expect(publisher.sent).toEqual([]);
         expect(await read(id)).toMatchObject({
-          targetError: { message: SCHEDULED_POST_MISSED_MESSAGE },
+          targetError: {
+            code: SCHEDULED_POST_MISSED_CODE,
+            message: SCHEDULED_POST_MISSED_MESSAGE,
+          },
           targetExecutionState: FAILED,
         });
       });
@@ -436,16 +443,74 @@ describe.skipIf(!connectionString)(
         expect(publisher.sent).toHaveLength(1);
       });
 
-      it('is still retried when a delivery started in time', async () => {
+      it('is still sent when it was tried a moment ago', async () => {
         const id = await createOverdue(LATE);
         await db.post.update({
-          data: { lastAttemptAt: ago(LATE - 30) },
+          data: { lastAttemptAt: ago(120) },
           where: { id },
         });
 
         await publish(id);
 
         expect(publisher.sent).toHaveLength(1);
+      });
+
+      describe('and was left behind by an earlier version', () => {
+        const DAY = 24 * 60 * 60;
+        const { ATTEMPTING, UNCERTAIN } = PostProviderPublishReceiptStatus;
+        afterEach(() => {
+          vi.useRealTimers();
+        });
+
+        // What the publisher wrote for such posts before they could be sent:
+        // nothing, or a try from when the post was not in a group yet.
+        it.each([
+          ['was never tried', {}, null],
+          ['was tried a day ago', { lastAttemptAt: ago(DAY - 60) }, null],
+          ['waits as publishing', { targetExecutionState: PUBLISHING }, null],
+          [
+            'has a send that was never confirmed, checked a minute ago',
+            { lastAttemptAt: ago(120), targetExecutionState: PUBLISHING },
+            UNCERTAIN,
+          ],
+          ['was being failed when the worker stopped', {}, ATTEMPTING],
+        ])('is never sent when it %s', async (_name, fields, receipt) => {
+          const id = await createOverdue(DAY);
+          const post = await db.post.update({ data: fields, where: { id } });
+          // Every sweep took the approval again and never gave it back.
+          await db.publishApproval.update({
+            data: {
+              status: PublishApprovalStatus.EXECUTING,
+              updatedAt: ago(4 * 60),
+            },
+            where: { id: post.publishApprovalId as string },
+          });
+          if (receipt) {
+            await db.postProviderPublishReceipt.create({
+              data: {
+                ...occurrenceScope(post as never),
+                attemptStartedAt: ago(DAY),
+                attemptToken: randomUUID(),
+                leaseRenewedAt: ago(DAY),
+                status: receipt,
+                workflowExecutionId: randomUUID(),
+              },
+            });
+          }
+
+          const now = Date.now();
+          vi.useFakeTimers({ toFake: ['Date'] });
+          for (const minutes of [0, 2, 20, 50, 120]) {
+            vi.setSystemTime(now + minutes * 60_000);
+            await publish(id);
+          }
+
+          expect(publisher.sent).toEqual([]);
+          expect(await read(id)).toMatchObject({
+            targetError: { code: SCHEDULED_POST_MISSED_CODE },
+            targetExecutionState: FAILED,
+          });
+        });
       });
 
       it('is sent late, as before, when it has a release', async () => {

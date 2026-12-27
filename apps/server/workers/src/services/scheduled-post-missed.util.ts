@@ -4,8 +4,10 @@ import { createPublishFailedActivity } from '@api/services/activity-recording/pu
 import { PublishApprovalStatus } from '@genfeedai/contracts';
 import type { PrismaService } from '@libs/prisma/prisma.service';
 import { traced } from '@libs/tracing/traced';
+import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import {
   SCHEDULED_POST_MISSED_AFTER_SECONDS,
+  SCHEDULED_POST_MISSED_CODE,
   SCHEDULED_POST_MISSED_MESSAGE,
 } from '@workers/services/scheduled-post.constants';
 import { readPostString } from '@workers/services/scheduled-post.utils';
@@ -57,6 +59,32 @@ export const isScheduledTimeMissed = traced(
     });
     return !release;
   },
+);
+
+/**
+ * What is stored on a post that fails before it reached the provider. An
+ * overdue post can stop on something unrelated first, such as an approval an
+ * earlier run still holds. Its owner reads that it missed its time.
+ */
+export const describeTerminalFailure = traced(
+  'describeTerminalFailure',
+  async (
+    prisma: Pick<PrismaService, 'postGroup'>,
+    post: PostEntity,
+    error: unknown,
+  ): Promise<{ code: string; message: string }> =>
+    (await isScheduledTimeMissed(prisma, post))
+      ? {
+          code: SCHEDULED_POST_MISSED_CODE,
+          message: SCHEDULED_POST_MISSED_MESSAGE,
+        }
+      : {
+          code: 'publish_validation_failed',
+          message: getErrorMessage(error, {
+            fallback: () => 'Publish validation failed',
+            messageSource: 'error-instance',
+          }),
+        },
 );
 
 /**
