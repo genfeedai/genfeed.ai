@@ -291,10 +291,11 @@ export class PostThreadGenerationService {
       }
 
       try {
-        // PostsService.patch owns collection/list/single cache-tag
-        // invalidation for every status write.
-        const updatedPost = await this.postsService.patch(
+        // PostsService owns collection/list/single cache-tag invalidation for
+        // every status write.
+        const updatedPost = await this.postsService.finishGenerationPlaceholder(
           childId,
+          organizationId,
           {
             description: tweetText,
             label: extractPostGenerationLabel(tweetText),
@@ -309,6 +310,10 @@ export class PostThreadGenerationService {
             },
           ],
         );
+        if (!updatedPost) {
+          this.warnNotPlaceholder(childId);
+          continue;
+        }
 
         await this.websocketService.emit(
           WebSocketPaths.post(childId),
@@ -355,6 +360,11 @@ export class PostThreadGenerationService {
     }
   }
 
+  /** Removed, or no longer waiting for this run: its state is not ours to set. */
+  private warnNotPlaceholder(postId: string): void {
+    this.logger.warn('Thread reply is no longer a placeholder', { postId });
+  }
+
   private async markChildFailed(
     child: PostDocument,
     organizationId: string,
@@ -362,10 +372,15 @@ export class PostThreadGenerationService {
   ): Promise<void> {
     const postId = String(child.id);
     try {
-      // PostsService.patch owns collection/list/single cache-tag invalidation.
-      await this.postsService.patch(postId, {
-        targetExecutionState: TargetExecutionState.FAILED,
-      });
+      const failed = await this.postsService.finishGenerationPlaceholder(
+        postId,
+        organizationId,
+        { targetExecutionState: TargetExecutionState.FAILED },
+      );
+      if (!failed) {
+        this.warnNotPlaceholder(postId);
+        return;
+      }
       await this.websocketService.emit(
         WebSocketPaths.post(postId),
         {

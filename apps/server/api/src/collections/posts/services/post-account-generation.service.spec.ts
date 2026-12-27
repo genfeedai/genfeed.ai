@@ -93,6 +93,7 @@ describe('PostAccountGenerationService', () => {
     find: vi.fn(),
     findAll: vi.fn(),
     findOne: vi.fn(),
+    finishGenerationPlaceholder: vi.fn(),
     patch: vi.fn(),
     patchOneWhere: vi.fn(),
   };
@@ -214,6 +215,13 @@ describe('PostAccountGenerationService', () => {
         store.set(id, doc);
         return doc;
       },
+    );
+    postsService.finishGenerationPlaceholder.mockImplementation(
+      async (
+        id: string,
+        _organizationId: string,
+        data: Record<string, unknown>,
+      ) => postsService.patch(id, data),
     );
     postsService.findOne.mockImplementation(
       async (where: { id: string }) => store.get(where.id) ?? null,
@@ -565,6 +573,8 @@ describe('PostAccountGenerationService', () => {
           source: 'account-generation',
           targetExecutionState: TargetExecutionState.PUBLISHING,
         }),
+        undefined,
+        { isGenerationPlaceholder: true },
       );
     });
   });

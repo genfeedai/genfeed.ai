@@ -1568,6 +1568,54 @@ describe('PostsService batchSchedule', () => {
     );
   });
 
+  describe('generation placeholders', () => {
+    const placeholder = {
+      _count: { children: 0, ingredientLinks: 0 },
+      description: 'Generating...',
+      id: 'post-1',
+      ingredientLinks: [],
+      isDeleted: false,
+      organizationId: 'org-1',
+      targetExecutionState: TargetExecutionState.PUBLISHING,
+      userId: 'user-1',
+    };
+    const text = {
+      description: 'Generated text',
+      targetExecutionState: TargetExecutionState.DRAFT,
+    } as const;
+
+    it('stores the generated text as a draft', async () => {
+      const { post, service } = makeService();
+      post.findFirst.mockResolvedValue(placeholder);
+      post.update.mockImplementation(
+        ({ data }: { data?: Record<string, unknown> }) =>
+          ({ ...placeholder, ...data }) as never,
+      );
+
+      const saved = await service.finishGenerationPlaceholder(
+        'post-1',
+        'org-1',
+        text,
+      );
+
+      expect(saved).toMatchObject(text);
+    });
+
+    it('answers null and writes nothing once the row is no placeholder', async () => {
+      const { post, service } = makeService();
+      // Only the placeholder condition names a state.
+      post.findFirst.mockImplementation(
+        async ({ where }: { where: Record<string, unknown> }) =>
+          'targetExecutionState' in where ? null : placeholder,
+      );
+
+      expect(
+        await service.finishGenerationPlaceholder('post-1', 'org-1', text),
+      ).toBeNull();
+      expect(post.update).not.toHaveBeenCalled();
+    });
+  });
+
   it('enqueues due-now scheduled creates immediately', async () => {
     const { postPublishQueueService, publishApprovalsService, service } =
       makeService();
