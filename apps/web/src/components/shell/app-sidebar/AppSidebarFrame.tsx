@@ -1,5 +1,6 @@
 'use client';
 
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { SidebarHighlightGroup } from '@ui/primitives/sidebar-active-highlight';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { ArrowLeft, Lock, PinOff } from 'lucide-react';
@@ -75,7 +76,11 @@ export default function AppSidebarFrame({
         <>
           <nav
             aria-label={label}
-            className="min-h-0 overflow-y-auto px-1.5 pb-2 pt-1.5"
+            className={cn(
+              'min-h-0 px-1.5 pb-2 pt-1.5',
+              // The list being arranged scrolls by itself, under its Done.
+              customize ? 'flex flex-col' : 'overflow-y-auto',
+            )}
           >
             {search}
             {customize ?? (

@@ -52,13 +52,23 @@ export default function AppSidebarCustomize({
   };
   const drag = (event: PointerEvent<HTMLUListElement>) => {
     if (!draggingId) return;
-    const { height, top } = event.currentTarget.getBoundingClientRect();
-    const slot = Math.floor(((event.clientY - top) / height) * pageIds.length);
-    const index = Math.min(Math.max(slot, 0), pageIds.length - 1);
+    const list = event.currentTarget;
+    const { bottom, top } = list.getBoundingClientRect();
+    const last = pageIds.length - 1;
+    const rowHeight = list.scrollHeight / pageIds.length;
+    // Past an edge is the first or last place, also when it is scrolled away.
+    const index =
+      event.clientY < top
+        ? 0
+        : event.clientY >= bottom
+          ? last
+          : Math.min(
+              Math.floor((event.clientY - top + list.scrollTop) / rowHeight),
+              last,
+            );
     const target = pageIds[index] ?? draggingId;
     if (target === draggingId) return;
-    // A short window scrolls the list along with the row.
-    event.currentTarget.children[index]?.scrollIntoView({ block: 'nearest' });
+    list.children[index]?.scrollIntoView({ block: 'nearest' });
     reorder(draggingId, moveRailAppBefore(pageIds, draggingId, target));
   };
   const endDrag = () => setDraggingId(null);
@@ -66,10 +76,10 @@ export default function AppSidebarCustomize({
   return (
     <section
       aria-label={translate('customize')}
-      className="rounded-lg bg-foreground/5 p-1"
+      className="flex min-h-0 flex-col rounded-lg bg-foreground/5 p-1"
       data-testid="app-sidebar-customize"
     >
-      <div className="flex h-8 items-center justify-between pl-1.5">
+      <div className="flex h-8 shrink-0 items-center justify-between pl-1.5">
         <h2 className="text-sm text-muted-foreground">
           {translate('customize')}
         </h2>
@@ -87,7 +97,7 @@ export default function AppSidebarCustomize({
       </div>
       <ul
         className={cn(
-          'flex flex-col',
+          'flex min-h-0 flex-col overflow-y-auto',
           draggingId && 'cursor-grabbing select-none',
         )}
         onLostPointerCapture={endDrag}
@@ -99,7 +109,7 @@ export default function AppSidebarCustomize({
         {pages.map((page) => (
           <li
             className={cn(
-              'flex h-8 items-center rounded pl-1.5 hover:bg-foreground/5',
+              'flex h-8 shrink-0 items-center rounded pl-1.5 hover:bg-foreground/5',
               draggingId === page.id && 'bg-foreground/10',
             )}
             data-testid={`app-sidebar-customize-${page.id}`}

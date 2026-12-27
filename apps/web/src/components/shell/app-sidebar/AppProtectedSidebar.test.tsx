@@ -380,6 +380,7 @@ describe('AppProtectedSidebar', () => {
       const rowCount = panel.getAllByRole('listitem').length;
       const setPointerCapture = vi.fn();
       Object.assign(list, { setPointerCapture });
+      Object.defineProperty(list, 'scrollHeight', { value: rowCount * 32 });
       for (const row of panel.getAllByRole('listitem')) {
         Object.assign(row, { scrollIntoView: vi.fn() });
       }

@@ -422,6 +422,7 @@ test.describe('Shell — navigation interactions', () => {
     const ads = panel.getByRole('button', { name: 'Reorder Ads' });
     await expect(ads).not.toBeInViewport();
     await ads.hover();
+    await expect(panel.getByRole('button', { name: 'Done' })).toBeInViewport();
     await mouse.down();
     await mouse.move(from.x, 70, { steps: 40 });
     await expect(rows.first()).toHaveText('Ads');
