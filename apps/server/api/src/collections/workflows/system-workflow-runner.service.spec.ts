@@ -10,29 +10,40 @@ import { buildClipperGenerationWorkflowDefinition } from '@api/collections/clipp
 import {
   buildRssItemWorkflowDefinition,
   buildRssSourceWorkflowDefinition,
-  buildRssSweepWorkflowDefinition,
 } from '@api/collections/rss-sources/services/rss-sweep-workflow-definition';
 import { buildSocialSourceHistoryImportWorkflowDefinition } from '@api/collections/social-sources/services/social-source-history-import-workflow-definition';
-import {
-  buildSocialSourceOwnAccountResyncItemWorkflowDefinition,
-  buildSocialSourceOwnAccountResyncSweepWorkflowDefinition,
-} from '@api/collections/social-sources/services/social-source-own-account-resync-workflow-definition';
+import { buildSocialSourceOwnAccountResyncItemWorkflowDefinition } from '@api/collections/social-sources/services/social-source-own-account-resync-workflow-definition';
 import { buildScopedTrendTaskWorkflowDefinition } from '@api/collections/trends/services/trends-maintenance-workflow-definition';
 import {
   buildVisualProjectFailureWorkflowDefinition,
   buildVisualProjectWorkflowDefinition,
 } from '@api/collections/visual-projects/services/visual-project-workflow-definition';
+import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
+import { WorkflowEngineAdapterService } from '@api/collections/workflows/services/workflow-engine-adapter.service';
+import {
+  type EnqueueSystemWorkflowOptions,
+  WorkflowExecutionQueueService,
+} from '@api/collections/workflows/services/workflow-execution-queue.service';
+import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import {
   buildHiddenSystemWorkflowMetadata,
   HIDDEN_SYSTEM_WORKFLOW_SOURCE_TYPE,
   SYSTEM_WORKFLOW_METADATA_KEY,
   SYSTEM_WORKFLOW_PRINCIPAL_ID,
 } from '@api/collections/workflows/system-workflow.contract';
-import { WORKFLOW_RUN_CHILD_ACTION_ID } from '@api/collections/workflows/system-workflow-for-each.util';
-import { MAX_SERIALIZABLE_CONFLICT_ATTEMPTS } from '@api/collections/workflows/utils/serializable-retry.util';
+import {
+  type RunSystemWorkflowInput,
+  type SystemWorkflowActionRequest,
+  type SystemWorkflowGraphDefinition,
+  SystemWorkflowRunnerService,
+} from '@api/collections/workflows/system-workflow-runner.service';
 import { SystemWorkflowRetention } from '@api/collections/workflows/workflow-execution-retention.contract';
 import { buildWorkflowVersionDefinition } from '@api/collections/workflows/workflow-version-definition';
-import { WORKFLOW_EXECUTOR } from '@api/collections/workflows/workflows.tokens';
+import {
+  WORKFLOW_ENGINE_ADAPTER,
+  WORKFLOW_EXECUTOR,
+} from '@api/collections/workflows/workflows.tokens';
+import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import {
   getOrganizationModuleExecutionContext,
   runWithOrganizationModule,
@@ -68,3158 +79,2618 @@ import {
   buildTwitterSearchWorkflowDefinition,
 } from '@api/services/twitter-pipeline/twitter-pipeline-workflow-definition';
 import { createGenfeedActionNode } from '@genfeedai/actions';
-import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
-import type { NodeExecutor } from '@genfeedai/workflows/engine';
-import { ForbiddenException } from '@nestjs/common';
-import { describe, expect, it, vi } from 'vitest';
 import {
-  type SystemWorkflowGraphDefinition,
-  SystemWorkflowRunnerService,
-  WORKFLOW_FOR_EACH_ACTION_ID,
-  WORKFLOW_FOR_EACH_TENANT_ACTION_ID,
-} from './system-workflow-runner.service';
+  MemberRole,
+  WorkflowExecutionTrigger,
+  WorkflowStatus,
+} from '@genfeedai/contracts';
+import {
+  ORGANIZATION_MODULES,
+  type OrganizationModuleId,
+} from '@genfeedai/contracts/constants';
+import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
+import { Prisma } from '@genfeedai/prisma';
+import type { NodeExecutor } from '@genfeedai/workflows/engine';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const definition: SystemWorkflowGraphDefinition = {
-  canonicalId: 'clipper-hook-review',
-  definition: {
-    edges: [],
-    nodes: [
-      createGenfeedActionNode({
-        actionId: 'uploaded-video.resolve-source',
-        id: 'review-hook',
-      }),
-    ],
+vi.unmock('@genfeedai/prisma');
+
+const ORG = 'org-1';
+const OTHER_ORG = 'org-2';
+const PERSON = 'person-1';
+const { BACKGROUND, INTERACTIVE, SCHEDULED_PUBLISH } =
+  SystemWorkflowDispatchClass;
+
+type Row = Record<string, unknown>;
+type StepRequest = SystemWorkflowActionRequest & { node: string };
+
+const isRow = (value: unknown): value is Row =>
+  typeof value === 'object' &&
+  value !== null &&
+  !Array.isArray(value) &&
+  !(value instanceof Date);
+
+/** How rows of one table find rows of another. */
+const RELATIONS: Record<
+  string,
+  Record<string, { from: string; isMany?: true; table: string; to: string }>
+> = {
+  member: {
+    role: { from: 'roleId', table: 'role', to: 'id' },
+    user: { from: 'userId', table: 'user', to: 'id' },
   },
-  description: 'Review one generated hook clip.',
-  label: 'Clip Hook Review',
-  resultNodeId: 'review-hook',
-  retention: SystemWorkflowRetention.BACKGROUND,
+  organization: {
+    settings: {
+      from: 'id',
+      table: 'organizationSetting',
+      to: 'organizationId',
+    },
+  },
+  workflow: {
+    currentVersion: {
+      from: 'currentVersionId',
+      table: 'workflowVersion',
+      to: 'id',
+    },
+  },
+  workflowExecution: {
+    nodeResults: {
+      from: 'id',
+      isMany: true,
+      table: 'workflowExecutionNodeResult',
+      to: 'executionId',
+    },
+    workflow: { from: 'workflowId', table: 'workflow', to: 'id' },
+    workflowVersion: {
+      from: 'workflowVersionId',
+      table: 'workflowVersion',
+      to: 'id',
+    },
+  },
+  workflowVersion: {
+    workflow: { from: 'workflowId', table: 'workflow', to: 'id' },
+  },
 };
 
-describe('SystemWorkflowRunnerService definitions', () => {
-  const service = new SystemWorkflowRunnerService({} as never, {} as never);
-  const mismatchedInput = {
-    actionType: 'clipper-hook-review',
-    canonicalId: 'different-workflow',
-    organizationId: 'org-1',
-    source: 'clipper-generation',
-    userId: 'user-1',
+/** Columns two rows of a table may not share. */
+const UNIQUE: Record<string, string[]> = {
+  workflowExecution: ['organizationId', 'idempotencyKey'],
+  workflowNodeClaim: ['executionId', 'nodeId'],
+};
+
+/** In-memory tables that filter, select, join and sort like the database. */
+function createTables() {
+  const rows: Record<string, Row[]> = {};
+  const table = (name: string): Row[] => {
+    rows[name] ??= [];
+    return rows[name];
   };
+  let created = 0;
 
-  it('rejects an unregistered completed workflow identity', async () => {
-    await expect(service.runWorkflow(mismatchedInput)).rejects.toThrow(
-      'Unknown system workflow: different-workflow',
+  const related = (name: string, row: Row, field: string) => {
+    const relation = RELATIONS[name]?.[field];
+    if (!relation) return undefined;
+    const found = table(relation.table).filter(
+      (other) => other[relation.to] === row[relation.from],
     );
-  });
-
-  it('rejects an unregistered pausable workflow identity', async () => {
-    await expect(service.startWorkflow(mismatchedInput)).rejects.toThrow(
-      'Unknown system workflow: different-workflow',
-    );
-  });
-
-  it('refuses synchronous execution of a funded system graph before creating a mirror or output', async () => {
-    const { runner } = createRunner();
-    runner.registerWorkflow({
-      ...definition,
-      canonicalId: 'funded-generation',
-      generationAdmission: true,
-    });
-    const input = {
-      actionType: 'video.extend',
-      canonicalId: 'funded-generation',
-      organizationId: 'org-1',
-      source: 'test',
-      userId: 'user-1',
-    };
-    await expect(runner.startWorkflow(input)).rejects.toThrow(
-      'queued execution admission',
-    );
-    await expect(runner.runWorkflow(input)).rejects.toThrow(
-      'queued execution admission',
-    );
-  });
-
-  it('rejects a registered workflow whose result node is absent', () => {
-    expect(() =>
-      service.registerWorkflow({
-        ...definition,
-        canonicalId: 'missing-result',
-        resultNodeId: 'missing',
-        retention: SystemWorkflowRetention.BACKGROUND,
-      }),
-    ).toThrow('result node missing does not exist');
-  });
-
-  it('passes the stable run-and-node idempotency key to action executors', async () => {
-    const { executors, runner } = createRunner();
-    const action = vi.fn().mockResolvedValue({ sourceId: 'source-1' });
-    runner.registerAction('uploaded-video.resolve-source', action);
-
-    await executors.get('uploaded-video.resolve-source')?.(
-      {
-        config: { actionId: 'uploaded-video.resolve-source' },
-        id: 'resolve-source',
-        inputs: [],
-        label: 'Resolve source',
-        type: 'genfeedAction',
-      },
-      new Map(),
-      executionContext(),
-    );
-
-    expect(action).toHaveBeenCalledWith(
-      expect.objectContaining({
-        provenance: expect.objectContaining({
-          executionId: 'parent-execution',
-          idempotencyKey: 'workflow:parent-execution:resolve-source',
-          nodeId: 'resolve-source',
-        }),
-      }),
-    );
-  });
-
-  it('fails closed at bootstrap when a registered graph action has no executor', () => {
-    const { runner } = createRunner();
-    runner.registerWorkflow(definition);
-
-    expect(() => runner.onApplicationBootstrap()).toThrow(
-      'System workflow action executors missing: clipper-hook-review:uploaded-video.resolve-source',
-    );
-  });
-
-  it('fails closed when a static for-each child workflow is not registered', () => {
-    const { runner } = createRunner();
-    runner.onModuleInit();
-    runner.registerWorkflow({
-      canonicalId: 'parent-workflow',
-      definition: {
-        edges: [],
-        nodes: [
-          createGenfeedActionNode({
-            actionId: WORKFLOW_FOR_EACH_ACTION_ID,
-            id: 'fan-out',
-            parameters: { childWorkflowId: 'missing-child' },
-          }),
-        ],
-      },
-      description: 'Parent',
-      label: 'Parent',
-      resultNodeId: 'fan-out',
-      retention: SystemWorkflowRetention.BACKGROUND,
-    });
-
-    expect(() => runner.onApplicationBootstrap()).toThrow(
-      'System workflow child definitions missing: parent-workflow:fan-out:missing-child',
-    );
-  });
-
-  it('fails closed when a static run-child workflow is not registered', () => {
-    const { runner } = createRunner();
-    runner.onModuleInit();
-    runner.registerWorkflow({
-      canonicalId: 'parent-workflow',
-      definition: {
-        edges: [],
-        nodes: [
-          createGenfeedActionNode({
-            actionId: WORKFLOW_RUN_CHILD_ACTION_ID,
-            id: 'run-child',
-            parameters: { childWorkflowId: 'missing-child' },
-          }),
-        ],
-      },
-      description: 'Parent',
-      label: 'Parent',
-      resultNodeId: 'run-child',
-      retention: SystemWorkflowRetention.BACKGROUND,
-    });
-
-    expect(() => runner.onApplicationBootstrap()).toThrow(
-      'System workflow child definitions missing: parent-workflow:run-child:missing-child',
-    );
-  });
-
-  it('executes one global hidden mirror with the invoking tenant context', async () => {
-    const immutableDefinition = buildWorkflowVersionDefinition(
-      definition.definition,
-    );
-    const mirror = {
-      currentVersion: {
-        contentHash: immutableDefinition.contentHash,
-        graph: immutableDefinition.graph,
-        id: 'global-version',
-        inputSchema: immutableDefinition.inputSchema,
-        version: 1,
-      },
-      currentVersionId: 'global-version',
-      id: 'global-workflow',
-      isDeleted: false,
-      label: definition.label,
-      metadata: {
-        sourceType: HIDDEN_SYSTEM_WORKFLOW_SOURCE_TYPE,
-        [SYSTEM_WORKFLOW_METADATA_KEY]: buildHiddenSystemWorkflowMetadata({
-          canonicalId: definition.canonicalId,
-        }),
-      },
-      organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
-      userId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
-    };
-    const transaction = {
-      $executeRaw: vi.fn().mockResolvedValue(1),
-      workflow: {
-        findFirst: vi.fn().mockResolvedValue(mirror),
-        update: vi.fn().mockResolvedValue(mirror),
-      },
-    };
-    const prisma = {
-      $transaction: vi.fn((callback) => callback(transaction)),
-      workflow: { findFirst: vi.fn().mockResolvedValue(mirror) },
-    };
-    const executeManualWorkflowDocument = vi.fn().mockResolvedValue({
-      executionId: 'execution-1',
-    });
-    const adapter = {
-      useActionAdmission: vi.fn(),
-      getRegisteredActionIds: vi.fn(),
-      registerExecutor: vi.fn(),
-    };
-    const moduleRef = {
-      get: (token: unknown) =>
-        token === WORKFLOW_EXECUTOR
-          ? { executeManualWorkflowDocument }
-          : adapter,
-    };
-    const runner = new SystemWorkflowRunnerService(
-      prisma as never,
-      moduleRef as never,
-    );
-    runner.registerWorkflow(definition);
-
-    await runner.startWorkflow({
-      actionType: definition.canonicalId,
-      canonicalId: definition.canonicalId,
-      idempotencyKey: 'queued-system-run:platform-system-workflow:9:1800',
-      organizationId: 'tenant-org',
-      source: 'test',
-      userId: 'tenant-user',
-    });
-
-    expect(transaction.workflow.findFirst).toHaveBeenCalledWith({
-      include: { currentVersion: true },
-      where: {
-        isDeleted: false,
-        organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
-        systemWorkflowCanonicalId: definition.canonicalId,
-        userId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
-      },
-    });
-    expect(transaction.workflow.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          description: definition.description,
-          label: definition.label,
-          metadata: expect.objectContaining({
-            sourceTemplateId: definition.canonicalId,
-            sourceType: HIDDEN_SYSTEM_WORKFLOW_SOURCE_TYPE,
-          }),
-        }),
-        where: { id: 'global-workflow' },
-      }),
-    );
-    expect(executeManualWorkflowDocument).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: 'global-workflow',
-        organizationId: 'tenant-org',
-        userId: 'tenant-user',
-      }),
-      'tenant-user',
-      'tenant-org',
-      {},
-      expect.objectContaining({
-        canonicalId: definition.canonicalId,
-        isSystemAction: true,
-      }),
-      expect.anything(),
-      'queued-system-run:platform-system-workflow:9:1800',
-    );
-  });
-
-  describe('hidden mirror serialization conflicts', () => {
-    function buildRunner(transaction: ReturnType<typeof vi.fn>) {
-      const immutableDefinition = buildWorkflowVersionDefinition(
-        definition.definition,
-      );
-      const mirror = {
-        currentVersion: {
-          contentHash: immutableDefinition.contentHash,
-          graph: immutableDefinition.graph,
-          id: 'global-version',
-          inputSchema: immutableDefinition.inputSchema,
-          version: 1,
-        },
-        currentVersionId: 'global-version',
-        id: 'global-workflow',
-        isDeleted: false,
-        label: definition.label,
-        metadata: {
-          sourceType: HIDDEN_SYSTEM_WORKFLOW_SOURCE_TYPE,
-          [SYSTEM_WORKFLOW_METADATA_KEY]: buildHiddenSystemWorkflowMetadata({
-            canonicalId: definition.canonicalId,
-          }),
-        },
-        organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
-        userId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
-      };
-      const tx = {
-        $executeRaw: vi.fn().mockResolvedValue(1),
-        workflow: {
-          findFirst: vi.fn().mockResolvedValue(mirror),
-          update: vi.fn().mockResolvedValue(mirror),
-        },
-      };
-      const prisma = {
-        $transaction: transaction.mockImplementation((callback) =>
-          callback(tx),
-        ),
-        workflow: { findFirst: vi.fn().mockResolvedValue(mirror) },
-      };
-      const executeManualWorkflowDocument = vi.fn().mockResolvedValue({
-        executionId: 'execution-1',
-      });
-      const adapter = {
-        useActionAdmission: vi.fn(),
-        getRegisteredActionIds: vi.fn(),
-        registerExecutor: vi.fn(),
-      };
-      const moduleRef = {
-        get: (token: unknown) =>
-          token === WORKFLOW_EXECUTOR
-            ? { executeManualWorkflowDocument }
-            : adapter,
-      };
-      const runner = new SystemWorkflowRunnerService(
-        prisma as never,
-        moduleRef as never,
-      );
-      runner.registerWorkflow(definition);
-      return { executeManualWorkflowDocument, runner };
-    }
-
-    const start = (runner: SystemWorkflowRunnerService) =>
-      runner.startWorkflow({
-        actionType: definition.canonicalId,
-        canonicalId: definition.canonicalId,
-        organizationId: 'tenant-org',
-        source: 'test',
-        userId: 'tenant-user',
-      });
-
-    const p2034 = () =>
-      Object.assign(new Error('Transaction failed due to a write conflict'), {
-        code: 'P2034',
-      });
-
-    it('retries a P2034 abort and still starts the workflow', async () => {
-      const $transaction = vi.fn();
-      const { executeManualWorkflowDocument, runner } =
-        buildRunner($transaction);
-      const run = $transaction.getMockImplementation();
-      $transaction
-        .mockRejectedValueOnce(p2034())
-        .mockRejectedValueOnce(
-          Object.assign(new Error('TransactionWriteConflict'), {
-            name: 'DriverAdapterError',
-          }),
-        )
-        .mockImplementation(run as never);
-
-      await start(runner);
-
-      expect($transaction).toHaveBeenCalledTimes(3);
-      expect(executeManualWorkflowDocument).toHaveBeenCalledTimes(1);
-    });
-
-    it('surfaces the conflict once the attempts are exhausted', async () => {
-      const $transaction = vi.fn();
-      const { executeManualWorkflowDocument, runner } =
-        buildRunner($transaction);
-      $transaction.mockRejectedValue(p2034());
-
-      await expect(start(runner)).rejects.toMatchObject({ code: 'P2034' });
-
-      expect($transaction).toHaveBeenCalledTimes(
-        MAX_SERIALIZABLE_CONFLICT_ATTEMPTS,
-      );
-      expect(executeManualWorkflowDocument).not.toHaveBeenCalled();
-    });
-
-    it('does not retry an error that is not a serialization failure', async () => {
-      const $transaction = vi.fn();
-      const { runner } = buildRunner($transaction);
-      $transaction.mockRejectedValue(new Error('connection refused'));
-
-      await expect(start(runner)).rejects.toThrow('connection refused');
-
-      expect($transaction).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  it('precreates and queues one immutable parent execution', async () => {
-    const queueSystemWorkflow = vi.fn().mockResolvedValue('queued-parent');
-    const createExecution = vi.fn().mockResolvedValue({
-      id: 'parent-execution',
-      status: 'PENDING',
-    });
-    const { runner } = createRunner(
-      { queueSystemWorkflow },
-      {},
-      {},
-      { createExecution },
-    );
-    runner.registerWorkflow(definition);
-    const internals = runner as unknown as RunnerInternals;
-    vi.spyOn(internals, 'resolveUserId').mockResolvedValue('tenant-user');
-    vi.spyOn(internals, 'ensureHiddenSystemWorkflowMirror').mockResolvedValue({
-      currentVersion: { id: 'global-version' },
-      id: 'global-workflow',
-      label: definition.label,
-    });
-
-    await expect(
-      runner.enqueueWorkflow(
-        {
-          actionType: definition.canonicalId,
-          canonicalId: definition.canonicalId,
-          idempotencyKey: 'workspace-task:subtask-1',
-          inputValues: { ingredientIds: ['ingredient-1'] },
-          metadata: { batchExecution: { itemCount: 1 } },
-          organizationId: 'tenant-org',
-          source: 'batch',
-          userId: 'tenant-user',
-        },
-        { dispatchClass: SystemWorkflowDispatchClass.BACKGROUND },
-      ),
-    ).resolves.toEqual({
-      executionId: 'parent-execution',
-      status: 'PENDING',
-    });
-    expect(createExecution).toHaveBeenCalledWith(
-      'tenant-user',
-      'tenant-org',
-      expect.objectContaining({
-        idempotencyKey: 'workspace-task:subtask-1',
-        workflowId: 'global-workflow',
-        workflowVersionId: 'global-version',
-      }),
-    );
-    expect(queueSystemWorkflow).toHaveBeenCalledWith(
-      expect.objectContaining({ canonicalId: definition.canonicalId }),
-      'system-workflow-parent-execution',
-      expect.objectContaining({
-        priorExecution: expect.objectContaining({
-          executionId: 'parent-execution',
-          status: 'PENDING',
-          workflowId: 'global-workflow',
-        }),
-      }),
-    );
-  });
-
-  it('queues only registered Motion compensation with the original input, ignoring caller policy metadata', async () => {
-    const queueSystemWorkflow = vi.fn().mockResolvedValue('job');
-    const createExecution = vi
-      .fn()
-      .mockResolvedValue({ id: 'motion-execution' });
-    const { runner } = createRunner(
-      { queueSystemWorkflow },
-      {},
-      {},
-      { createExecution },
-      {
-        assertAccess: vi.fn().mockResolvedValue(undefined),
-      },
-    );
-    runner.registerWorkflow(buildVisualProjectWorkflowDefinition());
-    runner.registerWorkflow(buildVisualProjectFailureWorkflowDefinition());
-    const internals = runner as unknown as RunnerInternals;
-    vi.spyOn(internals, 'resolveUserId').mockResolvedValue('user');
-    vi.spyOn(internals, 'ensureHiddenSystemWorkflowMirror').mockResolvedValue({
-      currentVersion: { id: 'motion-version' },
-      id: 'motion-workflow',
-      label: 'Motion',
-    });
-    const inputValues = {
-      job: {
-        revisionId: 'revision',
-        organizationId: 'org',
-        brandId: 'brand',
-        userId: 'user',
-      },
-    };
-    await runner.enqueueWorkflow(
-      {
-        canonicalId: 'visual-code.execute',
-        actionType: 'visual-code.execute',
-        organizationId: 'org',
-        userId: 'user',
-        source: 'visual-code',
-        inputValues,
-        metadata: {
-          failureWorkflow: {
-            canonicalId: 'attacker',
-            inputValues: { job: 'foreign' },
-          },
-        },
-      },
-      { dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE },
-    );
-    expect(queueSystemWorkflow.mock.calls[0][2].failureWorkflow).toEqual({
-      canonicalId: 'visual-code.failure',
-      inputValues,
-    });
-  });
-
-  it('rejects missing fixed compensation at bootstrap and rejects self-compensation', () => {
-    const { runner } = createRunner();
-    runner.registerAction('visual-code.execute-internal', vi.fn());
-    runner.registerWorkflow(buildVisualProjectWorkflowDefinition());
-    expect(() => runner.onApplicationBootstrap()).toThrow(
-      'System workflow failure definitions missing: visual-code.execute:visual-code.failure',
-    );
-    expect(() =>
-      runner.registerWorkflow({
-        ...definition,
-        failureWorkflowCanonicalId: definition.canonicalId,
-      }),
-    ).toThrow('Invalid code-owned system workflow failure definition');
-    runner.registerAction('visual-code.fail-internal', vi.fn());
-    runner.registerWorkflow(buildVisualProjectFailureWorkflowDefinition());
-    expect(() => runner.onApplicationBootstrap()).not.toThrow();
-  });
-
-  it('resolves legacy compensation only from a registered graph and rejects missing targets', () => {
-    const { runner } = createRunner();
-    const input = {
-      canonicalId: 'visual-code.execute',
-      inputValues: { job: { revisionId: 'revision' } },
-    };
-    expect(runner.getRegisteredFailureWorkflow(input)).toBeUndefined();
-    runner.registerWorkflow(buildVisualProjectWorkflowDefinition());
-    expect(() => runner.getRegisteredFailureWorkflow(input)).toThrow(
-      'System workflow failure definitions missing',
-    );
-    runner.registerWorkflow(buildVisualProjectFailureWorkflowDefinition());
-    expect(runner.getRegisteredFailureWorkflow(input)).toEqual({
-      canonicalId: 'visual-code.failure',
-      inputValues: input.inputValues,
-    });
-    expect(
-      runner.getRegisteredFailureWorkflow({
-        canonicalId: 'visual-code.failure',
-      }),
-    ).toBeUndefined();
-  });
-
-  it('settles a double failure through the registered last resort only', async () => {
-    const { runner } = createRunner();
-    const handler = vi.fn().mockResolvedValue(undefined);
-    const input = {
-      canonicalId: 'clipper.analysis',
-      inputValues: { job: { projectId: 'project-1' } },
-      organizationId: 'org-1',
-    };
-
-    await expect(
-      runner.terminalFailures.settle(input, 'compensation failed'),
-    ).resolves.toBe(false);
-
-    runner.terminalFailures.register('clipper.analysis', handler);
-    expect(() =>
-      runner.terminalFailures.register('clipper.analysis', handler),
-    ).toThrow('Duplicate system workflow terminal failure handler');
-
-    await expect(
-      runner.terminalFailures.settle(input, 'compensation failed'),
-    ).resolves.toBe(true);
-    expect(handler).toHaveBeenCalledWith({
-      inputValues: input.inputValues,
-      organizationId: 'org-1',
-      workflowError: 'compensation failed',
-    });
-  });
-
-  it.each([
-    'agent.turn.execute',
-    'agent.thread.ui-action',
-    'agent.thread.input-response',
-    'clipper-hook-review',
-  ])('sets safe queue attempts for %s', async (canonicalId) => {
-    const queueSystemWorkflow = vi.fn().mockResolvedValue('job');
-    const createExecution = vi
-      .fn()
-      .mockResolvedValue({ id: 'execution-1', status: 'PENDING' });
-    const { runner } = createRunner(
-      { queueSystemWorkflow },
-      {},
-      {},
-      { createExecution },
-    );
-    runner.registerWorkflow({ ...definition, canonicalId });
-    const internals = runner as unknown as RunnerInternals;
-    vi.spyOn(internals, 'resolveUserId').mockResolvedValue('tenant-user');
-    vi.spyOn(internals, 'ensureHiddenSystemWorkflowMirror').mockResolvedValue({
-      currentVersion: { id: 'version-1' },
-      id: 'workflow-1',
-      label: 'Workflow',
-    });
-    await runner.enqueueWorkflow(
-      {
-        actionType: canonicalId,
-        canonicalId,
-        organizationId: 'org-1',
-        source: 'agent',
-        userId: 'tenant-user',
-      },
-      { dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE },
-    );
-    const options = queueSystemWorkflow.mock.calls[0][2];
-    if (canonicalId === 'clipper-hook-review') {
-      expect(options).not.toHaveProperty('attempts');
-    } else {
-      expect(options.attempts).toBe(1);
-    }
-  });
-
-  it.each([
-    ['agent.turn.execute', 'agent'],
-    ['agent.thread.ui-action', 'agent'],
-    ['agent.thread.input-response', 'agent'],
-    ['clipper-hook-review', 'agent'],
-  ])(
-    'keeps %s from source %s off the platform queue (#5162)',
-    async (canonicalId, source) => {
-      const queueSystemWorkflow = vi.fn().mockResolvedValue('job');
-      const createExecution = vi
-        .fn()
-        .mockResolvedValue({ id: 'execution-1', status: 'PENDING' });
-      const { runner } = createRunner(
-        { queueSystemWorkflow },
-        {},
-        {},
-        { createExecution },
-      );
-      runner.registerWorkflow({ ...definition, canonicalId });
-      const internals = runner as unknown as RunnerInternals;
-      vi.spyOn(internals, 'resolveUserId').mockResolvedValue('tenant-user');
-      vi.spyOn(internals, 'ensureHiddenSystemWorkflowMirror').mockResolvedValue(
-        {
-          currentVersion: { id: 'version-1' },
-          id: 'workflow-1',
-          label: 'Workflow',
-        },
-      );
-      await runner.enqueueWorkflow(
-        {
-          actionType: canonicalId,
-          canonicalId,
-          organizationId: 'org-1',
-          source,
-          userId: 'tenant-user',
-        },
-        { dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE },
-      );
-      const options = queueSystemWorkflow.mock.calls[0][2];
-      expect(options.usePlatformQueue).toBeUndefined();
-    },
-  );
-
-  it.each([
-    ['PlatformWorkflowSchedulesService', 'analytics-sync'],
-    ['proactive', 'agent.turn.execute'],
-  ])(
-    'routes a %s dispatch to the platform queue (#5162)',
-    async (source, canonicalId) => {
-      const queueSystemWorkflow = vi.fn().mockResolvedValue('job');
-      const createExecution = vi
-        .fn()
-        .mockResolvedValue({ id: 'execution-1', status: 'PENDING' });
-      const { runner } = createRunner(
-        { queueSystemWorkflow },
-        {},
-        {},
-        { createExecution },
-      );
-      runner.registerWorkflow({ ...definition, canonicalId });
-      const internals = runner as unknown as RunnerInternals;
-      vi.spyOn(internals, 'resolveUserId').mockResolvedValue('tenant-user');
-      vi.spyOn(internals, 'ensureHiddenSystemWorkflowMirror').mockResolvedValue(
-        {
-          currentVersion: { id: 'version-1' },
-          id: 'workflow-1',
-          label: 'Workflow',
-        },
-      );
-      await runner.enqueueWorkflow(
-        {
-          actionType: canonicalId,
-          canonicalId,
-          organizationId: 'org-1',
-          source,
-          userId: 'tenant-user',
-        },
-        { dispatchClass: SystemWorkflowDispatchClass.BACKGROUND },
-      );
-      const options = queueSystemWorkflow.mock.calls[0][2];
-      expect(options.usePlatformQueue).toBe(true);
-    },
-  );
-
-  it('marks a precreated parent failed when queueing fails', async () => {
-    const queueError = new Error('queue unavailable');
-    const queueSystemWorkflow = vi.fn().mockRejectedValue(queueError);
-    const createExecution = vi.fn().mockResolvedValue({
-      id: 'parent-execution',
-      status: 'PENDING',
-    });
-    const failUnqueuedExecution = vi.fn().mockResolvedValue({
-      id: 'parent-execution',
-      status: 'FAILED',
-    });
-    const { runner } = createRunner(
-      { queueSystemWorkflow },
-      {},
-      {},
-      { createExecution, failUnqueuedExecution },
-    );
-    runner.registerWorkflow(definition);
-    const internals = runner as unknown as RunnerInternals;
-    vi.spyOn(internals, 'resolveUserId').mockResolvedValue('tenant-user');
-    vi.spyOn(internals, 'ensureHiddenSystemWorkflowMirror').mockResolvedValue({
-      currentVersion: { id: 'global-version' },
-      id: 'global-workflow',
-      label: definition.label,
-    });
-
-    await expect(
-      runner.enqueueWorkflow(
-        {
-          actionType: definition.canonicalId,
-          canonicalId: definition.canonicalId,
-          organizationId: 'tenant-org',
-          source: 'batch',
-          userId: 'tenant-user',
-        },
-        { dispatchClass: SystemWorkflowDispatchClass.BACKGROUND },
-      ),
-    ).rejects.toBe(queueError);
-    expect(failUnqueuedExecution).toHaveBeenCalledWith(
-      'parent-execution',
-      'tenant-org',
-      'queue unavailable',
-    );
-  });
-
-  it('runs one registered child with mapped inputs and parent provenance', async () => {
-    const { executors, runner } = createRunner();
-    runner.onModuleInit();
-    runner.registerWorkflow(definition);
-    vi.spyOn(runner, 'runWorkflow').mockResolvedValue({
-      provenance: {
-        executionId: 'child-execution',
-        workflowId: 'child-workflow',
-        workflowLabel: 'Child workflow',
-      },
-      result: { sourceId: 'source-1' },
-    });
-
-    const result = await executors.get(WORKFLOW_RUN_CHILD_ACTION_ID)?.(
-      {
-        config: { childWorkflowId: definition.canonicalId },
-        id: 'run-child',
-        inputs: ['request'],
-        label: 'Run child',
-        type: 'genfeedAction',
-      },
-      new Map([['request', { sourceId: 'source-1' }]]),
-      executionContext(),
-    );
-
-    expect(result).toEqual({ sourceId: 'source-1' });
-    expect(runner.runWorkflow).toHaveBeenCalledWith(
-      expect.objectContaining({
-        canonicalId: definition.canonicalId,
-        inputValues: { request: { sourceId: 'source-1' } },
-        metadata: {
-          parentExecutionId: 'parent-execution',
-          parentNodeId: 'run-child',
-          parentWorkflowId: 'parent-workflow',
-        },
-        organizationId: 'org-1',
-        userId: 'user-1',
-      }),
-    );
-  });
-
-  it('awaits one registered child workflow per item with bounded concurrency', async () => {
-    const { executors, runner } = createRunner();
-    runner.onModuleInit();
-    runner.registerWorkflow(definition);
-    vi.spyOn(runner, 'runWorkflow').mockImplementation(async (input) => ({
-      provenance: {
-        executionId: `execution-${String(input.inputValues?.item)}`,
-        nodeId: 'result',
-        workflowId: 'child-workflow',
-        workflowLabel: 'Child workflow',
-      },
-      result: input.inputValues?.item,
-    }));
-
-    const result = await executors.get(WORKFLOW_FOR_EACH_ACTION_ID)?.(
-      executableForEachNode({
-        childWorkflowId: definition.canonicalId,
-        itemInputKey: 'item',
-        maxConcurrency: 2,
-      }),
-      new Map([['items', ['a', 'b']]]),
-      executionContext(),
-    );
-
-    expect(result).toMatchObject({
-      count: 2,
-      results: [
-        { index: 0, result: 'a' },
-        { index: 1, result: 'b' },
-      ],
-    });
-    expect(runner.runWorkflow).toHaveBeenCalledTimes(2);
-  });
-
-  it('propagates the parent execution retention contract to awaited for-each children (#5634)', async () => {
-    const retention = { purgeAfterHours: 1, scrubNodePayloads: 'all' };
-    const prisma = {
-      workflowExecution: {
-        findFirst: vi.fn().mockResolvedValue({
-          result: { metadata: { executionRetention: retention } },
-        }),
-      },
-    };
-    const { executors, runner } = createRunner(undefined, prisma);
-    runner.onModuleInit();
-    runner.registerWorkflow(definition);
-    vi.spyOn(runner, 'runWorkflow').mockResolvedValue({
-      provenance: {
-        executionId: 'child-execution',
-        workflowId: 'child-workflow',
-        workflowLabel: 'Child workflow',
-      },
-      result: 'done',
-    });
-
-    await executors.get(WORKFLOW_FOR_EACH_ACTION_ID)?.(
-      executableForEachNode({
-        childWorkflowId: definition.canonicalId,
-        itemInputKey: 'item',
-      }),
-      new Map([['items', ['a', 'b']]]),
-      executionContext(),
-    );
-
-    expect(prisma.workflowExecution.findFirst).toHaveBeenCalledWith({
-      select: { result: true },
-      where: {
-        id: 'parent-execution',
-        isDeleted: false,
-        organizationId: 'org-1',
-      },
-    });
-    expect(runner.runWorkflow).toHaveBeenCalledTimes(2);
-    for (const [input] of vi.mocked(runner.runWorkflow).mock.calls) {
-      expect(input.metadata).toMatchObject({
-        executionRetention: retention,
-        parentExecutionId: 'parent-execution',
-      });
-    }
-  });
-
-  it('propagates the parent execution retention contract to scheduled for-each children (#5634)', async () => {
-    const retention = { purgeAfterHours: 1, scrubNodePayloads: 'all' };
-    const queueSystemWorkflow = vi
-      .fn()
-      .mockImplementation(async (_input, jobId) => jobId);
-    const prisma = {
-      workflowExecution: {
-        findFirst: vi.fn().mockResolvedValue({
-          result: { metadata: { executionRetention: retention } },
-        }),
-      },
-    };
-    const { executors, runner } = createRunner({ queueSystemWorkflow }, prisma);
-    runner.onModuleInit();
-    runner.registerWorkflow(definition);
-
-    await executors.get(WORKFLOW_FOR_EACH_ACTION_ID)?.(
-      executableForEachNode({
-        childWorkflowId: definition.canonicalId,
-        itemInputKey: 'item',
-        mode: 'scheduled',
-      }),
-      new Map([['items', ['a']]]),
-      executionContext(),
-    );
-
-    expect(queueSystemWorkflow).toHaveBeenCalledWith(
-      expect.objectContaining({
-        metadata: expect.objectContaining({ executionRetention: retention }),
-      }),
-      expect.any(String),
-      expect.anything(),
-    );
-  });
-
-  it.each([WORKFLOW_FOR_EACH_ACTION_ID, WORKFLOW_RUN_CHILD_ACTION_ID])(
-    'tells a %s child whose run a stand-in is doing (#14652)',
-    async (actionId) => {
-      const { executors, runner } = createRunner(undefined, {
-        workflowExecution: {
-          findFirst: vi.fn().mockResolvedValue({
-            result: { metadata: { actingForOwnerUserId: 'owner-1' } },
-          }),
-        },
-      });
-      runner.onModuleInit();
-      runner.registerWorkflow(definition);
-      const runWorkflow = vi.spyOn(runner, 'runWorkflow').mockResolvedValue({
-        provenance: {
-          executionId: 'child-execution',
-          workflowId: 'child-workflow',
-          workflowLabel: 'Child workflow',
-        },
-        result: 'done',
-      });
-
-      await executors.get(actionId)?.(
-        executableForEachNode(
-          { childWorkflowId: definition.canonicalId, itemInputKey: 'item' },
-          actionId,
-        ),
-        new Map([['items', ['a']]]),
-        executionContext(),
-      );
-
-      expect(runWorkflow.mock.calls[0]?.[0].metadata).toMatchObject({
-        actingForOwnerUserId: 'owner-1',
-        parentExecutionId: 'parent-execution',
-      });
-    },
-  );
-
-  it('leaves for-each children without retention when the parent carries none (#5634)', async () => {
-    const { executors, runner } = createRunner();
-    runner.onModuleInit();
-    runner.registerWorkflow(definition);
-    vi.spyOn(runner, 'runWorkflow').mockResolvedValue({
-      provenance: {
-        executionId: 'child-execution',
-        workflowId: 'child-workflow',
-        workflowLabel: 'Child workflow',
-      },
-      result: 'done',
-    });
-
-    await executors.get(WORKFLOW_FOR_EACH_ACTION_ID)?.(
-      executableForEachNode({
-        childWorkflowId: definition.canonicalId,
-        itemInputKey: 'item',
-      }),
-      new Map([['items', ['a']]]),
-      executionContext(),
-    );
-
-    expect(
-      vi.mocked(runner.runWorkflow).mock.calls[0]?.[0].metadata,
-    ).not.toHaveProperty('executionRetention');
-  });
-
-  it('executes the exact tenant workflow version for every pinned child', async () => {
-    const executePinnedManualWorkflow = vi.fn().mockResolvedValue({
-      execution: {
-        executionId: 'child-execution',
-        nodeResults: [],
-        status: 'COMPLETED',
-        workflowId: 'tenant-workflow',
-      },
-      workflowLabel: 'Tenant workflow',
-    });
-    const { executors, runner } = createRunner(
-      undefined,
-      { workflowExecution: { findFirst: vi.fn().mockResolvedValue(null) } },
-      { executePinnedManualWorkflow },
-    );
-    runner.onModuleInit();
-
-    const forEachNode = executableForEachNode({
-      childWorkflowId: 'tenant-workflow',
-      childWorkflowVersionId: 'tenant-version',
-    });
-    const inputs = new Map([['items', ['ingredient-1']]]);
-    const result = await executors.get(WORKFLOW_FOR_EACH_ACTION_ID)?.(
-      forEachNode,
-      inputs,
-      executionContext(),
-    );
-    await executors.get(WORKFLOW_FOR_EACH_ACTION_ID)?.(
-      forEachNode,
-      inputs,
-      executionContext(),
-    );
-
-    expect(executePinnedManualWorkflow).toHaveBeenCalledWith(
-      'tenant-workflow',
-      'tenant-version',
-      'user-1',
-      'org-1',
-      { item: 'ingredient-1' },
-      expect.objectContaining({
-        childWorkflowVersionId: 'tenant-version',
-        parentExecutionId: 'parent-execution',
-        workflowForEachIndex: 0,
-      }),
-      expect.stringMatching(/^workflow-for-each:[a-f0-9]{64}$/),
-    );
-    expect(result).toMatchObject({
-      count: 1,
-      results: [
-        {
-          index: 0,
-          provenance: {
-            executionId: 'child-execution',
-            workflowId: 'tenant-workflow',
-          },
-        },
-      ],
-    });
-    expect(executePinnedManualWorkflow).toHaveBeenCalledTimes(2);
-    expect(executePinnedManualWorkflow.mock.calls[0]?.[6]).toBe(
-      executePinnedManualWorkflow.mock.calls[1]?.[6],
-    );
-  });
-
-  it('collects a failed pinned child without hiding its execution identity', async () => {
-    const executePinnedManualWorkflow = vi.fn().mockResolvedValue({
-      execution: {
-        error: 'Generation failed',
-        executionId: 'failed-child-execution',
-        nodeResults: [],
-        status: 'FAILED',
-        workflowId: 'tenant-workflow',
-      },
-      workflowLabel: 'Tenant workflow',
-    });
-    const { executors, runner } = createRunner(
-      undefined,
-      { workflowExecution: { findFirst: vi.fn().mockResolvedValue(null) } },
-      { executePinnedManualWorkflow },
-    );
-    runner.onModuleInit();
-
-    const result = await executors.get(WORKFLOW_FOR_EACH_ACTION_ID)?.(
-      executableForEachNode({
-        childWorkflowId: 'tenant-workflow',
-        childWorkflowVersionId: 'tenant-version',
-        failureMode: 'collect',
-      }),
-      new Map([['items', ['ingredient-1']]]),
-      executionContext(),
-    );
-
-    expect(result).toEqual({
-      count: 1,
-      results: [
-        {
-          error: 'Generation failed',
-          executionId: 'failed-child-execution',
-          index: 0,
-          status: 'failed',
-        },
-      ],
-    });
-  });
-
-  it('does not fail a batch whose items are still rendering at the provider', async () => {
-    const executePinnedManualWorkflow = vi.fn().mockResolvedValue({
-      execution: {
-        executionId: 'rendering-child-execution',
-        nodeResults: [],
-        status: 'RUNNING',
-        workflowId: 'tenant-workflow',
-      },
-      workflowLabel: 'Tenant workflow',
-    });
-    const { executors, runner } = createRunner(
-      undefined,
-      { workflowExecution: { findFirst: vi.fn().mockResolvedValue(null) } },
-      { executePinnedManualWorkflow },
-    );
-    runner.onModuleInit();
-
-    await expect(
-      executors.get(WORKFLOW_FOR_EACH_ACTION_ID)?.(
-        executableForEachNode({
-          childWorkflowId: 'tenant-workflow',
-          childWorkflowVersionId: 'tenant-version',
-          failureMode: 'collect-unless-all-failed',
-        }),
-        new Map([['items', ['ingredient-1']]]),
-        executionContext(),
-      ),
-    ).resolves.toMatchObject({
-      count: 1,
-      results: [
-        {
-          index: 0,
-          provenance: { executionId: 'rendering-child-execution' },
-          result: { status: 'running' },
-        },
-      ],
-    });
-  });
-
-  it('durably schedules paced children with deterministic delays', async () => {
-    const queueSystemWorkflow = vi
-      .fn()
-      .mockImplementation(async (_input, jobId) => jobId);
-    const prisma = {
-      workflow: { findFirst: vi.fn().mockResolvedValue(null) },
-      workflowExecution: { findFirst: vi.fn().mockResolvedValue(null) },
-    };
-    const { executors, runner } = createRunner({ queueSystemWorkflow }, prisma);
-    runner.onModuleInit();
-    runner.registerWorkflow(definition);
-
-    const result = await executors.get(WORKFLOW_FOR_EACH_ACTION_ID)?.(
-      executableForEachNode({
-        childWorkflowId: definition.canonicalId,
-        initialDelayMs: 500,
-        interItemDelayMs: 1_000,
-        itemInputKey: 'item',
-        mode: 'scheduled',
-      }),
-      new Map([['items', ['a', 'b']]]),
-      executionContext(),
-    );
-
-    expect(result).toMatchObject({ count: 2 });
-    expect(queueSystemWorkflow).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({ inputValues: { item: 'a' } }),
-      expect.stringMatching(/^workflow\.for-each-/),
-      expect.objectContaining({ delayMs: 500 }),
-    );
-    expect(queueSystemWorkflow).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({ inputValues: { item: 'b' } }),
-      expect.stringMatching(/^workflow\.for-each-/),
-      expect.objectContaining({ delayMs: 1_500 }),
-    );
-  });
-
-  it('routes scheduled for-each children to the platform queue when the parent execution was platform-sourced (#5271, replacing isPlatformSweepWorkflow)', async () => {
-    const queueSystemWorkflow = vi
-      .fn()
-      .mockImplementation(async (_input, jobId) => jobId);
-    const prisma = {
-      workflowExecution: {
-        findFirst: vi.fn().mockResolvedValue({
-          result: {
-            metadata: {
-              dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
-              source: 'PlatformWorkflowSchedulesService',
-            },
-          },
-        }),
-      },
-    };
-    const { executors, runner } = createRunner({ queueSystemWorkflow }, prisma);
-    runner.onModuleInit();
-    runner.registerWorkflow(definition);
-
-    await executors.get(WORKFLOW_FOR_EACH_ACTION_ID)?.(
-      executableForEachNode({
-        childWorkflowId: definition.canonicalId,
-        itemInputKey: 'item',
-        mode: 'scheduled',
-      }),
-      new Map([['items', ['a']]]),
-      executionContext(),
-    );
-
-    expect(prisma.workflowExecution.findFirst).toHaveBeenCalledWith({
-      select: { result: true },
-      where: {
-        id: 'parent-execution',
-        isDeleted: false,
-        organizationId: 'org-1',
-      },
-    });
-    expect(queueSystemWorkflow).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.stringMatching(/^workflow\.for-each-/),
-      expect.objectContaining({
-        dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
-        usePlatformQueue: true,
-      }),
-    );
-  });
-
-  it('routes scheduled for-each children to the background queue when the parent execution was BACKGROUND and not platform-sourced (#5271)', async () => {
-    const queueSystemWorkflow = vi
-      .fn()
-      .mockImplementation(async (_input, jobId) => jobId);
-    const prisma = {
-      workflowExecution: {
-        findFirst: vi.fn().mockResolvedValue({
-          result: {
-            metadata: {
-              dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
-              source: 'rss_autopost_sweep',
-            },
-          },
-        }),
-      },
-    };
-    const { executors, runner } = createRunner({ queueSystemWorkflow }, prisma);
-    runner.onModuleInit();
-    runner.registerWorkflow(definition);
-
-    await executors.get(WORKFLOW_FOR_EACH_ACTION_ID)?.(
-      executableForEachNode({
-        childWorkflowId: definition.canonicalId,
-        itemInputKey: 'item',
-        mode: 'scheduled',
-      }),
-      new Map([['items', ['a']]]),
-      executionContext(),
-    );
-
-    expect(queueSystemWorkflow).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.stringMatching(/^workflow\.for-each-/),
-      expect.objectContaining({
-        dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
-      }),
-    );
-    expect(queueSystemWorkflow).not.toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      expect.objectContaining({ usePlatformQueue: true }),
-    );
-  });
-
-  it('routes scheduled for-each children to the interactive queue when the parent execution was a real interactive dispatch (#5271, issue #2 scenario)', async () => {
-    // The scenario the issue's decision #3 named: a future interactive
-    // re-dispatch of a canonical id that also happens to be platform-swept
-    // (e.g. analytics-sync) must keep its children interactive — not fall
-    // back to the platform queue by canonical id the way
-    // `isPlatformSweepWorkflow` used to.
-    const queueSystemWorkflow = vi
-      .fn()
-      .mockImplementation(async (_input, jobId) => jobId);
-    const prisma = {
-      workflowExecution: {
-        findFirst: vi.fn().mockResolvedValue({
-          result: {
-            metadata: {
-              dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE,
-              source: 'AnalyticsSyncController.manualRerun',
-            },
-          },
-        }),
-      },
-    };
-    const { executors, runner } = createRunner({ queueSystemWorkflow }, prisma);
-    runner.onModuleInit();
-    runner.registerWorkflow(definition);
-
-    await executors.get(WORKFLOW_FOR_EACH_ACTION_ID)?.(
-      executableForEachNode({
-        childWorkflowId: definition.canonicalId,
-        itemInputKey: 'item',
-        mode: 'scheduled',
-      }),
-      new Map([['items', ['a']]]),
-      executionContext(),
-    );
-
-    expect(queueSystemWorkflow).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.stringMatching(/^workflow\.for-each-/),
-      expect.objectContaining({
-        dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE,
-      }),
-    );
-    expect(queueSystemWorkflow).not.toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      expect.objectContaining({ usePlatformQueue: true }),
-    );
-  });
-
-  it('defaults scheduled for-each children to the background queue when the parent execution has no persisted dispatchClass (#5271 fail-safe)', async () => {
-    const queueSystemWorkflow = vi
-      .fn()
-      .mockImplementation(async (_input, jobId) => jobId);
-    const prisma = {
-      workflowExecution: { findFirst: vi.fn().mockResolvedValue(null) },
-    };
-    const { executors, runner } = createRunner({ queueSystemWorkflow }, prisma);
-    runner.onModuleInit();
-    runner.registerWorkflow(definition);
-
-    await executors.get(WORKFLOW_FOR_EACH_ACTION_ID)?.(
-      executableForEachNode({
-        childWorkflowId: definition.canonicalId,
-        itemInputKey: 'item',
-        mode: 'scheduled',
-      }),
-      new Map([['items', ['a']]]),
-      executionContext(),
-    );
-
-    expect(queueSystemWorkflow).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.stringMatching(/^workflow\.for-each-/),
-      expect.objectContaining({
-        dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
-      }),
-    );
-  });
-
-  it('projects hidden system workflow children into validated tenant ownership', async () => {
-    const prisma = {
-      organization: {
-        findMany: vi.fn().mockResolvedValue([
-          { id: 'org-2', userId: 'owner-2' },
-          { id: 'org-3', userId: 'owner-3' },
-        ]),
-      },
-      workflowExecution: { findFirst: vi.fn().mockResolvedValue(null) },
-      workflow: {
-        findFirst: vi.fn().mockResolvedValue({
-          metadata: {
-            sourceType: HIDDEN_SYSTEM_WORKFLOW_SOURCE_TYPE,
-            [SYSTEM_WORKFLOW_METADATA_KEY]: buildHiddenSystemWorkflowMetadata({
-              canonicalId: 'parent-workflow',
-            }),
-          },
-        }),
-      },
-    };
-    const { executors, runner } = createRunner(undefined, prisma);
-    runner.onModuleInit();
-    runner.registerWorkflow(definition);
-    vi.spyOn(runner, 'runWorkflow').mockResolvedValue({
-      provenance: {
-        executionId: 'child-execution',
-        nodeId: 'result',
-        workflowId: 'child-workflow',
-        workflowLabel: 'Child workflow',
-      },
-      result: null,
-    });
-
-    await executors.get(WORKFLOW_FOR_EACH_TENANT_ACTION_ID)?.(
-      executableForEachNode(
-        { childWorkflowId: definition.canonicalId, itemInputKey: 'item' },
-        WORKFLOW_FOR_EACH_TENANT_ACTION_ID,
-      ),
-      new Map([
-        ['items', [{ organizationId: 'org-2' }, { organizationId: 'org-3' }]],
-      ]),
-      executionContext(),
-    );
-
-    expect(prisma.workflow.findFirst).toHaveBeenCalledWith({
-      select: { metadata: true },
-      where: {
-        id: 'parent-workflow',
-        isDeleted: false,
-        organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
-        userId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
-      },
-    });
-
-    expect(runner.runWorkflow).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({ organizationId: 'org-2', userId: 'owner-2' }),
-    );
-    expect(runner.runWorkflow).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({ organizationId: 'org-3', userId: 'owner-3' }),
-    );
-  });
-
-  it('rejects tenant projection from a non-system workflow', async () => {
-    const prisma = {
-      organization: { findMany: vi.fn() },
-      workflow: {
-        findFirst: vi.fn().mockResolvedValue({
-          metadata: { sourceType: 'user-workflow' },
-        }),
-      },
-    };
-    const { executors, runner } = createRunner(undefined, prisma);
-    runner.onModuleInit();
-
-    await expect(
-      executors.get(WORKFLOW_FOR_EACH_TENANT_ACTION_ID)?.(
-        executableForEachNode(
-          { childWorkflowId: definition.canonicalId },
-          WORKFLOW_FOR_EACH_TENANT_ACTION_ID,
-        ),
-        new Map([['items', [{ organizationId: 'org-2' }]]]),
-        executionContext(),
-      ),
-    ).rejects.toThrow(
-      'workflow.for-each-tenant requires a hidden system workflow parent',
-    );
-  });
-});
-
-describe('registered Motion graph admission', () => {
-  const motion = buildVisualProjectWorkflowDefinition();
-  const input = {
-    actionType: motion.canonicalId,
-    canonicalId: motion.canonicalId,
-    organizationId: 'org-1',
-    source: 'visual-code',
-    userId: 'user-1',
+    return { ...relation, found };
   };
-  function fixture() {
-    const assertAccess = vi.fn().mockResolvedValue(undefined);
-    const queueSystemWorkflow = vi.fn();
-    const createExecution = vi.fn();
-    const { runner, executors } = createRunner(
-      { queueSystemWorkflow },
-      {},
-      {},
-      { createExecution },
-      { assertAccess },
-    );
-    runner.registerWorkflow(motion);
-    const internals = runner as unknown as RunnerInternals;
-    const resolveUserId = vi.spyOn(internals, 'resolveUserId');
-    const mirror = vi.spyOn(internals, 'ensureHiddenSystemWorkflowMirror');
-    return {
-      runner,
-      executors,
-      assertAccess,
-      queueSystemWorkflow,
-      createExecution,
-      resolveUserId,
-      mirror,
-    };
-  }
-  it.each(['start', 'enqueue'] as const)(
-    'denies Motion %s before any execution or queue writes',
-    async (mode) => {
-      const h = fixture();
-      h.assertAccess.mockRejectedValue(
-        new ForbiddenException('Motion disabled'),
-      );
-      await expect(
-        mode === 'start'
-          ? h.runner.startWorkflow(input)
-          : h.runner.enqueueWorkflow(input, {
-              dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE,
-            }),
-      ).rejects.toThrow('Motion disabled');
-      expect(h.assertAccess).toHaveBeenCalledWith('org-1', 'motion');
-      expect(h.resolveUserId).not.toHaveBeenCalled();
-      expect(h.mirror).not.toHaveBeenCalled();
-      expect(h.createExecution).not.toHaveBeenCalled();
-      expect(h.queueSystemWorkflow).not.toHaveBeenCalled();
-    },
-  );
-  it('uses registered Motion ownership for legacy resume and rechecks revocation after a warmed run', async () => {
-    const h = fixture();
-    const work = vi.fn(async () => getOrganizationModuleExecutionContext());
-    await expect(
-      runWithOrganizationModule(
-        { organizationId: 'org-1', moduleId: 'playground' },
-        () => h.runner.runWithRegisteredWorkflowModule(input, work),
-      ),
-    ).resolves.toEqual({ organizationId: 'org-1', moduleId: 'motion' });
-    h.assertAccess.mockRejectedValueOnce(
-      new ForbiddenException('Motion disabled'),
-    );
-    await expect(
-      h.runner.runWithRegisteredWorkflowModule(input, work),
-    ).rejects.toThrow('Motion disabled');
-    expect(work).toHaveBeenCalledTimes(1);
-  });
-  it('does not exempt the provider-capable execute node from fresh module admission', async () => {
-    const h = fixture();
-    const action = vi.fn().mockResolvedValue(null);
-    h.runner.registerAction('visual-code.execute-internal', action);
-    const node = {
-      config: { actionId: 'visual-code.execute-internal' },
-      id: 'execute',
-      inputs: [],
-      label: 'Execute visual revision',
-      type: 'genfeedAction',
-    };
-    await h.runner.runWithRegisteredWorkflowModule(input, async () => {
-      await h.executors.get('visual-code.execute-internal')?.(
-        node,
-        new Map(),
-        executionContext(),
-      );
-      h.assertAccess.mockRejectedValueOnce(
-        new ForbiddenException('Motion disabled'),
-      );
-      await expect(
-        h.executors.get('visual-code.execute-internal')?.(
-          node,
-          new Map(),
-          executionContext(),
-        ),
-      ).rejects.toThrow('Motion disabled');
-    });
-    expect(action).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('System workflow module admission', () => {
-  const input = {
-    actionType: definition.canonicalId,
-    canonicalId: definition.canonicalId,
-    organizationId: 'org-1',
-    source: 'test',
-    userId: 'user-1',
-  };
-  function admittedRunner() {
-    const assertAccess = vi.fn().mockResolvedValue(undefined);
-    const queueSystemWorkflow = vi.fn();
-    const createExecution = vi.fn();
-    const { runner, executors } = createRunner(
-      { queueSystemWorkflow },
-      {},
-      {},
-      { createExecution },
-      { assertAccess },
-    );
-    runner.registerWorkflow({ ...definition, organizationModule: 'messages' });
-    const internals = runner as unknown as RunnerInternals;
-    const resolveUserId = vi.spyOn(internals, 'resolveUserId');
-    const mirror = vi.spyOn(internals, 'ensureHiddenSystemWorkflowMirror');
-    return {
-      assertAccess,
-      runner,
-      executors,
-      resolveUserId,
-      mirror,
-      queueSystemWorkflow,
-      createExecution,
-    };
-  }
-
-  it.each(['start', 'enqueue'] as const)(
-    'denies %s before principal, mirror, execution or queue writes',
-    async (mode) => {
-      const h = admittedRunner();
-      h.assertAccess.mockRejectedValue(
-        new ForbiddenException('Messages disabled'),
-      );
-      await expect(
-        mode === 'start'
-          ? h.runner.startWorkflow(input)
-          : h.runner.enqueueWorkflow(input, {
-              dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
-            }),
-      ).rejects.toThrow('Messages disabled');
-      expect(h.resolveUserId).not.toHaveBeenCalled();
-      expect(h.mirror).not.toHaveBeenCalled();
-      expect(h.createExecution).not.toHaveBeenCalled();
-      expect(h.queueSystemWorkflow).not.toHaveBeenCalled();
-    },
-  );
-
-  it('uses the registered module instead of a producer context or caller metadata and rechecks a warmed run', async () => {
-    const h = admittedRunner();
-    const work = vi.fn(async () => getOrganizationModuleExecutionContext());
-    const scope = await runWithOrganizationModule(
-      { organizationId: 'org-1', moduleId: 'publishing' },
-      () =>
-        h.runner.runWithRegisteredWorkflowModule(
-          { ...input, ...{ metadata: { organizationModule: 'playground' } } },
-          work,
-        ),
-    );
-    expect(scope).toEqual({ organizationId: 'org-1', moduleId: 'messages' });
-    expect(h.assertAccess).toHaveBeenCalledWith('org-1', 'messages');
-    h.assertAccess.mockRejectedValueOnce(
-      new ForbiddenException('Subscription expired'),
-    );
-    await expect(
-      h.runner.runWithRegisteredWorkflowModule(input, work),
-    ).rejects.toThrow('Subscription expired');
-    expect(work).toHaveBeenCalledTimes(1);
-  });
-
-  it('rechecks module access before the next side-effect node in an active run', async () => {
-    const h = admittedRunner();
-    const action = vi.fn().mockResolvedValue(null);
-    h.runner.registerAction('uploaded-video.resolve-source', action);
-    const node = {
-      config: { actionId: 'uploaded-video.resolve-source' },
-      id: 'review-hook',
-      inputs: [],
-      label: 'Resolve',
-      type: 'genfeedAction',
-    };
-    await h.runner.runWithRegisteredWorkflowModule(input, async () => {
-      await h.executors.get('uploaded-video.resolve-source')?.(
-        node,
-        new Map(),
-        executionContext(),
-      );
-      h.assertAccess.mockRejectedValueOnce(
-        new ForbiddenException('Messages disabled'),
-      );
-      await expect(
-        h.executors.get('uploaded-video.resolve-source')?.(
-          node,
-          new Map(),
-          executionContext(),
-        ),
-      ).rejects.toThrow('Messages disabled');
-    });
-    expect(action).toHaveBeenCalledTimes(1);
-  });
-
-  it('lets only code-declared terminal state nodes finish after an admitted side effect', async () => {
-    const h = admittedRunner();
-    const action = vi.fn().mockResolvedValue(null);
-    h.runner.registerAction('uploaded-video.resolve-source', action);
-    const provider = vi.fn();
-    h.runner.registerAction('social.inbox.outbound.provider', provider);
-    h.runner.registerWorkflow({
-      ...definition,
-      canonicalId: 'terminal',
-      organizationModule: 'messages',
-      moduleCompletionNodeIds: ['review-hook'],
-    });
-    const node = {
-      config: { actionId: 'uploaded-video.resolve-source' },
-      id: 'review-hook',
-      inputs: [],
-      label: 'Finalize',
-      type: 'genfeedAction',
-    };
-    await h.runner.runWithRegisteredWorkflowModule(
-      { canonicalId: 'terminal', organizationId: 'org-1' },
-      async () => {
-        h.assertAccess.mockRejectedValue(
-          new ForbiddenException('Messages disabled'),
+  const matches = (name: string, row: Row, where: Row = {}): boolean =>
+    Object.entries(where).every(([field, wanted]) => {
+      if (wanted === undefined) return true;
+      if (field === 'AND')
+        return (wanted as Row[]).every((part) => matches(name, row, part));
+      if (field === 'OR')
+        return (wanted as Row[]).some((part) => matches(name, row, part));
+      if (field === UNIQUE[name]?.join('_'))
+        return matches(name, row, wanted as Row);
+      const relation = related(name, row, field);
+      if (relation && isRow(wanted)) {
+        const filter = (isRow(wanted.is) ? wanted.is : wanted) as Row;
+        return relation.found.some((other) =>
+          matches(relation.table, other, filter),
         );
-        await h.executors.get('uploaded-video.resolve-source')?.(
-          node,
-          new Map(),
-          executionContext(),
+      }
+      const value = row[field] ?? null;
+      if (!isRow(wanted)) return value === wanted;
+      if ('path' in wanted) {
+        const inner = (wanted.path as string[]).reduce<unknown>(
+          (json, key) => (isRow(json) ? json[key] : undefined),
+          value,
         );
-        await expect(
-          h.executors.get('uploaded-video.resolve-source')?.(
-            { ...node, id: 'new-work' },
-            new Map(),
-            executionContext(),
-          ),
-        ).rejects.toThrow('Messages disabled');
-        await expect(
-          h.executors.get('social.inbox.outbound.provider')?.(
-            { ...node, config: { actionId: 'social.inbox.outbound.provider' } },
-            new Map(),
-            executionContext(),
-          ),
-        ).rejects.toThrow('Messages disabled');
-      },
-    );
-    expect(action).toHaveBeenCalledTimes(1);
-    expect(provider).not.toHaveBeenCalled();
-    await expect(
-      h.runner.runWithRegisteredWorkflowModule(
-        { canonicalId: 'terminal', organizationId: 'org-1' },
-        async () => null,
-      ),
-    ).rejects.toThrow('Messages disabled');
-  });
-
-  it('never exempts an action in another tenant', async () => {
-    const h = admittedRunner();
-    const action = vi.fn();
-    h.runner.registerAction('uploaded-video.resolve-source', action);
-    await h.runner.runWithRegisteredWorkflowModule(input, async () => {
-      await expect(
-        h.executors.get('uploaded-video.resolve-source')?.(
-          {
-            config: { actionId: 'uploaded-video.resolve-source' },
-            id: 'review-hook',
-            inputs: [],
-            label: 'Resolve',
-            type: 'genfeedAction',
-          },
-          new Map(),
-          { ...executionContext(), organizationId: 'org-2' },
-        ),
-      ).rejects.toThrow('does not match its tenant');
+        if ('equals' in wanted) return inner === wanted.equals;
+        if ('not' in wanted) return inner !== undefined && inner !== null;
+        if ('string_starts_with' in wanted)
+          return String(inner ?? '\0').startsWith(
+            String(wanted.string_starts_with),
+          );
+      }
+      if (wanted.equals === Prisma.DbNull) return value === null;
+      if ('in' in wanted) return (wanted.in as unknown[]).includes(value);
+      if ('not' in wanted) return value !== wanted.not;
+      if ('lte' in wanted)
+        return value !== null && Number(value) <= Number(wanted.lte);
+      throw new Error(`Unsupported filter on ${name}.${field}`);
     });
-    expect(action).not.toHaveBeenCalled();
-  });
 
-  it('rejects unknown completion nodes and completion policies without a module', () => {
-    const h = admittedRunner();
-    expect(() =>
-      h.runner.registerWorkflow({
-        ...definition,
-        canonicalId: 'bad',
-        organizationModule: 'messages',
-        moduleCompletionNodeIds: ['absent'],
-      }),
-    ).toThrow('Invalid code-owned');
-    expect(() =>
-      h.runner.registerWorkflow({
-        ...definition,
-        canonicalId: 'bad',
-        moduleCompletionNodeIds: ['review-hook'],
-      }),
-    ).toThrow('Invalid code-owned');
-  });
-});
-
-describe('nested scheduled module admission', () => {
-  it.each([false, true])(
-    'admits a child under its own module before Redis when disabled=%s',
-    async (isDisabled) => {
-      const assertAccess = vi.fn(async (_org: string, moduleId: string) => {
-        if (moduleId === 'messages' && isDisabled)
-          throw new ForbiddenException('Messages disabled');
-      });
-      const queueSystemWorkflow = vi.fn(async () => {
-        expect(getOrganizationModuleExecutionContext()).toEqual({
-          organizationId: 'org-1',
-          moduleId: 'messages',
-        });
-        return 'queued-child';
-      });
-      const { runner, executors } = createRunner(
-        { queueSystemWorkflow },
-        {
-          workflowExecution: {
-            findFirst: vi.fn().mockResolvedValue({
-              result: {
-                metadata: {
-                  dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
-                  source: 'test',
-                },
-              },
-            }),
-          },
-        },
-        {},
-        {},
-        { assertAccess },
+  /** The row as the database returns it: only what was asked for. */
+  const project = (name: string, row: Row, args: Row): Row => {
+    const chosen = (args.select ?? args.include) as Row | undefined;
+    const result: Row = args.select ? {} : structuredClone(row);
+    for (const [field, choice] of Object.entries(chosen ?? {})) {
+      if (!choice) continue;
+      const relation = related(name, row, field);
+      if (!relation) {
+        result[field] = structuredClone(row[field] ?? null);
+        continue;
+      }
+      const joined = relation.found.map((other) =>
+        project(relation.table, other, isRow(choice) ? choice : {}),
       );
-      runner.onModuleInit();
-      runner.registerWorkflow({
-        ...definition,
-        organizationModule: 'messages',
-      });
-      await runWithOrganizationModule(
-        { organizationId: 'org-1', moduleId: 'publishing' },
-        async () => {
-          const run = executors.get(WORKFLOW_FOR_EACH_ACTION_ID)?.(
-            executableForEachNode({
-              childWorkflowId: definition.canonicalId,
-              itemInputKey: 'item',
-              mode: 'scheduled',
-            }),
-            new Map([['items', ['one']]]),
-            executionContext(),
-          );
-          if (isDisabled)
-            await expect(run).rejects.toThrow('Messages disabled');
-          else
-            await expect(run).resolves.toEqual({
-              count: 1,
-              results: [{ index: 0, jobId: 'queued-child' }],
-            });
-          expect(getOrganizationModuleExecutionContext()?.moduleId).toBe(
-            'publishing',
-          );
-        },
-      );
-      expect(assertAccess).toHaveBeenCalledWith('org-1', 'messages');
-      expect(queueSystemWorkflow).toHaveBeenCalledTimes(isDisabled ? 0 : 1);
-    },
-  );
-});
-
-describe('stored delay module ownership', () => {
-  const input = {
-    executionId: 'execution-1',
-    organizationId: 'org-1',
-    workflowId: 'workflow-1',
+      result[field] = relation.isMany ? joined : (joined[0] ?? null);
+    }
+    return result;
   };
-  function harness() {
-    const workflow = {
-      id: input.workflowId,
-      isDeleted: false,
-      organizationId: 'org-1',
-      userId: 'owner-1',
-      metadata: {
-        sourceType: HIDDEN_SYSTEM_WORKFLOW_SOURCE_TYPE,
-        [SYSTEM_WORKFLOW_METADATA_KEY]: buildHiddenSystemWorkflowMetadata({
-          canonicalId: definition.canonicalId,
-        }),
-      },
-    };
-    const pinned = {
-      workflowVersion: {
-        organizationId: workflow.organizationId,
-        userId: workflow.userId,
-        workflowId: input.workflowId,
-        workflow,
-      },
-    };
-    const findFirst = vi.fn().mockResolvedValue(pinned);
-    const assertAccess = vi.fn().mockResolvedValue(undefined);
-    const h = createRunner(
-      undefined,
-      { workflowExecution: { findFirst } },
-      {},
-      {},
-      { assertAccess },
+  const sortValue = (
+    name: string,
+    row: Row,
+    order: Row,
+  ): [unknown, boolean] => {
+    const [field, direction] = Object.entries(order)[0];
+    const relation = related(name, row, field);
+    return relation
+      ? sortValue(relation.table, relation.found[0] ?? {}, direction as Row)
+      : [row[field], direction === 'desc'];
+  };
+  const find = (name: string, args: Row): Row[] => {
+    const found = table(name).filter((row) =>
+      matches(name, row, args.where as Row),
     );
-    h.runner.registerWorkflow({
-      ...definition,
-      organizationModule: 'messages',
+    for (const order of [args.orderBy ?? []].flat().reverse() as Row[]) {
+      found.sort((a, b) => {
+        const [left, isDescending] = sortValue(name, a, order);
+        const [right] = sortValue(name, b, order);
+        if (left === right) return 0;
+        return (left as string) < (right as string) === isDescending ? 1 : -1;
+      });
+    }
+    const distinct = (args.distinct ?? []) as string[];
+    const seen = new Set<string>();
+    return found.filter((row) => {
+      const key = JSON.stringify(distinct.map((field) => row[field]));
+      if (distinct.length === 0 || !seen.has(key)) return seen.add(key);
+      return false;
     });
-    return { ...h, pinned, findFirst, assertAccess };
-  }
-
-  it('binds an old queue job to its tenant and execution, and ignores tenant-authored hidden/module metadata', async () => {
-    const h = harness();
-    const work = vi.fn(async () => getOrganizationModuleExecutionContext());
-    await expect(
-      h.runner.runWithStoredWorkflowModule(input, work),
-    ).resolves.toEqual({ organizationId: 'org-1', moduleId: 'automation' });
-    expect(h.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          id: 'execution-1',
-          isDeleted: false,
-          organizationId: 'org-1',
-          workflowId: 'workflow-1',
-        },
-      }),
+  };
+  const write = (row: Row, data: Row) => {
+    for (const [field, value] of Object.entries(data)) {
+      if (value === undefined) continue;
+      if (value === Prisma.DbNull) row[field] = null;
+      else if (isRow(value) && 'increment' in value)
+        row[field] = Number(row[field] ?? 0) + Number(value.increment);
+      else row[field] = structuredClone(value);
+    }
+    row.updatedAt = new Date();
+    // The database keeps this column in step with the metadata by a trigger.
+    if (
+      isRow(row.metadata) &&
+      isRow(row.metadata[SYSTEM_WORKFLOW_METADATA_KEY])
+    )
+      row.systemWorkflowCanonicalId =
+        row.metadata[SYSTEM_WORKFLOW_METADATA_KEY].canonicalId;
+    return row;
+  };
+  const taken = (name: string, data: Row) =>
+    table(name).find(
+      (row) =>
+        UNIQUE[name]?.every(
+          (field) => data[field] != null && row[field] === data[field],
+        ) ?? false,
     );
-    expect(h.assertAccess).toHaveBeenCalledWith('org-1', 'automation');
-  });
-
-  it('resolves a fixed-principal hidden execution through code-owned module policy and rejects revocation after a warmed attempt', async () => {
-    const h = harness();
-    const version = h.pinned.workflowVersion;
-    version.organizationId = SYSTEM_WORKFLOW_PRINCIPAL_ID;
-    version.userId = SYSTEM_WORKFLOW_PRINCIPAL_ID;
-    version.workflow.organizationId = SYSTEM_WORKFLOW_PRINCIPAL_ID;
-    version.workflow.userId = SYSTEM_WORKFLOW_PRINCIPAL_ID;
-    const work = vi.fn(async () => getOrganizationModuleExecutionContext());
-    await expect(
-      h.runner.runWithStoredWorkflowModule(input, work),
-    ).resolves.toEqual({ organizationId: 'org-1', moduleId: 'messages' });
-    h.assertAccess.mockRejectedValueOnce(
-      new ForbiddenException('Subscription expired'),
+  const insert = (name: string, data: Row) => {
+    if (taken(name, data))
+      throw Object.assign(new Error('Unique constraint failed'), {
+        code: 'P2002',
+      });
+    created += 1;
+    const row = write(
+      { createdAt: new Date(), id: `${name}-${created}`, isDeleted: false },
+      data,
     );
-    await expect(
-      h.runner.runWithStoredWorkflowModule(input, work),
-    ).rejects.toThrow('Subscription expired');
-    expect(work).toHaveBeenCalledTimes(1);
-  });
+    table(name).push(row);
+    return row;
+  };
 
-  it('keeps a registered global maintenance resume distinct from tenant Automation', async () => {
-    const h = harness();
-    h.runner.registerWorkflow({ ...definition, canonicalId: 'maintenance' });
-    const version = h.pinned.workflowVersion;
-    version.organizationId = SYSTEM_WORKFLOW_PRINCIPAL_ID;
-    version.userId = SYSTEM_WORKFLOW_PRINCIPAL_ID;
-    version.workflow.organizationId = SYSTEM_WORKFLOW_PRINCIPAL_ID;
-    version.workflow.userId = SYSTEM_WORKFLOW_PRINCIPAL_ID;
-    version.workflow.metadata[SYSTEM_WORKFLOW_METADATA_KEY] =
-      buildHiddenSystemWorkflowMetadata({ canonicalId: 'maintenance' });
-    const work = vi.fn().mockResolvedValue('reconciled');
-    await expect(
-      h.runner.runWithStoredWorkflowModule(
-        { ...input, organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID },
-        work,
-      ),
-    ).resolves.toBe('reconciled');
-    expect(h.assertAccess).not.toHaveBeenCalled();
-    expect(work).toHaveBeenCalledTimes(1);
-  });
+  const model = (name: string) => {
+    const findFirst = async (args: Row) => {
+      const [row] = find(name, args);
+      return row ? project(name, row, args) : null;
+    };
+    const findOrThrow = async (args: Row) => {
+      const row = await findFirst(args);
+      if (!row) throw new Error(`No ${name} found`);
+      return row;
+    };
+    return {
+      count: async (args: Row) => find(name, args).length,
+      create: async (args: Row) =>
+        project(name, insert(name, args.data as Row), args),
+      createMany: async ({ data }: { data: Row | Row[] }) => {
+        const fresh = [data].flat().filter((row) => !taken(name, row));
+        for (const row of fresh) insert(name, row);
+        return { count: fresh.length };
+      },
+      deleteMany: async (args: Row) => {
+        const gone = new Set(find(name, args));
+        rows[name] = table(name).filter((row) => !gone.has(row));
+        return { count: gone.size };
+      },
+      findFirst,
+      findFirstOrThrow: findOrThrow,
+      findMany: async (args: Row) =>
+        find(name, args)
+          .slice(0, (args.take as number | undefined) ?? Infinity)
+          .map((row) => project(name, row, args)),
+      findUnique: findFirst,
+      findUniqueOrThrow: findOrThrow,
+      update: async (args: Row) => {
+        const [row] = find(name, args);
+        if (!row) throw new Error(`No ${name} to update`);
+        return project(name, write(row, args.data as Row), args);
+      },
+      updateMany: async (args: Row) => {
+        const found = find(name, args);
+        for (const row of found) write(row, args.data as Row);
+        return { count: found.length };
+      },
+      upsert: async (args: Row) => {
+        const [row] = find(name, args);
+        return project(
+          name,
+          row
+            ? write(row, args.update as Row)
+            : insert(name, args.create as Row),
+          args,
+        );
+      },
+    };
+  };
+  return { insert, model, table };
+}
 
-  it.each([
-    'missing',
-    'wrong-version-workflow',
-    'wrong-workflow',
-    'deleted',
-    'wrong-version-tenant',
-    'wrong-version-owner',
-    'foreign-tenant',
-    'fake-principal-owner',
-    'unknown-canonical',
-  ] as const)(
-    'rejects unsafe saved execution ownership: %s',
-    async (problem) => {
-      const h = harness();
-      const version = h.pinned.workflowVersion;
-      if (problem === 'missing') h.findFirst.mockResolvedValue(null);
-      if (problem === 'wrong-version-workflow') version.workflowId = 'other';
-      if (problem === 'wrong-workflow') version.workflow.id = 'other';
-      if (problem === 'deleted') version.workflow.isDeleted = true;
-      if (problem === 'wrong-version-tenant') version.organizationId = 'other';
-      if (problem === 'wrong-version-owner') version.userId = 'other';
-      if (problem === 'foreign-tenant') {
-        version.organizationId = 'other';
-        version.workflow.organizationId = 'other';
-      }
-      if (
-        problem === 'fake-principal-owner' ||
-        problem === 'unknown-canonical'
-      ) {
-        version.organizationId = SYSTEM_WORKFLOW_PRINCIPAL_ID;
-        version.workflow.organizationId = SYSTEM_WORKFLOW_PRINCIPAL_ID;
-        if (problem === 'unknown-canonical') {
-          version.userId = SYSTEM_WORKFLOW_PRINCIPAL_ID;
-          version.workflow.userId = SYSTEM_WORKFLOW_PRINCIPAL_ID;
-          version.workflow.metadata[SYSTEM_WORKFLOW_METADATA_KEY] =
-            buildHiddenSystemWorkflowMetadata({ canonicalId: 'unknown' });
-        }
-      }
-      const work = vi.fn();
-      await expect(
-        h.runner.runWithStoredWorkflowModule(input, work),
-      ).rejects.toThrow();
-      expect(work).not.toHaveBeenCalled();
-      expect(h.assertAccess).not.toHaveBeenCalled();
-    },
+/**
+ * The runner on in-memory tables and queues. The engine and its admission, the
+ * executor, the run records, the queue service and module access are the real
+ * ones. Every step reports to `world.onStep`, which stands for the work behind
+ * the action.
+ */
+function createWorld() {
+  const tables = createTables();
+  const flags: Record<string, boolean> = Object.fromEntries(
+    Object.values(ORGANIZATION_MODULES).map(({ platformFlagKey }) => [
+      platformFlagKey,
+      true,
+    ]),
   );
-
-  it.each(['executionId', 'organizationId', 'workflowId'] as const)(
-    'rejects a missing %s without reading or executing',
-    async (key) => {
-      const h = harness();
-      const work = vi.fn();
-      await expect(
-        h.runner.runWithStoredWorkflowModule({ ...input, [key]: ' ' }, work),
-      ).rejects.toThrow('requires execution ownership');
-      expect(h.findFirst).not.toHaveBeenCalled();
-      expect(work).not.toHaveBeenCalled();
-    },
-  );
-
-  it('fails closed when saved ownership cannot be read', async () => {
-    const h = harness();
-    h.findFirst.mockRejectedValueOnce(new Error('Database unavailable'));
-    const work = vi.fn();
-    await expect(
-      h.runner.runWithStoredWorkflowModule(input, work),
-    ).rejects.toThrow('Database unavailable');
-    expect(h.assertAccess).not.toHaveBeenCalled();
-    expect(work).not.toHaveBeenCalled();
-  });
-});
-
-function createRunner(
-  queue = { queueSystemWorkflow: vi.fn() },
-  prisma: object = {
-    workflowExecution: { findFirst: vi.fn().mockResolvedValue(null) },
-  },
-  workflowExecutor: object = {},
-  workflowExecutions: object = {},
-  moduleAccess: object = {},
-): {
-  executors: Map<string, NodeExecutor>;
-  runner: SystemWorkflowRunnerService;
-} {
+  const ran: Array<
+    StepRequest & {
+      module: ReturnType<typeof getOrganizationModuleExecutionContext>;
+    }
+  > = [];
+  const jobs: Array<{ data: Row; id: string; opts: Row; queue: string }> = [];
+  const failures: Row[] = [];
   const executors = new Map<string, NodeExecutor>();
-  const adapter = {
-    useActionAdmission: vi.fn(),
-    getRegisteredActionIds: () => [...executors.keys()],
-    registerExecutor: (actionId: string, executor: NodeExecutor) => {
-      executors.set(actionId, executor);
+  let transactions = 0;
+  let lastTransaction: Promise<unknown> = Promise.resolve();
+  const world = {
+    /** What a step does and returns. */
+    onStep: async (request: StepRequest): Promise<unknown> => ({
+      from: request.node,
+    }),
+    /** Runs before a table is read; throw to make the database fail. */
+    onQuery: (_statement: string) => {},
+    /** Runs before a job is stored. */
+    onQueue: () => {},
+    /** Runs before a transaction, with its position. */
+    onTransaction: (_position: number) => {},
+  };
+
+  const delegates = new Map<string, unknown>();
+  const delegate = (name: string) => {
+    const known = delegates.get(name);
+    if (known) return known;
+    const model = new Proxy(tables.model(name), {
+      get: (target, method: string) => {
+        const query = target[method as keyof typeof target] as
+          | ((args: Row) => Promise<unknown>)
+          | undefined;
+        if (!query) return undefined;
+        return async (args: Row = {}) => {
+          world.onQuery(`${name}.${method}`);
+          return query(args);
+        };
+      },
+    });
+    delegates.set(name, model);
+    return model;
+  };
+  const clientMethods: Record<string, unknown> = {
+    $executeRaw: async () => 1,
+    /** The one statement that stores what a step returned. */
+    $queryRaw: async (statement: { values?: unknown[] }) => {
+      const { values } = statement;
+      if (!values) return [];
+      const [, nodeId, nodeType, status, , output, error] = values;
+      const executionId = values[12];
+      const stored = tables
+        .table('workflowExecutionNodeResult')
+        .find(
+          (row) => row.executionId === executionId && row.nodeId === nodeId,
+        );
+      const data = {
+        error,
+        nodeType,
+        status,
+        ...(output ? { output: JSON.parse(String(output)) } : {}),
+      };
+      if (stored) Object.assign(stored, data);
+      else
+        tables.insert('workflowExecutionNodeResult', {
+          ...data,
+          executionId,
+          nodeId,
+        });
+      return [{ id: executionId, progress: 0 }];
+    },
+    $transaction: async (work: (client: unknown) => Promise<unknown>) => {
+      transactions += 1;
+      world.onTransaction(transactions);
+      // One at a time: the database aborts and repeats one that overlaps.
+      const run = lastTransaction.then(() => work(prisma));
+      lastTransaction = run.catch(() => undefined);
+      return run;
     },
   };
-  const moduleRef = {
-    get: (token: unknown) => {
-      const name = (token as { name?: string })?.name;
-      if (name === 'OrganizationModuleAccessService') return moduleAccess;
-      if (name === 'WorkflowExecutionQueueService') {
-        return queue;
-      }
-      if (token === WORKFLOW_EXECUTOR) {
-        return workflowExecutor;
-      }
-      if (name === 'WorkflowExecutionsService') {
-        return workflowExecutions;
-      }
-      return adapter;
+  const prisma: unknown = new Proxy(clientMethods, {
+    get: (methods, name) => {
+      if (typeof name !== 'string' || name === 'then') return undefined;
+      if (name in methods) return methods[name];
+      return name === 'isCloudTenantGuard' ? false : delegate(name);
     },
+  });
+
+  const logger = createMockLogger();
+  const moduleAccess = new OrganizationModuleAccessService(
+    prisma as never,
+    { isSubscriptionGatedFresh: async () => false } as never,
+    {
+      getFeatureSettingsState: async () => ({
+        isResolved: true,
+        settings: { flags },
+      }),
+    } as never,
+  );
+  const fakeQueue = (queue: string) => ({
+    add: async (_name: string, data: Row, opts: Row) => {
+      world.onQueue();
+      const id = String(opts.jobId);
+      jobs.push({ data: structuredClone(data), id, opts, queue });
+      return { getState: async () => 'waiting', id };
+    },
+    getJob: async (id: string) =>
+      jobs.some((job) => job.queue === queue && job.id === id)
+        ? { getState: async () => 'waiting' }
+        : undefined,
+  });
+  const queueService = new WorkflowExecutionQueueService(
+    fakeQueue('interactive') as never,
+    fakeQueue('platform') as never,
+    fakeQueue('background') as never,
+    fakeQueue('agent turns') as never,
+    fakeQueue('scheduled publish') as never,
+    logger,
+    moduleAccess,
+  );
+  const executions = new WorkflowExecutionsService(
+    prisma as never,
+    logger,
+    { emitExecutionOutcome: async () => undefined } as never,
+    {
+      afterCommit: async () => undefined,
+      recordInTransaction: async (_transaction: unknown, activity: Row) => {
+        failures.push(activity);
+        return { commit: null };
+      },
+    } as never,
+    {} as never,
+    {} as never,
+  );
+  const adapter = new WorkflowEngineAdapterService(
+    logger,
+    { register: () => undefined } as never,
+    {} as never,
+  );
+  const register = adapter.registerExecutor.bind(adapter);
+  adapter.registerExecutor = (actionId, executor) => {
+    register(actionId, executor);
+    executors.set(actionId, executor);
   };
-  return {
+  adapter.registerExecutor('delay', async () => ({
+    delayMs: 60_000,
+    resumeAt: new Date(Date.now() + 60_000).toISOString(),
+  }));
+  const executor = new WorkflowExecutorService(
+    prisma as never,
+    logger,
+    adapter,
+    executions,
+    queueService,
+  );
+  const services = new Map<unknown, unknown>([
+    [OrganizationModuleAccessService, moduleAccess],
+    [WORKFLOW_ENGINE_ADAPTER, adapter],
+    [WORKFLOW_EXECUTOR, executor],
+    [WorkflowExecutionQueueService, queueService],
+    [WorkflowExecutionsService, executions],
+  ]);
+  const runner = new SystemWorkflowRunnerService(
+    prisma as never,
+    { get: (token: unknown) => services.get(token) } as never,
+  );
+  runner.onModuleInit();
+  runner.registerAction('workflow.collect-output', async (request) => {
+    const step = { ...request, node: String(request.provenance.nodeId) };
+    ran.push({ ...step, module: getOrganizationModuleExecutionContext() });
+    return world.onStep(step);
+  });
+
+  for (const [id, key] of [
+    ['role-owner', MemberRole.OWNER],
+    ['role-admin', MemberRole.ADMIN],
+    ['role-creator', MemberRole.CREATOR],
+  ])
+    tables.insert('role', { id, key });
+  const addMember = (userId: string, roleId: string, columns: Row = {}) => {
+    if (!tables.table('user').some(({ id }) => id === userId))
+      tables.insert('user', { id: userId });
+    return tables.insert('member', {
+      brands: [],
+      isActive: true,
+      organizationId: ORG,
+      roleId,
+      userId,
+      ...columns,
+    });
+  };
+  for (const [id, owner] of [
+    [ORG, 'owner-1'],
+    [OTHER_ORG, 'owner-2'],
+  ]) {
+    tables.insert('organization', { id, userId: owner });
+    tables.insert('organizationSetting', { organizationId: id });
+    addMember(owner, 'role-owner', { organizationId: id });
+  }
+  addMember(PERSON, 'role-admin');
+
+  const request = (
+    canonicalId: string,
+    input: Partial<RunSystemWorkflowInput> = {},
+  ): RunSystemWorkflowInput => ({
+    actionType: canonicalId,
+    canonicalId,
+    organizationId: ORG,
+    source: 'spec',
+    userId: PERSON,
+    ...input,
+  });
+  const switchModule = (moduleId: OrganizationModuleId, isOn: boolean) => {
+    flags[ORGANIZATION_MODULES[moduleId].platformFlagKey] = isOn;
+  };
+
+  return Object.assign(world, {
+    addMember,
+    enqueue: (
+      canonicalId: string,
+      input: Partial<RunSystemWorkflowInput> = {},
+      options: EnqueueSystemWorkflowOptions = { dispatchClass: BACKGROUND },
+    ) => runner.enqueueWorkflow(request(canonicalId, input), options),
     executors,
-    runner: new SystemWorkflowRunnerService(
-      prisma as never,
-      moduleRef as never,
-    ),
+    failures,
+    insert: tables.insert,
+    jobs,
+    /** A worker picks up a queued run. */
+    pickUp: (executionId: string) =>
+      executor.continueExistingExecution(executionId, {
+        data: {},
+        organizationId: ORG,
+        platform: 'manual',
+        type: 'manual',
+        userId: PERSON,
+      }),
+    ran,
+    register: (...definitions: SystemWorkflowGraphDefinition[]) => {
+      for (const definition of definitions) runner.registerWorkflow(definition);
+    },
+    run: (canonicalId: string, input: Partial<RunSystemWorkflowInput> = {}) =>
+      runner.runWorkflow<unknown>(request(canonicalId, input)),
+    request,
+    runner,
+    /** Every stored run, oldest first. */
+    runs: () =>
+      tables.table('workflowExecution').map((row): Row & { metadata: Row } => ({
+        ...row,
+        ...(row.result as { inputValues: Row; metadata: Row }),
+      })),
+    start: (canonicalId: string, input: Partial<RunSystemWorkflowInput> = {}) =>
+      runner.startWorkflow(request(canonicalId, input)),
+    switchOff: (moduleId: OrganizationModuleId) =>
+      switchModule(moduleId, false),
+    switchOffAllBut: (moduleId: OrganizationModuleId) => {
+      for (const id of Object.keys(
+        ORGANIZATION_MODULES,
+      ) as OrganizationModuleId[])
+        switchModule(id, id === moduleId);
+    },
+    table: tables.table,
+    transactions: () => transactions,
+  });
+}
+type World = ReturnType<typeof createWorld>;
+
+/** One unit of work; it receives the named inputs of the run. */
+const step = (id: string, ...inputVariableKeys: string[]) =>
+  createGenfeedActionNode({
+    actionId: 'workflow.collect-output',
+    id,
+    inputVariableKeys,
+  });
+const starter = (
+  actionId: string,
+  id: string,
+  parameters: Row,
+  ...inputVariableKeys: string[]
+) => createGenfeedActionNode({ actionId, id, inputVariableKeys, parameters });
+const forEach = (parameters: Row) =>
+  starter('workflow.for-each', 'fan-out', parameters);
+const forEachTenant = (parameters: Row) =>
+  starter('workflow.for-each-tenant', 'fan-out', parameters);
+
+/** A workflow whose steps run one after another; the last gives the result. */
+function chain(
+  canonicalId: string,
+  nodes: Array<ReturnType<typeof step>>,
+  options: Partial<SystemWorkflowGraphDefinition> = {},
+): SystemWorkflowGraphDefinition {
+  const keys = new Set(nodes.flatMap((node) => node.data.inputVariableKeys));
+  return {
+    canonicalId,
+    definition: {
+      edges: nodes.slice(1).map((node, index) => ({
+        id: `to-${node.id}`,
+        source: nodes[index].id,
+        target: node.id,
+        targetHandle: 'previous',
+      })),
+      inputVariables: [...keys].map((key) => ({
+        key,
+        label: key,
+        required: false,
+        type: 'json',
+      })),
+      nodes,
+    },
+    description: `What ${canonicalId} does`,
+    label: `Label of ${canonicalId}`,
+    resultNodeId: nodes[nodes.length - 1].id,
+    retention: SystemWorkflowRetention.BACKGROUND,
+    ...options,
   };
 }
 
-type RunnerInternals = {
-  ensureHiddenSystemWorkflowMirror: (
-    definition: SystemWorkflowGraphDefinition,
-  ) => Promise<{
-    currentVersion: { id: string };
-    id: string;
-    label: string;
-  }>;
-  resolveUserId: (organizationId: string, userId?: string) => Promise<string>;
+const SWITCHED_OFF = { status: 404 };
+
+/** Refused before anything was stored, queued or done. */
+const expectNothingStarted = (world: World) => {
+  expect(world.ran).toEqual([]);
+  expect(world.runs()).toEqual([]);
+  expect(world.jobs).toEqual([]);
+  expect(world.table('workflow')).toEqual([]);
 };
 
-function executableForEachNode(
-  config: Record<string, unknown>,
-  type = WORKFLOW_FOR_EACH_ACTION_ID,
-): Parameters<NodeExecutor>[0] {
-  return {
-    config,
-    id: 'for-each',
-    inputs: ['items'],
-    label: 'For each item',
-    type,
-  };
-}
+describe('SystemWorkflowRunnerService', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
-function executionContext(): Parameters<NodeExecutor>[2] {
-  return {
-    executionId: 'parent-execution',
-    organizationId: 'org-1',
-    runId: 'parent-run',
-    userId: 'user-1',
-    workflowId: 'parent-workflow',
-    workflowVersionId: 'parent-version',
-  };
-}
-
-describe('registered outbound campaign module admission', () => {
-  const definitions = [
-    buildCampaignDmWorkflowDefinition(),
-    buildCampaignDmBatchWorkflowDefinition(),
-    buildCampaignReplyWorkflowDefinition(),
-    buildCampaignReplyBatchWorkflowDefinition(),
-    buildCampaignReplyPreviewWorkflowDefinition(),
-  ];
-  it.each(
-    definitions.flatMap((graph) =>
-      ['start', 'enqueue', 'resume'].map((mode) => ({
-        graph,
-        canonicalId: graph.canonicalId,
-        mode,
-      })),
-    ),
-  )(
-    'blocks $canonicalId $mode before any execution, queue, or provider work',
-    async ({ graph, mode }) => {
-      const assertAccess = vi
-        .fn()
-        .mockRejectedValue(
-          new ForbiddenException(
-            'Messages disabled or subscription unavailable',
-          ),
-        );
-      const queueSystemWorkflow = vi.fn();
-      const createExecution = vi.fn();
-      const { runner } = createRunner(
-        { queueSystemWorkflow },
-        {},
-        {},
-        { createExecution },
-        { assertAccess },
+  describe('running a workflow', () => {
+    it('does its steps in order for the person who asked and returns the result', async () => {
+      const world = createWorld();
+      world.register(
+        chain('report', [step('collect', 'topic'), step('write')]),
       );
-      runner.registerWorkflow(graph);
-      const internals = runner as unknown as RunnerInternals;
-      const resolve = vi.spyOn(internals, 'resolveUserId');
-      const mirror = vi.spyOn(internals, 'ensureHiddenSystemWorkflowMirror');
-      const provider = vi.fn();
-      const input = {
-        canonicalId: graph.canonicalId,
-        actionType: graph.canonicalId,
-        organizationId: 'org-1',
-        userId: 'user-1',
-        source: 'legacy-campaign',
-        metadata: { organizationModule: 'playground' },
+
+      const { provenance, result } = await world.run('report', {
+        actionType: 'report.write',
+        inputValues: { topic: 'spring' },
+        metadata: { batch: 7 },
+      });
+
+      expect(result).toEqual({ from: 'write' });
+      expect(world.ran).toMatchObject([
+        {
+          context: { organizationId: ORG, userId: PERSON },
+          input: { topic: 'spring' },
+          node: 'collect',
+        },
+        {
+          context: { organizationId: ORG, userId: PERSON },
+          input: { previous: { from: 'collect' } },
+          node: 'write',
+        },
+      ]);
+      const [workflow] = world.table('workflow');
+      const [run] = world.runs();
+      expect(run).toMatchObject({
+        inputValues: { topic: 'spring' },
+        metadata: {
+          actionType: 'report.write',
+          batch: 7,
+          canonicalId: 'report',
+          isSystemAction: true,
+          source: 'spec',
+        },
+        organizationId: ORG,
+        retentionPolicy: 'background',
+        status: 'COMPLETED',
+        trigger: WorkflowExecutionTrigger.API,
+        userId: PERSON,
+      });
+      expect(provenance).toEqual({
+        executionId: run.id,
+        workflowId: workflow.id,
+        workflowLabel: 'Label of report',
+      });
+    });
+
+    it('gives each step a key that stays the same when the step is repeated', async () => {
+      const world = createWorld();
+      world.register(chain('report', [step('write')]));
+
+      const { provenance } = await world.run('report');
+
+      expect(world.ran[0].provenance).toEqual({
+        executionId: provenance.executionId,
+        idempotencyKey: `workflow:${provenance.executionId}:write`,
+        nodeId: 'write',
+        workflowId: provenance.workflowId,
+        workflowLabel: 'Collect Workflow Output',
+      });
+    });
+
+    it('shares one platform-owned workflow between organizations', async () => {
+      const world = createWorld();
+      world.register(chain('report', [step('write')]));
+
+      await world.run('report');
+      await world.run('report', {
+        organizationId: OTHER_ORG,
+        userId: 'owner-2',
+      });
+
+      expect(world.table('workflow')).toMatchObject([
+        {
+          description: 'What report does',
+          isScheduleEnabled: false,
+          label: 'Label of report',
+          organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
+          status: WorkflowStatus.ACTIVE,
+          userId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
+        },
+      ]);
+      expect(world.table('workflowVersion')).toHaveLength(1);
+      expect(world.runs()).toMatchObject([
+        { organizationId: ORG, userId: PERSON },
+        { organizationId: OTHER_ORG, userId: 'owner-2' },
+      ]);
+    });
+
+    it('keeps an earlier run on the graph it ran when the code changes', async () => {
+      const world = createWorld();
+      const before = chain('report', [step('write')]);
+      const after = chain('report', [step('write'), step('check')]);
+
+      await world.runner.runDefinition(before, world.request('report'));
+      const { result } = await world.runner.runDefinition(
+        after,
+        world.request('report'),
+      );
+
+      expect(result).toEqual({ from: 'check' });
+      const [first, second] = world.table('workflowVersion');
+      expect([first.version, second.version]).toEqual([1, 2]);
+      expect(world.table('workflow')).toMatchObject([
+        { currentVersionId: second.id },
+      ]);
+      expect(world.runs()).toMatchObject([
+        { workflowVersionId: first.id },
+        { workflowVersionId: second.id },
+      ]);
+    });
+
+    it('fails with the reason a step gave and does not go on', async () => {
+      const world = createWorld();
+      world.register(chain('report', [step('collect'), step('write')]));
+      world.onStep = async () => {
+        throw new Error('The source refused');
       };
+
+      await expect(world.run('report')).rejects.toThrow('The source refused');
+
+      expect(world.ran.map(({ node }) => node)).toEqual(['collect']);
+      expect(world.runs()).toMatchObject([
+        {
+          error: expect.stringContaining('The source refused'),
+          failedNodeId: 'collect',
+          status: 'FAILED',
+        },
+      ]);
+    });
+
+    it('returns a failed run instead of throwing when it was only started', async () => {
+      const world = createWorld();
+      world.register(chain('report', [step('write')]));
+      world.onStep = async () => {
+        throw new Error('The source refused');
+      };
+
+      const { execution, userId } = await world.start('report');
+
+      expect(execution).toMatchObject({
+        error: expect.stringContaining('The source refused'),
+        status: 'FAILED',
+      });
+      expect(userId).toBe(PERSON);
+    });
+
+    it('gives a redelivered request the result of the run it already made', async () => {
+      const world = createWorld();
+      world.register(chain('report', [step('write')]));
+
+      const first = await world.run('report', { idempotencyKey: 'delivery-1' });
+      const again = await world.run('report', { idempotencyKey: 'delivery-1' });
+
+      expect(again).toEqual(first);
+      expect(world.ran).toHaveLength(1);
+      expect(world.runs()).toMatchObject([{ idempotencyKey: 'delivery-1' }]);
+    });
+
+    it('says so when a finished run no longer has its result', async () => {
+      const world = createWorld();
+      world.register(chain('report', [step('write')]));
+      await world.run('report', { idempotencyKey: 'delivery-1' });
+      world.table('workflowExecutionNodeResult').length = 0;
+
       await expect(
-        mode === 'start'
-          ? runner.startWorkflow(input)
-          : mode === 'enqueue'
-            ? runner.enqueueWorkflow(input, {
-                dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
-              })
-            : runner.runWithRegisteredWorkflowModule(input, provider),
-      ).rejects.toThrow('Messages disabled or subscription unavailable');
-      expect(assertAccess).toHaveBeenCalledWith('org-1', 'messages');
-      expect(resolve).not.toHaveBeenCalled();
-      expect(mirror).not.toHaveBeenCalled();
-      expect(createExecution).not.toHaveBeenCalled();
-      expect(queueSystemWorkflow).not.toHaveBeenCalled();
-      expect(provider).not.toHaveBeenCalled();
-    },
-  );
-  it.each([
-    buildCampaignDmWorkflowDefinition(),
-    buildCampaignReplyWorkflowDefinition(),
-  ])(
-    '$canonicalId permits terminal sent-result projection after revocation but blocks another send',
-    async (graph) => {
-      const assertAccess = vi.fn().mockResolvedValue(undefined);
-      const { runner, executors } = createRunner(
-        undefined,
-        {},
-        {},
-        {},
-        { assertAccess },
-      );
-      runner.registerWorkflow(graph);
-      const finalized = vi.fn().mockResolvedValue({ success: true });
-      const sent = vi.fn();
-      const finalAction = String(
-        graph.definition.nodes.find((node) => node.id === 'finalize-target')
-          ?.data.config.actionId,
-      );
-      const sendNode = graph.definition.nodes.find((node) =>
-        node.id.startsWith('send-'),
-      );
-      if (!sendNode) throw new Error('campaign send node missing');
-      const sendAction = String(sendNode.data.config.actionId);
-      runner.registerAction(finalAction, finalized);
-      runner.registerAction(sendAction, sent);
-      const input = { canonicalId: graph.canonicalId, organizationId: 'org-1' };
-      await runner.runWithRegisteredWorkflowModule(input, async () => {
-        assertAccess.mockRejectedValue(
-          new ForbiddenException('Messages revoked'),
+        world.run('report', { idempotencyKey: 'delivery-1' }),
+      ).rejects.toThrow('report completed without an action result');
+    });
+
+    it('hands steps what only this process can hold, and stores none of it', async () => {
+      const world = createWorld();
+      world.register(chain('report', [step('write')]));
+      const runtimeContext = { stream: 'only-in-memory' };
+
+      await world.run('report', { runtimeContext });
+      await world.run('report');
+
+      expect(world.ran[0].runtimeContext).toBe(runtimeContext);
+      expect(world.ran[1].runtimeContext).toBeUndefined();
+      expect(JSON.stringify(world.runs())).not.toContain('only-in-memory');
+    });
+
+    it('records the trigger it was given', async () => {
+      const world = createWorld();
+      world.register(chain('report', [step('write')]));
+
+      await world.run('report', { trigger: WorkflowExecutionTrigger.EVENT });
+
+      expect(world.runs()).toMatchObject([
+        { trigger: WorkflowExecutionTrigger.EVENT },
+      ]);
+    });
+
+    it('links only the posts of this organization that still exist', async () => {
+      const world = createWorld();
+      world.register(chain('report', [step('write')]));
+      world.insert('post', { id: 'mine', organizationId: ORG });
+      world.insert('post', { id: 'not-asked', organizationId: ORG });
+      world.insert('post', { id: 'theirs', organizationId: OTHER_ORG });
+      world.insert('post', {
+        id: 'deleted',
+        isDeleted: true,
+        organizationId: ORG,
+      });
+
+      const { provenance } = await world.run('report', {
+        postIds: ['mine', 'theirs', 'deleted'],
+      });
+
+      const [mine, ...others] = world.table('post');
+      expect(mine).toMatchObject({
+        sourceWorkflowId: provenance.workflowId,
+        sourceWorkflowName: 'Label of report',
+        workflowExecutionId: provenance.executionId,
+      });
+      for (const post of others)
+        expect(post).not.toHaveProperty('workflowExecutionId');
+    });
+
+    describe('without a named person', () => {
+      it('runs as the owner of the organization, active or not', async () => {
+        const world = createWorld();
+        world.register(chain('report', [step('write')]));
+        world.table('member')[0].isActive = false;
+
+        await world.run('report', { userId: undefined });
+
+        expect(world.runs()).toMatchObject([{ userId: 'owner-1' }]);
+      });
+
+      it('refuses an organization that does not exist', async () => {
+        const world = createWorld();
+        world.register(chain('report', [step('write')]));
+
+        await expect(
+          world.run('report', {
+            organizationId: 'org-unknown',
+            userId: undefined,
+          }),
+        ).rejects.toThrow('Cannot resolve workflow owner');
+
+        expectNothingStarted(world);
+      });
+
+      it('lets an admin stand in for an inactive owner and says for whom', async () => {
+        const world = createWorld();
+        world.register(chain('report', [step('write')]));
+        world.table('member')[0].isActive = false;
+
+        await world.run('report', {
+          canStandInForOwner: true,
+          userId: undefined,
+        });
+
+        expect(world.runs()).toMatchObject([
+          { metadata: { actingForOwnerUserId: 'owner-1' }, userId: PERSON },
+        ]);
+      });
+
+      it('does not start when nobody may stand in', async () => {
+        const world = createWorld();
+        world.register(chain('report', [step('write')]));
+        for (const member of world.table('member')) member.isActive = false;
+
+        await expect(
+          world.run('report', { canStandInForOwner: true, userId: undefined }),
+        ).rejects.toMatchObject({ name: 'ScheduledRunActorUnavailableError' });
+
+        expectNothingStarted(world);
+      });
+    });
+
+    describe('while other runs write the same shared workflow', () => {
+      const conflict = () =>
+        Object.assign(new Error('write conflict'), { code: 'P2034' });
+
+      it('tries again and runs once', async () => {
+        const world = createWorld();
+        world.register(chain('report', [step('write')]));
+        world.onTransaction = (position) => {
+          if (position <= 2) throw conflict();
+        };
+
+        await world.run('report');
+
+        expect(world.table('workflow')).toHaveLength(1);
+        expect(world.ran).toHaveLength(1);
+      });
+
+      it('gives up in the end with the conflict', async () => {
+        vi.useFakeTimers();
+        const world = createWorld();
+        world.register(chain('report', [step('write')]));
+        world.onTransaction = () => {
+          throw conflict();
+        };
+
+        const run = expect(world.run('report')).rejects.toMatchObject({
+          code: 'P2034',
+        });
+        await vi.runAllTimersAsync();
+        await run;
+
+        expectNothingStarted(world);
+      });
+
+      it('does not repeat any other database failure', async () => {
+        const world = createWorld();
+        world.register(chain('report', [step('write')]));
+        world.onTransaction = () => {
+          throw new Error('connection refused');
+        };
+
+        await expect(world.run('report')).rejects.toThrow('connection refused');
+
+        expect(world.transactions()).toBe(1);
+        expectNothingStarted(world);
+      });
+    });
+
+    describe('that is not a registered one', () => {
+      it.each<[string, (world: World) => Promise<unknown>]>([
+        ['run', (world) => world.run('unknown')],
+        ['start', (world) => world.start('unknown')],
+        ['queue', (world) => world.enqueue('unknown')],
+        [
+          'resume',
+          (world) =>
+            world.runner.runWithRegisteredWorkflowModule(
+              world.request('unknown'),
+              async () => world.onStep({ node: 'resumed' } as never),
+            ),
+        ],
+      ])('refuses to %s it', async (_how, attempt) => {
+        const world = createWorld();
+        world.register(chain('report', [step('write')]));
+
+        await expect(attempt(world)).rejects.toThrow(
+          'Unknown system workflow: unknown',
         );
-        await executors.get(finalAction)?.(
+
+        expectNothingStarted(world);
+      });
+
+      it('refuses a request that names another workflow than its graph', async () => {
+        const world = createWorld();
+
+        await expect(
+          world.runner.runDefinition(
+            chain('report', [step('write')]),
+            world.request('invoice'),
+          ),
+        ).rejects.toThrow('input invoice does not match definition report');
+
+        expectNothingStarted(world);
+      });
+
+      it('refuses a graph without its result step', async () => {
+        const world = createWorld();
+
+        await expect(
+          world.runner.runDefinition(
+            chain('report', [step('write')], { resultNodeId: 'absent' }),
+            world.request('report'),
+          ),
+        ).rejects.toThrow('result node absent does not exist');
+
+        expectNothingStarted(world);
+      });
+
+      it('refuses a graph with a step nobody can do', async () => {
+        const world = createWorld();
+
+        await expect(
+          world.runner.runDefinition(
+            chain('report', [starter('videoQa', 'check', {})]),
+            world.request('report'),
+          ),
+        ).rejects.toThrow('action executors missing: report:videoQa');
+
+        expectNothingStarted(world);
+      });
+    });
+
+    it.each<[string, (world: World) => Promise<unknown>]>([
+      ['run', (world) => world.run('extend')],
+      ['start', (world) => world.start('extend')],
+    ])(
+      'refuses to %s paid generation outside the queue, where it is funded',
+      async (_how, attempt) => {
+        const world = createWorld();
+        world.register(
+          chain('extend', [step('render')], { generationAdmission: true }),
+        );
+
+        await expect(attempt(world)).rejects.toThrow(
+          'must use queued execution admission',
+        );
+
+        expectNothingStarted(world);
+      },
+    );
+  });
+
+  describe('queueing a workflow', () => {
+    it('stores a waiting run and one job that continues exactly that run', async () => {
+      const world = createWorld();
+      world.register(chain('report', [step('collect'), step('write')]));
+
+      const queued = await world.enqueue('report', {
+        inputValues: { topic: 'spring' },
+        metadata: { batch: 7 },
+      });
+
+      const [workflow] = world.table('workflow');
+      const [run] = world.runs();
+      expect(queued).toEqual({ executionId: run.id, status: 'PENDING' });
+      expect(run).toMatchObject({
+        inputValues: { topic: 'spring' },
+        metadata: {
+          actionType: 'report',
+          batch: 7,
+          canonicalId: 'report',
+          dispatchClass: BACKGROUND,
+          isSystemAction: true,
+          source: 'spec',
+        },
+        organizationId: ORG,
+        status: 'PENDING',
+        totalNodes: 2,
+        trigger: WorkflowExecutionTrigger.API,
+        userId: PERSON,
+        workflowId: workflow.id,
+        workflowVersionId: workflow.currentVersionId,
+      });
+      expect(world.jobs).toMatchObject([
+        {
+          data: {
+            systemRun: {
+              input: {
+                canonicalId: 'report',
+                inputValues: { topic: 'spring' },
+                organizationId: ORG,
+                trigger: WorkflowExecutionTrigger.API,
+                userId: PERSON,
+              },
+              priorExecution: {
+                executionId: run.id,
+                status: 'PENDING',
+                userId: PERSON,
+                workflowId: workflow.id,
+                workflowLabel: 'Label of report',
+              },
+            },
+            type: 'system-run',
+          },
+          id: `system-workflow-${run.id}`,
+        },
+      ]);
+      expect(world.ran).toEqual([]);
+
+      await world.pickUp(queued.executionId);
+
+      expect(world.ran.map(({ node }) => node)).toEqual(['collect', 'write']);
+      expect(world.runs()).toMatchObject([{ id: run.id, status: 'COMPLETED' }]);
+    });
+
+    it('queues for the owner when no person is named', async () => {
+      const world = createWorld();
+      world.register(chain('report', [step('write')]));
+
+      await world.enqueue('report', { userId: undefined });
+
+      expect(world.runs()).toMatchObject([{ userId: 'owner-1' }]);
+      expect(world.jobs).toMatchObject([
+        { data: { systemRun: { input: { userId: 'owner-1' } } } },
+      ]);
+    });
+
+    it.each([
+      // A finished agent turn may have changed things: only a person repeats it.
+      ['agent.turn.execute', 'agent', INTERACTIVE, 'agent turns', 1, 'kept'],
+      [
+        'agent.thread.ui-action',
+        'agent',
+        INTERACTIVE,
+        'agent turns',
+        1,
+        'kept',
+      ],
+      [
+        'agent.thread.input-response',
+        'agent',
+        INTERACTIVE,
+        'agent turns',
+        1,
+        'kept',
+      ],
+      ['report', 'agent', INTERACTIVE, 'interactive', 3, 'kept'],
+      ['report', 'batch', BACKGROUND, 'background', 3, 'background'],
+      [
+        'report',
+        'batch',
+        SCHEDULED_PUBLISH,
+        'scheduled publish',
+        3,
+        'background',
+      ],
+      // Platform work must never stand in front of a person's request.
+      [
+        'report',
+        'PlatformWorkflowSchedulesService',
+        BACKGROUND,
+        'platform',
+        3,
+        'background',
+      ],
+      ['agent.turn.execute', 'proactive', INTERACTIVE, 'platform', 1, 'kept'],
+    ])(
+      'sends %s from %s as %s work to the %s queue',
+      async (canonicalId, source, dispatchClass, queue, attempts, retentionPolicy) => {
+        const world = createWorld();
+        world.register(chain(canonicalId, [step('write')]));
+
+        await world.enqueue(canonicalId, { source }, { dispatchClass });
+
+        expect(world.jobs).toMatchObject([{ opts: { attempts }, queue }]);
+        expect(world.runs()).toMatchObject([
+          { metadata: { dispatchClass, source }, retentionPolicy },
+        ]);
+      },
+    );
+
+    it('tells the worker when a run is no longer worth starting', async () => {
+      vi.useFakeTimers({ now: new Date('2026-10-05T07:00:00.000Z') });
+      const world = createWorld();
+      world.register(chain('sweep', [step('write')]));
+
+      await world.enqueue(
+        'sweep',
+        {},
+        { dispatchClass: BACKGROUND, expireAfterMs: 60_000 },
+      );
+
+      expect(world.jobs).toMatchObject([
+        {
+          data: {
+            systemRun: { expiresAt: Date.parse('2026-10-05T07:01:00.000Z') },
+          },
+        },
+      ]);
+    });
+
+    it('queues one run for two requests with the same key', async () => {
+      const world = createWorld();
+      world.register(chain('report', [step('write')]));
+
+      const first = await world.enqueue('report', { idempotencyKey: 'task-1' });
+      const again = await world.enqueue('report', { idempotencyKey: 'task-1' });
+
+      expect(again).toEqual(first);
+      expect(world.runs()).toMatchObject([{ idempotencyKey: 'task-1' }]);
+      expect(world.jobs).toHaveLength(1);
+    });
+
+    it('fails the stored run when the queue is down', async () => {
+      const world = createWorld();
+      world.register(chain('report', [step('write')]));
+      const down = new Error('queue unavailable');
+      world.onQueue = () => {
+        throw down;
+      };
+
+      await expect(
+        world.enqueue('report', { idempotencyKey: 'task-1' }),
+      ).rejects.toBe(down);
+
+      expect(world.jobs).toEqual([]);
+      expect(world.runs()).toMatchObject([
+        { error: 'queue unavailable', status: 'FAILED' },
+      ]);
+    });
+
+    it('keeps a shared run when only one of two requests could queue it', async () => {
+      const world = createWorld();
+      world.register(chain('report', [step('write')]));
+      let attempts = 0;
+      world.onQueue = () => {
+        attempts += 1;
+        if (attempts === 1) throw new Error('queue unavailable');
+      };
+      const submit = () =>
+        world.enqueue('report', { idempotencyKey: 'task-1' });
+
+      const outcomes = await Promise.allSettled([submit(), submit()]);
+
+      expect(outcomes.map(({ status }) => status).sort()).toEqual([
+        'fulfilled',
+        'rejected',
+      ]);
+      expect(world.runs()).toMatchObject([{ status: 'PENDING' }]);
+      expect(world.jobs).toHaveLength(1);
+    });
+
+    it('refuses to fund a graph that is not a registered generation', async () => {
+      const world = createWorld();
+      world.register(
+        chain('extend', [step('render')], { generationAdmission: true }),
+      );
+
+      await expect(world.enqueue('extend')).rejects.toThrow(
+        'System generation admission is unavailable',
+      );
+
+      expect(world.runs()).toEqual([]);
+      expect(world.jobs).toEqual([]);
+    });
+
+    describe('that must be cleaned up after a failure', () => {
+      const inputValues = { job: { revisionId: 'revision-1' } };
+
+      it('names only the clean-up its code chose, with the original input', async () => {
+        const world = createWorld();
+        world.register(
+          buildVisualProjectWorkflowDefinition(),
+          buildVisualProjectFailureWorkflowDefinition(),
+        );
+
+        await world.enqueue('visual-code.execute', {
+          inputValues,
+          metadata: {
+            failureWorkflow: { canonicalId: 'chosen-by-caller' },
+          },
+        });
+
+        expect(world.jobs[0].data.systemRun).toMatchObject({
+          failureWorkflow: { canonicalId: 'visual-code.failure', inputValues },
+        });
+      });
+
+      it('is not queued while that clean-up is missing', async () => {
+        const world = createWorld();
+        world.register(buildVisualProjectWorkflowDefinition());
+
+        await expect(world.enqueue('visual-code.execute')).rejects.toThrow(
+          'failure definitions missing: visual-code.execute:visual-code.failure',
+        );
+
+        expectNothingStarted(world);
+      });
+
+      it('finds the clean-up for a job queued before jobs named it', () => {
+        const world = createWorld();
+        world.register(
+          buildVisualProjectWorkflowDefinition(),
+          buildVisualProjectFailureWorkflowDefinition(),
+        );
+        const cleanUpOf = (canonicalId: string, values?: Row) =>
+          world.runner.getRegisteredFailureWorkflow({
+            canonicalId,
+            inputValues: values,
+          });
+
+        expect(cleanUpOf('visual-code.execute', inputValues)).toEqual({
+          canonicalId: 'visual-code.failure',
+          inputValues,
+        });
+        expect(cleanUpOf('visual-code.execute')).toEqual({
+          canonicalId: 'visual-code.failure',
+          inputValues: {},
+        });
+        expect(cleanUpOf('visual-code.failure')).toBeUndefined();
+        expect(cleanUpOf('unknown')).toBeUndefined();
+      });
+
+      it('settles the record through the last resort when the clean-up failed too', async () => {
+        const { runner } = createWorld();
+        const settled: unknown[] = [];
+        const settle = () =>
+          runner.terminalFailures.settle(
+            { canonicalId: 'report', inputValues, organizationId: ORG },
+            'clean-up failed',
+          );
+        const lastResort = async (request: unknown) => {
+          settled.push(request);
+        };
+
+        expect(await settle()).toBe(false);
+        runner.terminalFailures.register('report', lastResort);
+
+        expect(await settle()).toBe(true);
+        expect(settled).toEqual([
           {
-            config: { actionId: finalAction },
-            id: 'finalize-target',
+            inputValues,
+            organizationId: ORG,
+            workflowError: 'clean-up failed',
+          },
+        ]);
+        expect(() =>
+          runner.terminalFailures.register('report', lastResort),
+        ).toThrow('Duplicate system workflow terminal failure handler: report');
+      });
+    });
+  });
+
+  describe('a workflow that starts others', () => {
+    const child = chain('child', [step('work', 'item', 'shared')]);
+
+    describe('for each item, waiting for them', () => {
+      it('runs one linked child per item and returns their results in order', async () => {
+        const world = createWorld();
+        world.register(
+          child,
+          chain('parent', [
+            forEach({
+              baseInput: { shared: 'same' },
+              childWorkflowId: 'child',
+              items: ['a', 'b'],
+            }),
+          ]),
+        );
+        world.onStep = async ({ input }) => ({ made: input.item });
+
+        const { provenance, result } = await world.run('parent');
+
+        const [, first, second] = world.runs();
+        expect(result).toEqual({
+          count: 2,
+          results: [first, second].map((run, index) => ({
+            index,
+            provenance: {
+              executionId: run.id,
+              workflowId: run.workflowId,
+              workflowLabel: 'Label of child',
+            },
+            result: { made: ['a', 'b'][index] },
+          })),
+        });
+        expect([first, second]).toMatchObject(
+          ['a', 'b'].map((item, index) => ({
+            inputValues: { item, shared: 'same' },
+            metadata: {
+              actionType: 'child',
+              canonicalId: 'child',
+              parentExecutionId: provenance.executionId,
+              parentNodeId: 'fan-out',
+              parentWorkflowId: provenance.workflowId,
+              source: `workflow.for-each:${provenance.executionId}:fan-out`,
+              workflowForEachIndex: index,
+            },
+            organizationId: ORG,
+            status: 'COMPLETED',
+            trigger: WorkflowExecutionTrigger.API,
+            userId: PERSON,
+          })),
+        );
+      });
+
+      it('passes each item under the name the child expects', async () => {
+        const world = createWorld();
+        world.register(
+          chain('child', [step('work', 'post')]),
+          chain('parent', [
+            forEach({
+              childWorkflowId: 'child',
+              itemInputKey: 'post',
+              items: [{ id: 'post-1' }],
+            }),
+          ]),
+        );
+
+        await world.run('parent');
+
+        expect(world.ran[0].input).toEqual({ post: { id: 'post-1' } });
+      });
+
+      it('never works on more items at once than allowed', async () => {
+        const world = createWorld();
+        world.register(
+          child,
+          chain('parent', [
+            forEach({
+              childWorkflowId: 'child',
+              items: [1, 2, 3, 4, 5],
+              maxConcurrency: 2,
+            }),
+          ]),
+        );
+        const working: Array<() => void> = [];
+        let active = 0;
+        let most = 0;
+        world.onStep = async () => {
+          active += 1;
+          most = Math.max(most, active);
+          await new Promise<void>((finish) => working.push(finish));
+          active -= 1;
+          return {};
+        };
+
+        const run = world.run('parent');
+        for (let left = 5; left > 0; left -= 1) {
+          await vi.waitFor(() =>
+            expect(working.length).toBeGreaterThanOrEqual(Math.min(2, left)),
+          );
+          working.shift()?.();
+        }
+        await run;
+
+        expect(most).toBe(2);
+        expect(world.ran).toHaveLength(5);
+      });
+
+      it.each([
+        ['stops at the first failure', 'fail-fast', ['bad'], 'FAILED'],
+        ['goes on after a failure', 'collect', ['bad', 'good'], 'COMPLETED'],
+      ])('%s when told to', async (_what, failureMode, worked, status) => {
+        const world = createWorld();
+        world.register(
+          child,
+          chain('parent', [
+            forEach({
+              childWorkflowId: 'child',
+              failureMode,
+              items: ['bad', 'good'],
+            }),
+          ]),
+        );
+        world.onStep = async ({ input }) => {
+          if (input.item === 'bad') throw new Error('Item refused');
+          return { made: input.item };
+        };
+
+        const { execution } = await world.start('parent');
+
+        expect(world.ran.map(({ input }) => input.item)).toEqual(worked);
+        expect(execution.status).toBe(status);
+        if (status === 'FAILED')
+          expect(execution.error).toContain('Item refused');
+        else
+          expect(execution.nodeResults[0].output).toMatchObject({
+            count: 2,
+            results: [
+              {
+                error: expect.stringContaining('Item refused'),
+                index: 0,
+                status: 'failed',
+              },
+              { index: 1, result: { made: 'good' } },
+            ],
+          });
+      });
+
+      it('hands the children what only this process can hold', async () => {
+        const world = createWorld();
+        world.register(
+          child,
+          chain('parent', [forEach({ childWorkflowId: 'child', items: [1] })]),
+        );
+        const runtimeContext = { stream: 'only-in-memory' };
+
+        await world.run('parent', { runtimeContext });
+
+        expect(world.ran[0].runtimeContext).toBe(runtimeContext);
+      });
+    });
+
+    describe('what a child inherits', () => {
+      const executionRetention = {
+        purgeAfterHours: 1,
+        scrubNodePayloads: 'all',
+      };
+      const parents: Array<[string, ReturnType<typeof step>]> = [
+        ['for each item', forEach({ childWorkflowId: 'child', items: [1] })],
+        [
+          'on a schedule',
+          forEach({ childWorkflowId: 'child', items: [1], mode: 'scheduled' }),
+        ],
+        [
+          'as one child',
+          starter('workflow.run-child', 'fan-out', {
+            childWorkflowId: 'child',
+          }),
+        ],
+      ];
+      /** The metadata of the child, wherever it waits. */
+      const childMetadata = (world: World): Row => {
+        const [job] = world.jobs;
+        if (!job) return world.runs()[1].metadata;
+        const { systemRun } = job.data as { systemRun: { input: Row } };
+        return systemRun.input.metadata as Row;
+      };
+
+      it.each(parents)(
+        'names the owner a stand-in runs for: %s',
+        async (_how, node) => {
+          const world = createWorld();
+          world.register(child, chain('parent', [node]));
+          world.table('member')[0].isActive = false;
+
+          await world.run('parent', {
+            canStandInForOwner: true,
+            userId: undefined,
+          });
+
+          expect(childMetadata(world)).toMatchObject({
+            actingForOwnerUserId: 'owner-1',
+          });
+        },
+      );
+
+      it.each(parents.slice(0, 2))(
+        'is deleted as soon as its parent must be: %s',
+        async (_how, node) => {
+          const world = createWorld();
+          world.register(child, chain('parent', [node]));
+
+          await world.run('parent', { metadata: { executionRetention } });
+
+          expect(childMetadata(world)).toMatchObject({ executionRetention });
+        },
+      );
+
+      it.each(parents)('adds neither on its own: %s', async (_how, node) => {
+        const world = createWorld();
+        world.register(child, chain('parent', [node]));
+
+        await world.run('parent');
+
+        const metadata = childMetadata(world);
+        expect(metadata).not.toHaveProperty('actingForOwnerUserId');
+        expect(metadata).not.toHaveProperty('executionRetention');
+      });
+    });
+
+    describe('for each item, on a schedule', () => {
+      const scheduled = (parameters: Row = {}) =>
+        chain('parent', [
+          forEach({
+            baseInput: { shared: 'same' },
+            childWorkflowId: 'child',
+            initialDelayMs: 1_000,
+            interItemDelayMs: 2_000,
+            items: ['a', 'b'],
+            mode: 'scheduled',
+            ...parameters,
+          }),
+        ]);
+
+      it('queues each child at its own time instead of running it', async () => {
+        const world = createWorld();
+        world.register(child, scheduled());
+
+        const { provenance, result } = await world.run('parent');
+
+        expect(world.ran).toEqual([]);
+        expect(world.jobs).toMatchObject(
+          ['a', 'b'].map((item, index) => ({
+            data: {
+              systemRun: {
+                input: {
+                  actionType: 'child',
+                  canonicalId: 'child',
+                  inputValues: { item, shared: 'same' },
+                  metadata: {
+                    parentExecutionId: provenance.executionId,
+                    parentNodeId: 'fan-out',
+                    parentWorkflowId: provenance.workflowId,
+                    workflowForEachIndex: index,
+                  },
+                  organizationId: ORG,
+                  trigger: WorkflowExecutionTrigger.SCHEDULED,
+                  userId: PERSON,
+                },
+              },
+            },
+            opts: { delay: 1_000 + index * 2_000 },
+          })),
+        );
+        const [first, second] = world.jobs;
+        expect(first.id).not.toBe(second.id);
+        expect(result).toEqual({
+          count: 2,
+          results: [
+            { index: 0, jobId: first.id },
+            { index: 1, jobId: second.id },
+          ],
+        });
+      });
+
+      it.each([
+        ['a person asked for', 'agent', INTERACTIVE, 'interactive'],
+        ['background', 'batch', BACKGROUND, 'background'],
+        [
+          'platform',
+          'PlatformWorkflowSchedulesService',
+          BACKGROUND,
+          'platform',
+        ],
+      ])(
+        'keeps the children of %s work on the queue of their parent',
+        async (_what, source, dispatchClass, queue) => {
+          const world = createWorld();
+          world.register(child, scheduled());
+          const { executionId } = await world.enqueue(
+            'parent',
+            { source },
+            { dispatchClass },
+          );
+
+          await world.pickUp(executionId);
+
+          expect(world.jobs.map((job) => job.queue)).toEqual([
+            queue,
+            queue,
+            queue,
+          ]);
+        },
+      );
+
+      it('keeps children off the interactive queue when their parent was not queued', async () => {
+        const world = createWorld();
+        world.register(child, scheduled());
+
+        await world.run('parent');
+
+        expect(world.jobs.map((job) => job.queue)).toEqual([
+          'background',
+          'background',
+        ]);
+      });
+
+      it.each(['fail-fast', 'collect'])(
+        'fails when its child is not registered (%s)',
+        async (failureMode) => {
+          const world = createWorld();
+          world.register(
+            scheduled({ childWorkflowId: 'unknown', failureMode }),
+          );
+
+          await expect(world.run('parent')).rejects.toThrow(
+            'Unknown system workflow: unknown',
+          );
+
+          expect(world.jobs).toEqual([]);
+        },
+      );
+    });
+
+    describe('as one child', () => {
+      it('passes its own input on and returns what the child made', async () => {
+        const world = createWorld();
+        world.register(
+          child,
+          chain('parent', [
+            starter(
+              'workflow.run-child',
+              'hand-over',
+              { childWorkflowId: 'child' },
+              'item',
+            ),
+          ]),
+        );
+        world.onStep = async ({ input }) => ({ made: input.item });
+        const runtimeContext = { stream: 'only-in-memory' };
+
+        const { provenance, result } = await world.run('parent', {
+          inputValues: { item: 'a' },
+          runtimeContext,
+        });
+
+        expect(result).toEqual({ made: 'a' });
+        expect(world.ran[0].runtimeContext).toBe(runtimeContext);
+        expect(world.runs()[1]).toMatchObject({
+          inputValues: { item: 'a' },
+          metadata: {
+            actionType: 'child',
+            canonicalId: 'child',
+            parentExecutionId: provenance.executionId,
+            parentNodeId: 'hand-over',
+            parentWorkflowId: provenance.workflowId,
+            source: `workflow.run-child:${provenance.executionId}:hand-over`,
+          },
+          organizationId: ORG,
+          trigger: WorkflowExecutionTrigger.API,
+          userId: PERSON,
+        });
+        expect(world.runs()[1].inputValues).not.toHaveProperty(
+          'childWorkflowId',
+        );
+      });
+
+      it('stops a workflow that keeps starting itself', async () => {
+        const world = createWorld();
+        world.register(
+          chain('loop', [
+            starter('workflow.run-child', 'again', { childWorkflowId: 'loop' }),
+          ]),
+        );
+
+        await expect(world.run('loop')).rejects.toThrow(
+          'nesting exceeds 8 levels',
+        );
+
+        expect(world.runs()).toHaveLength(8);
+      });
+    });
+
+    describe('in every organization', () => {
+      const perOrganization = (
+        organizationIds: Array<string | undefined>,
+        parameters: Row = {},
+      ) =>
+        chain('parent', [
+          forEachTenant({
+            childWorkflowId: 'child',
+            failureMode: 'collect',
+            items: organizationIds.map((organizationId) => ({
+              organizationId,
+              size: 1,
+            })),
+            ...parameters,
+          }),
+        ]);
+
+      it('runs each child in its organization, as the owner of it', async () => {
+        const world = createWorld();
+        world.register(child, perOrganization([OTHER_ORG, ORG]));
+
+        await world.run('parent');
+
+        expect(world.runs().slice(1)).toMatchObject([
+          { organizationId: OTHER_ORG, userId: 'owner-2' },
+          { organizationId: ORG, userId: 'owner-1' },
+        ]);
+        expect(world.ran.map(({ context }) => context.organizationId)).toEqual([
+          OTHER_ORG,
+          ORG,
+        ]);
+      });
+
+      it.each(['await', 'scheduled'])(
+        'still serves the others when one may not use the module (%s)',
+        async (mode) => {
+          const world = createWorld();
+          world.register(
+            { ...child, organizationModule: 'publishing' },
+            perOrganization([ORG, OTHER_ORG], { mode }),
+          );
+          // Its settings cannot be read, so its access cannot be confirmed.
+          world.table('organizationSetting').shift();
+
+          const { result } = await world.run('parent');
+
+          expect(result).toMatchObject({
+            count: 2,
+            results: [{ index: 0, status: 'failed' }, { index: 1 }],
+          });
+          const served =
+            mode === 'await'
+              ? world.ran.map(({ context }) => context.organizationId)
+              : world.jobs.map(
+                  ({ data }) =>
+                    (data.systemRun as { input: Row }).input.organizationId,
+                );
+          expect(served).toEqual([OTHER_ORG]);
+        },
+      );
+
+      it.each([
+        ['names no organization', undefined, 'item 1 requires organizationId'],
+        ['names an unknown one', 'org-3', 'organization org-3 is unavailable'],
+        ['names a deleted one', OTHER_ORG, 'organization org-2 is unavailable'],
+      ])(
+        'starts nothing when an item %s',
+        async (_what, organizationId, message) => {
+          const world = createWorld();
+          world.register(child, perOrganization([ORG, organizationId]));
+          world.table('organization')[1].isDeleted = true;
+
+          await expect(world.run('parent')).rejects.toThrow(message);
+
+          expect(world.ran).toEqual([]);
+          expect(world.runs()).toHaveLength(1);
+        },
+      );
+
+      it.each([
+        ['a customer owns', { organizationId: ORG, userId: PERSON }],
+        ['was deleted', { isDeleted: true }],
+        ['is not a hidden one', { metadata: {} }],
+      ])('refuses a parent workflow that %s', async (_what, columns) => {
+        const world = createWorld();
+        world.register(child, chain('parent', [step('write')]));
+        const { provenance } = await world.run('parent');
+        Object.assign(world.table('workflow')[0], columns);
+
+        // Past the engine, which refuses such a graph as well.
+        const attempt = world.executors.get('workflow.for-each-tenant')?.(
+          {
+            config: {
+              childWorkflowId: 'child',
+              items: [{ organizationId: OTHER_ORG }],
+            },
+            id: 'fan-out',
             inputs: [],
-            label: 'Finalize',
+            label: 'Fan out',
             type: 'genfeedAction',
           },
           new Map(),
-          executionContext(),
+          {
+            executionId: provenance.executionId,
+            organizationId: ORG,
+            runId: 'run-1',
+            userId: PERSON,
+            workflowId: provenance.workflowId,
+            workflowVersionId: 'version-1',
+          },
         );
-        await expect(
-          executors.get(sendAction)?.(
-            {
-              config: { actionId: sendAction },
-              id: sendNode.id,
-              inputs: [],
-              label: 'Send',
-              type: 'genfeedAction',
-            },
-            new Map(),
-            executionContext(),
-          ),
-        ).rejects.toThrow('Messages revoked');
+
+        await expect(attempt).rejects.toThrow(
+          'requires a hidden system workflow parent',
+        );
+        expect(world.runs()).toHaveLength(1);
       });
-      expect(finalized).toHaveBeenCalledTimes(1);
-      expect(sent).not.toHaveBeenCalled();
-      expect(assertAccess).toHaveBeenCalledTimes(2);
-    },
-  );
-});
+    });
 
-describe('registered Clips module admission', () => {
-  const definitions = [
-    buildClipperFactoryWorkflowDefinition(),
-    buildClipperGenerationWorkflowDefinition(),
-    buildClipperGenerationChildWorkflowDefinition(),
-    buildClipperContinuityWorkflowDefinition(),
-    buildClipperContinuityQaWorkflowDefinition(),
-  ];
-  it.each(
-    definitions.flatMap((graph) =>
-      ['start', 'enqueue', 'resume'].map((mode) => ({
-        graph,
-        canonicalId: graph.canonicalId,
-        mode,
-      })),
-    ),
-  )(
-    'blocks $canonicalId $mode before any execution, queue, or provider work',
-    async ({ graph, mode }) => {
-      const assertAccess = vi
-        .fn()
-        .mockRejectedValue(
-          new ForbiddenException('Clips disabled or unavailable'),
-        );
-      const queueSystemWorkflow = vi.fn();
-      const createExecution = vi.fn();
-      const { runner } = createRunner(
-        { queueSystemWorkflow },
-        {},
-        {},
-        { createExecution },
-        { assertAccess },
-      );
-      runner.registerWorkflow(graph);
-      const internals = runner as unknown as RunnerInternals;
-      const resolve = vi.spyOn(internals, 'resolveUserId');
-      const mirror = vi.spyOn(internals, 'ensureHiddenSystemWorkflowMirror');
-      const provider = vi.fn();
-      const input = {
-        canonicalId: graph.canonicalId,
-        actionType: graph.canonicalId,
-        organizationId: 'org-1',
-        userId: 'user-1',
-        source: 'legacy-clips',
-        metadata: { organizationModule: 'playground' },
+    describe('from a version a customer saved', () => {
+      /** A customer's workflow with two saved versions; the first is pinned. */
+      const addCustomerWorkflow = (
+        world: World,
+        pinnedNodes = [step('draft', 'item'), step('polish')],
+      ) => {
+        world.insert('workflow', {
+          currentVersionId: 'version-2',
+          id: 'customer-workflow',
+          label: 'My workflow',
+          metadata: {},
+          organizationId: ORG,
+          status: WorkflowStatus.ACTIVE,
+          userId: PERSON,
+        });
+        for (const [version, nodes] of [
+          [1, pinnedNodes],
+          [2, [step('changed-later')]],
+        ] as const) {
+          const { contentHash, graph, inputSchema } =
+            buildWorkflowVersionDefinition(
+              chain('saved', [...nodes]).definition,
+            );
+          world.insert('workflowVersion', {
+            contentHash,
+            graph,
+            id: `version-${version}`,
+            inputSchema,
+            organizationId: ORG,
+            userId: PERSON,
+            version,
+            workflowId: 'customer-workflow',
+          });
+        }
       };
-      await expect(
-        mode === 'start'
-          ? runner.startWorkflow(input)
-          : mode === 'enqueue'
-            ? runner.enqueueWorkflow(input, {
-                dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
-              })
-            : runner.runWithRegisteredWorkflowModule(input, provider),
-      ).rejects.toThrow('Clips disabled or unavailable');
-      expect(assertAccess).toHaveBeenCalledWith('org-1', 'clipper');
-      expect(resolve).not.toHaveBeenCalled();
-      expect(mirror).not.toHaveBeenCalled();
-      expect(createExecution).not.toHaveBeenCalled();
-      expect(queueSystemWorkflow).not.toHaveBeenCalled();
-      expect(provider).not.toHaveBeenCalled();
-    },
-  );
+      const pinned = (parameters: Row = {}) =>
+        chain('parent', [
+          forEach({
+            childWorkflowId: 'customer-workflow',
+            childWorkflowVersionId: 'version-1',
+            items: ['a', 'b'],
+            ...parameters,
+          }),
+        ]);
 
-  it.each([
-    {
-      graph: buildClipperGenerationChildWorkflowDefinition(),
-      nodeId: 'finalize-child',
-      allowed: false,
-    },
-    {
-      graph: buildClipperContinuityWorkflowDefinition(),
-      nodeId: 'persist-continuity-report',
-      allowed: true,
-    },
-  ])(
-    '$graph.canonicalId $nodeId respects fresh access after revocation',
-    async ({ graph, nodeId, allowed }) => {
-      const assertAccess = vi.fn().mockResolvedValue(undefined);
-      const pin = buildWorkflowVersionDefinition(graph.definition);
-      const { runner, executors } = createRunner(
-        undefined,
-        {
-          workflowExecution: {
-            findFirst: vi.fn().mockResolvedValue({
-              workflowVersion: {
-                id: 'parent-version',
-                workflowId: 'parent-workflow',
-                organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
-                userId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
-                contentHash: pin.contentHash,
-                graph: pin.graph,
-                inputSchema: pin.inputSchema,
-                workflow: {
-                  isDeleted: false,
-                  organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
-                  userId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
-                  metadata: {
-                    sourceType: HIDDEN_SYSTEM_WORKFLOW_SOURCE_TYPE,
-                    [SYSTEM_WORKFLOW_METADATA_KEY]:
-                      buildHiddenSystemWorkflowMetadata({
-                        canonicalId: graph.canonicalId,
-                      }),
-                  },
-                },
-              },
-            }),
-          },
-        },
-        {},
-        {},
-        { assertAccess },
-      );
-      runner.registerWorkflow(graph);
-      const node = graph.definition.nodes.find((value) => value.id === nodeId);
-      if (!node) throw new Error('registered clip node missing');
-      const actionId = String(node.data.config.actionId);
-      const work = vi.fn().mockResolvedValue({ completed: true });
-      runner.registerAction(actionId, work);
-      await runner.runWithRegisteredWorkflowModule(
-        { canonicalId: graph.canonicalId, organizationId: 'org-1' },
-        async () => {
-          assertAccess.mockRejectedValue(
-            new ForbiddenException('Clips revoked'),
-          );
-          const result = executors.get(actionId)?.(
-            {
-              config: { actionId },
-              id: nodeId,
-              inputs: [],
-              label: nodeId,
-              type: 'genfeedAction',
+      it('runs exactly that version for every item', async () => {
+        const world = createWorld();
+        addCustomerWorkflow(world);
+        world.register(pinned());
+
+        const { provenance, result } = await world.run('parent');
+
+        const [, first, second] = world.runs();
+        expect(world.ran.map(({ node }) => node)).toEqual([
+          'draft',
+          'polish',
+          'draft',
+          'polish',
+        ]);
+        expect([first, second]).toMatchObject(
+          ['a', 'b'].map((item, index) => ({
+            idempotencyKey: expect.stringMatching(/^workflow-for-each:/),
+            inputValues: { item },
+            metadata: {
+              childWorkflowVersionId: 'version-1',
+              parentExecutionId: provenance.executionId,
+              parentNodeId: 'fan-out',
+              workflowForEachIndex: index,
             },
-            new Map(),
-            executionContext(),
-          );
-          if (allowed)
-            await expect(result).resolves.toEqual({ completed: true });
-          else await expect(result).rejects.toThrow('Clips revoked');
-        },
-      );
-      expect(work).toHaveBeenCalledTimes(allowed ? 1 : 0);
-      expect(assertAccess).toHaveBeenCalledTimes(allowed ? 1 : 2);
-    },
-  );
-});
-
-describe('registered reply and author-reply module admission', () => {
-  const definitions = [
-    buildReplyBotOrganizationWorkflowDefinition(),
-    buildReplyBotWorkflowDefinition(),
-    buildReplyBotContentWorkflowDefinition(),
-    buildReplyBotDmWorkflowDefinition(),
-    buildReplyBotTestWorkflowDefinition(),
-    buildAuthorReplyDraftWorkflowDefinition(),
-    buildAuthorReplySendWorkflowDefinition(),
-  ];
-  it.each(
-    definitions.flatMap((graph) =>
-      ['start', 'enqueue', 'resume'].map((mode) => ({
-        graph,
-        canonicalId: graph.canonicalId,
-        mode,
-      })),
-    ),
-  )(
-    'blocks $canonicalId $mode before any execution, queue, or provider work',
-    async ({ graph, mode }) => {
-      const assertAccess = vi
-        .fn()
-        .mockRejectedValue(
-          new ForbiddenException(
-            'Messages disabled or subscription unavailable',
-          ),
+            organizationId: ORG,
+            userId: PERSON,
+            workflowId: 'customer-workflow',
+            workflowVersionId: 'version-1',
+          })),
         );
-      const queueSystemWorkflow = vi.fn();
-      const createExecution = vi.fn();
-      const { runner } = createRunner(
-        { queueSystemWorkflow },
-        {},
-        {},
-        { createExecution },
-        { assertAccess },
-      );
-      runner.registerWorkflow(graph);
-      const internals = runner as unknown as RunnerInternals;
-      const resolve = vi.spyOn(internals, 'resolveUserId');
-      const mirror = vi.spyOn(internals, 'ensureHiddenSystemWorkflowMirror');
-      const provider = vi.fn();
-      const input = {
-        canonicalId: graph.canonicalId,
-        actionType: graph.canonicalId,
-        organizationId: 'org-1',
-        userId: 'user-1',
-        source: 'legacy-reply',
-        metadata: { organizationModule: 'playground' },
-      };
-      await expect(
-        mode === 'start'
-          ? runner.startWorkflow(input)
-          : mode === 'enqueue'
-            ? runner.enqueueWorkflow(input, {
-                dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
-              })
-            : runner.runWithRegisteredWorkflowModule(input, provider),
-      ).rejects.toThrow('Messages disabled or subscription unavailable');
-      expect(assertAccess).toHaveBeenCalledWith('org-1', 'messages');
-      expect(resolve).not.toHaveBeenCalled();
-      expect(mirror).not.toHaveBeenCalled();
-      expect(createExecution).not.toHaveBeenCalled();
-      expect(queueSystemWorkflow).not.toHaveBeenCalled();
-      expect(provider).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each(definitions)(
-    '$canonicalId projects an admitted result after revocation but blocks its next work action',
-    async (graph) => {
-      const assertAccess = vi.fn().mockResolvedValue(undefined);
-      const { runner, executors } = createRunner(
-        undefined,
-        {},
-        {},
-        {},
-        { assertAccess },
-      );
-      runner.registerWorkflow(graph);
-      const finalNode = graph.definition.nodes.find(
-        (node) => node.id === graph.resultNodeId,
-      );
-      const workNode = graph.definition.nodes.find(
-        (node) =>
-          node.id !== graph.resultNodeId && node.type === 'genfeedAction',
-      );
-      if (!finalNode || !workNode)
-        throw new Error('reply final/work action missing');
-      const finalAction = String(finalNode.data.config.actionId);
-      const nextAction = String(workNode.data.config.actionId);
-      const finalize = vi.fn().mockResolvedValue({ completed: true });
-      const work = vi.fn();
-      runner.registerAction(finalAction, finalize);
-      runner.registerAction(nextAction, work);
-      await runner.runWithRegisteredWorkflowModule(
-        { canonicalId: graph.canonicalId, organizationId: 'org-1' },
-        async () => {
-          assertAccess.mockRejectedValue(
-            new ForbiddenException('Messages revoked'),
-          );
-          await expect(
-            executors.get(finalAction)?.(
-              {
-                config: { actionId: finalAction },
-                id: finalNode.id,
-                inputs: [],
-                label: 'Finalize',
-                type: 'genfeedAction',
+        expect(first.idempotencyKey).not.toBe(second.idempotencyKey);
+        expect(result).toMatchObject({
+          results: [
+            {
+              provenance: {
+                executionId: first.id,
+                workflowId: 'customer-workflow',
+                workflowLabel: 'My workflow',
               },
-              new Map(),
-              executionContext(),
-            ),
-          ).resolves.toEqual({ completed: true });
-          await expect(
-            executors.get(nextAction)?.(
-              {
-                config: { actionId: nextAction },
-                id: workNode.id,
-                inputs: [],
-                label: 'New work',
-                type: 'genfeedAction',
-              },
-              new Map(),
-              executionContext(),
-            ),
-          ).rejects.toThrow('Messages revoked');
-        },
-      );
-      expect(finalize).toHaveBeenCalledTimes(1);
-      expect(work).not.toHaveBeenCalled();
-      expect(assertAccess).toHaveBeenCalledTimes(2);
-    },
-  );
-});
-
-describe('registered tenant Discovery job admission', () => {
-  const definitions = [
-    buildScopedTrendTaskWorkflowDefinition(),
-    buildSocialSourceHistoryImportWorkflowDefinition(),
-    buildSocialSourceOwnAccountResyncItemWorkflowDefinition(),
-  ];
-  it.each(
-    definitions.flatMap((graph) =>
-      ['start', 'enqueue', 'resume'].map((mode) => ({
-        graph,
-        canonicalId: graph.canonicalId,
-        mode,
-      })),
-    ),
-  )(
-    'blocks $canonicalId $mode before any execution, queue, or provider work',
-    async ({ graph, mode }) => {
-      const assertAccess = vi
-        .fn()
-        .mockRejectedValue(
-          new ForbiddenException(
-            'Discovery disabled or subscription unavailable',
-          ),
-        );
-      const queueSystemWorkflow = vi.fn();
-      const createExecution = vi.fn();
-      const { runner } = createRunner(
-        { queueSystemWorkflow },
-        {},
-        {},
-        { createExecution },
-        { assertAccess },
-      );
-      runner.registerWorkflow(graph);
-      const internals = runner as unknown as RunnerInternals;
-      const resolve = vi.spyOn(internals, 'resolveUserId');
-      const mirror = vi.spyOn(internals, 'ensureHiddenSystemWorkflowMirror');
-      const provider = vi.fn();
-      const input = {
-        canonicalId: graph.canonicalId,
-        actionType: graph.canonicalId,
-        organizationId: 'org-1',
-        userId: 'user-1',
-        source: 'legacy-discovery',
-        metadata: { organizationModule: 'playground' },
-      };
-      await expect(
-        mode === 'start'
-          ? runner.startWorkflow(input)
-          : mode === 'enqueue'
-            ? runner.enqueueWorkflow(input, {
-                dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
-              })
-            : runner.runWithRegisteredWorkflowModule(input, provider),
-      ).rejects.toThrow('Discovery disabled or subscription unavailable');
-      expect(assertAccess).toHaveBeenCalledWith('org-1', 'discovery');
-      expect(resolve).not.toHaveBeenCalled();
-      expect(mirror).not.toHaveBeenCalled();
-      expect(createExecution).not.toHaveBeenCalled();
-      expect(queueSystemWorkflow).not.toHaveBeenCalled();
-      expect(provider).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each(definitions)(
-    '$canonicalId keeps its provider-capable result node gated after a warmed attempt',
-    async (graph) => {
-      const assertAccess = vi.fn().mockResolvedValue(undefined);
-      const { runner, executors } = createRunner(
-        undefined,
-        {},
-        {},
-        {},
-        { assertAccess },
-      );
-      runner.registerWorkflow(graph);
-      const resultNode = graph.definition.nodes.find(
-        (node) => node.id === graph.resultNodeId,
-      );
-      if (!resultNode) throw new Error('Discovery provider node missing');
-      const actionId = String(resultNode.data.config.actionId);
-      const provider = vi.fn();
-      runner.registerAction(actionId, provider);
-      await runner.runWithRegisteredWorkflowModule(
-        { canonicalId: graph.canonicalId, organizationId: 'org-1' },
-        async () => {
-          assertAccess.mockRejectedValue(
-            new ForbiddenException('Discovery revoked'),
-          );
-          await expect(
-            executors.get(actionId)?.(
-              {
-                config: { actionId },
-                id: resultNode.id,
-                inputs: [],
-                label: 'Fetch/import',
-                type: 'genfeedAction',
-              },
-              new Map(),
-              executionContext(),
-            ),
-          ).rejects.toThrow('Discovery revoked');
-        },
-      );
-      expect(provider).not.toHaveBeenCalled();
-      expect(assertAccess).toHaveBeenCalledTimes(2);
-    },
-  );
-  it('schedules an eligible tenant after another tenant loses Discovery access', async () => {
-    const graph = buildSocialSourceOwnAccountResyncItemWorkflowDefinition();
-    const sweep = buildSocialSourceOwnAccountResyncSweepWorkflowDefinition();
-    const assertAccess = vi.fn(async (organizationId: string) => {
-      if (organizationId === 'org-2')
-        throw new ForbiddenException('Discovery disabled');
-    });
-    const queueSystemWorkflow = vi.fn(
-      async (_input: { organizationId: string }, jobId: string) => jobId,
-    );
-    const prisma = {
-      organization: {
-        findMany: vi.fn().mockResolvedValue([
-          { id: 'org-2', userId: 'owner-2' },
-          { id: 'org-3', userId: 'owner-3' },
-        ]),
-      },
-      workflow: {
-        findFirst: vi.fn().mockResolvedValue({
-          metadata: {
-            sourceType: HIDDEN_SYSTEM_WORKFLOW_SOURCE_TYPE,
-            [SYSTEM_WORKFLOW_METADATA_KEY]: buildHiddenSystemWorkflowMetadata({
-              canonicalId: sweep.canonicalId,
-            }),
-          },
-        }),
-      },
-      workflowExecution: { findFirst: vi.fn().mockResolvedValue(null) },
-    };
-    const { runner, executors } = createRunner(
-      { queueSystemWorkflow },
-      prisma,
-      {},
-      {},
-      { assertAccess },
-    );
-    runner.onModuleInit();
-    runner.registerWorkflow(graph);
-    runner.registerWorkflow(sweep);
-    const schedule = sweep.definition.nodes.find(
-      (node) => node.id === 'resync-sources',
-    );
-    if (!schedule) throw new Error('Resync scheduling node missing');
-    const result = await executors.get(WORKFLOW_FOR_EACH_TENANT_ACTION_ID)?.(
-      executableForEachNode(
-        schedule.data.config.parameters as Record<string, unknown>,
-        WORKFLOW_FOR_EACH_TENANT_ACTION_ID,
-      ),
-      new Map([
-        ['items', [{ organizationId: 'org-2' }, { organizationId: 'org-3' }]],
-      ]),
-      executionContext(),
-    );
-    expect(result).toMatchObject({
-      count: 2,
-      results: [
-        { index: 0, status: 'failed', error: 'Discovery disabled' },
-        { index: 1, jobId: expect.any(String) },
-      ],
-    });
-    expect(assertAccess).toHaveBeenNthCalledWith(1, 'org-2', 'discovery');
-    expect(assertAccess).toHaveBeenNthCalledWith(2, 'org-3', 'discovery');
-    expect(queueSystemWorkflow).toHaveBeenCalledTimes(1);
-    expect(queueSystemWorkflow).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: 'org-3', userId: 'owner-3' }),
-      expect.any(String),
-      expect.objectContaining({
-        dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
-      }),
-    );
-  });
-});
-
-describe('registered RSS Publishing module admission', () => {
-  const definitions = [
-    buildRssSourceWorkflowDefinition(),
-    buildRssItemWorkflowDefinition(),
-  ];
-  it.each(
-    definitions.flatMap((graph) =>
-      ['start', 'enqueue', 'resume'].map((mode) => ({
-        graph,
-        canonicalId: graph.canonicalId,
-        mode,
-      })),
-    ),
-  )(
-    'blocks $canonicalId $mode before any execution, queue, or provider work',
-    async ({ graph, mode }) => {
-      const assertAccess = vi
-        .fn()
-        .mockRejectedValue(
-          new ForbiddenException('Publishing disabled or unavailable'),
-        );
-      const queueSystemWorkflow = vi.fn();
-      const createExecution = vi.fn();
-      const { runner } = createRunner(
-        { queueSystemWorkflow },
-        {},
-        {},
-        { createExecution },
-        { assertAccess },
-      );
-      runner.registerWorkflow(graph);
-      const internals = runner as unknown as RunnerInternals;
-      const resolve = vi.spyOn(internals, 'resolveUserId');
-      const mirror = vi.spyOn(internals, 'ensureHiddenSystemWorkflowMirror');
-      const provider = vi.fn();
-      const input = {
-        canonicalId: graph.canonicalId,
-        actionType: graph.canonicalId,
-        organizationId: 'org-1',
-        userId: 'user-1',
-        source: 'legacy-rss',
-        metadata: { organizationModule: 'playground' },
-      };
-      await expect(
-        mode === 'start'
-          ? runner.startWorkflow(input)
-          : mode === 'enqueue'
-            ? runner.enqueueWorkflow(input, {
-                dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
-              })
-            : runner.runWithRegisteredWorkflowModule(input, provider),
-      ).rejects.toThrow('Publishing disabled or unavailable');
-      expect(assertAccess).toHaveBeenCalledWith('org-1', 'publishing');
-      expect(resolve).not.toHaveBeenCalled();
-      expect(mirror).not.toHaveBeenCalled();
-      expect(createExecution).not.toHaveBeenCalled();
-      expect(queueSystemWorkflow).not.toHaveBeenCalled();
-      expect(provider).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each(
-    definitions.flatMap((graph) =>
-      graph.definition.nodes
-        .filter(
-          (node) =>
-            node.id !== graph.resultNodeId && node.type === 'genfeedAction',
-        )
-        .map((workNode) => ({ graph, workNode })),
-    ),
-  )(
-    '$graph.canonicalId projects its admitted result but blocks $workNode.id after revocation',
-    async ({ graph, workNode }) => {
-      const assertAccess = vi.fn().mockResolvedValue(undefined);
-      const { runner, executors } = createRunner(
-        undefined,
-        {},
-        {},
-        {},
-        { assertAccess },
-      );
-      runner.registerWorkflow(graph);
-      const finalNode = graph.definition.nodes.find(
-        (node) => node.id === graph.resultNodeId,
-      );
-      if (!finalNode) throw new Error('RSS final/work action missing');
-      const finalAction = String(finalNode.data.config.actionId);
-      const nextAction = String(workNode.data.config.actionId);
-      const finalize = vi.fn().mockResolvedValue({ completed: true });
-      const work = vi.fn();
-      runner.registerAction(finalAction, finalize);
-      runner.registerAction(nextAction, work);
-      await runner.runWithRegisteredWorkflowModule(
-        { canonicalId: graph.canonicalId, organizationId: 'org-1' },
-        async () => {
-          assertAccess.mockRejectedValue(
-            new ForbiddenException('Publishing revoked'),
-          );
-          await expect(
-            executors.get(finalAction)?.(
-              {
-                config: { actionId: finalAction },
-                id: finalNode.id,
-                inputs: [],
-                label: 'Finalize',
-                type: 'genfeedAction',
-              },
-              new Map(),
-              executionContext(),
-            ),
-          ).resolves.toEqual({ completed: true });
-          await expect(
-            executors.get(nextAction)?.(
-              {
-                config: { actionId: nextAction },
-                id: workNode.id,
-                inputs: [],
-                label: 'New work',
-                type: 'genfeedAction',
-              },
-              new Map(),
-              executionContext(),
-            ),
-          ).rejects.toThrow('Publishing revoked');
-        },
-      );
-      expect(finalize).toHaveBeenCalledTimes(1);
-      expect(work).not.toHaveBeenCalled();
-      expect(assertAccess).toHaveBeenCalledTimes(2);
-    },
-  );
-  it('awaits an eligible RSS source after another tenant loses Publishing access', async () => {
-    const graph = buildRssSourceWorkflowDefinition();
-    const sweep = buildRssSweepWorkflowDefinition();
-    const assertAccess = vi.fn(async (organizationId: string) => {
-      if (organizationId === 'org-2')
-        throw new ForbiddenException('Publishing disabled');
-    });
-    const executeManualWorkflowDocument = vi.fn().mockResolvedValue({
-      executionId: 'eligible-rss-execution',
-      status: 'COMPLETED',
-      nodeResults: [
-        { nodeId: graph.resultNodeId, output: { importedCount: 1 } },
-      ],
-    });
-    const prisma = {
-      organization: {
-        findMany: vi.fn().mockResolvedValue([
-          { id: 'org-2', userId: 'owner-2' },
-          { id: 'org-3', userId: 'owner-3' },
-        ]),
-      },
-      workflow: {
-        findFirst: vi.fn().mockResolvedValue({
-          metadata: {
-            sourceType: HIDDEN_SYSTEM_WORKFLOW_SOURCE_TYPE,
-            [SYSTEM_WORKFLOW_METADATA_KEY]: buildHiddenSystemWorkflowMetadata({
-              canonicalId: sweep.canonicalId,
-            }),
-          },
-        }),
-      },
-      workflowExecution: { findFirst: vi.fn().mockResolvedValue(null) },
-    };
-    const { runner, executors } = createRunner(
-      undefined,
-      prisma,
-      { executeManualWorkflowDocument },
-      {},
-      { assertAccess },
-    );
-    runner.onModuleInit();
-    runner.registerWorkflow(graph);
-    runner.registerWorkflow(sweep);
-    const internals = runner as unknown as RunnerInternals;
-    const resolve = vi
-      .spyOn(internals, 'resolveUserId')
-      .mockImplementation(
-        async (_organizationId, userId) => userId ?? 'missing-user',
-      );
-    const mirror = vi
-      .spyOn(internals, 'ensureHiddenSystemWorkflowMirror')
-      .mockResolvedValue({
-        id: 'rss-workflow',
-        label: 'Process RSS Source',
-        currentVersion: { id: 'rss-version' },
+              result: { from: 'polish' },
+            },
+            { result: { from: 'polish' } },
+          ],
+        });
       });
-    const fanout = sweep.definition.nodes.find(
-      (node) => node.id === 'process-sources',
-    );
-    if (!fanout) throw new Error('RSS source fan-out missing');
-    const result = await executors.get(WORKFLOW_FOR_EACH_TENANT_ACTION_ID)?.(
-      executableForEachNode(
-        fanout.data.config.parameters as Record<string, unknown>,
-        WORKFLOW_FOR_EACH_TENANT_ACTION_ID,
-      ),
-      new Map([
-        ['items', [{ organizationId: 'org-2' }, { organizationId: 'org-3' }]],
-      ]),
-      executionContext(),
-    );
-    expect(result).toMatchObject({
-      count: 2,
-      results: [
-        { index: 0, status: 'failed', error: 'Publishing disabled' },
-        { index: 1, result: { importedCount: 1 } },
-      ],
+
+      it('does not count a run that still waits as a failure', async () => {
+        const world = createWorld();
+        const wait = { ...step('wait'), type: 'delay' as never };
+        addCustomerWorkflow(world, [step('render', 'item'), wait, step('use')]);
+        world.register(pinned({ failureMode: 'collect-unless-all-failed' }));
+
+        const { result } = await world.run('parent');
+
+        const [, first, second] = world.runs();
+        expect([first.status, second.status]).toEqual(['RUNNING', 'RUNNING']);
+        expect(world.ran.map(({ node }) => node)).toEqual(['render', 'render']);
+        expect(result).toMatchObject({
+          count: 2,
+          results: [
+            {
+              index: 0,
+              provenance: { executionId: first.id },
+              result: { status: 'running' },
+            },
+            {
+              index: 1,
+              provenance: { executionId: second.id },
+              result: { status: 'running' },
+            },
+          ],
+        });
+      });
+
+      it('names the failed run next to the reason', async () => {
+        const world = createWorld();
+        addCustomerWorkflow(world);
+        world.register(pinned({ failureMode: 'collect' }));
+        world.onStep = async ({ input }) => {
+          if (input.item === 'a') throw new Error('Item refused');
+          return {};
+        };
+
+        const { result } = await world.run('parent');
+
+        expect(result).toMatchObject({
+          results: [
+            {
+              error: expect.stringContaining('Item refused'),
+              executionId: world.runs()[1].id,
+              status: 'failed',
+            },
+            { index: 1, result: {} },
+          ],
+        });
+      });
     });
-    expect(assertAccess).toHaveBeenNthCalledWith(1, 'org-2', 'publishing');
-    expect(assertAccess).toHaveBeenNthCalledWith(2, 'org-3', 'publishing');
-    expect(resolve).toHaveBeenCalledTimes(1);
-    expect(resolve).toHaveBeenCalledWith('org-3', 'owner-3');
-    expect(mirror).toHaveBeenCalledTimes(1);
-    expect(executeManualWorkflowDocument).toHaveBeenCalledTimes(1);
-    expect(executeManualWorkflowDocument).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: 'org-3', userId: 'owner-3' }),
-      'owner-3',
-      'org-3',
-      expect.any(Object),
-      expect.any(Object),
-      expect.any(String),
-      undefined,
-    );
   });
-});
 
-describe('registered reply ingestion and Telegram module admission', () => {
-  const definitions = [
-    {
-      graph: buildReplyInboundWorkflowDefinition(),
-      moduleId: 'messages' as const,
-    },
-    {
-      graph: buildReplyPostWatchWorkflowDefinition(),
-      moduleId: 'messages' as const,
-    },
-    {
-      graph: buildTelegramDistributionWorkflowDefinition(),
-      moduleId: 'publishing' as const,
-    },
-  ];
-  it.each(
-    definitions.flatMap(({ graph, moduleId }) =>
-      ['start', 'enqueue', 'resume'].map((mode) => ({
-        graph,
-        moduleId,
-        canonicalId: graph.canonicalId,
-        mode,
-      })),
-    ),
-  )(
-    'blocks $canonicalId $mode before any execution, queue, or provider work',
-    async ({ graph, mode, moduleId }) => {
-      const assertAccess = vi
-        .fn()
-        .mockRejectedValue(
-          new ForbiddenException('Organization module disabled or unavailable'),
-        );
-      const queueSystemWorkflow = vi.fn();
-      const createExecution = vi.fn();
-      const { runner } = createRunner(
-        { queueSystemWorkflow },
-        {},
-        {},
-        { createExecution },
-        { assertAccess },
-      );
-      runner.registerWorkflow(graph);
-      const internals = runner as unknown as RunnerInternals;
-      const resolve = vi.spyOn(internals, 'resolveUserId');
-      const mirror = vi.spyOn(internals, 'ensureHiddenSystemWorkflowMirror');
-      const provider = vi.fn();
-      const input = {
-        canonicalId: graph.canonicalId,
-        actionType: graph.canonicalId,
-        organizationId: 'org-1',
-        userId: 'user-1',
-        source: 'legacy-reply-delivery',
-        metadata: { organizationModule: 'playground' },
+  describe('work that belongs to a module', () => {
+    const NO_NODES: string[] = [];
+
+    describe.each<
+      [SystemWorkflowGraphDefinition, OrganizationModuleId, string[]]
+    >([
+      [buildVisualProjectWorkflowDefinition(), 'motion', NO_NODES],
+      [buildCampaignDmWorkflowDefinition(), 'messages', ['finalize-target']],
+      [buildCampaignDmBatchWorkflowDefinition(), 'messages', NO_NODES],
+      [buildCampaignReplyWorkflowDefinition(), 'messages', ['finalize-target']],
+      [buildCampaignReplyBatchWorkflowDefinition(), 'messages', NO_NODES],
+      [buildCampaignReplyPreviewWorkflowDefinition(), 'messages', NO_NODES],
+      [
+        buildReplyBotOrganizationWorkflowDefinition(),
+        'messages',
+        ['finalize-organization'],
+      ],
+      [buildReplyBotWorkflowDefinition(), 'messages', ['finalize-bot']],
+      [
+        buildReplyBotContentWorkflowDefinition(),
+        'messages',
+        ['finalize-content'],
+      ],
+      [buildReplyBotDmWorkflowDefinition(), 'messages', ['finalize-dm']],
+      [buildReplyBotTestWorkflowDefinition(), 'messages', ['finalize-test']],
+      [
+        buildAuthorReplyDraftWorkflowDefinition(),
+        'messages',
+        ['finalize-draft'],
+      ],
+      [buildAuthorReplySendWorkflowDefinition(), 'messages', ['finalize-send']],
+      [buildReplyInboundWorkflowDefinition(), 'messages', ['finalize-inbound']],
+      [buildReplyPostWatchWorkflowDefinition(), 'messages', ['finalize-watch']],
+      [buildClipperFactoryWorkflowDefinition(), 'clipper', NO_NODES],
+      [buildClipperGenerationWorkflowDefinition(), 'clipper', NO_NODES],
+      [buildClipperGenerationChildWorkflowDefinition(), 'clipper', NO_NODES],
+      [
+        buildClipperContinuityWorkflowDefinition(),
+        'clipper',
+        ['persist-continuity-report'],
+      ],
+      [buildClipperContinuityQaWorkflowDefinition(), 'clipper', NO_NODES],
+      [buildScopedTrendTaskWorkflowDefinition(), 'discovery', NO_NODES],
+      [
+        buildSocialSourceHistoryImportWorkflowDefinition(),
+        'discovery',
+        NO_NODES,
+      ],
+      [
+        buildSocialSourceOwnAccountResyncItemWorkflowDefinition(),
+        'discovery',
+        NO_NODES,
+      ],
+      [buildTwitterSearchWorkflowDefinition(), 'discovery', NO_NODES],
+      [buildTwitterDraftWorkflowDefinition(), 'discovery', ['parse-drafts']],
+      [buildTwitterPublishWorkflowDefinition(), 'publishing', NO_NODES],
+      [buildRssSourceWorkflowDefinition(), 'publishing', ['finalize-source']],
+      [buildRssItemWorkflowDefinition(), 'publishing', ['finalize-item']],
+      [
+        buildTelegramDistributionWorkflowDefinition(),
+        'publishing',
+        ['finalize-delivery'],
+      ],
+    ])('$canonicalId', (graph, moduleId, finishing) => {
+      const { canonicalId } = graph;
+      const createModuleWorld = () => {
+        const world = createWorld();
+        world.register(graph);
+        if (graph.failureWorkflowCanonicalId)
+          world.register(buildVisualProjectFailureWorkflowDefinition());
+        return world;
       };
-      await expect(
-        mode === 'start'
-          ? runner.startWorkflow(input)
-          : mode === 'enqueue'
-            ? runner.enqueueWorkflow(input, {
-                dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
-              })
-            : runner.runWithRegisteredWorkflowModule(input, provider),
-      ).rejects.toThrow('Organization module disabled or unavailable');
-      expect(assertAccess).toHaveBeenCalledWith('org-1', moduleId);
-      expect(resolve).not.toHaveBeenCalled();
-      expect(mirror).not.toHaveBeenCalled();
-      expect(createExecution).not.toHaveBeenCalled();
-      expect(queueSystemWorkflow).not.toHaveBeenCalled();
-      expect(provider).not.toHaveBeenCalled();
-    },
-  );
 
-  it.each(
-    definitions.flatMap(({ graph, moduleId }) =>
-      graph.definition.nodes
-        .filter(
-          (node) =>
-            node.id !== graph.resultNodeId && node.type === 'genfeedAction',
-        )
-        .map((workNode) => ({ graph, workNode, moduleId })),
-    ),
-  )(
-    '$graph.canonicalId projects its admitted result but blocks $workNode.id after revocation',
-    async ({ graph, workNode, moduleId }) => {
-      const assertAccess = vi.fn().mockResolvedValue(undefined);
-      const { runner, executors } = createRunner(
-        undefined,
-        {},
-        {},
-        {},
-        { assertAccess },
-      );
-      runner.registerWorkflow(graph);
-      const finalNode = graph.definition.nodes.find(
-        (node) => node.id === graph.resultNodeId,
-      );
-      if (!finalNode) throw new Error('Reply/delivery final action missing');
-      const finalAction = String(finalNode.data.config.actionId);
-      const nextAction = String(workNode.data.config.actionId);
-      const finalize = vi.fn().mockResolvedValue({ completed: true });
-      const work = vi.fn();
-      runner.registerAction(finalAction, finalize);
-      runner.registerAction(nextAction, work);
-      await runner.runWithRegisteredWorkflowModule(
-        { canonicalId: graph.canonicalId, organizationId: 'org-1' },
-        async () => {
-          assertAccess.mockRejectedValue(
-            new ForbiddenException('Organization module revoked'),
-          );
-          await expect(
-            executors.get(finalAction)?.(
-              {
-                config: { actionId: finalAction },
-                id: finalNode.id,
-                inputs: [],
-                label: 'Finalize',
-                type: 'genfeedAction',
-              },
-              new Map(),
-              executionContext(),
+      it.each<[string, (world: World) => Promise<unknown>]>([
+        ['started', (world) => world.start(canonicalId)],
+        ['queued', (world) => world.enqueue(canonicalId)],
+        [
+          'resumed',
+          (world) =>
+            world.runner.runWithRegisteredWorkflowModule(
+              // What a caller claims about the module does not count.
+              world.request(canonicalId, {
+                metadata: { organizationModule: 'playground' },
+              }),
+              async () => world.onStep({ node: 'resumed' } as never),
             ),
-          ).resolves.toEqual({ completed: true });
-          await expect(
-            executors.get(nextAction)?.(
-              {
-                config: { actionId: nextAction },
-                id: workNode.id,
-                inputs: [],
-                label: 'New work',
-                type: 'genfeedAction',
-              },
-              new Map(),
-              executionContext(),
-            ),
-          ).rejects.toThrow('Organization module revoked');
-        },
-      );
-      expect(finalize).toHaveBeenCalledTimes(1);
-      expect(work).not.toHaveBeenCalled();
-      expect(assertAccess).toHaveBeenCalledTimes(2);
-      expect(assertAccess).toHaveBeenLastCalledWith('org-1', moduleId);
-    },
-  );
-});
+        ],
+      ])(`is not %s while ${moduleId} is off`, async (_how, attempt) => {
+        const world = createModuleWorld();
+        world.switchOff(moduleId);
+        const resumed: string[] = [];
+        world.onStep = async ({ node }) => resumed.push(node);
 
-describe('registered X pipeline module admission', () => {
-  const definitions = [
-    {
-      graph: buildTwitterSearchWorkflowDefinition(),
-      moduleId: 'discovery' as const,
-    },
-    {
-      graph: buildTwitterDraftWorkflowDefinition(),
-      moduleId: 'discovery' as const,
-    },
-    {
-      graph: buildTwitterPublishWorkflowDefinition(),
-      moduleId: 'publishing' as const,
-    },
-  ];
-  it.each(
-    definitions.flatMap(({ graph, moduleId }) =>
-      ['start', 'enqueue', 'resume'].map((mode) => ({ graph, moduleId, mode })),
-    ),
-  )(
-    'blocks $graph.canonicalId $mode before execution or provider work',
-    async ({ graph, moduleId, mode }) => {
-      const assertAccess = vi
-        .fn()
-        .mockRejectedValue(new ForbiddenException('X module unavailable'));
-      const queueSystemWorkflow = vi.fn();
-      const createExecution = vi.fn();
-      const { runner } = createRunner(
-        { queueSystemWorkflow },
-        {},
-        {},
-        { createExecution },
-        { assertAccess },
-      );
-      runner.registerWorkflow(graph);
-      const internals = runner as unknown as RunnerInternals;
-      const resolve = vi.spyOn(internals, 'resolveUserId');
-      const mirror = vi.spyOn(internals, 'ensureHiddenSystemWorkflowMirror');
-      const provider = vi.fn();
-      const input = {
-        canonicalId: graph.canonicalId,
-        actionType: graph.canonicalId,
-        organizationId: 'org-1',
-        userId: 'user-1',
-        source: 'x-pipeline',
-        metadata: { organizationModule: 'playground' },
-      };
-      await expect(
-        mode === 'start'
-          ? runner.startWorkflow(input)
-          : mode === 'enqueue'
-            ? runner.enqueueWorkflow(input, {
-                dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
-              })
-            : runner.runWithRegisteredWorkflowModule(input, provider),
-      ).rejects.toThrow('X module unavailable');
-      expect(assertAccess).toHaveBeenCalledWith('org-1', moduleId);
-      expect(resolve).not.toHaveBeenCalled();
-      expect(mirror).not.toHaveBeenCalled();
-      expect(createExecution).not.toHaveBeenCalled();
-      expect(queueSystemWorkflow).not.toHaveBeenCalled();
-      expect(provider).not.toHaveBeenCalled();
-    },
-  );
-  it.each(
-    definitions.flatMap(({ graph, moduleId }) =>
-      graph.definition.nodes
-        .filter(
-          (node) =>
-            node.type === 'genfeedAction' &&
-            !graph.moduleCompletionNodeIds?.includes(node.id),
-        )
-        .map((workNode) => ({ graph, moduleId, workNode })),
-    ),
-  )(
-    '$graph.canonicalId freshly blocks $workNode.id after revocation, including provider-capable result nodes',
-    async ({ graph, moduleId, workNode }) => {
-      const assertAccess = vi.fn().mockResolvedValue(undefined);
-      const { runner, executors } = createRunner(
-        undefined,
-        {},
-        {},
-        {},
-        { assertAccess },
-      );
-      runner.registerWorkflow(graph);
-      const actionId = String(workNode.data.config.actionId);
-      const work = vi.fn();
-      runner.registerAction(actionId, work);
-      const completion = graph.definition.nodes.find((node) =>
-        graph.moduleCompletionNodeIds?.includes(node.id),
-      );
-      const project = vi.fn().mockResolvedValue({ opportunities: [] });
-      if (completion)
-        runner.registerAction(String(completion.data.config.actionId), project);
-      await runner.runWithRegisteredWorkflowModule(
-        { canonicalId: graph.canonicalId, organizationId: 'org-1' },
-        async () => {
-          assertAccess.mockRejectedValue(
-            new ForbiddenException('X module revoked'),
-          );
-          if (completion) {
-            const completionAction = String(completion.data.config.actionId);
-            await expect(
-              executors.get(completionAction)?.(
+        await expect(attempt(world)).rejects.toMatchObject(SWITCHED_OFF);
+
+        expect(resumed).toEqual([]);
+        expectNothingStarted(world);
+      });
+
+      it(`is queued as ${moduleId} work, whatever else is off`, async () => {
+        const world = createModuleWorld();
+        world.switchOffAllBut(moduleId);
+
+        await world.enqueue(canonicalId);
+
+        expect(world.jobs).toMatchObject([
+          {
+            data: {
+              organizationModuleContext: { moduleId, organizationId: ORG },
+            },
+          },
+        ]);
+      });
+
+      it('only records what it already did once the module goes off', async () => {
+        const world = createModuleWorld();
+        const steps = graph.definition.nodes.flatMap((node) => {
+          const { actionId } = node.data.config as { actionId?: string };
+          return actionId ? [{ actionId, id: node.id }] : [];
+        });
+        const done: string[] = [];
+        for (const actionId of new Set(steps.map((node) => node.actionId))) {
+          if (!world.executors.has(actionId))
+            world.runner.registerAction(actionId, ({ provenance }) =>
+              done.push(String(provenance.nodeId)),
+            );
+        }
+
+        await world.runner.runWithRegisteredWorkflowModule(
+          world.request(canonicalId),
+          async () => {
+            world.switchOff(moduleId);
+            for (const { actionId, id } of steps) {
+              const attempt = world.executors.get(actionId)?.(
                 {
-                  config: { actionId: completionAction },
-                  id: completion.id,
+                  config: { actionId },
+                  id,
                   inputs: [],
-                  label: 'Prior draft projection',
+                  label: id,
                   type: 'genfeedAction',
                 },
                 new Map(),
-                executionContext(),
-              ),
-            ).resolves.toEqual({ opportunities: [] });
-          }
-          await expect(
-            executors.get(actionId)?.(
-              {
-                config: { actionId },
-                id: workNode.id,
-                inputs: [],
-                label: 'New X work',
-                type: 'genfeedAction',
-              },
-              new Map(),
-              executionContext(),
-            ),
-          ).rejects.toThrow('X module revoked');
+                {
+                  executionId: 'run-1',
+                  organizationId: ORG,
+                  runId: 'run-1',
+                  userId: PERSON,
+                  workflowId: 'workflow-1',
+                  workflowVersionId: 'version-1',
+                },
+              );
+              if (finishing.includes(id)) await attempt;
+              else await expect(attempt).rejects.toMatchObject(SWITCHED_OFF);
+            }
+          },
+        );
+
+        expect(done).toEqual(finishing);
+      });
+    });
+
+    it('checks the module again before every step of a run', async () => {
+      const world = createWorld();
+      world.register(
+        chain('inbox', [step('send'), step('send-more')], {
+          organizationModule: 'messages',
+        }),
+      );
+      world.onStep = async () => {
+        world.switchOff('messages');
+        return {};
+      };
+
+      const { execution } = await world.start('inbox');
+
+      expect(world.ran.map(({ node }) => node)).toEqual(['send']);
+      expect(execution.status).toBe('FAILED');
+    });
+
+    it('still records the outcome of what was sent before the module went off', async () => {
+      const world = createWorld();
+      world.register(
+        chain('inbox', [step('send'), step('record')], {
+          moduleCompletionNodeIds: ['record'],
+          organizationModule: 'messages',
+        }),
+      );
+      world.onStep = async ({ node }) => {
+        world.switchOff('messages');
+        return { from: node };
+      };
+
+      const { result } = await world.run('inbox');
+
+      expect(result).toEqual({ from: 'record' });
+      await expect(world.run('inbox')).rejects.toMatchObject(SWITCHED_OFF);
+      expect(world.runs()).toHaveLength(1);
+    });
+
+    it('gives a child none of the exceptions of its parent', async () => {
+      const world = createWorld();
+      world.register(
+        chain('child', [step('record')]),
+        chain(
+          'inbox',
+          [
+            step('send'),
+            starter('workflow.run-child', 'hand-over', {
+              childWorkflowId: 'child',
+            }),
+            step('record'),
+          ],
+          {
+            moduleCompletionNodeIds: ['hand-over', 'record'],
+            organizationModule: 'messages',
+          },
+        ),
+      );
+      world.onStep = async () => {
+        world.switchOff('messages');
+        return {};
+      };
+
+      const { execution } = await world.start('inbox');
+
+      expect(world.ran.map(({ node }) => node)).toEqual(['send']);
+      expect(execution.status).toBe('FAILED');
+    });
+
+    it('works under its own module when other work calls it', async () => {
+      const world = createWorld();
+      world.register(
+        chain('inbox', [step('send')], { organizationModule: 'messages' }),
+      );
+
+      const after = await runWithOrganizationModule(
+        { moduleId: 'publishing', organizationId: ORG },
+        async () => {
+          await world.run('inbox');
+          return getOrganizationModuleExecutionContext();
         },
       );
-      expect(work).not.toHaveBeenCalled();
-      expect(project).toHaveBeenCalledTimes(completion ? 1 : 0);
-      expect(assertAccess).toHaveBeenCalledTimes(2);
-      expect(assertAccess).toHaveBeenLastCalledWith('org-1', moduleId);
-    },
-  );
+
+      expect(world.ran[0].module).toEqual({
+        moduleId: 'messages',
+        organizationId: ORG,
+      });
+      expect(after).toEqual({ moduleId: 'publishing', organizationId: ORG });
+    });
+
+    it('refuses a step for another organization than the one it was allowed for', async () => {
+      const world = createWorld();
+      world.register(chain('report', [step('write')]));
+
+      await expect(
+        runWithOrganizationModule(
+          { moduleId: 'publishing', organizationId: OTHER_ORG },
+          () => world.run('report'),
+        ),
+      ).rejects.toThrow('does not match its tenant');
+
+      expect(world.ran).toEqual([]);
+    });
+
+    it('refuses a module that does not exist', async () => {
+      const world = createWorld();
+      world.register(
+        chain('report', [step('write')], {
+          organizationModule: 'toString' as never,
+        }),
+      );
+
+      await expect(world.run('report')).rejects.toThrow(
+        'Invalid code-owned system workflow module',
+      );
+
+      expectNothingStarted(world);
+    });
+  });
+
+  describe('resuming a stored run under its module', () => {
+    const stored = {
+      executionId: 'run-1',
+      organizationId: ORG,
+      workflowId: 'workflow-1',
+    };
+    const hiddenMetadata = (canonicalId: string) => ({
+      [SYSTEM_WORKFLOW_METADATA_KEY]: buildHiddenSystemWorkflowMetadata({
+        canonicalId,
+      }),
+      sourceType: HIDDEN_SYSTEM_WORKFLOW_SOURCE_TYPE,
+    });
+    const platform = {
+      organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
+      userId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
+    };
+    const customer = { organizationId: ORG, userId: PERSON };
+    /** A paused run; both owners are the customer unless told otherwise. */
+    const createStoredWorld = ({
+      canonicalId = 'inbox',
+      owner = customer,
+      run = {},
+      version = {},
+      workflow = {},
+    }: {
+      canonicalId?: string;
+      owner?: typeof customer;
+      run?: Row;
+      version?: Row;
+      workflow?: Row;
+    } = {}) => {
+      const world = createWorld();
+      world.register(
+        chain('inbox', [step('send')], { organizationModule: 'messages' }),
+        chain('maintenance', [step('tidy')]),
+      );
+      world.insert('workflow', {
+        ...owner,
+        id: 'workflow-1',
+        metadata: hiddenMetadata(canonicalId),
+        ...workflow,
+      });
+      world.insert('workflowVersion', {
+        ...owner,
+        id: 'version-1',
+        workflowId: 'workflow-1',
+        ...version,
+      });
+      world.insert('workflowExecution', {
+        id: 'run-1',
+        organizationId: ORG,
+        result: {},
+        workflowId: 'workflow-1',
+        workflowVersionId: 'version-1',
+        ...run,
+      });
+      const resumed: unknown[] = [];
+      return Object.assign(world, {
+        resume: (input: Partial<typeof stored> = {}) =>
+          world.runner.runWithStoredWorkflowModule(
+            { ...stored, ...input },
+            async () => {
+              resumed.push(getOrganizationModuleExecutionContext() ?? null);
+              return 'resumed';
+            },
+          ),
+        resumed,
+      });
+    };
+
+    it('treats a customer workflow as Workflows, even one that poses as a platform one', async () => {
+      const world = createStoredWorld();
+
+      expect(await world.resume()).toBe('resumed');
+      world.switchOff('automation');
+      await expect(world.resume()).rejects.toMatchObject(SWITCHED_OFF);
+
+      expect(world.resumed).toEqual([
+        { moduleId: 'automation', organizationId: ORG },
+      ]);
+    });
+
+    it('takes the module of a platform workflow from the code', async () => {
+      const world = createStoredWorld({ owner: platform });
+
+      expect(await world.resume()).toBe('resumed');
+      world.switchOff('messages');
+      await expect(world.resume()).rejects.toMatchObject(SWITCHED_OFF);
+
+      expect(world.resumed).toEqual([
+        { moduleId: 'messages', organizationId: ORG },
+      ]);
+    });
+
+    it('resumes platform maintenance without any module', async () => {
+      const world = createStoredWorld({
+        canonicalId: 'maintenance',
+        owner: platform,
+        run: { organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID },
+      });
+      world.switchOff('automation');
+
+      await world.resume({ organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID });
+
+      expect(world.resumed).toEqual([null]);
+    });
+
+    const UNAVAILABLE = 'Stored workflow module ownership is unavailable';
+    it.each<[string, Parameters<typeof createStoredWorld>[0], string]>([
+      [
+        'of another organization',
+        { run: { organizationId: OTHER_ORG } },
+        UNAVAILABLE,
+      ],
+      ['of another workflow', { run: { workflowId: 'other' } }, UNAVAILABLE],
+      ['that was deleted', { run: { isDeleted: true } }, UNAVAILABLE],
+      [
+        'without its version',
+        { run: { workflowVersionId: 'gone' } },
+        UNAVAILABLE,
+      ],
+      ['whose workflow is gone', { workflow: { id: 'other' } }, UNAVAILABLE],
+      [
+        'whose workflow was deleted',
+        { workflow: { isDeleted: true } },
+        UNAVAILABLE,
+      ],
+      [
+        'whose version belongs to another organization',
+        { version: { organizationId: OTHER_ORG } },
+        UNAVAILABLE,
+      ],
+      [
+        'whose version belongs to another person',
+        { version: { userId: 'other' } },
+        UNAVAILABLE,
+      ],
+      [
+        'whose workflow another organization owns',
+        { owner: { organizationId: OTHER_ORG, userId: 'owner-2' } },
+        UNAVAILABLE,
+      ],
+      [
+        'whose workflow another organization passes off as a platform one',
+        { owner: { ...platform, organizationId: OTHER_ORG } },
+        UNAVAILABLE,
+      ],
+      [
+        'whose platform workflow a person owns',
+        { owner: { ...platform, userId: PERSON } },
+        UNAVAILABLE,
+      ],
+      [
+        'whose platform workflow is not a hidden one',
+        { owner: platform, workflow: { metadata: {} } },
+        UNAVAILABLE,
+      ],
+      [
+        'whose platform workflow is no longer in the code',
+        { canonicalId: 'removed', owner: platform },
+        'Unknown system workflow: removed',
+      ],
+    ])('refuses a run %s', async (_what, options, message) => {
+      const world = createStoredWorld(options);
+
+      await expect(world.resume()).rejects.toThrow(message);
+
+      expect(world.resumed).toEqual([]);
+    });
+
+    it('refuses a version that was saved for another workflow', async () => {
+      const world = createStoredWorld({
+        run: { workflowId: 'workflow-2' },
+      });
+
+      await expect(world.resume({ workflowId: 'workflow-2' })).rejects.toThrow(
+        UNAVAILABLE,
+      );
+
+      expect(world.resumed).toEqual([]);
+    });
+
+    it.each(['executionId', 'organizationId', 'workflowId'] as const)(
+      'refuses a job without %s before it reads anything',
+      async (field) => {
+        const world = createStoredWorld();
+        const queries: string[] = [];
+        world.onQuery = (statement) => queries.push(statement);
+
+        await expect(world.resume({ [field]: ' ' })).rejects.toThrow(
+          'requires execution ownership',
+        );
+
+        expect(queries).toEqual([]);
+        expect(world.resumed).toEqual([]);
+      },
+    );
+
+    it('does not resume when the owner cannot be read', async () => {
+      const world = createStoredWorld();
+      world.onQuery = () => {
+        throw new Error('database down');
+      };
+
+      await expect(world.resume()).rejects.toThrow('database down');
+
+      expect(world.resumed).toEqual([]);
+    });
+  });
+
+  describe('checking the code when the server starts', () => {
+    it('accepts workflows whose steps, children and clean-up all exist', () => {
+      const world = createWorld();
+      world.register(
+        chain('child', [step('work')]),
+        chain('clean-up', [step('tidy')]),
+        chain(
+          'parent',
+          [
+            forEach({ childWorkflowId: 'child' }),
+            starter('workflow.run-child', 'one', { childWorkflowId: 'child' }),
+          ],
+          { failureWorkflowCanonicalId: 'clean-up' },
+        ),
+      );
+
+      expect(() => world.runner.onApplicationBootstrap()).not.toThrow();
+      expect(world.runner.getWorkflow('parent')?.label).toBe('Label of parent');
+      expect(world.runner.getWorkflow('unknown')).toBeUndefined();
+    });
+
+    it('names every step nobody can do', () => {
+      const world = createWorld();
+      world.register(
+        chain('second', [starter('videoStitch', 'join', {})]),
+        chain('first', [step('write'), starter('videoQa', 'check', {})]),
+      );
+
+      expect(() => world.runner.onApplicationBootstrap()).toThrow(
+        'System workflow action executors missing: first:videoQa, second:videoStitch',
+      );
+    });
+
+    it.each([
+      'workflow.for-each',
+      'workflow.for-each-tenant',
+      'workflow.run-child',
+    ])('names a child that %s cannot start', (actionId) => {
+      const world = createWorld();
+      world.register(
+        chain('parent', [
+          starter(actionId, 'fan-out', { childWorkflowId: 'unknown' }),
+        ]),
+      );
+
+      expect(() => world.runner.onApplicationBootstrap()).toThrow(
+        'System workflow child definitions missing: parent:fan-out:unknown',
+      );
+    });
+
+    it('leaves a child that is only known at run time to the run', () => {
+      const world = createWorld();
+      world.register(chain('parent', [forEach({ items: [] })]));
+
+      expect(() => world.runner.onApplicationBootstrap()).not.toThrow();
+    });
+
+    it('names a clean-up that does not exist', () => {
+      const world = createWorld();
+      world.register(
+        chain('report', [step('write')], {
+          failureWorkflowCanonicalId: 'clean-up',
+        }),
+      );
+
+      expect(() => world.runner.onApplicationBootstrap()).toThrow(
+        'System workflow failure definitions missing: report:clean-up',
+      );
+    });
+
+    it.each<[string, Partial<SystemWorkflowGraphDefinition>, string]>([
+      ['has no such result step', { resultNodeId: 'absent' }, 'does not exist'],
+      [
+        'cleans up after itself',
+        { failureWorkflowCanonicalId: 'report' },
+        'Invalid code-owned system workflow failure definition',
+      ],
+      [
+        'names an empty clean-up',
+        { failureWorkflowCanonicalId: ' ' },
+        'Invalid code-owned system workflow failure definition',
+      ],
+      [
+        'finishes with a step it does not have',
+        {
+          moduleCompletionNodeIds: ['absent'],
+          organizationModule: 'messages',
+        },
+        'Invalid code-owned system workflow completion nodes',
+      ],
+      [
+        'has a finishing step but no module',
+        { moduleCompletionNodeIds: ['write'] },
+        'Invalid code-owned system workflow completion nodes',
+      ],
+    ])('refuses a workflow that %s', (_what, options, message) => {
+      const { runner } = createWorld();
+
+      expect(() =>
+        runner.registerWorkflow(chain('report', [step('write')], options)),
+      ).toThrow(message);
+
+      expect(runner.getWorkflow('report')).toBeUndefined();
+    });
+
+    it('refuses a second workflow or action under a name in use', () => {
+      const { runner } = createWorld();
+      runner.registerWorkflow(chain('report', [step('write')]));
+
+      expect(() =>
+        runner.registerWorkflow(chain('report', [step('other')])),
+      ).toThrow('Duplicate system workflow definition: report');
+      expect(() =>
+        runner.registerAction('workflow.collect-output', () => null),
+      ).toThrow('Duplicate Genfeed action definition: workflow.collect-output');
+      expect(runner.getWorkflow('report')?.resultNodeId).toBe('write');
+    });
+
+    it('refuses an action that is not in the registry', () => {
+      const { runner } = createWorld();
+
+      expect(() => runner.registerAction('made.up', () => null)).toThrow(
+        'Unknown Genfeed action: made.up',
+      );
+    });
+  });
 });
