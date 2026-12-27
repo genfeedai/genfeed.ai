@@ -167,6 +167,12 @@
     "total": "ads",
     "noPreview": "The ad platform returned no picture for this ad.",
     "rankedBy": "Every ad that ran in these dates, highest {metric} first.",
+    "rankedMetrics": {
+      "spend": "spend",
+      "roas": "ROAS",
+      "conversions": "conversions",
+      "clicks": "clicks"
+    },
     "rankedByCtr": "Every ad that ran in these dates, highest CTR first. Ads with fewer than {minimum} impressions come last, because their rate is mostly chance.",
     "empty": {
       "title": "No ads ran in these dates",

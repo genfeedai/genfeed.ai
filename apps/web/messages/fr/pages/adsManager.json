@@ -167,6 +167,12 @@
     "total": "publicités",
     "noPreview": "La plateforme publicitaire n’a renvoyé aucune image pour cette publicité.",
     "rankedBy": "Toutes les publicités diffusées à ces dates, {metric} : de la plus haute à la plus basse valeur.",
+    "rankedMetrics": {
+      "spend": "dépenses",
+      "roas": "ROAS",
+      "conversions": "conversions",
+      "clicks": "clics"
+    },
     "rankedByCtr": "Toutes les publicités diffusées à ces dates, du CTR le plus élevé au plus bas. Celles de moins de {minimum} impressions sont à la fin, car leur taux relève surtout du hasard.",
     "empty": {
       "title": "Aucune publicité diffusée à ces dates",

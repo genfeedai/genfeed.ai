@@ -167,6 +167,12 @@
     "total": "anuncios",
     "noPreview": "La plataforma publicitaria no devolvió ninguna imagen de este anuncio.",
     "rankedBy": "Todos los anuncios activos en estas fechas, de mayor a menor {metric}.",
+    "rankedMetrics": {
+      "spend": "gasto",
+      "roas": "ROAS",
+      "conversions": "conversiones",
+      "clicks": "clics"
+    },
     "rankedByCtr": "Todos los anuncios activos en estas fechas, de mayor a menor CTR. Los anuncios con menos de {minimum} impresiones van al final, porque su tasa se debe sobre todo al azar.",
     "empty": {
       "title": "Ningún anuncio estuvo activo en estas fechas",
