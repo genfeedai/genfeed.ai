@@ -20,6 +20,14 @@ import { CredentialsPublishingController } from '@api/collections/credentials/co
 import { CreditsController } from '@api/collections/credits/controllers/credits.controller';
 import { DistributionsController } from '@api/collections/distributions/controllers/distributions.controller';
 import { EvaluationsController } from '@api/collections/evaluations/controllers/evaluations.controller';
+import { CrunImageQuoteController } from '@api/collections/images/controllers/crun-image-quote.controller';
+import { ImagesController } from '@api/collections/images/controllers/images.controller';
+import { ImagesOperationsController } from '@api/collections/images/controllers/operations/images-operations.controller';
+import { ImagesRelationshipsController } from '@api/collections/images/controllers/relationships/images-relationships.controller';
+import { ImagesReframeController } from '@api/collections/images/controllers/transformations/images-reframe.controller';
+import { ImagesResizeController } from '@api/collections/images/controllers/transformations/images-resize.controller';
+import { ImagesUpscaleController } from '@api/collections/images/controllers/transformations/images-upscale.controller';
+import { ImagesUploadsController } from '@api/collections/images/controllers/upload/images-uploads.controller';
 import { InsightsController } from '@api/collections/insights/controllers/insights.controller';
 import { ArticleDeliveriesController } from '@api/collections/long-form-deliveries/controllers/article-deliveries.controller';
 import { NewsletterDeliveriesController } from '@api/collections/long-form-deliveries/controllers/newsletter-deliveries.controller';
@@ -199,6 +207,21 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [PostsRemovalController, 'deletePost'],
   [PostsThreadDraftController, 'draftThread'],
   [PostsTranslationController, 'translatePost'],
+  [CrunImageQuoteController, 'quote'],
+  [ImagesController, 'findAll'],
+  [ImagesController, 'findOne'],
+  [ImagesController, 'remove'],
+  [ImagesOperationsController, 'create'],
+  [ImagesOperationsController, 'edit'],
+  [ImagesOperationsController, 'splitContactSheet'],
+  [ImagesRelationshipsController, 'findChildren'],
+  [ImagesReframeController, 'reframeImage'],
+  [ImagesResizeController, 'resizeImage'],
+  [ImagesUpscaleController, 'upscaleImage'],
+  [ImagesUploadsController, 'upload'],
+  [ImagesUploadsController, 'uploadNFT'],
+  [ImagesUploadsController, 'generatePresignedUrl'],
+  [ImagesUploadsController, 'confirmUpload'],
 ];
 
 describe('content routes', () => {
