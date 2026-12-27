@@ -272,10 +272,6 @@ function createStudio() {
     {} as never,
     logger as never,
   );
-  const skills = {
-    applyAuthorizedSkillPrompt: async ({ prompt }: { prompt: string }) =>
-      `${prompt}\nSKILL`,
-  };
 
   const media = {
     finalize: async (id: string, url: string): Promise<void> => {
@@ -385,7 +381,7 @@ function createStudio() {
       processMediaForIngredient: (id: string, _category: string, url: string) =>
         media.finalize(id, url),
     } as never,
-    new MusicPromptService(skills as never, enhancement),
+    new MusicPromptService(enhancement),
   );
 
   const interceptor = new CreditsInterceptor(
@@ -676,18 +672,29 @@ describe('MusicGenerationService', () => {
       expect(studio.state.jobs[0]?.input.prompt).toBe(TEXT);
     });
 
-    it('takes the style and the chosen skills without a brand', async () => {
+    it('takes the style without a brand', async () => {
       const studio = createStudio();
 
-      await studio.generate(
-        buildDto({ requestedSkillSlugs: ['sound'], style: 'jazz' }),
-        buildRequest(),
-        { ...user, brandId: '' },
-      );
+      await studio.generate(buildDto({ style: 'jazz' }), buildRequest(), {
+        ...user,
+        brandId: '',
+      });
 
-      expect(studio.state.jobs[0]?.input.prompt).toBe(
-        `${TEXT} (style: jazz)\nSKILL`,
-      );
+      expect(studio.state.jobs[0]?.input.prompt).toBe(`${TEXT} (style: jazz)`);
+    });
+
+    it('refuses a chosen skill without a brand', async () => {
+      const studio = createStudio();
+
+      await expect(
+        studio.generate(
+          buildDto({ requestedSkillSlugs: ['sound'] }),
+          buildRequest(),
+          { ...user, brandId: '' },
+        ),
+      ).rejects.toThrow('A selected skill is unavailable');
+
+      expect(studio.state.jobs).toEqual([]);
     });
 
     describe('when the brand has a lot to say', () => {

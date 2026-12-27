@@ -5,8 +5,8 @@ import {
   buildMusicPromptParts,
   type MusicPromptParts,
 } from '@api/collections/musics/services/music-generation-direction.util';
+import { unavailableRequestedSkill } from '@api/collections/skills/utils/requested-skill-slugs.util';
 import { MediaPromptEnhancementService } from '@api/services/harness/media-prompt-enhancement.service';
-import { SkillRuntimeService } from '@api/services/skill-runtime/skill-runtime.service';
 import type { GenerationHarnessReceipt } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -21,7 +21,6 @@ export interface ComposedMusicPrompt {
 @Injectable()
 export class MusicPromptService {
   constructor(
-    private readonly skillRuntime: SkillRuntimeService,
     private readonly enhancementService: MediaPromptEnhancementService,
   ) {}
 
@@ -31,11 +30,7 @@ export class MusicPromptService {
     createMusicDto: CreateMusicDto,
   ): Promise<ComposedMusicPrompt> {
     if (!brandId) {
-      const text = await this.composeWithoutBrand(
-        user,
-        brandId,
-        createMusicDto,
-      );
+      const text = composeWithoutBrand(createMusicDto);
       return { parts: { enhanced: text, own: text } };
     }
     const { enhancer, lockedSlots } = buildMusicDirection(createMusicDto);
@@ -67,24 +62,17 @@ export class MusicPromptService {
       parts: buildMusicPromptParts(createMusicDto, generationHarness),
     };
   }
+}
 
-  private async composeWithoutBrand(
-    user: User,
-    brandId: string,
-    { requestedSkillSlugs, style, text }: CreateMusicDto,
-  ): Promise<string> {
-    const trimmedStyle = style?.trim();
-    const prompt = trimmedStyle ? `${text} (style: ${trimmedStyle})` : text;
-    if (!requestedSkillSlugs?.length) return prompt;
-    return this.skillRuntime.applyAuthorizedSkillPrompt({
-      actorUserId: user.userId ?? user.id,
-      brandId,
-      modality: 'audio',
-      organizationId: user.organizationId,
-      prompt,
-      requestedSkillSlugs,
-    });
-  }
+/** A skill belongs to a brand, so without one there is none to apply. */
+function composeWithoutBrand({
+  requestedSkillSlugs,
+  style,
+  text,
+}: CreateMusicDto): string {
+  if (requestedSkillSlugs?.length) throw unavailableRequestedSkill();
+  const trimmedStyle = style?.trim();
+  return trimmedStyle ? `${text} (style: ${trimmedStyle})` : text;
 }
 
 /**
