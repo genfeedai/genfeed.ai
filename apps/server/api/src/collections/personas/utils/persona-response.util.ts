@@ -35,9 +35,32 @@ export async function withPersonaReferenceIngredientIds(
   }));
 }
 
+/** Labels of the live brands that own `docs`, for docs without their brand. */
+async function loadOwningBrandLabels(
+  prisma: PrismaService,
+  docs: PersonaDocument[],
+  organizationId: string,
+): Promise<Map<string, string>> {
+  const brandIds = [
+    ...new Set(
+      docs.flatMap((doc) => (doc.brand || !doc.brandId ? [] : [doc.brandId])),
+    ),
+  ];
+  if (brandIds.length === 0) {
+    return new Map();
+  }
+  const brands = await prisma.brand.findMany({
+    select: { id: true, label: true },
+    take: brandIds.length,
+    where: scopedWhere(organizationId, { id: { in: brandIds } }),
+  });
+  return new Map(brands.map((brand) => [brand.id, brand.label]));
+}
+
 /**
- * Adds the read-model summary: `isShared`, and `availableBrandCount` (every
- * organization brand for `all brands`).
+ * Adds the read-model summary: `isShared`, `availableBrandCount` (every
+ * organization brand for `all brands`) and the owning brand's name, null when
+ * the viewer cannot see that brand.
  */
 export async function withPersonaAvailabilitySummary(
   prisma: PrismaService,
@@ -52,6 +75,7 @@ export async function withPersonaAvailabilitySummary(
       });
     }
   }
+  const brandLabels = await loadOwningBrandLabels(prisma, docs, organizationId);
   return docs.map((doc) => ({
     ...doc,
     availableBrandCount:
@@ -62,6 +86,7 @@ export async function withPersonaAvailabilitySummary(
     owningBrandId: doc.brandId ?? null,
     owningBrandName:
       (doc.brand as { label?: string | null } | null | undefined)?.label ??
+      brandLabels.get(doc.brandId ?? '') ??
       null,
   }));
 }
