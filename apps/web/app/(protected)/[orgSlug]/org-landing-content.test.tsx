@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
       slug: string;
       totalCredentials: number;
     }>,
+    isBrandScopeResolved: true,
     isReady: true,
   },
   currentUserState: {
@@ -42,6 +43,12 @@ vi.mock('@/components/shell/use-home-app', () => ({
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => mocks.brandState,
 }));
+
+// A member without a brand is covered in invited-member-start.test.tsx.
+vi.mock(
+  '@genfeedai/contexts/providers/access-state/access-state.provider',
+  () => ({ useAccessState: () => ({ accessState: { memberRole: 'owner' } }) }),
+);
 
 vi.mock('@contexts/user/user-context/user-context', () => ({
   useCurrentUser: () => mocks.currentUserState,

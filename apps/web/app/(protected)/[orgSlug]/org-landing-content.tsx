@@ -35,6 +35,10 @@ import {
   BrandFacts,
   BrandPickerCard,
 } from '@/features/brands/components/picker/BrandPickerCard';
+import {
+  useHasNoAssignedBrand,
+  useIsBrandAssignmentPending,
+} from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 import type { OrgLandingBrandItemProps } from '@/props/pages/org-landing.props';
 
 /** Up to this many brands the picker shows logo cards; above it, a list. There is no switch. */
@@ -72,6 +76,9 @@ function BrandRow({ brand, href }: OrgLandingBrandItemProps) {
 export default function OrgLandingContent() {
   const translate = useTranslations('pages.organizationLanding');
   const { brands, isReady } = useBrand();
+  // The layout shows a member without a brand whom to ask instead of this page.
+  const hasNoAssignedBrand = useHasNoAssignedBrand();
+  const isBrandAssignmentPending = useIsBrandAssignmentPending();
   const { currentUser, isLoading: isCurrentUserLoading } = useCurrentUser();
   const { orgSlug } = useOrgUrl();
   const settingsHref = useSettingsHref();
@@ -92,7 +99,13 @@ export default function OrgLandingContent() {
 
   // use-effect-audit: ignore redirects the route in the router
   useEffect(() => {
-    if (!isReady || isCurrentUserLoading || !currentUser) {
+    if (
+      !isReady ||
+      isCurrentUserLoading ||
+      !currentUser ||
+      hasNoAssignedBrand ||
+      isBrandAssignmentPending
+    ) {
       return;
     }
 
@@ -120,6 +133,8 @@ export default function OrgLandingContent() {
     getBrandHomeHref,
     brands.length,
     currentUser,
+    hasNoAssignedBrand,
+    isBrandAssignmentPending,
     isCurrentUserLoading,
     isHomeAppResolved,
     isReady,

@@ -18,7 +18,10 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock(
   '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand',
-  () => ({ useHasNoAssignedBrand: () => state.hasNoAssignedBrand }),
+  () => ({
+    useHasNoAssignedBrand: () => state.hasNoAssignedBrand,
+    useIsBrandAssignmentPending: () => false,
+  }),
 );
 vi.mock('@genfeedai/config/deployment', () => ({
   hasSingleStepOnboarding: () => state.isSingleStep,

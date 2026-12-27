@@ -18,6 +18,10 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { useHomeApp } from '@/components/shell/use-home-app';
+import {
+  useHasNoAssignedBrand,
+  useIsBrandAssignmentPending,
+} from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 import { appendSearchParamsToHref } from '@/lib/navigation/operator-shell';
 import { resolveOperationalHomeScope } from './home/operational-home.helpers';
 
@@ -33,6 +37,9 @@ export default function ProtectedRootResolver() {
   const searchParams = useSearchParams();
   const { isResolved: isHomeAppResolved, resolveHref: resolveHomeHref } =
     useHomeApp();
+  // The layout shows a member without a brand whom to ask instead of this page.
+  const hasNoAssignedBrand = useHasNoAssignedBrand();
+  const isBrandAssignmentPending = useIsBrandAssignmentPending();
   const hasStartedRef = useRef(false);
   const [needsWorkspaceAction, setNeedsWorkspaceAction] = useState(false);
 
@@ -40,7 +47,8 @@ export default function ProtectedRootResolver() {
   useEffect(() => {
     if (
       !hasSingleStepOnboarding() ||
-      isReady ||
+      hasNoAssignedBrand ||
+      (isReady && !isBrandAssignmentPending) ||
       isAccessStateLoading ||
       isCurrentUserLoading ||
       !currentUser ||
@@ -58,7 +66,9 @@ export default function ProtectedRootResolver() {
     };
   }, [
     currentUser,
+    hasNoAssignedBrand,
     isAccessStateLoading,
+    isBrandAssignmentPending,
     isCurrentUserLoading,
     isReady,
     needsWorkspaceAction,
@@ -71,6 +81,8 @@ export default function ProtectedRootResolver() {
       isCurrentUserLoading ||
       !isReady ||
       !currentUser ||
+      hasNoAssignedBrand ||
+      isBrandAssignmentPending ||
       hasStartedRef.current
     ) {
       return;
@@ -131,6 +143,8 @@ export default function ProtectedRootResolver() {
     accessState,
     brands,
     currentUser,
+    hasNoAssignedBrand,
+    isBrandAssignmentPending,
     isCurrentUserLoading,
     isAccessStateLoading,
     isReady,

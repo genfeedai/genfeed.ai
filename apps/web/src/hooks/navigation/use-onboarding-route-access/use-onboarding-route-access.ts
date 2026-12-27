@@ -14,7 +14,10 @@ import {
 import { getPlaywrightAuthState } from '@genfeedai/helpers/auth/auth.helper';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
 import { useMemo } from 'react';
-import { useHasNoAssignedBrand } from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
+import {
+  useHasNoAssignedBrand,
+  useIsBrandAssignmentPending,
+} from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 
 export function useOnboardingRouteAccess(pathname: string) {
   const { isLoaded: isAuthLoaded, isSignedIn } = useAuthIdentity();
@@ -32,6 +35,7 @@ export function useOnboardingRouteAccess(pathname: string) {
   } = useAccessState();
   const { selectedBrand, brands } = useBrand();
   const hasNoAssignedBrand = useHasNoAssignedBrand();
+  const isBrandAssignmentPending = useIsBrandAssignmentPending();
   const brand = selectedBrand ?? brands[0];
   const isOnboardingRoute = pathname.startsWith(APP_ROUTES.ONBOARDING.ROOT);
 
@@ -56,7 +60,7 @@ export function useOnboardingRouteAccess(pathname: string) {
       return null;
     }
 
-    if (hasNoAssignedBrand) return null;
+    if (hasNoAssignedBrand || isBrandAssignmentPending) return null;
 
     if (needsOnboarding) {
       if (currentUser.isOnboardingCompleted === true) {
@@ -103,6 +107,7 @@ export function useOnboardingRouteAccess(pathname: string) {
   }, [
     accessState,
     hasNoAssignedBrand,
+    isBrandAssignmentPending,
     brand,
     pathname,
     currentUser,
