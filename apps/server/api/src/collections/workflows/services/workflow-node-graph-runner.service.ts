@@ -324,6 +324,7 @@ export class WorkflowNodeGraphRunnerService {
       completedNodes: state.completedNodes,
       edges: state.workflow.edges,
       executionId,
+      isResumedByPerson: triggerEvent.type === 'resume',
       nodeContinuationService: this.nodeContinuationService,
       nodeResults: state.nodeResults,
       nodes: state.workflow.nodes,
