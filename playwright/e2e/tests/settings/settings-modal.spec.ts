@@ -58,11 +58,11 @@ test.describe('Settings modal', () => {
     await new SettingsPage(authenticatedPage).open(SETTINGS_ROUTE);
     await authenticatedPage
       .getByTestId('settings-modal-menu')
-      .getByRole('button', { name: 'Usage' })
+      .getByRole('button', { name: 'Overview' })
       .click();
     const header = authenticatedPage.getByTestId('settings-modal-header');
     const title = header.getByTestId('settings-modal-title');
-    await expect(title).toHaveText('Usage');
+    await expect(title).toHaveText('Overview');
     const close = header.getByRole('button', { name: 'Close', exact: true });
     await expect(close).toBeVisible();
 
@@ -70,11 +70,10 @@ test.describe('Settings modal', () => {
     await expect(page.getByTestId('metric-card-grid')).toBeVisible();
     const toolbar = page.getByTestId('page-toolbar');
     await expect(
-      toolbar.getByRole('button', { name: /export credits/i }),
+      toolbar.getByRole('button', { name: /^Filters/ }),
     ).toBeVisible();
-    await expect(
-      toolbar.getByRole('radiogroup', { name: 'Sections' }),
-    ).toBeVisible();
+    // Every page is a menu entry, so no page brings tabs of its own.
+    await expect(page.getByRole('radiogroup')).toHaveCount(0);
     // The header holds the window's title and close, nothing else.
     await expect(header.getByRole('button')).toHaveCount(1);
     await expect(header.getByRole('radiogroup')).toHaveCount(0);
@@ -152,22 +151,25 @@ test.describe('Settings modal', () => {
     ).toHaveCount(0);
   });
 
-  test('keeps the brand Agent settings sections inside the window', async ({
+  test('opens every brand agent page from the menu', async ({
     authenticatedPage,
   }) => {
     await new SettingsPage(authenticatedPage).open(
       `${brandPath(APP_ROUTES.WORKSPACE.OVERVIEW)}?${SETTINGS_MODAL_PARAM}=brand%2Fagent`,
     );
-    const page = authenticatedPage.getByTestId('settings-modal-page');
-    await page.getByRole('link', { name: 'Context', exact: true }).click();
-
-    await expect(authenticatedPage).toHaveURL(
-      /workspace\/overview\?.*settings=brand%2Fagent%2Fcontext/,
-    );
-    await expect(authenticatedPage.getByTestId('settings-modal')).toBeVisible();
-
-    await authenticatedPage.goBack();
-    await expect(authenticatedPage).toHaveURL(/settings=brand%2Fagent$/);
-    await expect(authenticatedPage.getByTestId('settings-modal')).toBeVisible();
+    const menu = authenticatedPage.getByTestId('settings-modal-menu');
+    for (const [name, page] of [
+      ['Context', 'context'],
+      ['Learning', 'learning'],
+      ['Receipts', 'receipts'],
+    ]) {
+      await menu.getByRole('button', { name, exact: true }).click();
+      await expect(authenticatedPage).toHaveURL(
+        new RegExp(`workspace/overview\\?.*settings=brand%2Fagent%2F${page}$`),
+      );
+      await expect(
+        authenticatedPage.getByTestId('settings-modal-title'),
+      ).toHaveText(name);
+    }
   });
 });

@@ -7,10 +7,10 @@ vi.mock('@app-i18n/AppPageIntlProvider', () => ({
   default: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 vi.mock(
-  '@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/agent-settings-shell',
+  '@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/agent-brand-gate',
   () => ({
     default: ({ children }: { children: ReactNode }) => (
-      <section aria-label="Agent tabs">{children}</section>
+      <section aria-label="Agent gate">{children}</section>
     ),
   }),
 );
@@ -38,7 +38,7 @@ vi.mock(
 );
 vi.mock(
   '@app/(protected)/[orgSlug]/[brandSlug]/settings/brand-kit/rules/content',
-  () => ({ default: () => <p>Brand Kit rules</p> }),
+  () => ({ default: () => <p>Content rules</p> }),
 );
 vi.mock(
   '@app/(protected)/[orgSlug]/[brandSlug]/settings/brand-kit/setup/content',
@@ -54,24 +54,29 @@ describe('BrandSettingsPages', () => {
     ['learning', 'Agent learning'],
     ['receipts', 'Agent receipts'],
   ])(
-    'shows the agent page for the %s tab, under the tabs',
+    'shows the agent page for %s, once its brand is known',
     async (subpage, text) => {
       render(<BrandSettingsPages page="agent" subpage={subpage} />);
 
       expect(await screen.findByText(text)).toBeInTheDocument();
       expect(
-        screen.getByRole('region', { name: 'Agent tabs' }),
+        screen.getByRole('region', { name: 'Agent gate' }),
       ).toContainElement(screen.getByText(text));
     },
   );
 
   it.each([
     [undefined, 'Brand Kit'],
-    ['rules', 'Brand Kit rules'],
     ['setup', 'Brand Kit setup'],
   ])('shows the Brand Kit page for %s', async (subpage, text) => {
     render(<BrandSettingsPages page="brand-kit" subpage={subpage} />);
 
     expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it('shows the content rules on a page of their own', async () => {
+    render(<BrandSettingsPages page="content-rules" />);
+
+    expect(await screen.findByText('Content rules')).toBeInTheDocument();
   });
 });

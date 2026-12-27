@@ -1,7 +1,8 @@
 import { Label } from '@ui/primitives/label';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import LazyRichTextEditor from '@/components/editors/LazyRichTextEditor';
-import type { HarnessThesisTabProps } from '@/features/settings/props/content-rules.props';
+import type { HarnessThesisSectionProps } from '@/features/settings/props/content-rules.props';
 import {
   harnessEditorHtmlToLines,
   harnessLinesToEditorHtml,
@@ -9,21 +10,21 @@ import {
 
 const THESIS_FIELDS = ['beliefs', 'enemies', 'offers', 'proofPoints'] as const;
 
-export default function ContentRulesThesisTab({
+export default function ContentRulesThesisSection({
   draft,
   onListChange,
-}: HarnessThesisTabProps) {
-  const translate = useTranslations('pages.brandHarnessSettings.fields');
+}: HarnessThesisSectionProps) {
+  const translate = useTranslations('pages.brandHarnessSettings');
 
   return (
-    <div className="flex max-w-none flex-col gap-6">
+    <SettingsSection title={translate('sections.thesis')}>
       {THESIS_FIELDS.map((key) => (
         <div className="space-y-2" key={key}>
           <Label htmlFor={`harness-thesis-${key}`}>
-            {translate(`${key}.label`)}
+            {translate(`fields.${key}.label`)}
           </Label>
           <p className="text-xs leading-5 text-muted-foreground">
-            {translate(`${key}.helper`)}
+            {translate(`fields.${key}.helper`)}
           </p>
           <LazyRichTextEditor
             onChange={(html) =>
@@ -34,6 +35,6 @@ export default function ContentRulesThesisTab({
           />
         </div>
       ))}
-    </div>
+    </SettingsSection>
   );
 }

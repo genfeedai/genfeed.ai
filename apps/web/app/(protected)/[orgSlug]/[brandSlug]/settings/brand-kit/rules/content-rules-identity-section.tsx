@@ -1,26 +1,27 @@
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import LazyRichTextEditor from '@/components/editors/LazyRichTextEditor';
-import type { HarnessIdentityTabProps } from '@/features/settings/props/content-rules.props';
+import type { HarnessIdentitySectionProps } from '@/features/settings/props/content-rules.props';
 import {
   harnessEditorHtmlToLines,
   harnessLinesToEditorHtml,
 } from './content-rules-content.helpers';
 
-export default function ContentRulesIdentityTab({
+export default function ContentRulesIdentitySection({
   draft,
   onDraftChange,
   splitLines,
-}: HarnessIdentityTabProps) {
-  const translate = useTranslations('pages.brandHarnessSettings.fields');
+}: HarnessIdentitySectionProps) {
+  const translate = useTranslations('pages.brandHarnessSettings');
 
   return (
-    <div className="flex max-w-none flex-col gap-6">
+    <SettingsSection title={translate('sections.identity')}>
       <div className="space-y-2">
-        <Label htmlFor="harness-label">{translate('label.label')}</Label>
+        <Label htmlFor="harness-label">{translate('fields.label.label')}</Label>
         <p className="text-xs leading-5 text-muted-foreground">
-          {translate('label.helper')}
+          {translate('fields.label.helper')}
         </p>
         <Input
           id="harness-label"
@@ -30,19 +31,19 @@ export default function ContentRulesIdentityTab({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="harness-scope">{translate('scope.label')}</Label>
+        <Label htmlFor="harness-scope">{translate('fields.scope.label')}</Label>
         <p className="text-xs leading-5 text-muted-foreground">
-          {translate('scope.helper')}
+          {translate('fields.scope.helper')}
         </p>
         <Input disabled id="harness-scope" value={draft.scope ?? 'brand'} />
       </div>
 
       <div className="space-y-2">
         <Label htmlFor="harness-description">
-          {translate('description.label')}
+          {translate('fields.description.label')}
         </Label>
         <p className="text-xs leading-5 text-muted-foreground">
-          {translate('description.helper')}
+          {translate('fields.description.helper')}
         </p>
         <Input
           id="harness-description"
@@ -53,10 +54,10 @@ export default function ContentRulesIdentityTab({
 
       <div className="space-y-2">
         <Label htmlFor="harness-platforms">
-          {translate('platforms.label')}
+          {translate('fields.platforms.label')}
         </Label>
         <p className="text-xs leading-5 text-muted-foreground">
-          {translate('platforms.helper')}
+          {translate('fields.platforms.helper')}
         </p>
         <LazyRichTextEditor
           onChange={(html) =>
@@ -71,9 +72,9 @@ export default function ContentRulesIdentityTab({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="harness-audience">{translate('audience.label')}</Label>
+        <Label htmlFor="harness-audience">{translate('fields.audience.label')}</Label>
         <p className="text-xs leading-5 text-muted-foreground">
-          {translate('audience.helper')}
+          {translate('fields.audience.helper')}
         </p>
         <LazyRichTextEditor
           onChange={(html) =>
@@ -86,6 +87,6 @@ export default function ContentRulesIdentityTab({
           value={harnessLinesToEditorHtml(draft.audience)}
         />
       </div>
-    </div>
+    </SettingsSection>
   );
 }

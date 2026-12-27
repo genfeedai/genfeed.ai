@@ -1,26 +1,27 @@
 import { Label } from '@ui/primitives/label';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import LazyRichTextEditor from '@/components/editors/LazyRichTextEditor';
-import type { HarnessExamplesTabProps } from '@/features/settings/props/content-rules.props';
+import type { HarnessExamplesSectionProps } from '@/features/settings/props/content-rules.props';
 import {
   harnessEditorHtmlToLines,
   harnessLinesToEditorHtml,
 } from './content-rules-content.helpers';
 
-export default function ContentRulesExamplesTab({
+export default function ContentRulesExamplesSection({
   draft,
   onListChange,
   onDraftChange,
   splitLines,
-}: HarnessExamplesTabProps) {
-  const translate = useTranslations('pages.brandHarnessSettings.fields');
+}: HarnessExamplesSectionProps) {
+  const translate = useTranslations('pages.brandHarnessSettings');
 
   return (
-    <div className="flex max-w-none flex-col gap-6">
+    <SettingsSection title={translate('sections.examples')}>
       <div className="space-y-2">
-        <Label htmlFor="harness-good">{translate('good.label')}</Label>
+        <Label htmlFor="harness-good">{translate('fields.good.label')}</Label>
         <p className="text-xs leading-5 text-muted-foreground">
-          {translate('good.helper')}
+          {translate('fields.good.helper')}
         </p>
         <LazyRichTextEditor
           onChange={(html) =>
@@ -32,9 +33,9 @@ export default function ContentRulesExamplesTab({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="harness-avoid">{translate('avoid.label')}</Label>
+        <Label htmlFor="harness-avoid">{translate('fields.avoid.label')}</Label>
         <p className="text-xs leading-5 text-muted-foreground">
-          {translate('avoid.helper')}
+          {translate('fields.avoid.helper')}
         </p>
         <LazyRichTextEditor
           onChange={(html) =>
@@ -47,10 +48,10 @@ export default function ContentRulesExamplesTab({
 
       <div className="space-y-2">
         <Label htmlFor="harness-guardrails">
-          {translate('guardrails.label')}
+          {translate('fields.guardrails.label')}
         </Label>
         <p className="text-xs leading-5 text-muted-foreground">
-          {translate('guardrails.helper')}
+          {translate('fields.guardrails.helper')}
         </p>
         <LazyRichTextEditor
           onChange={(html) =>
@@ -63,6 +64,6 @@ export default function ContentRulesExamplesTab({
           value={harnessLinesToEditorHtml(draft.guardrails)}
         />
       </div>
-    </div>
+    </SettingsSection>
   );
 }

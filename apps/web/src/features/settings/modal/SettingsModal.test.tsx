@@ -219,14 +219,45 @@ describe('SettingsModal', () => {
     expect(stub.parentElement).not.toHaveClass('p-5');
   });
 
-  it('opens a page inside a page under its parent row', async () => {
+  it('opens a page inside a page under its own row', async () => {
     modal.pageId = 'brand/agent/context';
     render(<SettingsModal />);
     expect(await screen.findByTestId('page-stub')).toHaveTextContent(
       'brand:agent:context',
     );
     expect(screen.getByTestId('settings-modal-title')).toHaveTextContent(
-      /^Agent settings$/i,
+      /^Context$/,
+    );
+  });
+
+  it.each([
+    ['organization/usage/workflow-runs', 'Workflow runs'],
+    ['brand/usage/generations', 'Generations'],
+    ['brand/agent/receipts', 'Receipts'],
+    ['brand/content-rules', 'Content rules'],
+  ])('opens %s from its menu row', async (pageId, name) => {
+    modal.pageId = pageId.startsWith('brand') ? 'brand/profile' : 'organization/general';
+    render(<SettingsModal />);
+    fireEvent.click(menu().getByRole('button', { name }));
+    expect(modal.select).toHaveBeenCalledWith(pageId);
+
+    cleanup();
+    modal.pageId = pageId;
+    render(<SettingsModal />);
+    expect(await screen.findByTestId('page-stub')).toHaveTextContent(
+      pageId.replaceAll('/', ':'),
+    );
+    expect(screen.getByTestId('settings-modal-title')).toHaveTextContent(name);
+  });
+
+  it('opens a page inside a page without a row under its parent', async () => {
+    modal.pageId = 'brand/brand-kit/setup';
+    render(<SettingsModal />);
+    expect(await screen.findByTestId('page-stub')).toHaveTextContent(
+      'brand:brand-kit:setup',
+    );
+    expect(screen.getByTestId('settings-modal-title')).toHaveTextContent(
+      'Brand Kit',
     );
   });
 
@@ -253,7 +284,7 @@ describe('SettingsModal', () => {
     for (const name of names) {
       expect(menu().queryByRole('button', { name })).toBeNull();
     }
-    expect(menu().getByRole('button', { name: 'Usage' })).toBeInTheDocument();
+    expect(menu().getByRole('button', { name: 'Overview' })).toBeInTheDocument();
   });
 
   it('opens the parent of an unknown page inside a page', async () => {

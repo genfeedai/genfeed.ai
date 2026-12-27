@@ -1,8 +1,9 @@
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import LazyRichTextEditor from '@/components/editors/LazyRichTextEditor';
-import type { HarnessDeliveryTabProps } from '@/features/settings/props/content-rules.props';
+import type { HarnessDeliverySectionProps } from '@/features/settings/props/content-rules.props';
 import {
   harnessEditorHtmlToLines,
   harnessLinesToEditorHtml,
@@ -16,20 +17,20 @@ const DELIVERY_SCALAR_FIELDS = [
   'sarcasm',
 ] as const;
 
-export default function ContentRulesDeliveryTab({
+export default function ContentRulesDeliverySection({
   voice,
   onVoiceChange,
   splitLines,
-}: HarnessDeliveryTabProps) {
-  const translate = useTranslations('pages.brandHarnessSettings.fields');
+}: HarnessDeliverySectionProps) {
+  const translate = useTranslations('pages.brandHarnessSettings');
 
   return (
-    <div className="flex max-w-none flex-col gap-6">
+    <SettingsSection title={translate('sections.delivery')}>
       {DELIVERY_SCALAR_FIELDS.map((key) => (
         <div className="space-y-2" key={key}>
-          <Label htmlFor={`harness-${key}`}>{translate(`${key}.label`)}</Label>
+          <Label htmlFor={`harness-${key}`}>{translate(`fields.${key}.label`)}</Label>
           <p className="text-xs leading-5 text-muted-foreground">
-            {translate(`${key}.helper`)}
+            {translate(`fields.${key}.helper`)}
           </p>
           <Input
             id={`harness-${key}`}
@@ -41,10 +42,10 @@ export default function ContentRulesDeliveryTab({
 
       <div className="space-y-2">
         <Label htmlFor="harness-vocabulary">
-          {translate('vocabulary.label')}
+          {translate('fields.vocabulary.label')}
         </Label>
         <p className="text-xs leading-5 text-muted-foreground">
-          {translate('vocabulary.helper')}
+          {translate('fields.vocabulary.helper')}
         </p>
         <LazyRichTextEditor
           onChange={(html) =>
@@ -60,10 +61,10 @@ export default function ContentRulesDeliveryTab({
 
       <div className="space-y-2">
         <Label htmlFor="harness-banned">
-          {translate('bannedPhrases.label')}
+          {translate('fields.bannedPhrases.label')}
         </Label>
         <p className="text-xs leading-5 text-muted-foreground">
-          {translate('bannedPhrases.helper')}
+          {translate('fields.bannedPhrases.helper')}
         </p>
         <LazyRichTextEditor
           onChange={(html) =>
@@ -76,6 +77,6 @@ export default function ContentRulesDeliveryTab({
           value={harnessLinesToEditorHtml(voice?.bannedPhrases)}
         />
       </div>
-    </div>
+    </SettingsSection>
   );
 }
