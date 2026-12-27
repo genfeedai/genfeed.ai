@@ -664,7 +664,7 @@
         "CANCELLED": "annulé"
       },
       "discardBatch": "Abandonner le lot",
-      "learningSignals": "Rédigé à partir de {approvals, plural, one {# brouillon approuvé} other {# brouillons approuvés}} lors de relectures précédentes.",
+      "learningSignals": "Rédigé à partir de {approvals, plural, =0 {} one {# brouillon approuvé} other {# brouillons approuvés}}{refusals, plural, =0 {} other {{approvals, plural, =0 {} other { et }}}}{refusals, plural, =0 {} one {# refus} other {# refus}} lors de relectures précédentes.",
       "loadFailed": "Impossible de charger la file de relecture",
       "emptyTitle": "Tout est à jour",
       "emptyDescription": "Les nouveaux brouillons et demandes apparaissent ici quand ils attendent un oui ou un non.",

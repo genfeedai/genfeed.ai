@@ -9,7 +9,7 @@ function serviceWith(profile: unknown): HarnessProfilesService {
 }
 
 describe('resolveTurboRunLearningSignals', () => {
-  it('counts the approvals generation reads and leaves rejections out', async () => {
+  it('counts the approvals generation reads and leaves out rejections without a picked reason', async () => {
     const result = await resolveTurboRunLearningSignals(
       serviceWith({
         avoidFeedback: [{ content: 'a' }, { content: 'b' }],
@@ -20,10 +20,27 @@ describe('resolveTurboRunLearningSignals', () => {
       'brand-1',
     );
 
-    expect(result).toEqual({ approvalCount: 1 });
+    expect(result).toEqual({ approvalCount: 1, refusalCount: 0 });
   });
 
-  it('returns nothing for a brand whose only feedback is rejections', async () => {
+  it('counts the refusals that shape the next drafts', async () => {
+    const addedAt = new Date().toISOString();
+    await expect(
+      resolveTurboRunLearningSignals(
+        serviceWith({
+          avoidFeedback: [
+            { addedAt, content: 'a', rejectionReason: 'off_voice' },
+            { addedAt, content: 'b', rejectionReason: 'off_voice' },
+            { addedAt, content: 'c', rejectionReason: 'wrong_facts' },
+          ],
+        }),
+        'org-1',
+        'brand-1',
+      ),
+    ).resolves.toEqual({ approvalCount: 0, refusalCount: 2 });
+  });
+
+  it('returns nothing when no rejection has a picked reason', async () => {
     await expect(
       resolveTurboRunLearningSignals(
         serviceWith({
@@ -49,7 +66,7 @@ describe('resolveTurboRunLearningSignals', () => {
         'org-1',
         'brand-1',
       ),
-    ).resolves.toEqual({ approvalCount: 1 });
+    ).resolves.toEqual({ approvalCount: 1, refusalCount: 0 });
   });
 
   it('returns nothing when the profile has no feedback yet', async () => {

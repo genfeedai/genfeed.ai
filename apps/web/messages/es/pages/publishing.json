@@ -664,7 +664,7 @@
         "CANCELLED": "cancelado"
       },
       "discardBatch": "Descartar el lote",
-      "learningSignals": "Redactado con {approvals, plural, one {# borrador aprobado} other {# borradores aprobados}} de revisiones anteriores.",
+      "learningSignals": "Redactado con {approvals, plural, =0 {} one {# borrador aprobado} other {# borradores aprobados}}{refusals, plural, =0 {} other {{approvals, plural, =0 {} other { y }}}}{refusals, plural, =0 {} one {# rechazo} other {# rechazos}} de revisiones anteriores.",
       "loadFailed": "No se pudo cargar la cola de revisión",
       "emptyTitle": "Está todo al día",
       "emptyDescription": "Los nuevos borradores y solicitudes aparecen aquí cuando necesitan un sí o un no.",
