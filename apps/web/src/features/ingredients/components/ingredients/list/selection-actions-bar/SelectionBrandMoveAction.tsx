@@ -109,6 +109,13 @@ export default function SelectionBrandMoveAction({
         </div>
       );
     }
+    if (organizations.length === 0) {
+      return (
+        <div className="px-3 py-4 text-sm text-foreground/60" role="status">
+          {translate('noTargets')}
+        </div>
+      );
+    }
     return (
       <>
         <CommandEmpty>{translate('noMatch')}</CommandEmpty>

@@ -136,6 +136,7 @@
     "moveSelected": "{count, plural, one {Mover # recurso seleccionado a otra marca} other {Mover # recursos seleccionados a otra marca}}",
     "moved": "{count, plural, one {# recurso movido} other {# recursos movidos}} a {destination}",
     "noMatch": "Ninguna marca coincide.",
+    "noTargets": "No hay ninguna marca a la que puedas mover recursos.",
     "overLimit": "Selecciona hasta {limit} recursos para moverlos juntos a otra marca",
     "partial": "{moved} movidos a {destination}. {refused} se quedaron donde estaban: una publicación los usa, siguen en curso o no puedes editarlos.",
     "searchLabel": "Buscar marcas",

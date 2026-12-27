@@ -32,6 +32,7 @@ import { IngredientExportsController } from '@api/collections/ingredients/contro
 import { IngredientGenerationCostController } from '@api/collections/ingredients/controllers/ingredient-generation-cost.controller';
 import { IngredientPerceptionController } from '@api/collections/ingredients/controllers/ingredient-perception.controller';
 import { IngredientsController } from '@api/collections/ingredients/controllers/ingredients.controller';
+import { IngredientsMovesController } from '@api/collections/ingredients/controllers/ingredients-moves.controller';
 import { IngredientsOperationsController } from '@api/collections/ingredients/controllers/ingredients-operations.controller';
 import { IngredientsRelationshipsController } from '@api/collections/ingredients/controllers/ingredients-relationships.controller';
 import { IngredientsRestoreController } from '@api/collections/ingredients/controllers/ingredients-restore.controller';
@@ -216,6 +217,8 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [PostsRemovalController, 'deletePost'],
   [PostsThreadDraftController, 'draftThread'],
   [PostsTranslationController, 'translatePost'],
+  [IngredientsMovesController, 'listTargets'],
+  [IngredientsMovesController, 'move'],
   [CrunImageQuoteController, 'quote'],
   [ImagesController, 'findAll'],
   [ImagesController, 'findOne'],

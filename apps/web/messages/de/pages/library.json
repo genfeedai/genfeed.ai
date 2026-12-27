@@ -136,6 +136,7 @@
     "moveSelected": "{count, plural, one {# ausgewähltes Asset zu einer anderen Marke verschieben} other {# ausgewählte Assets zu einer anderen Marke verschieben}}",
     "moved": "{count, plural, one {# Asset} other {# Assets}} zu {destination} verschoben",
     "noMatch": "Keine passende Marke.",
+    "noTargets": "Es gibt keine Marke, in die Sie Assets verschieben können.",
     "overLimit": "Wähle bis zu {limit} Assets aus, um sie gemeinsam zu einer anderen Marke zu verschieben",
     "partial": "{moved} zu {destination} verschoben. {refused} sind geblieben: Ein Beitrag nutzt sie, sie sind noch in Bearbeitung oder du kannst sie nicht bearbeiten.",
     "searchLabel": "Marken suchen",
