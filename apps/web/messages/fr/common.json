@@ -50,6 +50,7 @@
     "revoke": "Révoquer"
   },
   "organicSearch": {
+    "period": "Période du rapport de recherche",
     "aiSearch": "Aperçus IA et Mode IA de Google",
     "archive": "Télécharger l’historique quotidien (CSV)",
     "noArchive": "L’historique apparaîtra après la première synchronisation contenant des données.",

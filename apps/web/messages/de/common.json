@@ -50,6 +50,7 @@
     "revoke": "Widerrufen"
   },
   "organicSearch": {
+    "period": "Zeitraum des Suchberichts",
     "aiSearch": "Google Übersichten mit KI und KI-Modus",
     "archive": "Tagesverlauf herunterladen (CSV)",
     "noArchive": "Der Verlauf erscheint nach der ersten Synchronisierung mit Daten.",
