@@ -53,6 +53,10 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
   'endpoints/cost-reporting/cost-report-workflow-runs.query.ts': {
     'brand-filtered': 1,
   },
+  // Asks which brands the person behind a paused run still has.
+  'collections/workflows/services/workflow-resume-actor.util.ts': {
+    'across-brands': 1,
+  },
   // Evaluations have no brand column: these follow the content they are about.
   'collections/evaluations/services/evaluation-brand-limit.query.ts': {
     'brand-filtered': 2,

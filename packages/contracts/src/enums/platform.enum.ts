@@ -29,7 +29,6 @@ export enum Platform {
   SHOPIFY = 'shopify',
   BEEHIIV = 'beehiiv',
   BLUESKY = 'bluesky',
-  UNIPILE = 'unipile',
   DEV_TO = 'devto',
   PRODUCT_HUNT = 'product_hunt',
   HACKER_NEWS = 'hacker_news',
