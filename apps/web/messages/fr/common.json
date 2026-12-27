@@ -117,6 +117,9 @@
         "owner": "{brand} (propriétaire)",
         "save": "Enregistrer la disponibilité",
         "sharedBadge": "Partagé · {brand} · {count, plural, one {# marque} other {# marques}}",
+        "sharedBadgeAllBrands": "Partagé par {brand} avec toutes les marques",
+        "sharedBadgeAllBrandsUnnamed": "Partagé avec toutes les marques",
+        "sharedBadgeUnnamed": "Partagé · {count, plural, one {# marque} other {# marques}}",
         "success": "Disponibilité mise à jour.",
         "title": "Disponibilité du personnage"
       },

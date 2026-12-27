@@ -99,3 +99,27 @@ describe('resolveOAuthPlatformVerifyFailure for Google Business', () => {
     });
   });
 });
+
+describe('resolveOAuthPlatformVerifyFailure for Facebook', () => {
+  it.each([
+    ['facebook_page_not_shared', 'error.facebookPageNotShared'],
+    [
+      'facebook_page_not_shared_on_reconnect',
+      'error.facebookPageNotSharedOnReconnect',
+    ],
+  ])('explains %s and offers a new sign-in', (code, messageKey) => {
+    expect(
+      resolveOAuthPlatformVerifyFailure({
+        callbackSubmitted: true,
+        error: { errors: [{ code, status: '400' }] },
+        platform: 'facebook',
+        providerError: null,
+      }),
+    ).toEqual({
+      canRestart: true,
+      canRetry: false,
+      messageKey,
+      titleKey: 'error.facebookPageNotSharedTitle',
+    });
+  });
+});

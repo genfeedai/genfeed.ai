@@ -106,8 +106,7 @@
     "slugPlaceholder": "marken-slug"
   },
   "characterMentions": {
-    "empty": "Keine Charaktere gefunden",
-    "sharedBadge": "Geteilt · {brand} · {count, plural, one {# Marke} other {# Marken}}"
+    "empty": "Keine Charaktere gefunden"
   },
   "outreachSequence": {
     "defaultLabel": "Outreach-Sequenz",

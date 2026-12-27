@@ -50,6 +50,7 @@ export * from './model-allowlist.helper';
 export * from './model-capability.helper';
 export * from './model-provider-catalog.helper';
 export * from './oauth/ads-capability.helper';
+export * from './oauth/ads-only-connection.helper';
 export * from './oauth/direct-message-capability.helper';
 export * from './oauth/parse-granted-oauth-scopes.helper';
 export * from './oauth/scope-capability.helper';

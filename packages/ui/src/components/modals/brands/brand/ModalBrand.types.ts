@@ -4,7 +4,7 @@ import type {
   ICredential,
   ILink,
 } from '@genfeedai/contracts/interfaces';
-import { SocialUrlHelper } from '@genfeedai/helpers';
+import { isAdsOnlyConnection, SocialUrlHelper } from '@genfeedai/helpers';
 import type { Brand } from '@genfeedai/models/organization/brand.model';
 import type { BrandDetailSocialConnection } from '@genfeedai/props/pages/brand-detail.props';
 import type { AccountConnectionStatus } from '@genfeedai/props/pages/brand-integrations.props';
@@ -30,9 +30,9 @@ export type BrandOverlayRecord = Brand &
  * credential object outside that path (e.g. a test fixture).
  *
  * The branch that does real work in production is the second one: a row
- * only earns its place once it has *something* to show — either a
- * captured platform identity (`externalId`) or a live connection. A
- * credential with neither — `isConnected: false` and no `externalId` — is
+ * only earns its place once it has *something* to show — a captured
+ * platform identity (`externalId`), a live connection, or the name of an
+ * ads-only login that has lapsed. A credential with none of these is
  * a pending or abandoned OAuth attempt (the picker step never completed,
  * or the user backed out of it) rather than a real account; an
  * orphan-cleanup job reaps these after a TTL, so the UI does not need to
@@ -44,18 +44,20 @@ export type BrandOverlayRecord = Brand &
  */
 export function isVisibleCredentialRow(credential: {
   externalId?: string | null;
+  externalName?: string | null;
   isConnected: boolean;
   isDeleted?: boolean;
+  platform?: string;
 }): boolean {
   if (credential.isDeleted === true) {
     return false;
   }
 
-  if (credential.isConnected === false && !credential.externalId) {
-    return false;
-  }
-
-  return true;
+  return (
+    credential.isConnected !== false ||
+    Boolean(credential.externalId) ||
+    isAdsOnlyConnection(credential)
+  );
 }
 
 /**
@@ -87,8 +89,8 @@ export function isAccessTokenExpired(
  */
 export type AccountConnectionStatusInput = Pick<
   BrandDetailSocialConnection,
-  'accountHealth' | 'accessTokenExpiry' | 'externalId' | 'isConnected'
->;
+  'accountHealth' | 'accessTokenExpiry' | 'externalId' | 'isConnected' | 'name'
+> & { platform?: string };
 
 /**
  * A row needs reconnecting when it never captured a platform identity
@@ -98,6 +100,9 @@ export type AccountConnectionStatusInput = Pick<
  * access token has expired. `isConnected` defaults to connected when
  * omitted so legacy callers that only ever built connected rows keep
  * behaving the same way.
+ *
+ * A Facebook login that shared no Page has no identity either, but it works
+ * for Meta Ads: it reads `adsOnly`, never `connected`, until it lapses.
  *
  * A row with neither an identity nor a connection (pending or abandoned
  * OAuth — the credential exists only because the flow never finished) does
@@ -112,12 +117,20 @@ export type AccountConnectionStatusInput = Pick<
 export function getAccountConnectionStatus(
   connection: AccountConnectionStatusInput,
 ): AccountConnectionStatus {
-  if (!connection.externalId) {
+  const isAdsOnly = isAdsOnlyConnection({
+    externalId: connection.externalId,
+    externalName: connection.name,
+    platform: connection.platform,
+  });
+  if (!connection.externalId && !isAdsOnly) {
     return 'needsReconnect';
   }
 
+  // The missing scopes are for publishing, which an ads-only login never does.
+  const reconnect = connection.accountHealth?.reconnect;
   if (
-    connection.accountHealth?.reconnect?.isAvailable ||
+    (reconnect?.isAvailable &&
+      !(isAdsOnly && reconnect.reason === 'partial_scopes')) ||
     connection.isConnected === false
   ) {
     return 'needsReconnect';
@@ -127,7 +140,7 @@ export function getAccountConnectionStatus(
     return 'needsReconnect';
   }
 
-  return 'connected';
+  return isAdsOnly ? 'adsOnly' : 'connected';
 }
 
 export function credentialToSocialConnection(

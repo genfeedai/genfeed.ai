@@ -572,6 +572,9 @@
         "owner": "{brand} (owner)",
         "save": "Save availability",
         "sharedBadge": "Shared · {brand} · {count, plural, one {# brand} other {# brands}}",
+        "sharedBadgeAllBrands": "Shared by {brand} with all brands",
+        "sharedBadgeAllBrandsUnnamed": "Shared with all brands",
+        "sharedBadgeUnnamed": "Shared · {count, plural, one {# brand} other {# brands}}",
         "success": "Availability updated.",
         "title": "Character availability"
       },

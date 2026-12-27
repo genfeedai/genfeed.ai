@@ -16,6 +16,7 @@ import {
   isPersonaAvailableToBrand,
 } from '@api/collections/personas/utils/persona-availability.util';
 import { stripAvailabilityFields } from '@api/collections/personas/utils/persona-availability-fields.util';
+import { validatePersonaMemberIds } from '@api/collections/personas/utils/persona-member-ids.util';
 import {
   buildPersonasFindAllQuery,
   resolveAllowedPersonaBrandIds,
@@ -24,6 +25,7 @@ import { composeCharacterSheetPrompt } from '@api/endpoints/ai-actions/prompts/c
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -36,7 +38,6 @@ import {
 } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { EntityIdUtil } from '@api/helpers/utils/entity-id/entity-id.util';
-import { InputValidationUtil } from '@api/helpers/utils/input-validation/input-validation.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { isEntityId } from '@api/helpers/validation/entity-id.validator';
 import { BaseCRUDController } from '@api/shared/controllers/base-crud/base-crud.controller';
@@ -67,6 +68,7 @@ import {
 import type { Request } from 'express';
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('personas')
 @UseGuards(RolesGuard)
 export class PersonasController extends BaseCRUDController<
@@ -134,7 +136,8 @@ export class PersonasController extends BaseCRUDController<
     @CurrentUser() user: User,
     @Query('q') q?: string,
   ): Promise<AgentCharacterMentionsResponse> {
-    if (!resolveTenantReadScope(user).organizationId) {
+    const { brandId, organizationId } = resolveTenantReadScope(user);
+    if (!organizationId) {
       throw new BadRequestException({
         detail: 'Organization not found in metadata',
         title: 'Bad Request',
@@ -142,8 +145,8 @@ export class PersonasController extends BaseCRUDController<
     }
 
     const mentions = await this.personasService.listCharacterMentions({
-      brandId: resolveTenantReadScope(user).brandId,
-      organizationId: resolveTenantReadScope(user).organizationId,
+      brandId,
+      organizationId,
       q,
     });
 
@@ -459,20 +462,12 @@ export class PersonasController extends BaseCRUDController<
   ) {
     if (updateDto.memberIds) {
       await this.assertSharedPersonaEditable(request, user, id);
-      const organization = user.organizationId;
       const personaId = EntityIdUtil.validate(id, 'personaId');
-      const orgId = EntityIdUtil.validate(organization, 'organizationId');
-      // Member IDs are user IDs: opaque strings, including legacy Better
-      // Auth base62 IDs, so they are not held to the entity-id format.
-      if (updateDto.memberIds.length === 0) {
-        throw new ValidationException('memberIds array cannot be empty');
-      }
-      const memberIds = updateDto.memberIds.map((memberId, index) =>
-        InputValidationUtil.validateString(memberId, `memberIds[${index}]`, {
-          sanitize: false,
-        }),
+      const orgId = EntityIdUtil.validate(
+        user.organizationId,
+        'organizationId',
       );
-
+      const memberIds = validatePersonaMemberIds(updateDto.memberIds);
       // Applied directly here (not via the generic field patch) because
       // assignedMembers is a relation set, not a plain scalar update.
       await this.personasService.assignMembers(personaId, memberIds, orgId);

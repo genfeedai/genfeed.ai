@@ -40,6 +40,7 @@ export default function PostSidebarDestination({
   credential,
   isPublished,
   channelOptions,
+  onAnswerLiveCheck,
   onSelectChannel,
 }: PostSidebarDestinationProps) {
   const translate = useTranslations('ui.postDetailInspector');
@@ -157,7 +158,10 @@ export default function PostSidebarDestination({
               executionState={post.targetExecutionState}
               isConvertingVideo={post.isConvertingVideo}
               platform={post.platform}
+              analyticsFailureCount={post.analyticsFailureCount}
+              onAnswerLiveCheck={onAnswerLiveCheck}
               removedFromPlatformAt={post.removedFromPlatformAt}
+              url={post.platformUrl}
             />
           ) : (
             <Badge status={post.status} className="shrink-0">

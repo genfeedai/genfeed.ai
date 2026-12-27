@@ -188,6 +188,32 @@ describe('OAuthPlatformForm', () => {
     ).toBeInTheDocument();
   });
 
+  it('says no Page was shared instead of reporting Facebook as connected', async () => {
+    mocks.postVerify.mockResolvedValue({
+      externalId: null,
+      externalName: 'Person',
+      id: 'credential-1',
+      isConnected: true,
+      platform: 'facebook',
+    });
+
+    renderCallback('facebook');
+
+    expect(
+      await screen.findByText('No Facebook Page was shared'),
+    ).toBeVisible();
+    expect(screen.getByText(/works for Meta Ads only/)).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Connect a Page' }),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Keep for ads' })).toHaveAttribute(
+      'href',
+      '/settings/publishing',
+    );
+    expect(screen.queryByText('Facebook Connected')).toBeNull();
+    expect(mocks.navigate).not.toHaveBeenCalled();
+  });
+
   it('verifies an OAuth callback and redirects to the return path', async () => {
     renderCallback('instagram');
 

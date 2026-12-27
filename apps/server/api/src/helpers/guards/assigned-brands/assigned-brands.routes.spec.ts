@@ -58,6 +58,7 @@ import { IngredientsRelationshipsController } from '@api/collections/ingredients
 import { IngredientsRestoreController } from '@api/collections/ingredients/controllers/ingredients-restore.controller';
 import { IngredientsTagsController } from '@api/collections/ingredients/controllers/ingredients-tags.controller';
 import { InsightsController } from '@api/collections/insights/controllers/insights.controller';
+import { LibraryElementsController } from '@api/collections/library-elements/controllers/library-elements.controller';
 import { ArticleDeliveriesController } from '@api/collections/long-form-deliveries/controllers/article-deliveries.controller';
 import { NewsletterDeliveriesController } from '@api/collections/long-form-deliveries/controllers/newsletter-deliveries.controller';
 import { MusicsController } from '@api/collections/musics/controllers/musics.controller';
@@ -65,6 +66,10 @@ import { MusicsOperationsController } from '@api/collections/musics/controllers/
 import { MusicsUploadController } from '@api/collections/musics/controllers/musics-upload.controller';
 import { NewslettersController } from '@api/collections/newsletters/controllers/newsletters.controller';
 import { OutliersController } from '@api/collections/outliers/controllers/outliers.controller';
+import { CharacterImageInspectionController } from '@api/collections/personas/controllers/character-image-inspection.controller';
+import { PersonaGrantsController } from '@api/collections/personas/controllers/persona-grants.controller';
+import { PersonaReferencesController } from '@api/collections/personas/controllers/persona-references.controller';
+import { PersonasController } from '@api/collections/personas/controllers/personas.controller';
 import { PersonasContentController } from '@api/collections/personas/controllers/personas-content.controller';
 import { PostFollowUpsController } from '@api/collections/post-follow-ups/controllers/post-follow-ups.controller';
 import { PostGroupsController } from '@api/collections/post-groups/controllers/post-groups.controller';
@@ -544,6 +549,30 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [YoutubeController, 'getVideoMetadata'],
   [DevtoController, 'connect'],
   [TelegramGroupConnectController, 'connect'],
+  [CharacterImageInspectionController, 'inspect'],
+  [LibraryElementsController, 'findAll'],
+  [LibraryElementsController, 'findOne'],
+  [LibraryElementsController, 'create'],
+  [LibraryElementsController, 'update'],
+  [LibraryElementsController, 'remove'],
+  [PersonaGrantsController, 'listGrantableOrganizations'],
+  [PersonaGrantsController, 'listGrants'],
+  [PersonaGrantsController, 'grant'],
+  [PersonaGrantsController, 'revokeGrant'],
+  [PersonaReferencesController, 'findReferenceUsage'],
+  [PersonaReferencesController, 'list'],
+  [PersonaReferencesController, 'add'],
+  [PersonaReferencesController, 'reorder'],
+  [PersonaReferencesController, 'remove'],
+  [PersonasController, 'findAll'],
+  [PersonasController, 'getMentions'],
+  [PersonasController, 'composeSheetPrompt'],
+  [PersonasController, 'createFromSheet'],
+  [PersonasController, 'create'],
+  [PersonasController, 'updateAvailability'],
+  [PersonasController, 'moveOwnership'],
+  [PersonasController, 'remove'],
+  [PersonasController, 'patch'],
 ];
 
 describe('content routes', () => {

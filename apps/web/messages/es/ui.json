@@ -1159,6 +1159,14 @@
       "label": "Eliminada",
       "description": "Esta publicación ya no estaba en {platform} el {date}. Ya no aparece en tus páginas públicas de Genfeed y sus visualizaciones siguen contando en tus totales. Si la publicación vuelve a {platform}, también volverá aquí."
     },
+    "unreachable": {
+      "label": "Sin comprobar",
+      "description": "Genfeed lleva varios días sin poder leer esta publicación en {platform}. ¿Sigue ahí?",
+      "open": "Abrir en {platform}",
+      "deleted": "Está eliminada",
+      "live": "Sigue publicada",
+      "unknownPlatform": "la red"
+    },
     "tabsLabel": "Secciones de la publicación",
     "tabs": {
       "publish": "Publicar",

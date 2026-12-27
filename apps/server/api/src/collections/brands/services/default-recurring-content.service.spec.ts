@@ -642,6 +642,28 @@ describe('DefaultRecurringContentService', () => {
     expect(transactionCallCount).toBeGreaterThan(CONTENT_TYPES.length);
   });
 
+  it('never seeds a post workflow with a Facebook login that has no Page', async () => {
+    const findFirst = vi.fn(async (_args: { where: unknown }) => null);
+    const service = createService(
+      asPrismaService({
+        $transaction: async () => undefined,
+        brand: { findFirst: async () => buildBrand() },
+        credential: { findFirst },
+        workflow: { findMany: async () => [], update: vi.fn() },
+      }),
+    );
+
+    await service.ensureDefaultBundle({
+      ...buildParams(),
+      includeStatus: false,
+    });
+
+    expect(findFirst.mock.calls[0]?.[0].where).toMatchObject({
+      isConnected: true,
+      NOT: { externalId: null, platform: 'FACEBOOK' },
+    });
+  });
+
   it('treats a P2002 unique constraint violation as success (concurrent winner already committed)', async () => {
     // P2002 is the legitimate "already created" signal — a concurrent caller
     // committed the row first and a unique constraint (if present) fires.
