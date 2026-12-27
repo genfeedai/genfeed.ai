@@ -5,6 +5,7 @@ import {
   type AvatarTwinActor,
   AvatarTwinsService,
 } from '@api/collections/avatar-twins/services/avatar-twins.service';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -44,6 +45,7 @@ export class AvatarTwinsController {
     return serializeCollection(request, AvatarTwinSerializer, { docs });
   }
 
+  @AssignedBrandsOnly('content')
   @Post()
   @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 5, scope: 'user', windowMs: 60_000 })

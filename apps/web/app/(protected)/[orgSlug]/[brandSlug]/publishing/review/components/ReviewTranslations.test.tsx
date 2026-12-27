@@ -5,7 +5,7 @@ import {
   TurboRunItemStatus,
   TurboRunStatus,
 } from '@genfeedai/contracts';
-import { DEFAULT_LOCALE, PSEUDO_LOCALE } from '@genfeedai/contracts/constants';
+import { PSEUDO_LOCALE } from '@genfeedai/contracts/constants';
 import type {
   ITurboRunItem,
   ITurboRunSummary,
@@ -18,11 +18,9 @@ import {
 } from 'next-intl';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { ReviewDecisionPanelProps } from '@/features/posts/props/review-decision-panel.props';
-import ReviewDecisionPanel from './ReviewDecisionPanel';
-import ReviewDetailPanelAside from './ReviewDetailPanelAside';
-import ReviewDetailPanelEmpty from './ReviewDetailPanelEmpty';
-import ReviewDetailPanelHeader from './ReviewDetailPanelHeader';
+import type { ReviewDecisionBarProps } from '@/props/publishing/review-queue.props';
+import ReviewDecisionBar from './ReviewDecisionBar';
+import ReviewDraftDetails from './ReviewDraftDetails';
 import { getTurboRunOptionLabel } from './ReviewQueueView';
 import {
   buildReviewItemTargetPreview,
@@ -33,6 +31,9 @@ import { getReviewPerformanceLabel } from './review-performance';
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: (path: string) => path }),
+}));
+vi.mock('@/components/brand-rules/BrandRuleProposals', () => ({
+  default: () => null,
 }));
 vi.mock('./ReviewAssignmentPanel', () => ({ default: () => null }));
 
@@ -64,119 +65,70 @@ function renderLocalized(children: ReactNode) {
   );
 }
 
-function decisionProps(): ReviewDecisionPanelProps {
-  return {
-    feedback: 'Fixture guidance',
-    isActioning: false,
-    isReady: true,
-    isSelected: false,
-    item,
+function renderBar(overrides: Partial<ReviewDecisionBarProps> = {}) {
+  const props: ReviewDecisionBarProps = {
+    canDecide: true,
+    hasFeedback: true,
+    isBusy: false,
     onApprove: vi.fn(),
-    onReject: vi.fn(),
+    onRefuse: vi.fn(),
     onRequestChanges: vi.fn(),
-    onToggleSelect: vi.fn(),
-    setFeedback: vi.fn(),
+    ...overrides,
   };
+  renderLocalized(<ReviewDecisionBar {...props} />);
+  return props;
 }
 
-describe('Review messages through the real next-intl runtime', () => {
-  it('renders localized empty and fallback titles instead of English literals', () => {
-    renderLocalized(
-      <>
-        <ReviewDetailPanelEmpty />
-        <ReviewDetailPanelHeader
-          item={item}
-          statusLabel={translate('status.ready')}
-        />
-      </>,
-    );
-    expect(
-      screen.getByRole('heading', { name: translate('detail.emptyTitle') }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { name: translate('titles.draftPost') }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText('Select a row or talk to the agent'),
-    ).not.toBeInTheDocument();
-    expect(translate('detail.emptyTitle')).not.toBe(
-      loadMessages(DEFAULT_LOCALE).pages.publishing.review.detail.emptyTitle,
-    );
-  });
+const tap = (key: string) =>
+  fireEvent.click(screen.getByRole('button', { name: translate(key) }));
 
-  it('preserves decision payloads with localized buttons and accessibility labels', () => {
-    const props = decisionProps();
-    renderLocalized(<ReviewDecisionPanel {...props} />);
-    fireEvent.click(
-      screen.getByRole('button', { name: translate('decision.approveDraft') }),
-    );
-    expect(props.onApprove).toHaveBeenCalledExactlyOnceWith('item-1');
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: translate('decision.requestChanges'),
-      }),
-    );
-    expect(props.onRequestChanges).toHaveBeenCalledExactlyOnceWith(
-      'item-1',
-      'Fixture guidance',
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: translate('decision.reject') }),
-    );
-    expect(props.onReject).toHaveBeenCalledExactlyOnceWith(
-      'item-1',
-      'Fixture guidance',
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: translate('decision.addSelection') }),
-    );
-    expect(props.onToggleSelect).toHaveBeenCalledExactlyOnceWith('item-1');
-    fireEvent.change(
-      screen.getByRole('textbox', { name: translate('decision.notes') }),
-      { target: { value: 'Updated fixture' } },
-    );
-    expect(props.setFeedback).toHaveBeenCalledExactlyOnceWith(
-      'Updated fixture',
-    );
+describe('Review messages through the real next-intl runtime', () => {
+  it('sends the picked reason behind localized buttons', () => {
+    const props = renderBar();
+    tap('decision.approve');
+    expect(props.onApprove).toHaveBeenCalledOnce();
+
+    tap('decision.reject');
+    expect(props.onRefuse).not.toHaveBeenCalled();
+    tap('decision.reasons.off_voice');
+    expect(props.onRefuse).toHaveBeenCalledExactlyOnceWith({
+      reason: 'off_voice',
+    });
   });
 
   it('localizes resolved decisions while keeping them non-actionable', () => {
-    renderLocalized(
-      <ReviewDecisionPanel
-        {...decisionProps()}
-        isReady={false}
-        item={{ ...item, reviewDecision: ReviewDecision.APPROVED }}
-      />,
-    );
+    renderBar({
+      canDecide: false,
+      status: translate('decision.alreadyApproved'),
+    });
     expect(
       screen.getByText(translate('decision.alreadyApproved')),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: translate('decision.approve') }),
+    ).not.toBeInTheDocument();
   });
 
   it('localizes metadata, approval, outcome and review history fallbacks', () => {
     renderLocalized(
-      <ReviewDetailPanelAside
-        browserTimezone="UTC"
-        formattedCreatedDate="Fixture created"
-        formattedScheduledDate={null}
+      <ReviewDraftDetails
         isActioning={false}
-        isReady={true}
-        isSelected={false}
-        item={item}
-        onApprove={vi.fn()}
         onAssign={vi.fn()}
-        onReject={vi.fn()}
-        onRequestChanges={vi.fn()}
-        onToggleSelect={vi.fn()}
         onUnassign={vi.fn()}
-        reviewEvents={[
-          {
-            decision: ReviewDecision.REQUEST_CHANGES,
-            reviewedAt: '2026-10-23T12:00:00.000Z',
+        piece={{
+          id: item.id,
+          item: {
+            ...item,
+            reviewEvents: [
+              {
+                decision: ReviewDecision.REQUEST_CHANGES,
+                reviewedAt: '2026-10-23T12:00:00.000Z',
+              },
+            ],
           },
-        ]}
-        statusLabel={translate('status.ready')}
+          kind: 'draft',
+          run: { id: 'batch-1' } as ITurboRunSummary,
+        }}
       />,
     );
     for (const key of [

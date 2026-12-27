@@ -307,7 +307,6 @@ describe('system email blocks', () => {
       Platform.HACKER_NEWS,
       Platform.PRODUCT_HUNT,
       Platform.RESTREAM,
-      Platform.UNIPILE,
     ]);
   });
 });

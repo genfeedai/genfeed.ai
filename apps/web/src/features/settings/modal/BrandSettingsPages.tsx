@@ -1,6 +1,6 @@
 'use client';
 
-import AgentSettingsShell from '@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/agent-settings-shell';
+import AgentBrandGate from '@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/agent-brand-gate';
 import AppPageIntlProvider from '@app-i18n/AppPageIntlProvider';
 import brandMessages from '@app-i18n/page-scopes/brand-settings';
 import connectMessages from '@app-i18n/page-scopes/connect';
@@ -60,7 +60,7 @@ const BrandKitPage = dynamic(
     loading: LOADING,
   },
 );
-const BrandKitRulesPage = dynamic(
+const ContentRulesPage = dynamic(
   () =>
     import(
       '@app/(protected)/[orgSlug]/[brandSlug]/settings/brand-kit/rules/content'
@@ -163,17 +163,6 @@ function renderAgentPage(subpage?: string): ReactElement {
   }
 }
 
-function renderBrandKitPage(subpage?: string): ReactElement {
-  switch (subpage) {
-    case 'rules':
-      return <BrandKitRulesPage />;
-    case 'setup':
-      return <BrandKitSetupPage />;
-    default:
-      return <BrandKitPage />;
-  }
-}
-
 function renderPage(page: string, subpage?: string): ReactElement | null {
   switch (page) {
     case 'accounts':
@@ -183,11 +172,11 @@ function renderPage(page: string, subpage?: string): ReactElement | null {
         </AppPageIntlProvider>
       );
     case 'agent':
-      return (
-        <AgentSettingsShell>{renderAgentPage(subpage)}</AgentSettingsShell>
-      );
+      return <AgentBrandGate>{renderAgentPage(subpage)}</AgentBrandGate>;
     case 'brand-kit':
-      return renderBrandKitPage(subpage);
+      return subpage === 'setup' ? <BrandKitSetupPage /> : <BrandKitPage />;
+    case 'content-rules':
+      return <ContentRulesPage />;
     case 'knowledge':
       return <KnowledgePage />;
     case 'links':
@@ -205,7 +194,7 @@ function renderPage(page: string, subpage?: string): ReactElement | null {
         </ErrorBoundary>
       );
     case 'usage':
-      return <UsagePage />;
+      return <UsagePage subpage={subpage} />;
     default:
       return null;
   }

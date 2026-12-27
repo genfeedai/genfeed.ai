@@ -4,6 +4,7 @@ type KeptPages = Readonly<Record<string, boolean>>;
 
 const DEFAULT_KEPT_PAGES: KeptPages = {
   analytics: true,
+  approvals: true,
   library: true,
   publishing: true,
 };

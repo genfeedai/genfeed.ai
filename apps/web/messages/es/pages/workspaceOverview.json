@@ -197,6 +197,7 @@
     }
   },
   "performance": {
+    "accountPreview": "Cuentas · {count} de {total} con más visualizaciones",
     "account": "Cuenta",
     "accounts": "Cuentas",
     "accountsError": "No se pudieron cargar los resultados de las cuentas.",

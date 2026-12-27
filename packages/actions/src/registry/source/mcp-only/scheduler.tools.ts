@@ -28,7 +28,6 @@ const credentialPlatforms = [
   'shopify',
   'beehiiv',
   'bluesky',
-  'unipile',
   'devto',
   'product_hunt',
   'hacker_news',

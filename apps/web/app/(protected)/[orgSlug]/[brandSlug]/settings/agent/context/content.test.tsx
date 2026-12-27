@@ -186,8 +186,8 @@ describe('BrandSettingsAgentContextPage', () => {
     render(<BrandSettingsAgentContextPage />);
 
     expect(
-      screen.queryByRole('heading', { name: 'Agent context' }),
-    ).not.toBeInTheDocument();
+      screen.getByRole('heading', { level: 1, name: 'Agent context' }),
+    ).toBeInTheDocument();
     const identity = screen.getByTestId('agent-context-layer-identity');
     expect(within(identity).getByText('In prompt')).toBeInTheDocument();
     expect(within(identity).getByText('Systems for founders')).toBeVisible();

@@ -121,7 +121,7 @@ export default function BrandKitPage() {
             onManualImport={() => setWorkflow('manual')}
             onRefreshBrand={() => handleRefreshBrand()}
             guidedSetupHref={href(APP_ROUTES.SETTINGS.BRAND_KIT_SETUP)}
-            contentRulesHref={href(APP_ROUTES.SETTINGS.BRAND_KIT_RULES)}
+            contentRulesHref={href(APP_ROUTES.SETTINGS.CONTENT_RULES)}
             overview={
               <div className="space-y-3">
                 <BrandCompletenessCard brand={brand} />

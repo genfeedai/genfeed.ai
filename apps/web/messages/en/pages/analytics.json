@@ -510,6 +510,8 @@
     "retry": "Try again"
   },
   "winners": {
+    "rankingScope": "Search covers the top 50 winners.",
+    "searchAllPosts": "Search all posts",
     "allPosts": "All posts",
     "columns": {
       "evidence": "Why it won",

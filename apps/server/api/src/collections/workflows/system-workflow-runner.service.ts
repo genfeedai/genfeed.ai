@@ -811,6 +811,15 @@ export class SystemWorkflowRunnerService
         input.metadata,
         input.idempotencyKey,
       );
+    const provenance: SystemWorkflowProvenance = {
+      executionId: execution.executionId,
+      workflowId: input.childWorkflowId,
+      workflowLabel,
+    };
+    // Waits for its provider or a reviewer; the batch results read its own run.
+    if (execution.status === WorkflowExecutionStatus.RUNNING) {
+      return { provenance, result: { status: 'running' } };
+    }
     if (execution.status !== WorkflowExecutionStatus.COMPLETED) {
       const error = new Error(
         execution.error ??
@@ -819,25 +828,16 @@ export class SystemWorkflowRunnerService
       Object.assign(error, { workflowExecutionId: execution.executionId });
       throw error;
     }
-    return {
-      provenance: {
-        executionId: execution.executionId,
-        workflowId: input.childWorkflowId,
-        workflowLabel,
-      },
-      result: this.resolvePinnedChildResult(execution),
-    };
+    return { provenance, result: this.resolvePinnedChildResult(execution) };
   }
 
   private resolvePinnedChildResult(
     execution: WorkflowExecutionResult,
   ): unknown {
-    for (const nodeResult of [...execution.nodeResults].reverse()) {
-      if (nodeResult.output !== undefined) {
-        return nodeResult.output;
-      }
-    }
-    return {};
+    const last = [...execution.nodeResults]
+      .reverse()
+      .find((nodeResult) => nodeResult.output !== undefined);
+    return last ? last.output : {};
   }
 
   private async executeChild(

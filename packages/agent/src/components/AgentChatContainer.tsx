@@ -46,6 +46,7 @@ export function AgentChatContainer({
   knowledgeSelection,
   knowledgeSection,
   apiService,
+  composerAction,
   readOnlyNotice,
   isLoadingThread = false,
   isReadOnly = false,
@@ -109,14 +110,17 @@ export function AgentChatContainer({
       runtimeSelection.runtimeNotice !== null);
   const composerPicker =
     isReadOnly || !(canPickRuntime || isChoosingModels) ? null : (
-      <AgentComposerPicker
-        apiService={apiService}
-        creditsAvailable={creditsRemaining}
-        isChoosingModels={isChoosingModels}
-        modelChoices={modelChoices}
-        onModelChoiceChange={onModelChoiceChange}
-        runtimeSelection={canPickRuntime ? runtimeSelection : undefined}
-      />
+      <>
+        <AgentComposerPicker
+          apiService={apiService}
+          creditsAvailable={creditsRemaining}
+          isChoosingModels={isChoosingModels}
+          modelChoices={modelChoices}
+          onModelChoiceChange={onModelChoiceChange}
+          runtimeSelection={canPickRuntime ? runtimeSelection : undefined}
+        />
+        {composerAction}
+      </>
     );
   const setActiveThread = useAgentChatStore((state) => state.setActiveThread);
   const startupPhase = useAgentChatStore((state) => state.desktopStartupPhase);

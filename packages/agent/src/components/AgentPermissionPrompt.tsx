@@ -2,6 +2,7 @@
 
 import { CardPadding, CardVariant } from '@genfeedai/contracts';
 import type { DesktopCliAgentPermissionOutcome } from '@genfeedai/contracts/desktop';
+import { DESKTOP_BROWSER_PERMISSION_KIND } from '@genfeedai/contracts/desktop';
 import Card from '@ui/card/Card';
 import {
   Alert,
@@ -93,7 +94,11 @@ export function AgentPermissionPrompt({
       variant="warning"
     >
       <AlertTitle className="flex items-center justify-between gap-2 text-xs text-foreground">
-        <span>{translate('title')}</span>
+        <span>
+          {translate(
+            kind === DESKTOP_BROWSER_PERMISSION_KIND ? 'browserTitle' : 'title',
+          )}
+        </span>
         <Badge isMono size="sm" variant="outline">
           {kind}
         </Badge>

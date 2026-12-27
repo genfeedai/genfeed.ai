@@ -1,5 +1,6 @@
 import type {
   AdsReviewedValues,
+  AdsUpdateResult,
   UpdateAdSetInput,
 } from '@genfeedai/contracts/interfaces';
 import { ConflictException } from '@nestjs/common';
@@ -49,4 +50,12 @@ export function isReviewedEditSaved(
       `Changed on the ad platform since you reviewed it: ${changed.join(', ')}. Nothing was saved. Check the current value, then save again.`,
     );
   return pending.length === 0 && input.status === undefined;
+}
+
+export function savedUpdate<TEntity, TChanges>(
+  id: string,
+  applied: TChanges,
+  record: TEntity | null,
+): AdsUpdateResult<TEntity, TChanges> {
+  return { id, applied, record };
 }

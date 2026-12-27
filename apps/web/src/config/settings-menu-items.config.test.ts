@@ -58,7 +58,9 @@ describe('buildSettingsMenuItems', () => {
         'API keys',
         'Webhooks',
         'Credits',
-        'Usage',
+        'Overview',
+        'Generations',
+        'Workflow runs',
       ]);
     });
 
@@ -83,7 +85,9 @@ describe('buildSettingsMenuItems', () => {
         'Subscription',
         'Affiliates',
         'Earnings',
-        'Usage',
+        'Overview',
+        'Generations',
+        'Workflow runs',
       ]);
     });
 
@@ -103,7 +107,9 @@ describe('buildSettingsMenuItems', () => {
         ['API keys', 'Connections'],
         ['Webhooks', 'Connections'],
         ['Credits', 'Billing'],
-        ['Usage', 'Billing'],
+        ['Overview', 'Usage'],
+        ['Generations', 'Usage'],
+        ['Workflow runs', 'Usage'],
       ]);
     });
 
@@ -113,7 +119,7 @@ describe('buildSettingsMenuItems', () => {
         showCredits: false,
       });
       expect(items.find((i) => i.label === 'Credits')).toBeUndefined();
-      expect(items.find((i) => i.label === 'Usage')?.pageId).toBe(
+      expect(items.find((i) => i.label === 'Overview')?.pageId).toBe(
         'organization/usage',
       );
       expect(items.find((i) => i.label === 'Subscription')).toBeUndefined();
@@ -130,13 +136,19 @@ describe('buildSettingsMenuItems', () => {
         ['Profile', 'Brand', 'brand/profile'],
         ['Links', 'Brand', 'brand/links'],
         ['Brand Kit', 'Brand', 'brand/brand-kit'],
+        ['Content rules', 'Brand', 'brand/content-rules'],
         ['Knowledge', 'Brand', 'brand/knowledge'],
         ['Accounts', 'Channels', 'brand/accounts'],
         ['Publishing', 'Channels', 'brand/publishing'],
         ['Posting sets', 'Channels', 'brand/posting-sets'],
-        ['Agent settings', 'Agent', 'brand/agent'],
+        ['Defaults', 'Agent', 'brand/agent'],
+        ['Context', 'Agent', 'brand/agent/context'],
+        ['Learning', 'Agent', 'brand/agent/learning'],
+        ['Receipts', 'Agent', 'brand/agent/receipts'],
         ['Skills', 'Agent', 'brand/skills'],
-        ['Usage', 'Usage', 'brand/usage'],
+        ['Overview', 'Usage', 'brand/usage'],
+        ['Generations', 'Usage', 'brand/usage/generations'],
+        ['Workflow runs', 'Usage', 'brand/usage/workflow-runs'],
       ]);
     });
   });

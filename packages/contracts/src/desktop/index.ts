@@ -4,6 +4,12 @@ import type { AgentType } from '../enums/agent-strategy.enum';
 import type { IAgentThreadExternalRuntime } from '../interfaces/ai/agent-external-turn.interface';
 import type { AgentUiAction } from '../interfaces/ai/agent-ui-action.interface';
 import type { CreativeAppAgentContext } from '../interfaces/studio/creative-app-context.interface';
+import type { IDesktopBrowserBridge } from './browser';
+
+export * from './browser';
+
+/** Permission kind of an action in the Desktop browser; asked every time. */
+export const DESKTOP_BROWSER_PERMISSION_KIND = 'browser';
 
 export const DESKTOP_HTTP_HEADERS = {
   minimumVersion: 'x-genfeed-desktop-minimum-version',
@@ -85,6 +91,16 @@ export const DESKTOP_IPC_CHANNELS = {
   authLogout: 'desktop:auth:logout',
   authProgress: 'desktop:auth:progress',
   bootstrapChanged: 'desktop:bootstrap:changed',
+  browserClearLogins: 'desktop:browser:clearLogins',
+  browserGetState: 'desktop:browser:getState',
+  browserGoBack: 'desktop:browser:goBack',
+  browserGoForward: 'desktop:browser:goForward',
+  browserImportLogins: 'desktop:browser:importLogins',
+  browserListImportSources: 'desktop:browser:listImportSources',
+  browserNavigate: 'desktop:browser:navigate',
+  browserReload: 'desktop:browser:reload',
+  browserSetBounds: 'desktop:browser:setBounds',
+  browserStateChanged: 'desktop:browser:stateChanged',
   cloudGenerateContent: 'desktop:cloud:generateContent',
   cloudGenerateHooks: 'desktop:cloud:generateHooks',
   cloudGetAnalytics: 'desktop:cloud:getAnalytics',
@@ -1157,6 +1173,8 @@ export interface IGenfeedDesktopBridge {
       callback: (progress: IDesktopSignInProgress) => void,
     ) => () => void;
   };
+  /** Missing in Desktop builds without a browser. */
+  browser?: IDesktopBrowserBridge;
   cloud: {
     generateContent: (
       params: IDesktopGenerationOptions,

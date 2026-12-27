@@ -4,6 +4,7 @@ import {
   AiActionsService,
 } from '@api/endpoints/ai-actions/ai-actions.service';
 import { ExecuteAiActionDto } from '@api/endpoints/ai-actions/dto/ai-action.dto';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -22,6 +23,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
+@AssignedBrandsOnly('content')
 @Controller('organizations/:organizationId/ai-actions')
 @UseGuards(RolesGuard)
 export class AiActionsController {

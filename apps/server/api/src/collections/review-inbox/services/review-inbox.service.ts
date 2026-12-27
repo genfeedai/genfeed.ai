@@ -23,6 +23,7 @@ import {
   type RolesGuardRequest,
 } from '@api/helpers/guards/roles/roles.guard';
 import type { ITenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.types';
+import { READY_FOR_REVIEW_ITEM_FILTER } from '@api/services/turbo-run/turbo-run.constants';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { estimateToolCreditCost, getToolByName } from '@genfeedai/actions';
@@ -63,7 +64,6 @@ const REVIEW_INBOX_SOURCE_LIMIT = 200;
  * also reads its pending questions out of the snapshot.
  */
 const REVIEW_INBOX_QUESTION_THREAD_LIMIT = 50;
-const PREVIEW_MAX_LENGTH = 280;
 /** Who may decide a workflow review gate, as the workflow approve route allows. */
 const REVIEW_GATE_ROLES: MemberRole[] = [
   MemberRole.OWNER,
@@ -138,12 +138,9 @@ function readAgentQuestion(
   };
 }
 
-function excerpt(value: string | null): string | null {
-  if (!value) return null;
-  const text = value.trim();
-  return text.length <= PREVIEW_MAX_LENGTH
-    ? text
-    : `${text.slice(0, PREVIEW_MAX_LENGTH - 1).trimEnd()}…`;
+/** The whole text: a reviewer approves what they can read in full. */
+function readCaption(value: string | null): string | null {
+  return value?.trim() || null;
 }
 
 function readHttpUrl(value: unknown): string | null {
@@ -269,6 +266,28 @@ export class ReviewInboxService {
       .sort((left, right) => left.requestedAt.localeCompare(right.requestedAt));
   }
 
+  /** Everything on the Approvals page this viewer could decide or answer. */
+  async countWaiting(
+    input: ReviewInboxListInput,
+    access: ReviewInboxViewerAccess,
+  ): Promise<number> {
+    const allowedBrandIds = resolveAllowedBrandIds(
+      input.brandId ?? null,
+      access.brandIds,
+    );
+    const [drafts, requests] = await Promise.all([
+      this.prisma.turboRunItem.count({
+        where: scopedWhere(input.organizationId, {
+          ...READY_FOR_REVIEW_ITEM_FILTER,
+          ...(allowedBrandIds ? { brandId: { in: allowedBrandIds } } : {}),
+          turboRun: { is: { isDeleted: false } },
+        }),
+      }),
+      this.listPending(input, access),
+    ]);
+    return drafts + requests.filter((item) => item.isResolvable).length;
+  }
+
   private async listWorkflowReviewGates(
     organizationId: string,
     allowedBrandIds: string[] | undefined,
@@ -325,7 +344,7 @@ export class ReviewInboxService {
       const requestedAtMs = Date.parse(requestedAt);
       const workflowLabel = readString(execution.workflow.label) ?? 'Workflow';
       const preview: IReviewInboxItemPreview = {
-        caption: excerpt(readString(pending.inputCaption)),
+        caption: readCaption(readString(pending.inputCaption)),
         mediaUrl: readHttpUrl(pending.inputMedia),
       };
 
@@ -491,7 +510,7 @@ export class ReviewInboxService {
           kind: 'mcp_approval',
           nodeId: null,
           preview: {
-            caption: excerpt(caption ?? null),
+            caption: readCaption(caption ?? null),
             mediaUrl: mediaUrl ?? null,
           },
           question: null,
@@ -638,7 +657,10 @@ export class ReviewInboxService {
                 level === AgentThreadAccessLevel.COLLABORATE,
               kind: 'agent_input_request',
               nodeId: null,
-              preview: { caption: excerpt(question.prompt), mediaUrl: null },
+              preview: {
+                caption: readCaption(question.prompt),
+                mediaUrl: null,
+              },
               question,
               reasons: [],
               requestedAt:

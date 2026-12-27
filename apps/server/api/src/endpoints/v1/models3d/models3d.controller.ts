@@ -8,8 +8,10 @@ import {
   type Models3dActor,
   Models3dService,
 } from '@api/endpoints/v1/models3d/services/models3d.service';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { ApiKeyAuthGuard } from '@api/helpers/guards/api-key/api-key.guard';
+import { AssignedBrandsGuard } from '@api/helpers/guards/assigned-brands/assigned-brands.guard';
 import { UploadValidationPipe } from '@api/helpers/pipes/upload-validation';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { Public } from '@libs/decorators/public.decorator';
@@ -37,13 +39,15 @@ const SOURCE_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 /**
  * API-key endpoints for the 3D render pipeline: a photo becomes a 3x3 angle
- * sheet, then a GLB. Generation stays in the app; this is not a prompt-bar
+ * sheet, then a GLB. The key is read on the route itself, after the global
+ * guards, so the member's brands are applied here as well. Generation stays in the app; this is not a prompt-bar
  * feature.
  */
 @ApiTags('3D renders')
 @ApiBearerAuth()
 @Public()
-@UseGuards(ApiKeyAuthGuard)
+@UseGuards(ApiKeyAuthGuard, AssignedBrandsGuard)
+@AssignedBrandsOnly('content')
 @Controller('models3d')
 export class Models3dController {
   constructor(private readonly models3d: Models3dService) {}

@@ -40,6 +40,30 @@ describe('CostsService customer usage', () => {
       params: { brandId: 'brand-1', limit: 25, skip: 25 },
     });
   });
+  it('pages workflow runs with the server total', async () => {
+    mockGet.mockResolvedValue({
+      data: {
+        data: [
+          {
+            attributes: { workflowLabel: 'Weekly Reel' },
+            id: 'run-26',
+            type: 'cost-report-workflow-run',
+          },
+        ],
+        links: { pagination: { limit: 25, page: 2, pages: 13, total: 312 } },
+      },
+    });
+    const query = { limit: 25, skip: 25 };
+    expect(
+      await new CostsService('test-token').getWorkflowRunsPage(query),
+    ).toMatchObject({
+      docs: [{ id: 'run-26', workflowLabel: 'Weekly Reel' }],
+      limit: 25,
+      skip: 25,
+      total: 312,
+    });
+    expect(mockGet).toHaveBeenCalledWith('/workflows', { params: query });
+  });
   it('uses the customer export endpoint with its brand scope', async () => {
     const data = new ArrayBuffer(2);
     mockGet.mockResolvedValue({ data });

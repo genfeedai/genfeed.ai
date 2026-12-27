@@ -584,10 +584,6 @@ export const SOCIAL_WARMUP_CAPABILITY_MATRIX = {
     CredentialPlatform.DEV_TO,
     'Dev.to article publishing destination.',
   ),
-  [CredentialPlatform.UNIPILE]: outOfSocialWarmupCatalog(
-    CredentialPlatform.UNIPILE,
-    'Unipile inbox aggregator, not a social post target.',
-  ),
   [CredentialPlatform.RESTREAM]: outOfSocialWarmupCatalog(
     CredentialPlatform.RESTREAM,
     'Restream multistream + unified chat, not a social post target.',

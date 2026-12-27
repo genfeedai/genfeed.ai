@@ -220,7 +220,6 @@
     "notFound": "Agent not found.",
     "partialSample": "Partial sample: {postsSampled} of {matchedPosts} posts and {measurementsSampled} of {matchedMeasurements} measurements.",
     "performanceError": "Could not load agent performance.",
-    "performanceLabel": "Agent performance",
     "platformNotSet": "Platform not set",
     "postMeta": "{platform} · {state}",
     "postMetaPending": "{platform} · {state} · Pending review",

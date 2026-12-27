@@ -55,6 +55,8 @@ import {
   buildDesktopLoadingScreenUrl,
   getDesktopBootBackground,
 } from './main/boot-screen';
+import { DesktopBrowserLoginImportService } from './main/browser/browser-login-import.service';
+import { DesktopBrowserService } from './main/browser/desktop-browser.service';
 import { DesktopCliAgentRuntimeService } from './main/cli-agent-runtime.service';
 import { DesktopCloudService } from './main/cloud.service';
 import {
@@ -145,6 +147,23 @@ let localControlPlaneServer: LocalControlPlaneServer | null = null;
 let cliAgentRuntimeService: DesktopCliAgentRuntimeService | null = null;
 let deviceService: DesktopDeviceService | null = null;
 let remoteControlService: DesktopRemoteControlService | null = null;
+const browserService = new DesktopBrowserService({
+  getAccountKey: () => {
+    const userId = sessionService?.getSession()?.userId;
+    return userId ? `${environment.serverId}:${userId}` : null;
+  },
+  getWindow: () => mainWindow,
+  importer: new DesktopBrowserLoginImportService(),
+  onStateChanged: (state) => {
+    mainWindow?.webContents.send(
+      DESKTOP_IPC_CHANNELS.browserStateChanged,
+      state,
+    );
+  },
+  requestApproval: (request) =>
+    cliAgentRuntimeService?.requestBrowserApproval(request) ??
+    Promise.resolve(false),
+});
 let studioDelegationRunner: StudioDelegationRunnerService | null = null;
 let workspaceAgentApprovals: DesktopWorkspaceAgentApprovalService | null = null;
 let serverService: DesktopServerService;
@@ -251,7 +270,10 @@ const emitSession = async (): Promise<void> => {
       userId: session?.userId,
     }),
   );
-  if (didSwitch) cliAgentRuntimeService?.dispose();
+  if (didSwitch) {
+    cliAgentRuntimeService?.dispose();
+    browserService.close();
+  }
   if (!session) await deviceService?.handleSignedOut();
   void remoteControlService?.sync();
   telemetryService.setUser(session);
@@ -1086,6 +1108,46 @@ const registerIpcHandlers = (): void => {
     DESKTOP_IPC_CHANNELS.windowChromeState,
     async () => getWindowChromeState(),
   );
+  registerPrivilegedIpcHandler(DESKTOP_IPC_CHANNELS.browserGetState, async () =>
+    browserService.getState(),
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.browserNavigate,
+    async (_event: unknown, address: unknown) =>
+      browserService.navigate(address),
+  );
+  registerPrivilegedIpcHandler(DESKTOP_IPC_CHANNELS.browserGoBack, async () =>
+    browserService.goBack(),
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.browserGoForward,
+    async () => browserService.goForward(),
+  );
+  registerPrivilegedIpcHandler(DESKTOP_IPC_CHANNELS.browserReload, async () =>
+    browserService.reload(),
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.browserSetBounds,
+    async (_event: unknown, bounds: unknown) =>
+      browserService.setBounds(bounds),
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.browserListImportSources,
+    async () => browserService.listImportSources(),
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.browserImportLogins,
+    async (_event: unknown, request: unknown) =>
+      browserService.importLogins(request),
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.browserClearLogins,
+    async () => {
+      if (!(await askClearBrowserLogins())) return false;
+      await browserService.clearLogins();
+      return true;
+    },
+  );
   registerPrivilegedIpcHandler(DESKTOP_IPC_CHANNELS.appBootstrap, async () =>
     getBootstrap(),
   );
@@ -1639,6 +1701,23 @@ const confirmLocalTerminalAccess = async (): Promise<void> => {
  * operating system), so each folder needs a native confirmation, once, that
  * page script cannot answer.
  */
+const askClearBrowserLogins = async (): Promise<boolean> => {
+  const options = {
+    buttons: ['Sign Out', 'Cancel'],
+    cancelId: 1,
+    defaultId: 1,
+    detail:
+      'This removes every login from the browser inside Genfeed. Your other browsers stay signed in.',
+    message: 'Sign out of all sites in the Genfeed browser?',
+    type: 'question' as const,
+  };
+  const { response } = mainWindow
+    ? await dialog.showMessageBox(mainWindow, options)
+    : await dialog.showMessageBox(options);
+
+  return response === 0;
+};
+
 const askWorkspaceAgentFolder = async (folder: string): Promise<boolean> => {
   const options = {
     buttons: ['Allow', 'Cancel'],
@@ -1926,6 +2005,7 @@ void app
           askWorkspaceAgentFolder,
         );
         localControlPlaneServer = new LocalControlPlaneServer({
+          browserHost: browserService,
           createBranch: (request) => cloudService.branchAgentThread(request),
           databasePath: resolveStudioDatabasePath({
             serverId: environment.serverId,

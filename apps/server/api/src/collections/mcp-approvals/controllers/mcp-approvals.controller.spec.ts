@@ -47,7 +47,8 @@ describe('McpApprovalsController', () => {
     attachResultForActor: vi.fn(),
     claimExecutionForActor: vi.fn(),
     createPending: vi.fn(),
-    findByOrganization: vi.fn(),
+    findPageReadable: vi.fn(),
+    findReadable: vi.fn(),
     findLinkScope: vi.fn(),
     findOne: vi.fn(),
     findStatusForActor: vi.fn(),
@@ -226,7 +227,7 @@ describe('McpApprovalsController', () => {
     });
 
     it('passes the page query and status filter to the service', async () => {
-      mockServiceMethods.findByOrganization.mockResolvedValue(
+      mockServiceMethods.findPageReadable.mockResolvedValue(
         page([fakeApproval]),
       );
       const query = { limit: 20, page: 1, status: 'PENDING' };
@@ -236,8 +237,9 @@ describe('McpApprovalsController', () => {
         query as never,
       );
 
-      expect(mockServiceMethods.findByOrganization).toHaveBeenCalledWith(
+      expect(mockServiceMethods.findPageReadable).toHaveBeenCalledWith(
         'org-abc',
+        mockUser,
         query,
       );
       expect(result.data).toHaveLength(1);
@@ -248,7 +250,7 @@ describe('McpApprovalsController', () => {
     });
 
     it('returns pagination links for the page', async () => {
-      mockServiceMethods.findByOrganization.mockResolvedValue({
+      mockServiceMethods.findPageReadable.mockResolvedValue({
         ...page([], 45),
         hasNextPage: true,
         nextPage: 2,
@@ -278,7 +280,7 @@ describe('McpApprovalsController', () => {
         id: 'approval-2',
         toolName: 'write_file',
       };
-      mockServiceMethods.findByOrganization.mockResolvedValue(
+      mockServiceMethods.findPageReadable.mockResolvedValue(
         page([fakeApproval, second]),
       );
 
@@ -300,15 +302,15 @@ describe('McpApprovalsController', () => {
 
   describe('GET /:id', () => {
     it('returns single approval response shape', async () => {
-      mockServiceMethods.findOne.mockResolvedValue(fakeApproval);
+      mockServiceMethods.findReadable.mockResolvedValue(fakeApproval);
 
       const result = await controller.findOne(mockUser as never, 'approval-1');
 
-      expect(mockServiceMethods.findOne).toHaveBeenCalledWith({
-        id: 'approval-1',
-        organizationId: 'org-abc',
-        isDeleted: false,
-      });
+      expect(mockServiceMethods.findReadable).toHaveBeenCalledWith(
+        'approval-1',
+        'org-abc',
+        mockUser,
+      );
       expect(result).toEqual({
         data: expect.objectContaining({
           brandSlug: 'shayla',
@@ -319,7 +321,9 @@ describe('McpApprovalsController', () => {
     });
 
     it('throws NotFoundException when approval not found', async () => {
-      mockServiceMethods.findOne.mockResolvedValue(null);
+      mockServiceMethods.findReadable.mockRejectedValue(
+        new NotFoundException('MCP approval'),
+      );
 
       await expect(
         controller.findOne(mockUser as never, 'nonexistent'),
