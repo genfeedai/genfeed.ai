@@ -89,6 +89,8 @@ const EXEMPT: Record<BrandLimitExemption, ExemptRoutes> = {
       'createThreadTurnStream',
       'getCredits',
     ],
+    // `AgentToolExecutorService` holds every tool call to the member's brands,
+    // and the content check only reads the text a tool already returned.
     'services/agent-orchestrator/agent-tools': 'every route',
     'services/agent-threading/controllers/agent-thread-runtime': [
       'getSnapshot',

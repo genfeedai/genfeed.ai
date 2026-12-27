@@ -3766,6 +3766,66 @@ describe('AgentToolExecutorService', () => {
     },
   );
 
+  it.each([
+    ['get_posts', {}],
+    ['get_analytics', { period: '30d' }],
+    ['capture_memory', { content: 'Use short openings.', kind: 'winner' }],
+  ] as const)(
+    'answers %s in an app chat for a brand the member lacks as for an unknown one',
+    async (toolName, parameters) => {
+      const brands = [testId('assigned'), testId('sibling')];
+      const [assigned, sibling] = brands;
+      const { service, systemWorkflowRunner } = createService();
+      Object.assign(service, {
+        brandAccessService: brandAccessFixture(
+          asPrismaService({
+            brand: {
+              findFirst: async ({
+                where: {
+                  AND: [reach, { id }],
+                },
+              }: {
+                where: {
+                  AND: [{ id?: { in: string[] } }, { id: string }];
+                };
+              }) =>
+                brands.includes(id) && (reach.id?.in.includes(id) ?? true)
+                  ? { id }
+                  : null,
+            },
+            member: {
+              findFirst: async () => ({
+                brands: [{ id: assigned }],
+                role: { key: MemberRole.CREATOR },
+              }),
+            },
+          }),
+        ),
+      });
+      const ask = (brandId: string) =>
+        service.executeTool(
+          toolName,
+          { ...parameters, brandId },
+          scopedContext(assigned),
+        );
+      vi.stubEnv('GENFEED_CLOUD', 'true');
+      try {
+        const refused = await ask(sibling);
+
+        expect(refused).toMatchObject({
+          error: 'Brand access denied',
+          success: false,
+        });
+        expect(refused).toEqual(await ask(testId('unknown')));
+        expect(systemWorkflowRunner.runWorkflow).not.toHaveBeenCalled();
+        // The member's own brand gets past the same check.
+        expect((await ask(assigned)).error).not.toBe('Brand access denied');
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
+
   it('should capture memory and report routed destinations', async () => {
     const { agentMemoryCaptureService, service } = createService();
 
