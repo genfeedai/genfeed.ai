@@ -6,6 +6,7 @@ import type { GenerationChoiceRequest } from '@api/services/router/interfaces/ro
 import { RouterService } from '@api/services/router/router.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  canWriteText,
   type GenerationChoiceType,
   isWritingChoiceType,
   resolveWritingChoiceModelKey,
@@ -66,6 +67,7 @@ export class ConversationModelChoiceService {
       selection.modelKey,
       organizationId,
       request.eligibleModelKeys,
+      isWritingChoiceType(type) || type === 'conversation',
     );
   }
 
@@ -73,12 +75,14 @@ export class ConversationModelChoiceService {
     key: string,
     organizationId: string,
     eligibleModelKeys?: readonly string[],
+    isTextChoice = false,
   ): Promise<string | undefined> {
     try {
-      await this.modelRegistrationService.validateModelForOrg(
+      const model = await this.modelRegistrationService.validateModelForOrg(
         key,
         organizationId,
       );
+      if (isTextChoice && model && !canWriteText(model)) return undefined;
     } catch (error: unknown) {
       if (
         !(error instanceof RetiredModelException) &&

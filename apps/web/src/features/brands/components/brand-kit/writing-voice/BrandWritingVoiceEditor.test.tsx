@@ -62,6 +62,13 @@ vi.mock('@/features/workflows/hooks/useWorkflowModelCatalog', () => ({
         key: 'openai/gpt-5.6-luna',
         label: 'Luna',
       },
+      {
+        capabilities: ['brand-ocr'],
+        category: 'text',
+        id: 'model-2',
+        key: 'vendor/ocr',
+        label: 'Image reader',
+      },
     ],
   }),
 }));
@@ -188,6 +195,28 @@ describe('BrandWritingVoiceEditor', () => {
     });
     expect(control).toHaveTextContent('Luna');
     expectModelLogo(control, 'openai');
+  });
+
+  it('shows a saved image-reading content model as unset', () => {
+    render(
+      <BrandWritingVoiceEditor
+        brand={
+          new Brand({
+            ...brand,
+            agentConfig: {
+              ...brand.agentConfig,
+              defaultModel: 'vendor/ocr',
+            },
+          })
+        }
+        brandId="brand-1"
+        onRefreshBrand={onRefreshBrand}
+      />,
+    );
+
+    expect(
+      screen.getByRole('combobox', { name: 'Brand agent text model override' }),
+    ).not.toHaveTextContent(/vendor\/ocr|Image reader/);
   });
 
   it('renders inline fields and keeps select controls without a Save button', () => {

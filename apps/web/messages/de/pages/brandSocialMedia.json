@@ -140,6 +140,41 @@
     "risky": "Riskant",
     "warming": "Wird aufgewärmt"
   },
-  "socialsTitle": "Social Media",
-  "invalidBrandId": "Ungültige Marken-ID."
+  "invalidBrandId": "Ungültige Marken-ID.",
+  "accountsTitle": "Konten",
+  "readiness": {
+    "summary": "{count, plural, one {# Konto} other {# Konten}}",
+    "needsAttention": "{count, plural, one {# braucht Aufmerksamkeit} other {# brauchen Aufmerksamkeit}}",
+    "showDetails": "Details zu {account}",
+    "accountSettings": "Kontoeinstellungen",
+    "copyDiagnostics": "Diagnose kopieren",
+    "couldNotBeLoaded": "Dieses Konto konnte nicht geprüft werden. Lade die Seite neu, um es erneut zu versuchen.",
+    "readyToPublish": "Bereit zum Veröffentlichen.",
+    "status": {
+      "ready": "Bereit",
+      "reconnect": "Neu verbinden",
+      "checking": "Wird geprüft",
+      "unavailable": "Nicht geprüft",
+      "blocked": "Kann nicht veröffentlichen",
+      "setup": "Einrichtung prüfen",
+      "token": "Zugriff prüfen",
+      "callback": "Callback prüfen",
+      "permissions": "Berechtigungen prüfen",
+      "appReview": "App-Prüfung ansehen",
+      "quota": "Kontingent prüfen"
+    },
+    "checks": {
+      "token": "Token",
+      "callback": "Callback",
+      "permissions": "Berechtigungen",
+      "appReview": "App-Prüfung",
+      "quota": "Kontingent"
+    },
+    "checkStatus": {
+      "pass": "bestanden",
+      "warn": "Warnung",
+      "fail": "fehlgeschlagen",
+      "unknown": "nicht geprüft"
+    }
+  }
 }

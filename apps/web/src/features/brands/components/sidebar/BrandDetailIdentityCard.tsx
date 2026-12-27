@@ -35,8 +35,8 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import AvatarScenes from '@/features/avatar-scenes/AvatarScenes';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
+import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import { useAvatarImages } from '@/hooks/data/ingredients/use-avatar-images/use-avatar-images';
 import { useHeyGenCatalog } from '@/hooks/data/integrations/use-heygen-catalog';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
@@ -53,7 +53,7 @@ export default function BrandDetailIdentityCard({
   const translateAsset = useTranslations('ui.assetLabel');
   const router = useRouter();
   const { orgSlug, orgHref } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const ownerOrgSlug = getBrandOrganizationSlug(brand) || orgSlug;
   const libraryHref = (path: string) =>
     brand.slug
@@ -353,7 +353,7 @@ export default function BrandDetailIdentityCard({
             variant={ButtonVariant.SECONDARY}
             className="w-fit"
           >
-            <Link href={connectorsHref('providers')}>
+            <Link href={settingsModalHref('organization/integrations')}>
               {translate('reconnectHeygen')}
             </Link>
           </Button>

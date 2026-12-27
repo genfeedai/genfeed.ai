@@ -159,6 +159,16 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
   'collections/referrals/services/referrals.service.ts': { 'across-brands': 1 },
   'collections/posts/handlers/post-create.handler.ts': { 'across-brands': 1 },
   'services/x-mention-agent/x-mention-agent.service.ts': { 'across-brands': 1 },
+  // Whether any live post still uses a media file or a release before either is
+  // deleted. Only the yes or no comes back.
+  'collections/posts/services/post-removal.service.ts': { 'across-brands': 2 },
+  // A Library move. Its targets are held to the caller's own access in each
+  // organization, which a limit naming brands of this one cannot express. What
+  // uses or tags an asset the caller already reached decides the move, and the
+  // write and its read back are pinned to that asset and the checked target.
+  'collections/ingredients/services/ingredient-brand-move.service.ts': {
+    'across-brands': 5,
+  },
 };
 
 const sourceFiles = (dir: string): string[] =>

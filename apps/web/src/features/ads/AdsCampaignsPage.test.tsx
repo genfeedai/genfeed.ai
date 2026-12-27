@@ -68,8 +68,8 @@ vi.mock(
   () => ({ usePlatformOAuthConnect: () => state.connect }),
 );
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (tab: string) => `/connectors/${tab}`,
+vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+  useSettingsModalHref: () => (tab: string) => `/settings-modal/${tab}`,
 }));
 
 vi.mock('@/hooks/auth/use-user-role/use-user-role', () => ({
@@ -229,6 +229,30 @@ describe('AdsCampaignsPage', () => {
     expect(await rowNamed('Summer')).toBeDefined();
   });
 
+  it('shows the reach Meta sent per campaign, never a zero or a total', async () => {
+    state.gateway.listResults.mockResolvedValue([
+      { entityId: 'c1', insights: { ...delivered, reach: 640 } },
+      { entityId: 'c2', insights: delivered },
+    ]);
+    show();
+    const reachOf = async (name: string) => {
+      await rowNamed(name);
+      const column = screen
+        .getAllByRole('columnheader')
+        .findIndex((header) => header.textContent?.includes('Reach'));
+      return screen.getByText(name).closest('tr')?.cells[column]?.textContent;
+    };
+    expect(await screen.findByText('640')).toBeInTheDocument();
+    expect(await reachOf('Summer')).toBe('640');
+    expect(await reachOf('Winter')).toBe('—');
+    // Only the column is named Reach: people can be in several campaigns.
+    expect(screen.getAllByText('Reach')).toHaveLength(1);
+
+    fireEvent.click((await rowNamed('Winter')).getByText('Paused'));
+    const label = (await screen.findAllByText('Reach')).at(-1);
+    expect(label?.parentElement?.textContent).toBe('Reach—');
+  });
+
   it('reads the ads of the ad set in the URL and names where it sits', async () => {
     show('campaign=c1&adset=s1');
     expect(await screen.findByText('Beach video')).toBeInTheDocument();
@@ -262,7 +286,7 @@ describe('AdsCampaignsPage', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Connect an ad account' }),
     );
-    expect(state.push).toHaveBeenCalledWith('/connectors/socials');
+    expect(state.push).toHaveBeenCalledWith('/settings-modal/brand/accounts');
   });
 
   it('reads nothing from a login without ads access and reconnects that login', async () => {

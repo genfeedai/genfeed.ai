@@ -3,11 +3,19 @@
 import AgentSettingsShell from '@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/agent-settings-shell';
 import AppPageIntlProvider from '@app-i18n/AppPageIntlProvider';
 import brandMessages from '@app-i18n/page-scopes/brand-settings';
+import connectMessages from '@app-i18n/page-scopes/connect';
 import dynamic from 'next/dynamic';
 import type { ReactElement } from 'react';
 
 const LOADING = () => null;
 
+const AccountsPage = dynamic(
+  () =>
+    import('@app/(protected)/[orgSlug]/[brandSlug]/settings/accounts/content'),
+  {
+    loading: LOADING,
+  },
+);
 const AgentPage = dynamic(
   () => import('@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/page'),
   {
@@ -99,13 +107,6 @@ const PublishingPage = dynamic(
     loading: LOADING,
   },
 );
-const ReadinessPage = dynamic(
-  () =>
-    import('@app/(protected)/[orgSlug]/[brandSlug]/settings/readiness/page'),
-  {
-    loading: LOADING,
-  },
-);
 const RssSourcesPage = dynamic(
   () =>
     import('@app/(protected)/[orgSlug]/[brandSlug]/settings/rss-sources/page'),
@@ -170,6 +171,12 @@ function renderBrandKitPage(subpage?: string): ReactElement {
 
 function renderPage(page: string, subpage?: string): ReactElement | null {
   switch (page) {
+    case 'accounts':
+      return (
+        <AppPageIntlProvider pages={connectMessages}>
+          <AccountsPage />
+        </AppPageIntlProvider>
+      );
     case 'agent':
       return (
         <AgentSettingsShell>{renderAgentPage(subpage)}</AgentSettingsShell>
@@ -186,8 +193,6 @@ function renderPage(page: string, subpage?: string): ReactElement | null {
       return <ProfilePage />;
     case 'publishing':
       return <PublishingPage />;
-    case 'readiness':
-      return <ReadinessPage />;
     case 'rss-sources':
       return <RssSourcesPage />;
     case 'skills':

@@ -140,6 +140,41 @@
     "risky": "À risque",
     "warming": "En montée en charge"
   },
-  "socialsTitle": "Réseaux sociaux",
-  "invalidBrandId": "Identifiant de marque invalide."
+  "invalidBrandId": "Identifiant de marque invalide.",
+  "accountsTitle": "Comptes",
+  "readiness": {
+    "summary": "{count, plural, one {# compte} other {# comptes}}",
+    "needsAttention": "{count, plural, one {# à vérifier} other {# à vérifier}}",
+    "showDetails": "Détails de {account}",
+    "accountSettings": "Paramètres du compte",
+    "copyDiagnostics": "Copier le diagnostic",
+    "couldNotBeLoaded": "Impossible de vérifier ce compte. Recharge la page pour réessayer.",
+    "readyToPublish": "Prêt à publier.",
+    "status": {
+      "ready": "Prêt",
+      "reconnect": "Reconnecter",
+      "checking": "Vérification",
+      "unavailable": "Non vérifié",
+      "blocked": "Publication impossible",
+      "setup": "Vérifier la configuration",
+      "token": "Vérifier l’accès",
+      "callback": "Vérifier le callback",
+      "permissions": "Vérifier les autorisations",
+      "appReview": "Vérifier la validation",
+      "quota": "Vérifier le quota"
+    },
+    "checks": {
+      "token": "Jeton",
+      "callback": "Callback",
+      "permissions": "Autorisations",
+      "appReview": "Validation de l’app",
+      "quota": "Quota"
+    },
+    "checkStatus": {
+      "pass": "réussi",
+      "warn": "avertissement",
+      "fail": "échec",
+      "unknown": "non vérifié"
+    }
+  }
 }

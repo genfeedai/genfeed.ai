@@ -79,6 +79,10 @@ describe('buildSettingsMenuItems', () => {
         'Brands',
         'Models',
         'Agent policies',
+        'Agent connections',
+        'Integrations',
+        'API keys',
+        'Webhooks',
         'Credits',
         'Usage',
       ]);
@@ -98,6 +102,10 @@ describe('buildSettingsMenuItems', () => {
         'Models',
         'Agent policies',
         'Memory',
+        'Agent connections',
+        'Integrations',
+        'API keys',
+        'Webhooks',
         'Credits',
         'Subscription',
         'Affiliates',
@@ -106,7 +114,7 @@ describe('buildSettingsMenuItems', () => {
       ]);
     });
 
-    it('uses Organization and Billing groups', () => {
+    it('groups the pages by what they are about', () => {
       expect(
         buildSettingsMenuItems({ scope: SettingsSurface.ORGANIZATION }).map(
           (item) => [item.label, item.group],
@@ -116,8 +124,12 @@ describe('buildSettingsMenuItems', () => {
         ['Modules', 'Organization'],
         ['Members', 'Organization'],
         ['Brands', 'Organization'],
-        ['Models', 'Organization'],
-        ['Agent policies', 'Organization'],
+        ['Models', 'AI'],
+        ['Agent policies', 'AI'],
+        ['Agent connections', 'Connections'],
+        ['Integrations', 'Connections'],
+        ['API keys', 'Connections'],
+        ['Webhooks', 'Connections'],
         ['Credits', 'Billing'],
         ['Usage', 'Billing'],
       ]);
@@ -148,9 +160,6 @@ describe('buildSettingsMenuItems', () => {
       );
       expect(items.find((i) => i.label === 'Subscription')).toBeUndefined();
       expect(items.find((i) => i.label === 'Affiliates')).toBeUndefined();
-      expect(items.find((i) => i.label === 'API Keys')).toBeUndefined();
-      expect(items.find((i) => i.label === 'Integrations')).toBeUndefined();
-      expect(items.find((i) => i.label === 'Webhooks')).toBeUndefined();
     });
 
     it('keeps Credits and Usage separate and points Brands and Models at their hubs', () => {
@@ -195,18 +204,24 @@ describe('buildSettingsMenuItems', () => {
 
   describe('brand scope', () => {
     const items = buildSettingsMenuItems({ scope: SettingsSurface.BRAND });
-    it('keeps eleven focused destinations and moves workflow editors out of the menu', () => {
-      expect(items.map((item) => [item.label, item.group, item.href])).toEqual([
+    it('lists what the brand is, its channels and its agent, and moves workflow editors out of the menu', () => {
+      expect(
+        items.map((item) => [
+          item.label,
+          item.group,
+          item.href ?? item.modalPage,
+        ]),
+      ).toEqual([
         ['Profile', 'Brand', APP_ROUTES.SETTINGS.PROFILE],
         ['Links', 'Brand', APP_ROUTES.SETTINGS.LINKS],
         ['Brand Kit', 'Brand', APP_ROUTES.SETTINGS.BRAND_KIT],
         ['Knowledge', 'Brand', APP_ROUTES.SETTINGS.KNOWLEDGE],
-        ['Agent settings', 'Automation', APP_ROUTES.SETTINGS.AGENT],
-        ['Publishing', 'Automation', APP_ROUTES.SETTINGS.PUBLISHING],
-        ['Posting sets', 'Automation', APP_ROUTES.SETTINGS.POSTING_SETS],
-        ['RSS sources', 'Automation', APP_ROUTES.SETTINGS.RSS_SOURCES],
-        ['Readiness', 'Automation', APP_ROUTES.SETTINGS.READINESS],
-        ['Skills', 'Automation', APP_ROUTES.SETTINGS.SKILLS],
+        ['Accounts', 'Channels', 'accounts'],
+        ['Publishing', 'Channels', APP_ROUTES.SETTINGS.PUBLISHING],
+        ['Posting sets', 'Channels', APP_ROUTES.SETTINGS.POSTING_SETS],
+        ['RSS sources', 'Channels', APP_ROUTES.SETTINGS.RSS_SOURCES],
+        ['Agent settings', 'Agent', APP_ROUTES.SETTINGS.AGENT],
+        ['Skills', 'Agent', APP_ROUTES.SETTINGS.SKILLS],
         ['Usage', 'Usage', APP_ROUTES.SETTINGS.USAGE],
       ]);
       expect(items.every((item) => item.hrefScope === 'brand')).toBe(true);
@@ -223,14 +238,14 @@ describe('buildSettingsMenuItems', () => {
     }
   });
 
-  it('gives every item a label, href, and both icon variants', () => {
+  it('gives every item a label, a page to open, and both icon variants', () => {
     for (const scope of Object.values(SettingsSurface)) {
       for (const item of buildSettingsMenuItems({
         scope,
         isEnterprise: true,
       })) {
         expect(item.label).toBeTruthy();
-        expect(item.href).toBeTruthy();
+        expect(item.href ?? item.modalPage).toBeTruthy();
         expect(item.outline).toBeDefined();
         expect(item.solid).toBeDefined();
       }
@@ -243,8 +258,11 @@ describe('collapsible sidebar groups', () => {
     items.filter((item, index) => items[index - 1]?.group !== item.group);
 
   it.each([
-    [SettingsSurface.ORGANIZATION, ['Organization', 'Billing']],
-    [SettingsSurface.BRAND, ['Brand', 'Automation', 'Usage']],
+    [
+      SettingsSurface.ORGANIZATION,
+      ['Organization', 'AI', 'Connections', 'Billing'],
+    ],
+    [SettingsSurface.BRAND, ['Brand', 'Channels', 'Agent', 'Usage']],
   ])('lets every %s group header collapse', (scope, groups) => {
     const items = buildSettingsMenuItems({ isEnterprise: true, scope });
     const heads = firstItems(items);

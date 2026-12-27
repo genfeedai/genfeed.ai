@@ -639,7 +639,7 @@ describe('ActivitiesList', () => {
 
     expect(screen.getAllByRole('link')[0]).toHaveAttribute(
       'href',
-      '/acme/news/agent?connectors=socials',
+      '/acme/news/agent?settings=brand%2Faccounts',
     );
   });
 

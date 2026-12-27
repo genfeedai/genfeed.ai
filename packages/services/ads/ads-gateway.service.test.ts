@@ -138,6 +138,25 @@ describe('AdsGatewayService client', () => {
     ]);
   });
 
+  it('asks for the daily results of the whole account', async () => {
+    await expect(
+      gatewayApi().listDailyResults(account, {
+        timeRange: { since: '2026-01-01', until: '2026-01-07' },
+      }),
+    ).resolves.toEqual([
+      {
+        method: 'get',
+        path: '/ads/meta/daily',
+        query: {
+          adAccountId: 'act_1',
+          credentialId: 'credential-1',
+          since: '2026-01-01',
+          until: '2026-01-07',
+        },
+      },
+    ]);
+  });
+
   it('forwards loginCustomerId on Google Ads reads and writes', async () => {
     const service = gatewayApi();
     const googleAccount = {

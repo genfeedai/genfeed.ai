@@ -207,6 +207,54 @@ function controllerRoutePattern(
   return new RegExp(`^${pattern}$`);
 }
 
+describe('AgentGenerationGatewayService article model override', () => {
+  it('rejects an image-reading model for article generation', async () => {
+    const endpoints: AgentEndpoint<object, unknown>[] = [];
+    const service = new AgentGenerationGatewayService(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {
+        invoke: (endpoint: AgentEndpoint<object, unknown>) => {
+          endpoints.push(endpoint);
+          return Promise.resolve({});
+        },
+      } as unknown as AgentEndpointInvoker,
+      {
+        findOne: vi.fn().mockResolvedValue({
+          capabilities: ['brand-ocr'],
+          category: 'text',
+          key: 'fal-ai/florence-2-large',
+        }),
+      } as never,
+      {} as never,
+      {
+        ensureForOrganization: vi
+          .fn()
+          .mockResolvedValue({ isGenerateArticlesEnabled: true }),
+      } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    const principal = { organizationId: ORGANIZATION_ID, userId: USER_ID };
+    await service.generateArticle({ body: {}, principal });
+
+    await expect(
+      endpoints[0].handle({
+        user: principal,
+        dto: { model: 'fal-ai/florence-2-large', prompt: 'Write' },
+        request: {},
+      } as never),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+});
+
 describe('AgentGenerationGatewayService decorator parity', () => {
   let service: AgentGenerationGatewayService;
   let invoke: ReturnType<typeof vi.fn>;

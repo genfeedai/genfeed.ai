@@ -1,3 +1,4 @@
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 /**
  * Articles Transformations Controller
  * Handles routes that derive new content or analysis from an existing article:
@@ -76,6 +77,7 @@ const ARTICLE_ENTITY_NAME = 'Article';
 const ARTICLE_NOT_FOUND_TYPE = 'ArticlesController';
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('articles')
 @UseInterceptors(CreditsInterceptor)
 @UseGuards(RolesGuard)

@@ -941,7 +941,7 @@ describe('useBrandDetail', () => {
       } as unknown as ReturnType<typeof useBrand>);
     }
 
-    it('reads the selected brand, so the Connectors modal opened over /settings/help has one', async () => {
+    it('reads the selected brand, so the Settings modal opened over /settings/help has one', async () => {
       selectBrand();
       vi.mocked(useParams).mockReturnValue({});
       vi.mocked(usePathname).mockReturnValue('/settings/help');

@@ -15,8 +15,9 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock(
@@ -1418,7 +1419,7 @@ describe('AdsResearchPageClient', () => {
 
     expect(
       screen.getByRole('link', { name: 'Manage ad connections' }),
-    ).toHaveAttribute('href', '?connectors=socials');
+    ).toHaveAttribute('href', '?settings=brand%2Faccounts');
     expect(
       screen.getByRole('button', { name: 'Competitors' }),
     ).toBeInTheDocument();

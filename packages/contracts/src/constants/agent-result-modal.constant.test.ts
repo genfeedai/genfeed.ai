@@ -17,7 +17,7 @@ describe('agent result modal', () => {
   it('opens a result in place of any other modal and keeps the rest', () => {
     const href = buildAgentResultModalHref(
       '/acme/moonrise/agent/t1',
-      'keep=1&settings=profile&connectors=socials&workflow-canvas=wf-1',
+      'keep=1&settings=profile&settings=brand%2Faccounts&workflow-canvas=wf-1',
       { id: 'asset_1', kind: 'media' },
     );
 

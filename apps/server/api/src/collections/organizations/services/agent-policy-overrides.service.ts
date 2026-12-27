@@ -6,6 +6,7 @@ import {
   AGENT_GENERATION_OVERRIDE_CATEGORIES,
   AGENT_REVIEW_OVERRIDE_CATEGORIES,
   AGENT_THINKING_OVERRIDE_CATEGORIES,
+  canWriteText,
 } from '@genfeedai/contracts/constants';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -148,7 +149,9 @@ export class AgentPolicyOverridesService {
       const categorySet = new Set<string>(categories);
       const enabledInCategory = availableModels.filter(
         (model) =>
-          categorySet.has(model.category) && enabled.has(String(model.id)),
+          categorySet.has(model.category) &&
+          (model.category !== ModelCategory.TEXT || canWriteText(model)) &&
+          enabled.has(String(model.id)),
       );
       const isValid = enabledInCategory.some(
         (model) => model.id === value || model.key === value,

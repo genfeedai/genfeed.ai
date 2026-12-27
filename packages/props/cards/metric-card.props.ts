@@ -62,6 +62,8 @@ export type MetricCardProps = {
    * Omit the prop to hide the trend entirely — same component either way.
    */
   trend?: number;
+  /** For a number that is neither good nor bad when it rises, like spend. */
+  isTrendNeutral?: boolean;
   /** Optional suffix next to the trend (e.g. "vs last week") */
   trendLabel?: string;
   /**

@@ -1,3 +1,4 @@
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 /**
  * Images Relationships Controller
  * Handles image relationship operations:
@@ -24,6 +25,7 @@ import { Controller, Get, Param, Query, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('images')
 @UseGuards(RolesGuard)
 export class ImagesRelationshipsController {

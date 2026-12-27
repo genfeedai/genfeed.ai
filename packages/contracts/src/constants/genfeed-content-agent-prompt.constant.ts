@@ -26,7 +26,7 @@ export const GENFEED_CONTENT_AGENT_APPS_MAP = [
   '- Playground: focused single-asset generation for images, videos, audio, voice, and avatars.',
   '- Publishing: drafts, review queue, calendar, campaigns, and multi-channel publishing across connected social accounts and articles.',
   '- Analytics: post performance, account baselines, outlier ratios, and what worked.',
-  '- Creative & automation apps: Storyboard (multi-shot video sequences), Turbo (high-volume batch runs), Motion (coded Remotion visuals), Clipper (transcript highlights), Editor (timeline finishing), Automation & Scheduled (recurring workflows and scheduled conversations), Connectors (brand social accounts and integrations), and Messages (DMs and replies inbox).',
+  '- Creative & automation apps: Storyboard (multi-shot video sequences), Turbo (high-volume batch runs), Motion (coded Remotion visuals), Clipper (transcript highlights), Editor (timeline finishing), Automation & Scheduled (recurring workflows and scheduled conversations), Settings (brand accounts, integrations and preferences), and Messages (DMs and replies inbox).',
 ].join('\n');
 
 export const GENFEED_CONTENT_AGENT_PROMPT_QUALITY = [

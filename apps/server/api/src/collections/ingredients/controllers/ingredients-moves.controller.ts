@@ -3,6 +3,7 @@ import { MoveIngredientsToBrandDto } from '@api/collections/ingredients/dto/move
 import { IngredientBrandMoveService } from '@api/collections/ingredients/services/ingredient-brand-move.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -32,6 +33,7 @@ import { ModuleRef } from '@nestjs/core';
  * moves with an asset and what refuses a move.
  */
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('ingredients')
 @UseGuards(RolesGuard)
 export class IngredientsMovesController {
@@ -56,6 +58,7 @@ export class IngredientsMovesController {
     return await this.ingredientBrandMoveService.listTargets({
       apiKeyId: user.apiKeyId,
       isApiKey: user.isApiKey,
+      organizationId: user.organizationId,
       scopes: user.scopes,
       userId: user.userId,
     });
@@ -89,7 +92,6 @@ export class IngredientsMovesController {
         userId: user.userId,
       },
       editor: {
-        allowedBrandIds: user.allowedBrandIds,
         brandId: user.brandId,
         userIds: [user.userId, user.id],
       },

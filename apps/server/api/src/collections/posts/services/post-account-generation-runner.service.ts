@@ -106,7 +106,10 @@ export class PostAccountGenerationRunnerService {
         .emit(
           WebSocketPaths.brand(data.run.scope.brandId),
           { event: 'account-generation-progress', runId: data.run.runId },
-          { organizationId: data.run.scope.organizationId },
+          {
+            brandId: data.run.scope.brandId,
+            organizationId: data.run.scope.organizationId,
+          },
         )
         .catch((error: unknown) =>
           this.logger.warn('Account generation progress notification failed', {

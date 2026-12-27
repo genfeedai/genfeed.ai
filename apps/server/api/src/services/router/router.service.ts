@@ -40,6 +40,7 @@ import { VideoLengthUnavailableException } from '@api/services/router/video-leng
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
   canRunWithImageInput,
+  canWriteText,
   DEFAULT_CONTEXT_EMBEDDING_MODEL,
   GENERATION_CHOICE_TYPES,
   type GenerationChoiceModel,
@@ -217,6 +218,7 @@ export class RouterService {
       (model) =>
         (!model.organizationId || model.organizationId === organizationId) &&
         model.isFree !== true &&
+        (category !== ModelCategory.TEXT || canWriteText(model)) &&
         readNumericCost(model) !== null &&
         (!model.isDiscovered || model.reviewStatus === 'approved'),
     );

@@ -151,6 +151,22 @@ describe('ConversationModelChoiceService', () => {
     await expect(service.find('voice', scope)).resolves.toBeUndefined();
   });
 
+  it.each(['conversation', 'article', 'post'] as const)(
+    'ignores an image-reading model picked for %s',
+    async (type) => {
+      const { registration, service } = setup({
+        [type]: pick('', 'brand/reader'),
+      });
+      registration.validateModelForOrg.mockResolvedValue({
+        capabilities: ['brand-ocr'],
+        category: 'text',
+        key: 'brand/reader',
+      } as never);
+
+      await expect(service.find(type, scope)).resolves.toBeUndefined();
+    },
+  );
+
   it('stops on a retired exact model instead of swapping it', async () => {
     const { registration, service } = setup({
       image: pick('', 'image/retired'),

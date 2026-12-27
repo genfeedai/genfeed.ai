@@ -47,8 +47,8 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => async () => state.gateway,
 }));
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (tab: string) => `/connectors/${tab}`,
+vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+  useSettingsModalHref: () => (tab: string) => `/settings-modal/${tab}`,
 }));
 
 vi.mock('@/features/research/remix/DiscoveryRemixProvider', () => ({
@@ -191,6 +191,16 @@ describe('AdsCreativesPage', () => {
     show();
     expect(
       await screen.findByAltText('Creative for Ad high'),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['spend', 'highest spend first'],
+    ['roas', 'highest ROAS first'],
+  ])('says how ads are ranked by %s', async (sort, order) => {
+    show(`sort=${sort}`);
+    expect(
+      await screen.findByText(`Every ad that ran in these dates, ${order}.`),
     ).toBeInTheDocument();
   });
 

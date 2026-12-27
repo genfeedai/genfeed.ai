@@ -41,7 +41,7 @@ import { Button } from '@ui/primitives/button';
 import { Brush, Key, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ConnectorsModalTrail } from '@/features/connectors/modal/connectors-modal-trail.context';
+import { SettingsModalTrail } from '@/features/settings/modal/settings-modal-trail.context';
 import type {
   AuthorizedApiKeysContentProps,
   ProductApiKeyForm,
@@ -529,7 +529,7 @@ function AuthorizedApiKeysContent({
   }, [accessFilter, apiKeys, search, statusFilter]);
 
   // A key, its form or its new secret opens as a page in place of the table,
-  // named in the Connectors modal's breadcrumb: never a dialog over the modal.
+  // named in the Settings modal's breadcrumb: never a dialog over the modal.
   // The modal hides the search and Create key while a page is open.
   const openKey = apiKeys.find((apiKey) => apiKey.id === openKeyId) ?? null;
   const keyLabel = (apiKey: ApiKey) =>
@@ -703,7 +703,7 @@ function AuthorizedApiKeysContent({
       }
       titleVisibility="sr-only"
     >
-      <ConnectorsModalTrail onBack={closeSubPage} trail={trail} />
+      <SettingsModalTrail onBack={closeSubPage} trail={trail} />
       {subPage ?? (
         <>
           <AppTable<ApiKey>

@@ -33,7 +33,15 @@ export function testTextTaskModel(
       (scope.userId ? personal[task] : undefined) ||
       models[task],
   );
-  return { personalDefault, resolve } as unknown as TextTaskModelService & {
+  const writingModelKey = vi.fn(
+    async (key: string | null | undefined): Promise<string | undefined> =>
+      key ?? undefined,
+  );
+  return {
+    personalDefault,
+    resolve,
+    writingModelKey,
+  } as unknown as TextTaskModelService & {
     personalDefault: typeof personalDefault;
     resolve: typeof resolve;
   };

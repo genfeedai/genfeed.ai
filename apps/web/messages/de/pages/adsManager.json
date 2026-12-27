@@ -50,6 +50,7 @@
     "budget": "Budget",
     "spend": "Ausgaben",
     "impressions": "Impressionen",
+    "reach": "Reichweite",
     "clicks": "Klicks",
     "ctr": "CTR",
     "conversions": "Conversions",
@@ -167,6 +168,12 @@
     "total": "Anzeigen",
     "noPreview": "Die Werbeplattform hat für diese Anzeige kein Bild geliefert.",
     "rankedBy": "Alle Anzeigen, die in diesem Zeitraum liefen, höchster Wert bei {metric} zuerst.",
+    "rankedMetrics": {
+      "spend": "Ausgaben",
+      "roas": "ROAS",
+      "conversions": "Conversions",
+      "clicks": "Klicks"
+    },
     "rankedByCtr": "Alle Anzeigen, die in diesem Zeitraum liefen, höchste CTR zuerst. Anzeigen mit weniger als {minimum} Impressionen stehen am Ende, weil ihre Rate meist Zufall ist.",
     "empty": {
       "title": "In diesem Zeitraum liefen keine Anzeigen",
@@ -175,6 +182,44 @@
     "errors": {
       "results": "Ergebnisse für diese Anzeigen konnten nicht geladen werden",
       "previews": "Die Anzeigenbilder konnten nicht geladen werden. Die Ergebnisse stehen weiter unten."
+    }
+  },
+  "overview": {
+    "title": "Anzeigenübersicht",
+    "accounts": "Werbekonten",
+    "currency": "Währung",
+    "compared": "Verglichen mit den {days} Tagen davor.",
+    "notCompared": "Kein Vergleich: Die Ergebnisse des vorherigen Zeitraums konnten nicht für jedes Konto gelesen werden.",
+    "nothingBefore": "In den {days} Tagen davor liefen keine Anzeigen, daher gibt es keinen Vergleich.",
+    "openCampaigns": "Kampagnen von {name} öffnen",
+    "openCreatives": "{name} in Anzeigenmotive öffnen",
+    "perDay": {
+      "spend": "Ausgaben pro Tag",
+      "clicks": "Klicks pro Tag",
+      "empty": "In diesem Zeitraum liefen keine Anzeigen"
+    },
+    "highlights": {
+      "strongest": "Stärkste Anzeigen",
+      "weakest": "Schwächste Anzeigen",
+      "basis": "Nach CTR, unter Anzeigen mit mindestens {minimum} Impressionen.",
+      "empty": "Nicht genug Anzeigen mit so vielen Impressionen"
+    },
+    "notes": {
+      "failedLogins": "Einige Werbekonten fehlen: {platforms} konnte nicht gelesen werden.",
+      "failedAccounts": "Für {accounts} konnten keine Ergebnisse geladen werden, daher fehlen sie in den Summen.",
+      "tooMany": "{shown} von {total} Werbekonten werden angezeigt. Wähle andere unter Filter.",
+      "currency": "Summen, Trends und Diagramme umfassen die Konten in {currency}. Beträge in anderen Währungen werden nicht addiert.",
+      "withoutDays": "Nicht in den Diagrammen, weil die Plattform hier keine Tageswerte liefert: {accounts}.",
+      "failedDays": "Nicht in den Diagrammen, weil die Tageswerte nicht geladen werden konnten: {accounts}.",
+      "failedAds": "Anzeigen konnten für {accounts} nicht eingestuft werden."
+    },
+    "failed": {
+      "title": "Deine Anzeigenergebnisse konnten nicht geladen werden",
+      "description": "Versuche es erneut. Wenn es weiter fehlschlägt, verbinde die Werbeplattform neu."
+    },
+    "noAccounts": {
+      "title": "Keine Werbekonten in deinen Verbindungen",
+      "description": "Bitte auf der Werbeplattform um Zugriff auf ein Werbekonto und lade diese Seite neu."
     }
   }
 }

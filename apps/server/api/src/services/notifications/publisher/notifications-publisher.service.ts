@@ -1,3 +1,4 @@
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { Status } from '@genfeedai/contracts';
 import type {
   IBackgroundTaskUpdatePayload,
@@ -7,19 +8,27 @@ import { RedisService } from '@libs/redis/redis.service';
 import { Traced } from '@libs/tracing/traced';
 import {
   getOrganizationRoomName,
+  getOrganizationUserRoomName,
   getUserRoomName,
 } from '@libs/websockets/room-name.util';
 import { Injectable } from '@nestjs/common';
 
-/** Who receives a generic event. Always taken from server-side records. */
+/**
+ * Who receives a generic event. Always taken from server-side records. An
+ * organization's event names the brand it is about, or none: members who do
+ * not see that brand are left out.
+ */
 export type NotificationTarget =
-  | { organizationId: string }
+  | { brandId: string | null | undefined; organizationId: string }
   | { userId: string };
 
 @Traced()
 @Injectable()
 export class NotificationsPublisherService {
-  constructor(private readonly redisService: RedisService) {}
+  constructor(
+    private readonly redisService: RedisService,
+    private readonly brandAccess: BrandAccessService,
+  ) {}
 
   /**
    * Publish video progress event
@@ -306,13 +315,30 @@ export class NotificationsPublisherService {
    * Generic emit method. Only the target's sockets receive the event.
    */
   async emit(path: string, data: unknown, target: NotificationTarget) {
+    if ('userId' in target) {
+      await this.redisService.publish('scoped-events', {
+        data,
+        path,
+        room: getUserRoomName(target.userId),
+      });
+      return;
+    }
+
+    const { brandId, organizationId } = target;
+    const hiddenFrom = brandId
+      ? await this.brandAccess.membersOutsideBrand(organizationId, brandId)
+      : [];
     await this.redisService.publish('scoped-events', {
       data,
       path,
-      room:
-        'organizationId' in target
-          ? getOrganizationRoomName(target.organizationId)
-          : getUserRoomName(target.userId),
+      room: getOrganizationRoomName(organizationId),
+      ...(hiddenFrom.length > 0
+        ? {
+            exceptRooms: hiddenFrom.map((userId) =>
+              getOrganizationUserRoomName(organizationId, userId),
+            ),
+          }
+        : {}),
     });
   }
 }

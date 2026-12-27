@@ -1,12 +1,12 @@
-import {
-  ContextSidebarOutlet,
-  ContextSidebarProvider,
-} from '@contexts/ui/context-sidebar-context';
 import { CredentialPlatform } from '@genfeedai/contracts';
-import type { AccountHealthSummary } from '@genfeedai/contracts/interfaces';
+import type {
+  AccountHealthSummary,
+  AccountPublishingContext,
+} from '@genfeedai/contracts/interfaces';
 import type { BrandDetailSocialConnection } from '@genfeedai/props/pages/brand-detail.props';
+import type { AccountsTableProps } from '@props/pages/brand-integrations.props';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AccountsTable from '@/features/brands/components/integrations/AccountsTable';
 
 vi.mock('next-intl', async () => {
@@ -14,18 +14,23 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 
-const facebookLive = vi.hoisted(() => ({ isOffered: false }));
+const mocks = vi.hoisted(() => ({
+  copyToClipboard: vi.fn(),
+  isFacebookLiveOffered: false,
+}));
 
 vi.mock('@genfeedai/contracts/constants', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@genfeedai/contracts/constants')>()),
   get IS_FACEBOOK_LIVE_OFFERED() {
-    return facebookLive.isOffered;
+    return mocks.isFacebookLiveOffered;
   },
 }));
 
-afterEach(() => {
-  facebookLive.isOffered = false;
-});
+vi.mock('@services/core/clipboard.service', () => ({
+  ClipboardService: {
+    getInstance: () => ({ copyToClipboard: mocks.copyToClipboard }),
+  },
+}));
 
 function buildConnection(
   overrides: Partial<BrandDetailSocialConnection> = {},
@@ -40,605 +45,442 @@ function buildConnection(
   };
 }
 
-function buildHealth(
-  overrides: Partial<AccountHealthSummary> = {},
-): AccountHealthSummary {
+function buildContext(
+  readiness: Partial<AccountPublishingContext['readiness']> = {},
+): AccountPublishingContext {
   return {
-    credentialId: 'cred-1',
-    label: 'Account',
-    platform: CredentialPlatform.TWITTER,
-    riskLevel: 'low',
-    score: 80,
-    signals: {
-      connectedDays: 10,
-      profileSignals: 2,
-      publishedPosts: 3,
-      recentFailures: 0,
+    account: {
+      id: 'cred-1',
+      label: 'Account',
+      platform: CredentialPlatform.TWITTER,
     },
-    state: 'healthy',
-    thresholds: {
-      maxRecentFailures: 3,
-      minConnectedDays: 1,
-      minProfileSignals: 1,
-      minPublishedPosts: 1,
+    readiness: {
+      appReviewStatus: 'pass',
+      callbackUrlStatus: 'pass',
+      canSchedule: true,
+      diagnostics: [],
+      isRetryable: false,
+      permissionScopeStatus: 'pass',
+      providerKey: 'twitter',
+      quotaStatus: 'pass',
+      state: 'publish_capable',
+      tokenFreshness: 'pass',
+      ...readiness,
     },
-    ...overrides,
-  };
+    surface: 'post',
+  } as AccountPublishingContext;
 }
 
-const noop = () => {
-  // intentionally empty — unused handlers for tests that don't assert calls
-};
+const LEAKY_DIAGNOSTIC = {
+  classification: 'missing_permission_scope',
+  code: 'missing_scope',
+  correctiveAction: 'Reconnect with publishing permissions.',
+  details: { token: 'must-not-render-or-copy' },
+  isRetryable: false,
+  message: 'Publishing permission is missing. token=must-not-render-or-copy',
+  severity: 'error',
+} as AccountPublishingContext['readiness']['diagnostics'][number];
+
+function renderTable(props: Partial<AccountsTableProps> = {}) {
+  const handlers = {
+    onConnectAccount: vi.fn(),
+    onGoLive: vi.fn(),
+    onOpenSettings: vi.fn(),
+    onReconnect: vi.fn(),
+  };
+  render(
+    <AccountsTable
+      accountHealth={[]}
+      connections={[buildConnection()]}
+      readiness={{ contexts: {}, failedCredentialIds: [] }}
+      reconnectingCredentialId={null}
+      unavailablePlatforms={new Set()}
+      {...handlers}
+      {...props}
+    />,
+  );
+  return handlers;
+}
+
+const rowOf = (name: string) =>
+  within(
+    screen
+      .getByRole('button', { name: `Details for ${name}` })
+      .closest('tr') as HTMLElement,
+  );
+
+const openRow = (name: string) =>
+  fireEvent.click(screen.getByRole('button', { name: `Details for ${name}` }));
 
 describe('AccountsTable', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    mocks.isFacebookLiveOffered = false;
+  });
+
   it('shows the handle only when set, stripping a leading @, and never substitutes the name', () => {
-    render(
-      <AccountsTable
-        accountHealth={[]}
-        connections={[
-          buildConnection({
-            credentialId: 'c1',
-            handle: '@genfeed',
-            name: 'Genfeed',
-          }),
-          buildConnection({ credentialId: 'c2', name: 'No Handle' }),
-        ]}
-        onConnectAccount={noop}
-        onDisconnect={noop}
-        onGoLive={noop}
-        onOpenSettings={noop}
-        onReconnect={noop}
-        reconnectingCredentialId={null}
-        unavailablePlatforms={new Set()}
-      />,
-    );
+    renderTable({
+      connections: [
+        buildConnection({
+          credentialId: 'c1',
+          handle: '@genfeed',
+          name: 'Genfeed',
+        }),
+        buildConnection({ credentialId: 'c2', name: 'No Handle' }),
+      ],
+    });
 
     expect(screen.getByText('@genfeed')).toBeInTheDocument();
-    // "No Handle" has no `handle`, so no `@…` line renders for it — the
-    // fallback never substitutes the display name.
     expect(screen.queryByText('@No Handle')).not.toBeInTheDocument();
     expect(screen.getByText('No Handle')).toBeInTheDocument();
   });
 
-  it('shows a Facebook login without a Page as Meta Ads only and never offers live video', () => {
-    facebookLive.isOffered = true;
-    render(
-      <AccountsTable
-        accountHealth={[]}
-        connections={[
-          buildConnection({
-            externalId: null,
-            name: 'Person',
-            platform: CredentialPlatform.FACEBOOK,
+  it.each([
+    ['a disconnected account', { isConnected: false }],
+    ['an account whose sign-in never finished', { externalId: undefined }],
+    ['an expired account', { accessTokenExpiry: '2020-01-01T00:00:00.000Z' }],
+  ])(
+    'says Reconnect for %s, whatever its last check said',
+    (_case, overrides) => {
+      renderTable({
+        connections: [buildConnection(overrides)],
+        readiness: {
+          contexts: { 'cred-1': buildContext() },
+          failedCredentialIds: [],
+        },
+      });
+
+      expect(rowOf('Account').getByText('Reconnect')).toBeVisible();
+      expect(screen.queryByText('Ready')).not.toBeInTheDocument();
+    },
+  );
+
+  it('names the failed check of a blocked account, and counts it', () => {
+    renderTable({
+      connections: [
+        buildConnection({ credentialId: 'ok', name: 'Alpha' }),
+        buildConnection({ credentialId: 'blocked', name: 'Zed' }),
+      ],
+      readiness: {
+        contexts: {
+          blocked: buildContext({
+            canSchedule: false,
+            permissionScopeStatus: 'fail',
+            quotaStatus: 'unknown',
+            state: 'blocked',
           }),
-        ]}
-        onConnectAccount={noop}
-        onDisconnect={noop}
-        onGoLive={noop}
-        onOpenSettings={noop}
-        onReconnect={noop}
-        reconnectingCredentialId={null}
-        unavailablePlatforms={new Set()}
-      />,
-    );
+          ok: buildContext(),
+        },
+        failedCredentialIds: [],
+      },
+    });
 
-    expect(screen.getByText(/Meta Ads only/)).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Meta Ads only' })).toBeVisible();
-    expect(screen.queryByRole('img', { name: 'Connected' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Go live' })).toBeNull();
+    expect(rowOf('Alpha').getByText('Ready')).toBeVisible();
+    expect(rowOf('Zed').getByText('Check permissions')).toBeVisible();
+    expect(screen.getByText('2 accounts, 1 needs attention')).toBeVisible();
   });
 
-  it('derives Needs reconnect from a disconnected (not deleted) credential', () => {
-    render(
-      <AccountsTable
-        accountHealth={[]}
-        connections={[buildConnection({ isConnected: false })]}
-        onConnectAccount={noop}
-        onDisconnect={noop}
-        onGoLive={noop}
-        onOpenSettings={noop}
-        onReconnect={noop}
-        reconnectingCredentialId={null}
-        unavailablePlatforms={new Set()}
-      />,
-    );
-
-    expect(
-      screen.getByRole('img', { name: 'Needs reconnect' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('img', { name: 'Connected' }),
-    ).not.toBeInTheDocument();
-  });
-
-  it('derives Needs reconnect from a connected credential missing its externalId identity', () => {
-    render(
-      <AccountsTable
-        accountHealth={[]}
-        connections={[buildConnection({ externalId: undefined })]}
-        onConnectAccount={noop}
-        onDisconnect={noop}
-        onGoLive={noop}
-        onOpenSettings={noop}
-        onReconnect={noop}
-        reconnectingCredentialId={null}
-        unavailablePlatforms={new Set()}
-      />,
-    );
-
-    expect(
-      screen.getByRole('img', { name: 'Needs reconnect' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('img', { name: 'Connected' }),
-    ).not.toBeInTheDocument();
-  });
-
-  it('derives Needs reconnect from an expired access token', () => {
-    render(
-      <AccountsTable
-        accountHealth={[]}
-        connections={[
-          buildConnection({ accessTokenExpiry: '2020-01-01T00:00:00.000Z' }),
-        ]}
-        onConnectAccount={noop}
-        onDisconnect={noop}
-        onGoLive={noop}
-        onOpenSettings={noop}
-        onReconnect={noop}
-        reconnectingCredentialId={null}
-        unavailablePlatforms={new Set()}
-      />,
-    );
-
-    expect(
-      screen.getByRole('img', { name: 'Needs reconnect' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('img', { name: 'Connected' }),
-    ).not.toBeInTheDocument();
-  });
-
-  it('shows the refresh spinner only on the Reconnect icon of the account that is reconnecting', () => {
-    render(
-      <AccountsTable
-        accountHealth={[]}
-        connections={[
-          buildConnection({ credentialId: 'c1', name: 'Alpha' }),
-          buildConnection({ credentialId: 'c2', name: 'Bravo' }),
-        ]}
-        onConnectAccount={noop}
-        onDisconnect={noop}
-        onGoLive={noop}
-        onOpenSettings={noop}
-        onReconnect={noop}
-        reconnectingCredentialId="c2"
-        unavailablePlatforms={new Set()}
-      />,
-    );
-
-    const [alphaReconnect, bravoReconnect] = screen.getAllByRole('button', {
-      name: 'Reconnect',
+  it('puts accounts that need something first, then sorts by platform and name', () => {
+    renderTable({
+      connections: [
+        buildConnection({ credentialId: 'x', name: 'Zed' }),
+        buildConnection({
+          credentialId: 'tb',
+          name: 'Bravo',
+          platform: CredentialPlatform.TIKTOK,
+        }),
+        buildConnection({
+          credentialId: 'ta',
+          name: 'Alpha',
+          platform: CredentialPlatform.TIKTOK,
+        }),
+        buildConnection({
+          credentialId: 'yt',
+          isConnected: false,
+          name: 'Stale',
+          platform: CredentialPlatform.YOUTUBE,
+        }),
+      ],
     });
 
     expect(
-      alphaReconnect.querySelector('.genfeed-loader-refresh-spoke'),
-    ).toBeNull();
+      screen
+        .getAllByRole('button', { name: /^Details for/ })
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual([
+      'Details for Stale',
+      'Details for Alpha',
+      'Details for Bravo',
+      'Details for Zed',
+    ]);
+  });
+
+  it('says a check is running, and that a failed one was not made', () => {
+    renderTable({
+      connections: [
+        buildConnection({ credentialId: 'c1', name: 'Pending' }),
+        buildConnection({ credentialId: 'c2', name: 'Broken' }),
+      ],
+      readiness: { contexts: {}, failedCredentialIds: ['c2'] },
+    });
+
+    expect(rowOf('Pending').getByText('Checking')).toBeVisible();
+    expect(rowOf('Broken').getByText('Not checked')).toBeVisible();
+    openRow('Broken');
     expect(
-      bravoReconnect.querySelectorAll('.genfeed-loader-refresh-spoke'),
-    ).toHaveLength(8);
+      screen.getByText(
+        'This account could not be checked. Reload the page to try again.',
+      ),
+    ).toBeVisible();
   });
 
-  it('shows Connected for a fully linked account with no health data', () => {
-    render(
-      <AccountsTable
-        accountHealth={[]}
-        connections={[buildConnection()]}
-        onConnectAccount={noop}
-        onDisconnect={noop}
-        onGoLive={noop}
-        onOpenSettings={noop}
-        onReconnect={noop}
-        reconnectingCredentialId={null}
-        unavailablePlatforms={new Set()}
-      />,
-    );
+  it('uses the live account health passed down, not only the one on the connection', () => {
+    renderTable({
+      accountHealth: [
+        {
+          credentialId: 'cred-1',
+          reconnect: { isAvailable: true, reason: 'partial_scopes' },
+        } as AccountHealthSummary,
+      ],
+    });
 
-    expect(screen.getByRole('img', { name: 'Connected' })).toBeInTheDocument();
+    expect(rowOf('Account').getByText('Reconnect')).toBeVisible();
   });
 
-  it('shows status as icons with no long labels, so a connected row has no text status', () => {
-    render(
-      <AccountsTable
-        accountHealth={[]}
-        connections={[buildConnection({ name: 'Genfeed' })]}
-        onConnectAccount={noop}
-        onDisconnect={noop}
-        onGoLive={noop}
-        onOpenSettings={noop}
-        onReconnect={noop}
-        reconnectingCredentialId={null}
-        unavailablePlatforms={new Set()}
-      />,
-    );
+  it('opens a row in place on the next step and the checks, and closes it again', () => {
+    renderTable({
+      readiness: {
+        contexts: {
+          'cred-1': buildContext({
+            permissionScopeStatus: 'fail',
+            requiredAction: 'Reconnect the LinkedIn account.',
+            state: 'blocked',
+          }),
+        },
+        failedCredentialIds: [],
+      },
+    });
 
-    const row = screen.getAllByRole('row')[1];
-    expect(within(row).queryByText('Connected')).not.toBeInTheDocument();
     expect(
-      within(row).getByRole('img', { name: 'Connected' }),
-    ).toBeInTheDocument();
+      screen.queryByText('Reconnect the LinkedIn account.'),
+    ).not.toBeInTheDocument();
+    fireEvent.click(rowOf('Account').getByText('Account'));
+    expect(screen.getByText('Reconnect the LinkedIn account.')).toBeVisible();
+    expect(screen.getByText('Permissions: failed')).toBeVisible();
+    expect(screen.getByText('Token: pass')).toBeVisible();
+
+    openRow('Account');
+    expect(
+      screen.queryByText('Reconnect the LinkedIn account.'),
+    ).not.toBeInTheDocument();
   });
 
-  it('reconnects from the warning action that replaces the status icon on hover', () => {
-    const onReconnect = vi.fn();
+  it('shows and copies diagnostics with their secrets removed', () => {
+    renderTable({
+      readiness: {
+        contexts: {
+          'cred-1': buildContext({
+            diagnostics: [LEAKY_DIAGNOSTIC],
+            permissionScopeStatus: 'fail',
+            state: 'blocked',
+          }),
+        },
+        failedCredentialIds: [],
+      },
+    });
+    openRow('Account');
+
+    expect(
+      screen.getByText(/Publishing permission is missing\. token=\[REDACTED\]/),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy diagnostics' }));
+    const copied = mocks.copyToClipboard.mock.calls[0][0] as string;
+    expect(copied).toContain(
+      'Publishing permission is missing. token=[REDACTED]',
+    );
+    expect(copied).toContain('Token: Pass');
+    expect(copied).not.toContain('must-not-render-or-copy');
+  });
+
+  it('reconnects and opens the settings of the open account', () => {
     const connection = buildConnection({ isConnected: false, name: 'Stale' });
-
-    render(
-      <AccountsTable
-        accountHealth={[]}
-        connections={[connection]}
-        onConnectAccount={noop}
-        onDisconnect={noop}
-        onGoLive={noop}
-        onOpenSettings={noop}
-        onReconnect={onReconnect}
-        reconnectingCredentialId={null}
-        unavailablePlatforms={new Set()}
-      />,
-    );
-
-    // The status icon only shows state; the actions hold the one control.
-    expect(
-      screen.getByRole('img', { name: 'Needs reconnect' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Needs reconnect' }),
-    ).not.toBeInTheDocument();
-
-    const reconnectButtons = screen.getAllByRole('button', {
-      name: 'Reconnect',
+    const { onOpenSettings, onReconnect } = renderTable({
+      connections: [connection],
     });
-    expect(reconnectButtons).toHaveLength(1);
-    fireEvent.click(reconnectButtons[0]);
+    openRow('Stale');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
     expect(onReconnect).toHaveBeenCalledWith(connection);
+    fireEvent.click(screen.getByRole('button', { name: 'Account settings' }));
+    expect(onOpenSettings).toHaveBeenCalledWith(connection);
   });
 
-  it('hides Go live while Facebook Live is not offered', () => {
-    render(
-      <AccountsTable
-        accountHealth={[]}
-        connections={[
-          buildConnection({
-            credentialId: 'fb',
-            name: 'Page',
-            platform: CredentialPlatform.FACEBOOK,
-          }),
-        ]}
-        onConnectAccount={noop}
-        onDisconnect={noop}
-        onGoLive={noop}
-        onOpenSettings={noop}
-        onReconnect={noop}
-        reconnectingCredentialId={null}
-        unavailablePlatforms={new Set()}
-      />,
-    );
+  it('disables Reconnect for the account that is reconnecting, not its sibling on the same platform', () => {
+    renderTable({
+      connections: [
+        buildConnection({ credentialId: 'c1', name: 'Alpha' }),
+        buildConnection({ credentialId: 'c2', name: 'Bravo' }),
+      ],
+      reconnectingCredentialId: 'c2',
+    });
 
-    expect(screen.getByRole('button', { name: 'Reconnect' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Go live' })).toBeNull();
+    openRow('Alpha');
+    expect(screen.getByRole('button', { name: 'Reconnect' })).toBeEnabled();
+    openRow('Bravo');
+    expect(screen.getByRole('button', { name: 'Reconnect' })).toBeDisabled();
+  });
+
+  it('disables Reconnect while the platform is unavailable', () => {
+    renderTable({
+      unavailablePlatforms: new Set([CredentialPlatform.TWITTER]),
+    });
+
+    openRow('Account');
+    expect(screen.getByRole('button', { name: 'Reconnect' })).toBeDisabled();
+  });
+
+  it('flags an X account that publishes but has no access to DMs', () => {
+    renderTable({
+      connections: [buildConnection({ directMessageCapability: 'reconnect' })],
+      readiness: {
+        contexts: { 'cred-1': buildContext() },
+        failedCredentialIds: [],
+      },
+    });
+
+    expect(rowOf('Account').getByText('DMs need reconnect')).toBeVisible();
+    openRow('Account');
+    expect(
+      screen.getByText(/This X account has no access to DMs/),
+    ).toBeVisible();
+  });
+
+  it.each([
+    ['its checks have not come back', undefined],
+    [
+      'a check is unknown',
+      buildContext({ quotaStatus: 'unknown', state: 'unknown' }),
+    ],
+  ])('flags an X account with no access to DMs while %s', (_case, context) => {
+    renderTable({
+      connections: [buildConnection({ directMessageCapability: 'reconnect' })],
+      readiness: {
+        contexts: context ? { 'cred-1': context } : {},
+        failedCredentialIds: [],
+      },
+    });
+
+    expect(rowOf('Account').getByText('DMs need reconnect')).toBeVisible();
+    expect(screen.getByText('1 account, 1 needs attention')).toBeVisible();
+  });
+
+  it('names the failed check before missing DM access when publishing is blocked', () => {
+    renderTable({
+      connections: [buildConnection({ directMessageCapability: 'reconnect' })],
+      readiness: {
+        contexts: {
+          'cred-1': buildContext({
+            canSchedule: false,
+            permissionScopeStatus: 'fail',
+            state: 'blocked',
+          }),
+        },
+        failedCredentialIds: [],
+      },
+    });
+
+    expect(rowOf('Account').getByText('Check permissions')).toBeVisible();
+    expect(screen.queryByText('DMs need reconnect')).not.toBeInTheDocument();
+  });
+
+  it('says on the row whether its details are open, and what its status is', () => {
+    renderTable({
+      readiness: {
+        contexts: { 'cred-1': buildContext() },
+        failedCredentialIds: [],
+      },
+    });
+    const details = screen.getByRole('button', { name: 'Details for Account' });
+
+    expect(details).toHaveAccessibleDescription('Ready');
+    expect(details).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(details);
+    expect(details).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(details);
+    expect(details).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('offers Go live on a connected Facebook Page only, once it is offered', () => {
-    facebookLive.isOffered = true;
-    const onGoLive = vi.fn();
-    const facebook = buildConnection({
+    const page = buildConnection({
       credentialId: 'fb',
       name: 'Page',
       platform: CredentialPlatform.FACEBOOK,
     });
-
-    render(
-      <AccountsTable
-        accountHealth={[]}
-        connections={[
-          facebook,
-          buildConnection({ credentialId: 'x', name: 'Other' }),
-          buildConnection({
-            credentialId: 'stale',
-            isConnected: false,
-            name: 'Stale Page',
-            platform: CredentialPlatform.FACEBOOK,
-          }),
-        ]}
-        onConnectAccount={noop}
-        onDisconnect={noop}
-        onGoLive={onGoLive}
-        onOpenSettings={noop}
-        onReconnect={noop}
-        reconnectingCredentialId={null}
-        unavailablePlatforms={new Set()}
-      />,
-    );
-
-    const goLive = screen.getAllByRole('button', { name: 'Go live' });
-    expect(goLive).toHaveLength(1);
-    fireEvent.click(goLive[0]);
-    expect(onGoLive).toHaveBeenCalledWith(facebook);
-  });
-
-  it('disables the warning action while that account reconnects or its platform is unavailable', () => {
     const connections = [
+      page,
+      buildConnection({ credentialId: 'x', name: 'Other' }),
       buildConnection({
-        credentialId: 'c-busy',
+        credentialId: 'stale',
         isConnected: false,
-        name: 'Busy',
-      }),
-      buildConnection({
-        credentialId: 'c-down',
-        isConnected: false,
-        name: 'Down',
-        platform: CredentialPlatform.TIKTOK,
-      }),
-      buildConnection({
-        credentialId: 'c-ok',
-        isConnected: false,
-        name: 'Fine',
-        platform: CredentialPlatform.YOUTUBE,
+        name: 'Stale Page',
+        platform: CredentialPlatform.FACEBOOK,
       }),
     ];
+    mocks.isFacebookLiveOffered = true;
+    const { onGoLive } = renderTable({ connections });
 
-    render(
-      <AccountsTable
-        accountHealth={[]}
-        connections={connections}
-        onConnectAccount={noop}
-        onDisconnect={noop}
-        onGoLive={noop}
-        onOpenSettings={noop}
-        onReconnect={noop}
-        reconnectingCredentialId="c-busy"
-        unavailablePlatforms={new Set([CredentialPlatform.TIKTOK])}
-      />,
-    );
-
-    const [, ...dataRows] = screen.getAllByRole('row');
-    const buttonFor = (name: string) =>
-      within(
-        dataRows.find((row) => row.textContent?.includes(name)) as HTMLElement,
-      ).getByRole('button', { name: 'Reconnect' });
-
-    expect(buttonFor('Busy')).toBeDisabled();
-    expect(buttonFor('Down')).toBeDisabled();
-    expect(buttonFor('Fine')).toBeEnabled();
+    for (const name of ['Other', 'Stale Page']) {
+      openRow(name);
+      expect(screen.queryByRole('button', { name: 'Go live' })).toBeNull();
+    }
+    openRow('Page');
+    fireEvent.click(screen.getByRole('button', { name: 'Go live' }));
+    expect(onGoLive).toHaveBeenCalledWith(page);
   });
 
-  it('flags an X account without DM access with a status icon and an action that reconnects', () => {
-    const onReconnect = vi.fn();
-    const connection = buildConnection({
-      directMessageCapability: 'reconnect',
-      name: 'No DMs',
-      platform: CredentialPlatform.TWITTER,
+  it('shows a Facebook login without a Page as Meta Ads only, with nothing to fix and no live video', () => {
+    mocks.isFacebookLiveOffered = true;
+    renderTable({
+      connections: [
+        buildConnection({
+          externalId: null,
+          name: 'Person',
+          platform: CredentialPlatform.FACEBOOK,
+        }),
+      ],
     });
 
-    render(
-      <AccountsTable
-        accountHealth={[]}
-        connections={[connection]}
-        onConnectAccount={noop}
-        onDisconnect={noop}
-        onGoLive={noop}
-        onOpenSettings={noop}
-        onReconnect={onReconnect}
-        reconnectingCredentialId={null}
-        unavailablePlatforms={new Set()}
-      />,
-    );
-
-    // Still connected: the DM icon sits next to the check, not instead of it.
-    expect(screen.getByRole('img', { name: 'Connected' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('img', { name: 'DMs need reconnect' }),
-    ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'DMs need reconnect' }));
-    expect(onReconnect).toHaveBeenCalledWith(connection);
+    expect(rowOf('Person').getByText('Meta Ads only')).toBeVisible();
+    expect(screen.getByText('1 account')).toBeVisible();
+    openRow('Person');
+    expect(screen.getByText(/shared no Page with this login/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Reconnect' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Go live' })).toBeNull();
   });
 
-  it('renders the live-fetched accountHealth passed down, not just connection.accountHealth', () => {
-    render(
-      <AccountsTable
-        accountHealth={[
-          buildHealth({ credentialId: 'cred-1', state: 'warming' }),
-        ]}
-        connections={[
-          buildConnection({
-            credentialId: 'cred-1',
-            platform: CredentialPlatform.TWITTER,
-          }),
-        ]}
-        onConnectAccount={noop}
-        onDisconnect={noop}
-        onGoLive={noop}
-        onOpenSettings={noop}
-        onReconnect={noop}
-        reconnectingCredentialId={null}
-        unavailablePlatforms={new Set()}
-      />,
-    );
+  it('hides Go live while Facebook Live is not offered', () => {
+    renderTable({
+      connections: [
+        buildConnection({
+          name: 'Page',
+          platform: CredentialPlatform.FACEBOOK,
+        }),
+      ],
+    });
 
-    // Twitter runs the warmup blueprint, so the live health's "warming"
-    // state shows next to "Connected" once it's wired through.
-    expect(screen.getByRole('img', { name: 'Warming' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Connected' })).toBeInTheDocument();
+    openRow('Page');
+    expect(screen.queryByRole('button', { name: 'Go live' })).toBeNull();
   });
 
-  it('sorts rows by platform then name', () => {
-    render(
-      <AccountsTable
-        accountHealth={[]}
-        connections={[
-          buildConnection({
-            credentialId: 'c-twitter',
-            name: 'Zed',
-            platform: CredentialPlatform.TWITTER,
-          }),
-          buildConnection({
-            credentialId: 'c-tiktok-b',
-            name: 'Bravo',
-            platform: CredentialPlatform.TIKTOK,
-          }),
-          buildConnection({
-            credentialId: 'c-tiktok-a',
-            name: 'Alpha',
-            platform: CredentialPlatform.TIKTOK,
-          }),
-        ]}
-        onConnectAccount={noop}
-        onDisconnect={noop}
-        onGoLive={noop}
-        onOpenSettings={noop}
-        onReconnect={noop}
-        reconnectingCredentialId={null}
-        unavailablePlatforms={new Set()}
-      />,
-    );
-
-    const [, ...dataRows] = screen.getAllByRole('row');
-    expect(dataRows).toHaveLength(3);
-    expect(dataRows[0]?.textContent).toContain('Alpha');
-    expect(dataRows[1]?.textContent).toContain('Bravo');
-    expect(dataRows[2]?.textContent).toContain('Zed');
-  });
-
-  it('shows an empty state with a Connect account action and no table when there are no accounts', () => {
-    const onConnectAccount = vi.fn();
-    render(
-      <AccountsTable
-        accountHealth={[]}
-        connections={[]}
-        onConnectAccount={onConnectAccount}
-        onDisconnect={noop}
-        onGoLive={noop}
-        onOpenSettings={noop}
-        onReconnect={noop}
-        reconnectingCredentialId={null}
-        unavailablePlatforms={new Set()}
-      />,
-    );
+  it('shows an empty state with a Connect account action when there are no accounts', () => {
+    const { onConnectAccount } = renderTable({ connections: [] });
 
     expect(screen.getByText('No accounts connected yet')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    expect(screen.queryByRole('row')).not.toBeInTheDocument();
-
-    const connectButtons = screen.getAllByRole('button', {
-      name: 'Connect account',
-    });
-    expect(connectButtons.length).toBeGreaterThan(0);
-    fireEvent.click(connectButtons[connectButtons.length - 1]);
+    fireEvent.click(screen.getByRole('button', { name: 'Connect account' }));
     expect(onConnectAccount).toHaveBeenCalledTimes(1);
-  });
-
-  it('disables Reconnect only for the credential currently reconnecting', () => {
-    render(
-      <AccountsTable
-        accountHealth={[]}
-        connections={[
-          buildConnection({
-            credentialId: 'c-twitter',
-            platform: CredentialPlatform.TWITTER,
-          }),
-        ]}
-        onConnectAccount={noop}
-        onDisconnect={noop}
-        onGoLive={noop}
-        onOpenSettings={noop}
-        onReconnect={noop}
-        reconnectingCredentialId="c-twitter"
-        unavailablePlatforms={new Set()}
-      />,
-    );
-
-    // Row actions are icon-only buttons named by their tooltip.
-    expect(screen.getByRole('button', { name: 'Reconnect' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Settings' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Disconnect' })).toBeEnabled();
-  });
-
-  it('leaves a sibling account on the same platform reconnectable while one account reconnects', () => {
-    // Regression: disablement used to key off `connectingPlatform ===
-    // connection.platform`, so reconnecting one Twitter account disabled
-    // Reconnect for every other Twitter account too. It must key off the
-    // specific credentialId instead.
-    render(
-      <AccountsTable
-        accountHealth={[]}
-        connections={[
-          buildConnection({
-            credentialId: 'c-twitter-1',
-            name: 'Reconnecting Account',
-            platform: CredentialPlatform.TWITTER,
-          }),
-          buildConnection({
-            credentialId: 'c-twitter-2',
-            name: 'Other Account',
-            platform: CredentialPlatform.TWITTER,
-          }),
-        ]}
-        onConnectAccount={noop}
-        onDisconnect={noop}
-        onGoLive={noop}
-        onOpenSettings={noop}
-        onReconnect={noop}
-        reconnectingCredentialId="c-twitter-1"
-        unavailablePlatforms={new Set()}
-      />,
-    );
-
-    // Sorted alphabetically by name within the same platform ("Other
-    // Account" < "Reconnecting Account"), so find each row by its own
-    // content rather than assuming an index.
-    const dataRows = screen.getAllByRole('row').slice(1);
-    const reconnectingRow = dataRows.find((row) =>
-      row.textContent?.includes('Reconnecting Account'),
-    );
-    const otherRow = dataRows.find((row) =>
-      row.textContent?.includes('Other Account'),
-    );
-    if (!reconnectingRow || !otherRow) {
-      throw new Error('expected two account rows');
-    }
-
-    expect(
-      within(reconnectingRow).getByRole('button', { name: 'Reconnect' }),
-    ).toBeDisabled();
-    expect(
-      within(otherRow).getByRole('button', { name: 'Reconnect' }),
-    ).toBeEnabled();
-  });
-
-  it('opens the account page when its row is clicked, with no side panel', () => {
-    const onOpenSettings = vi.fn();
-    const connection = buildConnection({ handle: '@genfeed', name: 'Genfeed' });
-
-    render(
-      <ContextSidebarProvider>
-        <AccountsTable
-          accountHealth={[]}
-          connections={[connection]}
-          onConnectAccount={noop}
-          onDisconnect={noop}
-          onGoLive={noop}
-          onOpenSettings={onOpenSettings}
-          onReconnect={noop}
-          reconnectingCredentialId={null}
-          unavailablePlatforms={new Set()}
-        />
-        <ContextSidebarOutlet testId="rail" />
-      </ContextSidebarProvider>,
-    );
-
-    fireEvent.click(screen.getByText('@genfeed'));
-
-    expect(onOpenSettings).toHaveBeenCalledWith(connection);
-    expect(screen.queryByTestId('rail')).toBeEmptyDOMElement();
   });
 });

@@ -699,7 +699,6 @@
     "untitledBrand": "Sans nom",
     "search": "Rechercher une marque ou une organisation",
     "openSettings": "Ouvrir les paramètres de {name}",
-    "openConnectors": "Ouvrir les connecteurs de {name}",
     "openPublicProfile": "Ouvrir le profil public de {name}",
     "clearBrand": "Effacer la sélection de marque"
   },

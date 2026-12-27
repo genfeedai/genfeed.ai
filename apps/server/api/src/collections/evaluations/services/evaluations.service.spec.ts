@@ -346,6 +346,7 @@ describe('EvaluationsService review and comparison workflow', () => {
     it('persists and reports a failed async evaluation without charging credits', async () => {
       mocks.postsService.findOne.mockResolvedValue({
         brand: { name: 'Genfeed' },
+        brandId: 'brand-1',
         description: 'Launch post',
         id: 'post-1',
       });
@@ -390,7 +391,7 @@ describe('EvaluationsService review and comparison workflow', () => {
           error: 'provider unavailable',
           status: Status.FAILED,
         },
-        { organizationId },
+        { brandId: 'brand-1', organizationId },
       ]);
       expect(
         mocks.creditsUtilsService.deductCreditsFromOrganization,

@@ -87,6 +87,7 @@ function buildRunner(args: {
   };
 
   const progressService = {
+    emitEvent: async () => undefined,
     trackNodeResult: async () => undefined,
   };
 

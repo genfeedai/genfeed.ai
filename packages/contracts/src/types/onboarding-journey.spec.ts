@@ -11,10 +11,10 @@ import {
 describe('resolveMissionCtaHref', () => {
   it.each([
     ['complete_company_info', '/onboarding/brand'],
-    ['connect_social_account', '/agent?connectors=socials'],
-    ['generate_first_image', '/agent?connectors=api-keys'],
-    ['generate_first_video', '/agent?connectors=api-keys'],
-    ['publish_first_post', '/agent?connectors=agents'],
+    ['connect_social_account', '/agent?settings=brand%2Faccounts'],
+    ['generate_first_image', '/agent?settings=organization%2Fapi-keys'],
+    ['generate_first_video', '/agent?settings=organization%2Fapi-keys'],
+    ['publish_first_post', '/agent?settings=organization%2Fagent-connections'],
   ] as const)('resolves %s to %s for self-hosted', (missionId, expected) => {
     const definition = ONBOARDING_JOURNEY_MISSIONS.find(
       (mission) => mission.id === missionId,
@@ -65,8 +65,8 @@ describe('mission destinations', () => {
     ).map((mission) => [mission.ctaHref, mission.ctaLabel]);
 
     expect(labels).toEqual([
-      ['/agent?connectors=agents', 'Connect Agent'],
-      ['/agent?connectors=agents', 'Connect Agent'],
+      ['/agent?settings=organization%2Fagent-connections', 'Connect Agent'],
+      ['/agent?settings=organization%2Fagent-connections', 'Connect Agent'],
     ]);
   });
 });

@@ -11,11 +11,11 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCampaignAccounts } from '@/features/campaigns/hooks/use-campaign-accounts';
 import type { CampaignAccountsProps } from '@/features/campaigns/props/campaign-setup.props';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
+import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 
 export default function CampaignAccounts({ brandId }: CampaignAccountsProps) {
   const t = useTranslations('pages.publishing.campaigns');
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const { accounts, eligibleAccounts, isPending, isError, refetch } =
     useCampaignAccounts(brandId);
   return (
@@ -62,7 +62,9 @@ export default function CampaignAccounts({ brandId }: CampaignAccountsProps) {
           <p className="text-sm">{t('accounts.empty')}</p>
         )}
         <Button asChild variant={ButtonVariant.SECONDARY}>
-          <Link href={connectorsHref('socials')}>{t('accounts.manage')}</Link>
+          <Link href={settingsModalHref('brand/accounts')}>
+            {t('accounts.manage')}
+          </Link>
         </Button>
       </div>
     </Card>

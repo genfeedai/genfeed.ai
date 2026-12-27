@@ -50,6 +50,7 @@
     "budget": "Budget",
     "spend": "Spend",
     "impressions": "Impressions",
+    "reach": "Reach",
     "clicks": "Clicks",
     "ctr": "CTR",
     "conversions": "Conversions",
@@ -167,6 +168,12 @@
     "total": "ads",
     "noPreview": "The ad platform returned no picture for this ad.",
     "rankedBy": "Every ad that ran in these dates, highest {metric} first.",
+    "rankedMetrics": {
+      "spend": "spend",
+      "roas": "ROAS",
+      "conversions": "conversions",
+      "clicks": "clicks"
+    },
     "rankedByCtr": "Every ad that ran in these dates, highest CTR first. Ads with fewer than {minimum} impressions come last, because their rate is mostly chance.",
     "empty": {
       "title": "No ads ran in these dates",
@@ -175,6 +182,44 @@
     "errors": {
       "results": "Could not load results for these ads",
       "previews": "Could not load the ad pictures. Results are still shown below."
+    }
+  },
+  "overview": {
+    "title": "Ads overview",
+    "accounts": "Ad accounts",
+    "currency": "Currency",
+    "compared": "Compared with the {days} days before.",
+    "notCompared": "No comparison: the results of the period before could not be read for every account.",
+    "nothingBefore": "No ads ran in the {days} days before, so there is nothing to compare with.",
+    "openCampaigns": "Open the campaigns of {name}",
+    "openCreatives": "Open {name} in Creatives",
+    "perDay": {
+      "spend": "Spend per day",
+      "clicks": "Clicks per day",
+      "empty": "No ads ran in these dates"
+    },
+    "highlights": {
+      "strongest": "Strongest ads",
+      "weakest": "Weakest ads",
+      "basis": "By CTR, among ads with at least {minimum} impressions.",
+      "empty": "Not enough ads with that many impressions"
+    },
+    "notes": {
+      "failedLogins": "Some ad accounts are missing: {platforms} could not be read.",
+      "failedAccounts": "Results could not be loaded for {accounts}, so the totals leave them out.",
+      "tooMany": "Showing {shown} of {total} ad accounts. Choose others under Filters.",
+      "currency": "Totals, trends and charts cover the accounts in {currency}. Amounts in other currencies are not added up.",
+      "withoutDays": "Not in the charts, because the platform does not report by day here: {accounts}.",
+      "failedDays": "Not in the charts, because their daily results could not be loaded: {accounts}.",
+      "failedAds": "Ads could not be ranked for {accounts}."
+    },
+    "failed": {
+      "title": "Could not load your ad results",
+      "description": "Try again. If it keeps failing, reconnect the ad platform."
+    },
+    "noAccounts": {
+      "title": "No ad accounts on your connections",
+      "description": "Ask for access to an ad account on the ad platform, then refresh this page."
     }
   }
 }

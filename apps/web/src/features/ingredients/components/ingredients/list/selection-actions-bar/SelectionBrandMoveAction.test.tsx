@@ -142,6 +142,16 @@ describe('SelectionBrandMoveAction', () => {
     }
   });
 
+  it('says so when there is no brand to move to', async () => {
+    library.organizations.splice(0);
+
+    renderAction(assets(1));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'There is no brand you can move assets to.',
+    );
+  });
+
   it('asks to confirm, then moves the whole selection to the picked brand of another organization', async () => {
     const selection = assets(3);
     renderAction(selection);

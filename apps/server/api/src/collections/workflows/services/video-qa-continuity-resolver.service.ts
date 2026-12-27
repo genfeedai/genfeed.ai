@@ -1,5 +1,7 @@
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { ModelCategory } from '@genfeedai/contracts';
+import { canWriteText } from '@genfeedai/contracts/constants';
 import type {
   VideoContinuityClipFinding,
   VideoContinuityDimensionFinding,
@@ -121,6 +123,7 @@ export class VideoQaContinuityResolverService {
     const defaultModel = settings?.defaultModel;
     const candidates = models.filter(
       (model) =>
+        canWriteText({ ...model, category: ModelCategory.TEXT }) &&
         this.supportsVision(model) &&
         (model.id === defaultModel ||
           model.key === defaultModel ||

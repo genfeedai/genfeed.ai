@@ -1,5 +1,6 @@
 import type {
   AdsEntityResultsParams,
+  AdsInsightsParams,
   AdsPlatform,
   AdsUpdateResult,
   UnifiedAd,
@@ -7,6 +8,7 @@ import type {
   UnifiedAdSet,
   UnifiedCampaign,
   UnifiedEntityResults,
+  UnifiedInsights,
   UpdateAdInput,
   UpdateAdSetInput,
   UpdateCampaignInput,
@@ -82,6 +84,20 @@ export class AdsGatewayService extends HTTPBaseService {
     return this.read(
       platform,
       'results',
+      { ...account, ...params, ...timeRange },
+      signal,
+    );
+  }
+
+  /** Results of the whole account per day. Days with no delivery are absent. */
+  listDailyResults(
+    { platform, ...account }: AdsAccountScope,
+    { timeRange, ...params }: AdsInsightsParams,
+    signal?: AbortSignal,
+  ): Promise<UnifiedInsights[]> {
+    return this.read(
+      platform,
+      'daily',
       { ...account, ...params, ...timeRange },
       signal,
     );

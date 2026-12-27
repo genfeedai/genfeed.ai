@@ -52,7 +52,7 @@ describe('generation activity destinations', () => {
         }),
         scope,
       ),
-    ).toBe('/acme/coffee/agent?connectors=socials');
+    ).toBe('/acme/coffee/agent?settings=brand%2Faccounts');
   });
   it('never sends another organization or inaccessible brand to the selected brand', () => {
     expect(

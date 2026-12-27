@@ -34,6 +34,7 @@ vi.mock('@api/collections/templates/services/templates.service', () => ({
 }));
 
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { AccountPublishingContextService } from '@api/collections/credentials/services/account-publishing-context.service';
@@ -373,6 +374,10 @@ Tweet 3: Tech innovation is changing the world.`,
     const module: TestingModule = await Test.createTestingModule({
       controllers: [PostsGenerationController, PostsOperationsController],
       providers: [
+        {
+          provide: BrandAccessService,
+          useValue: { assignedBrandIds: vi.fn() },
+        },
         {
           provide: TextGenerationCreditsService,
           useValue: {

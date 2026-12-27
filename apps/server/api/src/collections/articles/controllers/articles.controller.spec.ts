@@ -1,5 +1,6 @@
 import { BetterAuthGuard } from '@api/auth/better-auth/guards/better-auth.guard';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { ArticlesController } from '@api/collections/articles/controllers/articles.controller';
 import type { Article } from '@api/collections/articles/schemas/article.schema';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
@@ -128,6 +129,10 @@ describe('ArticlesController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ArticlesController],
       providers: [
+        {
+          provide: BrandAccessService,
+          useValue: { assignedBrandIds: vi.fn() },
+        },
         {
           provide: ArticlesService,
           useValue: mockArticlesService,

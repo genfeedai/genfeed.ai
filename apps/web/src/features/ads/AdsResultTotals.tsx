@@ -16,11 +16,13 @@ import type { AdsResultTotalsProps } from '@/features/ads/props/ads-manager.prop
 export default function AdsResultTotals({
   currency,
   isLoading,
+  previousRows,
   rows,
 }: AdsResultTotalsProps) {
   const translate = useTranslations('pages.adsManager.columns');
   const locale = useLocale();
   const totals = sumResults(rows);
+  const previous = previousRows && sumResults(previousRows);
   const metrics = {
     spend: formatAdMoney(totals.spend, currency, locale),
     impressions: formatFullNumber(totals.impressions),
@@ -32,14 +34,24 @@ export default function AdsResultTotals({
         : formatFullNumber(totals.conversions),
     roas: totals.roas === undefined ? '—' : formatAdRoas(totals.roas, locale),
   };
+  function getTrend(key: keyof typeof metrics): number | undefined {
+    const now = totals[key];
+    const before = previous?.[key];
+    return now !== undefined && before
+      ? ((now - before) / before) * 100
+      : undefined;
+  }
+
   return (
     <MetricCardGrid columns={6}>
       {(Object.keys(metrics) as (keyof typeof metrics)[]).map((key) => (
         <MetricCard
           isLoading={isLoading}
+          isTrendNeutral={key === 'spend'}
           key={key}
           label={translate(key)}
           size="sm"
+          trend={getTrend(key)}
           value={metrics[key]}
         />
       ))}

@@ -59,7 +59,6 @@ import {
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import PostDetailPanel from '@/features/posts/detail/PostDetailPanel';
 import { useConfirmPostRemoval } from '@/features/posts/hooks/use-confirm-post-removal/use-confirm-post-removal';
 import PublishingContentIdentity from '@/features/posts/library/publishing-content-identity';
@@ -91,6 +90,7 @@ import {
   canRetryTarget,
   isTargetLive,
 } from '@/features/posts/shared/release-status.helpers';
+import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import PublishingContentBoard from './publishing-content-board';
 import PublishingViewToggle from './publishing-view-toggle';
 import { usePublishingContentColumns } from './use-publishing-content-columns';
@@ -122,7 +122,7 @@ export default function PublishingContentLibrary() {
   const { setViewToggleNode, setLeadingNode, setIsRefreshing, setRefresh } =
     usePostsLayout();
   const { href } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -925,7 +925,7 @@ export default function PublishingContentLibrary() {
         release={selectedRelease}
         error={drawerError}
         pendingAction={pendingAction}
-        reconnectHref={connectorsHref('socials')}
+        reconnectHref={settingsModalHref('brand/accounts')}
         onChangeCampaign={(campaignId) => {
           if (selectedRelease)
             void mutateRelease('release:campaign', (service) =>

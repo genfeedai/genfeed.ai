@@ -394,7 +394,9 @@ function sumKnown(values: (number | undefined)[]): number | undefined {
 }
 
 /** Rates come from the summed counts: averaging per-row rates would be wrong. */
-export function sumResults(rows: AdsEntityRow[]): AdsResultTotals {
+export function sumResults(
+  rows: Pick<AdsEntityRow, 'insights'>[],
+): AdsResultTotals {
   const insights = rows.flatMap((row) => row.insights ?? []);
   const spend = sumKnown(insights.map((item) => item.spend)) ?? 0;
   const impressions = sumKnown(insights.map((item) => item.impressions)) ?? 0;

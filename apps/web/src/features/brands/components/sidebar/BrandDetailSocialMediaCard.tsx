@@ -59,9 +59,10 @@ import {
 import { getHealthBadgeVariant } from '@/features/brands/components/integrations/account-health-badge-variant';
 import ConnectAccountModal from '@/features/brands/components/integrations/ConnectAccountModal';
 import FacebookLiveDialog from '@/features/brands/components/integrations/FacebookLiveDialog';
+import { useAccountsReadiness } from '@/features/brands/components/integrations/use-accounts-readiness';
 import BrandDetailConnectedAccount from '@/features/brands/components/sidebar/BrandDetailConnectedAccount';
 import SocialWarmupProgram from '@/features/brands/components/sidebar/social-warmup/SocialWarmupProgram';
-import { ConnectorsModalTrail } from '@/features/connectors/modal/connectors-modal-trail.context';
+import { SettingsModalTrail } from '@/features/settings/modal/settings-modal-trail.context';
 import {
   rememberOAuthConnectContext,
   rememberOAuthReturnTo,
@@ -150,6 +151,10 @@ export default function BrandDetailSocialMediaCard({
   const [isLiveOpen, setIsLiveOpen] = useState(false);
 
   const connectedConnections = connections;
+  const readiness = useAccountsReadiness(
+    isPageVariant ? brandId : '',
+    connections,
+  );
   const hasVisibleConnections = connectedConnections.length > 0;
   // Every channel stays on the connect list even once it holds an account: a
   // brand runs as many accounts per platform as it wants, so filtering the
@@ -635,10 +640,10 @@ export default function BrandDetailSocialMediaCard({
   const pageAccount = isPageVariant
     ? (disconnectTarget ?? settingsTarget)
     : null;
-  // Names the open page in the Connectors modal's breadcrumb; its section
+  // Names the open page in the Settings modal's breadcrumb; its section
   // crumb goes back to the table.
   const modalTrail = isPageVariant ? (
-    <ConnectorsModalTrail
+    <SettingsModalTrail
       onBack={() => {
         setIsApiKeyConnectOpen(false);
         setIsConnectAccountModalOpen(false);
@@ -678,7 +683,7 @@ export default function BrandDetailSocialMediaCard({
   }
 
   if (isPageVariant) {
-    // A page inside the Connectors modal: Connect account and one account's
+    // A page inside the Settings modal: Connect account and one account's
     // settings replace the table in place, never a dialog over the modal.
     if (isApiKeyConnectOpen) {
       return (
@@ -749,13 +754,13 @@ export default function BrandDetailSocialMediaCard({
           accountHealth={healthRows}
           connections={connectedConnections}
           onConnectAccount={() => setIsConnectAccountModalOpen(true)}
-          onDisconnect={canDisconnect ? setDisconnectTarget : undefined}
           onGoLive={(connection) => {
             setLiveTarget(connection);
             setIsLiveOpen(true);
           }}
           onOpenSettings={setSettingsTarget}
           onReconnect={handleReconnect}
+          readiness={readiness}
           reconnectingCredentialId={reconnectingCredentialId}
           unavailablePlatforms={unavailablePlatforms}
         />
