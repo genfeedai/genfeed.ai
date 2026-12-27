@@ -1,3 +1,4 @@
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import type {
   OpenRouterChatCompletionParams,
   OpenRouterChatCompletionResponse,
@@ -7,6 +8,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Test, type TestingModule } from '@nestjs/testing';
 import type { ChatCompletionMessageToolCall } from 'openai/resources/chat/completions';
 
+const outages = new Set<string>();
 const mockCreate = vi.fn();
 const mockFileCreate = vi.fn();
 const mockFileDelete = vi.fn();
@@ -70,6 +72,13 @@ describe('OpenAiLlmService', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        {
+          provide: ProviderCreditReporter,
+          useValue: {
+            llmFailure: vi.fn(),
+            recovered: (name: string) => outages.delete(name),
+          },
+        },
         OpenAiLlmService,
         {
           provide: ConfigService,
@@ -93,6 +102,22 @@ describe('OpenAiLlmService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  it('keeps a newer refusal when an accepted stream finishes', async () => {
+    mockCreate.mockResolvedValueOnce(
+      (async function* () {
+        outages.add('openai');
+        yield { choices: [{ delta: { content: 'ok' } }] };
+      })(),
+    );
+    const reader = (
+      await service.streamChatCompletion(makeParams())
+    ).getReader();
+    await reader.read();
+    await reader.read();
+    expect(outages.has('openai')).toBe(true);
+    outages.clear();
   });
 
   it.each(['chatCompletion', 'streamChatCompletionAggregated'] as const)(

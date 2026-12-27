@@ -30,18 +30,27 @@ const DAY = 86_400_000;
 // expensive ones are refused. Later successes must never extend this window.
 const RECOVERY_MS = 6 * 60 * 60 * 1000;
 const CLAIM_PROVIDER_ALERT = `
+local marker = redis.call('GET', KEYS[1])
+local since, latest
+if marker then
+  local value = cjson.decode(marker)
+  if type(value) == 'string' then
+    since, latest = value, value
+  else
+    since, latest = value.since or value.latest, value.latest
+  end
+end
 if ARGV[1] == 'success' then
+  if latest and ARGV[8] ~= '' and latest >= ARGV[8] then return end
   if redis.call('DEL', KEYS[1]) == 1 then
     redis.call('PEXPIRE', KEYS[2], ARGV[7])
   end
   return
 end
-local marker = redis.call('GET', KEYS[1])
 local id = redis.call('HGET', KEYS[2], 'id')
 local opened = redis.call('HGET', KEYS[2], 'opened')
 if ARGV[1] == 'refused' then
-  local since = ARGV[2]
-  if marker and id then since = cjson.decode(marker).since end
+  since = since or ARGV[2]
   redis.call('SET', KEYS[1], cjson.encode({since=since, latest=ARGV[2]}), 'PX', ARGV[3])
 elseif not marker then
   return
@@ -49,11 +58,7 @@ end
 if not id then
   if ARGV[1] == 'sweep' then return end
   id = ARGV[4]
-  opened = ARGV[2]
-  if ARGV[1] == 'confirmed' then
-    local previous = cjson.decode(marker)
-    opened = type(previous) == 'table' and previous.since or previous
-  end
+  opened = since or ARGV[2]
   redis.call('HSET', KEYS[2], 'id', id, 'opened', opened)
 end
 redis.call('PEXPIRE', KEYS[2], ARGV[3])
@@ -135,8 +140,9 @@ export class ProviderCreditAlerts implements ProviderCreditReporter {
     return this.observe(provider, 'refused');
   }
 
-  recovered(provider: CreditProvider) {
-    return this.observe(provider, 'success');
+  // A deferred stream result can only clear refusals older than its request.
+  recovered(provider: CreditProvider, startedAt?: number) {
+    return this.observe(provider, 'success', startedAt);
   }
 
   llmFailure(provider: 'openai' | 'anthropic', error: unknown) {
@@ -169,6 +175,7 @@ export class ProviderCreditAlerts implements ProviderCreditReporter {
   private async observe(
     provider: CreditProvider,
     event: 'refused' | 'success' | 'sweep' | 'confirmed',
+    startedAt?: number,
   ) {
     try {
       if (!this.cache.isReady) {
@@ -195,6 +202,7 @@ export class ProviderCreditAlerts implements ProviderCreditReporter {
         stamp(now - DAY),
         stamp(now + 60000),
         RECOVERY_MS,
+        startedAt === undefined ? '' : stamp(startedAt),
       );
       if (!Array.isArray(claim)) return;
       const [id, phase] = claim as [string, string];

@@ -120,6 +120,20 @@ describe('Platform provider balances', () => {
     expect(JSON.stringify(report)).not.toContain(secret);
   });
 
+  it('reads an OAuth refusal without probing X with publishing credentials', async () => {
+    const { service, get, signals } = setup(['TWITTER_CLIENT_ID']);
+    const since = new Date().toISOString();
+    signals.set('platform:provider:twitter:last-credit-refusal', {
+      since,
+      latest: since,
+    });
+    expect((await service.getBalances()).providers[0]).toMatchObject({
+      status: 'out-of-credit',
+      lastRefusalAt: since,
+    });
+    expect(get).not.toHaveBeenCalled();
+  });
+
   it('never sends publishing credentials when an X app has no bearer token', async () => {
     const { service, get, logger } = setup(['TWITTER_CLIENT_ID']);
     expect((await service.getBalances()).providers).toMatchObject([
@@ -222,7 +236,7 @@ describe('Platform provider balances', () => {
     expect(JSON.stringify(logger.error.mock.calls)).not.toContain(secret);
   });
 
-  it('compares the newest refusal to ledger success and displays the uninterrupted start', async () => {
+  it('keeps the uninterrupted refusal interval when an older job finishes', async () => {
     const { service, signals, query } = setup(['REPLICATE_KEY']);
     const now = Date.now();
     const since = new Date(now - 30000).toISOString();
@@ -241,9 +255,15 @@ describe('Platform provider balances', () => {
     expect((await service.getBalances(true)).providers[0]).toMatchObject({
       status: 'out-of-credit',
       lastRefusalAt: latest,
-      refusalSince: latest,
+      refusalSince: since,
     });
-    query.mockResolvedValue([]);
+    query.mockResolvedValue([
+      {
+        provider: 'replicate',
+        lastSuccessAt: new Date(now - 1000),
+        costMicros: 0n,
+      },
+    ]);
     expect((await service.getBalances(true)).providers[0]).toMatchObject({
       status: 'out-of-credit',
       lastRefusalAt: latest,

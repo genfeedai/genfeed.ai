@@ -6,7 +6,10 @@ import type {
   ToolResultBlockParam,
 } from '@anthropic-ai/sdk/resources/messages';
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
-import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
+import {
+  deferredStreamRecovery,
+  ProviderCreditReporter,
+} from '@api/services/integrations/_shared/provider-credit-reporter';
 import { toAnthropicOutputSchema } from '@api/services/integrations/anthropic/services/anthropic-output-schema.util';
 import {
   needsExplicitPromptCache,
@@ -428,6 +431,11 @@ export class AnthropicService {
   ): Promise<OpenRouterChatCompletionResponse> {
     const apiKey = this.resolveApiKey(apiKeyOverride);
     const client = await this.createClient(apiKey);
+    const recover = deferredStreamRecovery(
+      this.creditAlerts,
+      'anthropic',
+      apiKeyOverride,
+    );
 
     try {
       const requestParams = this.buildRequestParams(params);
@@ -435,7 +443,7 @@ export class AnthropicService {
       const response = await client.messages
         .stream(requestParams, { signal: params.signal })
         .finalMessage();
-      if (!apiKeyOverride) void this.creditAlerts?.recovered('anthropic');
+      recover();
       this.assertNotDeclined(response);
       return this.convertResponse(response, this.toRegistryKey(params.model));
     } catch (error: unknown) {
@@ -455,6 +463,11 @@ export class AnthropicService {
   ): Promise<ReadableStream<string>> {
     const apiKey = this.resolveApiKey(apiKeyOverride);
     const client = await this.createClient(apiKey);
+    const recover = deferredStreamRecovery(
+      this.creditAlerts,
+      'anthropic',
+      apiKeyOverride,
+    );
 
     try {
       const stream = client.messages.stream(this.buildRequestParams(params));
@@ -474,7 +487,7 @@ export class AnthropicService {
                 );
               }
             }
-            if (!apiKeyOverride) void this.creditAlerts?.recovered('anthropic');
+            recover();
             controller.close();
           } catch (error) {
             if (!apiKeyOverride)
@@ -507,6 +520,11 @@ export class AnthropicService {
   ): Promise<OpenRouterChatCompletionResponse> {
     const apiKey = this.resolveApiKey(apiKeyOverride);
     const client = await this.createClient(apiKey);
+    const recover = deferredStreamRecovery(
+      this.creditAlerts,
+      'anthropic',
+      apiKeyOverride,
+    );
 
     try {
       const stream = client.messages.stream(this.buildRequestParams(params), {
@@ -528,7 +546,7 @@ export class AnthropicService {
 
       const finalMessage = await stream.finalMessage();
 
-      if (!apiKeyOverride) void this.creditAlerts?.recovered('anthropic');
+      recover();
       return this.convertResponse(
         finalMessage as Message,
         this.toRegistryKey(params.model),
