@@ -3,6 +3,7 @@ import { AccountVoicesQueryDto } from '@api/collections/voices/dto/account-voice
 import { ImportAccountVoiceDto } from '@api/collections/voices/dto/import-account-voice.dto';
 import { ElevenLabsAccountVoicesService } from '@api/collections/voices/services/elevenlabs-account-voices.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -34,6 +35,7 @@ import type { Request } from 'express';
 
 /** The organization's personal ElevenLabs account voices. */
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('voices')
 export class VoicesAccountController {
   private readonly resourceName = 'VoicesController';

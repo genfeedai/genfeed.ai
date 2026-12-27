@@ -31,6 +31,7 @@ import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -240,7 +241,10 @@ export class ElevenLabsAccountVoicesService {
         voice.voiceId,
       ]);
       if (!winner) {
-        throw error;
+        // Unique per organization, but the brand limit hides another brand's.
+        throw new ConflictException(
+          'This voice is already saved under a brand you do not work in. Ask an owner or admin to move it.',
+        );
       }
       return this.findRequired(winner.id, organizationId);
     }

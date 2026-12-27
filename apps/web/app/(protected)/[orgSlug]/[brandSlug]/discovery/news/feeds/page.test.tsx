@@ -2,28 +2,28 @@ import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/react';
 import type { ResolvingMetadata } from 'next';
 import { describe, expect, it, vi } from 'vitest';
-import BrandRssSourcesPage, { generateMetadata } from './page';
+import NewsFeedsPage, { generateMetadata } from './page';
 
-vi.mock('./brand-rss-sources', () => ({
-  default: function BrandRssSourcesMock() {
+vi.mock('./news-feeds', () => ({
+  default: function NewsFeedsMock() {
     return 'Page surface';
   },
 }));
 
-describe('BrandRssSourcesPage', () => {
+describe('NewsFeedsPage', () => {
   it('renders the page surface inside a suspense boundary', () => {
-    render(<BrandRssSourcesPage />);
+    render(<NewsFeedsPage />);
 
     expect(screen.getByText('Page surface')).toBeInTheDocument();
   });
 
-  it('titles the page Brand RSS Sources', async () => {
+  it('titles the page RSS feeds', async () => {
     const parent = Promise.resolve({
       openGraph: { images: [] },
     }) as unknown as ResolvingMetadata;
 
     const metadata = await generateMetadata({}, parent);
 
-    expect(metadata.title).toContain('Brand RSS Sources');
+    expect(metadata.title).toContain('RSS feeds');
   });
 });
