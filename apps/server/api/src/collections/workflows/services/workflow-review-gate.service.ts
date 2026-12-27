@@ -22,6 +22,7 @@ import {
   requireRecordedWorkflowActor,
   type WorkflowActorMembershipVerifier,
 } from '@api/collections/workflows/services/workflow-resume-actor.util';
+import { isKeptActiveBy } from '@api/collections/workflows/utils/keeps-workflow-active.util';
 import {
   type RenewWorkflowFunding,
   renewFundingForApproval,
@@ -202,7 +203,7 @@ export class WorkflowReviewGateService {
               approvedAtIso,
               execution,
               executionId,
-              keepsWorkflowActive: execution.metadata?.isSystemAction === true,
+              keepsWorkflowActive: this.keepsWorkflowActive(execution),
               nodeId,
               pendingApproval,
               rejectionReason: refusal ?? rejectionReason,
@@ -383,9 +384,10 @@ export class WorkflowReviewGateService {
       pendingApproval,
     });
 
-    // Fan out reviewer notifications for the configured channels. Failures are
-    // swallowed inside the notifier so a flaky channel never blocks the pause.
-    if (this.notifier && pendingApproval.notifyChannels.length > 0) {
+    // Every pause reaches the owner's bell; the configured channels come on top.
+    // Failures are swallowed inside the notifier so a flaky channel never
+    // blocks the pause.
+    if (this.notifier) {
       const { taskId } = await this.notifier.dispatchPendingNotifications(
         pendingApproval,
         {
@@ -535,8 +537,7 @@ export class WorkflowReviewGateService {
   private async approveReviewGate(
     input: ApproveReviewGateInput,
   ): Promise<ReviewGateApprovalResult> {
-    const keepsWorkflowActive =
-      input.execution.metadata?.isSystemAction === true;
+    const keepsWorkflowActive = this.keepsWorkflowActive(input.execution);
     // The review may have waited past the life of the presigned URLs the
     // media arrived with, so sign them again before they are handed on.
     const pendingApproval = await this.withFreshMedia(input.pendingApproval);
@@ -807,6 +808,14 @@ export class WorkflowReviewGateService {
       workflowId: input.workflowId,
       workflowLabel: input.workflowLabel,
     });
+  }
+
+  /** The reviewer decides on one run; the next scheduled one must still start. */
+  private keepsWorkflowActive(execution: ReviewGateExecution): boolean {
+    return (
+      isKeptActiveBy(execution.trigger) ||
+      execution.metadata?.isSystemAction === true
+    );
   }
 
   private getPendingReviewGateState(
