@@ -7,6 +7,7 @@ import { UsersService } from '@api/collections/users/services/users.service';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { DesktopKeyActsIn } from '@api/helpers/guards/api-key/desktop-key-organization.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -68,6 +69,7 @@ export class AgentThreadRuntimeController {
     private readonly workObjects: AgentWorkObjectService,
   ) {}
 
+  @WithoutBrandLimit('own-conversation')
   @TenantReadPolicy('mutating')
   @Get(':threadId/snapshot')
   @ApiOperation({ summary: 'Get the current projected thread snapshot' })
@@ -199,6 +201,7 @@ export class AgentThreadRuntimeController {
     };
   }
 
+  @WithoutBrandLimit('own-conversation')
   @TenantReadPolicy('owner')
   @Get(':threadId/events')
   @ApiOperation({ summary: 'Get ordered persisted thread events' })
@@ -236,6 +239,7 @@ export class AgentThreadRuntimeController {
     }
   }
 
+  @WithoutBrandLimit('own-conversation')
   @Post(':threadId/input-requests/:requestId/responses')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @ApiOperation({ summary: 'Resolve a pending thread input request' })
@@ -381,6 +385,7 @@ export class AgentThreadRuntimeController {
     }
   }
 
+  @WithoutBrandLimit('own-conversation')
   @Post(':threadId/branches')
   @DesktopKeyActsIn('thread')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)

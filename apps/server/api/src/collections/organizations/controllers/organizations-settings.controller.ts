@@ -30,6 +30,7 @@ import {
 } from '@api/helpers/decorators/roles/roles.decorator';
 import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import {
@@ -137,6 +138,7 @@ export class OrganizationsSettingsController {
     }
   }
 
+  @WithoutBrandLimit('app-shell')
   @Get(':organizationId/settings')
   // No @SetMetadata = available to all organization members (guard checks membership)
   @AllowTargetOrganizationMembership()
@@ -332,6 +334,7 @@ export class OrganizationsSettingsController {
     });
   }
 
+  @WithoutBrandLimit('app-shell')
   @Get(':organizationId/subscription')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findOneSubscription(

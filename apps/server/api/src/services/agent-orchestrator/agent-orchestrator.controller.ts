@@ -8,6 +8,7 @@ import { UsersService } from '@api/collections/users/services/users.service';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
@@ -58,6 +59,7 @@ export class AgentOrchestratorController {
     private readonly socialInboxService?: SocialInboxService,
   ) {}
 
+  @WithoutBrandLimit('own-conversation')
   @Post('threads/turns')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
@@ -66,6 +68,7 @@ export class AgentOrchestratorController {
     return this.runAgentTurn(body, user);
   }
 
+  @WithoutBrandLimit('own-conversation')
   @Post('threads/:threadId/turns')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
@@ -78,6 +81,7 @@ export class AgentOrchestratorController {
     return this.runAgentTurn(body, user, threadId);
   }
 
+  @WithoutBrandLimit('own-conversation')
   @Post('threads/turns/stream')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @HttpCode(202)
@@ -92,6 +96,7 @@ export class AgentOrchestratorController {
     return this.runAgentTurnStream(body, user);
   }
 
+  @WithoutBrandLimit('own-conversation')
   @Post('threads/:threadId/turns/stream')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @HttpCode(202)
@@ -282,6 +287,7 @@ export class AgentOrchestratorController {
     };
   }
 
+  @WithoutBrandLimit('own-conversation')
   @TenantReadPolicy('selected')
   @Get('credits')
   @ApiOperation({

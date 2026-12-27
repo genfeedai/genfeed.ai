@@ -13,6 +13,7 @@ import { OrganizationModule } from '@api/common/organization-modules/organizatio
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -60,6 +61,7 @@ export class OutreachCampaignTargetsController {
     return this.targetOperationsService.addTargets(id, user, body);
   }
 
+  @WithoutBrandLimit('no-record')
   @AnyMemberWrite()
   @Post('parse-url')
   @RequiredScopes(ApiKeyScope.ADMIN)

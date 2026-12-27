@@ -33,6 +33,7 @@ import { VideosService } from '@api/collections/videos/services/videos.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { UnclaimedAgentAccess } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
@@ -319,6 +320,7 @@ export class BrandsController extends BaseCRUDController<
     return { data };
   }
 
+  @WithoutBrandLimit('brand-setup')
   @Post()
   @RequiredScopes(ApiKeyScope.BRANDS_WRITE)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -374,12 +376,14 @@ export class BrandsController extends BaseCRUDController<
     };
   }
 
+  @WithoutBrandLimit('shared-catalog')
   @Get('agent-config/strategy-templates')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   getStrategyTemplates() {
     return { data: STRATEGY_TEMPLATES };
   }
 
+  @WithoutBrandLimit('brand-setup')
   @Get()
   // Members list their own org's brands too; RolesGuard checks membership.
   async findAll(

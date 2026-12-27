@@ -11,6 +11,7 @@ import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RefuseBrandLimitedKeys } from '@api/helpers/decorators/scopes/refuse-brand-limited-keys.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -121,6 +122,7 @@ export class CreditsController {
     return serializeCollection(req, CreditTransactionSerializer, { docs });
   }
 
+  @WithoutBrandLimit('app-shell')
   @Get('topbar-balances')
   @RequiredScopes(ApiKeyScope.CREDITS_READ)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60000 })
@@ -137,6 +139,7 @@ export class CreditsController {
     return serializeSingle(req, TopbarBalancesSerializer, data);
   }
 
+  @WithoutBrandLimit('app-shell')
   @TenantReadPolicy('mutating')
   @Get('last-purchase-baseline')
   @RefuseBrandLimitedKeys()

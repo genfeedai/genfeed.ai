@@ -12,6 +12,7 @@ import {
 import { UsersService } from '@api/collections/users/services/users.service';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { ErrorResponse } from '@api/helpers/utils/error-response/error-response.util';
 import {
@@ -35,6 +36,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
 /** Who a thread is shared with. Only its owner or an organization admin manages it. */
+@WithoutBrandLimit('own-conversation')
 @ApiTags('Agent Threads')
 @FeatureFlag('agent')
 @Controller('agent/threads/:threadId/shares')

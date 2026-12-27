@@ -1,3 +1,4 @@
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { serializeCollection } from '@api/helpers/utils/response/response.util';
 import type {
@@ -16,6 +17,7 @@ import type { Request } from 'express';
 export class SkillRegistryController {
   constructor(private readonly skillRegistryService: SkillRegistryService) {}
 
+  @WithoutBrandLimit('shared-catalog')
   @Get('registry')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get authenticated Skills Pro registry metadata' })

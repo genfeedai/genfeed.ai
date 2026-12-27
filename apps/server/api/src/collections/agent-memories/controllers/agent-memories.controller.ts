@@ -11,6 +11,7 @@ import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import {
   resolvePageWindow,
@@ -73,6 +74,7 @@ export class AgentMemoriesController {
     }
   }
 
+  @WithoutBrandLimit('own-account')
   @TenantReadPolicy('owner')
   @Get('personal')
   @ApiOperation({
@@ -119,6 +121,7 @@ export class AgentMemoriesController {
     }
   }
 
+  @WithoutBrandLimit('own-account')
   @Post('personal/:id/archive')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({

@@ -1,3 +1,4 @@
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 /**
  * User Stripe Controller
  * Handles user-level Stripe payments for consumer apps (getshareable.app).
@@ -48,6 +49,7 @@ import {
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
+@WithoutBrandLimit('billing')
 @AutoSwagger()
 @ApiTags('User Stripe')
 @Controller('users/stripe')

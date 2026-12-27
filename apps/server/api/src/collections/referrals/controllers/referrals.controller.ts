@@ -13,6 +13,7 @@ import {
 } from '@api/helpers/decorators/roles/roles.decorator';
 import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -67,6 +68,7 @@ function parsePaginationValue(
 export class ReferralsController {
   constructor(private readonly referralsService: ReferralsService) {}
 
+  @WithoutBrandLimit('own-account')
   @Get('me')
   @RateLimit({ limit: 60, scope: 'user', windowMs: 60_000 })
   async getMine(@Req() request: RequestWithContext, @CurrentUser() user: User) {
@@ -76,6 +78,7 @@ export class ReferralsController {
     return serializeSingle(request, ReferralProgramSerializer, program);
   }
 
+  @WithoutBrandLimit('own-account')
   @Get('me/rewards')
   @RateLimit({ limit: 60, scope: 'user', windowMs: 60_000 })
   async listMine(
@@ -117,6 +120,7 @@ export class ReferralsController {
     );
   }
 
+  @WithoutBrandLimit('own-account')
   @Post('me/claim')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 10, scope: 'user', windowMs: 60_000 })

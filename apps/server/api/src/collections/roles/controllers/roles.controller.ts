@@ -6,6 +6,7 @@ import { RolesService } from '@api/collections/roles/services/roles.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
@@ -32,6 +33,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 
+@WithoutBrandLimit('shared-catalog')
 @AutoSwagger()
 @UseGuards(RolesGuard)
 @Controller('roles')

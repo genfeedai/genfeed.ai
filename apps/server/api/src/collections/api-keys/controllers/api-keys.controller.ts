@@ -23,6 +23,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import {
@@ -64,6 +65,7 @@ import {
 } from '@nestjs/swagger';
 import type { Request } from 'express';
 
+@WithoutBrandLimit('own-account')
 @ApiTags('API Keys')
 @Controller('api-keys')
 @ApiBearerAuth()
