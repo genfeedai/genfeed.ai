@@ -84,7 +84,6 @@ export default function ManagedCreditsCheckoutCard() {
       }
       isSubmitDisabled={!email.trim()}
       isStartingCheckout={isStartingCheckout}
-      submitLabel="Get credits"
       onSubmit={handleStartCheckout}
     />
   );

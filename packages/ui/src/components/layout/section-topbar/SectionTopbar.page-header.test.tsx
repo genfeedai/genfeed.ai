@@ -117,6 +117,35 @@ describe('SectionTopbar in the page header', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('marks a title the breadcrumb already shows, and only that one', () => {
+    const { rerender } = renderInPageHeader(
+      <Container isTitleInBreadcrumb label="Credits">
+        Body
+      </Container>,
+      slots,
+    );
+    const title = within(slots.title).getByRole('heading', { level: 1 });
+    expect(title).toHaveAttribute('data-in-breadcrumb', 'true');
+
+    rerender(
+      <PageHeaderSlotContext.Provider
+        value={{
+          controlsElement: slots.controls,
+          iconActionsElement: slots.icons,
+          primaryElement: slots.primary,
+          secondaryElement: slots.secondary,
+          titleElement: slots.title,
+          toolsElement: slots.tools,
+        }}
+      >
+        <Container label="Members">Body</Container>
+      </PageHeaderSlotContext.Provider>,
+    );
+    expect(
+      within(slots.title).getByRole('heading', { level: 1 }),
+    ).not.toHaveAttribute('data-in-breadcrumb');
+  });
+
   it('puts every button right of the title and keeps search and Filters in the row under it', () => {
     renderInPageHeader(
       <SectionTopbar
