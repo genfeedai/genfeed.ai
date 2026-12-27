@@ -5,6 +5,9 @@ import {
 } from '@api/collections/scheduled-conversations/services/scheduled-conversations.fixture';
 import { ScheduledConversationsService } from '@api/collections/scheduled-conversations/services/scheduled-conversations.service';
 import { isScheduledFireRequestId } from '@api/collections/scheduled-conversations/utils/scheduled-turn-request-id.util';
+import { ModuleSwitchedOffException } from '@api/common/organization-modules/module-access-denial.util';
+import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type {
   AgentChatContext,
   AgentChatRequest,
@@ -149,6 +152,63 @@ describe('ScheduledConversationRunnerService', () => {
         isScheduledFireRequestId(request.clientRequestId),
       ),
     ).toEqual([true, false]);
+  });
+
+  it('sends nothing while Automation is switched off, then goes on with the next fire', async () => {
+    const schedule = await sundayPlan();
+    const before = structuredClone(store.rows.get(schedule.id));
+    const flags = { automation: false };
+    const access = new OrganizationModuleAccessService(
+      {
+        organization: {
+          findFirst: async () => ({ id: ORG, settings: { id: 'settings-1' } }),
+        },
+      } as never,
+      {} as never,
+      {
+        getFeatureSettingsState: async () => ({
+          isResolved: true,
+          settings: { flags },
+        }),
+      } as never,
+    );
+    moduleAccess.assertAccess.mockImplementation(
+      access.assertAccess.bind(access),
+    );
+
+    await runner.executeScheduledFire(schedule.id, ORG, 'tick-1');
+
+    expect(turns).toEqual([]);
+    expect(store.rows.get(schedule.id)).toEqual(before);
+
+    flags.automation = true;
+    await runner.executeScheduledFire(schedule.id, ORG, 'tick-2');
+
+    expect(turns.map(({ request }) => request.clientRequestId)).toEqual([
+      `scheduled-conversation:${schedule.id}:tick-2`,
+    ]);
+  });
+
+  it('fails the fire when something else is missing', async () => {
+    const schedule = await sundayPlan();
+    moduleAccess.assertAccess.mockRejectedValueOnce(
+      new NotFoundException('Organization', ORG),
+    );
+
+    await expect(
+      runner.executeScheduledFire(schedule.id, ORG, 'tick-1'),
+    ).rejects.toThrow("Organization with identifier 'org-1' not found");
+
+    expect(turns).toEqual([]);
+  });
+
+  it('answers a person who starts a run while the module is switched off', async () => {
+    const schedule = await sundayPlan();
+    acceptFailure = new ModuleSwitchedOffException('automation');
+
+    await expect(
+      runner.runNow(schedule.id, { organizationId: ORG }, owner),
+    ).rejects.toMatchObject({ status: 404 });
   });
 
   it('still sends the prompt when access could not be verified for a moment (#14198)', async () => {

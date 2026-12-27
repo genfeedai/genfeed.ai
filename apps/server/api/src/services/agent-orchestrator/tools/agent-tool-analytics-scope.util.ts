@@ -10,7 +10,7 @@ import {
   type BrandLimit,
   getFullBrandLimit,
   narrowestLimit,
-  runWithBrandLimit,
+  runUnderBrandLimit,
 } from '@libs/prisma/brand-limit.context';
 import { traced } from '@libs/tracing/traced';
 import { ForbiddenException } from '@nestjs/common';
@@ -81,8 +81,6 @@ export const runWithinMemberBrands = traced(
     work: () => Promise<AgentToolResult>,
   ): Promise<AgentToolResult> => {
     const limit = await readToolBrandLimit(brandAccess, toolName, context);
-    return limit
-      ? runWithBrandLimit(limit.brandIds, work, limit.sharedCharactersIn)
-      : work();
+    return runUnderBrandLimit(limit, work);
   },
 );

@@ -7,6 +7,7 @@ import {
   ScheduledConversationsService,
 } from '@api/collections/scheduled-conversations/services/scheduled-conversations.service';
 import type { WorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
+import { readModuleAccessDenial } from '@api/common/organization-modules/module-access-denial.util';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { assertScheduledAutomationAccess } from '@api/common/organization-modules/scheduled-module-access.util';
 import { AgentTurnAcceptanceService } from '@api/services/agent-orchestrator/agent-turn-acceptance.service';
@@ -73,9 +74,9 @@ export class ScheduledConversationRunnerService {
         due.organizationId,
       );
     } catch (error: unknown) {
-      if (error instanceof HttpException && error.getStatus() === 403) {
+      if (readModuleAccessDenial(error)) {
         this.logger.debug(
-          `Skipped scheduled conversation ${due.id}: Automation is disabled or needs a subscription`,
+          `Skipped scheduled conversation ${due.id}: Automation is switched off or needs a subscription`,
           LOG_CONTEXT,
         );
         return;

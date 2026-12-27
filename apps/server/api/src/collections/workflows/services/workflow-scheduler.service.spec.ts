@@ -845,7 +845,7 @@ describe('WorkflowSchedulerService', () => {
         if (checks > 1) world.platform.flags = {};
       };
 
-      await world.fire().catch(() => undefined);
+      await world.fire();
 
       expectUntouched(world, before);
 

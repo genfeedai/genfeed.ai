@@ -7,6 +7,7 @@ import {
 import { InvalidChannelTargetScheduleException } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
+import type { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
 import type { CacheService } from '@api/services/cache/cache.service';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
 import {
@@ -54,7 +55,7 @@ describe('PostsService batchSchedule', () => {
   };
   const logger = createMockLogger();
 
-  function makeService() {
+  function makeService(lifecycle?: PostLifecycleService) {
     const campaign = {
       findFirst: vi.fn().mockResolvedValue({ id: 'campaign-1' }),
     };
@@ -179,6 +180,7 @@ describe('PostsService batchSchedule', () => {
         undefined,
         publishApprovalsService as unknown as PublishApprovalsService,
         postPublishQueueService as never,
+        lifecycle,
       ),
     };
   }
@@ -1127,6 +1129,54 @@ describe('PostsService batchSchedule', () => {
         ).resolves.toMatchObject({ id: 'post-1', platform: 'youtube' });
       },
     );
+  });
+
+  it('routes a refused batch schedule through the lifecycle that alerts the owner', async () => {
+    const stopped: unknown[] = [];
+    const { service, post, publishApprovalsService, $transaction } =
+      makeService({
+        transition: async (input: unknown) => {
+          stopped.push(input);
+          return { kind: 'transitioned' };
+        },
+      } as unknown as PostLifecycleService);
+    const scheduledDate = '2099-11-27T14:30:00Z';
+    post.findMany.mockResolvedValue([
+      { id: 'root-1', parentId: null, publishApprovalId: null },
+    ]);
+    $transaction.mockImplementationOnce(async (writes) =>
+      (writes as Array<{ kind: string }>).map((write) =>
+        write.kind === 'update'
+          ? {
+              ...publishTarget,
+              id: 'root-1',
+              organizationId: 'org-1',
+              scheduledDate,
+              targetExecutionState: TargetExecutionState.SCHEDULED,
+            }
+          : write,
+      ),
+    );
+    publishApprovalsService.createForCurrentPost.mockRejectedValueOnce(
+      new BadRequestException('Video too long'),
+    );
+    await expect(
+      service.batchSchedule(
+        [{ postId: 'root-1', scheduledDate, text: 'First' }],
+        'org-1',
+        publishTarget,
+        'user-1',
+      ),
+    ).rejects.toThrow('Video too long');
+    expect(stopped).toEqual([
+      expect.objectContaining({
+        postId: 'root-1',
+        organizationId: 'org-1',
+        notifyFailure: true,
+        nextState: TargetExecutionState.PAUSED,
+        error: expect.objectContaining({ message: 'Video too long' }),
+      }),
+    ]);
   });
 
   it('skips the database entirely for an empty batch', async () => {

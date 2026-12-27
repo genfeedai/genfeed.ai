@@ -49,6 +49,7 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import NoAssignedBrandState from '@/components/states/NoAssignedBrandState';
 import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
+import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 import { useAvatarImages } from '@/hooks/data/ingredients/use-avatar-images/use-avatar-images';
 import { useHeyGenCatalog } from '@/hooks/data/integrations/use-heygen-catalog';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
@@ -404,6 +405,12 @@ function OrganizationIdentityDefaultsForm() {
       </p>
 
       <div className="flex flex-wrap gap-2">
+        <UnsavedChanges
+          isDirty={
+            selectedAvatarId !== defaultAvatarValue ||
+            selectedVoiceId !== defaultVoiceValue
+          }
+        />
         <Button
           type="button"
           data-testid="save-org-identity"

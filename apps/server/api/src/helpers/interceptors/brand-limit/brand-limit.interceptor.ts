@@ -1,5 +1,5 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
-import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
+import { runUnderBrandLimit } from '@libs/prisma/brand-limit.context';
 import {
   type CallHandler,
   type ExecutionContext,
@@ -32,8 +32,12 @@ export class BrandLimitInterceptor implements NestInterceptor {
 
     // handle() binds the async context it is called in, so call it inside.
     return new Observable<unknown>((subscriber) =>
-      runWithBrandLimit(
-        brandIds,
+      runUnderBrandLimit(
+        {
+          brandIds,
+          heldByUserId: user.userId ?? user.id,
+          sharedCharactersIn: user.sharedCharactersIn,
+        },
         () => {
           const subscription = next.handle().subscribe({
             complete: () => subscriber.complete(),
@@ -42,7 +46,6 @@ export class BrandLimitInterceptor implements NestInterceptor {
           });
           return () => subscription.unsubscribe();
         },
-        user.sharedCharactersIn,
       ),
     );
   }

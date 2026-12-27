@@ -96,7 +96,10 @@ import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import { getBrandLimit } from '@libs/prisma/brand-limit.context';
+import {
+  type BrandLimit,
+  getFullBrandLimit,
+} from '@libs/prisma/brand-limit.context';
 import {
   BadRequestException,
   InternalServerErrorException,
@@ -3691,12 +3694,15 @@ describe('AgentToolExecutorService', () => {
     const { analyticsService, service } = createService();
     Object.assign(service, {
       brandAccessService: {
-        memberBrandLimit: async () => ({ brandIds: ['brand-assigned'] }),
+        memberBrandLimit: async () => ({
+          brandIds: ['brand-assigned'],
+          heldByUserId: testId('user'),
+        }),
       },
     });
-    let limit: readonly string[] | undefined;
+    let limit: BrandLimit | undefined;
     analyticsService.getOverview.mockImplementationOnce(async () => {
-      limit = getBrandLimit();
+      limit = getFullBrandLimit();
       return { totalPosts: 1 };
     });
 
@@ -3707,7 +3713,10 @@ describe('AgentToolExecutorService', () => {
     );
 
     expect(result.success).toBe(true);
-    expect(limit).toEqual(['brand-assigned']);
+    expect(limit).toMatchObject({
+      brandIds: ['brand-assigned'],
+      heldByUserId: testId('user'),
+    });
   });
 
   it.each([

@@ -49,13 +49,17 @@ export default function ReviewDraftDetails({
   const reviewEvents = (item.reviewEvents ?? []).toSorted((left, right) =>
     right.reviewedAt.localeCompare(left.reviewedAt),
   );
-  const approvalCount = piece.run.learningSignals?.approvalCount;
+  const { approvalCount = 0, refusalCount = 0 } =
+    piece.run.learningSignals ?? {};
 
   return (
     <div className="flex min-h-0 flex-col">
-      {approvalCount === undefined ? null : (
+      {approvalCount + refusalCount === 0 ? null : (
         <p className="px-4 pb-4 text-xs text-muted-foreground">
-          {translate('queue.learningSignals', { approvals: approvalCount })}
+          {translate('queue.learningSignals', {
+            approvals: approvalCount,
+            refusals: refusalCount,
+          })}
         </p>
       )}
       <Section title={translate('detail.assignee')}>

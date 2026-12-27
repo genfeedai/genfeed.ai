@@ -101,7 +101,11 @@ export function useIngredientsLayout({
         : statusParams;
 
     const initialFilters: IFiltersState = {
-      brand: brandParam || (scope === PageScope.ORGANIZATION ? brandId : ''), // Default to selectedBrandId in Dashboard
+      brand:
+        brandParam ||
+        (scope === PageScope.ORGANIZATION && initialIngredientType !== 'voices'
+          ? brandId
+          : ''),
       favorite: '',
       format: defaultFormat || '',
       model: '',
@@ -207,9 +211,9 @@ export function useIngredientsLayout({
         params.set('brand', newFilters.brand);
       }
 
-      // Preserve page param if it exists
+      // Voice pages address a specific result set. A changed filter starts on page one.
       const pageParam = searchParams?.get('page');
-      if (pageParam) {
+      if (pageParam && typeForDefaults !== 'voices') {
         params.set('page', pageParam);
       }
 
@@ -250,8 +254,8 @@ export function useIngredientsLayout({
     const baseConfig =
       INGREDIENT_CONFIGS[configKey] ?? INGREDIENT_CONFIGS.videos;
 
-    // Add brand filter only for organization scope (Dashboard)
-    if (scope === PageScope.ORGANIZATION) {
+    // The voice catalog supports explicit brand selection on organization routes.
+    if (scope === PageScope.ORGANIZATION && ingredientCategory === 'voices') {
       const brandOptions: IFieldOption[] = [
         { label: 'All Brands', value: '' },
         ...brands.map((brand: IBrand) => ({
@@ -264,11 +268,11 @@ export function useIngredientsLayout({
         ...baseConfig,
         filterOptions: {
           ...baseConfig.filterOptions,
-          account: brandOptions,
+          brand: brandOptions,
         },
         visibleFilters: {
           ...baseConfig.visibleFilters,
-          account: true, // Show brand filter in Dashboard
+          brand: true,
         },
       };
     }
@@ -278,7 +282,7 @@ export function useIngredientsLayout({
       ...baseConfig,
       visibleFilters: {
         ...baseConfig.visibleFilters,
-        account: false, // Hide brand filter in Manager
+        brand: false,
       },
     };
   }, [ingredientCategory, scope, brands]);

@@ -3041,7 +3041,6 @@ export async function setupApiMocks(
       assetId: new URL(r.request().url()).pathname.split('/').at(-1) ?? '',
       conversion: null,
       diagnostics: [],
-      isAutoConvertEnabled: false,
       isAvailable: true,
       isConvertible: false,
     };

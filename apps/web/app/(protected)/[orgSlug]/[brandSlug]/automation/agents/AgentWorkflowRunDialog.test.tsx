@@ -5,18 +5,24 @@ import {
 } from '@app-tests/query-client.harness';
 import type { AgentStrategy } from '@services/automation/agent-strategies.service';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentWorkflowRunDialogProps } from '@/features/automation/props/agent-workflow-run-dialog.props';
 import AgentWorkflowRunDialog from './AgentWorkflowRunDialog';
 
 const mocks = vi.hoisted(() => ({
   findAll: vi.fn(),
-  onValueChange: { current: (_value: string) => {} },
+  onSubmit: vi.fn(),
 }));
 
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
-  useAuthedService: () => async () => ({ findAll: mocks.findAll }),
+  useAuthedService: () => async () => ({
+    findAll: mocks.findAll,
+    findAllPage: async (params: unknown) => ({
+      items: await mocks.findAll(params),
+      totalPages: 2,
+    }),
+  }),
 }));
 
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
@@ -29,40 +35,6 @@ vi.mock('next-intl', async () => {
 
   return { useTranslations: translateFromCatalog };
 });
-
-// Radix Select does not open in jsdom; every choice renders as an option.
-vi.mock('@ui/primitives/select', () => ({
-  Select: ({
-    children,
-    onValueChange,
-  }: {
-    children: ReactNode;
-    onValueChange?: (value: string) => void;
-  }) => {
-    mocks.onValueChange.current = onValueChange ?? (() => {});
-    return <div>{children}</div>;
-  },
-  SelectContent: ({ children }: { children: ReactNode }) => (
-    <div role="listbox">{children}</div>
-  ),
-  SelectItem: ({ children, value }: { children: ReactNode; value: string }) => (
-    <span
-      aria-selected={false}
-      onClick={() => mocks.onValueChange.current(value)}
-      onKeyDown={() => mocks.onValueChange.current(value)}
-      role="option"
-      tabIndex={0}
-    >
-      {children}
-    </span>
-  ),
-  SelectTrigger: ({ children }: { children: ReactNode }) => (
-    <div>{children}</div>
-  ),
-  SelectValue: ({ placeholder }: { placeholder: string }) => (
-    <span>{placeholder}</span>
-  ),
-}));
 
 function strategyFor(brandId: string): AgentStrategy {
   return {
@@ -85,7 +57,7 @@ function renderDialog(
       isOpen
       isSubmitting={false}
       onOpenChange={vi.fn()}
-      onSubmit={vi.fn()}
+      onSubmit={mocks.onSubmit}
       strategy={strategy}
     />,
     { wrapper: queryClientWrapper(client) },
@@ -121,31 +93,60 @@ describe('AgentWorkflowRunDialog', () => {
     expect(screen.getByRole('definition')).toHaveTextContent('—');
   });
 
+  it('browses older images within the agent brand, restores the URL on clear and retains the selected image on submit', async () => {
+    mocks.findAll.mockImplementation(async ({ page, brandId }) =>
+      brandId === 'brand-1' && page === 2
+        ? [{ id: 'secret-img-42', url: 'https://cdn.test/older.png' }]
+        : [],
+    );
+    renderDialog();
+    const url = screen.getByRole('textbox', { name: /Reference image URL/ });
+    fireEvent.change(url, { target: { value: 'https://cdn.test/typed.png' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    const pick = await screen.findByRole('button', { name: 'Untitled asset' });
+    expect(screen.queryByText(/secret-img/)).toBeNull();
+    fireEvent.click(pick);
+    expect(url).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'None (use URL)' }));
+    expect(url).toBeEnabled();
+    expect(url).toHaveValue('https://cdn.test/typed.png');
+    fireEvent.click(screen.getByRole('button', { name: 'Untitled asset' }));
+    fireEvent.click(screen.getByRole('button', { name: /Run workflow/i }));
+    expect(mocks.onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        referenceImage: 'https://cdn.test/older.png',
+        inputs: expect.objectContaining({
+          ingredientId: 'secret-img-42',
+          referenceImageId: 'secret-img-42',
+        }),
+      }),
+    );
+  });
   it('lists the brand library images once they load', async () => {
     renderDialog();
 
     expect(
-      await screen.findByRole('option', { name: 'Hero shot' }),
+      await screen.findByRole('button', { name: 'Hero shot' }),
     ).toBeInTheDocument();
   });
 
   it('lists the cached library images at once when the dialog is reopened', async () => {
     const client = createTestQueryClient();
     const firstOpen = renderDialog(client);
-    await screen.findByRole('option', { name: 'Hero shot' });
+    await screen.findByRole('button', { name: 'Hero shot' });
     firstOpen.unmount();
 
     mocks.findAll.mockReturnValue(new Promise(() => {}));
     renderDialog(client);
 
-    expect(screen.getByRole('option', { name: 'Hero shot' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Hero shot' })).toBeVisible();
     expect(screen.queryByText('Loading library…')).not.toBeInTheDocument();
   });
 
   it('never lists one brand library images for another brand', async () => {
     const client = createTestQueryClient();
     const firstOpen = renderDialog(client);
-    await screen.findByRole('option', { name: 'Hero shot' });
+    await screen.findByRole('button', { name: 'Hero shot' });
     firstOpen.unmount();
 
     mocks.findAll.mockReturnValue(new Promise(() => {}));
@@ -153,14 +154,14 @@ describe('AgentWorkflowRunDialog', () => {
 
     expect(screen.getByText('Loading library…')).toBeInTheDocument();
     expect(
-      screen.queryByRole('option', { name: 'Hero shot' }),
+      screen.queryByRole('button', { name: 'Hero shot' }),
     ).not.toBeInTheDocument();
   });
 
   it('keeps the picked library image when a refresh no longer lists it', async () => {
     const client = createTestQueryClient();
     renderDialog(client);
-    fireEvent.click(await screen.findByRole('option', { name: 'Hero shot' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Hero shot' }));
 
     mocks.findAll.mockResolvedValue([]);
     await act(async () => {
@@ -170,6 +171,6 @@ describe('AgentWorkflowRunDialog', () => {
     });
     expect(mocks.findAll).toHaveBeenCalledTimes(2);
 
-    expect(screen.getByRole('option', { name: 'Hero shot' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Hero shot' })).toBeVisible();
   });
 });

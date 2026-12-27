@@ -66,6 +66,7 @@ async function mockApprovals(page: Page) {
       brandId: 'brand-1',
       createdAt: '2026-12-26T09:00:00.000Z',
       items,
+      learningSignals: { approvalCount: 6, refusalCount: 3 },
       status: 'completed',
       totalCount: items.length,
     },
@@ -188,6 +189,21 @@ test.describe('Publishing: Approvals', () => {
     await page.goBack();
     await expect(page.getByRole('main').getByRole('checkbox')).toHaveCount(4);
     await assertNoErrorBoundaryFallback(page, ROUTE);
+  });
+
+  test('says which earlier decisions shaped a piece', async ({
+    authenticatedPage: page,
+  }, testInfo) => {
+    await openApprovals(page);
+    await page.goto(`${ROUTE}/run-1/post-1`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Details' }).click();
+
+    const receipt = page.getByText(
+      'Written with 6 approved drafts and 3 refusals from earlier reviews.',
+    );
+    await receipt.scrollIntoViewIfNeeded();
+    await expect(receipt).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath('learned.png') });
   });
 
   test.describe('on a phone', () => {

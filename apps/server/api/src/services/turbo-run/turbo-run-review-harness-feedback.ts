@@ -55,6 +55,7 @@ export function recordTurboReviewFeedback(
       decision,
       organizationId,
       reason: describeRejection(options.rejectionReason, options.reason),
+      rejectionReason: options.rejectionReason,
       sourceId: item.id,
       sourceType: 'turbo_run_item',
       userId: options.userId,

@@ -156,6 +156,7 @@
     }
   },
   "agentDetail": {
+    "loadOlder": "Load older activity",
     "dailyVideos": {
       "budget": "Daily budget",
       "count": "Videos per day",
@@ -222,7 +223,7 @@
     "platformNotSet": "Platform not set",
     "postMeta": "{platform} · {state}",
     "postMetaPending": "{platform} · {state} · Pending review",
-    "recentExecutions": "Recent executions",
+    "executions": "Executions",
     "recommendations": "Recommendations",
     "reportError": "Could not load daily report.",
     "reviewContent": "Review content",
@@ -421,6 +422,11 @@
     }
   },
   "workflowBinding": {
+    "current": "Current workflow",
+    "next": "Next workflow page",
+    "previous": "Previous workflow page",
+    "retry": "Retry loading workflows",
+    "untitled": "Untitled workflow {number}",
     "description": "Deterministic Run workflow uses this graph. Hire presets seed a template when empty; pick a workflow to pin one permanently.",
     "errors": {
       "load": "Could not load workflows",
@@ -473,6 +479,9 @@
     "bindingPreview": "Binding preview still lists: {slots} — form values will fill them on submit.",
     "defaultWorkflow": "Default content workflow",
     "fields": {
+      "image": "Image",
+      "loading": "Loading library…",
+      "retry": "Retry loading images",
       "additionalSlots": "Additional workflow slots",
       "cta": "CTA (optional)",
       "noImages": "No library images found — paste a URL below or upload in Library first.",

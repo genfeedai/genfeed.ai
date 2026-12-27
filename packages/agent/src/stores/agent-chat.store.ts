@@ -15,6 +15,7 @@ import type {
 import type { AgentMessagesPage } from '@genfeedai/agent/services/agent-api/agent-api.threads';
 import {
   type AgentComposerSeed,
+  buildComposerQuote,
   buildComposerSeed,
 } from '@genfeedai/agent/stores/agent-chat.store.composer-seed';
 import {
@@ -381,6 +382,8 @@ interface AgentChatActions extends AgentChatAcpOutputActions {
     streamSequenceFloor?: number,
   ) => 'applied' | 'stale' | 'unknown-thread';
   clearThreadAttention: (threadId: string) => void;
+  /** Adds quoted thread text to the composer, under what is already there. */
+  quoteInComposer: (text: string) => void;
   seedComposer: (...seed: Parameters<typeof buildComposerSeed>) => void;
   clearComposerSeed: () => void;
   setDraftRuntimeKey: (runtimeKey: string | null) => void;
@@ -1111,6 +1114,7 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
 
       return true;
     },
+    quoteInComposer: (text) => set({ composerSeed: buildComposerQuote(text) }),
     seedComposer: (...seed) =>
       set({ composerSeed: buildComposerSeed(...seed) }),
     setActiveRun: (runId, options) =>

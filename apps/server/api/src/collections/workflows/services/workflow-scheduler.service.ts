@@ -21,6 +21,7 @@ import {
   type WorkflowSchedulePrincipal,
 } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { hydrateWorkflowDefinition } from '@api/collections/workflows/workflow-version-definition';
+import { readModuleAccessDenial } from '@api/common/organization-modules/module-access-denial.util';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { runWithOrganizationModule } from '@api/common/organization-modules/organization-module-execution.context';
 import { assertScheduledAutomationAccess } from '@api/common/organization-modules/scheduled-module-access.util';
@@ -35,7 +36,6 @@ import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
   ForbiddenException,
-  HttpException,
   Inject,
   Injectable,
   type OnModuleInit,
@@ -310,9 +310,9 @@ export class WorkflowSchedulerService implements OnModuleInit {
     try {
       await assertScheduledAutomationAccess(this.moduleAccess, wOrgId);
     } catch (error: unknown) {
-      if (error instanceof HttpException && error.getStatus() === 403) {
+      if (readModuleAccessDenial(error)) {
         this.logger.debug(
-          `Skipped scheduled workflow ${workflowId}: Automation access is disabled or requires a subscription`,
+          `Skipped scheduled workflow ${workflowId}: Automation is switched off or needs a subscription`,
           'WorkflowSchedulerService',
         );
         return null;
