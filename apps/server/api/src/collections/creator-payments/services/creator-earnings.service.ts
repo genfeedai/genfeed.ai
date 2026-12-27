@@ -1,4 +1,5 @@
 import { readCreditTransferMetadata } from '@api/collections/credits/services/credit-transfer-metadata.util';
+import { creditBrandLimitWhere } from '@api/collections/credits/services/credit-usage.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
@@ -11,6 +12,7 @@ import type {
   ICreatorEarningsByArticle,
   ICreatorPaymentRow,
 } from '@genfeedai/contracts/interfaces/billing';
+import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -92,10 +94,12 @@ export class CreatorEarningsService {
     now: Date = new Date(),
   ): Promise<ICreatorEarnings> {
     const received = scopedWhere(organizationId, {
+      ...creditBrandLimitWhere(),
       category: CreditTransactionCategory.TRANSFER_IN,
       referenceType: CREATOR_PAYMENT_REFERENCE_TYPE,
     });
     const sent = scopedWhere(organizationId, {
+      ...creditBrandLimitWhere(),
       category: CreditTransactionCategory.TRANSFER_OUT,
       referenceType: CREATOR_PAYMENT_REFERENCE_TYPE,
     });
@@ -150,7 +154,8 @@ export class CreatorEarningsService {
           netAmount: group?._sum.amount ?? 0,
         };
       }),
-      earnedBalance: wallet?.earnedBalance ?? 0,
+      // One wallet holds every brand's earnings, so it has no share to show.
+      earnedBalance: getBrandLimit() ? null : (wallet?.earnedBalance ?? 0),
       received: recentReceived.map(toPaymentRow),
       sent: recentSent.map(toPaymentRow),
       thisMonth: month._sum.amount ?? 0,
