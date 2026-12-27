@@ -1,4 +1,5 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -33,6 +34,7 @@ import type { Request } from 'express';
  * (#5786). The summary answers whether branded output is rated better than
  * raw output without opening each receipt.
  */
+@AssignedBrandsOnly('content')
 @Controller('brands/:brandId')
 @UseGuards(RolesGuard)
 export class BrandedGenerationFeedbackController {

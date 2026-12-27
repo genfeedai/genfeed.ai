@@ -8,6 +8,7 @@ import { OrganizationModule } from '@api/common/organization-modules/organizatio
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -61,6 +62,7 @@ export class SchedulesController {
     return this.schedulesService.getChannelCapability(platform);
   }
 
+  @AssignedBrandsOnly('content')
   @Post('channel-capabilities/validate')
   @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -94,6 +96,7 @@ export class SchedulesController {
       : validation;
   }
 
+  @AssignedBrandsOnly('content')
   @Post('spacing')
   @ApiKeyReadAccess()
   @RequiredScopes(...API_KEY_POST_READ_SCOPES)
@@ -104,6 +107,7 @@ export class SchedulesController {
     return { warnings: await this.spacing.forReleases(user, dto.releaseIds) };
   }
 
+  @AssignedBrandsOnly('content')
   @Get('spacing/:credentialId')
   @TenantReadPolicy('selected')
   @RequiredScopes(...API_KEY_CONNECTED_ACCOUNT_READ_SCOPES)
@@ -117,6 +121,7 @@ export class SchedulesController {
     );
   }
 
+  @AssignedBrandsOnly('content')
   @Put('spacing/:credentialId')
   @UseGuards(RolesGuard)
   @RolesDecorator(
@@ -138,6 +143,7 @@ export class SchedulesController {
    * Get the best posting time: learned from the organization's own measured
    * posts, or labelled default times when there is not enough data.
    */
+  @AssignedBrandsOnly('content')
   @Post('optimal')
   @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })

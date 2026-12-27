@@ -3,6 +3,7 @@ import { OrganizationModule } from '@api/common/organization-modules/organizatio
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RequestTimeout } from '@api/helpers/decorators/request-timeout/request-timeout.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -15,7 +16,10 @@ import {
 import { AdsGatewayService } from '@api/services/ads-gateway/ads-gateway.service';
 import { AdsGatewayRequestContextService } from '@api/services/ads-gateway/ads-gateway-request-context.service';
 import { assertAdAccount } from '@api/services/ads-gateway/ads-read-query.util';
-import { isReviewedEditSaved } from '@api/services/ads-gateway/ads-reviewed-edit.util';
+import {
+  isReviewedEditSaved,
+  savedUpdate,
+} from '@api/services/ads-gateway/ads-reviewed-edit.util';
 import {
   AdsGatewayCreateAdDto,
   AdsGatewayCreateAdSetDto,
@@ -26,7 +30,6 @@ import {
 } from '@api/services/ads-gateway/dto/ads-gateway-write.dto';
 import { MetaLibraryDraftService } from '@api/services/integrations/meta-ads/services/meta-library-draft.service';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
-import type { AdsUpdateResult } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import {
@@ -50,16 +53,9 @@ const ADS_WRITE_SCOPES = [ApiKeyScope.ADMIN] as const;
 const unsupported = (action: string) =>
   new NotImplementedException(`This platform does not support ${action}.`);
 
-function savedUpdate<TEntity, TChanges>(
-  id: string,
-  applied: TChanges,
-  record: TEntity | null,
-): AdsUpdateResult<TEntity, TChanges> {
-  return { id, applied, record };
-}
-
 @AutoSwagger()
 @OrganizationModule('ads')
+@AssignedBrandsOnly('content')
 @Controller('ads')
 @UseGuards(RolesGuard)
 export class AdsGatewayWriteController {

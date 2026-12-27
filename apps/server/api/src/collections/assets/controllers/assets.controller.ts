@@ -350,7 +350,7 @@ export class AssetsController {
     }
 
     if (parentType !== AssetParent.BRAND) {
-      return;
+      throw new BadRequestException('Unsupported asset parent');
     }
 
     const brand = await this.brandsService.findOneSelect(

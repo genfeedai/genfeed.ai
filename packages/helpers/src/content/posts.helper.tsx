@@ -55,7 +55,6 @@ export const POST_PLATFORM_VALUES = [
   Platform.GHOST,
   Platform.SHOPIFY,
   Platform.BEEHIIV,
-  Platform.UNIPILE,
   Platform.GOOGLE_ADS,
 ] as const;
 
@@ -92,7 +91,6 @@ export const PLATFORM_LABEL_MAP: Record<PostsPlatform, string> = {
   [Platform.GHOST]: 'Ghost',
   [Platform.SHOPIFY]: 'Shopify',
   [Platform.BEEHIIV]: 'Beehiiv',
-  [Platform.UNIPILE]: 'Unipile',
   [Platform.GOOGLE_ADS]: 'Google Ads',
 };
 
@@ -269,7 +267,6 @@ const PLATFORM_ICON_MAP: Record<PostsPlatform, IconComponent> = {
   [Platform.GHOST]: GhostIcon,
   [Platform.SHOPIFY]: ShopifyIcon,
   [Platform.BEEHIIV]: Newspaper,
-  [Platform.UNIPILE]: LayoutGrid,
   [Platform.GOOGLE_ADS]: GoogleIcon,
 };
 

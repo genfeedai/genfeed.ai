@@ -9,12 +9,10 @@ import {
 } from './index';
 
 describe('integration provider catalog', () => {
-  it('defines at least three current providers', () => {
+  it('lists the supported providers', () => {
     const providers = listIntegrationProviderDefinitions();
 
-    expect(providers.length).toBeGreaterThanOrEqual(5);
     expect(providers.map((provider) => provider.key)).toEqual([
-      'unipile',
       'linkedin',
       'twitter',
       'google_ads',
@@ -41,13 +39,6 @@ describe('integration provider catalog', () => {
       linkedIn ? providerSupportsCapability(linkedIn, 'publish_post') : false,
     ).toBe(true);
 
-    const unipile = getIntegrationProviderDefinition('unipile');
-    expect(unipile?.authMode).toBe('api_key');
-    expect(unipile?.credentialFields.some((field) => field.secret)).toBe(true);
-    expect(
-      unipile ? providerSupportsCapability(unipile, 'send_email') : false,
-    ).toBe(true);
-
     const twitter = getIntegrationProviderDefinition('twitter');
     expect(twitter?.oauth?.scopes).toEqual(
       expect.arrayContaining(['tweet.write', 'media.write']),
@@ -55,14 +46,16 @@ describe('integration provider catalog', () => {
   });
 
   it('routes providers by capability with optional preference', () => {
+    expect(listIntegrationProvidersByCapability('send_email')).toEqual([]);
     expect(
-      listIntegrationProvidersByCapability('send_email').map(
-        (provider) => provider.key,
-      ),
-    ).toEqual(['unipile']);
-
+      resolveIntegrationProviderForCapability('send_email'),
+    ).toBeUndefined();
     expect(
-      resolveIntegrationProviderForCapability('publish_post', ['unipile'])?.key,
+      resolveIntegrationProviderForCapability('publish_post', ['google_ads'])
+        ?.key,
     ).toBe('linkedin');
+    expect(
+      resolveIntegrationProviderForCapability('publish_post', ['twitter'])?.key,
+    ).toBe('twitter');
   });
 });

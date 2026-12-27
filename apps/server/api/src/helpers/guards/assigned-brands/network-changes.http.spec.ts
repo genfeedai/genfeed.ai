@@ -172,6 +172,7 @@ describe('changes on a network over HTTP', () => {
     vi.spyOn(EncryptionUtil, 'decrypt').mockImplementation((value) => value);
     const prisma = asPrismaService({
       brand: { findFirst: async () => null },
+      credential: { findFirst: async () => null },
       ingredient: { findFirst: async () => null },
       member: {
         findFirst: async () => ({

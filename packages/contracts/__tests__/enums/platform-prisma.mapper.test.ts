@@ -102,9 +102,14 @@ describe('platform-prisma.mapper', () => {
       }
     });
 
-    it('round-trips every Prisma CredentialPlatform label', () => {
+    it('round-trips active labels and keeps retired credentials scoped', () => {
       for (const label of PRISMA_CREDENTIAL_PLATFORM_VALUES) {
         const domain = fromPrismaCredentialPlatform(label);
+        if (label === 'UNIPILE') {
+          expect(domain).toBeUndefined();
+          expect(toPrismaCredentialPlatform(label)).toBe(label);
+          continue;
+        }
         expect(domain).toBeDefined();
         expect(toPrismaCredentialPlatform(domain)).toBe(label);
       }
