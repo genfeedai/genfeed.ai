@@ -210,14 +210,37 @@ describe('BotActionExecutorService', () => {
         expect.objectContaining({
           body: 'answer',
           brandId: 'brand-1',
-          conversationExternalId: 'media-1',
           direction: 'outbound',
           externalMessageId: 'reply-1',
           externalParentMessageId: 'comment-1',
           organizationId: 'org-1',
           origin: 'REPLY_BOT',
+          postExternalId: 'media-1',
         }),
       );
+      // An Instagram thread is named after its first comment, not the post.
+      expect(vi.mocked(upsertComment).mock.calls[0][1]).not.toHaveProperty(
+        'conversationExternalId',
+      );
+    });
+
+    it('stands in the X conversation of the first post', async () => {
+      vi.spyOn(
+        service as unknown as BotActionExecutorRouting,
+        'postTwitterReply',
+      ).mockResolvedValue({ contentId: 'reply-1', success: true });
+
+      await service.postReply(
+        { ...credential, platform: ReplyBotPlatform.TWITTER },
+        { ...target, rootContentId: 'root-1' },
+        'answer',
+        SENDER,
+      );
+
+      expect(vi.mocked(upsertComment).mock.calls[0][1]).toMatchObject({
+        conversationExternalId: 'root-1',
+        externalParentMessageId: 'comment-1',
+      });
     });
 
     it('never turns a sent reply into a failed one', async () => {

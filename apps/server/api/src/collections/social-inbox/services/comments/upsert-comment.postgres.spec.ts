@@ -6,6 +6,7 @@ import {
 } from '@api/collections/social-inbox/services/comments/upsert-comment';
 import type { UpsertCommentInput } from '@api/collections/social-inbox/services/comments/upsert-comment.types';
 import { ingestInboundSocialMessage } from '@api/collections/social-inbox/services/ingestion/inbound-message-ingestion';
+import { markOutboundMessageSent } from '@api/collections/social-inbox/services/mark-outbound-message-sent.util';
 import { SocialInboxQueryService } from '@api/collections/social-inbox/services/social-inbox-query.service';
 import { recordCollectedComment } from '@api/collections/source-posts/services/collected-comment.util';
 import {
@@ -301,6 +302,66 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
     });
   });
 
+  describe('a later writer that fills the gaps', () => {
+    it('adds the text and sender the first writer did not have', async () => {
+      const id = nextId();
+      await upsertComment(prisma, reply(id, { body: '' }));
+      const sender = { externalId: 'me', handle: 'brand', name: 'Brand' };
+      await upsertComment(prisma, reply(id, { sender }));
+      await upsertComment(
+        prisma,
+        reply(id, { body: 'other', sender: { handle: 'other' } }),
+      );
+
+      expect(await row(id)).toMatchObject({
+        body: 'good point',
+        senderExternalId: 'me',
+        senderHandle: 'brand',
+        senderName: 'Brand',
+      });
+    });
+
+    it('links the parent comment when only the post was known', async () => {
+      const [root, parentId, id] = [nextId(), nextId(), nextId()];
+      const about = await sourcePost(root);
+      const known = {
+        conversationExternalId: root,
+        externalParentMessageId: parentId,
+      };
+      await upsertComment(prisma, reply(id, known));
+      expect(await row(id)).toMatchObject({
+        parentMessageId: null,
+        sourcePostId: about.id,
+      });
+      const parent = await receive(parentId, root);
+      await upsertComment(prisma, reply(id, known));
+
+      expect(await row(id)).toMatchObject({
+        parentMessageId: parent.id,
+        sourcePostId: about.id,
+      });
+    });
+
+    it('moves a reply out of the thread named after its parent', async () => {
+      const [root, parentId, id] = [nextId(), nextId(), nextId()];
+      const sent = reply(id, {
+        externalParentMessageId: parentId,
+        publishedAt: new Date(Date.now() + 60_000),
+      });
+      await upsertComment(prisma, sent);
+      const parent = await receive(parentId, root);
+      await upsertComment(prisma, sent);
+
+      const stored = await row(id);
+      expect(stored.conversationId).toBe(parent.conversationId);
+      expect(stored.conversation).toMatchObject({
+        externalConversationId: root,
+        latestMessageText: 'good point',
+        unreadCount: 1,
+      });
+    });
+  });
+
   describe('extension capture', () => {
     const capture = (externalId: string, parentId: string) =>
       recordExternalPublicationWrite(
@@ -338,6 +399,39 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
       await capture(id, parentId);
 
       expect(await rows(id)).toEqual([]);
+    });
+
+    it('leaves every later segment of the brand’s own X thread as a post', async () => {
+      const [first, second, third] = [nextId(), nextId(), nextId()];
+      await post(first);
+      await capture(second, first);
+      await capture(third, second);
+
+      expect(await rows(second)).toEqual([]);
+      expect(await rows(third)).toEqual([]);
+    });
+
+    it('keeps a reply to someone’s post the brand tracks by its link', async () => {
+      const [tracked, id] = [nextId(), nextId()];
+      await recordExternalPublicationWrite(
+        asPrismaService(prisma),
+        {
+          brandId,
+          description: 'someone’s post',
+          platform: 'twitter',
+          publicationDate: '2026-12-01T10:00:00.000Z',
+          publicationKind: 'post',
+          url: `https://x.com/stranger/status/${tracked}`,
+        },
+        scope,
+        { origin: 'link' },
+      );
+      await capture(id, tracked);
+
+      expect(await row(id)).toMatchObject({
+        direction: 'outbound',
+        externalParentMessageId: tracked,
+      });
     });
 
     it('links a comment on another platform to the post in its link', async () => {
@@ -507,47 +601,114 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
     });
   });
 
-  it('gives a confirmed send the id a sync took first', async () => {
-    const [id, answerId] = [nextId(), nextId()];
-    const copy = await upsertComment(
-      prisma,
-      reply(id, { origin: SocialMessageOrigin.NATIVE }),
-    );
-    const answer = await upsertComment(
-      prisma,
-      reply(answerId, { externalParentMessageId: id }),
-    );
+  it.each([SocialMessageOrigin.NATIVE, SocialMessageOrigin.EXTENSION])(
+    'gives a confirmed send the id a %s copy took first',
+    async (origin) => {
+      const [id, answerId] = [nextId(), nextId()];
+      const copy = await upsertComment(prisma, reply(id, { origin }));
+      const answer = await upsertComment(
+        prisma,
+        reply(answerId, { externalParentMessageId: id }),
+      );
+      const pending = await prisma.socialMessage.create({
+        data: {
+          body: 'good point',
+          brandId,
+          conversationId: copy?.conversationId ?? '',
+          direction: 'outbound',
+          idempotencyKey: randomUUID(),
+          organizationId,
+          platform: 'twitter',
+          status: 'pending',
+        },
+      });
+
+      await prisma.$transaction(async (tx) => {
+        await releaseSyncedCopy(
+          tx,
+          {
+            brandId,
+            externalMessageId: id,
+            organizationId,
+            platform: 'twitter',
+          },
+          pending.id,
+        );
+        await tx.socialMessage.updateMany({
+          data: { externalMessageId: id, status: 'sent' },
+          where: { id: pending.id, organizationId },
+        });
+      });
+
+      expect((await row(id)).id).toBe(pending.id);
+      expect(
+        await prisma.socialMessage.findUnique({
+          select: { parentMessageId: true },
+          where: { id: answer?.id },
+        }),
+      ).toEqual({ parentMessageId: pending.id });
+    },
+  );
+
+  it('confirms a send when a sync takes its id at the same moment', async () => {
+    const [root, inboundId, id] = [nextId(), nextId(), nextId()];
+    const inbound = await receive(inboundId, root);
+    const conversation = await prisma.socialConversation.findUniqueOrThrow({
+      where: { id: inbound.conversationId },
+    });
+    const idempotencyKey = randomUUID();
     const pending = await prisma.socialMessage.create({
       data: {
         body: 'good point',
         brandId,
-        conversationId: copy?.conversationId ?? '',
+        conversationId: conversation.id,
         direction: 'outbound',
-        idempotencyKey: randomUUID(),
+        idempotencyKey,
         organizationId,
         platform: 'twitter',
         status: 'pending',
       },
     });
-
-    await prisma.$transaction(async (tx) => {
-      await releaseSyncedCopy(
-        tx,
-        { brandId, externalMessageId: id, organizationId, platform: 'twitter' },
-        pending.id,
-      );
-      await tx.socialMessage.updateMany({
-        data: { externalMessageId: id, status: 'sent' },
-        where: { id: pending.id, organizationId },
-      });
+    let hasSynced = false;
+    // The sync commits after the send looked for a copy, before it takes the id.
+    const racing = prisma.$extends({
+      query: {
+        socialMessage: {
+          async updateMany({ args, query }) {
+            if (args.data.status === 'sent' && !hasSynced) {
+              hasSynced = true;
+              await upsertComment(
+                prisma,
+                reply(id, { origin: SocialMessageOrigin.NATIVE }),
+              );
+            }
+            return query(args);
+          },
+        },
+      },
     });
 
-    expect((await row(id)).id).toBe(pending.id);
-    expect(
-      await prisma.socialMessage.findUnique({
-        select: { parentMessageId: true },
-        where: { id: answer?.id },
-      }),
-    ).toEqual({ parentMessageId: pending.id });
+    await markOutboundMessageSent(
+      asPrismaService(racing),
+      {
+        action: 'post_reply',
+        body: 'good point',
+        conversationId: conversation.id,
+        externalMessageId: id,
+        messageType: 'reply',
+        organizationId,
+        outboundMessageId: pending.id,
+        userId,
+      },
+      conversation,
+      new Date(),
+    );
+
+    expect(hasSynced).toBe(true);
+    expect(await row(id)).toMatchObject({
+      id: pending.id,
+      idempotencyKey,
+      status: 'sent',
+    });
   });
 });
