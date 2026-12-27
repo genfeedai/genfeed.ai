@@ -36,7 +36,7 @@ describe.skipIf(!connectionString)('who owns a voice request', () => {
   };
   /** The workers' clean-up of stuck media, on the same tables. */
   const cleanUp = new CronIngredientsService(
-    { findByActionValue: async () => null } as never,
+    { findFailableGeneration: async () => null } as never,
     {} as never,
     new VoicesService(db as never, logger, { get: () => undefined } as never),
     {} as never,
