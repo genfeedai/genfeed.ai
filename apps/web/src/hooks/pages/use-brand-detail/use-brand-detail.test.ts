@@ -739,7 +739,6 @@ describe('useBrandDetail', () => {
       expect(result.current.brand).not.toBeNull();
     });
 
-    expect(result.current.connectedPlatformsCount).toBe(1);
     expect(result.current.socialConnections).toHaveLength(1);
     expect(result.current.socialConnections[0]).toEqual(
       expect.objectContaining({
@@ -775,9 +774,7 @@ describe('useBrandDetail', () => {
     });
 
     // A lapsed connection is not deleted, so it stays visible — the accounts
-    // table (and this hook's own compact-variant consumers) derive Needs
-    // reconnect from `isConnected: false` here.
-    expect(result.current.connectedPlatformsCount).toBe(0);
+    // table derives Needs reconnect from `isConnected: false` here.
     expect(result.current.socialConnections).toHaveLength(1);
     expect(result.current.socialConnections[0]).toEqual(
       expect.objectContaining({
@@ -814,43 +811,6 @@ describe('useBrandDetail', () => {
     // attempt, not an account. It stays out of the list entirely rather
     // than rendering as a broken row.
     expect(result.current.socialConnections).toHaveLength(0);
-  });
-
-  it('excludes a connected-but-unidentified credential from connectedPlatformsCount', async () => {
-    // Regression: `connectedPlatformsCount` used to be a raw
-    // `isConnected === true` tally, which counted this credential even
-    // though it has no `externalId` — `getAccountConnectionStatus` reads it
-    // as Needs reconnect, and the count must agree.
-    mockFindOne.mockResolvedValue({
-      credentials: [
-        {
-          externalHandle: 'acme',
-          externalId: 'ext-1',
-          id: 'cred-1',
-          isConnected: true,
-          platform: 'instagram',
-        },
-        {
-          id: 'cred-2',
-          isConnected: true,
-          platform: 'tiktok',
-        },
-      ],
-      id: 'brand-1',
-      links: [],
-      scope: AssetScope.BRAND,
-    } as unknown as IBrand);
-
-    const { result } = renderHook(() => useBrandDetail(), {
-      wrapper: queryClientWrapper(),
-    });
-
-    await waitFor(() => {
-      expect(result.current.brand).not.toBeNull();
-    });
-
-    expect(result.current.connectedPlatformsCount).toBe(1);
-    expect(result.current.socialConnections).toHaveLength(2);
   });
 
   describe('brand id in the route', () => {
