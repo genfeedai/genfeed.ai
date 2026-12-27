@@ -790,7 +790,41 @@
     "rules": "{count, plural, one {Regel} other {Regeln}} {list}",
     "referenceUsed": "Referenz {id}"
   },
+  "browser": {
+    "title": "Browser",
+    "show": "Browser anzeigen",
+    "hide": "Browser ausblenden",
+    "back": "Zurück",
+    "forward": "Vorwärts",
+    "reload": "Neu laden",
+    "address": "Adresse",
+    "addressPlaceholder": "Adresse eingeben, z. B. x.com",
+    "agentActive": "Der Agent verwendet den Browser",
+    "signedIn": "Angemeldet: {sites}",
+    "signedOut": "Bei keinem sozialen Netzwerk angemeldet",
+    "importLogins": "Anmeldungen importieren",
+    "clearLogins": "Von allen Websites abmelden",
+    "failed": "Das hat nicht funktioniert. Prüfe die Adresse und versuche es erneut.",
+    "import": {
+      "title": "Anmeldungen importieren",
+      "description": "Verwende die sozialen Konten, bei denen du bereits angemeldet bist. Kopiert werden nur Anmeldungen für X, LinkedIn, Instagram, Facebook, Threads, TikTok, YouTube (mit der Google-Anmeldung), Reddit und Pinterest. Sie bleiben auf diesem Computer.",
+      "loading": "Browser werden gesucht…",
+      "none": "Auf diesem Computer wurde kein Browser mit gespeicherten Anmeldungen gefunden.",
+      "action": "Importieren",
+      "actionFrom": "Aus {name} importieren",
+      "keychainNote": "macOS fragt eventuell nach deinem Passwort, um die Anmeldungen eines Browsers zu lesen. Wähle „Erlauben“, nicht „Immer erlauben“.",
+      "done": "Angemeldet: {sites}",
+      "noLogins": "Dort wurden keine Anmeldungen gefunden. Melde dich zuerst in diesem Browser an oder verwende ein anderes Profil.",
+      "failed": {
+        "keychain-denied": "macOS hat es nicht erlaubt. Versuche es erneut und wähle „Erlauben“.",
+        "needs-full-disk-access": "Gib Genfeed in den Systemeinstellungen → Datenschutz & Sicherheit vollen Festplattenzugriff und versuche es erneut.",
+        "read-failed": "Die Anmeldungen konnten nicht gelesen werden. Beende den Browser und versuche es erneut.",
+        "unknown-profile": "Dieses Browserprofil ist nicht mehr vorhanden."
+      }
+    }
+  },
   "acpPermission": {
+    "browserTitle": "Im Browser erlauben?",
     "allowOnce": "Einmal erlauben",
     "allowedInWorkspace": "Im Arbeitsbereich erlaubt: {title}",
     "allowedOnce": "Einmal erlaubt: {title}",

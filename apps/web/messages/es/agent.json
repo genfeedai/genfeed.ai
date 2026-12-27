@@ -790,7 +790,41 @@
     "rules": "{count, plural, one {regla} other {reglas}} {list}",
     "referenceUsed": "referencia {id}"
   },
+  "browser": {
+    "title": "Navegador",
+    "show": "Mostrar navegador",
+    "hide": "Ocultar navegador",
+    "back": "Atrás",
+    "forward": "Adelante",
+    "reload": "Recargar",
+    "address": "Dirección",
+    "addressPlaceholder": "Escribe una dirección, como x.com",
+    "agentActive": "El agente está usando el navegador",
+    "signedIn": "Sesión iniciada: {sites}",
+    "signedOut": "Sin sesión iniciada en redes sociales",
+    "importLogins": "Importar sesiones",
+    "clearLogins": "Cerrar sesión en todos los sitios",
+    "failed": "No ha funcionado. Revisa la dirección e inténtalo de nuevo.",
+    "import": {
+      "title": "Importar sesiones",
+      "description": "Usa las cuentas sociales en las que ya has iniciado sesión. Solo se copian las sesiones de X, LinkedIn, Instagram, Facebook, Threads, TikTok, YouTube (con su acceso de Google), Reddit y Pinterest. Se quedan en este ordenador.",
+      "loading": "Buscando navegadores…",
+      "none": "No se ha encontrado ningún navegador con sesiones guardadas en este ordenador.",
+      "action": "Importar",
+      "actionFrom": "Importar de {name}",
+      "keychainNote": "macOS puede pedirte la contraseña para leer las sesiones de un navegador. Elige Permitir, no Permitir siempre.",
+      "done": "Sesión iniciada: {sites}",
+      "noLogins": "No se han encontrado sesiones sociales ahí. Inicia sesión primero en ese navegador o usa otro perfil.",
+      "failed": {
+        "keychain-denied": "macOS no lo ha permitido. Inténtalo de nuevo y elige Permitir.",
+        "needs-full-disk-access": "Da a Genfeed acceso total al disco en Ajustes del Sistema → Privacidad y seguridad e inténtalo de nuevo.",
+        "read-failed": "No se han podido leer las sesiones. Cierra ese navegador e inténtalo de nuevo.",
+        "unknown-profile": "Ese perfil del navegador ya no existe."
+      }
+    }
+  },
   "acpPermission": {
+    "browserTitle": "¿Permitir esto en el navegador?",
     "allowOnce": "Permitir una vez",
     "allowedInWorkspace": "Permitido en el espacio: {title}",
     "allowedOnce": "Permitido una vez: {title}",
