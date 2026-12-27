@@ -160,13 +160,10 @@ export async function ingestInboundSocialMessage(
     externalMessageId: input.externalMessageId,
     platform,
   };
-  const existing = await findStored();
-  // The brand's own reply, read back by a sync: it is already stored, so it
-  // neither opens a thread nor starts a workflow.
-  if (existing?.direction === SocialMessageDirection.OUTBOUND) return existing;
   // The brand's own reply, stored before anything proved who wrote it. The
   // platform names the author here, so it becomes a sent reply, not a new one.
-  if (!existing && isAccountOwnComment(input)) {
+  const claimOwnReply = async () => {
+    if (!isAccountOwnComment(input)) return null;
     const claimed = await ports.prisma.socialMessage.updateMany({
       data: {
         credentialId: input.credentialId,
@@ -177,9 +174,14 @@ export async function ingestInboundSocialMessage(
       },
       where: scopedWhere(input.organizationId, observed),
     });
-    const own = claimed.count > 0 ? await findStored() : null;
-    if (own) return own;
-  }
+    return claimed.count > 0 ? findStored() : null;
+  };
+  const existing = await findStored();
+  // The brand's own reply, read back by a sync: it is already stored, so it
+  // neither opens a thread nor starts a workflow.
+  if (existing?.direction === SocialMessageDirection.OUTBOUND) return existing;
+  const ownReply = existing ? null : await claimOwnReply();
+  if (ownReply) return ownReply;
 
   const conversation = await findOrCreateConversation(
     {
@@ -242,6 +244,8 @@ export async function ingestInboundSocialMessage(
     }
     const winner = await findStored();
     if (winner) return returnStored(winner);
+    const reported = await claimOwnReply();
+    if (reported) return reported;
 
     // This is the first time the observed comment reached the brand, so it
     // counts like a new one. One of two concurrent syncs gets to claim it.
