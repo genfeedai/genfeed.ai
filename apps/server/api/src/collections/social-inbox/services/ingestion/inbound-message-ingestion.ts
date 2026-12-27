@@ -154,12 +154,12 @@ export async function ingestInboundSocialMessage(
         platform,
       }),
     });
-  const observedWhere = scopedWhere(input.organizationId, {
+  const observed = {
     brandId: input.brandId ?? null,
     direction: SocialMessageDirection.OBSERVED,
     externalMessageId: input.externalMessageId,
     platform,
-  });
+  };
   const existing = await findStored();
   // The brand's own reply, read back by a sync: it is already stored, so it
   // neither opens a thread nor starts a workflow.
@@ -175,7 +175,7 @@ export async function ingestInboundSocialMessage(
         messageType: SocialMessageType.REPLY,
         status: 'sent',
       },
-      where: observedWhere,
+      where: scopedWhere(input.organizationId, observed),
     });
     const own = claimed.count > 0 ? await findStored() : null;
     if (own) return own;
@@ -249,7 +249,7 @@ export async function ingestInboundSocialMessage(
     const claimed = await unlessTaken(
       ports.prisma.socialMessage.updateMany({
         data,
-        where: observedWhere,
+        where: scopedWhere(input.organizationId, observed),
       }),
     );
     const received = await findStored();
