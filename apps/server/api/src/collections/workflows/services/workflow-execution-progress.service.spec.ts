@@ -271,6 +271,16 @@ describe('WorkflowExecutionProgressService', () => {
       'started',
       {},
     );
+    await service.emitEvent(
+      {
+        brandId: 'brand-2',
+        emitSharedEvents: false,
+        id: 'internal-workflow',
+        organizationId: 'org-1',
+      },
+      'started',
+      {},
+    );
 
     expect(audiences).toEqual([
       { brandId: 'brand-1', organizationId: 'org-1' },

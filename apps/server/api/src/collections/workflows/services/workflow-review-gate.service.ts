@@ -406,19 +406,17 @@ export class WorkflowReviewGateService {
       }
     }
 
-    if (input.workflow.emitSharedEvents !== false) {
-      await this.progressService.emitEvent(
-        input.workflow,
-        'review-gate-pending',
-        {
-          approvalId: input.executionId,
-          executionId: input.executionId,
-          inputCaption: pendingApproval.inputCaption,
-          inputMedia: pendingApproval.inputMedia,
-          nodeId: input.node.id,
-        },
-      );
-    }
+    await this.progressService.emitEvent(
+      input.workflow,
+      'review-gate-pending',
+      {
+        approvalId: input.executionId,
+        executionId: input.executionId,
+        inputCaption: pendingApproval.inputCaption,
+        inputMedia: pendingApproval.inputMedia,
+        nodeId: input.node.id,
+      },
+    );
 
     await this.progressService.updateExecutionEta(
       input.executionId,
