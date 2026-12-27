@@ -62,12 +62,11 @@ export const MODEL_CALLERS: Readonly<Record<string, ModelCallerEntry>> =
     ),
     ...entries(
       'not-generative',
-      'Provider client, pricing or the prompt enhancer that the registered image and video rows call; it adds no content of its own.',
+      'Provider client, pricing or a prompt helper that the registered image and video rows call; it adds no content of its own.',
       [
         'collections/visual-projects/services/visual-project-billing.service.ts',
         'services/integrations/replicate/services/replicate.service.ts',
         'services/integrations/xai/services/xai.service.ts',
-        'services/harness/media-prompt-enhancement.service.ts',
         'services/prompt-enhancement/prompt-enhancement.service.ts',
         'collections/content-intelligence/services/content-text-charge.service.ts',
         'services/skill-executor/skill-charge.service.ts',
