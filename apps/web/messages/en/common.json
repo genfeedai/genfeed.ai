@@ -50,6 +50,7 @@
     "revoke": "Revoke"
   },
   "organicSearch": {
+    "period": "Search report period",
     "aiSearch": "Google AI Overviews and AI Mode",
     "archive": "Download daily history (CSV)",
     "noArchive": "History will appear after the first daily sync with data.",
