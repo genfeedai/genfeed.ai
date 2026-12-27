@@ -697,6 +697,8 @@ const UNAVAILABLE = 'Provider publish attempt state is unavailable.';
 
 describe('ScheduledPostDeliveryService', () => {
   beforeEach(() => {
+    // The payment rules differ between cloud and self-hosted.
+    vi.stubEnv('GENFEED_CLOUD', 'false');
     reports.length = 0;
   });
   afterEach(() => {
