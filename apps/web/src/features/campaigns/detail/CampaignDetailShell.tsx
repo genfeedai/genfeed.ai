@@ -2,6 +2,7 @@
 
 import { PostsLayoutContext } from '@contexts/posts/posts-layout-context';
 import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
   createPublishingCampaignRoute,
@@ -56,6 +57,7 @@ export default function CampaignDetailShell({
   );
   const { campaign, isLoading, isUnavailable, refetch } =
     useCampaign(campaignId);
+  useRegisterBreadcrumbLeaf(campaignId, campaign?.name);
   const [isMutating, setIsMutating] = useState(false);
   const [isGenerateOpen, setIsGenerateOpen] = useState(false);
   // A section (the campaign calendar) mounts its controls in this shell's sub

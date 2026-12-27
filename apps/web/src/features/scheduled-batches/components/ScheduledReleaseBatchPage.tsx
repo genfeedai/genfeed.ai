@@ -1,5 +1,6 @@
 'use client';
 
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
@@ -28,6 +29,10 @@ export default function ScheduledReleaseBatchPage({
   const dayLabel = useBatchDayLabel();
   const [dayKey, setDayKey] = useState('all');
   const posts = batch.review?.posts;
+  useRegisterBreadcrumbLeaf(
+    approvalId,
+    posts?.[0]?.title?.trim() || posts?.[0]?.text,
+  );
   const days = useMemo(() => groupBatchPostsByDay(posts ?? []), [posts]);
 
   return (

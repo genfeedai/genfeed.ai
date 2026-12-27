@@ -1,5 +1,6 @@
 'use client';
 
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { ButtonVariant, PlatformRole } from '@genfeedai/contracts';
 import type { IUser } from '@genfeedai/contracts/interfaces';
 import { useRouteParams } from '@genfeedai/hooks/navigation/use-route-params';
@@ -54,6 +55,7 @@ export default function UserDetailPage() {
   }, [userError]);
 
   const displayName = user ? getUserDisplayName(user) : undefined;
+  useRegisterBreadcrumbLeaf(userId ?? '', displayName);
 
   return (
     <AdminPageShell

@@ -5,7 +5,21 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useCrumbHref } from '@genfeedai/hooks/navigation/use-crumb-href';
 import { Button } from '@ui/primitives/button';
+import { SimpleTooltip } from '@ui/primitives/tooltip';
 import Link from 'next/link';
+import { truncateBreadcrumbLabel } from '@/components/layouts/protected/app-protected-layout.breadcrumb';
+
+function breadcrumbText(label: string) {
+  const visible = truncateBreadcrumbLabel(label);
+  return visible === label ? (
+    label
+  ) : (
+    <>
+      <span aria-hidden="true">{visible}</span>
+      <span className="sr-only">{label}</span>
+    </>
+  );
+}
 
 interface TopbarBreadcrumbsProps {
   /** Used when the active sidebar item has no group (e.g. workspace root nav). */
@@ -68,7 +82,7 @@ export default function TopbarBreadcrumbs({
 
   return (
     <nav
-      className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-sm"
+      className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-sm max-md:[&>:not([aria-current])]:hidden"
       aria-label="Breadcrumb"
     >
       {groupLabel && breadcrumbPageLabel && canExitNestedGroup ? (
@@ -99,13 +113,25 @@ export default function TopbarBreadcrumbs({
 
       {breadcrumbParentLabel ? (
         <>
-          {parentLinkHref ? (
-            <Link href={parentLinkHref} className={linkClass}>
-              {breadcrumbParentLabel}
-            </Link>
-          ) : (
-            <span className={segmentClass}>{breadcrumbParentLabel}</span>
-          )}
+          <SimpleTooltip
+            label={breadcrumbParentLabel}
+            position="bottom"
+            contentClassName="max-w-xs break-words"
+          >
+            {parentLinkHref ? (
+              <Link
+                href={parentLinkHref}
+                aria-label={breadcrumbParentLabel}
+                className={linkClass}
+              >
+                {truncateBreadcrumbLabel(breadcrumbParentLabel)}
+              </Link>
+            ) : (
+              <span className={segmentClass}>
+                {breadcrumbText(breadcrumbParentLabel)}
+              </span>
+            )}
+          </SimpleTooltip>
           {breadcrumbPageLabel ? (
             <span
               aria-hidden="true"
@@ -118,9 +144,18 @@ export default function TopbarBreadcrumbs({
       ) : null}
 
       {breadcrumbPageLabel ? (
-        <span className="max-w-truncate-lg truncate font-semibold text-foreground">
-          {breadcrumbPageLabel}
-        </span>
+        <SimpleTooltip
+          label={breadcrumbPageLabel}
+          position="bottom"
+          contentClassName="max-w-xs break-words"
+        >
+          <span
+            aria-current="page"
+            className="max-w-truncate-lg truncate font-semibold text-foreground"
+          >
+            {breadcrumbText(breadcrumbPageLabel)}
+          </span>
+        </SimpleTooltip>
       ) : null}
     </nav>
   );

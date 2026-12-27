@@ -1,5 +1,6 @@
 'use client';
 
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { Pre } from '@genfeedai/ui';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
@@ -48,6 +49,10 @@ export default function TemplateDetail({ templateId }: TemplateDetailProps) {
     service: (token: string) => TemplateService.getInstance(token),
   });
   const template = templateQuery.data;
+  useRegisterBreadcrumbLeaf(
+    templateId,
+    template ? toTemplateView(template).title : undefined,
+  );
   const { error } = templateQuery;
   // Deleted elsewhere: the cached details must go too.
   const isGone = isServiceOperationError(error) && error.status === 404;

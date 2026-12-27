@@ -1,4 +1,5 @@
 'use client';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import {
   ButtonVariant,
   CardGap,
@@ -582,6 +583,10 @@ export default function ContentRunDetailPage({
     service: (token: string) => ContentRunsService.getInstance(token),
   });
   const run = runQuery.data ?? null;
+  useRegisterBreadcrumbLeaf(
+    runId,
+    run?.brief?.angle?.trim() || run?.brief?.hypothesis,
+  );
 
   const handleCreateRemixPack = async () => {
     setIsRemixing(true);

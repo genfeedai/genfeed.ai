@@ -1,6 +1,7 @@
 'use client';
 
 import { useAnalyticsContext } from '@contexts/analytics/analytics-context';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { PageScope, PostStatus } from '@genfeedai/contracts';
 import { APP_ROUTES, ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import type { IAnalytics } from '@genfeedai/contracts/interfaces';
@@ -12,7 +13,7 @@ import { normalizeOperationError } from '@services/core/operation-error';
 import { BrandsService } from '@services/social/brands.service';
 import Container from '@ui/layout/container/Container';
 import { ChartColumn } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { PlatformComparisonData } from '@/features/analytics/props/analytics.props';
 import PostDetailPanel from '@/features/posts/detail/PostDetailPanel';
 import type { PlatformTimeSeriesDataPoint } from '@/props/analytics/charts.props';
@@ -178,6 +179,7 @@ export default function AnalyticsBrandOverview({
 
   const analytics = analyticsQuery.data ?? null;
   const brandName = brandQuery.data ?? '';
+  useRegisterBreadcrumbLeaf(brandId, brandName);
   const posts = postsQuery.data ?? EMPTY_POSTS;
   const connectedPlatforms = platformsQuery.data ?? EMPTY_PLATFORMS;
   const timeSeriesData = (seriesQuery.data ??
