@@ -8,7 +8,7 @@ type IngredientsVisibleFilters = {
   type?: boolean;
   provider?: boolean;
   sort?: boolean;
-  account?: boolean;
+  brand?: boolean;
 };
 
 type IngredientsFilterOptions = {
@@ -16,7 +16,7 @@ type IngredientsFilterOptions = {
   format?: readonly IFieldOption[];
   provider?: readonly IFieldOption[];
   sort?: readonly IFieldOption[];
-  account?: readonly IFieldOption[];
+  brand?: readonly IFieldOption[];
 };
 
 export type IngredientsLayoutConfig = {

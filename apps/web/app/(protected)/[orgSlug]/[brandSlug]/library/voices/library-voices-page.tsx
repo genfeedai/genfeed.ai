@@ -48,7 +48,7 @@ function isVoiceRemovable(voice: Voice): boolean {
   );
 }
 
-function LibraryVoicesContent() {
+function LibraryVoicesContent({ scope }: { scope: PageScope }) {
   const notifications = NotificationsService.getInstance();
   const { filters, onRefresh, query } = useIngredientsContext();
   const pathname = usePathname();
@@ -129,6 +129,14 @@ function LibraryVoicesContent() {
     voices,
     pageTotals,
   } = useVoiceCatalog({
+    brandId:
+      scope === PageScope.ORGANIZATION && typeof query.brand === 'string'
+        ? query.brand || undefined
+        : undefined,
+    sort:
+      query.sort === 'createdAt: 1' || query.sort === 'createdAt: -1'
+        ? query.sort
+        : undefined,
     isActive: true,
     isPaginated: true,
     limit: PAGE_SIZE,
@@ -140,12 +148,14 @@ function LibraryVoicesContent() {
 
   const hasActiveFilters = useMemo(
     () =>
+      Boolean(filters.brand) ||
       Boolean(filters.provider) ||
       Boolean(filters.search) ||
       Boolean(filters.sort) ||
       Boolean(filters.type) ||
       (Array.isArray(filters.status) && filters.status.length > 0),
     [
+      filters.brand,
       filters.provider,
       filters.search,
       filters.sort,
@@ -170,6 +180,7 @@ function LibraryVoicesContent() {
 
   const handleClearFilters = useCallback(() => {
     const params = new URLSearchParams(searchParamsString || '');
+    params.delete('brand');
     params.delete('provider');
     params.delete('search');
     params.delete('sort');
@@ -431,7 +442,7 @@ function LibraryVoicesPageContent({
 }) {
   return (
     <IngredientsLayout scope={scope} defaultType="voices">
-      <LibraryVoicesContent />
+      <LibraryVoicesContent scope={scope} />
     </IngredientsLayout>
   );
 }

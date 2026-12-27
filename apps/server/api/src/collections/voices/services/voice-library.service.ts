@@ -55,6 +55,16 @@ export class VoiceLibraryService {
 
     try {
       const normalizedSearch = query.search?.trim();
+      // BaseQueryDto defaults sort even when no order was requested. Keep
+      // the shared catalog alphabetical until the user chooses a date order.
+      const explicitSort =
+        request?.query?.sort === undefined ? undefined : query.sort;
+      const direction =
+        explicitSort === 'createdAt: -1'
+          ? 'desc'
+          : explicitSort === 'createdAt: 1'
+            ? 'asc'
+            : undefined;
       const sort = query.sort || 'metadata.label: 1, createdAt: -1';
       const where: Record<string, unknown> = scopedWhere(
         tenant.organizationId,
@@ -64,6 +74,7 @@ export class VoiceLibraryService {
             { externalVoiceCatalogId: { not: null } },
             { voiceSource: 'imported' },
           ],
+          ...(tenant.brandId ? { brandId: tenant.brandId } : {}),
           category: IngredientCategory.VOICE,
         },
       );
@@ -107,13 +118,17 @@ export class VoiceLibraryService {
       }
 
       const ingredientResult = await this.voicesService.findAll(
-        { orderBy: handleQuerySort(sort), where },
+        {
+          orderBy: direction
+            ? { createdAt: direction === 'asc' ? 1 : -1, id: 1 }
+            : handleQuerySort(sort),
+          where,
+        },
         options,
       );
 
-      // Catalogue entries are not the org's default voice, so a default filter
-      // applies to the org's own voices only.
-      if (query.isDefault !== undefined) {
+      // Shared entries have neither a brand nor an organization default.
+      if (tenant.brandId || query.isDefault !== undefined) {
         return ingredientResult;
       }
 
@@ -122,6 +137,7 @@ export class VoiceLibraryService {
         limit: options.limit,
         page: options.page,
         providers: requestedProviders,
+        direction,
         search: normalizedSearch,
       });
     } catch (error: unknown) {
@@ -148,6 +164,7 @@ export class VoiceLibraryService {
       limit: number;
       page: number;
       providers: ReturnType<typeof parseVoiceProviders>;
+      direction?: 'asc' | 'desc';
       search?: string;
     },
   ): Promise<AggregatePaginateResult<IngredientDocument>> {
@@ -159,6 +176,9 @@ export class VoiceLibraryService {
     const catalog = await this.externalVoiceCatalogService.findRange({
       isActive: params.isActive,
       providers: params.providers,
+      ...(params.direction && {
+        orderBy: [{ createdAt: params.direction }, { id: 'asc' }],
+      }),
       search: params.search,
       skip: Math.max(0, offset - orgTotal),
       take: params.limit - orgDocs.length,
