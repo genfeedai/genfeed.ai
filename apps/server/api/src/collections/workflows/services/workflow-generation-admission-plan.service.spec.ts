@@ -115,6 +115,7 @@ function makeService(overrides?: { billing?: unknown; source?: unknown }) {
   };
   const generationBilling = {
     recoverPreparation: vi.fn().mockResolvedValue({}),
+    assertRunAffordable: vi.fn(),
     prepareFunding: vi.fn().mockResolvedValue({}),
   };
   const service = new WorkflowGenerationAdmissionPlanService(
@@ -122,6 +123,7 @@ function makeService(overrides?: { billing?: unknown; source?: unknown }) {
     billingPlan as never,
     generationBilling as never,
     { assert: vi.fn().mockResolvedValue(undefined) } as never,
+    { estimateCredits: vi.fn() } as never,
   );
   return { billingPlan, generationBilling, prisma, service };
 }
@@ -196,6 +198,7 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
         billingPlan as never,
         generationBilling as never,
         { assert: vi.fn() } as never,
+        { estimateCredits: vi.fn() } as never,
       );
       const quote = await service.quoteVariations(request);
       expect(quote).toEqual({
@@ -262,6 +265,7 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
       billingPlan as never,
       generationBilling as never,
       { assert: vi.fn() } as never,
+      { estimateCredits: vi.fn() } as never,
     );
 
     const quote = await service.quoteRun({

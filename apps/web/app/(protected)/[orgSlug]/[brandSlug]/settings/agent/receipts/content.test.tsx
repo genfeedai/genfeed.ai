@@ -96,6 +96,7 @@ vi.mock('next-intl', async () => {
 });
 vi.mock('next/navigation', () => ({
   useParams: () => ({ orgSlug: 'acme', brandSlug: 'moonrise' }),
+  usePathname: () => '/acme/brand/settings/agent/receipts',
   useSearchParams: () => mocks.query,
 }));
 vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
@@ -205,6 +206,17 @@ describe('mounted saved receipt customer read flow', () => {
     http = installMockHttp(service);
     mocks.getService.mockResolvedValue(service);
     respond();
+  });
+  it('keeps receipt links in the Settings modal when it is open there', async () => {
+    mocks.query = new URLSearchParams('settings=brand%2Fagent%2Freceipts');
+    render(<GenerationReceiptsContent />);
+
+    expect(
+      await screen.findByRole('link', { name: /Text draft receipt$/ }),
+    ).toHaveAttribute(
+      'href',
+      '/acme/brand/settings/agent/receipts?settings=brand%2Fagent%2Freceipts&receiptId=receipt',
+    );
   });
   it('lists, selects, explicitly loads history, pins a revision and reveals through the actual shared inspector/client', async () => {
     const view = render(<GenerationReceiptsContent />);

@@ -5,9 +5,16 @@ import { AnalyticsModule } from '@api/endpoints/analytics/analytics.module';
 import { AnalyticsAdminController } from '@api/endpoints/analytics/analytics-admin.controller';
 import { AnalyticsAdminSummaryService } from '@api/endpoints/analytics/analytics-admin-summary.service';
 import { AnalyticsWinnersController } from '@api/endpoints/analytics/analytics-winners.controller';
+import { PinterestModule } from '@api/services/integrations/pinterest/pinterest.module';
 import { MODULE_METADATA } from '@nestjs/common/constants';
 
 describe('AnalyticsModule', () => {
+  it('no longer loads the export-only Pinterest integration', () => {
+    expect(
+      Reflect.getMetadata(MODULE_METADATA.IMPORTS, AnalyticsModule),
+    ).not.toContain(PinterestModule);
+  });
+
   it('should be defined', () => {
     expect(AnalyticsModule).toBeDefined();
   });

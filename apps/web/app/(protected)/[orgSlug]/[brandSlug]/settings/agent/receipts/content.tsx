@@ -10,7 +10,6 @@ import type {
 import { useRouteParams } from '@genfeedai/hooks/navigation/use-route-params';
 import type { BrandedGenerationReceiptInspectorInput } from '@genfeedai/props/content/branded-generation-receipt.props';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { BrandedGenerationReceiptsService } from '@services/ai/branded-generation-receipts.service';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Container from '@ui/layout/container/Container';
@@ -25,6 +24,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import BrandedGenerationReceiptInspector from '@/components/generation-receipts/BrandedGenerationReceiptInspector';
 import GenerationReceiptListItem from '@/components/generation-receipts/GenerationReceiptListItem';
 import { getGenerationReceiptMediaId } from '@/components/generation-receipts/generation-receipt-summary.util';
+import { useSettingsHref } from '@/features/settings/modal/use-settings-href';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
 import { useGenerationReceiptMedia } from '@/hooks/ui/generation-receipts/use-generation-receipt-media';
 import { receiptReadUnavailable } from './receipt-read-error.util';
@@ -232,8 +232,7 @@ function ReceiptHistory(
   props: Pick<
     BrandedGenerationReceiptInspectorInput,
     'organizationId' | 'brandId' | 'receiptId'
-  > &
-    Pick<ReturnType<typeof useOrgUrl>, 'href'>,
+  > & { href: ReturnType<typeof useSettingsHref> },
 ) {
   const t = useTranslations('pages.generationReceipts');
   const { receiptId, href } = props;
@@ -299,7 +298,7 @@ export default function GenerationReceiptsContent() {
   const t = useTranslations('pages.generationReceipts');
   const { organizationId } = useBrand();
   const detail = useBrandDetail();
-  const { href } = useOrgUrl();
+  const href = useSettingsHref();
   const query = useSearchParams();
   const params = useRouteParams();
   const selected = selection(query);

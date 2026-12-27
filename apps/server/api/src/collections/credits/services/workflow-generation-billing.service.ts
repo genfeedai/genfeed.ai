@@ -1,6 +1,7 @@
 import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { ReservationEvidenceChangedException } from '@api/collections/credits/services/reservation-evidence-changed.exception';
+import { reportUnsettledWorkflowHold } from '@api/collections/credits/services/unsettled-workflow-hold.util';
 import { workflowOutputProof } from '@api/collections/credits/services/workflow-output-proof.util';
 import {
   MAX_SERIALIZABLE_CONFLICT_ATTEMPTS,
@@ -12,7 +13,9 @@ import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.uti
 import {
   assertWorkflowExecutionAdmission,
   lockWorkflowExecutionFunding,
+  recordWorkflowResume,
   renewWorkflowExecutionDeadline,
+  saveWorkflowResume,
 } from '@api/helpers/utils/credits/workflow-execution-admission.util';
 import {
   workflowExecutionGenerationBillingSchema as fundingSchema,
@@ -27,6 +30,8 @@ import {
 } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import { lockWorkflowFundingRecoveryExecution } from '@api/helpers/utils/credits/workflow-generation-recovery.util';
 import {
+  allocationHoldAmount,
+  assertWorkflowRunAffordable,
   calculateWorkflowGenerationSettlement,
   singleChargedWorkflowAsset,
   workflowGenerationHoldAmount,
@@ -79,6 +84,24 @@ export class WorkflowGenerationBillingService {
     private readonly logger: LoggerService,
   ) {}
 
+  /**
+   * Refuses a run that could pay for its media but not for the lip-sync after
+   * it, before anything is held or generated. A run without lip-sync is judged
+   * by its hold alone.
+   */
+  async assertRunAffordable(
+    organizationId: string,
+    allocations: WorkflowGenerationManifest['allocations'],
+    lipSyncCredits: number,
+  ): Promise<void> {
+    if (lipSyncCredits <= 0) return;
+    assertWorkflowRunAffordable(
+      allocations,
+      lipSyncCredits,
+      await this.credits.getOrganizationCreditsBalance(organizationId),
+    );
+  }
+
   async prepareFunding(
     input: WorkflowGenerationManifest,
   ): Promise<WorkflowExecutionGenerationBilling> {
@@ -119,17 +142,7 @@ export class WorkflowGenerationBillingService {
         state: 'preparing',
         manifest,
         manifestHash: quoteSnapshotHash(manifest),
-        holdAmount: manifest.allocations
-          .reduce(
-            (amount, allocation) =>
-              amount.plus(
-                allocation.billingMode === 'credits'
-                  ? (allocation.quote?.credits ?? 0)
-                  : 0,
-              ),
-            new Prisma.Decimal(0),
-          )
-          .toString(),
+        holdAmount: allocationHoldAmount(manifest.allocations).toString(),
         reservationId: null,
         expiresAt: new Date(
           Date.now() + MEDIA_GENERATION_HOLD_TTL_MS,
@@ -549,6 +562,22 @@ export class WorkflowGenerationBillingService {
     if (!plan) return;
     const updated = closeWorkflowDispatch(plan);
     if (updated !== plan) await this.persist(tx, updated);
+    else if (plan.resumedAt) await saveWorkflowResume(tx, plan, false);
+  }
+
+  /**
+   * A person continues a run that stopped for lack of credits: its media is
+   * paid for, so only the steps that hold their own credits may still start.
+   * Any other restart of the failed run takes that permission back.
+   */
+  async recordResume(
+    executionId: string,
+    organizationId: string,
+    isResumedByMember: boolean,
+  ): Promise<void> {
+    await this.serializable((tx) =>
+      recordWorkflowResume(tx, executionId, organizationId, isResumedByMember),
+    );
   }
 
   async closeExecution(
@@ -649,7 +678,9 @@ export class WorkflowGenerationBillingService {
       });
       if (!execution) return 0;
       await this.closeExecution(executionId, organizationId);
-      const isUnsettled = await this.reportUnsettledHold(
+      const isUnsettled = await reportUnsettledWorkflowHold(
+        this.prisma,
+        this.logger,
         reservationId,
         executionId,
         organizationId,
@@ -662,40 +693,6 @@ export class WorkflowGenerationBillingService {
       });
       return 0;
     }
-  }
-
-  /**
-   * An operation that may have reached its provider keeps the whole hold until
-   * its outcome is proven. Nothing else reports that, so name what it waits on.
-   */
-  private async reportUnsettledHold(
-    reservationId: string,
-    executionId: string,
-    organizationId: string,
-  ): Promise<boolean> {
-    const hold = await this.prisma.creditReservation.findFirst({
-      select: { amount: true, metadata: true },
-      where: {
-        id: reservationId,
-        isDeleted: false,
-        organizationId,
-        status: CreditReservationStatus.RESERVED,
-      },
-    });
-    if (!hold) return false;
-    const metadata = z.record(z.string(), z.unknown()).parse(hold.metadata);
-    const { operations } = fundingSchema.parse(metadata.workflowFunding);
-    this.logger.warn('Workflow hold of a terminal execution cannot settle', {
-      amount: Number(hold.amount),
-      executionId,
-      operations: operations.map(({ operationId, phase }) => ({
-        operationId,
-        phase,
-      })),
-      organizationId,
-      reservationId,
-    });
-    return true;
   }
 
   /** Reattaches preparing/orphan holds and closes tombstones without inventing provider failure. */

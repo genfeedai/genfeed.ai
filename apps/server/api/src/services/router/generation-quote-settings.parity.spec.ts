@@ -279,6 +279,32 @@ describe('generation quote settings (#8010)', () => {
     });
   });
 
+  it('quotes a one-size video model only at the size it makes', async () => {
+    const flash = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH;
+    row = capturedRow(flash, ModelCategory.VIDEO);
+    const quoteAt = (resolution?: string) =>
+      estimate.estimate({
+        aspectRatio: '16:9',
+        category: 'video',
+        duration: 5,
+        modelKey: flash,
+        organizationId: 'org-1',
+        prompt: 'A street at night',
+        ...(resolution ? { resolution } : {}),
+      });
+
+    const atDefault = await quoteAt();
+    expect(atDefault.credits).toBeGreaterThan(0);
+    expect(await quoteAt('720p')).toEqual(atDefault);
+    expect(await quoteAt('1080p')).toMatchObject({
+      credits: null,
+      isAvailable: false,
+      unavailableDetail:
+        'This model does not support the requested resolution; use one of 720p.',
+      unavailableReason: AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
+    });
+  });
+
   describe('FLUX.3', () => {
     const FLUX_3 = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_3_IMAGE;
 

@@ -45,3 +45,13 @@ export const SETTINGS_MODAL_PAGE_IDS: Record<
     'progress',
   ],
 };
+
+/** The pages inside a page, which the menu shows as their parent. */
+export const SETTINGS_MODAL_SUBPAGE_IDS: Partial<
+  Record<SettingsModalScope, Readonly<Record<string, readonly string[]>>>
+> = {
+  brand: {
+    agent: ['context', 'learning', 'receipts'],
+    'brand-kit': ['rules', 'setup'],
+  },
+};

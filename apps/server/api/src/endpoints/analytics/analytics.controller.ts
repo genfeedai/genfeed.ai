@@ -103,9 +103,7 @@ export class AnalyticsController {
   ): Promise<void> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
-    // The export carries per-post titles and refreshes metrics from the
-    // provider with the exporting organization's own stored credentials, so it
-    // is owned-organization only for every caller, superadmins included.
+    // Identifiable post titles stay in the caller's own organization, even for superadmins.
     const targetOrganizationId = resolveOwnedAnalyticsTenantScope(user, {
       query: { organizationId: query.organizationId },
     });

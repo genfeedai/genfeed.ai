@@ -34,8 +34,11 @@ export interface ICreatorEarningsByArticle {
 export interface ICreatorEarnings {
   byArticle: ICreatorEarningsByArticle[];
   bySource: ICreatorEarningsBySource[];
-  /** Earned credits still in the wallet (spends use purchased credits first). */
-  earnedBalance: number;
+  /**
+   * Earned credits still in the wallet (spends use purchased credits first).
+   * Null for a member held to some brands: the wallet is not split by brand.
+   */
+  earnedBalance: number | null;
   /** Net credits received since the start of the current UTC month. */
   thisMonth: number;
   /** Net credits received, all time. */

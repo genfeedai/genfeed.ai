@@ -228,6 +228,40 @@ describe.skipIf(!connectionString)('period measurements on PostgreSQL', () => {
     return new AnalyticsService(prisma as never, {} as never, logger as never);
   }
 
+  it('matches Top Content gains at the 5,000-post export limit and leaves unmeasured posts blank', async () => {
+    await client.query(`INSERT INTO posts (id,"publishedAt","organizationId","brandId",platform)
+      SELECT 'export-' || n, '2026-01-02'::timestamp, 'org', 'brand', 'twitter' FROM generate_series(1,5000) n;
+      INSERT INTO post_analytics ("postId", platform, date, "organizationId", "brandId", "totalViews")
+      SELECT 'export-' || n, 'TWITTER', '2026-01-03'::timestamp, 'org', 'brand', n FROM generate_series(1,4999) n;
+      INSERT INTO post_analytics ("postId", platform, date, "organizationId", "brandId", "totalViews")
+      VALUES ('export-1', 'INSTAGRAM', '2026-01-03', 'org', 'brand', 500);`);
+    const service = analyticsService();
+    const destinations = new Map<string, string>();
+    for (let i = 1; i <= 5000; i++) destinations.set(`export-${i}`, 'TWITTER');
+    const gains = await service.getPostPeriodGains({
+      ...dates,
+      organizationId: 'org',
+      destinations,
+    });
+
+    expect(gains.size).toBe(4999);
+    expect(gains.get('export-1')?.views).toBe(1);
+    expect(gains.has('export-5000')).toBe(false);
+    const top = await service.getTopContent(
+      '2026-01-02',
+      '2026-01-04',
+      1,
+      AnalyticsMetric.VIEWS,
+      'brand',
+      CredentialPlatform.TWITTER,
+      'org',
+    );
+    expect(top[0]).toMatchObject({
+      postId: 'export-4999',
+      totalViews: gains.get('export-4999')?.views,
+    });
+  });
+
   it('counts only measured posts owned by the snapshot tenant as hook evidence', async () => {
     for (const id of ['measured', 'zero', 'missing', 'foreign', 'deleted']) {
       await post(id);

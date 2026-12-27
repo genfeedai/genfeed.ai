@@ -88,11 +88,17 @@ vi.mock('next-intl', async () => {
 vi.mock('./BrandSettingsPages', async () => {
   const { useState } = await import('react');
   return {
-    default: function BrandPagesStub({ page }: { page: string }) {
+    default: function BrandPagesStub({
+      page,
+      subpage,
+    }: {
+      page: string;
+      subpage?: string;
+    }) {
       const [draft, setDraft] = useState('');
       return (
         <div data-testid="page-stub">
-          {`brand:${page}`}
+          {subpage ? `brand:${page}:${subpage}` : `brand:${page}`}
           <input
             aria-label="Draft"
             onChange={(event) => setDraft(event.target.value)}
@@ -143,6 +149,47 @@ describe('SettingsModal', () => {
     render(<SettingsModal />);
 
     expect(screen.queryByTestId('settings-modal')).not.toBeInTheDocument();
+  });
+
+  it.each(['agents', 'credits'])('insets the bare %s page', async (page) => {
+    modal.pageId = `organization/${page}`;
+    render(<SettingsModal />);
+    const stub = await screen.findByTestId('page-stub');
+    expect(stub).toHaveTextContent(`organization:${page}`);
+    expect(stub.parentElement).toHaveClass('p-5', 'sm:p-6');
+  });
+
+  it('leaves the inset to a page with its own Container', async () => {
+    modal.pageId = 'organization/members';
+    render(<SettingsModal />);
+    const stub = await screen.findByTestId('page-stub');
+    expect(stub).toHaveTextContent('organization:members');
+    expect(stub.parentElement).not.toHaveClass('p-5');
+  });
+
+  it('opens a page inside a page under its parent row', async () => {
+    modal.pageId = 'brand/agent/context';
+    render(<SettingsModal />);
+    expect(await screen.findByTestId('page-stub')).toHaveTextContent(
+      'brand:agent:context',
+    );
+    expect(screen.getByTestId('settings-modal-title')).toHaveTextContent(
+      /^Agent settings$/i,
+    );
+  });
+
+  it('opens the parent of an unknown page inside a page', async () => {
+    modal.pageId = 'brand/agent/nope';
+    render(<SettingsModal />);
+    expect((await screen.findByTestId('page-stub')).textContent).toBe(
+      'brand:agent',
+    );
+  });
+
+  it('names each brand menu group once', () => {
+    modal.pageId = 'brand/profile';
+    render(<SettingsModal />);
+    expect(menu().getAllByText('Brand')).toHaveLength(1);
   });
 
   it('aligns the bare Modules grid with the modal heading', async () => {

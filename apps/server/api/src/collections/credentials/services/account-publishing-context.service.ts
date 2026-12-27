@@ -3,6 +3,10 @@ import type { CredentialDocument } from '@api/collections/credentials/schemas/cr
 import { AccountHealthService } from '@api/collections/credentials/services/account-health.service';
 import { CredentialPublishingReadinessService } from '@api/collections/credentials/services/credential-publishing-readiness.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import {
+  POST_STATUS_SELECT,
+  projectPostState,
+} from '@api/collections/posts/services/post-document-projection.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -146,7 +150,7 @@ export class AccountPublishingContextService {
           id: true,
           label: true,
           platform: true,
-          status: true,
+          ...POST_STATUS_SELECT,
         },
         take: 5,
         where: scopedWhere(params.organizationId, {
@@ -197,7 +201,7 @@ export class AccountPublishingContextService {
           id: post.id,
           label: post.label ?? undefined,
           platform: normalizeCredentialPlatform(post.platform),
-          status: String(post.status ?? '').toLowerCase() || undefined,
+          status: projectPostState(post).status,
         }),
       ),
       sourceLineage: params.sourceLineage,

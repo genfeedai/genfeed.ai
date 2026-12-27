@@ -56,6 +56,7 @@ export default function HeaderTabs({
       label: tab.label,
       matchMode: tab.matchMode,
       matchPaths: tab.matchPaths,
+      scroll: tab.scroll,
       value: tabValue(tab),
     }));
     const chosen = options.find(

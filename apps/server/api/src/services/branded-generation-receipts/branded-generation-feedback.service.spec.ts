@@ -77,6 +77,14 @@ const livePost = (description = GENERATED, reviewDecision: unknown = null) => ({
 
 describe('BrandedGenerationFeedbackService', () => {
   describe('get', () => {
+    it('reports the current post state after the draft is scheduled', async () => {
+      const { service } = setup({
+        post: { ...livePost(), targetExecutionState: 'scheduled' },
+      });
+      const { implicit } = await service.get(actor, 'receipt');
+      expect(implicit.postStatus).toBe('scheduled');
+    });
+
     it('returns no rating when the member has not rated', async () => {
       const { service, access } = setup({ post: livePost() });
       expect(await service.get(actor, 'receipt')).toEqual({

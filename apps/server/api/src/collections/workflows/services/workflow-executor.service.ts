@@ -416,6 +416,13 @@ export class WorkflowExecutorService {
         variations: execution.inputValues?.variations,
       };
     }
+    if (status === WorkflowExecutionStatus.FAILED) {
+      await this.generationBilling?.recordResume(
+        executionId,
+        event.organizationId,
+        event.type === 'resume',
+      );
+    }
     const continueRun = () =>
       this.executeWorkflowDocumentWithActionOrigin(
         { ...normalizedWorkflow, userId: actorUserId },

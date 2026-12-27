@@ -49,6 +49,7 @@ import {
 } from '@genfeedai/contracts/interfaces';
 import {
   getDefaultVideoResolution,
+  getFixedVideoResolution,
   getVideoResolutionsByModel,
 } from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
 import { isAutoStudioModelKey } from '@genfeedai/pricing';
@@ -147,17 +148,23 @@ function unavailableQuote(
 /**
  * The requested resolution in the catalogue's spelling, matched in any case as
  * dispatch does; undefined when the model does not offer it. A model without a
- * resolution table keeps the request as sent.
+ * resolution table or a known fixed size keeps the request as sent.
  */
 function matchVideoResolution(
   modelKey: string,
   requested: string,
 ): string | undefined {
-  const options = getVideoResolutionsByModel(modelKey);
-  if (options.length === 0) return requested;
-  return options.find(
-    ({ value }) => value.toLowerCase() === requested.toLowerCase(),
-  )?.value;
+  const supported = listVideoResolutions(modelKey);
+  if (supported.length === 0) return requested;
+  return supported.find(
+    (value) => value.toLowerCase() === requested.toLowerCase(),
+  );
+}
+
+function listVideoResolutions(modelKey: string): string[] {
+  const fixed = getFixedVideoResolution(modelKey);
+  if (fixed) return [fixed];
+  return getVideoResolutionsByModel(modelKey).map(({ value }) => value);
 }
 
 function isPricingUnresolved(error: unknown): boolean {
@@ -345,9 +352,7 @@ export class AgentGenerationEstimateService {
           ? matchVideoResolution(modelKey, input.resolution)
           : input.resolution;
       if (input.resolution && !resolution) {
-        const supported = getVideoResolutionsByModel(modelKey)
-          .map(({ value }) => value)
-          .join(', ');
+        const supported = listVideoResolutions(modelKey).join(', ');
         return unavailableQuote(
           AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
           modelKey,
