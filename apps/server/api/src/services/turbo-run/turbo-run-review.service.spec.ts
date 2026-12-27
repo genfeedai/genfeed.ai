@@ -9,6 +9,7 @@ import { toPrismaTurboRunStatus } from '@api/services/turbo-run/turbo-run-status
 import {
   ContentFormat,
   ReviewDecision,
+  ReviewRejectionReason,
   TargetExecutionState,
   TurboRunItemStatus,
   TurboRunStatus,
@@ -228,6 +229,27 @@ describe('TurboRunReviewService.getTurboRuns', () => {
     );
     expect(turboRun.count).toHaveBeenCalledWith({ where });
   });
+
+  it('keeps only runs with a finished draft nobody decided on', async () => {
+    await service.getTurboRuns('org-1', { needsReview: true });
+
+    const where = {
+      isDeleted: false,
+      organizationId: 'org-1',
+      turboRunItems: {
+        some: {
+          isDeleted: false,
+          organizationId: 'org-1',
+          reviewDecision: null,
+          status: TurboRunItemStatus.COMPLETED,
+        },
+      },
+    };
+    expect(turboRun.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where }),
+    );
+    expect(turboRun.count).toHaveBeenCalledWith({ where });
+  });
 });
 
 describe('TurboRunReviewService.cancelTurboRun', () => {
@@ -439,6 +461,45 @@ describe('TurboRunReviewService harness review feedback', () => {
       sourceType: 'turbo_run_item',
       userId: 'user-1',
     });
+  });
+
+  it('stores the picked refusal reason and passes it on with the note', async () => {
+    const record = createTurboRunRecord([
+      {
+        caption: 'We are thrilled to announce',
+        id: 'item-1',
+        status: TurboRunItemStatus.COMPLETED,
+      },
+    ]);
+    turboRun.findFirst.mockResolvedValue(record);
+
+    const summary = await service.rejectItems(
+      'run-1',
+      ['item-1'],
+      'org-1',
+      'Nobody talks like this',
+      'user-1',
+      undefined,
+      ReviewRejectionReason.OFF_VOICE,
+    );
+
+    expect(summary.items[0]).toMatchObject({
+      rejectionReason: 'off_voice',
+      reviewEvents: [
+        expect.objectContaining({
+          feedback: 'Nobody talks like this',
+          rejectionReason: 'off_voice',
+        }),
+      ],
+      reviewFeedback: 'Nobody talks like this',
+    });
+    expect(
+      harnessReviewFeedbackService.recordReviewDecision,
+    ).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reason: 'Does not sound like the brand: Nobody talks like this',
+      }),
+    );
   });
 
   it('feeds a request-changes item back to the harness profile', async () => {

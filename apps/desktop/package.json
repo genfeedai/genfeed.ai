@@ -12,6 +12,9 @@
     "directories": {
       "output": "release"
     },
+    "electronFuses": {
+      "enableCookieEncryption": true
+    },
     "extraMetadata": {
       "main": "dist/main.js"
     },

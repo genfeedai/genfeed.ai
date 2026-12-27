@@ -469,7 +469,8 @@
     "back": "Zurück",
     "customize": "Seitenleiste anpassen",
     "done": "Fertig",
-    "reorderPage": "{page} verschieben"
+    "reorderPage": "{page} verschieben",
+    "approvalsBadge": "{count, plural, one {# Inhalt wartet auf Ihre Entscheidung} other {# Inhalte warten auf Ihre Entscheidung}}"
   },
   "appRail": {
     "apps": "Apps",
@@ -676,6 +677,10 @@
     "newsletter": {
       "label": "Newsletter",
       "description": "Ausgaben schreiben, Abonnenten verwalten und E-Mail-Zustellung verfolgen."
+    },
+    "approvals": {
+      "label": "Freigaben",
+      "description": "Geben Sie frei oder lehnen Sie ab, was erstellt wurde."
     }
   },
   "seatRetention": {

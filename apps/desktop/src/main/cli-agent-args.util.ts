@@ -6,6 +6,8 @@ import {
 } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
 import {
   CODEX_IGNORE_USER_CONFIG_FLAG,
+  DESKTOP_BROWSER_APPROVAL_TIMEOUT_MS,
+  GENFEED_BROWSER_MCP_SERVER_NAME,
   GENFEED_MCP_SERVER_NAME,
   GENFEED_MCP_TOKEN_ENV_VAR,
   GENFEED_STUDIO_MCP_SERVER_NAME,
@@ -14,7 +16,12 @@ import {
 /** The only built-in Claude Code tool a workspace session gets. */
 const CLAUDE_WORKSPACE_TOOL = 'Bash';
 
+/** A browser call waits while the user decides, then still has to finish. */
+const BROWSER_CALL_TIMEOUT_MS = DESKTOP_BROWSER_APPROVAL_TIMEOUT_MS + 60_000;
+
 export interface ClaudeCliArgsInput {
+  /** Include the Desktop browser in pre-approved tools; it asks by itself. */
+  hasBrowserMcp?: boolean;
   /** Include the loopback `genfeed_studio` MCP server in pre-approved tools. */
   hasStudioMcp?: boolean;
   mcpConfigPath: string;
@@ -46,6 +53,7 @@ export function buildClaudeCliArgs(input: ClaudeCliArgsInput): string[] {
   const allowedTools = [
     `mcp__${GENFEED_MCP_SERVER_NAME}`,
     ...(input.hasStudioMcp ? [`mcp__${GENFEED_STUDIO_MCP_SERVER_NAME}`] : []),
+    ...(input.hasBrowserMcp ? [`mcp__${GENFEED_BROWSER_MCP_SERVER_NAME}`] : []),
     ...(workspace ? [CLAUDE_WORKSPACE_TOOL] : []),
   ].join(',');
 
@@ -86,6 +94,8 @@ function localTurnHeaders(localTurn: LocalTurnIds): Record<string, string> {
 }
 
 export interface CodexCliArgsInput {
+  /** Optional loopback `/mcp/browser` endpoint of the Desktop browser. */
+  browserMcpEndpoint?: string | null;
   localTurn: LocalTurnIds;
   mcpEndpoint: string;
   /** A model the user's Codex can run; omitted, the CLI decides. */
@@ -139,6 +149,7 @@ export function buildCodexCliArgs(input: CodexCliArgsInput): string[] {
   const headersToml = `{${Object.entries(localTurnHeaders(input.localTurn))
     .map(([name, value]) => `${toTomlString(name)}=${toTomlString(value)}`)
     .join(',')}}`;
+  const browserServer = `mcp_servers.${GENFEED_BROWSER_MCP_SERVER_NAME}`;
   const studioServer = `mcp_servers.${GENFEED_STUDIO_MCP_SERVER_NAME}`;
   const options = [
     'exec',
@@ -169,6 +180,21 @@ export function buildCodexCliArgs(input: CodexCliArgsInput): string[] {
           `${studioServer}.http_headers=${headersToml}`,
         ]
       : []),
+    ...(input.browserMcpEndpoint
+      ? [
+          '-c',
+          `${browserServer}.url=${toTomlString(input.browserMcpEndpoint)}`,
+          '-c',
+          `${browserServer}.bearer_token_env_var=${toTomlString(GENFEED_MCP_TOKEN_ENV_VAR)}`,
+          // The browser asks the user itself; with approvals off, Codex would
+          // refuse every tool that may write.
+          '-c',
+          `${browserServer}.default_tools_approval_mode="approve"`,
+          // Codex gives up on a waiting call after 60 s otherwise.
+          '-c',
+          `${browserServer}.tool_timeout_sec=${String(BROWSER_CALL_TIMEOUT_MS / 1000)}`,
+        ]
+      : []),
   ];
 
   return input.resumeSessionId
@@ -187,6 +213,7 @@ export interface ClaudeMcpConfigFile {
  * removed as soon as the turn ends.
  */
 export async function writeClaudeMcpConfig(params: {
+  browserMcpEndpoint?: string | null;
   directory: string;
   localTurn: LocalTurnIds;
   mcpEndpoint: string;
@@ -215,6 +242,17 @@ export async function writeClaudeMcpConfig(params: {
               headers,
               type: 'http',
               url: params.studioMcpEndpoint,
+            },
+          }
+        : {}),
+      ...(params.browserMcpEndpoint
+        ? {
+            [GENFEED_BROWSER_MCP_SERVER_NAME]: {
+              headers,
+              // Claude Code gives up on a waiting call after 60 s otherwise.
+              timeout: BROWSER_CALL_TIMEOUT_MS,
+              type: 'http',
+              url: params.browserMcpEndpoint,
             },
           }
         : {}),

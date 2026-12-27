@@ -21,6 +21,7 @@ import {
 import { ApiKeyScope } from '@genfeedai/contracts';
 import type {
   IReviewInboxBatchDecisionResult,
+  IReviewInboxCount,
   IScheduledReleaseBatchReview,
   JsonApiCollectionResponse,
   JsonApiSingleResponse,
@@ -88,6 +89,28 @@ export class ReviewInboxController {
       docs: items,
       total: items.length,
     });
+  }
+
+  @TenantReadPolicy('selected')
+  @Get('count')
+  @ApiOperation({
+    summary: 'How many drafts and requests wait for a decision',
+  })
+  async count(
+    @Req() req: Request,
+    @CurrentUser() user: User,
+  ): Promise<IReviewInboxCount> {
+    const scope = resolveTenantReadScope(user);
+    const access = await this.reviewInbox.resolveViewerAccess(
+      Object.assign(req, { user }),
+      scope,
+    );
+    return {
+      waitingCount: await this.reviewInbox.countWaiting(
+        { brandId: scope.brandId, organizationId: scope.organizationId },
+        access,
+      ),
+    };
   }
 
   @TenantReadPolicy('selected')

@@ -19,7 +19,6 @@ const SWITCH_LATENCY_MS = 600;
 const FIRST_ORG = {
   brand: { id: 'brand-1', label: 'Brand 1' },
   id: 'mock-org-id-e2e-test',
-  isActive: true,
   isOwner: true,
   label: 'Test Organization',
   slug: 'test-org',
@@ -27,7 +26,6 @@ const FIRST_ORG = {
 const SECOND_ORG = {
   brand: { id: 'brand-2', label: 'Brand 2' },
   id: 'mock-org-id-second',
-  isActive: false,
   isOwner: false,
   label: 'Second Studio',
   slug: 'second-studio',
@@ -37,17 +35,25 @@ async function mockTwoOrganizations(
   page: Page,
   { failsToSwitch = false } = {},
 ): Promise<void> {
+  // The app asks which organization is active before it shows the new one.
+  let activeId = FIRST_ORG.id;
   await page.route('**/v1/organizations**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     if (request.method() === 'GET' && url.searchParams.get('mine') === 'true') {
-      await route.fulfill({ json: [FIRST_ORG, SECOND_ORG] });
+      await route.fulfill({
+        json: [FIRST_ORG, SECOND_ORG].map((organization) => ({
+          ...organization,
+          isActive: organization.id === activeId,
+        })),
+      });
       return;
     }
     if (request.method() === 'PATCH' && url.pathname.endsWith('/activate')) {
       const isSecond = url.pathname.includes(SECOND_ORG.id);
       if (isSecond) await waitRealTime(SWITCH_LATENCY_MS);
       const target = isSecond ? SECOND_ORG : FIRST_ORG;
+      if (!(isSecond && failsToSwitch)) activeId = target.id;
       await route.fulfill(
         isSecond && failsToSwitch
           ? {

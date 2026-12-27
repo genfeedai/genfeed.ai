@@ -579,39 +579,38 @@ ${renderRelated([SLUGS.gettingStarted, SLUGS.brand, SLUGS.approvalQueue])}
 `;
 
 const APPROVAL_QUEUE = `
-<p>The approval queue is where generated drafts wait for a person to decide
-before anything is published. It lists drafts from generated batches that are
-waiting for a human decision, and lets you approve, reject, or send them back
-with notes.</p>
+<p>Approvals is where generated drafts wait for a person to decide before
+anything is published. You read one piece at a time, in full, and approve it,
+refuse it, or send it back with notes.</p>
 
-<h2>Open the queue</h2>
-<p>Go to <strong>Publishing &rarr; Posts</strong> and switch the view to
-<strong>Approvals</strong>
-(<code>/{orgSlug}/{brandSlug}/publishing/approvals</code>). The
-<strong>Approval queue</strong> opens on items that are <strong>Ready</strong>.
-Items waiting for review also appear on the home screen under
-<strong>Attention queue</strong>, with <strong>Approve</strong> and
-<strong>Open queue</strong> shortcuts. When nothing needs a decision it reads
-"Nothing is waiting for review."</p>
+<h2>Open Approvals</h2>
+<p>Choose <strong>Approvals</strong> at the top of the main menu
+(<code>/{orgSlug}/{brandSlug}/publishing/approvals</code>). The number beside
+it is how many pieces wait for you in the open brand. The page opens on the
+first piece that is <strong>Ready</strong>. Items waiting for review also
+appear on the home screen under <strong>Attention queue</strong>.</p>
 
-<h2>Filter by status</h2>
-<p>Use the status filter to show <strong>Ready</strong>,
-<strong>Pending</strong>, <strong>Approved</strong>, <strong>Changes</strong>,
-<strong>Failed</strong>, <strong>Skipped</strong> or <strong>All
-statuses</strong>.</p>
+<h2>Read one by one, or see them all</h2>
+<p><strong>One by one</strong> shows a whole post or article, with
+<strong>Previous</strong> and <strong>Next</strong> to move through the queue.
+<strong>All</strong> shows every piece as a card; choose a card to open it.</p>
 
 <h2>Make a decision</h2>
-<p>Select an item to see its preview and the <strong>Decision</strong> panel:
-"Approve, request changes, or reject this post." Add context in the
-<strong>Revision guidance or rejection context</strong> box, then choose:</p>
 <ul>
-  <li><strong>Approve and schedule</strong>, or <strong>Approve and open
-  draft</strong> for an item that already has a post but no schedule.</li>
+  <li><strong>Approve</strong> to let it publish on its date. When a post has
+  no date yet, its schedule opens so you can choose one.</li>
   <li><strong>Request changes</strong> to send it back with your notes.</li>
-  <li><strong>Reject</strong> to decline it.</li>
+  <li><strong>Refuse</strong> to decline it. Choose the reason that fits and
+  the next piece opens.</li>
 </ul>
-<p>To handle several at once, choose <strong>Add to bulk selection</strong> on
-each item. You can also discard a whole batch with <strong>Discard
+<p>To handle several at once, choose <strong>All</strong>, select the cards and
+approve or refuse them together.</p>
+
+<h2>Filter the queue</h2>
+<p>Use the filters to show <strong>Ready</strong>, <strong>Pending</strong>,
+<strong>Approved</strong>, <strong>Changes</strong>, <strong>Failed</strong>,
+<strong>Skipped</strong> or <strong>All statuses</strong>, or to keep to one
+batch. With one batch open you can discard it with <strong>Discard
 batch</strong>.</p>
 
 <h2>Turn the approval gate on or off</h2>

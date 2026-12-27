@@ -7,7 +7,7 @@ const webAppPath = path.resolve(process.cwd(), 'apps/web');
 
 export default defineConfig({
   testDir: path.resolve(__dirname, '../e2e/tests/desktop'),
-  testMatch: 'desktop-runtime-electron.spec.ts',
+  testMatch: 'desktop-*-electron.spec.ts',
   fullyParallel: false,
   workers: 1,
   retries: 0,

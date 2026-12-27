@@ -8,6 +8,7 @@ import type {
   IDesktopCliAgentPermissionRequestEvent,
   IDesktopCliAgentPermissionResponse,
 } from '@genfeedai/contracts/desktop';
+import { DESKTOP_BROWSER_PERMISSION_KIND } from '@genfeedai/contracts/desktop';
 import type {
   AcpPermissionOption,
   AcpRequestPermissionParams,
@@ -271,7 +272,10 @@ function extractCommandPreview(
   toolCall: AcpRequestPermissionParams['toolCall'],
 ): string | undefined {
   const full = extractRawCommandText(toolCall);
-  return full ? full.slice(0, 300) : undefined;
+  // The text about to be sent is what the user approves, so it is shown whole.
+  return toolCall?.kind === DESKTOP_BROWSER_PERMISSION_KIND
+    ? full
+    : full?.slice(0, 300);
 }
 
 function extractWorkspaceAllowKey(
@@ -366,7 +370,11 @@ export class AcpPermissionBroker {
     emitRequest: (event: IDesktopCliAgentPermissionRequestEvent) => void;
     permissionParams: AcpRequestPermissionParams;
     redactSecrets: (value: string) => string;
+    /** Withdraws the request when it fires. */
+    signal?: AbortSignal;
     threadId: string;
+    /** How long this one request waits, when not the usual time. */
+    timeoutMs?: number;
     turnId: string;
     workspaceRoot: string | null;
   }): Promise<AcpRequestPermissionResult> {
@@ -374,10 +382,13 @@ export class AcpPermissionBroker {
       emitRequest,
       permissionParams,
       redactSecrets,
+      signal,
       threadId,
+      timeoutMs = this.permissionTimeoutMs,
       turnId,
       workspaceRoot,
     } = params;
+    if (signal?.aborted) return { outcome: { outcome: 'cancelled' } };
     const options = Array.isArray(permissionParams.options)
       ? permissionParams.options
       : [];
@@ -421,14 +432,17 @@ export class AcpPermissionBroker {
 
     return new Promise<AcpRequestPermissionResult>((resolve) => {
       const timer =
-        this.permissionTimeoutMs > 0
+        timeoutMs > 0
           ? setTimeout(() => {
               this.pending.delete(requestId);
               this.options.onSettled?.(requestId);
               resolve(selectReject(options));
-            }, this.permissionTimeoutMs)
+            }, timeoutMs)
           : null;
       timer?.unref();
+      signal?.addEventListener('abort', () => this.cancel(requestId), {
+        once: true,
+      });
 
       this.pending.set(requestId, {
         options,
@@ -503,27 +517,23 @@ export class AcpPermissionBroker {
 
   cancelTurnPermissions(turnId: string): void {
     for (const [requestId, entry] of this.pending.entries()) {
-      if (entry.turnId !== turnId) {
-        continue;
-      }
-      this.pending.delete(requestId);
-      if (entry.timer) {
-        clearTimeout(entry.timer);
-      }
-      this.options.onSettled?.(requestId);
-      entry.resolve({ outcome: { outcome: 'cancelled' } });
+      if (entry.turnId === turnId) this.cancel(requestId);
     }
   }
 
-  disposeAll(): void {
-    for (const [requestId, entry] of this.pending.entries()) {
-      this.pending.delete(requestId);
-      if (entry.timer) {
-        clearTimeout(entry.timer);
-      }
-      this.options.onSettled?.(requestId);
-      entry.resolve({ outcome: { outcome: 'cancelled' } });
+  private cancel(requestId: string): void {
+    const entry = this.pending.get(requestId);
+    if (!entry) return;
+    this.pending.delete(requestId);
+    if (entry.timer) {
+      clearTimeout(entry.timer);
     }
+    this.options.onSettled?.(requestId);
+    entry.resolve({ outcome: { outcome: 'cancelled' } });
+  }
+
+  disposeAll(): void {
+    for (const requestId of this.pending.keys()) this.cancel(requestId);
     this.workspaceAllowlist.clear();
   }
 }
