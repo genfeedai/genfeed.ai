@@ -934,11 +934,12 @@ export class WorkflowExecutionsService extends BaseService<
   async buildCustomerListWhere(
     organizationId: string,
     query: WorkflowExecutionQueryDto,
+    viewerId: string,
   ) {
     const scope = await resolveCustomerExecutionScope(
       this.prisma,
       organizationId,
-      query,
+      { ...query, viewerId },
     );
     return scope.where;
   }
@@ -956,13 +957,17 @@ export class WorkflowExecutionsService extends BaseService<
   async getCustomerSummary(
     organizationId: string,
     query: WorkflowExecutionQueryDto,
+    viewerId: string,
     dayStart: Date,
     dayEnd: Date,
   ) {
     return readWorkflowExecutionSummary(
       this.prisma,
       organizationId,
-      await resolveCustomerExecutionScope(this.prisma, organizationId, query),
+      await resolveCustomerExecutionScope(this.prisma, organizationId, {
+        ...query,
+        viewerId,
+      }),
       dayStart,
       dayEnd,
     );

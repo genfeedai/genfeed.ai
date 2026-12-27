@@ -16,6 +16,10 @@ vi.mock(
   }),
 );
 
+vi.mock('@hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({ href: (path: string) => `/acme/demo${path}` }),
+}));
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return {
@@ -138,7 +142,7 @@ describe('ScheduledReleaseBatchReview', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows the recorded outcome with release ids and the reason a post failed', () => {
+  it('shows the recorded outcome with scheduled post links and the reason a post failed', () => {
     const data = review({
       posts: [
         post(0, { releaseId: 'rel_abc' }),
@@ -152,7 +156,9 @@ describe('ScheduledReleaseBatchReview', () => {
     expect(
       screen.getByText('1 scheduled, 1 could not be scheduled'),
     ).toBeInTheDocument();
-    expect(screen.getByText('rel_abc')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Open scheduled post' }),
+    ).toHaveAttribute('href', '/acme/demo/publishing/calendar?release=rel_abc');
     expect(
       screen.getByText('The account needs to be reconnected.'),
     ).toBeInTheDocument();

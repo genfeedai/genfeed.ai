@@ -10,6 +10,7 @@ import type { PrismaFindAllInput } from '@api/shared/services/base/base.service'
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { Prisma } from '@genfeedai/prisma';
+import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
 import { traced } from '@libs/tracing/traced';
 
@@ -22,7 +23,10 @@ type CustomerExecutionQuery = Pick<
   | 'strategyId'
   | 'trigger'
   | 'workflowId'
->;
+> & {
+  /** Who asks. A caller limited to some brands sees only their own batch runs. */
+  viewerId?: string;
+};
 
 /**
  * Columns the run history can be ordered by. A run's name and credits are
@@ -137,6 +141,27 @@ function proactiveBrandPath(
 }
 
 /**
+ * Agent and batch runs sit on shared system workflows, which have no brand, so
+ * the brand limit does not reach them through their workflow. A limited caller
+ * gets the agent runs recorded for one of their brands. A batch run records no
+ * brand, so they get only the ones they started. Empty without a limit.
+ */
+function agentRunsWithinLimit(): Prisma.WorkflowExecutionWhereInput {
+  const brandIds = getBrandLimit();
+  if (!brandIds) return {};
+  // Prisma drops a nested empty OR, which would match every run.
+  return brandIds.length > 0
+    ? { OR: brandIds.map((id) => ({ result: proactiveBrandPath(id) })) }
+    : { id: { in: [] } };
+}
+
+function batchRunsWithinLimit({
+  viewerId,
+}: CustomerExecutionQuery): Prisma.WorkflowExecutionWhereInput {
+  return getBrandLimit() ? { userId: { in: viewerId ? [viewerId] : [] } } : {};
+}
+
+/**
  * The workflows each arm of the customer-activity filter admits, resolved up
  * front so the execution query can match `workflowId IN (...)`.
  *
@@ -211,6 +236,7 @@ function buildCustomerExecutionIdsWhere(
 ): Prisma.WorkflowExecutionWhereInput {
   const proactive: Prisma.WorkflowExecutionWhereInput = {
     ...PROACTIVE_AGENT_TURN,
+    ...agentRunsWithinLimit(),
     ...(query.brandId ? { result: proactiveBrandPath(query.brandId) } : {}),
     workflowId: { in: ids.agentTurn },
   };
@@ -227,7 +253,14 @@ function buildCustomerExecutionIdsWhere(
         OR: [
           { workflowId: { in: ids.authored } },
           proactive,
-          ...(query.brandId ? [] : [{ workflowId: { in: ids.batch } }]),
+          ...(query.brandId
+            ? []
+            : [
+                {
+                  ...batchRunsWithinLimit(query),
+                  workflowId: { in: ids.batch },
+                },
+              ]),
         ],
       },
       ...(query.strategyId ? [{ strategyId: query.strategyId }] : []),
@@ -247,14 +280,29 @@ export function buildCustomerExecutionSql(
 ): Prisma.Sql {
   const isWorkflowIn = (workflowIds: string[]) =>
     Prisma.sql`"workflowId" = ANY(${workflowIds}::text[])`;
+  const brandIds = getBrandLimit();
+  const isRecordedFor = (ids: readonly string[]) =>
+    ids.length === 0
+      ? Prisma.sql`AND false`
+      : Prisma.sql`AND "result" #> '{metadata,brandId}'::text[] IN (${Prisma.join(
+          ids.map((id) => Prisma.sql`to_jsonb(${id}::text)`),
+        )})`;
   const arms = [
     isWorkflowIn(ids.authored),
     Prisma.sql`(${isWorkflowIn(ids.agentTurn)}
       AND "canonicalId" = ${PROACTIVE_AGENT_TURN.canonicalId}
       AND "source" = ${PROACTIVE_AGENT_TURN.source}
       AND "strategyId" IS NOT NULL
-      ${query.brandId ? Prisma.sql`AND "result" #> '{metadata,brandId}'::text[] = to_jsonb(${query.brandId}::text)` : Prisma.empty})`,
-    ...(query.brandId ? [] : [isWorkflowIn(ids.batch)]),
+      ${brandIds ? isRecordedFor(brandIds) : Prisma.empty}
+      ${query.brandId ? isRecordedFor([query.brandId]) : Prisma.empty})`,
+    ...(query.brandId
+      ? []
+      : [
+          brandIds
+            ? Prisma.sql`(${isWorkflowIn(ids.batch)}
+      AND "userId" = ANY(${query.viewerId ? [query.viewerId] : []}::text[]))`
+            : isWorkflowIn(ids.batch),
+        ]),
   ];
   const filters = [
     Prisma.sql`"organizationId" = ${organizationId}`,
@@ -342,7 +390,7 @@ export function buildCancellableExecutionWhere(
     isDeleted: false,
     id,
     OR: [
-      buildCustomerExecutionWhere(organizationId),
+      buildCustomerExecutionWhere(organizationId, { viewerId: userId }),
       buildOwnAgentConversationRunWhere(organizationId, userId),
     ],
   };
@@ -361,6 +409,7 @@ export function buildCustomerExecutionWhere(
 
   const proactive: Prisma.WorkflowExecutionWhereInput = {
     ...PROACTIVE_AGENT_TURN,
+    ...agentRunsWithinLimit(),
     workflow: {
       organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
       isDeleted: false,
@@ -379,6 +428,7 @@ export function buildCustomerExecutionWhere(
   // match against; a brand-filtered query correctly excludes batch runs
   // rather than guessing one.
   const batch: Prisma.WorkflowExecutionWhereInput = {
+    ...batchRunsWithinLimit(query),
     workflow: {
       organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
       isDeleted: false,

@@ -9,7 +9,6 @@ import { useLivestreamChatBotPage } from '@/features/agents/library/useLivestrea
 const mocks = vi.hoisted(() => ({
   brandId: 'brand-1' as string | undefined,
   findAllByOrganization: vi.fn(),
-  findCredentials: vi.fn(),
   getLivestreamSession: vi.fn(),
   organizationId: 'org-1',
   patch: vi.fn(),
@@ -36,12 +35,6 @@ vi.mock('@services/automation/bots.service', () => ({
       getLivestreamSession: mocks.getLivestreamSession,
       patch: mocks.patch,
     }),
-  },
-}));
-
-vi.mock('@services/organization/credentials.service', () => ({
-  CredentialsService: {
-    getInstance: () => ({ findAll: mocks.findCredentials }),
   },
 }));
 
@@ -74,12 +67,9 @@ describe('useLivestreamChatBotPage', () => {
     mocks.organizationId = 'org-1';
     mocks.findAllByOrganization.mockResolvedValue([YOUTUBE_BOT]);
     mocks.getLivestreamSession.mockResolvedValue(ACTIVE_SESSION);
-    mocks.findCredentials.mockResolvedValue([
-      { externalHandle: 'restream-main', id: 'cred-restream-1' },
-    ]);
   });
 
-  it('paints the cached bot, session and Restream picker at once when coming back', async () => {
+  it('paints the cached bot and session at once when coming back', async () => {
     const client = createTestQueryClient();
     const firstVisit = renderHook(() => useLivestreamChatBotPage('youtube'), {
       wrapper: queryClientWrapper(client),
@@ -87,21 +77,10 @@ describe('useLivestreamChatBotPage', () => {
     await waitFor(() => {
       expect(firstVisit.result.current.session?.status).toBe('active');
     });
-    await waitFor(() => {
-      expect(firstVisit.result.current.restreamCredentials).toEqual([
-        {
-          avatarUrl: null,
-          handle: 'restream-main',
-          id: 'cred-restream-1',
-          name: null,
-        },
-      ]);
-    });
     firstVisit.unmount();
 
     mocks.findAllByOrganization.mockReturnValue(new Promise(() => {}));
     mocks.getLivestreamSession.mockReturnValue(new Promise(() => {}));
-    mocks.findCredentials.mockReturnValue(new Promise(() => {}));
     const { result } = renderHook(() => useLivestreamChatBotPage('youtube'), {
       wrapper: queryClientWrapper(client),
     });
@@ -110,14 +89,7 @@ describe('useLivestreamChatBotPage', () => {
     expect(result.current.form.label).toBe('Friday Stream Bot');
     expect(result.current.form.youtubeChannelId).toBe('UC-friday');
     expect(result.current.session?.status).toBe('active');
-    expect(result.current.restreamCredentials).toEqual([
-      {
-        avatarUrl: null,
-        handle: 'restream-main',
-        id: 'cred-restream-1',
-        name: null,
-      },
-    ]);
+    expect(result.current.isUnbrandedBot).toBe(false);
   });
 
   it('never shows one brand’s bot under another brand', async () => {
@@ -132,7 +104,6 @@ describe('useLivestreamChatBotPage', () => {
 
     mocks.brandId = 'brand-2';
     mocks.findAllByOrganization.mockReturnValue(new Promise(() => {}));
-    mocks.findCredentials.mockReturnValue(new Promise(() => {}));
     const { result } = renderHook(() => useLivestreamChatBotPage('youtube'), {
       wrapper: queryClientWrapper(client),
     });
@@ -140,7 +111,6 @@ describe('useLivestreamChatBotPage', () => {
     expect(result.current.isLoading).toBe(true);
     expect(result.current.form.label).toBe('Livestream Chat Bot');
     expect(result.current.session).toBeNull();
-    expect(result.current.restreamCredentials).toEqual([]);
   });
 
   it('re-reads a brandless bot under another brand after it is saved here', async () => {

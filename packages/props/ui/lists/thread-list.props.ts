@@ -51,7 +51,7 @@ interface ThreadListRowBaseProps {
   /** The thread open on the page now. */
   isCurrent?: boolean;
   /**
-   * The thread's picture: a thumbnail or an avatar, 32px, or 56px with
+   * The thread's picture: a thumbnail or an avatar, 24px with `sm`, 32px, or 56px with
    * `pictureSize="lg"`. The status then moves from an icon in front of the title
    * to a named one under it.
    */
@@ -66,10 +66,11 @@ interface ThreadListRowBaseProps {
    */
   onIntentChange?: (hasIntent: boolean) => void;
   /**
+   * `sm` fits one line, ending with the time or, without one, the status.
    * `lg` leads with the picture, up to 56px, and the status and the subtitle each get
    * a line of their own.
    */
-  pictureSize?: 'md' | 'lg';
+  pictureSize?: 'sm' | 'md' | 'lg';
   /**
    * Makes the row selectable: a checkbox takes the picture's or the status
    * icon's place on hover or focus. Touch shows it only while something is
