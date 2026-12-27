@@ -1,5 +1,6 @@
 'use client';
 
+import { ButtonVariant } from '@genfeedai/contracts';
 import type { AccountHealthSummary } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { BrandDetailSocialConnection } from '@genfeedai/props/pages/brand-detail.props';
@@ -8,8 +9,9 @@ import type {
   AccountRowStatus,
   AccountsTableProps,
 } from '@props/pages/brand-integrations.props';
-import type { TableAction, TableColumn } from '@props/ui/display/table.props';
+import type { TableColumn } from '@props/ui/display/table.props';
 import AppTable from '@ui/display/table/Table';
+import { Button } from '@ui/primitives/button';
 import { ChevronDown, Link2, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -109,38 +111,41 @@ export default function AccountsTable({
       className: 'w-px whitespace-nowrap',
       header: translate('accountsTableStatus'),
       key: 'status',
-      render: ({ status }) => (
-        <span className="inline-flex items-center gap-2 text-sm">
-          <span
-            aria-hidden="true"
-            className={cn(
-              'size-1.5 shrink-0 rounded-full',
-              STATUS_DOT_CLASS_NAMES[status.tone],
-            )}
-          />
-          {translate(status.label)}
-        </span>
-      ),
+      render: (row) => {
+        const { credentialId } = row.connection;
+        const isOpen = openCredentialId === credentialId;
+        const statusId = `account-status-${credentialId}`;
+        return (
+          <Button
+            aria-describedby={statusId}
+            aria-expanded={isOpen}
+            ariaLabel={translate('readiness.showDetails', {
+              account: getConnectionLabel(row.connection),
+            })}
+            className="flex w-full cursor-pointer items-center gap-2 text-sm"
+            onClick={() => toggle(row)}
+            variant={ButtonVariant.UNSTYLED}
+            withWrapper={false}
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                'size-1.5 shrink-0 rounded-full',
+                STATUS_DOT_CLASS_NAMES[row.status.tone],
+              )}
+            />
+            <span id={statusId}>{translate(row.status.label)}</span>
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                'ml-auto size-4 shrink-0 text-muted-foreground',
+                isOpen && 'rotate-180',
+              )}
+            />
+          </Button>
+        );
+      },
       sortable: false,
-    },
-  ];
-
-  const detailsLabel = ({ connection }: AccountRow) =>
-    translate('readiness.showDetails', {
-      account: getConnectionLabel(connection),
-    });
-  const actions: TableAction<AccountRow>[] = [
-    {
-      icon: ({ connection }) => (
-        <ChevronDown
-          aria-hidden="true"
-          className={cn(
-            openCredentialId === connection.credentialId && 'rotate-180',
-          )}
-        />
-      ),
-      onClick: toggle,
-      tooltip: detailsLabel,
     },
   ];
 
@@ -155,7 +160,6 @@ export default function AccountsTable({
         </p>
       ) : null}
       <AppTable<AccountRow>
-        actions={actions}
         ariaLabel={translate('connectedAccounts')}
         columns={columns}
         empty={{

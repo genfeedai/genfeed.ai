@@ -199,7 +199,7 @@ test.describe('Connect account page', () => {
     const connectRequests: string[] = [];
     for (const service of ['discord', 'slack']) {
       await authenticatedPage.route(
-        `**/api.genfeed.ai/**/services/${service}/connect`,
+        createPlaywrightMockApiRoutePattern(`services/${service}/connect$`),
         async (route) => {
           connectRequests.push(service);
           await route.fulfill({
@@ -232,7 +232,7 @@ test.describe('Connect account page', () => {
   }) => {
     const connectRequests: string[] = [];
     await authenticatedPage.route(
-      '**/api.genfeed.ai/**/services/telegram/connect',
+      createPlaywrightMockApiRoutePattern('services/telegram/connect$'),
       async (route) => {
         connectRequests.push(route.request().url());
         await route.fulfill({
@@ -266,7 +266,7 @@ test.describe('Connect account page', () => {
   }) => {
     let connectBody: Record<string, string> | null = null;
     await authenticatedPage.route(
-      '**/api.genfeed.ai/**/services/ghost/connect',
+      createPlaywrightMockApiRoutePattern('services/ghost/connect$'),
       async (route) => {
         connectBody = route.request().postDataJSON();
         await route.fulfill({

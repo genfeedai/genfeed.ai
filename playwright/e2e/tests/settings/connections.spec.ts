@@ -4,6 +4,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { IApiKeyAttributes } from '@genfeedai/contracts/interfaces';
 import type { Page, Route } from '@playwright/test';
+import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { SettingsPage } from '../../pages/settings.page';
@@ -36,9 +37,11 @@ const MODELS_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.MODELS);
 const SCENES_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.ELEMENTS_SCENES);
 const BRANDS_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.BRANDS);
 
-const API_KEYS_PATTERN = '**/api.genfeed.ai/v1/api-keys**';
-const BRANDS_LIST_PATTERN = '**/api.genfeed.ai/v1/brands?**';
-const BRAND_STATS_PATTERN = '**/api.genfeed.ai/v1/analytics/brands?**';
+const API_KEYS_PATTERN = createPlaywrightMockApiRoutePattern('api-keys');
+const BRANDS_LIST_PATTERN = createPlaywrightMockApiRoutePattern('brands\\?');
+const BRAND_STATS_PATTERN = createPlaywrightMockApiRoutePattern(
+  'analytics/brands\\?',
+);
 
 async function chooseModelCategory(
   settingsPage: SettingsPage,

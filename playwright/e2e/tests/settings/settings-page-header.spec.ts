@@ -54,7 +54,7 @@ test.describe('Settings page header', () => {
     await expect(
       modal
         .getByTestId('settings-modal-page')
-        .getByRole('heading', { name: 'Accounts' }),
+        .getByRole('heading', { exact: true, name: 'Accounts' }),
     ).toHaveCount(0);
     const row = modal.getByTestId('page-toolbar');
     const button = row
