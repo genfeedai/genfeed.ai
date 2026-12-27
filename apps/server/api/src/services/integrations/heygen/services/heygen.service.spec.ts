@@ -315,6 +315,25 @@ describe('HeyGenService', () => {
       );
     });
 
+    it('sends a speed HeyGen accepts and refuses the rest unsent', async () => {
+      httpServiceMock.post.mockReturnValueOnce(
+        of({
+          data: { data: { audio_url: 'https://files.heygen.ai/voice.wav' } },
+          status: 200,
+        }),
+      );
+      await service.generateSpeech({ ...speechRequest, speed: 1.25 });
+
+      expect(httpServiceMock.post.mock.calls[0]?.[1]).toMatchObject({
+        speed: 1.25,
+      });
+      for (const speed of [0.74, 1.26, Number.NaN])
+        await expect(
+          service.generateSpeech({ ...speechRequest, speed }),
+        ).rejects.toThrow('between 0.75 and 1.25');
+      expect(httpServiceMock.post).toHaveBeenCalledTimes(1);
+    });
+
     it('leaves out a duration HeyGen does not report', async () => {
       httpServiceMock.post.mockReturnValueOnce(
         of({

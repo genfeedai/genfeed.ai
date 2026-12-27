@@ -13,7 +13,6 @@ import { HeyGenService } from '@api/services/integrations/heygen/services/heygen
 import { HeyGenSpeechVoicesService } from '@api/services/integrations/heygen/services/heygen-speech-voices.service';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { RouterService } from '@api/services/router/router.service';
-import { SharedService } from '@api/shared/services/shared/shared.service';
 import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
 import { ElevenLabsError } from '@elevenlabs/elevenlabs-js';
 import {
@@ -36,6 +35,7 @@ import {
   HttpStatus,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import type { Mock } from 'vitest';
 
 describe('VoiceGenerationService', () => {
   const ingredientId = testId('ingredient');
@@ -89,7 +89,11 @@ describe('VoiceGenerationService', () => {
   let files: { uploadToS3: ReturnType<typeof vi.fn> };
   let router: { selectModel: ReturnType<typeof vi.fn> };
   let logger: MockLogger;
-  let shared: { createMediaDocuments: ReturnType<typeof vi.fn> };
+  let shared: {
+    createMediaDocuments: Mock<
+      (...input: unknown[]) => Promise<{ ingredientData: { id: string } }>
+    >;
+  };
   let credits: {
     assertOrganizationCanAfford: ReturnType<typeof vi.fn>;
     quoteSpeech: ReturnType<typeof vi.fn>;
@@ -135,8 +139,19 @@ describe('VoiceGenerationService', () => {
         router as unknown as RouterService,
       ),
       logger,
-      shared as unknown as SharedService,
       credits as unknown as VoiceCreditsService,
+      {
+        createVoice: async (requester: unknown, documents: unknown) => {
+          const { ingredientData } = await shared.createMediaDocuments(
+            requester,
+            documents,
+          );
+          return { ingredientId: ingredientData.id, isNew: true };
+        },
+        resolveOwner: async (action: { ingredientId: string }) =>
+          action.ingredientId,
+        start: async () => true,
+      } as never,
       voices as unknown as VoicesService,
       workflowRunner as never,
       activities as never,

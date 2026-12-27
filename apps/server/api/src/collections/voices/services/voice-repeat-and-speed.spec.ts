@@ -1,0 +1,166 @@
+import {
+  createVoiceWorld,
+  HEYGEN,
+  SCRIPT,
+} from '@api/collections/voices/fixtures/voice-speech.fixture';
+import { IngredientStatus } from '@genfeedai/contracts';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { describe, expect, it } from 'vitest';
+
+const FLASH = { model: MODEL_KEYS.ELEVENLABS_FLASH_V2_5 };
+const CLICK = { sourceActionId: 'click-1' };
+const PROVIDERS = [
+  ['ElevenLabs', {}, 0],
+  ['HeyGen Voice', HEYGEN, 1],
+] as const;
+
+describe.each(PROVIDERS)(
+  'a voice asked for twice on %s',
+  (_, provider, charges) => {
+    const request = { ...provider, ...CLICK };
+
+    it('is spoken and charged once when the first is still processing', async () => {
+      const world = createVoiceWorld({ isQueueHeld: true });
+
+      const first = await world.generate(request);
+      const second = await world.generate(request);
+      await world.runJobs();
+
+      expect(second.id).toBe(first.id);
+      expect(world.spoken).toEqual([SCRIPT]);
+      expect(world.charged).toHaveLength(charges);
+    });
+
+    it('is spoken and charged once when both arrive together', async () => {
+      const world = createVoiceWorld({ isQueueHeld: true });
+
+      const [first, second] = await Promise.all([
+        world.generate(request),
+        world.generate(request),
+      ]);
+      await world.runJobs();
+
+      expect(second.id).toBe(first.id);
+      expect(world.spoken).toEqual([SCRIPT]);
+      expect(world.charged).toHaveLength(charges);
+      expect(world.voices.filter((voice) => !voice.isDeleted)).toHaveLength(1);
+    });
+
+    it('is made again after a failure, without the old job speaking too', async () => {
+      const world = createVoiceWorld({ isQueueHeld: true });
+      world.failure = new Error('provider down');
+      const failed = await world.generate(request);
+      await world.runJobs();
+      world.failure = undefined;
+
+      const retried = await world.generate(request);
+      // The failed job's own retry wakes up next to the new job.
+      await world.runJobs();
+
+      expect(retried.id).not.toBe(failed.id);
+      expect(world.spoken).toHaveLength(2);
+      expect(world.charged).toHaveLength(charges);
+      expect(world.voices).toMatchObject([
+        { status: IngredientStatus.FAILED },
+        { status: IngredientStatus.GENERATED },
+      ]);
+    });
+
+    it('is made twice when each request is its own', async () => {
+      const world = createVoiceWorld({ isQueueHeld: true });
+
+      await world.generate(provider);
+      await world.generate(provider);
+      await world.runJobs();
+
+      expect(world.spoken).toEqual([SCRIPT, SCRIPT]);
+    });
+  },
+);
+
+it('speaks the polished script when the repeat is what reaches the queue', async () => {
+  const world = createVoiceWorld({ isQueueHeld: true });
+  world.polish = () => 'Welcome! Come in.';
+  world.pacing = 'calm';
+  const request = { ...HEYGEN, ...CLICK, isVerbatim: false };
+  await world.generate(request);
+  world.dropJobs();
+
+  await world.generate(request);
+  await world.runJobs();
+
+  expect(world.spoken).toEqual(['Welcome! Come in.']);
+  expect(world.speeds).toEqual([0.9]);
+});
+
+describe('the speed of a voice', () => {
+  it.each([
+    ['ElevenLabs', FLASH],
+    ['HeyGen Voice', HEYGEN],
+  ])('reaches %s and leaves the price alone', async (_, provider) => {
+    const world = createVoiceWorld();
+    const quote = await world.quote(provider);
+
+    expect(await world.quote({ ...provider, speed: 1.1 })).toBe(quote);
+    await world.generate({ ...provider, speed: 1.1 });
+
+    expect(world.speeds).toEqual([1.1]);
+    expect(world.charged).toEqual(quote ? [quote] : []);
+  });
+
+  it.each([
+    ['above HeyGen Voice', HEYGEN, 1.3, '0.75 to 1.25'],
+    ['below HeyGen Voice', HEYGEN, 0.7, '0.75 to 1.25'],
+    ['above ElevenLabs', FLASH, 1.25, '0.7 to 1.2'],
+    [
+      'on a model that ignores it',
+      { model: MODEL_KEYS.ELEVENLABS_V4 },
+      1.1,
+      MODEL_KEYS.ELEVENLABS_FLASH_V2_5,
+    ],
+  ])(
+    'is refused %s, before anything is saved',
+    async (_, provider, speed, hint) => {
+      const world = createVoiceWorld();
+
+      await expect(world.generate({ ...provider, speed })).rejects.toThrow(
+        hint,
+      );
+      await expect(world.quote({ ...provider, speed })).rejects.toThrow(hint);
+
+      expect(world.voices).toEqual([]);
+      expect(world.spoken).toEqual([]);
+    },
+  );
+
+  it('picks a model that can change speed when the person named none', async () => {
+    const world = createVoiceWorld();
+
+    await world.generate({ speed: 1.1 });
+
+    expect(world.speeds).toEqual([1.1]);
+    expect(world.voices[0]?.model).not.toBe(MODEL_KEYS.ELEVENLABS_V4);
+  });
+
+  it.each([
+    ['is kept inside the range when written in words', HEYGEN, '2x', 1.25],
+    ['follows a slow pace', FLASH, 'slow', 0.85],
+    ['is left out on a model that ignores it', {}, 'slow', undefined],
+    ['is left out when normal', HEYGEN, 'normal', undefined],
+  ])('%s', async (_, provider, pacing, speed) => {
+    const world = createVoiceWorld();
+
+    await world.generate({ ...provider, pacing });
+
+    expect(world.speeds).toEqual([speed]);
+  });
+
+  it('ignores a pace the enhancer guessed for a verbatim script', async () => {
+    const world = createVoiceWorld();
+    world.pacing = 'slow';
+
+    await world.generate(HEYGEN);
+
+    expect(world.speeds).toEqual([undefined]);
+  });
+});

@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { ActivitiesService } from '@api/collections/activities/services/activities.service';
 import type { IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
+import { readGenerationHarness } from '@api/collections/ingredients/utils/generation-harness-update.util';
 import type { GenerateVoiceDto } from '@api/collections/voices/dto/generate-voice.dto';
 import { ElevenLabsSpeechBindingService } from '@api/collections/voices/services/elevenlabs-speech-binding.service';
 import {
@@ -8,8 +9,10 @@ import {
   SpeechModelService,
   type SpeechScope,
 } from '@api/collections/voices/services/speech-model.service';
+import { VoiceActionClaimService } from '@api/collections/voices/services/voice-action-claim.service';
 import { VoiceCreditsService } from '@api/collections/voices/services/voice-credits.service';
 import { VoicePromptPreparationService } from '@api/collections/voices/services/voice-prompt-preparation.service';
+import { chosenVoiceSpeed } from '@api/collections/voices/services/voice-prompt-preparation.util';
 import { VoicesService } from '@api/collections/voices/services/voices.service';
 import { readSpeechReceipt } from '@api/collections/voices/utils/elevenlabs-voice-binding.schema';
 import { AGENT_RUNTIME_ACTION_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
@@ -29,7 +32,6 @@ import { countHeyGenSpeechCharacters } from '@api/services/integrations/heygen/h
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { HeyGenSpeechVoicesService } from '@api/services/integrations/heygen/services/heygen-speech-voices.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
-import { SharedService } from '@api/shared/services/shared/shared.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import {
   ActivityEntityModel,
@@ -116,6 +118,17 @@ function speechProviderData(
   };
 }
 
+/**
+ * The speed a job carries: within the model's range, and left out when the
+ * model ignores speed or would speak at its normal pace anyway.
+ */
+function withSpeed(model: string, speed: number | undefined) {
+  const range = getVoiceSpeechModel(model)?.speedRange;
+  if (speed === undefined || !range) return {};
+  const limited = Math.min(range.max, Math.max(range.min, speed));
+  return limited === 1 ? {} : { speed: limited };
+}
+
 @Traced()
 @Injectable()
 export class VoiceGenerationService implements OnModuleInit {
@@ -129,8 +142,8 @@ export class VoiceGenerationService implements OnModuleInit {
     private readonly filesClientService: FilesClientService,
     private readonly speechModels: SpeechModelService,
     private readonly loggerService: LoggerService,
-    private readonly sharedService: SharedService,
     private readonly voiceCreditsService: VoiceCreditsService,
+    private readonly voiceActionClaims: VoiceActionClaimService,
     private readonly voicesService: VoicesService,
     private readonly workflowRunner: SystemWorkflowRunnerService,
     private readonly activitiesService: ActivitiesService,
@@ -177,31 +190,7 @@ export class VoiceGenerationService implements OnModuleInit {
         },
         [PopulatePatterns.metadataFull],
       );
-      if (accepted) {
-        if (
-          String(accepted.status).toUpperCase() === IngredientStatus.PROCESSING
-        ) {
-          await this.recordActivity(
-            String(accepted.id),
-            user.organizationId,
-            userId,
-            user.brandId,
-            'processing',
-          );
-          await this.enqueueGeneration({
-            brandId: user.brandId,
-            ingredientId: String(accepted.id),
-            model: getVoiceSpeechModel(String(accepted.modelUsed))
-              ? String(accepted.modelUsed)
-              : await this.speechModels.resolveKey(user, dto),
-            organizationId: user.organizationId,
-            text: dto.text,
-            userId,
-            voiceId: dto.voiceId,
-          });
-        }
-        return accepted;
-      }
+      if (accepted) return this.joinVoice(user, dto, accepted);
     }
 
     const { billingMode, model, quote, speechModel, speechReceipt } =
@@ -214,11 +203,11 @@ export class VoiceGenerationService implements OnModuleInit {
     const preparedPrompt = this.voicePromptPreparation
       ? await this.voicePromptPreparation.prepare(user, dto, model)
       : {
-          ...(dto.speed !== undefined ? { speed: dto.speed } : {}),
+          speed: chosenVoiceSpeed(dto),
           spokenText: dto.text,
         };
 
-    const { ingredientData } = await this.sharedService.createMediaDocuments(
+    const { ingredientId, isNew } = await this.voiceActionClaims.createVoice(
       user,
       {
         origin: IngredientOrigin.GENERATED,
@@ -244,7 +233,15 @@ export class VoiceGenerationService implements OnModuleInit {
         voiceSource: 'generated',
       },
     );
-    const ingredientId = String(ingredientData.id);
+    if (!isNew)
+      return this.joinVoice(
+        user,
+        dto,
+        await this.findRequiredIngredient({
+          ingredientId,
+          organizationId: user.organizationId,
+        }),
+      );
     if (speechReceipt) {
       await this.voicesService.patchAll(
         { id: ingredientId, organizationId: user.organizationId },
@@ -263,9 +260,7 @@ export class VoiceGenerationService implements OnModuleInit {
       brandId: user.brandId,
       ingredientId,
       model,
-      ...(preparedPrompt.speed !== undefined
-        ? { speed: preparedPrompt.speed }
-        : {}),
+      speed: preparedPrompt.speed,
       organizationId: user.organizationId,
       text: preparedPrompt.spokenText,
       userId,
@@ -289,6 +284,58 @@ export class VoiceGenerationService implements OnModuleInit {
       );
     }
     return accepted;
+  }
+
+  /**
+   * Answers a repeated request with the voice it already has. Queueing it again
+   * joins the voice's run, and recovers one that never reached the queue.
+   */
+  private async joinVoice(
+    user: User,
+    dto: GenerateVoiceDto,
+    voice: IngredientDocument,
+  ): Promise<IngredientDocument> {
+    if (String(voice.status).toUpperCase() !== IngredientStatus.PROCESSING)
+      return voice;
+    const { organizationId } = user;
+    const ingredientId = String(voice.id);
+    const userId = user.userId ?? user.id;
+    if (dto.sourceActionId) {
+      const owner = await this.voiceActionClaims.resolveOwner({
+        ingredientId,
+        organizationId,
+        sourceActionId: dto.sourceActionId,
+      });
+      if (owner !== ingredientId)
+        return this.findRequiredIngredient({
+          ingredientId: owner,
+          organizationId,
+        });
+    }
+    await this.recordActivity(
+      ingredientId,
+      organizationId,
+      userId,
+      user.brandId,
+      'processing',
+    );
+    await this.enqueueGeneration({
+      brandId: user.brandId,
+      ingredientId,
+      model: getVoiceSpeechModel(String(voice.modelUsed))
+        ? String(voice.modelUsed)
+        : await this.speechModels.resolveKey(user, dto),
+      organizationId,
+      speed: chosenVoiceSpeed(
+        dto,
+        readGenerationHarness(voice.generationHarness)?.structuredPrompt,
+      ),
+      // The script that was accepted, which enhancement may have polished.
+      text: voice.generationPrompt ?? dto.text,
+      userId,
+      voiceId: dto.voiceId,
+    });
+    return voice;
   }
 
   /**
@@ -406,10 +453,13 @@ export class VoiceGenerationService implements OnModuleInit {
       {
         actionType: 'voice.generate',
         canonicalId: 'voice.generate',
+        // One run per voice: a repeated request joins the run it already has.
+        idempotencyKey: `voice-generation:${params.ingredientId}`,
         inputValues: {
           ingredientId: params.ingredientId,
           model: params.model,
           organizationId: params.organizationId,
+          ...withSpeed(params.model, params.speed),
           text: params.text,
           userId: params.userId,
           voiceId: params.voiceId,
@@ -456,6 +506,15 @@ export class VoiceGenerationService implements OnModuleInit {
       );
       return this.toActionResult(existing);
     }
+    if (
+      existing?.sourceActionId &&
+      !(await this.voiceActionClaims.start({
+        ingredientId: params.ingredientId,
+        organizationId: params.organizationId,
+        sourceActionId: existing.sourceActionId,
+      }))
+    )
+      return this.toActionResult(existing);
     const generated = await this.executeGeneration(
       {
         ...params,
@@ -772,6 +831,7 @@ export class VoiceGenerationService implements OnModuleInit {
     const speech = await this.heygenService.generateSpeech({
       apiKeyOverride: apiKey,
       organizationId: params.organizationId,
+      speed: params.speed,
       text,
       voiceId: params.voiceId,
     });
@@ -833,7 +893,7 @@ export class VoiceGenerationService implements OnModuleInit {
   }
 
   private async findRequiredIngredient(
-    params: VoiceGenerationParams,
+    params: Pick<VoiceGenerationParams, 'ingredientId' | 'organizationId'>,
   ): Promise<IngredientDocument> {
     const ingredient = await this.voicesService.findOne(
       {

@@ -149,7 +149,7 @@ function singleActionWorkflow(options: {
     key: string;
     label: string;
     required: boolean;
-    type: 'json' | 'string';
+    type: 'json' | 'number' | 'string';
   }>;
   label: string;
 }): SystemWorkflowGraphDefinition {
@@ -220,6 +220,7 @@ function buildVoiceGenerationWorkflowDefinition(): SystemWorkflowGraphDefinition
       'userId',
       'voiceId',
       'model',
+      'speed',
       'brandId',
       'requestedSkillSlugs',
       'pinnedSkills',
@@ -241,6 +242,7 @@ function buildVoiceGenerationWorkflowDefinition(): SystemWorkflowGraphDefinition
       { key: 'userId', label: 'User', required: true, type: 'string' },
       { key: 'voiceId', label: 'Voice', required: true, type: 'string' },
       { key: 'model', label: 'Speech model', required: true, type: 'string' },
+      { key: 'speed', label: 'Speech speed', required: false, type: 'number' },
       { key: 'brandId', label: 'Brand', required: false, type: 'string' },
       {
         key: 'requestedSkillSlugs',

@@ -10,6 +10,7 @@ import type { GenerateVoiceDto } from '@api/collections/voices/dto/generate-voic
 import type { MediaPromptEnhancementService } from '@api/services/harness/media-prompt-enhancement.service';
 import type { MediaCreativeDirection } from '@api/services/prompt-enhancement/media-prompt-output.util';
 import type {
+  CanonicalStructuredPrompt,
   StructuredPromptSlotProvenance,
   VoiceStructuredPrompt,
 } from '@genfeedai/contracts/api-types/contracts/structured-asset-prompt.contract';
@@ -73,6 +74,27 @@ export function buildVoiceDirection(dto: GenerateVoiceDto): {
     isVerbatim,
     lockedSlots,
   };
+}
+
+/**
+ * The speed of a voice, from a number or from a pace in words. The enhancer's
+ * pace counts only when the person let it polish the script.
+ */
+export function chosenVoiceSpeed(
+  dto: Pick<GenerateVoiceDto, 'isVerbatim' | 'pacing' | 'speed' | 'text'>,
+  enhanced?: CanonicalStructuredPrompt,
+): number | undefined {
+  const pacing =
+    (dto.isVerbatim === false && enhanced?.assetType === 'voice'
+      ? enhanced.pacing
+      : undefined) ?? dto.pacing;
+  if (dto.speed !== undefined || !pacing) return dto.speed;
+  return renderModelWirePrompt({
+    assetType: 'voice',
+    isVerbatim: true,
+    pacing,
+    script: dto.text,
+  }).voiceSettings?.speed;
 }
 
 export interface PreparedVoicePrompt {
@@ -144,7 +166,7 @@ export const prepareVoiceStructuredPrompt = traced(
     const compiled = renderModelWirePrompt(canonical);
     // Belt-and-suspenders: verbatim speech is NEVER altered by any downstream step.
     const spokenText = isVerbatim ? dto.text : compiled.prompt || dto.text;
-    const speed = dto.speed ?? compiled.voiceSettings?.speed;
+    const speed = chosenVoiceSpeed(dto, canonical);
 
     if (generationHarness) {
       generationHarness.enhancedPrompt = spokenText;
