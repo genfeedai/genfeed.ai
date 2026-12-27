@@ -169,6 +169,11 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
   'collections/personas/services/persona-references.service.ts': {
     'across-brands': 1,
   },
+  // What a request names from a brand the caller does not have. Only the kind of
+  // record comes back, for a refusal.
+  'collections/api-keys/utils/find-record-outside-brands.util.ts': {
+    'across-brands': 1,
+  },
   // Whether another brand's connected account of the organization wrote a
   // comment, so that no automation answers it. Only the yes or no comes back.
   'collections/credentials/utils/organization-account.util.ts': {
