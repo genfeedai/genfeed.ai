@@ -4,6 +4,7 @@ import {
   AnalyticsProvider,
   useAnalyticsContext,
 } from '@contexts/analytics/analytics-context';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { Timeframe } from '@genfeedai/contracts';
 import { APP_ROUTES, isReleaseItemId } from '@genfeedai/contracts/constants';
 import { useRouteParams } from '@genfeedai/hooks/navigation/use-route-params';
@@ -41,6 +42,7 @@ function OrganizationDetailPageContent({
     useOrganizationSettings(organizationId);
   const { data: profile, isLoading: isProfileLoading } =
     useOrganizationProfile(organizationId);
+  useRegisterBreadcrumbLeaf(organizationId ?? '', profile?.name);
   const {
     isRefreshing: isAnalyticsRefreshing,
     setDateRange,

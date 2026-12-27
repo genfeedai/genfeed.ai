@@ -1,5 +1,7 @@
 'use client';
 
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
+
 import { ButtonVariant, CardPadding } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
@@ -78,6 +80,12 @@ export default function CreatorTipFlow() {
   const [targetState, setTargetState] = useState<CreatorTipTargetState>({
     status: 'loading',
   });
+  useRegisterBreadcrumbLeaf(
+    rawHandle ?? '',
+    targetState.status === 'ready' && targetState.target.handle === handle
+      ? targetState.target.label
+      : undefined,
+  );
   const [choice, setChoice] = useState<string>(DEFAULT_PRESET);
   const [customAmount, setCustomAmount] = useState('');
   const [message, setMessage] = useState('');

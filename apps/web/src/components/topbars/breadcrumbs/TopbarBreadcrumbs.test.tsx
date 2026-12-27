@@ -55,6 +55,24 @@ describe('TopbarBreadcrumbs', () => {
     };
   });
 
+  it('keeps the complete title accessible when the visible text is shortened', () => {
+    const title = 'Winter collection launch for the new year';
+    mockNavigationState.breadcrumbPageLabel = title;
+    mockNavigationState.breadcrumbParentLabel = title;
+    mockNavigationState.breadcrumbParentHref = '/campaigns/one';
+    render(<TopbarBreadcrumbs />);
+    expect(screen.getByRole('link', { name: title })).toHaveAttribute(
+      'title',
+      title,
+    );
+    expect(screen.getAllByText('Winter collection launch …')).toHaveLength(2);
+    expect(screen.getByText(title)).toHaveClass('sr-only');
+    expect(screen.getByText(title).parentElement).toHaveAttribute(
+      'title',
+      title,
+    );
+  });
+
   it('returns null when there is no breadcrumb state', () => {
     const { container } = render(<TopbarBreadcrumbs />);
 

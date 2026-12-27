@@ -1,5 +1,6 @@
 'use client';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import {
   ButtonVariant,
   formatEnumLabel,
@@ -59,6 +60,7 @@ export default function TurboProjectPage({ projectId }: TurboProjectPageProps) {
     retrySave,
     hasUnsavedChanges,
   } = useTurboProject(projectId, brandId);
+  useRegisterBreadcrumbLeaf(projectId, project?.name);
   const getUploads = useAuthedService((token: string) => ({
     images: IngredientsService.getInstance('images', token),
     videos: IngredientsService.getInstance('videos', token),

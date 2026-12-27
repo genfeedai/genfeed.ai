@@ -1,5 +1,6 @@
 'use client';
 
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import {
   AgentAutonomyMode,
   ButtonSize,
@@ -131,6 +132,7 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
         : agent;
     },
   });
+  useRegisterBreadcrumbLeaf(agentId, strategy?.label);
   const cadenceEnabled = Boolean(
     strategy &&
       (strategy.publishingCeilingPerWeek !== undefined ||

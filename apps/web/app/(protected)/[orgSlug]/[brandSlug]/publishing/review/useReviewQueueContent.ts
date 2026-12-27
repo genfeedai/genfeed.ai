@@ -1,4 +1,5 @@
 import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { TurboRunStatus } from '@genfeedai/contracts';
 import { parsePublishingApprovalsPath } from '@genfeedai/contracts/constants';
 import type { ITurboRunSummary } from '@genfeedai/contracts/interfaces';
@@ -213,6 +214,18 @@ export function useReviewQueueContent(search = '') {
   const activeItem = useMemo(
     () => visibleItems.find((item) => item.id === activeItemId) ?? null,
     [activeItemId, visibleItems],
+  );
+
+  const reviewItem = approvalsPath.item
+    ? activeItem?.id === approvalsPath.item
+      ? activeItem
+      : undefined
+    : activeTurboRun?.items[0];
+  useRegisterBreadcrumbLeaf(
+    approvalsPath.item ?? approvalsPath.run ?? '',
+    activeTurboRun?.id === approvalsPath.run
+      ? reviewItem?.caption?.trim() || reviewItem?.prompt
+      : undefined,
   );
 
   // Bulk actions only ever touch drafts the reviewer can see: a draft picked

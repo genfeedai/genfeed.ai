@@ -1,5 +1,6 @@
 'use client';
 
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { useMemo } from 'react';
 import type { EditorPageContentProps } from '@/features/studio/props/editor-page-content.props';
 import { useCreativeAppAgentContext } from '@/hooks/agent/use-creative-app-agent-context/use-creative-app-agent-context';
@@ -51,6 +52,7 @@ export default function EditorPageContent({
   // With a project open, change requests belong to it; the agent only needs
   // to know which one that is.
   const projectName = state.project?.name ?? '';
+  useRegisterBreadcrumbLeaf(state.project?.id ?? '', projectName);
   const creativeApp = useMemo(
     () =>
       state.project

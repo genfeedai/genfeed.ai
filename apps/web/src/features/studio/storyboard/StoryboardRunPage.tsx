@@ -1,5 +1,6 @@
 'use client';
 
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { ButtonVariant } from '@genfeedai/contracts';
 import type { CreativeAppAgentContext } from '@genfeedai/contracts/interfaces';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
@@ -45,6 +46,7 @@ export function LegacyStoryboardRunPage({
     submitForReview,
     vary,
   } = useStoryboardRun(runId);
+  useRegisterBreadcrumbLeaf(runId, run?.sourceSnapshot.title);
   const pipeline = run?.scenePipeline;
   const editorSeed = getStoryboardEditorSeed({
     isReady: pipeline?.state === 'ready',
