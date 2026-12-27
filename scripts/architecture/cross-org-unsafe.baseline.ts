@@ -471,7 +471,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // organizations.
     {
       file: 'apps/server/api/src/collections/articles/utils/article-slug.util.ts',
-      line: 58,
+      line: 37,
     },
     // #6120: a granted persona avatar lives in the owning organization; used
     // only when grantedAvatarOwners.has(id).

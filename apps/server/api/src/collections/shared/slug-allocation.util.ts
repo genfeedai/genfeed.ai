@@ -1,3 +1,5 @@
+import { uniqueViolationIndex } from '@api/shared/utils/unique-violation.util';
+
 const NUMBERED_SLUG_PATTERN = /^(.*?)-(\d+)$/;
 
 /**
@@ -7,6 +9,11 @@ const NUMBERED_SLUG_PATTERN = /^(.*?)-(\d+)$/;
 
 export const MAX_SLUG_ALLOCATION_ATTEMPTS = 16;
 
+const SLUG_INDEXES: ReadonlySet<string> = new Set([
+  'brands_slug_key',
+  'organizations_slug_key',
+]);
+
 export function isPrismaUniqueConstraintError(error: unknown): boolean {
   if (!error || typeof error !== 'object') {
     return false;
@@ -15,20 +22,16 @@ export function isPrismaUniqueConstraintError(error: unknown): boolean {
 }
 
 /**
- * True when the unique violation targets a slug column (or the target is
- * unknown — treat as slug race so we still retry rather than leak a 500).
+ * True when the write lost the race for a brand or organization slug. A
+ * violation that names no index counts too, so the caller still retries
+ * rather than leak a 500.
  */
 export function isSlugUniqueConstraintError(error: unknown): boolean {
   if (!isPrismaUniqueConstraintError(error)) {
     return false;
   }
-  const target = (error as { meta?: { target?: string[] | string } }).meta
-    ?.target;
-  if (!target) {
-    return true;
-  }
-  const targets = Array.isArray(target) ? target : [target];
-  return targets.some((entry) => String(entry).toLowerCase().includes('slug'));
+  const index = uniqueViolationIndex(error);
+  return index === undefined || SLUG_INDEXES.has(index);
 }
 
 /**

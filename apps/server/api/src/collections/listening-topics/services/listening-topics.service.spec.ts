@@ -1,3 +1,5 @@
+import { uniqueViolation } from '@api/shared/testing/unique-violation.fixture';
+
 vi.mock('@genfeedai/prisma', async () => {
   const { canonicalPrismaMock } = await import(
     '@api/shared/testing/prisma-mock'
@@ -147,12 +149,7 @@ describe('ListeningTopicsService', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ id: 'topic-winner', sources: [] });
     listeningTopic.create.mockRejectedValue(
-      Object.assign(new Error('Unique constraint violation'), {
-        code: 'P2002',
-        meta: {
-          target: ['organizationId', 'brandId', 'fingerprint'],
-        },
-      }),
+      uniqueViolation('listening_topics_scope_fingerprint_key'),
     );
 
     const topic = await service.createScoped(
@@ -173,13 +170,7 @@ describe('ListeningTopicsService', () => {
   });
 
   it('rethrows unrelated unique violations during create', async () => {
-    const unrelatedError = Object.assign(
-      new Error('Unrelated unique constraint violation'),
-      {
-        code: 'P2002',
-        meta: { target: ['externalId'] },
-      },
-    );
+    const unrelatedError = uniqueViolation('listening_topics_id_scope_key');
     socialSource.findMany.mockResolvedValue([
       { id: 'source-1', platform: ListeningSourcePlatform.TWITTER },
     ]);
@@ -331,12 +322,7 @@ describe('ListeningTopicsService', () => {
       { id: 'source-1', platform: ListeningSourcePlatform.TWITTER },
     ]);
     listeningTopic.update.mockRejectedValue(
-      Object.assign(new Error('Unique constraint violation'), {
-        code: 'P2002',
-        meta: {
-          target: ['organizationId', 'brandId', 'fingerprint'],
-        },
-      }),
+      uniqueViolation('listening_topics_scope_fingerprint_key'),
     );
 
     await expect(
@@ -352,13 +338,7 @@ describe('ListeningTopicsService', () => {
   });
 
   it('rethrows unrelated unique violations during update', async () => {
-    const unrelatedError = Object.assign(
-      new Error('Unrelated unique constraint violation'),
-      {
-        code: 'P2002',
-        meta: { target: ['externalId'] },
-      },
-    );
+    const unrelatedError = uniqueViolation('listening_topics_id_scope_key');
     listeningTopic.findFirst
       .mockResolvedValueOnce({
         description: null,

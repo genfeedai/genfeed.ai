@@ -4,6 +4,7 @@ import { brandAvailabilityWhere } from '@api/collections/personas/utils/persona-
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { uniqueViolation } from '@api/shared/testing/unique-violation.fixture';
 import { PersonaAvailabilityMode } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -120,13 +121,9 @@ describe('PersonasService', () => {
   });
 
   it('maps a unique-handle Prisma conflict to a validation error', async () => {
-    prisma.persona.create.mockRejectedValue({
-      code: 'P2002',
-      meta: {
-        constraint: 'personas_org_brand_handle_live_key',
-        target: ['handle'],
-      },
-    });
+    prisma.persona.create.mockRejectedValue(
+      uniqueViolation('personas_org_brand_handle_live_key'),
+    );
 
     await expect(
       service.create({

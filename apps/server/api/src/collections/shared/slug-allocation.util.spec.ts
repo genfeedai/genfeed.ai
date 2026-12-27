@@ -4,6 +4,7 @@ import {
   nextSlugCandidate,
   slugAllocationBase,
 } from '@api/collections/shared/slug-allocation.util';
+import { uniqueViolation } from '@api/shared/testing/unique-violation.fixture';
 
 describe('slug-allocation.util', () => {
   describe('isPrismaUniqueConstraintError', () => {
@@ -15,29 +16,24 @@ describe('slug-allocation.util', () => {
   });
 
   describe('isSlugUniqueConstraintError', () => {
-    it('accepts slug targets and unknown targets', () => {
-      expect(
-        isSlugUniqueConstraintError({
-          code: 'P2002',
-          meta: { target: ['slug'] },
-        }),
-      ).toBe(true);
-      expect(
-        isSlugUniqueConstraintError({
-          code: 'P2002',
-          meta: { target: 'brands_slug_key' },
-        }),
-      ).toBe(true);
-      expect(isSlugUniqueConstraintError({ code: 'P2002' })).toBe(true);
+    it.each([['brands_slug_key'], ['organizations_slug_key']])(
+      'accepts the index %s',
+      (index) => {
+        expect(isSlugUniqueConstraintError(uniqueViolation(index))).toBe(true);
+      },
+    );
+
+    it('still retries when the error names no index', () => {
+      expect(isSlugUniqueConstraintError(uniqueViolation())).toBe(true);
     });
 
-    it('rejects non-slug unique targets', () => {
-      expect(
-        isSlugUniqueConstraintError({
-          code: 'P2002',
-          meta: { target: ['email'] },
-        }),
-      ).toBe(false);
+    it.each([
+      [uniqueViolation('organizations_pkey')],
+      [uniqueViolation('brands_pkey')],
+      [new Error('boom')],
+      [null],
+    ])('rejects %s', (error) => {
+      expect(isSlugUniqueConstraintError(error)).toBe(false);
     });
   });
 
