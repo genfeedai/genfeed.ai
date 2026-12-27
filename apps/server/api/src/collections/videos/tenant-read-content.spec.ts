@@ -48,13 +48,13 @@ function handlerFor(
 }
 describe('content tenant read ledger', () => {
   it('accounts for all canonical aliases and their controllers', () => {
-    expect(TENANT_READ_CONTENT_ROUTES).toHaveLength(120);
+    expect(TENANT_READ_CONTENT_ROUTES).toHaveLength(119);
     expect(new Set(TENANT_READ_CONTENT_ROUTES.map((e) => e.route)).size).toBe(
-      120,
+      119,
     );
     expect(
       new Set(TENANT_READ_CONTENT_ROUTES.map((e) => e.controller)).size,
-    ).toBe(62);
+    ).toBe(61);
     for (const entry of TENANT_READ_CONTENT_ROUTES) {
       const handler = handlerFor(entry);
       expect(Reflect.getMetadata('genfeed.tenantReadPolicy', handler)).toBe(
