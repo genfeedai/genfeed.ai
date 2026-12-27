@@ -38,6 +38,7 @@ import type {
 import {
   buildMediaEnhancerBrief,
   buildMediaPromptFromHarness,
+  buildMusicBrandSound,
   type ContentHarnessBrief,
   normalizeCanonicalStructuredPrompt,
   selectMediaKnowledgeSources,
@@ -333,17 +334,22 @@ export class MediaPromptEnhancementService {
         vocabulary,
       } = enhancement;
       stage = 'response';
+      const isMusic = input.contentType === 'music';
+      // Kept apart from the prompt: only the music model chosen later knows how
+      // much of it fits.
+      const brandSound = isMusic ? buildMusicBrandSound(brief) : '';
       // Spoken TTS scripts must never have brand guidance suffixes appended.
       const enhancedPrompt =
-        input.contentType === 'voice'
+        input.contentType === 'voice' || isMusic
           ? result
           : buildMediaPromptFromHarness(result, brief, {
               isWordingKept: input.keepWording === true,
               ...(subjectLock ? { subjectLock } : {}),
             });
-      const knowledgeReceipts = collectKnowledgeReceipts(
-        selectMediaKnowledgeSources(brief),
-      );
+      // A music prompt carries no brand facts, so it cites none.
+      const knowledgeReceipts = isMusic
+        ? []
+        : collectKnowledgeReceipts(selectMediaKnowledgeSources(brief));
       stage = 'receipt';
       const loaded = await this.contentHarness.listLoadedPackVersions();
       return {
@@ -358,6 +364,7 @@ export class MediaPromptEnhancementService {
           structuredPrompt,
         }),
         ...(negativePrompt ? { negativePrompt } : {}),
+        ...(brandSound ? { brandSound } : {}),
         ...(enhancerBrief ? { enhancerBrief } : {}),
         wordingMode: input.keepWording ? 'kept' : 'rewritten',
         ...(contextFields.length > 0 ? { enhancerContext: contextFields } : {}),

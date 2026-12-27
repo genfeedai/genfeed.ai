@@ -101,7 +101,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/listening-topics/services/listening-topic-collector.service.spec.ts',
   'apps/server/api/src/collections/listening-topics/services/listening-topics.service.spec.ts',
   'apps/server/api/src/collections/long-form-deliveries/services/long-form-deliveries.service.spec.ts',
-  'apps/server/api/src/collections/musics/services/music-generation.service.spec.ts',
   'apps/server/api/src/collections/optimizers/services/optimizers-cadence-budget.spec.ts',
   'apps/server/api/src/collections/organizations/controllers/organizations-members.controller.authorization.spec.ts',
   'apps/server/api/src/collections/organizations/controllers/organizations-settings.controller.spec.ts',
@@ -144,7 +143,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/workflows/services/workflow-execution-runner.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-executor.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-lip-sync-executor-registrar.service.spec.ts',
-  'apps/server/api/src/collections/workflows/services/workflow-media-generation-executor-registrar.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-platform-seed-reconcile.scheduled.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-review-gate.service.spec.ts',
   // keep: The call is the behaviour: it registers and removes BullMQ job schedulers and binds the schedule to its principal; no returned value shows either.

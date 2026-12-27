@@ -31,7 +31,6 @@ import { ModelsGuard } from '@api/helpers/guards/models/models.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { ByokModule } from '@api/services/byok/byok.module';
 import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
-import { ContentHarnessModule } from '@api/services/harness/harness.module';
 import { MediaPromptEnhancementModule } from '@api/services/harness/media-prompt-enhancement.module';
 import { FalModule } from '@api/services/integrations/fal/fal.module';
 import { MurekaModule } from '@api/services/integrations/mureka/mureka.module';
@@ -60,7 +59,6 @@ import { Module } from '@nestjs/common';
     BrandsCoreModule,
     ByokModule,
     CreditsModule,
-    ContentHarnessModule,
     FoldersModule,
     MediaPromptEnhancementModule,
     FailedGenerationModule,

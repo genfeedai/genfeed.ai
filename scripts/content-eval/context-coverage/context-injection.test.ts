@@ -14,7 +14,7 @@ import {
 import {
   B2B_MEDIA_CRAFT_HARNESS_PACK,
   BRAND_FIDELITY_HARNESS_PACK,
-  buildMediaPromptFromHarness,
+  buildMusicBrandSound,
   CORE_CONTENT_HARNESS_PACK,
   type ContentHarnessBrief,
   type ContentHarnessInput,
@@ -238,23 +238,15 @@ describe('Brand OS identity', () => {
       'Use this approved Brand OS as the authoritative brand identity.',
     );
   });
-  it('delivers music advisory context to a deterministic fake provider and excludes another tenant', async () => {
+  it('describes the sound of the brand to a music provider and excludes another tenant', async () => {
     const { brief } = await promptFor(KELDER, 'music', 'media');
-    const provider = (prompt: string) => ({
-      prompt,
-      output: 'fixture://music',
-    });
-    const response = provider(
-      buildMediaPromptFromHarness('Instrumental jazz', brief),
-    );
-    expect(response.prompt).toContain(KELDER.tone);
-    expect(response.prompt).toContain(KELDER.orgDirective);
-    expect(response.prompt).not.toContain(MARLOW.orgDirective);
-    expect(response.prompt).toContain('Instrumental jazz');
-    expect(response.output).toBe('fixture://music');
+    const sound = buildMusicBrandSound(brief);
+    expect(sound).toContain(KELDER.tone);
+    expect(sound).not.toContain(MARLOW.tone);
+    expect(sound).not.toContain(MARLOW.orgDirective);
   });
 
-  it('keeps empty music unchanged through real default media packs', async () => {
+  it('adds no brand sound for a brand that set none through real default media packs', async () => {
     const registry = new ContentHarnessRegistry();
     registry.registerPack(CORE_CONTENT_HARNESS_PACK);
     registry.registerPack(BRAND_FIDELITY_HARNESS_PACK);
@@ -271,6 +263,6 @@ describe('Brand OS identity', () => {
       },
       { surface: 'media' },
     );
-    expect(buildMediaPromptFromHarness('  Jazz  ', brief)).toBe('  Jazz  ');
+    expect(buildMusicBrandSound(brief)).toBe('');
   });
 });
