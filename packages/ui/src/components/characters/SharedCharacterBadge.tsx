@@ -1,10 +1,15 @@
 'use client';
 
 import { PersonaAvailabilityMode } from '@genfeedai/contracts';
-import type { SharedCharacterBadgeProps } from '@genfeedai/props/characters/shared-character-badge.props';
+import type { BrandCharacterListItem } from '@genfeedai/contracts/interfaces';
 import { Badge } from '@ui/primitives/badge';
 import { Share2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+
+export interface SharedCharacterBadgeProps {
+  character: Partial<BrandCharacterListItem>;
+  className?: string;
+}
 
 /**
  * Says how far a character is shared. A character for all brands gets no
