@@ -1,7 +1,10 @@
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
 import { BillingPayerService } from '@api/collections/billing-accounts/services/billing-payer.service';
+import type { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { PlanLimitExceededException } from '@api/exceptions/business-logic.exception';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { CheckoutCustomerService } from '@api/services/integrations/stripe/services/checkout-customer.service';
+import type { OrganizationBillingAccountService } from '@api/services/integrations/stripe/services/organization-billing-account.service';
 import {
   BillingAccountBudgetPolicy,
   BillingAccountMemberRole,
@@ -13,6 +16,7 @@ import {
   SubscriptionTier,
 } from '@genfeedai/contracts';
 import { REFERRAL_REWARD_REVERSAL_REFERENCE_TYPE } from '@genfeedai/contracts/constants';
+import type { ISubscriptionsService } from '@genfeedai/contracts/interfaces/billing';
 import { PRISMA_MODEL_METADATA, type Prisma } from '@genfeedai/prisma';
 import { BillingAccountSerializer } from '@genfeedai/serializers';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -553,6 +557,103 @@ describe('BillingAccountsService', () => {
         'An owner or admin of this workspace can do this.',
       );
     });
+  });
+
+  describe('the first plan of a workspace', () => {
+    /** The real checkout setup; only Stripe and the plan record are stand-ins. */
+    async function payFirstPlan(w: World, userId: string) {
+      const checkout = new CheckoutCustomerService(
+        {
+          createForOrganization: async () => ({
+            customerId: 'customer_1',
+            id: 'subscription_1',
+          }),
+          findByOrganizationId: async () => null,
+        } as unknown as ISubscriptionsService,
+        {
+          findOne: async ({ id }: { id: string }) =>
+            w.rows('organization').find((row) => row.id === id) ?? null,
+        } as unknown as OrganizationsService,
+        {
+          resolveOrProvision: async () => ({
+            customerId: 'customer_1',
+            stripeCustomerId: 'cus_1',
+          }),
+        } as unknown as OrganizationBillingAccountService,
+        w.service,
+        w.payer,
+      );
+      return checkout.resolveCustomer({ organizationId: 'org_new', userId });
+    }
+
+    const billingOwners = (w: World) =>
+      w
+        .rows('billingAccountMember')
+        .filter((row) => !row.isDeleted)
+        .map((row) => `${row.userId} ${row.role}`);
+
+    it('can be paid by the new customer who created it, before it has a billing account', async () => {
+      const w = world();
+      w.organization('org_new', null);
+      w.orgRole('org_new', 'creator', MemberRole.OWNER);
+
+      await expect(payFirstPlan(w, 'creator')).resolves.toEqual({
+        canRemoveCards: true,
+        stripeCustomerId: 'cus_1',
+      });
+      expect(organizationAccount(w, 'org_new')).toEqual(expect.any(String));
+      expect(billingOwners(w)).toEqual(['creator OWNER']);
+    });
+
+    /** What claiming leaves behind: the agent's placeholder is out, the person is in. */
+    function claimedWorkspace(billingAccountId: string | null): World {
+      const w = world();
+      w.organization('org_new', billingAccountId);
+      w.orgRole('org_new', 'placeholder', MemberRole.OWNER);
+      w.patch('member', 'member_org_new_placeholder', {
+        isActive: false,
+        isDeleted: true,
+      });
+      w.orgRole('org_new', 'claimer', MemberRole.OWNER);
+      if (billingAccountId) {
+        w.account(billingAccountId, {
+          status: BillingAccountStatus.UNPROVISIONED,
+        });
+        w.link(billingAccountId, 'org_new');
+        w.billingRole(
+          billingAccountId,
+          'placeholder',
+          BillingAccountMemberRole.OWNER,
+          { isDeleted: true },
+        );
+        w.billingRole(
+          billingAccountId,
+          'claimer',
+          BillingAccountMemberRole.OWNER,
+        );
+      }
+      return w;
+    }
+
+    it.each([
+      ['with', 'ba_agent'],
+      ['without', null],
+    ])(
+      'can be paid by whoever claimed an agent-made workspace %s a billing account',
+      async (_label, billingAccountId) => {
+        const w = claimedWorkspace(billingAccountId);
+
+        await expect(payFirstPlan(w, 'claimer')).resolves.toEqual({
+          canRemoveCards: true,
+          stripeCustomerId: 'cus_1',
+        });
+        expect(billingOwners(w)).toEqual(['claimer OWNER']);
+        // The agent's own account can no longer pay for it.
+        await expect(payFirstPlan(w, 'placeholder')).rejects.toBeInstanceOf(
+          ForbiddenException,
+        );
+      },
+    );
   });
 
   describe('linkOrganization', () => {
