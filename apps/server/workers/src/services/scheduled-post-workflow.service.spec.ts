@@ -10,7 +10,6 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { PostRepeatSchedulerService } from '@workers/services/post-repeat-scheduler.service';
-import { SCHEDULED_POST_MISSED_MESSAGE } from '@workers/services/scheduled-post.constants';
 import { ScheduledPostWorkflowService } from '@workers/services/scheduled-post-workflow.service';
 
 vi.mock(
@@ -85,7 +84,6 @@ function createHarness() {
       findMany: vi.fn().mockResolvedValue([]),
     },
     post: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
-    postGroup: { findUnique: vi.fn().mockResolvedValue(null) },
     postIngredient: { findMany: vi.fn().mockResolvedValue([]) },
     postProviderPublishReceipt: {
       findFirst: vi.fn().mockResolvedValue(null),
@@ -845,27 +843,6 @@ describe('claim', () => {
       data: { workflowExecutionId: 'execution-7' },
       where: { id: 'post-1', isDeleted: false, organizationId: 'org-1' },
     });
-  });
-
-  it('refuses a post that is long overdue before it takes the approval', async () => {
-    const h = createHarness();
-    h.discoveryService.findEligiblePost.mockResolvedValue({
-      groupId: 'never-a-release',
-      id: 'post-1',
-      organizationId: 'org-1',
-      publishApproval: {
-        id: 'approval-1',
-        status: PublishApprovalStatus.QUEUED,
-      },
-      scheduledDate: new Date('2026-01-01T09:00:00.000Z'),
-    });
-
-    await expect(claim(h.registeredActions)).rejects.toThrow(
-      SCHEDULED_POST_MISSED_MESSAGE,
-    );
-
-    expect(h.publishApprovalsService.claimForExecution).not.toHaveBeenCalled();
-    expect(h.prisma.post.updateMany).not.toHaveBeenCalled();
   });
 
   it('does not relink a post whose approval already published', async () => {

@@ -1,6 +1,7 @@
 import type { PostEntity } from '@api/collections/posts/entities/post.entity';
 import type { RecordActivityInput } from '@api/services/activity-recording/activity-recording.types';
 import { createPublishFailedActivity } from '@api/services/activity-recording/publish-failed-activity.util';
+import { PublishApprovalStatus } from '@genfeedai/contracts';
 import type { PrismaService } from '@libs/prisma/prisma.service';
 import { traced } from '@libs/tracing/traced';
 import {
@@ -44,6 +45,9 @@ export const isScheduledTimeMissed = traced(
     lastTriedAt: Date | null | undefined = post.lastAttemptAt,
     now = new Date(),
   ): Promise<boolean> => {
+    // A published approval never sends again, and its post may be live.
+    if (post.publishApproval?.status === PublishApprovalStatus.PUBLISHED)
+      return false;
     const groupId = readPostString(post, ['groupId']);
     if (!groupId || !isLongOverdue(post, lastTriedAt, now)) return false;
     // tenant-scope-ignore: only asks whether any release has this id; a release of another organization is refused when publishing starts.

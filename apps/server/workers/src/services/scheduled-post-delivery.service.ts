@@ -37,7 +37,11 @@ import {
   logPublishFailure,
   toPublishFailureCause,
 } from '@workers/crons/posts/post-publish-error.util';
-import { SCHEDULED_POST_RETRY_BACKOFF_SECONDS } from '@workers/services/scheduled-post.constants';
+import {
+  SCHEDULED_POST_MISSED_CODE,
+  SCHEDULED_POST_MISSED_MESSAGE,
+  SCHEDULED_POST_RETRY_BACKOFF_SECONDS,
+} from '@workers/services/scheduled-post.constants';
 import {
   readPostString,
   resolveAppliedVisibility,
@@ -432,12 +436,16 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
   async failTerminalValidation(
     post: PostEntity,
     error: unknown,
-    errorCode = 'publish_validation_failed',
   ): Promise<PublishResult> {
-    const errorMessage = getErrorMessage(error, {
-      fallback: () => 'Publish validation failed',
-      messageSource: 'error-instance',
-    });
+    // An overdue post can stop on something unrelated first, such as an
+    // approval an earlier run still holds. Its owner reads why it is not sent.
+    const isMissed = await isScheduledTimeMissed(this.prisma, post);
+    const errorMessage = isMissed
+      ? SCHEDULED_POST_MISSED_MESSAGE
+      : getErrorMessage(error, {
+          fallback: () => 'Publish validation failed',
+          messageSource: 'error-instance',
+        });
 
     // Hold the occurrence while failing it, so no delivery can reserve it and
     // reach the provider between this check and the FAILED write.
@@ -465,7 +473,7 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
         post,
         false,
         errorMessage,
-        errorCode,
+        isMissed ? SCHEDULED_POST_MISSED_CODE : 'publish_validation_failed',
         undefined,
         {
           expectedProviderAttempt: toAttemptFence(hold.attempt),
