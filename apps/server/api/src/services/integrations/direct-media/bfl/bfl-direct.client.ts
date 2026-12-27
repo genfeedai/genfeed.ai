@@ -14,10 +14,7 @@ import {
   type DirectMediaTransport,
   type PreparedDirectMediaRequest,
 } from '@api/services/integrations/direct-media/direct-media.types';
-import {
-  requestDirectMediaJson,
-  submitDirectMedia,
-} from '@api/services/integrations/direct-media/direct-media-transport';
+import { requestDirectMediaJson } from '@api/services/integrations/direct-media/direct-media-transport';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 
 const PERCENT_ENCODED_BYTES_PATTERN = /%[0-9a-f]{2}/gi;
@@ -215,10 +212,10 @@ export class BflDirectClient implements DirectMediaClient {
     }
     const body = JSON.stringify(prepared.body);
     await context.onProviderSubmissionStarted?.();
-    const response = await submitDirectMedia(
-      'bfl',
-      context,
-      requestDirectMediaJson(this.transport, prepared.endpoint, {
+    const response = await requestDirectMediaJson(
+      this.transport,
+      prepared.endpoint,
+      {
         method: 'POST',
         headers: {
           accept: 'application/json',
@@ -227,7 +224,7 @@ export class BflDirectClient implements DirectMediaClient {
         },
         body,
         signal: context.signal,
-      }),
+      },
     );
     if (
       !isRecord(response) ||

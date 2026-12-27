@@ -222,6 +222,25 @@ describe('TwitterService', () => {
   });
 
   describe('getTrends', () => {
+    it('records a swallowed credit refusal and only recovers on an actual X response', async () => {
+      outage.clear();
+      const get = vi
+        .fn()
+        .mockRejectedValueOnce({
+          code: 402,
+          data: { title: 'CreditsDepleted' },
+        })
+        .mockRejectedValueOnce(new Error('timeout'))
+        .mockResolvedValueOnce({ data: [] });
+      service.twitterClient = { v2: { get } } as unknown as TwitterApi;
+      expect(await service.getTrends()).toEqual([]);
+      expect(outage.has('twitter')).toBe(true);
+      await service.getTrends();
+      await service.getMediaAnalyticsBatch([]);
+      expect(outage.has('twitter')).toBe(true);
+      await service.getTrends();
+      expect(outage.has('twitter')).toBe(false);
+    });
     it('fetches trending topics', async () => {
       vi.spyOn(service, 'refreshToken').mockResolvedValue(
         makeTwitterCredential(),

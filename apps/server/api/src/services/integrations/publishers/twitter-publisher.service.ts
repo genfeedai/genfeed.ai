@@ -50,10 +50,7 @@ import {
   XArticleValidationError,
 } from '@api/services/integrations/twitter/utils/x-article-content-state.util';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
-import {
-  requireRelationId,
-  resolveEntityId,
-} from '@api/shared/utils/relation-id/relation-id.util';
+import { requireRelationId } from '@api/shared/utils/relation-id/relation-id.util';
 import {
   CredentialPlatform,
   PostCategory,
@@ -84,27 +81,12 @@ import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
 import { Injectable, Optional } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
-
-type TwitterClient = {
-  v2: {
-    tweet: (
-      text: string,
-      options?: Record<string, unknown>,
-    ) => Promise<{ data?: { id?: string } }>;
-    singleTweet: (
-      id: string,
-    ) => Promise<{ data?: { id?: string }; errors?: unknown[] }>;
-    uploadMedia: (
-      media: Buffer,
-      options: { media_type: string },
-    ) => Promise<string>;
-  };
-};
-
-type TwitterQuoteOptions = {
-  quote_tweet_id?: string;
-  reply_settings?: string;
-};
+import {
+  requireIngredientId,
+  requireThreadChildId,
+  type TwitterClient,
+  type TwitterQuoteOptions,
+} from './twitter-thread.util';
 
 const X_NUMERIC_ID_PATTERN = /^[0-9]{1,19}$/;
 const X_ARTICLE_DRAFT_COMPOSER_URL = 'https://x.com/compose/articles';
@@ -130,26 +112,6 @@ function readPersistedXArticleDraftId(
 
 function isTwitterDraftNotFoundError(error: unknown): boolean {
   return readTwitterHttpStatus(error) === 404 || isTwitterPostNotFound(error);
-}
-
-function requireThreadChildId(child: ThreadChild): string | undefined {
-  return typeof child.id === 'string' && child.id.length > 0
-    ? child.id
-    : undefined;
-}
-
-function requireIngredientId(
-  ingredient: NonNullable<ThreadChild['ingredients']>[number],
-): string | undefined {
-  if (typeof ingredient === 'string' && ingredient.length > 0) {
-    return ingredient;
-  }
-
-  if (ingredient && typeof ingredient === 'object') {
-    return resolveEntityId(ingredient.id);
-  }
-
-  return undefined;
 }
 
 @Traced()

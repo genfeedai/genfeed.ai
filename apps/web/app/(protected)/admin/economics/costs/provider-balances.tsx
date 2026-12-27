@@ -179,21 +179,12 @@ export default function ProviderBalances({
         const statusLabel =
           row.status === 'out-of-credit' && row.lastRefusalAt
             ? t('refusedSince', {
-                time: stamp.format(new Date(row.lastRefusalAt)),
+                time: stamp.format(
+                  new Date(row.refusalSince ?? row.lastRefusalAt),
+                ),
               })
             : t(`states.${row.status}`);
-        const badge = (
-          <Badge
-            variant={tones[row.status]}
-            className={
-              row.lastRefusalAt
-                ? 'h-auto min-h-5 whitespace-normal py-0.5 text-left sm:whitespace-nowrap'
-                : undefined
-            }
-          >
-            {statusLabel}
-          </Badge>
-        );
+        const badge = <Badge variant={tones[row.status]}>{statusLabel}</Badge>;
         const reason =
           row.status === 'ok'
             ? row.reason.replace(healthyStatusSuffix, '') || null

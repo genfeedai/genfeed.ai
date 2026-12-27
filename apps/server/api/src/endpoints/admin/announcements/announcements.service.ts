@@ -69,7 +69,6 @@ export class AdminAnnouncementsService implements OnModuleInit {
     private readonly workflowRunner: SystemWorkflowRunnerService,
     @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
-
   onModuleInit(): void {
     this.workflowRunner.registerAction(
       ANNOUNCEMENT_BROADCAST_ACTION_IDS.PUBLISH_DISCORD,
@@ -88,9 +87,6 @@ export class AdminAnnouncementsService implements OnModuleInit {
     );
   }
 
-  /**
-   * Broadcast an announcement to the specified channels and persist the record.
-   */
   async broadcast(
     authorId: string,
     organizationId: string,

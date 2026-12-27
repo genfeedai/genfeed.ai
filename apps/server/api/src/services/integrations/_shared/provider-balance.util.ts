@@ -10,6 +10,15 @@ export function refusalKey(provider: string) {
   return `platform:provider:${provider}:last-credit-refusal`;
 }
 
+export type RefusalMarker = string | { since: string; latest: string };
+
+/** Older workers only recorded the last refusal. */
+export function readRefusalMarker(marker: RefusalMarker | null | undefined) {
+  return typeof marker === 'string'
+    ? { since: marker, latest: marker }
+    : marker;
+}
+
 // Stateless and uncached. The caller owns the credential and any cache scope.
 export const readBilling = traced(
   'readBilling',

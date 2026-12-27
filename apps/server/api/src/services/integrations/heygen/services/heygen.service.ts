@@ -32,7 +32,7 @@ import {
   readHeyGenSpeech,
 } from '@api/services/integrations/heygen/helpers/heygen-speech';
 import {
-  buildHeyGenVideoCreateBody,
+  buildModelVideoBody,
   HEYGEN_API_ORIGIN,
   HEYGEN_VIDEO_CREATE_PATH,
   type HeyGenVideoCreateBody,
@@ -876,40 +876,12 @@ export class HeyGenService {
     videoUrls?: readonly string[];
   }): Promise<string> {
     const apiKey = await this.resolveApiKey(params.apiKeyOverride);
-    const body = this.buildModelVideoBody(params);
+    const body = buildModelVideoBody(params);
     return this.createModelVideo(
       apiKey,
       body,
       params.onProviderSubmissionStarted,
     );
-  }
-
-  private buildModelVideoBody(params: {
-    aspectRatio?: string;
-    duration?: number;
-    imageUrls?: readonly string[];
-    prompt: string;
-    resolution?: string;
-    seed?: number;
-    videoUrls?: readonly string[];
-  }): HeyGenVideoCreateBody {
-    try {
-      return buildHeyGenVideoCreateBody({
-        aspectRatio: params.aspectRatio,
-        duration: params.duration,
-        imageUrls: params.imageUrls ?? [],
-        prompt: params.prompt,
-        resolution: params.resolution,
-        seed: params.seed,
-        videoUrls: params.videoUrls ?? [],
-      });
-    } catch (error: unknown) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : 'Invalid HeyGen Video request.';
-      throw new BadRequestException(message);
-    }
   }
 
   private async createModelVideo(

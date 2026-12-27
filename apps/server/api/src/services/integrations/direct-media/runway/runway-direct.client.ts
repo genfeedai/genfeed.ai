@@ -13,7 +13,6 @@ import {
 import {
   requestDirectMediaEmpty,
   requestDirectMediaJson,
-  submitDirectMedia,
 } from '@api/services/integrations/direct-media/direct-media-transport';
 import { compileRunwayDirectRequest } from '@api/services/integrations/direct-media/runway/runway-direct.contract';
 
@@ -164,15 +163,10 @@ export class RunwayDirectClient implements DirectMediaClient {
         'Provider submission was aborted before it started.',
       );
     await context.onProviderSubmissionStarted?.();
-    const response = await submitDirectMedia(
-      'runway',
-      context,
-      requestDirectMediaJson(this.transport, `${ORIGIN}${request.endpoint}`, {
-        method: 'POST',
-        headers: requestHeaders,
-        body,
-        signal: context.signal,
-      }),
+    const response = await requestDirectMediaJson(
+      this.transport,
+      `${ORIGIN}${request.endpoint}`,
+      { method: 'POST', headers: requestHeaders, body, signal: context.signal },
     );
     if (!response || typeof response !== 'object' || Array.isArray(response))
       invalid(true);

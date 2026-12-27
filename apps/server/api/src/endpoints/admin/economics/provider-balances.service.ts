@@ -1,6 +1,8 @@
 import { CacheService } from '@api/services/cache/cache.service';
 import {
   ACTIVITY_DAYS,
+  type RefusalMarker,
+  readRefusalMarker,
   refusalKey,
 } from '@api/services/integrations/_shared/provider-balance.util';
 import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
@@ -88,7 +90,11 @@ export class ProviderBalancesService {
     );
     try {
       const report = await this.pending;
-      this.cached = { report, until: Date.now() + CACHE_MS };
+      // A successful submission clears Redis immediately. Do not keep
+      // showing a cleared refusal from the process-local billing cache.
+      this.cached = report.providers.some((row) => row.lastRefusalAt)
+        ? undefined
+        : { report, until: Date.now() + CACHE_MS };
       return report;
     } finally {
       this.pending = undefined;
@@ -141,6 +147,12 @@ export class ProviderBalancesService {
         )
           return;
         if (!row.lastSuccessAt || row.lastRefusalAt > row.lastSuccessAt) {
+          if (
+            row.lastSuccessAt &&
+            row.refusalSince &&
+            row.lastSuccessAt >= row.refusalSince
+          )
+            row.refusalSince = row.lastRefusalAt;
           row.status = 'out-of-credit';
           row.reason += '. Credit refusal with no later successful job.';
         }
@@ -173,7 +185,7 @@ export class ProviderBalancesService {
       row.reason = 'X app bearer token is not configured.';
       return row;
     }
-    const refusal = bounded(this.cache.get<string>(refusalKey(id)));
+    const refusal = bounded(this.cache.get<RefusalMarker>(refusalKey(id)));
     try {
       const account = provider.accountKey
         ? this.config.get(provider.accountKey)
@@ -213,9 +225,11 @@ export class ProviderBalancesService {
       }
     }
     row.checkedAt = new Date().toISOString();
-    const timestamp = await refusal;
-    if (timestamp && Date.parse(timestamp) >= Date.now() - ACTIVITY_MS)
-      row.lastRefusalAt = new Date(timestamp).toISOString();
+    const marker = readRefusalMarker(await refusal);
+    if (marker && Date.parse(marker.latest) >= Date.now() - ACTIVITY_MS) {
+      row.lastRefusalAt = new Date(marker.latest).toISOString();
+      row.refusalSince = marker.since;
+    }
     if (row.status !== 'error' && row.status !== 'unavailable')
       await bounded(this.creditAlerts.reportLowBalance(row));
     return row;

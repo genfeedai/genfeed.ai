@@ -19,7 +19,7 @@ const secret = 'test-value-must-never-be-echoed';
 function setup(keys: string[]) {
   const get = vi.fn();
   const logger = createMockLogger();
-  const signals = new Map<string, string>();
+  const signals = new Map<string, string | { since: string; latest: string }>();
   const redis = {
     status: 'ready',
     del: async (key: string) => signals.delete(key),
@@ -220,6 +220,49 @@ describe('Platform provider balances', () => {
       providerBalance: { provider: 'fal', failure: 'low-balance' },
     });
     expect(JSON.stringify(logger.error.mock.calls)).not.toContain(secret);
+  });
+
+  it('compares the newest refusal to ledger success and displays the uninterrupted start', async () => {
+    const { service, signals, query } = setup(['REPLICATE_KEY']);
+    const now = Date.now();
+    const since = new Date(now - 30000).toISOString();
+    const latest = new Date(now - 5000).toISOString();
+    signals.set('platform:provider:replicate:last-credit-refusal', {
+      since,
+      latest,
+    });
+    query.mockResolvedValue([
+      {
+        provider: 'replicate',
+        lastSuccessAt: new Date(now - 15000),
+        costMicros: 0n,
+      },
+    ]);
+    expect((await service.getBalances(true)).providers[0]).toMatchObject({
+      status: 'out-of-credit',
+      lastRefusalAt: latest,
+      refusalSince: latest,
+    });
+    query.mockResolvedValue([]);
+    expect((await service.getBalances(true)).providers[0]).toMatchObject({
+      status: 'out-of-credit',
+      lastRefusalAt: latest,
+      refusalSince: since,
+    });
+  });
+
+  it('drops the current refusal badge as soon as the platform accepts a job', async () => {
+    const { service, signals } = setup(['REPLICATE_KEY']);
+    const key = 'platform:provider:replicate:last-credit-refusal';
+    signals.set(key, new Date().toISOString());
+    expect((await service.getBalances()).providers[0].status).toBe(
+      'out-of-credit',
+    );
+    signals.delete(key);
+    expect((await service.getBalances()).providers[0]).toMatchObject({
+      status: 'unavailable',
+      lastRefusalAt: null,
+    });
   });
 
   it('promotes Replicate until a later platform success and shares one alert per episode', async () => {

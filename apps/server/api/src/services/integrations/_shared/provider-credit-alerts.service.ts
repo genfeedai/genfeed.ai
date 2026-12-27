@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { writeNotificationOutbox } from '@api/services/activity-recording/notification-outbox.writer';
-import { operatorWhere } from '@api/services/activity-recording/operator-recipients.util';
+import { listOperatorRecipients } from '@api/services/activity-recording/operator-recipients.util';
 import { CacheClientService } from '@api/services/cache/cache-client.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
@@ -25,30 +25,41 @@ import {
 const ANTHROPIC_LOW_CREDIT = /credit balance is too low/i;
 const DAY = 86_400_000;
 
-// Preserve the cache's JSON timestamp format. A sweep can retry a missed
-// dispatch, but can never reopen an outage cleared by a concurrent success.
-// The lease covers the transaction. Durable idempotency keys survive retries.
+// Remove active evidence on the first successful request. Retain the delivery
+// claim for six quiet hours because cheaper requests can still succeed while
+// expensive ones are refused. Later successes must never extend this window.
+const RECOVERY_MS = 6 * 60 * 60 * 1000;
 const CLAIM_PROVIDER_ALERT = `
-local since = redis.call('GET', KEYS[1])
-local id = redis.call('HGET', KEYS[2], 'id')
-if ARGV[1] == 'refused' and not id then since = nil end
-if not since then
-  if ARGV[1] ~= 'refused' then return end
-  since = ARGV[2]
-  redis.call('SET', KEYS[1], since)
-  redis.call('DEL', KEYS[2])
-  id = nil
+if ARGV[1] == 'success' then
+  if redis.call('DEL', KEYS[1]) == 1 then
+    redis.call('PEXPIRE', KEYS[2], ARGV[7])
+  end
+  return
 end
-if ARGV[1] == 'refused' then redis.call('PEXPIRE', KEYS[1], ARGV[3]) end
+local marker = redis.call('GET', KEYS[1])
+local id = redis.call('HGET', KEYS[2], 'id')
+local opened = redis.call('HGET', KEYS[2], 'opened')
+if ARGV[1] == 'refused' then
+  local since = ARGV[2]
+  if marker and id then since = cjson.decode(marker).since end
+  redis.call('SET', KEYS[1], cjson.encode({since=since, latest=ARGV[2]}), 'PX', ARGV[3])
+elseif not marker then
+  return
+end
 if not id then
   if ARGV[1] == 'sweep' then return end
   id = ARGV[4]
-  redis.call('HSET', KEYS[2], 'id', id)
+  opened = ARGV[2]
+  if ARGV[1] == 'confirmed' then
+    local previous = cjson.decode(marker)
+    opened = type(previous) == 'table' and previous.since or previous
+  end
+  redis.call('HSET', KEYS[2], 'id', id, 'opened', opened)
 end
 redis.call('PEXPIRE', KEYS[2], ARGV[3])
 local phase = 'first'
 if redis.call('HEXISTS', KEYS[2], 'first') == 1 then
-  if since > ARGV[5] or redis.call('HEXISTS', KEYS[2], 'reminder') == 1 then return end
+  if opened > ARGV[5] or redis.call('HEXISTS', KEYS[2], 'reminder') == 1 then return end
   phase = 'reminder'
 end
 local lease = redis.call('HGET', KEYS[2], 'lease')
@@ -170,13 +181,8 @@ export class ProviderCreditAlerts implements ProviderCreditReporter {
       const redis = this.cache.instance;
       const key = refusalKey(provider);
       const state = `${key}:alert`;
-      if (event === 'success') {
-        await redis.del(key, state);
-        return;
-      }
       const now = Date.now();
-      const stamp = (time: number) =>
-        JSON.stringify(new Date(time).toISOString());
+      const stamp = (time: number) => new Date(time).toISOString();
       const claim = await redis.eval(
         CLAIM_PROVIDER_ALERT,
         2,
@@ -188,6 +194,7 @@ export class ProviderCreditAlerts implements ProviderCreditReporter {
         randomUUID(),
         stamp(now - DAY),
         stamp(now + 60000),
+        RECOVERY_MS,
       );
       if (!Array.isArray(claim)) return;
       const [id, phase] = claim as [string, string];
@@ -236,24 +243,7 @@ export class ProviderCreditAlerts implements ProviderCreditReporter {
       }),
     });
     const key = `provider-credit/${provider}/${id}/${phase}`;
-    // tenant-scope-ignore: platform operators only, never the submitting tenant's users.
-    const operators = await this.prisma.user.findMany({
-      where: operatorWhere,
-      select: {
-        id: true,
-        email: true,
-        lastUsedOrganizationId: true,
-        members: {
-          where: {
-            isActive: true,
-            isDeleted: false,
-            organization: { isDeleted: false },
-          },
-          orderBy: { createdAt: 'asc' },
-          select: { organizationId: true },
-        },
-      },
-    });
+    const operators = await listOperatorRecipients(this.prisma);
     if (!operators.length) throw new Error('No platform operators');
     const commit = await this.prisma.$transaction(async (tx) => {
       const result = await this.recorder.dispatchInTransaction(tx, {

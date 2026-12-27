@@ -97,7 +97,8 @@ function providers(refresh: boolean): IProviderBalance[] {
       provider: 'replicate',
       name: 'Replicate',
       status: refresh ? 'out-of-credit' : 'unavailable',
-      lastRefusalAt: refresh ? base.checkedAt : null,
+      lastRefusalAt: refresh ? '2026-11-02T10:51:00.000Z' : null,
+      refusalSince: refresh ? base.checkedAt : null,
       reason: 'Balance not available from Replicate',
     },
     {

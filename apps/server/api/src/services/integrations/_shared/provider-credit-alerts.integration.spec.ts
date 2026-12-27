@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { connect, createServer } from 'node:net';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { CacheClientService } from '@api/services/cache/cache-client.service';
@@ -10,6 +11,9 @@ import Redis from 'ioredis';
 import { refusalKey } from './provider-balance.util';
 import { ProviderCreditAlerts } from './provider-credit-alerts.service';
 
+// The API shards provide a loopback Redis service, not a server executable.
+const ciRedis =
+  process.env.CI && process.env.REDIS_URL === 'redis://localhost:6379';
 const hasRedisServer =
   spawnSync('redis-server', ['--version'], { stdio: 'ignore' }).status === 0;
 
@@ -43,12 +47,25 @@ async function waitForPort(port: number): Promise<void> {
   );
 }
 
-describe.skipIf(!hasRedisServer)(
+describe.skipIf(!process.env.CI && !hasRedisServer)(
   'provider outage claims across workers',
   () => {
+    const prefix = `credit-test:${randomUUID()}:`;
     let server: ChildProcess;
     let redis: Redis;
     beforeAll(async () => {
+      if (ciRedis) {
+        redis = new Redis({
+          host: '127.0.0.1',
+          port: 6379,
+          keyPrefix: prefix,
+          maxRetriesPerRequest: 1,
+        });
+        await redis.ping();
+        return;
+      }
+      if (!hasRedisServer)
+        throw new Error('Redis is required for provider credit tests');
       const port = await freePort();
       server = spawn(
         'redis-server',
@@ -58,6 +75,7 @@ describe.skipIf(!hasRedisServer)(
       await waitForPort(port);
       redis = new Redis({
         host: '127.0.0.1',
+        keyPrefix: prefix,
         lazyConnect: true,
         maxRetriesPerRequest: 20,
         port,
@@ -71,8 +89,19 @@ describe.skipIf(!hasRedisServer)(
       server?.kill();
     });
 
-    beforeEach(async () => {
-      await redis.flushall();
+    afterEach(async () => {
+      const keys = [
+        'fal',
+        'replicate',
+        'openrouter',
+        'crun',
+        'twitter',
+      ].flatMap((provider) => [
+        refusalKey(provider),
+        `${refusalKey(provider)}:alert`,
+        `platform:provider:${provider}:low`,
+      ]);
+      await redis.del(...keys);
     });
 
     function setup() {
@@ -130,7 +159,7 @@ describe.skipIf(!hasRedisServer)(
       return { worker, deliveries, operators };
     }
 
-    it('sends one bell and email per provider during a burst and starts over after a success', async () => {
+    it('sends one bell and email per provider during a burst and clears active refusal evidence after success', async () => {
       const { worker, deliveries, operators } = setup();
       await Promise.all(
         Array.from({ length: 32 }, () => worker().refused('replicate')),
@@ -169,10 +198,12 @@ describe.skipIf(!hasRedisServer)(
         reason: '',
         estimatedSpendUsd: null,
         lastSuccessAt: null,
-        lastRefusalAt: JSON.parse(since ?? 'null'),
+        lastRefusalAt: JSON.parse(since ?? 'null').latest,
       });
       await worker().refused('replicate');
-      expect(await redis.get(refusalKey('replicate'))).toEqual(since);
+      expect(
+        JSON.parse((await redis.get(refusalKey('replicate'))) ?? 'null').since,
+      ).toEqual(JSON.parse(since ?? 'null').since);
       await worker().refused('fal');
       await worker().recovered('replicate');
       expect(await redis.get(refusalKey('replicate'))).toBeNull();
@@ -180,11 +211,69 @@ describe.skipIf(!hasRedisServer)(
       await worker().refused('fal');
       expect(
         deliveries.map((row) => row.message?.payload.subject).filter(Boolean),
-      ).toEqual([
-        'Replicate is out of credit',
-        'fal.ai is out of credit',
-        'Replicate is out of credit',
-      ]);
+      ).toEqual(['Replicate is out of credit', 'fal.ai is out of credit']);
+    });
+
+    it('keeps one email and inbox item across alternating prices until six quiet hours', async () => {
+      const { worker, deliveries } = setup();
+      const now = Date.now();
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+      const key = refusalKey('openrouter');
+      try {
+        for (let index = 0; index < 20; index++) {
+          clock.mockReturnValue(now + index * 120000);
+          await worker().refused('openrouter');
+          await worker().recovered('openrouter');
+          expect(await redis.get(key)).toBeNull();
+        }
+        expect(deliveries.map((item) => item.channel)).toEqual([
+          'email',
+          'in_app',
+        ]);
+        const state = `${key}:alert`;
+        expect(await redis.pttl(state)).toBeGreaterThan(21590000);
+        expect(await redis.pttl(state)).toBeLessThanOrEqual(21600000);
+        // Accelerate Redis time independently of the mocked application clock.
+        await redis.pexpire(state, 3000);
+        await worker().recovered('openrouter');
+        await worker().sweep();
+        expect(await redis.pttl(state)).toBeLessThanOrEqual(3000);
+        await redis.pexpire(state, 0);
+        expect(await redis.exists(state)).toBe(0);
+        clock.mockReturnValue(now + 7 * 3600000);
+        await worker().refused('openrouter');
+        expect(deliveries.map((item) => item.channel)).toEqual([
+          'email',
+          'in_app',
+          'email',
+          'in_app',
+        ]);
+      } finally {
+        clock.mockRestore();
+      }
+    });
+
+    it('starts a new refusal interval without resetting the reminder clock', async () => {
+      const { worker, deliveries } = setup();
+      const now = Date.now();
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+      try {
+        await worker().refused('crun');
+        clock.mockReturnValue(now + 86000000);
+        await worker().recovered('crun');
+        clock.mockReturnValue(now + 86400000);
+        await worker().sweep();
+        expect(deliveries).toHaveLength(2);
+        await worker().refused('crun');
+        expect(deliveries[2].message?.payload.subject).toBe(
+          'Crun is still out of credit',
+        );
+        expect(
+          JSON.parse((await redis.get(refusalKey('crun'))) ?? 'null').since,
+        ).toBe(new Date(now + 86400000).toISOString());
+      } finally {
+        clock.mockRestore();
+      }
     });
 
     it('reminds once at 24 hours even if a job and the balance sweep race', async () => {
