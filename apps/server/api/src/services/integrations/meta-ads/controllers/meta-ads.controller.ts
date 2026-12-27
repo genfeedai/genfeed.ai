@@ -56,6 +56,7 @@ import {
 } from '@nestjs/common';
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('services/meta-ads')
 @UseGuards(RolesGuard)
 export class MetaAdsController {

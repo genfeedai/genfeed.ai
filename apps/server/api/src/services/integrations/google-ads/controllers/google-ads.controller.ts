@@ -64,6 +64,7 @@ const ADS_READ_SCOPES = [
 ];
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('services/google-ads')
 @UseGuards(RolesGuard)
 export class GoogleAdsController {

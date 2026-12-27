@@ -6,7 +6,8 @@ import type { ReactElement } from 'react';
  * The one prompt-bar toolbar row shared by Agent, Studio and every other
  * composer: tools on the left, submission on the right. Surfaces only fill the
  * slots. The left group reads mode, then the surface's setup chips, then the
- * `+` that adds context, last. The right group holds only the submit slot.
+ * `+` that adds context, last. The right group ends with the submit slot; Agent
+ * puts its one picker chip before it.
  *
  * Nothing in the row scrolls. Submission keeps its size on the right and the
  * tools wrap onto further lines when they run out of room. The row is the

@@ -1014,22 +1014,6 @@
     "updateFailed": "Failed to update. Please try again."
   },
   "home": {
-    "activity": {
-      "empty": "No recent activity yet.",
-      "open": "View activity",
-      "title": "Recent activity",
-      "unavailable": "Recent activity is temporarily unavailable. Approval, publishing, and credential summaries remain available.",
-      "modulesLabel": "Activity modules",
-      "fullHistory": "Full history",
-      "openObject": "Open {title}",
-      "modules": {
-        "all": "All activity",
-        "library": "Library",
-        "publishing": "Publishing",
-        "automation": "Automation",
-        "discovery": "Discovery"
-      }
-    },
     "approvals": {
       "empty": "Nothing is waiting for review.",
       "open": "Open queue",
@@ -1062,36 +1046,7 @@
       "accountNeedsReconnect": "{account} needs reconnecting"
     },
     "credentials": {
-      "addBrand": "Add a brand",
-      "empty": "No accounts are connected yet.",
-      "loading": "Loading credential health…",
-      "manage": "Manage accounts",
-      "reconnect": "Reconnect",
-      "title": "Accounts",
-      "unavailable": "Credential health is temporarily unavailable. Approval, publishing, and activity summaries remain available.",
-      "attentionAbove": "Account problems are listed in the attention queue above."
-    },
-    "publishing": {
-      "empty": "No posts yet. Create a post to start publishing.",
-      "open": "Open publishing",
-      "title": "Publishing",
-      "unavailable": "Publishing state could not be loaded. Credential health and activity remain available.",
-      "addBrand": "Add a brand before opening brand-scoped publishing."
-    },
-    "schedule": {
-      "empty": "Nothing is scheduled for the next 7 days.",
-      "open": "Open calendar",
-      "title": "Next 7 days",
-      "unavailable": "The upcoming schedule is temporarily unavailable. Approval, publishing, and credential summaries remain available.",
-      "retry": "Retry upcoming schedule",
-      "scheduled": "scheduled"
-    },
-    "metrics": {
-      "readyToReview": "Ready to review",
-      "pendingPosts": "Pending posts",
-      "active": "Active",
-      "failedToday": "Failed today",
-      "needAttention": "Need attention"
+      "reconnect": "Reconnect"
     },
     "timeUnavailable": "Time unavailable"
   },
@@ -1823,11 +1778,8 @@
     "unpinPage": "Unpin {page} from sidebar",
     "back": "Back",
     "customize": "Customize sidebar",
-    "customizeHint": "Pages that are off stay under More.",
-    "groups": {
-      "daily": "Daily",
-      "app": "Apps"
-    }
+    "done": "Done",
+    "reorderPage": "Reorder {page}"
   },
   "appRail": {
     "apps": "Apps",
@@ -2160,7 +2112,6 @@
     "postingSets": "Posting sets",
     "profile": "Profile",
     "publishing": "Publishing",
-    "rssSources": "RSS sources",
     "skills": "Skills",
     "subscription": "Subscription",
     "usage": "Usage",

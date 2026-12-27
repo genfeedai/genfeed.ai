@@ -1,3 +1,4 @@
+import { AgentThreadForkNotice } from '@genfeedai/agent/components/AgentThreadForkNotice';
 import { AgentThreadUpdateNotice } from '@genfeedai/agent/components/AgentThreadUpdateNotice';
 import type { AgentThread } from '@genfeedai/agent/models/agent-chat.model';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
@@ -51,6 +52,8 @@ export function AgentThreadList({
     authError,
     loadError,
     updateFailure,
+    forkError,
+    clearForkError,
     viewStatus,
     openMenuThreadId,
     renamingThreadId,
@@ -204,6 +207,7 @@ export function AgentThreadList({
       data-testid="agent-thread-list"
     >
       <AgentThreadUpdateNotice failure={updateFailure} />
+      <AgentThreadForkNotice error={forkError} onClose={clearForkError} />
       <AgentThreadListErrorBanner
         authError={authError}
         loadError={loadError}

@@ -25,6 +25,7 @@ import {
 import { conversationHydrationFlights } from '@genfeedai/agent/utils/conversation-hydration-flight';
 import { extractThreadOutputs } from '@genfeedai/agent/utils/extract-thread-outputs';
 import { filterActionsByRole } from '@genfeedai/agent/utils/filter-actions-by-role';
+import { resolveReloadedAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 import {
   planThreadSwitchFetches,
   shouldDelayThreadSwitchFetch,
@@ -552,7 +553,12 @@ export function useAgentFullPage({
             });
             setRunStartedAt(snapshot.activeRun?.startedAt ?? null);
             setWorkEvents(mapSnapshotWorkEvents(snapshot));
-            setError(readSnapshotRunError(snapshot));
+            setError(
+              resolveReloadedAgentError(
+                useAgentChatStore.getState().error,
+                readSnapshotRunError(snapshot),
+              ),
+            );
             if (mapSnapshotRunStatus(snapshot.activeRun?.status) === 'running')
               followSnapshotRun(threadId, snapshot, () =>
                 useAgentChatStore.getState().markStreamLive?.(),

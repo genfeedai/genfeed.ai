@@ -1,6 +1,5 @@
 import type {
   ICredential,
-  IReleaseGroup,
   IWorkflowExecution,
 } from '@genfeedai/contracts/interfaces';
 import type { OverviewBootstrapPayload } from '@services/auth/auth.service';
@@ -41,12 +40,14 @@ export interface AttentionQueueProps {
   reviewInbox: OverviewBootstrapPayload['reviewInbox'];
 }
 
-export interface PublishingSurfaceProps {
-  brandId?: string;
-  brandSlug?: string;
-  publications: IReleaseGroup[];
-  isError: boolean;
-  isLoading: boolean;
-  onRetry: () => Promise<void>;
+export interface BrandPerformanceOverviewProps {
+  brandId: string;
+  brandLabel: string;
+  brandSlug: string;
+  /** The brand's accounts, connected or waiting to be reconnected. */
+  credentials: ICredential[];
+  /** False while the accounts load or could not be read. */
+  isCredentialsReady: boolean;
+  organizationId: string;
   orgSlug: string;
 }

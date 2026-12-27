@@ -18,10 +18,13 @@ import { CampaignsController } from '@api/collections/campaigns/controllers/camp
 import { CaptionsController } from '@api/collections/captions/controllers/captions.controller';
 import { ContentLearningController } from '@api/collections/content-learning/controllers/content-learning.controller';
 import { CreativePatternsController } from '@api/collections/creative-patterns/controllers/creative-patterns.controller';
+import { CredentialSettingsController } from '@api/collections/credentials/controllers/credential-settings.controller';
+import { CredentialsController } from '@api/collections/credentials/controllers/credentials.controller';
 import { CredentialsPublishingController } from '@api/collections/credentials/controllers/credentials-publishing.controller';
 import { CreditsController } from '@api/collections/credits/controllers/credits.controller';
 import { DistributionsController } from '@api/collections/distributions/controllers/distributions.controller';
 import { EvaluationsController } from '@api/collections/evaluations/controllers/evaluations.controller';
+import { FoldersController } from '@api/collections/folders/controllers/folders.controller';
 import { GifsController } from '@api/collections/gifs/controllers/gifs.controller';
 import { CrunImageQuoteController } from '@api/collections/images/controllers/crun-image-quote.controller';
 import { ImagesController } from '@api/collections/images/controllers/images.controller';
@@ -64,10 +67,17 @@ import { PostsRetryController } from '@api/collections/posts/controllers/operati
 import { PostsThreadDraftController } from '@api/collections/posts/controllers/operations/posts-thread-draft.controller';
 import { PostsTranslationController } from '@api/collections/posts/controllers/operations/posts-translation.controller';
 import { PostsController } from '@api/collections/posts/controllers/posts.controller';
+import { PresetsController } from '@api/collections/presets/controllers/presets.controller';
+import { PromptsController } from '@api/collections/prompts/controllers/prompts.controller';
+import { PromptsOperationsController } from '@api/collections/prompts/controllers/prompts-operations.controller';
+import { PromptsTransformationsController } from '@api/collections/prompts/controllers/prompts-transformations.controller';
 import { SavedAdsController } from '@api/collections/saved-ads/controllers/saved-ads.controller';
 import { SocialReplyCampaignController } from '@api/collections/social-inbox/controllers/social-reply-campaign.controller';
 import { SocialWarmupEnrollmentsController } from '@api/collections/social-warmup-enrollments/controllers/social-warmup-enrollments.controller';
+import { TagsController } from '@api/collections/tags/controllers/tags.controller';
 import { TrackedLinksController } from '@api/collections/tracked-links/controllers/tracked-links.controller';
+import { TrainingsOperationsController } from '@api/collections/trainings/controllers/operations/trainings-operations.controller';
+import { TrainingsController } from '@api/collections/trainings/controllers/trainings.controller';
 import { AvatarVideoController } from '@api/collections/videos/controllers/avatar-video.controller';
 import { BatchInterpolationController } from '@api/collections/videos/controllers/batch-interpolation.controller';
 import { VideosCaptionsController } from '@api/collections/videos/controllers/captions/videos-captions.controller';
@@ -98,10 +108,38 @@ import { AssignedBrandsGuard } from '@api/helpers/guards/assigned-brands/assigne
 import { AdsGatewayController } from '@api/services/ads-gateway/ads-gateway.controller';
 import { ContentEngineController } from '@api/services/content-engine/content-engine.controller';
 import { ContentOptimizationController } from '@api/services/content-optimization/content-optimization.controller';
+import { BlueskyController } from '@api/services/integrations/bluesky/controllers/bluesky.controller';
+import { DevtoController } from '@api/services/integrations/devto/controllers/devto.controller';
+import { DiscordController } from '@api/services/integrations/discord/controllers/discord.controller';
+import { FacebookController } from '@api/services/integrations/facebook/controllers/facebook.controller';
+import { FanvueController } from '@api/services/integrations/fanvue/controllers/fanvue.controller';
+import { GhostController } from '@api/services/integrations/ghost/controllers/ghost.controller';
 import { GoogleAdsController } from '@api/services/integrations/google-ads/controllers/google-ads.controller';
+import { GoogleBusinessController } from '@api/services/integrations/google-business/controllers/google-business.controller';
 import { GoogleSearchConsoleController } from '@api/services/integrations/google-search-console/controllers/google-search-console.controller';
+import { InstagramController } from '@api/services/integrations/instagram/controllers/instagram.controller';
+import { LinkedInController } from '@api/services/integrations/linkedin/controllers/linkedin.controller';
+import { LinkedInAdsController } from '@api/services/integrations/linkedin-ads/controllers/linkedin-ads.controller';
+import { MastodonController } from '@api/services/integrations/mastodon/controllers/mastodon.controller';
+import { MediumController } from '@api/services/integrations/medium/controllers/medium.controller';
 import { MetaAdsController } from '@api/services/integrations/meta-ads/controllers/meta-ads.controller';
 import { MetaAdsBulkController } from '@api/services/integrations/meta-ads/controllers/meta-ads-bulk.controller';
+import { MetaAdsOptimizationController } from '@api/services/integrations/meta-ads/controllers/meta-ads-optimization.controller';
+import { PinterestController } from '@api/services/integrations/pinterest/controllers/pinterest.controller';
+import { RedditController } from '@api/services/integrations/reddit/controllers/reddit.controller';
+import { RestreamController } from '@api/services/integrations/restream/controllers/restream.controller';
+import { ShopifyController } from '@api/services/integrations/shopify/controllers/shopify.controller';
+import { SlackController } from '@api/services/integrations/slack/controllers/slack.controller';
+import { SnapchatController } from '@api/services/integrations/snapchat/controllers/snapchat.controller';
+import { TelegramController } from '@api/services/integrations/telegram/controllers/telegram.controller';
+import { TelegramGroupConnectController } from '@api/services/integrations/telegram/controllers/telegram-group-connect.controller';
+import { ThreadsController } from '@api/services/integrations/threads/controllers/threads.controller';
+import { TiktokController } from '@api/services/integrations/tiktok/controllers/tiktok.controller';
+import { TikTokAdsController } from '@api/services/integrations/tiktok-ads/controllers/tiktok-ads.controller';
+import { TwitterController } from '@api/services/integrations/twitter/controllers/twitter.controller';
+import { WordpressController } from '@api/services/integrations/wordpress/controllers/wordpress.controller';
+import { XAdsController } from '@api/services/integrations/x-ads/controllers/x-ads.controller';
+import { YoutubeController } from '@api/services/integrations/youtube/controllers/youtube.controller';
 import { MemberRole } from '@genfeedai/contracts';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { Type } from '@nestjs/common';
@@ -214,6 +252,9 @@ const ROUTES: ReadonlyArray<[Type, string]> = [
   [ContentEngineController, 'getPlan'],
   [MetaAdsBulkController, 'listJobs'],
   [MetaAdsBulkController, 'getJobStatus'],
+  [MetaAdsOptimizationController, 'listRecommendations'],
+  [MetaAdsOptimizationController, 'getConfig'],
+  [MetaAdsOptimizationController, 'listAuditLogs'],
 ];
 
 const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
@@ -354,6 +395,140 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [MusicsController, 'remove'],
   [MusicsOperationsController, 'create'],
   [MusicsUploadController, 'createUpload'],
+  [PresetsController, 'findAll'],
+  [PresetsController, 'create'],
+  [PresetsController, 'update'],
+  [PresetsController, 'remove'],
+  [PromptsController, 'create'],
+  [PromptsController, 'findAll'],
+  [PromptsController, 'findOne'],
+  [PromptsController, 'update'],
+  [PromptsController, 'publishToMarketplace'],
+  [PromptsOperationsController, 'voiceToSpeech'],
+  [PromptsOperationsController, 'generateTweetReply'],
+  [PromptsTransformationsController, 'parse'],
+  [PromptsTransformationsController, 'createRemix'],
+  [PromptsTransformationsController, 'enhanceExisting'],
+  [FoldersController, 'findOne'],
+  [FoldersController, 'create'],
+  [FoldersController, 'update'],
+  [FoldersController, 'remove'],
+  [TagsController, 'findLibrary'],
+  [TagsController, 'create'],
+  [TagsController, 'remove'],
+  [TrainingsController, 'findOne'],
+  [TrainingsController, 'findAll'],
+  [TrainingsController, 'create'],
+  [TrainingsOperationsController, 'relaunchTraining'],
+  [TrainingsOperationsController, 'getTrainingImages'],
+  [TrainingsOperationsController, 'getTrainingSources'],
+  [CredentialsController, 'findAll'],
+  [CredentialsController, 'findOne'],
+  [CredentialsController, 'refreshCredentialToken'],
+  [CredentialsController, 'findAllInstagramPages'],
+  [CredentialsController, 'update'],
+  [CredentialsController, 'remove'],
+  [CredentialsController, 'createCredentialTag'],
+  [CredentialSettingsController, 'previewDisconnect'],
+  [CredentialSettingsController, 'disconnect'],
+  [BlueskyController, 'clientMetadata'],
+  [BlueskyController, 'connect'],
+  [BlueskyController, 'verify'],
+  [DiscordController, 'connect'],
+  [DiscordController, 'verify'],
+  [FacebookController, 'connect'],
+  [FacebookController, 'verify'],
+  [FacebookController, 'listPendingPages'],
+  [FacebookController, 'selectPages'],
+  [FanvueController, 'connect'],
+  [FanvueController, 'verify'],
+  [GhostController, 'connect'],
+  [GhostController, 'createPost'],
+  [GoogleBusinessController, 'getConnectReadiness'],
+  [GoogleBusinessController, 'connect'],
+  [GoogleBusinessController, 'verify'],
+  [GoogleBusinessController, 'listLocations'],
+  [GoogleBusinessController, 'selectLocations'],
+  [GoogleSearchConsoleController, 'getConnectReadiness'],
+  [GoogleSearchConsoleController, 'connect'],
+  [GoogleSearchConsoleController, 'verify'],
+  [GoogleSearchConsoleController, 'listProperties'],
+  [GoogleSearchConsoleController, 'selectProperty'],
+  [GoogleSearchConsoleController, 'listSites'],
+  [GoogleAdsController, 'connect'],
+  [GoogleAdsController, 'verify'],
+  [GoogleAdsController, 'listAccounts'],
+  [GoogleAdsController, 'selectAccount'],
+  [GoogleAdsController, 'listCustomers'],
+  [GoogleAdsController, 'listCampaigns'],
+  [InstagramController, 'connect'],
+  [InstagramController, 'verify'],
+  [InstagramController, 'selectAccount'],
+  [InstagramController, 'refreshAuthorizedSignals'],
+  [InstagramController, 'getTrends'],
+  [LinkedInController, 'connect'],
+  [LinkedInController, 'verify'],
+  [LinkedInController, 'refreshAuthorizedSignals'],
+  [LinkedInAdsController, 'connect'],
+  [LinkedInAdsController, 'verify'],
+  [MastodonController, 'connect'],
+  [MastodonController, 'verify'],
+  [MediumController, 'connect'],
+  [MediumController, 'verify'],
+  [MetaAdsController, 'getAdAccounts'],
+  [MetaAdsController, 'listCampaigns'],
+  [MetaAdsController, 'getAdCreatives'],
+  [MetaAdsController, 'createCampaign'],
+  [MetaAdsController, 'updateCampaign'],
+  [MetaAdsController, 'createAdSet'],
+  [MetaAdsController, 'updateAdSet'],
+  [MetaAdsController, 'createAd'],
+  [MetaAdsController, 'pauseAd'],
+  [MetaAdsController, 'deleteAd'],
+  [MetaAdsController, 'uploadAdImage'],
+  [MetaAdsController, 'uploadAdVideo'],
+  [PinterestController, 'connect'],
+  [PinterestController, 'verify'],
+  [RedditController, 'connect'],
+  [RedditController, 'verify'],
+  [RestreamController, 'connect'],
+  [RestreamController, 'verify'],
+  [ShopifyController, 'connect'],
+  [ShopifyController, 'verify'],
+  [ShopifyController, 'createProduct'],
+  [SlackController, 'connect'],
+  [SlackController, 'verify'],
+  [SlackController, 'channels'],
+  [SnapchatController, 'connect'],
+  [SnapchatController, 'verify'],
+  [TelegramController, 'verify'],
+  [ThreadsController, 'getConnectReadiness'],
+  [ThreadsController, 'connect'],
+  [ThreadsController, 'verify'],
+  [ThreadsController, 'getTrends'],
+  [TiktokController, 'connect'],
+  [TiktokController, 'verify'],
+  [TiktokController, 'refreshAuthorizedSignals'],
+  [TiktokController, 'getTrends'],
+  [TikTokAdsController, 'connect'],
+  [TikTokAdsController, 'verify'],
+  [TwitterController, 'connect'],
+  [TwitterController, 'verify'],
+  [TwitterController, 'refreshAuthorizedSignals'],
+  [TwitterController, 'getTrends'],
+  [WordpressController, 'connect'],
+  [WordpressController, 'verify'],
+  [WordpressController, 'createPost'],
+  [XAdsController, 'connect'],
+  [XAdsController, 'verify'],
+  [YoutubeController, 'connect'],
+  [YoutubeController, 'verify'],
+  [YoutubeController, 'refreshAuthorizedSignals'],
+  [YoutubeController, 'playlists'],
+  [YoutubeController, 'getTrends'],
+  [YoutubeController, 'getVideoMetadata'],
+  [DevtoController, 'connect'],
+  [TelegramGroupConnectController, 'connect'],
 ];
 
 describe('content routes', () => {

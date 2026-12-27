@@ -888,6 +888,12 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       { path: '/discovery/feed', help: 'discoveryFeed', title: 'For you' },
       { path: '/discovery/trends', help: 'discoveryTrends' },
       { path: '/discovery/news', help: 'discoveryNews' },
+      {
+        path: '/discovery/news/feeds',
+        scopes: ['brand'],
+        title: 'RSS feeds',
+        parent: { label: 'News', href: '/discovery/news' },
+      },
       { path: '/discovery/ads', help: 'discoveryAds' },
       {
         path: '/discovery/trends/:id',
@@ -1321,7 +1327,6 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       '/settings/agent/learning',
       '/settings/publishing',
       { path: '/settings/posting-sets', title: 'Posting sets' },
-      { path: '/settings/rss-sources', title: 'RSS sources' },
       { path: '/settings/agent', title: 'Agent settings' },
       '/settings/skills',
       '/settings/usage',

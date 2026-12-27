@@ -18,28 +18,16 @@ import ModelChoiceOptions from '@ui/dropdowns/model-selector/ModelChoiceOptions'
 import { useModelFavorites } from '@ui/dropdowns/model-selector/useModelFavorites';
 import { Alert, AlertActions } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
-import {
-  Dialog,
-  DialogBody,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@ui/primitives/dialog';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Skeleton } from '@ui/primitives/skeleton';
-import { X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 
-export interface AgentModelChoicesDialogProps
+export interface AgentResultChoicesProps
   extends Pick<AgentModelChoices, 'modelChoices' | 'onModelChoiceChange'> {
   creditsAvailable: number | null;
   getModels: (type: GenerationChoiceType) => AgentChoiceModels;
-  onClose: () => void;
-  onRetry: (type: GenerationChoiceType) => void;
+  /** Reads a type's models: when it is opened, and again after a failure. */
   onTypeChange: (type: GenerationChoiceType) => void;
   type: GenerationChoiceType;
 }
@@ -60,25 +48,31 @@ function TypeRow({
   type,
 }: TypeRowProps): ReactElement {
   const translate = useTranslations('ui.modelChoice');
-  const { label } = useAgentModelChoiceLabel({ choiceModels, selection, type });
+  const { isAuto, label } = useAgentModelChoiceLabel({
+    choiceModels,
+    selection,
+    type,
+  });
 
   return (
     <Button
       aria-current={isActive ? 'true' : undefined}
-      className="h-auto min-h-8 shrink-0 justify-start text-left md:min-h-11 md:w-full"
+      className="h-auto min-h-8 w-full shrink-0 justify-start text-left"
       onClick={onSelect}
       size={ButtonSize.SM}
       textTransform="none"
       variant={ButtonVariant.GHOST}
       withWrapper={false}
     >
-      <span className="flex min-w-0 flex-col">
-        <span className="block max-w-full truncate text-sm leading-4 text-foreground">
+      <span className="flex min-w-0 flex-col py-1">
+        <span className="block max-w-full truncate leading-4">
           {translate(`types.${type}`)}
         </span>
-        <span className="hidden max-w-full truncate text-xs font-normal leading-4 text-muted-foreground md:block">
-          {label}
-        </span>
+        {isAuto ? null : (
+          <span className="block max-w-full truncate text-xs font-normal leading-4 text-muted-foreground">
+            {label}
+          </span>
+        )}
       </span>
     </Button>
   );
@@ -118,7 +112,7 @@ function DefaultChoice({
   };
 
   return (
-    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+    <div className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border py-1.5 pl-3 pr-1.5">
       {hasError ? (
         <InlineMessage className="min-w-0" size="xs" tone="error">
           {translate('defaultFailed')}
@@ -144,57 +138,28 @@ function DefaultChoice({
 }
 
 /**
- * One place for what this conversation makes everything with. Each type asks
- * for a result; the model behind it is Genfeed's to keep current.
+ * What this conversation makes everything with. Each type asks for a result;
+ * the model behind it is Genfeed's to keep current.
  */
-export default function AgentModelChoicesDialog({
+export default function AgentResultChoices({
   creditsAvailable,
   getModels,
   modelChoices,
-  onClose,
   onModelChoiceChange,
-  onRetry,
   onTypeChange,
   type,
-}: AgentModelChoicesDialogProps): ReactElement {
+}: AgentResultChoicesProps): ReactElement {
   const translate = useTranslations('ui.modelChoice');
-  const iconTranslate = useTranslations('ui.iconLabels');
   const { favoriteModelKeys, onFavoriteToggle } = useModelFavorites();
-  const { hasError, isLoading, models } = getModels(type);
+  const choiceModels = getModels(type);
+  const selection = modelChoices[type] ?? AUTO_SELECTION;
 
   return (
-    <Dialog
-      onOpenChange={(isOpen) => {
-        if (!isOpen) {
-          onClose();
-        }
-      }}
-      open
-    >
-      <DialogContent
-        className="grid h-[min(35rem,88dvh)] grid-rows-[auto_auto_minmax(0,1fr)_auto] gap-0 overflow-hidden bg-muted p-0 md:grid-cols-[11.5rem_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)_auto]"
-        showCloseButton={false}
-        size="lg"
-      >
-        <DialogHeader className="h-12 flex-row items-center gap-3 border-b border-border pl-4 pr-2 md:col-span-2">
-          <DialogTitle className="min-w-0 truncate">
-            {translate('title.all')}
-          </DialogTitle>
-          <DialogClose asChild>
-            <Button
-              ariaLabel={iconTranslate('close')}
-              className="ml-auto size-8 shrink-0"
-              icon={<X className="size-4" />}
-              size={ButtonSize.ICON}
-              type="button"
-              variant={ButtonVariant.GHOST}
-              withWrapper={false}
-            />
-          </DialogClose>
-        </DialogHeader>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="grid min-h-0 flex-1 grid-cols-[7rem_minmax(0,1fr)] @min-[30rem]/composer-picker:grid-cols-[9rem_minmax(0,1fr)]">
         <nav
           aria-label={translate('typesAria')}
-          className="flex min-h-0 min-w-0 gap-1 overflow-x-auto border-b border-border bg-gray-alpha-100 p-2 md:flex-col md:overflow-y-auto md:border-b-0 md:border-r"
+          className="flex min-h-0 flex-col gap-0.5 overflow-y-auto border-r border-border p-1.5"
         >
           {GENERATION_CHOICE_TYPES.map((item) => (
             <TypeRow
@@ -207,14 +172,13 @@ export default function AgentModelChoicesDialog({
             />
           ))}
         </nav>
-        <DialogBody className="flex min-w-0 flex-col gap-3 p-4">
-          <DialogDescription>{translate('description')}</DialogDescription>
-          {hasError ? (
+        <div className="flex min-h-0 min-w-0 flex-col gap-2 overflow-y-auto p-2">
+          {choiceModels.hasError ? (
             <Alert size="sm" variant="destructive">
               {translate('loadFailed')}
               <AlertActions>
                 <Button
-                  onClick={() => onRetry(type)}
+                  onClick={() => onTypeChange(type)}
                   size={ButtonSize.SM}
                   variant={ButtonVariant.GHOST}
                   withWrapper={false}
@@ -223,12 +187,12 @@ export default function AgentModelChoicesDialog({
                 </Button>
               </AlertActions>
             </Alert>
-          ) : isLoading ? (
-            <div className="flex flex-col gap-2">
+          ) : choiceModels.isLoading ? (
+            <>
               <Skeleton height={64} />
               <Skeleton height={64} />
               <Skeleton height={64} />
-            </div>
+            </>
           ) : (
             // Keyed, so the exact models close again on the next type.
             <ModelChoiceOptions
@@ -236,30 +200,20 @@ export default function AgentModelChoicesDialog({
               favoriteModelKeys={favoriteModelKeys}
               isAutoAvailable
               key={type}
-              models={models}
-              onChange={(selection) => onModelChoiceChange(type, selection)}
+              models={choiceModels.models}
+              onChange={(next) => onModelChoiceChange(type, next)}
               onFavoriteToggle={onFavoriteToggle}
-              selection={modelChoices[type] ?? AUTO_SELECTION}
+              selection={selection}
               type={type}
             />
           )}
-        </DialogBody>
-        <DialogFooter className="flex-row items-center justify-between gap-3 border-t border-border p-3 pl-4 sm:justify-between md:col-span-2">
-          <DefaultChoice
-            choiceModels={getModels(type)}
-            selection={modelChoices[type] ?? AUTO_SELECTION}
-            type={type}
-          />
-          <Button
-            onClick={onClose}
-            size={ButtonSize.SM}
-            variant={ButtonVariant.DEFAULT}
-            withWrapper={false}
-          >
-            {translate('done')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </div>
+      </div>
+      <DefaultChoice
+        choiceModels={choiceModels}
+        selection={selection}
+        type={type}
+      />
+    </div>
   );
 }

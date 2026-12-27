@@ -31,6 +31,8 @@ export type AgentErrorDescriptor = {
   source?:
     | 'acknowledgement'
     | 'api'
+    /** A copy of a thread that could not be made. `message` says why. */
+    | 'fork'
     | 'network'
     | 'provider'
     | 'stream_recovery'
@@ -40,6 +42,9 @@ export type AgentErrorDescriptor = {
 };
 
 const STRUCTURED_ERROR_PREFIX = 'agent-error:';
+/** How Electron reports a fork the Desktop app refused. */
+const DESKTOP_FORK_ERROR_PREFIX_PATTERN =
+  /^Error invoking remote method 'desktop:studio:forkThread': (?:[A-Za-z]*Error: )?/;
 
 const CONFIG_PATTERNS: Array<{
   match: RegExp;
@@ -289,10 +294,21 @@ function extractSafeContext(text: string): string | null {
   );
 }
 
+/** True for a fork the Desktop app refused, as Electron words it. */
+export function isDesktopForkError(raw: string): boolean {
+  return DESKTOP_FORK_ERROR_PREFIX_PATTERN.test(raw);
+}
+
 function parseStructuredError(
   raw: string | AgentErrorDescriptor | null | undefined,
 ): AgentErrorDescriptor | undefined {
   if (raw && typeof raw === 'object') return raw;
+  if (typeof raw === 'string' && isDesktopForkError(raw)) {
+    return {
+      message: raw.replace(DESKTOP_FORK_ERROR_PREFIX_PATTERN, ''),
+      source: 'fork',
+    };
+  }
   if (typeof raw !== 'string' || !raw.startsWith(STRUCTURED_ERROR_PREFIX)) {
     return undefined;
   }
@@ -303,6 +319,29 @@ function parseStructuredError(
   } catch {
     return undefined;
   }
+}
+
+/**
+ * True for an error about something that never became a run: a message that was
+ * not sent, or a fork that was not made. It says nothing about the thread's own
+ * run, and the server does not know it.
+ */
+export function isAgentErrorWithoutRun(
+  raw: string | null | undefined,
+): boolean {
+  const source = parseStructuredError(raw)?.source;
+  return source === 'fork' || source === 'unsent';
+}
+
+/**
+ * The error a reloaded thread shows. The server only reports failed runs, so a
+ * notice about something that never ran stays until the member acts on it.
+ */
+export function resolveReloadedAgentError(
+  shown: string | null,
+  reported: string | null,
+): string | null {
+  return reported ?? (isAgentErrorWithoutRun(shown) ? shown : null);
 }
 
 export function serializeAgentError(error: unknown): string {
@@ -344,6 +383,19 @@ export function formatAgentError(
         summary: structured.message ?? '',
         reason: AgentFailureReason.UNKNOWN,
         title: 'Message not sent',
+      };
+    }
+    if (source === 'fork') {
+      return {
+        detail: null,
+        isConfigurationError: false,
+        isRetryable: false,
+        recovery: 'The original conversation was not changed.',
+        summary:
+          scrubSecrets(structured.message ?? '') ||
+          'Genfeed could not make a copy of this conversation.',
+        reason: AgentFailureReason.UNKNOWN,
+        title: 'Fork failed',
       };
     }
     if (source === 'acknowledgement') {

@@ -181,6 +181,8 @@ export const APP_ROUTES = {
     FEED: '/discovery/feed',
     /** News ranked on the brand's niche, each story one click from a draft. */
     NEWS: '/discovery/news',
+    /** The brand's RSS feeds and what each does with a new item. */
+    NEWS_FEEDS: '/discovery/news/feeds',
     ROOT: '/discovery',
     /** Market trends: topics, viral videos, hashtags, sounds, source health. */
     TRENDS: '/discovery/trends',
@@ -381,7 +383,6 @@ export const APP_ROUTES = {
     /** Named groups of connected accounts to publish to together, as a table. */
     POSTING_SETS: '/settings/posting-sets',
     /** Feeds that turn into posts for chosen channels, as a table. */
-    RSS_SOURCES: '/settings/rss-sources',
     /**
      * Organization settings home. Bare `/:orgSlug/~/settings` redirects here
      * the same way Workspace ROOT redirects to Overview.
@@ -734,7 +735,6 @@ const BRAND_ONLY_SETTINGS_PREFIXES = [
   APP_ROUTES.SETTINGS.AGENT,
   APP_ROUTES.SETTINGS.PUBLISHING,
   APP_ROUTES.SETTINGS.POSTING_SETS,
-  APP_ROUTES.SETTINGS.RSS_SOURCES,
   APP_ROUTES.SETTINGS.SKILLS,
   APP_ROUTES.SETTINGS.KNOWLEDGE,
   APP_ROUTES.SETTINGS.BRAND_KIT_SETUP,

@@ -226,6 +226,12 @@ describe('workspace shell trusted registry', () => {
       'Trends',
       '/discovery/trends',
     ],
+    [
+      '/acme/moonrise/discovery/news/feeds',
+      'RSS feeds',
+      'News',
+      '/discovery/news',
+    ],
     ['/acme/moonrise/storyboard/run-1', 'Run', 'Runs', '/storyboard'],
     [
       '/acme/moonrise/analytics/accounts/acc-1',

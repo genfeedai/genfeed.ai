@@ -20,6 +20,7 @@ vi.mock('next-intl', async () => {
 });
 
 const mocks = vi.hoisted(() => ({
+  brandSlug: 'moonrise',
   draft: vi.fn(),
   error: vi.fn(),
   getRadar: vi.fn(),
@@ -28,7 +29,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ href: (path: string) => `/acme/moonrise${path}` }),
+  useOrgUrl: () => ({
+    brandSlug: mocks.brandSlug,
+    href: (path: string) => `/acme/${mocks.brandSlug || '~'}${path}`,
+  }),
 }));
 
 vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
@@ -85,6 +89,7 @@ describe('DiscoveryNews', () => {
   beforeEach(() => {
     Element.prototype.scrollIntoView = vi.fn();
     vi.clearAllMocks();
+    mocks.brandSlug = 'moonrise';
     mocks.isReady = true;
     mocks.getRadar.mockResolvedValue(radar());
   });
@@ -235,7 +240,24 @@ describe('DiscoveryNews', () => {
     );
   });
 
-  it('says the brand has no niche and points an empty page to its feeds', async () => {
+  it('opens the feeds of the brand while stories are listed', async () => {
+    renderNews();
+    await screen.findByText(STORY.title);
+
+    expect(
+      screen.getByRole('link', { name: 'Manage RSS feeds' }),
+    ).toHaveAttribute('href', '/acme/moonrise/discovery/news/feeds');
+  });
+
+  it('offers no feeds to manage outside a brand', async () => {
+    mocks.brandSlug = '';
+    renderNews();
+    await screen.findByText(STORY.title);
+
+    expect(screen.queryByRole('link', { name: 'Manage RSS feeds' })).toBeNull();
+  });
+
+  it('says the brand has no niche and keeps its feeds one click away', async () => {
     mocks.getRadar.mockResolvedValue(
       radar({
         items: [],
@@ -249,7 +271,7 @@ describe('DiscoveryNews', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Manage RSS feeds' }),
-    ).toHaveAttribute('href', '/acme/moonrise/settings/rss-sources');
+    ).toHaveAttribute('href', '/acme/moonrise/discovery/news/feeds');
   });
 
   it('reports a failed read instead of an empty window', async () => {

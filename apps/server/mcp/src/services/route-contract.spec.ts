@@ -556,6 +556,8 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     controller: 'agentThreads',
     tools: ['create_chat'],
   },
+  // Every tool of a local CLI turn resolves its thread's organization here.
+  { method: 'Get', sub: ':threadId', controller: 'agentThreads', tools: [] },
   {
     method: 'Post',
     sub: 'messages',

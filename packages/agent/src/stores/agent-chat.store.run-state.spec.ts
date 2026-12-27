@@ -4,6 +4,7 @@ import {
   selectIsGenerating,
   useAgentChatStore,
 } from '@genfeedai/agent/stores/agent-chat.store';
+import { serializeAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 import { AgentRuntimeState, AgentThreadStatus } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -190,6 +191,29 @@ describe('agent-chat.store per-thread run state', () => {
     state().transitionRun('thread-a', { status: 'completed', type: 'status' });
     state().setError('later');
     expect(selectActiveRun(state()).status).toBe('completed');
+  });
+
+  it.each([
+    [
+      'a fork that failed',
+      "Error invoking remote method 'desktop:studio:forkThread': Error: Desktop cloud request failed: 404 Not Found",
+    ],
+    [
+      'a message that was not sent',
+      serializeAgentError({ message: 'Offline', source: 'unsent' }),
+    ],
+  ])('never marks the thread failed for %s', (_name, error) => {
+    state().upsertThread(createThread('thread-a'));
+    state().setActiveRun('run-a');
+    state().setIsGenerating(true);
+    state().setError(error);
+    expect(state().error).toBe(error);
+    expect(selectActiveRun(state())).toMatchObject({
+      isGenerating: true,
+      runId: 'run-a',
+    });
+    expect(selectActiveRun(state()).status).not.toBe('failed');
+    expect(state().threads[0]?.runStatus).not.toBe('failed');
   });
 
   it('resets every field together on clearStaleActiveRun and resetActiveConversationState', () => {

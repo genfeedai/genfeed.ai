@@ -34,8 +34,11 @@ import {
   APP_RAIL_REGISTRY,
   getAppRailHref,
 } from '@/components/shell/app-rail/app-rail.registry';
+import {
+  setSidebarPageKept,
+  useSidebarKeptPages,
+} from '@/components/shell/app-sidebar/sidebar-pages.store';
 import { useInstalledApps } from '@/components/shell/installed-apps.provider';
-import { useRailPreferencesContext } from '@/components/shell/rail-preferences.provider';
 import { useFeatureFlagContext } from '@/hooks/feature-flags/provider';
 import type { AppCatalogEntry } from '@/props/apps/organization-apps-page.props';
 
@@ -59,7 +62,14 @@ function OrganizationAppsCatalog() {
   const { flags } = useFeatureFlagContext();
   const { orgSlug } = useOrgUrl();
   const installedApps = useInstalledApps();
-  const { pinnedAppIds, togglePin } = useRailPreferencesContext();
+  const keptPages = useSidebarKeptPages();
+  const pinnedAppIds = useMemo(
+    () =>
+      Object.keys(keptPages)
+        .filter(isNativeSecondaryAppId)
+        .filter((appId) => keptPages[appId]),
+    [keptPages],
+  );
   const [failedActions, setFailedActions] = useState<
     Partial<Record<NativeSecondaryAppId, 'install' | 'uninstall'>>
   >({});
@@ -186,7 +196,7 @@ function OrganizationAppsCatalog() {
       isPending={installedApps.pendingAppIds.includes(app.appId)}
       isPinned={pinnedAppIds.includes(app.appId)}
       onInstall={(appId) => void runAction(appId, 'install')}
-      onTogglePin={togglePin}
+      onTogglePin={(appId) => setSidebarPageKept(appId, !keptPages[appId])}
       onUninstall={(appId) => void runAction(appId, 'uninstall')}
     />
   );

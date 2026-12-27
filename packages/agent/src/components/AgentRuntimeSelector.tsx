@@ -1,5 +1,6 @@
 'use client';
 
+import { AgentRuntimeLogo } from '@genfeedai/agent/components/AgentRuntimeLogo';
 import type { AgentRuntimeOption } from '@genfeedai/agent/models/agent-runtime.model';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { PROMPT_BAR_CHIP_CLASS } from '@ui/constants/shell-chrome.constant';
@@ -13,14 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu';
-import {
-  ChevronsUpDown,
-  Monitor,
-  Server,
-  Sparkles,
-  Terminal,
-  Zap,
-} from 'lucide-react';
+import { ChevronsUpDown } from 'lucide-react';
 import { Fragment, type ReactElement } from 'react';
 
 interface AgentRuntimeSelectorProps {
@@ -31,29 +25,6 @@ interface AgentRuntimeSelectorProps {
   /** May be a local CLI that is not offered here (missing or outdated). */
   selectedRuntime: AgentRuntimeOption;
   onRuntimeChange: (runtime: AgentRuntimeOption) => void;
-}
-
-function RuntimeIcon({
-  category,
-  provider,
-}: Pick<AgentRuntimeOption, 'category' | 'provider'>): ReactElement {
-  if (category === 'local') {
-    return <Terminal className="size-3.5 text-success" />;
-  }
-
-  if (provider === 'replicate') {
-    return <Monitor className="size-3.5 text-info" />;
-  }
-
-  if (provider === 'openrouter') {
-    return <Server className="size-3.5 text-warning" />;
-  }
-
-  if (category === 'auto') {
-    return <Zap className="size-3.5 text-primary" />;
-  }
-
-  return <Sparkles className="size-3.5 text-primary" />;
 }
 
 function runtimeLabel(option: AgentRuntimeOption): string {
@@ -92,8 +63,8 @@ export function AgentRuntimeSelector({
           variant={ButtonVariant.GHOST}
           withWrapper={false}
         >
-          <RuntimeIcon
-            category={selectedRuntime.category}
+          <AgentRuntimeLogo
+            className="size-3.5"
             provider={selectedRuntime.provider}
           />
           <span className="min-w-0 truncate">
@@ -128,8 +99,8 @@ export function AgentRuntimeSelector({
                   title={option.hint ?? option.description}
                 >
                   <span className="flex min-w-0 items-center gap-2">
-                    <RuntimeIcon
-                      category={option.category}
+                    <AgentRuntimeLogo
+                      className="size-3.5"
                       provider={option.provider}
                     />
                     <span className="truncate">{runtimeLabel(option)}</span>

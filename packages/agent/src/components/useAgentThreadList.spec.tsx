@@ -7,11 +7,12 @@ import type { AgentThread } from '@genfeedai/agent/models/agent-chat.model';
 import { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { AgentApiRequestError } from '@genfeedai/agent/services/agent-api-error';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
+import { formatAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 import { AgentRuntimeState, AgentThreadStatus } from '@genfeedai/contracts';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useLayoutEffect } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAgentThreadList } from './useAgentThreadList';
 
 vi.mock('@genfeedai/services/core/logger.service', () => ({
@@ -581,6 +582,115 @@ describe('useAgentThreadList', () => {
     expect(
       useAgentChatStore.getState().threads.map((thread) => thread.id),
     ).toContain('branched-1');
+  });
+
+  describe('forking a thread that runs on this computer', () => {
+    const forkThread = vi.fn();
+    const local = makeThread('t-1', {
+      runStatus: 'completed',
+      runtimeKey: 'local/antigravity-cli',
+    });
+
+    beforeEach(() => {
+      forkThread.mockReset();
+      Object.assign(window, {
+        genfeedDesktop: {
+          studio: {
+            forkThread,
+            getThreadLineage: async () => null,
+            listDelegations: async () => [],
+          },
+        },
+      });
+    });
+    afterEach(() => {
+      Reflect.deleteProperty(window, 'genfeedDesktop');
+    });
+
+    it('goes through Desktop, which keeps its runtime and origin', async () => {
+      forkThread.mockResolvedValue({
+        childThreadId: 'fork-1',
+        createdAt: '2026-12-26T00:00:00.000Z',
+        parentThreadId: 't-1',
+        title: 'Copy',
+      });
+      const apiService = makeApiService();
+      const { result } = renderThreadList(apiService);
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      await act(() => result.current.handleForkThread(local));
+
+      expect(forkThread).toHaveBeenCalledWith({ parentThreadId: 't-1' });
+      expect(apiService.branchThread).not.toHaveBeenCalled();
+      expect(useAgentChatStore.getState().activeThreadId).toBe('fork-1');
+      expect(result.current.forkError).toBeNull();
+    });
+
+    it('opens the copy even when its row cannot be read yet', async () => {
+      forkThread.mockResolvedValue({
+        childThreadId: 'fork-1',
+        createdAt: '2026-12-26T00:00:00.000Z',
+        parentThreadId: 't-1',
+        title: 'Copy',
+      });
+      const { result } = renderThreadList(
+        makeApiService({
+          getThread: vi.fn().mockRejectedValue(new Error('offline')),
+        }),
+      );
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+      await act(() => result.current.handleForkThread(local));
+
+      expect(
+        useAgentChatStore
+          .getState()
+          .threads.find((thread) => thread.id === 'fork-1'),
+      ).toMatchObject({
+        runtimeKey: 'local/antigravity-cli',
+        title: 'Copy',
+      });
+      expect(result.current.forkError).toBeNull();
+    });
+
+    it('says why it failed and leaves the thread and its run alone', async () => {
+      forkThread.mockRejectedValue(
+        new Error(
+          "Error invoking remote method 'desktop:studio:forkThread': Error: Genfeed could not find this conversation.",
+        ),
+      );
+      const { result } = renderThreadList(makeApiService());
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      const before = useAgentChatStore.getState();
+
+      await act(() => result.current.handleForkThread(local));
+
+      expect(formatAgentError(result.current.forkError)).toMatchObject({
+        summary: 'Genfeed could not find this conversation.',
+        title: 'Fork failed',
+      });
+      const after = useAgentChatStore.getState();
+      expect(after.threads).toEqual(before.threads);
+      expect(after.runsByThread).toEqual(before.runsByThread);
+      expect(after.error).toBeNull();
+
+      act(() => result.current.clearForkError());
+      expect(result.current.forkError).toBeNull();
+    });
+  });
+
+  it('says why a fork on the server failed', async () => {
+    const { result } = renderThreadList(
+      makeApiService({
+        branchThread: vi.fn().mockRejectedValue(new Error('Request rejected')),
+      }),
+    );
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await act(() => result.current.handleForkThread(makeThread('t-1')));
+    expect(formatAgentError(result.current.forkError)).toMatchObject({
+      summary: 'Request rejected',
+      title: 'Fork failed',
+    });
   });
 
   it('fork without navigation activates the branched thread locally', async () => {
