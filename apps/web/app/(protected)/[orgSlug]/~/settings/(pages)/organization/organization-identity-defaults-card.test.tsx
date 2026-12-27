@@ -326,6 +326,10 @@ describe('OrganizationIdentityDefaultsCard', () => {
     expect(
       await screen.findByText('No brand is assigned to you'),
     ).toBeInTheDocument();
+    // The small notice: the page-size one is taller than the card it replaces.
+    expect(
+      screen.getByTestId('org-identity-defaults-card').querySelector('svg'),
+    ).toHaveClass('size-6');
     expect(screen.queryByText(/could not be loaded/)).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(
