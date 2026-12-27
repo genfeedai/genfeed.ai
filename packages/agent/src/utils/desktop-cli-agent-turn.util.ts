@@ -539,7 +539,6 @@ export function runDesktopCliAgentTurn(params: {
     options?.signal?.addEventListener('abort', handleAbort, { once: true });
 
     const configValues = store.getState().acpConfigValues[runtimeKey];
-    const selectedSpecialistRole = store.getState().selectedSpecialistRole;
 
     bridge.agentRuntime
       .startTurn({
@@ -551,9 +550,6 @@ export function runDesktopCliAgentTurn(params: {
         ...(pageContext ? { pageContext } : {}),
         prompt: content,
         runtimeKey,
-        ...(selectedSpecialistRole
-          ? { specialistRole: selectedSpecialistRole }
-          : {}),
         threadId,
         turnId,
         ...(workspaceFolder ? { workspaceFolder } : {}),
