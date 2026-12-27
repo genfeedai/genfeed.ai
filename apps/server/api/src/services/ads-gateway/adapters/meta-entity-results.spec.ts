@@ -85,6 +85,35 @@ describe('Meta gateway pagination', () => {
     },
   );
 
+  it.each(['campaign', 'adset', 'ad'] as const)(
+    'passes on the reach Meta sent per %s, and none when it sent none',
+    async (level) => {
+      const http = {
+        get: (_url: string, { params }: { params: Record<string, string> }) => {
+          // Meta only sends the fields it was asked for.
+          const reach = params.fields.split(',').includes('reach')
+            ? '640'
+            : undefined;
+          const row = { account_id: '1', clicks: '2', impressions: '900' };
+          return of({
+            data: {
+              data: [
+                { ...row, [`${level}_id`]: 'seen', reach },
+                { ...row, [`${level}_id`]: 'unknown' },
+              ],
+            },
+          });
+        },
+      } as unknown as HttpService;
+      const adapter = new MetaAdsAdapter(
+        new MetaAdsService(http, createMockLogger()),
+      );
+      const [seen, unknown] = await adapter.listEntityResults(ctx, { level });
+      expect(seen.insights.reach).toBe(640);
+      expect(unknown.insights).not.toHaveProperty('reach');
+    },
+  );
+
   it('reads the results of every ad in the account', async () => {
     const { adapter, pages } = fixture();
     const results = await adapter.listEntityResults(ctx, { level: 'ad' });

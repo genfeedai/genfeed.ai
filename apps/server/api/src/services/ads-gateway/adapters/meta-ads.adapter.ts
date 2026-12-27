@@ -507,6 +507,7 @@ export class MetaAdsAdapter implements IAdsAdapter {
       dateStop: row.dateStop,
       impressions: row.impressions,
       platform: this.platform,
+      ...(row.reach === undefined ? {} : { reach: row.reach }),
       spend: row.spend,
     };
   }

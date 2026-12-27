@@ -55,6 +55,7 @@ const RESULTS: UnifiedEntityResults[] = DEMO_ADS.map(
       conversions,
       impressions,
       platform,
+      reach: Math.round(impressions * 0.7),
       revenue: revenue || undefined,
       spend,
     }),
