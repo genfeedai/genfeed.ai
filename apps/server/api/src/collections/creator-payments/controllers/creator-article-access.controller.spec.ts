@@ -7,8 +7,8 @@ import { CreatorArticleAccessService } from '@api/collections/creator-payments/s
 import type { CreatorDirectoryService } from '@api/collections/creator-payments/services/creator-directory.service';
 import type { CreatorSubscriptionsService } from '@api/collections/creator-payments/services/creator-subscriptions.service';
 import type { CreditTransfersService } from '@api/collections/credits/services/credit-transfers.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ORGANIZATION = 'org_creator';
@@ -32,7 +32,7 @@ function setup({
   role,
 }: Setup) {
   const transfer = vi.fn();
-  const prisma = {
+  const prisma = asPrismaService({
     articleUnlock: {
       findFirst: async () => (hasUnlocked ? { id: 'unlock_1' } : null),
     },
@@ -56,7 +56,7 @@ function setup({
         id: ORGANIZATION,
       }),
     },
-  } as unknown as PrismaService;
+  });
   const directory = {
     findPublicArticle: async () => ({
       accessLevel: 'paid',
