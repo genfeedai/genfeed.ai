@@ -68,7 +68,7 @@ export function resolveRefusalLessons(
         entry.rejectionReason &&
         now - Date.parse(entry.addedAt) <= LESSON_WINDOW_MS,
     )
-    .toSorted((a, b) => b.addedAt.localeCompare(a.addedAt));
+    .sort((a, b) => b.addedAt.localeCompare(a.addedAt));
   const withReason = (reason: ReviewRejectionReason) =>
     recent.filter((entry) => entry.rejectionReason === reason);
 
