@@ -1,7 +1,10 @@
 import { MemberRole } from '@genfeedai/contracts';
 import { render, screen } from '@testing-library/react';
 import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import ui from '../../../../../../apps/web/messages/en/ui.json';
 
 const state = vi.hoisted(() => ({
   account: null as { capabilities: { canCheckout: boolean } } | null,
@@ -16,8 +19,15 @@ vi.mock(
   () => ({ useBillingAccount: () => ({ account: state.account }) }),
 );
 
-const show = () => {
+const renderTranslated = (content: ReactElement) =>
   render(
+    <NextIntlClientProvider locale="en" messages={{ ui }}>
+      {content}
+    </NextIntlClientProvider>,
+  );
+
+const show = () => {
+  renderTranslated(
     <BuyerOnly>
       <a href="/credits">Buy credits</a>
     </BuyerOnly>,
@@ -61,13 +71,13 @@ describe('BuyerOnly', () => {
       state.account = account;
 
       expect(show()).toBeNull();
-      expect(document.body.textContent).toMatch(/owner or admin|askOwner/);
+      expect(screen.getByText(ui.buyerOnly.askOwner)).toBeInTheDocument();
     },
   );
 
   it('shows the given text instead of the sentence', () => {
     state.memberRole = MemberRole.CREATOR;
-    render(<BuyerOnly fallback="Ask an owner">Top up</BuyerOnly>);
+    renderTranslated(<BuyerOnly fallback="Ask an owner">Top up</BuyerOnly>);
 
     expect(screen.getByText('Ask an owner')).toBeInTheDocument();
   });
