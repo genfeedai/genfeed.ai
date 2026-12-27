@@ -63,6 +63,7 @@ export * from './entity.enum';
 export * from './enum-label.util';
 export * from './error.enum';
 export * from './evaluation.enum';
+export * from './facebook-oauth-verify-error.enum';
 export * from './fanvue-chatbot.enum';
 export * from './file.enum';
 export * from './file-input-type.enum';

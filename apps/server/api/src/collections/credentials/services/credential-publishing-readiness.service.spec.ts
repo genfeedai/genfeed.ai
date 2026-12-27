@@ -93,6 +93,38 @@ describe('CredentialPublishingReadinessService', () => {
     vi.unstubAllEnvs();
   });
 
+  it('blocks publishing for a Facebook login that shared no Page', async () => {
+    const page = {
+      externalId: '111',
+      externalName: 'Acme Page',
+      id: 'cred-page',
+      platform: CredentialPlatform.FACEBOOK,
+    };
+    const adsOnly = {
+      ...page,
+      externalId: null,
+      externalName: 'Person',
+      id: 'cred-ads',
+    };
+    findMany.mockResolvedValue([buildRow(page), buildRow(adsOnly)]);
+
+    const rows = await build().resolveForBrand(ORGANIZATION_ID, 'brand-1');
+    const single = await build().resolve({
+      credential: Object.assign(buildCredential(), adsOnly),
+      organizationId: ORGANIZATION_ID,
+      platform: CredentialPlatform.FACEBOOK,
+    });
+
+    expect(rows.map((row) => [row.credentialId, row.canSchedule])).toEqual([
+      ['cred-page', true],
+      ['cred-ads', false],
+    ]);
+    expect(single).toMatchObject({ canSchedule: false, state: 'blocked' });
+    expect(publishingProviderReadinessSchema.safeParse(single).success).toBe(
+      true,
+    );
+  });
+
   it('leaves quota unknown when the platform is unmetered', async () => {
     const readiness = await resolveWithQuota(null);
 

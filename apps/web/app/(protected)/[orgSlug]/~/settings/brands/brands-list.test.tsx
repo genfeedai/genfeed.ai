@@ -35,7 +35,10 @@ const mockBrands = [
   } as never),
   new Brand({
     createdAt: '2024-01-02',
-    credentials: [],
+    // Shared no Facebook Page, so it only reads ads and is no channel.
+    credentials: [
+      { externalName: 'Sample Person', id: 'c4', platform: 'facebook' },
+    ],
     id: '2',
     label: 'Nologo',
     slug: 'nologo',
@@ -238,7 +241,15 @@ describe('BrandsList', () => {
       expect.stringContaining('cdn.example.com'),
     );
     expect(screen.getByText('N')).toBeInTheDocument();
+  });
+
+  it('counts no platform for a Facebook login that only reads ads', () => {
+    render(<BrandsList />);
+
     expect(screen.getByText('None')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Facebook/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('requests the organization by the query param the API accepts', async () => {

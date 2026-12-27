@@ -6,6 +6,12 @@
       "retry": "Try again",
       "signIn": "Sign In"
     },
+    "adsOnly": {
+      "connectPage": "Connect a Page",
+      "description": "This login works for Meta Ads only. To post and reply, connect again with a Facebook account that manages a Page, and select that Page during sign-in.",
+      "keep": "Keep for ads",
+      "title": "No Facebook Page was shared"
+    },
     "auth": {
       "description": "Sign in to finish connecting your {platform} account.",
       "title": "Sign in required"
@@ -15,6 +21,9 @@
     "error": {
       "denied": "Authorization was denied. You can try connecting again.",
       "description": "Failed to verify your account. Please try again.",
+      "facebookPageNotShared": "Facebook did not share a Page, so nothing was connected. Connect again with a Facebook account that manages a Page, and select that Page during sign-in.",
+      "facebookPageNotSharedOnReconnect": "Facebook did not share your Page this time, so nothing was changed. Connect again with a Facebook account that manages the Page, and select that Page during sign-in.",
+      "facebookPageNotSharedTitle": "No Facebook Page was shared",
       "failed": "The provider rejected this authorization. Please try again.",
       "googleBusinessNotReadyTitle": "Google Business is not ready",
       "instagramMissingScopes": "Meta did not grant access to your Instagram professional account. Restart authorization and allow access to the account you want to connect.",

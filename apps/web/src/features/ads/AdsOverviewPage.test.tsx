@@ -72,7 +72,11 @@ const result = (entityId: string, insights: Record<string, number>) => ({
   },
 });
 
-const login = (id: string, platform: string, adsCapability = 'ok') => ({
+const login = (
+  id: string,
+  platform: string,
+  adsCapability = 'ok',
+): Record<string, unknown> => ({
   adsCapability,
   id,
   isConnected: true,
@@ -95,6 +99,7 @@ function connect(...credentials: ReturnType<typeof login>[]): void {
     isBrandScopeResolved: true,
     isReady: true,
     refreshBrands: vi.fn(),
+    selectedBrand: { credentials },
   };
 }
 
@@ -165,6 +170,19 @@ describe('AdsOverviewPage', () => {
     expect(
       screen.getByText('Compared with the 30 days before.'),
     ).toBeInTheDocument();
+  });
+
+  it('counts a Facebook login that has no Page and only reads ads', async () => {
+    connect({
+      ...login('meta-login', 'facebook'),
+      externalId: null,
+      externalName: 'Sample Person',
+    });
+    // The brand context keeps such a login out of its list of channels.
+    state.brand.credentials = [];
+    show();
+    expect(await screen.findByText('Demo shop')).toBeInTheDocument();
+    expect(within(total('Spend')).getByText('€30.00')).toBeInTheDocument();
   });
 
   it('shows results the platforms did not return as missing', async () => {

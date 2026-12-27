@@ -87,6 +87,23 @@ describe('useAccountsReadiness', () => {
     expect(result.current.failedCredentialIds).toEqual([]);
   });
 
+  it('does not check a Facebook login that only reads ads', async () => {
+    const adsOnly = {
+      ...connection('ads'),
+      externalId: null,
+      platform: CredentialPlatform.FACEBOOK,
+    };
+    const { result } = renderHook(
+      () => useAccountsReadiness('brand-1', [connection('one'), adsOnly]),
+      { wrapper: queryClientWrapper() },
+    );
+
+    await waitFor(() =>
+      expect(Object.keys(result.current.contexts)).toEqual(['one']),
+    );
+    expect(result.current.failedCredentialIds).toEqual([]);
+  });
+
   it('shows the last answer on return while it re-checks, and never for another brand', async () => {
     const wrapper = queryClientWrapper(createTestQueryClient());
     const first = renderHook(

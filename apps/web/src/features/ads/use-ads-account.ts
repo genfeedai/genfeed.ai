@@ -19,18 +19,21 @@ const NO_LOGINS: ICredential[] = [];
 /** The brand's connected ad logins, of every ad platform. */
 export function useAdsLogins(): AdsLogins {
   const {
-    credentials,
     credentialsError,
     credentialsLoading,
     isBrandScopeResolved,
     isReady,
     refreshBrands,
+    selectedBrand,
   } = useBrand();
   const areLoginsReady = isReady && isBrandScopeResolved && !credentialsLoading;
   return {
     areLoginsReady,
     hasCredentialsError: Boolean(credentialsError),
-    logins: areLoginsReady ? getAdsLogins(credentials) : NO_LOGINS,
+    // The brand context's own `credentials` leaves out ads-only logins.
+    logins: areLoginsReady
+      ? getAdsLogins(selectedBrand?.credentials ?? [])
+      : NO_LOGINS,
     refreshBrands,
   };
 }
