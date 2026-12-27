@@ -12,6 +12,15 @@ export interface CoveredForeignIdFieldGroup {
 export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGroup[] =
   [
     {
+      // Preview and confirmation require both the conversation and its brand
+      // to belong to the organization. An empty audience cannot be stored.
+      fields: [
+        'ReplyAudienceChoiceDto.brandId',
+        'ConfirmedReplyCampaignDto.brandId',
+      ],
+      spec: 'collections/social-inbox/services/social-reply-campaign.service.spec.ts',
+    },
+    {
       // The thread must be the member's own, in their organization, and run on
       // the computer that asks: one of another organization is refused and no
       // request is stored.
