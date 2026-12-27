@@ -10,18 +10,20 @@ import {
   filterEntityRows,
   formatAdMoney,
   formatMetaConstant,
-  getAdsLogins,
+  getAdsConnections,
   getAdsManagerUrl,
   getCredentialAdsPlatform,
   getReviewedValues,
   pickAdAccount,
   pickAdsLogin,
+  rankAdResults,
   rebaseEntityDraft,
   reviewEntityDraft,
   sumResults,
   toEntityDraft,
   toEntityRows,
 } from '@/features/ads/ads-manager.helpers';
+import type { AdsEntityRow } from '@/features/ads/props/ads-manager.props';
 
 type Logins = Parameters<typeof pickAdsLogin>[0];
 type Accounts = Parameters<typeof pickAdAccount>[0];
@@ -38,7 +40,11 @@ const insights = (spend: number, impressions: number, clicks: number) => ({
   spend,
 });
 
-const row = (id: string, status: string) => ({ id, name: `Ad ${id}`, status });
+const row = (id: string, status: string): AdsEntityRow => ({
+  id,
+  name: `Ad ${id}`,
+  status,
+});
 
 describe('buildAdsManagerQuery', () => {
   it('drops everything that belonged to the previous ad account', () => {
@@ -61,6 +67,15 @@ describe('buildAdsManagerQuery', () => {
     ).toBe('account=a1');
   });
 
+  it.each(['range', 'sort'] as const)(
+    'returns to the first page when the %s changes',
+    (key) => {
+      expect(buildAdsManagerQuery('account=a1&page=3', key, 'x')).toBe(
+        `account=a1&${key}=x`,
+      );
+    },
+  );
+
   it('keeps the place when only the dates change', () => {
     expect(buildAdsManagerQuery('campaign=x&q=sun', 'range', 'today')).toBe(
       'campaign=x&q=sun&range=today',
@@ -82,10 +97,10 @@ describe('default choices', () => {
         platform: 'linkedin_ads',
       },
       { id: 'ig', isConnected: true, isDeleted: false, platform: 'instagram' },
-      { id: 'off', isConnected: false, isDeleted: false, platform: 'x_ads' },
+      { id: 'gone', isConnected: true, isDeleted: true, platform: 'x_ads' },
     ] as Logins;
 
-    const logins = getAdsLogins(credentials);
+    const logins = getAdsConnections(credentials);
     expect(logins.map((item) => item.id)).toEqual(['fb', 'g', 't', 'x', 'li']);
     expect(logins.map((item) => getCredentialAdsPlatform(item))).toEqual([
       AdsPlatform.META,
@@ -361,5 +376,28 @@ describe('a draft of an item that changed meanwhile', () => {
     expect(reviewEntityDraft(newer, rebased, timezone).changes).toEqual({
       lifetimeBudget: 120,
     });
+  });
+});
+
+describe('rankAdResults', () => {
+  const ranked = (sort: Parameters<typeof rankAdResults>[1]) =>
+    rankAdResults(
+      [
+        { entityId: 'few views', insights: { ...insights(9, 10, 5), ctr: 50 } },
+        { entityId: 'fair', insights: { ...insights(1, 2000, 20), ctr: 1 } },
+        {
+          entityId: 'good',
+          insights: { ...insights(2, 1000, 30), ctr: 3, roas: 0 },
+        },
+      ],
+      sort,
+    ).map(({ entityId }) => entityId);
+
+  it('does not let a click rate on a handful of views win', () => {
+    expect(ranked('ctr')).toEqual(['good', 'fair', 'few views']);
+  });
+
+  it('ranks a reported zero above a missing result, then by spend', () => {
+    expect(ranked('roas')).toEqual(['good', 'few views', 'fair']);
   });
 });

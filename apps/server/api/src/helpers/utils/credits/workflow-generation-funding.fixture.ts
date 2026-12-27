@@ -103,3 +103,40 @@ export function workflowFundingFixture(
     })),
   };
 }
+
+/** A failed run: dispatch closed, and each media operation in the given phase. */
+export function settledMediaFunding(
+  phases: ('completed' | 'unsubmitted')[] = ['completed', 'completed'],
+): WorkflowExecutionGenerationBilling {
+  const plan = workflowFundingFixture();
+  const observedAt = '2026-09-30T00:05:00.000Z';
+  return {
+    ...plan,
+    dispatchClosed: true,
+    operations: plan.manifest.allocations.map(
+      ({ nodeId, operationId }, index) =>
+        phases[index] === 'completed'
+          ? {
+              artifacts: [
+                {
+                  assetKey: `durable/${nodeId}`,
+                  ingredientId: `asset-${nodeId}`,
+                  role: 'primary',
+                },
+              ],
+              completion: { completedOutputs: 1, successfulRequests: 1 },
+              intentId: operationId,
+              observedAt,
+              operationId,
+              phase: 'completed',
+              proofId: `asset-${nodeId}`,
+            }
+          : {
+              observedAt,
+              operationId,
+              phase: 'unsubmitted',
+              reason: 'dispatch-closed',
+            },
+    ),
+  };
+}

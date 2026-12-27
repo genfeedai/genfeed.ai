@@ -1,5 +1,6 @@
 import { ModelCategory } from '@genfeedai/contracts';
-import { useMemo } from 'react';
+import { canWriteText } from '@genfeedai/contracts/constants';
+import { useCallback, useMemo } from 'react';
 import { resolveEnabledModelOptions } from '@/features/models/utils/resolve-enabled-model-options';
 import { useWorkflowModelCatalog } from '@/features/workflows/hooks/useWorkflowModelCatalog';
 import type { EnabledModelOption } from '@/props/settings/model-routing.props';
@@ -20,5 +21,21 @@ export function useEnabledTextModelOptions(
         TEXT_CATEGORIES,
       ),
     [enabledModelIds, models],
+  );
+}
+
+/**
+ * What a writing-model setting shows as picked. A saved model that reads images
+ * runs as unset, so it shows as unset too.
+ */
+export function useWritingModelValue(): (savedKey: string) => string {
+  const { models } = useWorkflowModelCatalog(TEXT_CATEGORIES);
+
+  return useCallback(
+    (savedKey: string) =>
+      models.some((model) => model.key === savedKey && !canWriteText(model))
+        ? ''
+        : savedKey,
+    [models],
   );
 }

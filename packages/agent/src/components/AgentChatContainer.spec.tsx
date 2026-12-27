@@ -175,14 +175,17 @@ vi.mock('../utils/extract-thread-assets', () => ({
   extractThreadAssets: () => [],
 }));
 
+vi.mock('@genfeedai/agent/hooks/use-agent-choice-models', () => ({
+  useAgentChoiceModels: () => ({
+    getModels: () => ({ hasError: false, isLoading: false, models: [] }),
+    load: () => undefined,
+  }),
+}));
+
 const personalSettings = vi.hoisted(() => ({ isAdvancedMode: false }));
 
 vi.mock('@genfeedai/contexts/user/user-context/user-context', () => ({
   useOptionalUser: () => ({ currentUser: { settings: personalSettings } }),
-}));
-
-vi.mock('@genfeedai/agent/components/AgentModelChoices', () => ({
-  AgentModelChoices: () => <div>Results for this conversation</div>,
 }));
 
 vi.mock('@genfeedai/agent/components/AgentChatInput', () => ({
@@ -374,6 +377,7 @@ type StoreState = {
   }>;
   draftRequestedModel: string | null;
   setDraftRequestedModel: ReturnType<typeof vi.fn>;
+  acpConfigValues: Record<string, Record<string, string>>;
   draftRuntimeKey: string | null;
   setDraftRuntimeKey: ReturnType<typeof vi.fn>;
   conversationCacheByThread: Record<string, unknown>;
@@ -437,6 +441,7 @@ const storeState: StoreState = {
   markStreamLive: vi.fn(),
   conversationCacheByThread: {},
   draftRequestedModel: null,
+  acpConfigValues: {},
   draftRuntimeKey: null,
   error: null,
   hasMoreMessages: false,
@@ -1353,7 +1358,7 @@ describe('AgentChatContainer', () => {
     });
   });
 
-  it('keeps the Desktop runtime bar, not the web notice, for a CLI thread in Desktop', async () => {
+  it('keeps the runtime picker, not the web notice, for a CLI thread in Desktop', async () => {
     resetDesktopLocalToolsCache();
     (window as DesktopWindow).genfeedDesktop = {
       agentRuntime: {
@@ -1382,8 +1387,8 @@ describe('AgentChatContainer', () => {
         <AgentChatContainer apiService={apiService as never} isStreaming />,
       );
 
-      const runtimeBar = await screen.findByTestId('agent-desktop-runtime-bar');
-      expect(screen.getByTestId('chat-input')).toContainElement(runtimeBar);
+      const picker = await screen.findByTestId('agent-composer-picker');
+      expect(screen.getByTestId('chat-input')).toContainElement(picker);
       expect(
         screen.queryByTestId('agent-web-local-cli-notice'),
       ).not.toBeInTheDocument();
@@ -1433,7 +1438,7 @@ describe('AgentChatContainer', () => {
       );
 
       expect(
-        await screen.findByTestId('agent-desktop-runtime-bar'),
+        await screen.findByTestId('agent-composer-picker'),
       ).toBeInTheDocument();
       expect(screen.getByLabelText('Composer paste')).not.toBeDisabled();
       expect(
@@ -1658,14 +1663,12 @@ describe('AgentChatContainer', () => {
       <AgentChatContainer apiService={createApiService() as never} />,
     );
     expect(screen.getByTestId('chat-input')).toBeInTheDocument();
-    expect(screen.queryByText('Results for this conversation')).toBeNull();
+    expect(screen.queryByTestId('agent-composer-picker')).toBeNull();
     unmount();
 
     personalSettings.isAdvancedMode = true;
     render(<AgentChatContainer apiService={createApiService() as never} />);
-    expect(
-      screen.getByText('Results for this conversation'),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId('agent-composer-picker')).toBeInTheDocument();
     personalSettings.isAdvancedMode = false;
   });
 

@@ -543,7 +543,7 @@ export class CreditTransfersService {
       this.websocketService.emit(
         `/credits/${result.payerOrganizationId}`,
         { balance: result.payerBalanceAfter },
-        { organizationId: result.payerOrganizationId },
+        { brandId: null, organizationId: result.payerOrganizationId },
       ),
       ...(payeeBalanceAfter === null
         ? []
@@ -551,7 +551,7 @@ export class CreditTransfersService {
             this.websocketService.emit(
               `/credits/${result.payeeOrganizationId}`,
               { balance: payeeBalanceAfter },
-              { organizationId: result.payeeOrganizationId },
+              { brandId: null, organizationId: result.payeeOrganizationId },
             ),
           ]),
     ]);

@@ -664,7 +664,9 @@ describe('ScheduledPostDeliveryService', () => {
       expect(publish).not.toHaveBeenCalled();
       expect(result.success).toBe(false);
       expect(result.error).toContain('Not enough credits');
-      expect(result.error).toContain('https://app.genfeed.ai/settings/credits');
+      expect(result.error).toContain(
+        'https://app.genfeed.ai/agent?settings=organization%2Fcredits',
+      );
       expect(
         mocks.credits.checkOrganizationCreditsAvailable,
       ).toHaveBeenCalledWith('org-1', 3);

@@ -1,4 +1,3 @@
-import type { AnnouncementDocument } from '@api/collections/announcements/schemas/announcement.schema';
 import { AnnouncementsService as AnnouncementsCollectionService } from '@api/collections/announcements/services/announcements.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
@@ -8,20 +7,22 @@ import {
   buildAnnouncementBroadcastWorkflowDefinition,
 } from '@api/endpoints/admin/announcements/announcement-broadcast-workflow-definition';
 import {
-  type AnnouncementChannel,
-  BroadcastAnnouncementDto,
-} from '@api/endpoints/admin/announcements/dto/broadcast-announcement.dto';
+  type AnnouncementView,
+  toAnnouncementView,
+} from '@api/endpoints/admin/announcements/announcement-view.util';
+import { DiscordAnnouncementSenderService } from '@api/endpoints/admin/announcements/discord-announcement-sender.service';
+import { BroadcastAnnouncementDto } from '@api/endpoints/admin/announcements/dto/broadcast-announcement.dto';
 import type { PageWindow } from '@api/helpers/dto/pagination-query.dto';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import {
   CredentialPlatform,
   WorkflowExecutionTrigger,
 } from '@genfeedai/contracts';
-import { REDIS_EVENTS } from '@genfeedai/integrations';
+import type { AnnouncementChannel } from '@genfeedai/contracts/interfaces';
+import type { DiscordSendResult } from '@genfeedai/integrations';
 import { cleanYouTubeLinksInText } from '@helpers/utm/youtube-url.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
-import { RedisService } from '@libs/redis/redis.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
@@ -61,7 +62,7 @@ export class AdminAnnouncementsService implements OnModuleInit {
     private readonly announcementsCollectionService: AnnouncementsCollectionService,
     private readonly credentialsService: CredentialsService,
     private readonly loggerService: LoggerService,
-    private readonly redisService: RedisService,
+    private readonly discordSender: DiscordAnnouncementSenderService,
     private readonly workflowRunner: SystemWorkflowRunnerService,
   ) {}
 
@@ -90,7 +91,7 @@ export class AdminAnnouncementsService implements OnModuleInit {
     authorId: string,
     organizationId: string,
     dto: BroadcastAnnouncementDto,
-  ): Promise<AnnouncementDocument> {
+  ): Promise<AnnouncementView> {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     this.loggerService.log(caller, {
@@ -145,61 +146,53 @@ export class AdminAnnouncementsService implements OnModuleInit {
       message: 'Announcement persisted',
     });
 
-    return announcement;
+    return toAnnouncementView(announcement);
   }
 
   /**
    * One page of announcements ordered by newest first, with the total. A search
    * term narrows it to announcements whose title or content contains it.
    */
-  getHistory({
+  async getHistory({
     limit,
     page,
     search,
   }: Pick<PageWindow, 'limit' | 'page'> & {
     search?: string;
-  }): Promise<AggregatePaginateResult<AnnouncementDocument>> {
+  }): Promise<AggregatePaginateResult<AnnouncementView>> {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(caller);
 
     // Superadmin broadcast history spans every organization by design
     // (SuperAdminGuard on the controller).
-    return crossOrgUnsafe(
+    const history = await crossOrgUnsafe(
       async () =>
         await this.announcementsCollectionService.getAll(page, limit, search),
     );
+    return { ...history, docs: history.docs.map(toAnnouncementView) };
   }
 
   private async publishToDiscordAction(
     input: Record<string, unknown>,
-  ): Promise<AnnouncementDeliveryResult> {
+  ): Promise<{ attempted: boolean } & Partial<DiscordSendResult>> {
     const request = this.readActionRequest(input);
     if (!request.channels.includes('discord')) {
-      return { attempted: false, delivered: false };
+      return { attempted: false };
     }
     if (!request.discordChannelId) {
       return {
         attempted: true,
-        delivered: false,
-        error: 'Discord channel is required',
+        reason: 'Discord channel is required',
+        status: 'failed',
       };
     }
 
-    try {
-      await this.redisService.publish(REDIS_EVENTS.DISCORD_SEND_TO_CHANNEL, {
-        channelId: request.discordChannelId,
-        message: request.body,
-        orgId: request.organizationId,
-      });
-      return { attempted: true, delivered: true };
-    } catch (error: unknown) {
-      const message = getErrorMessage(error);
-      this.loggerService.error('Announcement Discord action failed', {
-        error: message,
-        organizationId: request.organizationId,
-      });
-      return { attempted: true, delivered: false, error: message };
-    }
+    const result = await this.discordSender.send({
+      channelId: request.discordChannelId,
+      message: request.body,
+      orgId: request.organizationId,
+    });
+    return { attempted: true, ...result };
   }
 
   private async publishToTwitterAction(
@@ -238,6 +231,8 @@ export class AdminAnnouncementsService implements OnModuleInit {
     const request = this.readActionRequest(input);
     const discord = this.readRecord(input.discord);
     const twitter = this.readRecord(input.twitter);
+    const discordMessageUrl = this.optionalString(discord.messageUrl);
+    const discordStatus = this.optionalString(discord.status);
     const tweetId = this.optionalString(twitter.tweetId);
     const tweetUrl = this.optionalString(twitter.tweetUrl);
     const announcement =
@@ -248,7 +243,8 @@ export class AdminAnnouncementsService implements OnModuleInit {
           ...(request.discordChannelId
             ? { discordChannelId: request.discordChannelId }
             : {}),
-          discordDelivered: discord.delivered === true,
+          ...(discordMessageUrl ? { discordMessageUrl } : {}),
+          ...(discordStatus ? { discordStatus } : {}),
           publishedAt: new Date().toISOString(),
           ...(tweetId ? { tweetId } : {}),
           ...(request.tweetText ? { tweetText: request.tweetText } : {}),

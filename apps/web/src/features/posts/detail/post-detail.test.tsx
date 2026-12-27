@@ -51,8 +51,9 @@ vi.mock(
   }),
 );
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
@@ -226,6 +227,7 @@ function buildHookData(overrides: Record<string, unknown> = {}) {
     handleContentSave: vi.fn(),
     handleDeleteChild: vi.fn(),
     handleDeletePost: vi.fn(),
+    handleAnswerLiveCheck: vi.fn(),
     handleEditOnPlatform: vi.fn(),
     handleDragEnd: vi.fn(),
     handleDragStart: vi.fn(),
@@ -967,12 +969,12 @@ describe('PostDetail standalone composer', () => {
     expect(patch).toHaveBeenCalledWith('post-1', { isHiddenFromProfile: true });
   });
 
-  it('opens the Connectors modal from the sidebar connect-a-channel link', () => {
+  it('opens the Settings modal from the sidebar connect-a-channel link', () => {
     render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);
 
     expect(
       screen.getByRole('link', { name: 'Connect a channel' }),
-    ).toHaveAttribute('href', '?connectors=socials');
+    ).toHaveAttribute('href', '?settings=brand%2Faccounts');
   });
 
   it('does not hand the sidebar a published page for a draft', () => {

@@ -8,7 +8,6 @@ import {
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
-  CONNECTORS_MODAL_PARAM,
   createBrandAppRoute,
   createOrganizationAppRoute,
   creatorProfilePath,
@@ -34,7 +33,6 @@ import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import {
   ChevronsUpDown,
   Layers,
-  Plug,
   Plus,
   Settings,
   UserRound,
@@ -43,7 +41,6 @@ import {
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { isPersonalSettingsPage } from '@/components/layouts/protected/app-protected-layout.settings-scope';
 import { useSidebarClose } from '@/components/shell/app-sidebar/sidebar-close.context';
 import { useSettingsModal } from '@/features/settings/modal/use-settings-modal';
 import type {
@@ -132,16 +129,6 @@ function ScopeSwitcherContent({
                   'brand/profile',
                 ),
                 icon: Settings,
-                onAction: noop,
-              },
-              {
-                ariaLabel: translate('openConnectors', { name }),
-                href: withModalParam(
-                  homeHref,
-                  CONNECTORS_MODAL_PARAM,
-                  'socials',
-                ),
-                icon: Plug,
                 onAction: noop,
               },
             ]
@@ -244,12 +231,6 @@ function ScopeSwitcherContent({
             'organization/general',
           ),
           icon: Settings,
-          onAction: noop,
-        },
-        {
-          ariaLabel: translate('openConnectors', { name: organization.label }),
-          href: withModalParam(homeHref, CONNECTORS_MODAL_PARAM, 'agents'),
-          icon: Plug,
           onAction: noop,
         },
       ],
@@ -409,15 +390,14 @@ function ScopeSwitcherContent({
 /**
  * Where the member works: one control for the brand and its organization, one
  * menu with the brands nested under their organizations. It starts the open menu, and moves to the top bar on phones
- * and while the menu is closed. Your own settings and Admin belong to no
+ * and while the menu is closed. Admin belongs to no
  * organization or brand, so it goes away there.
  */
 export default function ScopeSwitcher({
   isAdminChrome = false,
   ...props
 }: ScopeSwitcherProps) {
-  const pathname = usePathname();
-  if (isAdminChrome || isPersonalSettingsPage(pathname)) {
+  if (isAdminChrome) {
     return null;
   }
 

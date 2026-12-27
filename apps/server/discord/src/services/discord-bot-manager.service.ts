@@ -9,6 +9,8 @@ import {
   BaseBotManager,
   BotInternalApiClient,
   BotWorkflowExecutionClient,
+  type DiscordSendResult,
+  type DiscordSendToChannelEvent,
   IMAGE_MODELS,
   isBotOpenToAllUsers,
   OrgIntegration,
@@ -104,8 +106,7 @@ export class DiscordBotManager
       {
         handleIntegrationEvent: (event, data) =>
           this.handleRedisEvent(event, data),
-        sendToChannel: (orgId, channelId, message) =>
-          this.sendToChannel(orgId, channelId, message),
+        sendToChannel: (event) => this.sendToChannel(event),
       },
     );
     this.workflowExecutionClient = new BotWorkflowExecutionClient({
@@ -901,34 +902,32 @@ export class DiscordBotManager
   // --- Announcement channel messaging ---
 
   /**
-   * Send a message to a Discord channel for a given org bot.
-   * Returns the message URL if available, null on failure.
+   * Send a message to a Discord channel through one of the organization's bots
+   * and say whether Discord posted it.
    */
   async sendToChannel(
-    orgId: string,
-    channelId: string,
-    message: string,
-  ): Promise<string | null> {
+    event: DiscordSendToChannelEvent,
+  ): Promise<DiscordSendResult> {
     // Bots are keyed by integration, and only one of an organization's bots
     // may be a member of the server that owns the channel.
-    const clients = [...this.bots.values()]
-      .filter((bot) => bot.orgId === orgId)
-      .map((bot) => bot.client);
+    const bots = [...this.bots.values()].filter(
+      (bot) => bot.orgId === event.orgId,
+    );
+    let result: DiscordSendResult = {
+      reason: `No active bot found for orgId: ${event.orgId}`,
+      status: 'failed',
+    };
 
-    for (const client of clients.length > 0 ? clients : [undefined]) {
-      const url = await sendDiscordChannelMessage(
-        client,
-        orgId,
-        channelId,
-        message,
-        this.logger,
-      );
-      if (url) {
-        return url;
+    for (const { client } of bots) {
+      result = await sendDiscordChannelMessage(client, event, this.logger);
+      // Only a certain failure may move on to the next bot: after an unclear
+      // one, the message may already be in the channel.
+      if (result.status !== 'failed') {
+        return result;
       }
     }
 
-    return null;
+    return result;
   }
 
   // --- API fetch methods ---

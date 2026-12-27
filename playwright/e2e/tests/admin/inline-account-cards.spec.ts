@@ -253,7 +253,7 @@ test.describe('Inline account cards', () => {
     await page.goto(orgPath(APP_ROUTES.SETTINGS.MEMBERS));
     await expect(
       page
-        .getByTestId('page-header')
+        .getByTestId('settings-modal-page')
         .getByRole('button', { name: 'Invite Member', exact: true }),
     ).toBeVisible();
     await page.getByText('Jane Example', { exact: true }).first().click();
@@ -282,10 +282,12 @@ test.describe('Inline account cards', () => {
     await expect(page.getByText('Inactive', { exact: true })).toHaveCount(2);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
-    await expect(page.getByText('Inactive', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('Inactive', { exact: true }).first(),
+    ).toBeVisible();
     await expect(
       page
-        .getByTestId('page-header')
+        .getByTestId('settings-modal-page')
         .getByRole('button', { name: 'Invite Member', exact: true }),
     ).toBeVisible();
     await page.screenshot({

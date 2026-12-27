@@ -134,19 +134,22 @@ describe('UserDropdown', () => {
     ]);
     expect(screen.getByRole('menuitem', { name: /Personal/i })).toHaveAttribute(
       'href',
-      '/settings/personal',
+      expect.stringContaining('settings=personal%2Fpersonal'),
     );
     expect(
       screen.getByRole('menuitem', { name: /Organization/i }),
-    ).toHaveAttribute('href', '/acme/~/settings/general');
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=organization%2Fgeneral'),
+    );
     expect(screen.getByRole('menuitem', { name: /Brands/i })).toHaveAttribute(
       'href',
-      '/acme/~/settings/brands',
+      expect.stringContaining('settings=organization%2Fbrands'),
     );
     // Help is a personal-scope destination, not org-scoped.
     expect(screen.getByRole('menuitem', { name: /Help/i })).toHaveAttribute(
       'href',
-      '/settings/help',
+      expect.stringContaining('settings=personal%2Fhelp'),
     );
   });
 
@@ -198,11 +201,11 @@ describe('UserDropdown', () => {
 
     expect(screen.getByRole('menuitem', { name: /Personal/i })).toHaveAttribute(
       'href',
-      '/settings/personal',
+      expect.stringContaining('settings=personal%2Fpersonal'),
     );
     expect(screen.getByRole('menuitem', { name: /Help/i })).toHaveAttribute(
       'href',
-      '/settings/help',
+      expect.stringContaining('settings=personal%2Fhelp'),
     );
     expect(screen.getByRole('menuitem', { name: /Sign out/i })).toHaveAttribute(
       'href',
@@ -225,10 +228,13 @@ describe('UserDropdown', () => {
 
     expect(
       screen.getByRole('menuitem', { name: /Organization/i }),
-    ).toHaveAttribute('href', '/acme/~/settings/general');
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=organization%2Fgeneral'),
+    );
     expect(screen.getByRole('menuitem', { name: /Brands/i })).toHaveAttribute(
       'href',
-      '/acme/~/settings/brands',
+      expect.stringContaining('settings=organization%2Fbrands'),
     );
     expect(screen.getByRole('menuitem', { name: /Sign out/i })).toHaveAttribute(
       'href',

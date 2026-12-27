@@ -8,9 +8,7 @@ import {
   APP_ROUTES,
   createBrandAppRoute,
   hasCompletedBrandOnboardingStep,
-  isBrandOnlySettingsPath,
   isExpertAccountType,
-  isPersonalSettingsPath,
   ONBOARDING_STEPS,
   parseScopedAppPath,
   resolveForcedOnboardingHref,
@@ -27,7 +25,6 @@ import {
   getTopLevelSegment,
   isBareProtectedPath,
   isSeededWorkspaceEntrypoint,
-  ORG_SCOPED_PREFIXES,
 } from '@/lib/navigation/protected-path-scope';
 import {
   type BootstrapRead,
@@ -142,7 +139,7 @@ function enforceMinimumDesktopVersion(req: NextRequest): NextResponse | null {
 
 const FLAT_PATH_REDIRECTS = new Map<string, string>([
   [APP_ROUTES.ANALYTICS.ROOT, APP_ROUTES.ANALYTICS.OVERVIEW],
-  [APP_ROUTES.ADS.ROOT, APP_ROUTES.ADS.CAMPAIGNS],
+  [APP_ROUTES.ADS.ROOT, APP_ROUTES.ADS.OVERVIEW],
   [APP_ROUTES.AUTOMATION.ROOT, APP_ROUTES.AUTOMATION.OVERVIEW],
   [APP_ROUTES.LIBRARY.ROOT, APP_ROUTES.LIBRARY.OVERVIEW],
   [APP_ROUTES.DISCOVERY.ROOT, APP_ROUTES.DISCOVERY.FEED],
@@ -740,7 +737,6 @@ const ORG_ROOT_APP_PREFIXES = [
   'discovery',
   'library',
   'publishing',
-  ...ORG_SCOPED_PREFIXES,
   'workspace',
   ...STUDIO_APP_ROUTE_PREFIXES.map((prefix) => prefix.slice(1)),
 ] as const;
@@ -806,45 +802,11 @@ async function resolveCanonicalProtectedPath(
     };
   }
 
-  const topLevelSegment = getTopLevelSegment(canonicalPath);
-
-  if (topLevelSegment === 'settings') {
-    if (isPersonalSettingsPath(canonicalPath)) {
-      if (canonicalPath === APP_ROUTES.SETTINGS.ROOT) {
-        return { cookieValue, path: APP_ROUTES.SETTINGS.PERSONAL };
-      }
-
-      return { cookieValue, path: canonicalPath };
-    }
-
-    // Brand-only settings have no org-level page: send them to the active
-    // brand's copy, or to the org brand selector when no brand resolves.
-    if (isBrandOnlySettingsPath(canonicalPath)) {
-      return {
-        cookieValue,
-        path: slugs.brandSlug
-          ? `/${slugs.orgSlug}/${slugs.brandSlug}${canonicalPath}`
-          : `/${slugs.orgSlug}/~${APP_ROUTES.SETTINGS.BRANDS}`,
-      };
-    }
-
-    return { cookieValue, path: `/${slugs.orgSlug}/~${canonicalPath}` };
-  }
-
   if (!slugs.brandSlug) {
     return {
       cookieValue,
       path: createOrgScopedCanonicalPath(canonicalPath, slugs.orgSlug),
     };
-  }
-
-  if (
-    topLevelSegment &&
-    ORG_SCOPED_PREFIXES.includes(
-      topLevelSegment as (typeof ORG_SCOPED_PREFIXES)[number],
-    )
-  ) {
-    return { cookieValue, path: `/${slugs.orgSlug}/~${canonicalPath}` };
   }
 
   return {
@@ -1271,10 +1233,6 @@ async function routeWorkspacePath(
     return resolved ? redirectRoot(resolved) : NextResponse.next();
   }
 
-  if (pathname === APP_ROUTES.SETTINGS.ROOT) {
-    return redirectPreservingSearch(req, APP_ROUTES.SETTINGS.PERSONAL);
-  }
-
   if (isBareProtectedPath(pathname)) {
     // Opening a template needs a brand. Resolve it from the authenticated
     // bootstrap, even if the previous page had organization-wide scope.
@@ -1448,10 +1406,10 @@ export const config = {
       // waited behind them. Navigations and full loads still run the proxy.
       missing: [{ type: 'header', key: 'next-router-prefetch' }],
     },
-    // Prefetches of the paths the proxy redirects (the root, `/settings`,
+    // Prefetches of the paths the proxy redirects (the root,
     // bare module paths and API-namespace-poisoned paths) still run it, so a
     // prefetch never caches a page the click would have been redirected away
-    // from. Keep in sync with BRAND_SCOPED_PREFIXES / ORG_SCOPED_PREFIXES;
+    // from. Keep in sync with BRAND_SCOPED_PREFIXES;
     // proxy.test.ts checks every one.
     {
       source: '/',
@@ -1459,7 +1417,7 @@ export const config = {
     },
     {
       source:
-        '/(ads|analytics|agent|library|automation|overview|publishing|discovery|playground|storyboard|turbo|motion|clipper|editor|workspace|settings)(.*)',
+        '/(ads|analytics|agent|library|automation|overview|publishing|discovery|playground|storyboard|turbo|motion|clipper|editor|workspace)(.*)',
       has: [{ type: 'header', key: 'next-router-prefetch' }],
     },
     '/(api|trpc)(.*)',

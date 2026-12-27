@@ -108,12 +108,6 @@
     "noBrandsYet": "Aún no hay marcas",
     "noMatchingBrands": "Ninguna marca coincide con tu búsqueda."
   },
-  "scenes": {
-    "label": "Etiqueta",
-    "key": "Clave",
-    "scenes": "Escenas",
-    "noScenesFound": "No se encontraron escenas"
-  },
   "modelsLayout": {
     "models": "Modelos",
     "training": "Entrenamiento",

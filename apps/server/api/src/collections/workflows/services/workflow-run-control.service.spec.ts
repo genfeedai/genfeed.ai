@@ -86,6 +86,24 @@ describe('WorkflowRunControlService.validateCredits', () => {
     });
   });
 
+  it('includes the lip-sync estimate in the price of a run', async () => {
+    getBalance.mockResolvedValue(29.87);
+    saveWorkflow([step('image', 'imageGen'), step('lips', 'lipSync')]);
+    quoteRun.mockResolvedValue({
+      breakdown: [
+        { credits: 12, nodeId: 'image' },
+        { credits: 30, estimatedCredits: 30, nodeId: 'lips' },
+      ],
+    });
+
+    expect(await estimate()).toMatchObject({
+      breakdown: [{ credits: 12 }, { credits: 30, nodeType: 'lipSync' }],
+      estimatedCredits: 42,
+      hasInsufficientCredits: true,
+      totalCredits: 42,
+    });
+  });
+
   it('prices a media step with the quote that funds the run', async () => {
     saveWorkflow([input, step('image', 'imageGen')]);
 

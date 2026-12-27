@@ -1,12 +1,17 @@
 import { assertHealthy } from '@e2e/utils/interaction-helpers';
+import {
+  APP_ROUTES,
+  getSettingsLandingPath,
+} from '@genfeedai/contracts/constants';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { orgPath } from '../../utils/app-chrome';
 import { expectNoErrorOverlay, tryClick } from '../../utils/route-assertions';
 
 /**
  * E2E interaction coverage for ORGANIZATION + PERSONAL settings surfaces.
  *
- * Routes live under `/test-org/~/settings/...`. Auth, Better Auth and the API
+ * Every page opens in the Settings window over the agent. Auth, Better Auth and the API
  * (organizations / members / billing / credits / settings writes) are fully
  * mocked, so opening tabs, toggling options, opening create/invite modals and
  * saving forms are all safe and resolve as success. Interactions are
@@ -15,11 +20,12 @@ import { expectNoErrorOverlay, tryClick } from '../../utils/route-assertions';
  * interactive code paths for coverage.
  */
 
-const SETTINGS = '/test-org/~/settings';
-
-/** Navigate to a settings route and settle the DOM. */
+/** Open a page of the Settings window and settle the DOM. */
 async function goToSettings(page: Page, route: string): Promise<void> {
-  await page.goto(route, { timeout: 30_000, waitUntil: 'domcontentloaded' });
+  await page.goto(orgPath(route), {
+    timeout: 30_000,
+    waitUntil: 'domcontentloaded',
+  });
   await page.waitForLoadState('domcontentloaded');
 }
 
@@ -68,7 +74,7 @@ test.describe('Organization & Personal Settings — Interactions', () => {
   test('settings root renders and supports interaction', async ({
     authenticatedPage,
   }) => {
-    await goToSettings(authenticatedPage, SETTINGS);
+    await goToSettings(authenticatedPage, APP_ROUTES.SETTINGS.GENERAL);
 
     await tryClick(
       authenticatedPage,
@@ -81,7 +87,7 @@ test.describe('Organization & Personal Settings — Interactions', () => {
   test('personal settings edits a profile field and saves', async ({
     authenticatedPage,
   }) => {
-    await goToSettings(authenticatedPage, `${SETTINGS}/personal`);
+    await goToSettings(authenticatedPage, APP_ROUTES.SETTINGS.PERSONAL);
 
     await fillFirstTextField(authenticatedPage, 'E2E Display Name');
     await clickSave(authenticatedPage);
@@ -92,7 +98,7 @@ test.describe('Organization & Personal Settings — Interactions', () => {
   test('personal settings toggles a preference switch', async ({
     authenticatedPage,
   }) => {
-    await goToSettings(authenticatedPage, `${SETTINGS}/personal`);
+    await goToSettings(authenticatedPage, APP_ROUTES.SETTINGS.PERSONAL);
 
     await toggleFirstSwitch(authenticatedPage);
     await clickSave(authenticatedPage);
@@ -103,7 +109,7 @@ test.describe('Organization & Personal Settings — Interactions', () => {
   test('organization settings edits a field and saves', async ({
     authenticatedPage,
   }) => {
-    await goToSettings(authenticatedPage, `${SETTINGS}/general`);
+    await goToSettings(authenticatedPage, APP_ROUTES.SETTINGS.GENERAL);
 
     await fillFirstTextField(authenticatedPage, 'E2E Org Name');
     await clickSave(authenticatedPage);
@@ -114,7 +120,7 @@ test.describe('Organization & Personal Settings — Interactions', () => {
   test('organization policy toggles options and saves', async ({
     authenticatedPage,
   }) => {
-    await goToSettings(authenticatedPage, `${SETTINGS}/agents`);
+    await goToSettings(authenticatedPage, APP_ROUTES.SETTINGS.AGENTS);
 
     await toggleFirstSwitch(authenticatedPage);
     await tryClick(
@@ -133,7 +139,7 @@ test.describe('Organization & Personal Settings — Interactions', () => {
   test('organization members opens and closes the invite modal', async ({
     authenticatedPage,
   }) => {
-    await goToSettings(authenticatedPage, `${SETTINGS}/members`);
+    await goToSettings(authenticatedPage, APP_ROUTES.SETTINGS.MEMBERS);
 
     await tryClick(
       authenticatedPage,
@@ -150,7 +156,10 @@ test.describe('Organization & Personal Settings — Interactions', () => {
   test('organization api-keys expands a provider and enters a key', async ({
     authenticatedPage,
   }) => {
-    await goToSettings(authenticatedPage, `${SETTINGS}/api-keys`);
+    await goToSettings(
+      authenticatedPage,
+      getSettingsLandingPath('organization/api-keys'),
+    );
 
     // Expand the first provider card / toggle, then enter a fake key.
     await tryClick(
@@ -166,7 +175,7 @@ test.describe('Organization & Personal Settings — Interactions', () => {
   test('organization billing renders and exercises actions', async ({
     authenticatedPage,
   }) => {
-    await goToSettings(authenticatedPage, `${SETTINGS}/credits`);
+    await goToSettings(authenticatedPage, APP_ROUTES.SETTINGS.CREDITS);
 
     await tryClick(
       authenticatedPage,
@@ -180,7 +189,7 @@ test.describe('Organization & Personal Settings — Interactions', () => {
   test('brands list opens and closes a create-brand flow', async ({
     authenticatedPage,
   }) => {
-    await goToSettings(authenticatedPage, `${SETTINGS}/brands`);
+    await goToSettings(authenticatedPage, APP_ROUTES.SETTINGS.BRANDS);
 
     await tryClick(
       authenticatedPage,
@@ -195,7 +204,7 @@ test.describe('Organization & Personal Settings — Interactions', () => {
   test('image models settings changes a select option', async ({
     authenticatedPage,
   }) => {
-    await goToSettings(authenticatedPage, `${SETTINGS}/models/image`);
+    await goToSettings(authenticatedPage, APP_ROUTES.SETTINGS.MODELS);
 
     await tryClick(
       authenticatedPage,
@@ -210,25 +219,10 @@ test.describe('Organization & Personal Settings — Interactions', () => {
     await assertHealthy(authenticatedPage);
   });
 
-  test('scenes elements settings opens a create flow and closes it', async ({
-    authenticatedPage,
-  }) => {
-    await goToSettings(authenticatedPage, `${SETTINGS}/elements/scenes`);
-
-    await tryClick(
-      authenticatedPage,
-      'button:has-text("New"), button:has-text("Create"), button:has-text("Add")',
-    ).catch(() => {});
-    await fillFirstTextField(authenticatedPage, 'E2E Scene');
-    await closeOverlay(authenticatedPage);
-
-    await assertHealthy(authenticatedPage);
-  });
-
   test('help settings renders and exercises links/actions', async ({
     authenticatedPage,
   }) => {
-    await goToSettings(authenticatedPage, `${SETTINGS}/help`);
+    await goToSettings(authenticatedPage, APP_ROUTES.SETTINGS.HELP);
 
     await tryClick(
       authenticatedPage,
@@ -242,20 +236,17 @@ test.describe('Organization & Personal Settings — Interactions', () => {
     authenticatedPage,
   }) => {
     const subPages = [
-      SETTINGS,
-      `${SETTINGS}/personal`,
-      `${SETTINGS}/general`,
-      `${SETTINGS}/agents`,
-      `${SETTINGS}/members`,
-      `${SETTINGS}/api-keys`,
-      `${SETTINGS}/credits`,
-      `${SETTINGS}/brands`,
-      `${SETTINGS}/models/image`,
-      `${SETTINGS}/elements/scenes`,
-      `${SETTINGS}/notifications`,
-      `${SETTINGS}/chat`,
-      `${SETTINGS}/progress`,
-      `${SETTINGS}/help`,
+      APP_ROUTES.SETTINGS.PERSONAL,
+      APP_ROUTES.SETTINGS.GENERAL,
+      APP_ROUTES.SETTINGS.AGENTS,
+      APP_ROUTES.SETTINGS.MEMBERS,
+      getSettingsLandingPath('organization/api-keys'),
+      APP_ROUTES.SETTINGS.CREDITS,
+      APP_ROUTES.SETTINGS.BRANDS,
+      APP_ROUTES.SETTINGS.MODELS,
+      APP_ROUTES.SETTINGS.NOTIFICATIONS,
+      APP_ROUTES.SETTINGS.PROGRESS,
+      APP_ROUTES.SETTINGS.HELP,
     ];
 
     for (const route of subPages) {

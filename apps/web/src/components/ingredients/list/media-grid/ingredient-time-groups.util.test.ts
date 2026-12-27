@@ -1,6 +1,6 @@
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { createIngredientFixture } from '@genfeedai/helpers/testing/entity-fixtures';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   getIsChronologicalDescending,
@@ -8,17 +8,25 @@ import {
 } from './ingredient-time-groups.util';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Local noon, so a minute or a day earlier never lands on another bucket. */
+const NOW = new Date(2026, 9, 14, 12);
 
 function createIngredient(id: string, createdAt: Date): IIngredient {
   return createIngredientFixture({ createdAt: createdAt.toISOString(), id });
 }
 
 describe('groupIngredientsByTime', () => {
+  beforeEach(() => {
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('buckets a newest-first list into Today and Yesterday', () => {
-    const now = new Date();
     const groups = groupIngredientsByTime([
-      createIngredient('a', now),
-      createIngredient('b', new Date(now.getTime() - DAY_MS)),
+      createIngredient('a', NOW),
+      createIngredient('b', new Date(NOW.getTime() - DAY_MS)),
     ]);
 
     expect(groups?.map((group) => group.label)).toEqual(['Today', 'Yesterday']);
@@ -26,10 +34,9 @@ describe('groupIngredientsByTime', () => {
   });
 
   it('keeps same-bucket assets together in one group', () => {
-    const now = new Date();
     const groups = groupIngredientsByTime([
-      createIngredient('a', now),
-      createIngredient('b', new Date(now.getTime() - 60_000)),
+      createIngredient('a', NOW),
+      createIngredient('b', new Date(NOW.getTime() - 60_000)),
     ]);
 
     expect(groups).toHaveLength(1);
@@ -45,12 +52,10 @@ describe('groupIngredientsByTime', () => {
   });
 
   it('suppresses grouping when the list is not sorted newest-first', () => {
-    const now = new Date();
-
     expect(
       groupIngredientsByTime([
-        createIngredient('a', new Date(now.getTime() - DAY_MS)),
-        createIngredient('b', now),
+        createIngredient('a', new Date(NOW.getTime() - DAY_MS)),
+        createIngredient('b', NOW),
       ]),
     ).toBeNull();
   });

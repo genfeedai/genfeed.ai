@@ -2,6 +2,7 @@
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { ICredential, IPostingSet } from '@genfeedai/contracts/interfaces';
+import { isAdsOnlyConnection } from '@genfeedai/helpers/oauth/ads-only-connection.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { POSTING_SETS_QUERY_KEY } from '@hooks/data/content/use-posting-sets/use-posting-sets';
@@ -74,7 +75,10 @@ export default function BrandPostingSets() {
   const connectedCredentials = useMemo(
     () =>
       (brand?.credentials ?? []).filter(
-        (credential) => credential.isConnected && credential.id,
+        (credential) =>
+          credential.isConnected &&
+          credential.id &&
+          !isAdsOnlyConnection(credential),
       ),
     [brand?.credentials],
   );

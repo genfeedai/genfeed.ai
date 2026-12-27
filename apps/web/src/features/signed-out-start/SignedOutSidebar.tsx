@@ -97,8 +97,6 @@ export default function SignedOutSidebar({
             const page = toPage(app);
             return {
               ...page,
-              description: translateRail(app.description),
-              group: app.group,
               isKept: false,
               lockedLabel: t('locked', { page: page.label }),
             };

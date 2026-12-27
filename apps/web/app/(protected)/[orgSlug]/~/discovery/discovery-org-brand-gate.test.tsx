@@ -48,6 +48,7 @@ vi.mock('next/image', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   usePathname: () => mocks.pathname,
   useRouter: () => ({ replace: mocks.replace }),
 }));
@@ -192,7 +193,7 @@ describe('DiscoveryOrgBrandGate', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Brands' })).toHaveAttribute(
       'href',
-      '/acme/~/settings/brands',
+      expect.stringContaining('settings=organization%2Fbrands'),
     );
   });
 });

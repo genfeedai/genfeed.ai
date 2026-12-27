@@ -18,8 +18,8 @@ vi.mock('@/features/campaigns/hooks/use-campaign-accounts', () => ({
     refetch,
   }),
 }));
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => () => '/connect',
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsModalHref: () => () => '/connect',
 }));
 
 it('offers another try when the accounts cannot be loaded', () => {

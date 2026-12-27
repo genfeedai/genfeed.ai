@@ -1,5 +1,7 @@
 import type { WorkflowExecutionDocument } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
 import type { WorkflowVisualNode } from '@api/collections/workflows/schemas/workflow.schema';
+import { workflowExecutionGenerationBillingSchema } from '@api/helpers/utils/credits/workflow-generation-billing.schema';
+import { isWorkflowMediaCompleted } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { Prisma } from '@genfeedai/prisma';
@@ -33,9 +35,31 @@ export function isWorkflowFundingClosed(
   );
 }
 
+/** The refusals of our own wallet. A provider's own billing error is not one. */
+const CREDIT_SHORTFALL = /insufficient (?:organization )?credits[.:]/i;
+
+/**
+ * A run that stopped only because the balance ran out, after all its media was
+ * delivered and paid for. The step that stopped held nothing and reached no
+ * provider, so it can start again once credits are added.
+ */
+function isStoppedForCredits(run: WorkflowExecutionDocument): boolean {
+  if (!CREDIT_SHORTFALL.test(run.error ?? '')) return false;
+  const plan = workflowExecutionGenerationBillingSchema.safeParse(
+    run.generationBilling,
+  );
+  return (
+    plan.success &&
+    isWorkflowMediaCompleted(plan.data) &&
+    !plan.data.manifest.allocations.some(
+      ({ nodeId }) => nodeId === run.failedNodeId,
+    )
+  );
+}
+
 /**
  * A failed run can be resumed from the step that stopped it while its funding
- * is open, or, when only the claim bookkeeping failed, by checking the results
+ * is open or its media is all paid for and only credits were missing, or, when only the claim bookkeeping failed, by checking the results
  * it already saved, which starts no step.
  */
 export function isWorkflowExecutionResumable(
@@ -43,7 +67,8 @@ export function isWorkflowExecutionResumable(
 ): boolean {
   return (
     run.status === WorkflowExecutionStatus.FAILED &&
-    ((Boolean(run.failedNodeId) && !isWorkflowFundingClosed(run)) ||
+    ((Boolean(run.failedNodeId) &&
+      (!isWorkflowFundingClosed(run) || isStoppedForCredits(run))) ||
       isAvatarClaimAbort(run))
   );
 }

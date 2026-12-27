@@ -94,7 +94,7 @@ function Harness({ target }: { target: ApiKeyConnectTarget }) {
 }
 
 /**
- * Stands in for the Connectors modal: one inline form at a time, and moving to
+ * Stands in for the Settings modal: one inline form at a time, and moving to
  * another connector replaces the form while the parent keeps `open`.
  */
 function InlineHarness({ target }: { target: ApiKeyConnectTarget }) {

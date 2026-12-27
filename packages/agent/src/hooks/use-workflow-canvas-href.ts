@@ -1,7 +1,6 @@
 import {
   AGENT_RESULT_MODAL_PARAM,
   APP_ROUTES,
-  CONNECTORS_MODAL_PARAM,
   parseScopedAppPath,
   SETTINGS_MODAL_PARAM,
   WORKFLOW_CANVAS_MODAL_PARAM,
@@ -52,7 +51,6 @@ export function useWorkflowCanvasHref(): (href: string) => string {
     // One modal at a time.
     const params = new URLSearchParams(searchParams?.toString() ?? '');
     params.delete(AGENT_RESULT_MODAL_PARAM);
-    params.delete(CONNECTORS_MODAL_PARAM);
     params.delete(SETTINGS_MODAL_PARAM);
     params.set(WORKFLOW_CANVAS_MODAL_PARAM, workflowId);
 

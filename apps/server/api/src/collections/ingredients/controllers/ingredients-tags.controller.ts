@@ -5,6 +5,7 @@ import { IngredientTagsService } from '@api/collections/ingredients/services/ing
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { AssetAccessGuard } from '@api/guards/asset-access.guard';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -42,6 +43,7 @@ import type { Request } from 'express';
  * use (its own, organization-wide, or a legacy default tag).
  */
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('ingredients')
 @UseGuards(RolesGuard)
 export class IngredientsTagsController {
@@ -94,8 +96,9 @@ export class IngredientsTagsController {
    * Add or remove one tag on up to 200 assets in one action.
    *
    * Assets the member cannot edit, or that the tag cannot be attached to, are
-   * skipped and counted, never an error for the whole request. The response
-   * reports `changed`, `skipped` and `failed` counts.
+   * skipped and counted. Naming an asset of a brand the caller does not work in
+   * is a 404 for the whole request, and tags nothing. The response reports
+   * `changed`, `skipped` and `failed` counts.
    */
   @Post('tags/bulk')
   @RequiredScopes(...API_KEY_MEDIA_WRITE_SCOPES)

@@ -43,8 +43,9 @@ const mockRouterReplace = vi.fn();
 const mockSearchParamsGet = vi.fn((_key: string): string | null => null);
 const mockSearchParamsToString = vi.fn(() => '');
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock('next-intl', async () => {
@@ -256,7 +257,6 @@ function createVoice(overrides: Partial<Voice> = {}): Voice {
 }
 
 vi.mock('@/components/shell/use-available-rail-apps', () => ({
-  useHasAppsBeyondDashboard: () => true,
   useIsAppAvailable: () => true,
   useIsHrefAvailable: () => () => true,
 }));
@@ -758,7 +758,7 @@ describe('LibraryVoicesPage', () => {
 
     expect(screen.getByTestId('account-voices-dialog')).toHaveAttribute(
       'data-connect-href',
-      '?connectors=providers',
+      '?settings=organization%2Fintegrations',
     );
   });
   it('renders the server total rather than the number of voices on this page', () => {

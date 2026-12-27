@@ -96,6 +96,7 @@ vi.mock('next-intl', async () => {
 });
 vi.mock('next/navigation', () => ({
   useParams: () => ({ orgSlug: 'acme', brandSlug: 'moonrise' }),
+  usePathname: () => '/acme/brand/settings/agent/receipts',
   useSearchParams: () => mocks.query,
 }));
 vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
@@ -110,7 +111,10 @@ vi.mock('@/hooks/pages/use-brand-detail/use-brand-detail', () => ({
   }),
 }));
 vi.mock('@hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ href: (path: string) => `/acme/moonrise${path}` }),
+  useOrgUrl: () => ({
+    brandSlug: 'brand',
+    href: (path: string) => `/acme/moonrise${path}`,
+  }),
 }));
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => mocks.getService,
@@ -206,6 +210,14 @@ describe('mounted saved receipt customer read flow', () => {
     mocks.getService.mockResolvedValue(service);
     respond();
   });
+  it('keeps receipt links in the Settings modal when it is open there', async () => {
+    mocks.query = new URLSearchParams('settings=brand%2Fagent%2Freceipts');
+    render(<GenerationReceiptsContent />);
+
+    expect(
+      await screen.findByRole('link', { name: /Text draft receipt$/ }),
+    ).toHaveAttribute('href', expect.stringContaining('receiptId=receipt'));
+  });
   it('lists, selects, explicitly loads history, pins a revision and reveals through the actual shared inspector/client', async () => {
     const view = render(<GenerationReceiptsContent />);
     const row = await screen.findByRole('link', {
@@ -213,7 +225,9 @@ describe('mounted saved receipt customer read flow', () => {
     });
     expect(row).toHaveAttribute(
       'href',
-      '/acme/moonrise/settings/agent/receipts?receiptId=receipt',
+      expect.stringContaining(
+        'receiptId=receipt&settings=brand%2Fagent%2Freceipts',
+      ),
     );
     expect(
       http.get.mock.calls.some(([path]) => path.includes('/prompts/')),
@@ -232,7 +246,9 @@ describe('mounted saved receipt customer read flow', () => {
     });
     expect(revision).toHaveAttribute(
       'href',
-      '/acme/moonrise/settings/agent/receipts?receiptId=receipt&revision=1',
+      expect.stringContaining(
+        'receiptId=receipt&revision=1&settings=brand%2Fagent%2Freceipts',
+      ),
     );
     mocks.query = new URLSearchParams('receiptId=receipt&revision=1');
     view.rerender(<GenerationReceiptsContent />);
@@ -367,7 +383,9 @@ describe('mounted saved receipt customer read flow', () => {
     });
     expect(row).toHaveAttribute(
       'href',
-      '/acme/moonrise/settings/agent/receipts?receiptId=image-receipt',
+      expect.stringContaining(
+        'receiptId=image-receipt&settings=brand%2Fagent%2Freceipts',
+      ),
     );
     const item = row.closest('li');
     if (!item) throw new Error('Receipt row is not a list item');

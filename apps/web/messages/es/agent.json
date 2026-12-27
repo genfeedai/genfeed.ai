@@ -106,8 +106,7 @@
     "slugPlaceholder": "slug-de-la-marca"
   },
   "characterMentions": {
-    "empty": "No se encontraron personajes",
-    "sharedBadge": "Compartido · {brand} · {count, plural, one {# marca} other {# marcas}}"
+    "empty": "No se encontraron personajes"
   },
   "outreachSequence": {
     "defaultLabel": "Secuencia de contacto",
@@ -810,9 +809,17 @@
     "submitFailed": "No se pudo confirmar tu respuesta con el agente local. Inténtalo de nuevo.",
     "title": "¿Permitir comando local?"
   },
-  "desktopRuntimeBar": {
+  "composerPicker": {
+    "open": "Qué ejecuta esta conversación",
+    "runtimes": "Se ejecuta con",
+    "sections": "Ajustes que mostrar",
+    "results": "Resultados",
+    "models": "Modelos",
+    "searchModels": "Buscar modelos de {runtime}…",
+    "noModels": "No se encontraron modelos",
     "defaultModel": "Modelo predeterminado",
-    "localModelAria": "Modelo local"
+    "planNote": "Tu plan de {runtime}, sin créditos",
+    "genfeedNote": "Genfeed elige el mejor modelo para cada petición. Esto usa créditos de Genfeed."
   },
   "decisionInbox": {
     "ariaLabel": "Bandeja de decisiones creativas",
@@ -841,7 +848,7 @@
     "variantMeta": "{kind} · {count, plural, one {# variante} other {# variantes}}"
   },
   "remoteCompanion": {
-    "button": "Compañero",
+    "button": "Vincular dispositivo",
     "buttonAria": "Vincular dispositivo compañero remoto",
     "copied": "Copiado",
     "copyCode": "Copiar código",
@@ -880,20 +887,11 @@
     "statusWaitingDecision": "Te necesita",
     "statusWorking": "Trabajando"
   },
-  "studioSpecialists": {
-    "autoLead": "Auto (Líder)",
-    "selectAria": "Rol de especialista de contenido"
-  },
   "studioThread": {
-    "fork": "Bifurcar",
-    "forkFailed": "No se pudo bifurcar esta conversación.",
-    "forkTitle": "{title} (rama)",
-    "forkWithCount": "Bifurcar ({count})",
-    "parentThread": "Principal",
+    "openParent": "Abrir la conversación original",
     "phaseConfiguring": "Configurando…",
     "phaseConnecting": "Conectando…",
-    "phaseLaunching": "Iniciando entorno…",
-    "phaseReady": "Entorno listo"
+    "phaseLaunching": "Iniciando entorno…"
   },
   "variations": {
     "versionAndCount": "v{version} · {count}"

@@ -12,8 +12,11 @@ describe('BillingPortalQueryDto', () => {
 
   it.each([
     {},
-    { returnPath: '/acme/~/settings/organization/subscription' },
-    { returnPath: '/acme/~/settings/organization/subscription?tab=billing' },
+    { returnPath: '/acme/~/agent?settings=organization%2Fsubscription' },
+    {
+      returnPath:
+        '/acme/~/agent?settings=organization%2Fsubscription&tab=billing',
+    },
   ])('accepts the canonical portal query %#', async (query) => {
     await expect(pipe.transform(query, metadata)).resolves.toBeInstanceOf(
       BillingPortalQueryDto,

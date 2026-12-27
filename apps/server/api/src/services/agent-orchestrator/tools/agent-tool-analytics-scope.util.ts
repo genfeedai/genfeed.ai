@@ -4,7 +4,8 @@ import { apiKeyContextFromPrincipal } from '@api/services/agent-orchestrator/uti
 import type { CuratedActionName } from '@genfeedai/actions';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
 import {
-  getBrandLimit,
+  getFullBrandLimit,
+  narrowestLimit,
   runWithBrandLimit,
 } from '@libs/prisma/brand-limit.context';
 import { traced } from '@libs/tracing/traced';
@@ -36,35 +37,47 @@ const ANALYTICS_TOOLS: ReadonlySet<CuratedActionName> = new Set([
 ]);
 
 /**
- * Runs an analytics tool for the brands of the person it acts for, the same
- * limit `@AssignedBrandsOnly()` puts on an HTTP route: every query is filtered,
- * named brand or not, and caches other people read are left alone. Other tools,
- * and people who see every brand, run unchanged.
+ * Tools that set up the organization's brands. They have to see every brand,
+ * for a taken name or an unfinished setup, and return none of its content.
  */
-export const runWithinAnalyticsBrands = traced(
-  'runWithinAnalyticsBrands',
+const BRAND_SETUP_TOOLS: ReadonlySet<CuratedActionName> = new Set([
+  'check_onboarding_status',
+  'create_brand',
+  'create_brand_from_url',
+  'get_brand_scan_status',
+]);
+
+/**
+ * Runs a tool for the brands of the person it acts for, the same limit
+ * `@AssignedBrandsOnly()` puts on an HTTP route: every query is filtered, named
+ * brand or not, and caches other people read are left alone. People who see
+ * every brand run unchanged. Somebody with no brand is refused analytics only.
+ */
+export const runWithinMemberBrands = traced(
+  'runWithinMemberBrands',
   async (
     brandAccess: BrandAccessService,
     toolName: CuratedActionName,
     context: ToolBrandAccessContext,
     work: () => Promise<AgentToolResult>,
   ): Promise<AgentToolResult> => {
-    if (!ANALYTICS_TOOLS.has(toolName)) return work();
-    const allowed = await brandAccess.distributionBrandIds({
-      userId: context.userId,
-      organizationId: context.organizationId,
-      ...(context.apiKeyContext ??
-        apiKeyContextFromPrincipal(context.initiatingPrincipal)),
-    });
+    if (BRAND_SETUP_TOOLS.has(toolName)) return work();
+    const surface = ANALYTICS_TOOLS.has(toolName) ? 'analytics' : 'content';
+    const allowed = await brandAccess.assignedBrandLimit(
+      {
+        userId: context.userId,
+        organizationId: context.organizationId,
+        ...(context.apiKeyContext ??
+          apiKeyContextFromPrincipal(context.initiatingPrincipal)),
+      },
+      surface,
+    );
     if (!allowed) return work();
     // A limit already on the request is never widened.
-    const bound = getBrandLimit();
-    const brandIds = bound
-      ? allowed.filter((brandId) => bound.includes(brandId))
-      : allowed;
-    if (brandIds.length === 0) {
+    const limit = narrowestLimit([allowed, getFullBrandLimit()]) ?? allowed;
+    if (limit.brandIds.length === 0 && surface === 'analytics') {
       throw new ForbiddenException('No brand is assigned to you');
     }
-    return runWithBrandLimit(brandIds, work);
+    return runWithBrandLimit(limit.brandIds, work, limit.sharedCharactersIn);
   },
 );

@@ -1,4 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import { assertLibraryBrand } from '@api/collections/ingredients/utils/library-brand-scope.util';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { CreateTagDto } from '@api/collections/tags/dto/create-tag.dto';
 import { TagsLibraryQueryDto } from '@api/collections/tags/dto/tags-library-query.dto';
@@ -7,6 +9,7 @@ import { UpdateTagDto } from '@api/collections/tags/dto/update-tag.dto';
 import type { TagDocument } from '@api/collections/tags/schemas/tag.schema';
 import { TagsService } from '@api/collections/tags/services/tags.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -58,6 +61,7 @@ const TAG_SORT_FIELDS: readonly string[] = [
 ];
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('tags')
 export class TagsController extends BaseCRUDController<
   TagDocument,
@@ -69,6 +73,7 @@ export class TagsController extends BaseCRUDController<
     public readonly tagsService: TagsService,
     public readonly loggerService: LoggerService,
     private readonly membersService: MembersService,
+    private readonly brandAccess: BrandAccessService,
   ) {
     super(loggerService, tagsService, TagSerializer, 'Tag', [
       'organization',
@@ -99,13 +104,12 @@ export class TagsController extends BaseCRUDController<
       });
     }
 
-    const isSuperAdmin = getIsSuperAdmin(user, request);
-    if (query.brandId && !isSuperAdmin && query.brandId !== user.brandId) {
-      throw new ForbiddenException({
-        detail: 'Access denied to this brand',
-        title: 'Forbidden',
-      });
-    }
+    await assertLibraryBrand(
+      this.brandAccess,
+      query.brandId,
+      user,
+      getIsSuperAdmin(user, request),
+    );
 
     const docs = await this.tagsService.listLibraryTags(
       {

@@ -1,9 +1,5 @@
 import { isRenderableThreadId } from '@genfeedai/agent/utils/thread-id.util';
-import {
-  APP_ROUTE_PREFIXES,
-  APP_ROUTES,
-  isBrandOnlySettingsPath,
-} from '@genfeedai/contracts/constants';
+import { APP_ROUTE_PREFIXES, APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { AgentConversationRoute } from '@genfeedai/contracts/interfaces';
 import type { Task } from '@services/management/tasks.service';
 
@@ -32,7 +28,6 @@ const KNOWN_PROTECTED_PREFIXES = [
   'motion',
   'clipper',
   'editor',
-  'settings',
   'agents',
   'publishing',
   'newsletter',
@@ -226,8 +221,7 @@ export function resolveBrandSwitchSurfacePath(brandScopedPath: string): string {
 
 /**
  * Map a brand-scoped app path to a valid org-scoped (`~`) destination.
- * Shared surfaces (agent, studio, workspace) keep the same path; brand-only
- * settings fall back to the org brands hub.
+ * Shared surfaces (agent, studio, workspace) keep the same path.
  */
 export function resolveOrganizationScopePath(brandScopedPath: string): string {
   const path = brandScopedPath.startsWith('/')
@@ -242,16 +236,11 @@ export function resolveOrganizationScopePath(brandScopedPath: string): string {
     return APP_ROUTES.AGENT.NEW;
   }
 
-  return isBrandOnlySettingsPath(path) ? APP_ROUTES.SETTINGS.BRANDS : path;
+  return path;
 }
 
 /** Organization pages that no brand has: choosing a brand there opens its Overview. */
-const ORGANIZATION_ONLY_PAGES = new Set([
-  'apps',
-  'connect',
-  'settings',
-  'support',
-]);
+const ORGANIZATION_ONLY_PAGES = new Set(['apps', 'connect', 'support']);
 
 function isOrganizationOnlyPath(pathname: string): boolean {
   const [, scope, page] = pathname.split('/').filter(Boolean);

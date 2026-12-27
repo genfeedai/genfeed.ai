@@ -5,32 +5,23 @@ import {
 import {
   ActionOrigin,
   API_KEY_ACTION_ORIGIN_METADATA_KEY,
-  TargetExecutionState,
 } from '@genfeedai/contracts';
 import {
   API_KEY_SCOPE_PRESETS,
   CONNECT_GENFEED_VERIFICATION_METADATA_KEY,
   MCP_OAUTH_SESSION_KIND,
 } from '@genfeedai/contracts/constants';
-import type {
-  IBrand,
-  ICredential,
-  IReleaseGroup,
-} from '@genfeedai/contracts/interfaces';
+import type { IBrand, ICredential } from '@genfeedai/contracts/interfaces';
 import type { ApiKey } from '@genfeedai/models/auth/api-key.model';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type {
   ConnectGenfeedMetadata,
-  CredentialHealthSummary,
   OperationalHomeScope,
-  UpcomingScheduleDay,
   VerifiedMcpConnection,
 } from '@/props/home/operational-home.props';
 
 export type {
-  CredentialHealthSummary,
   OperationalHomeScope,
-  UpcomingScheduleDay,
   VerifiedMcpConnection,
 } from '@/props/home/operational-home.props';
 
@@ -198,31 +189,6 @@ export function getVerifiedMcpConnection(
   return getVerifiedMcpConnections(apiKeys, organizationId, now)[0] ?? null;
 }
 
-export function getCredentialBadge(credential: ICredential): {
-  status: 'connected' | 'disconnected' | 'healthy' | 'needs_attention';
-} {
-  if (!credential.isConnected) {
-    return { status: 'disconnected' };
-  }
-
-  if (
-    credential.accountHealth?.reconnect?.isAvailable === true ||
-    credential.accountHealth?.riskLevel === 'high'
-  ) {
-    return { status: 'needs_attention' };
-  }
-
-  if (
-    credential.accountHealth?.state === 'healthy' ||
-    credential.accountHealth?.riskLevel === 'low'
-  ) {
-    return { status: 'healthy' };
-  }
-
-  // Connected but health unknown — blue info chip, never colorless outline.
-  return { status: 'connected' };
-}
-
 export function needsAttentionCredential(credential: ICredential): boolean {
   if (!credential.isConnected) {
     return true;
@@ -231,97 +197,5 @@ export function needsAttentionCredential(credential: ICredential): boolean {
   return (
     credential.accountHealth?.reconnect?.isAvailable === true ||
     credential.accountHealth?.riskLevel === 'high'
-  );
-}
-
-/**
- * Buckets scheduled channel targets into local calendar days starting at
- * `windowStart` (a local start-of-day). Boundaries are advanced with
- * `setDate` per day rather than 24h arithmetic so a DST shift cannot move a
- * send into the neighboring bucket.
- */
-export function summarizeUpcomingSchedule(
-  releases: IReleaseGroup[],
-  windowStart: Date,
-  dayCount = 7,
-): UpcomingScheduleDay[] {
-  const days: UpcomingScheduleDay[] = [];
-  const buckets: Array<{
-    day: UpcomingScheduleDay;
-    end: number;
-    start: number;
-  }> = [];
-
-  let cursor = new Date(windowStart);
-  for (let index = 0; index < dayCount; index += 1) {
-    const next = new Date(cursor);
-    next.setDate(next.getDate() + 1);
-
-    const day: UpcomingScheduleDay = { count: 0, date: cursor };
-    days.push(day);
-    buckets.push({ day, end: next.getTime(), start: cursor.getTime() });
-    cursor = next;
-  }
-
-  for (const release of releases) {
-    for (const target of release.targets ?? []) {
-      if (target.executionState !== TargetExecutionState.SCHEDULED) {
-        continue;
-      }
-
-      // A target-only schedule still lands; a release-level schedule covers
-      // targets without their own instant — same fallback the calendar uses.
-      const instant = target.scheduledAt ?? release.scheduledAt;
-      const time = instant ? Date.parse(instant) : Number.NaN;
-      if (!Number.isFinite(time)) {
-        continue;
-      }
-
-      const bucket = buckets.find(
-        (candidate) => time >= candidate.start && time < candidate.end,
-      );
-      if (bucket) {
-        bucket.day.count += 1;
-      }
-    }
-  }
-
-  return days;
-}
-
-export function summarizeCredentialHealth(
-  credentials: ICredential[],
-): CredentialHealthSummary {
-  return credentials.reduce<CredentialHealthSummary>(
-    (summary, credential) => {
-      summary.total += 1;
-
-      if (!credential.isConnected) {
-        summary.attention += 1;
-        return summary;
-      }
-
-      if (
-        credential.accountHealth?.reconnect?.isAvailable === true ||
-        credential.accountHealth?.riskLevel === 'high'
-      ) {
-        summary.attention += 1;
-      } else if (
-        credential.accountHealth?.state === 'healthy' ||
-        credential.accountHealth?.riskLevel === 'low'
-      ) {
-        summary.healthy += 1;
-      } else {
-        summary.unknown += 1;
-      }
-
-      return summary;
-    },
-    {
-      attention: 0,
-      healthy: 0,
-      total: 0,
-      unknown: 0,
-    },
   );
 }

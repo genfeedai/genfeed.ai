@@ -75,7 +75,7 @@ describe('hardcoded app route guard', () => {
     expect(
       findPaths(`
         const logo = '/images/logo.png';
-        <Link href={href(APP_ROUTES.SETTINGS.ROOT)} />;
+        <Link href={href(APP_ROUTES.LIBRARY.ROOT)} />;
         <Link href={\`\${APP_ROUTES.AGENT.ROOT}/\${id}\`} />;
         <a href="/">Home</a>;
         <a href="https://example.com/settings">Docs</a>;
@@ -87,12 +87,12 @@ describe('hardcoded app route guard', () => {
   it('rejects known routes wherever the literal appears', () => {
     expect(
       findPaths(`
-        <Link href={orgHref('/settings/brands')} />;
+        <Link href={orgHref('/library/assets')} />;
         <List basePath="/analytics" />;
         const isAgent = pathname.startsWith('/agent');
         push(\`/agent/\${id}\`);
       `),
-    ).toEqual(['/settings/brands', '/analytics', '/agent', '/agent/']);
+    ).toEqual(['/library/assets', '/analytics', '/agent', '/agent/']);
   });
 
   it('rejects links to pages that no route constant names', () => {

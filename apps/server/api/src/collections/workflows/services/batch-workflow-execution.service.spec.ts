@@ -349,5 +349,23 @@ describe('BatchWorkflowExecutionService', () => {
         totalCredits: null,
       });
     });
+
+    it('does not promise a total that leaves a step out', async () => {
+      const { admissionPlan, service } = setup();
+      admissionPlan.quoteRun.mockResolvedValue({
+        breakdown: [
+          { credits: 40, nodeId: 'clip' },
+          { credits: null, nodeId: 'lip-sync' },
+        ],
+        totalCredits: 40,
+      });
+
+      await expect(service.quoteItemBatch(items())).resolves.toEqual({
+        itemCount: 3,
+        oneItemCredits: null,
+        reason: 'The price of step lip-sync cannot be known before the run.',
+        totalCredits: null,
+      });
+    });
   });
 });

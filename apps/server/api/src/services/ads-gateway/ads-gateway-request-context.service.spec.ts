@@ -10,14 +10,18 @@ vi.mock('@api/helpers/utils/auth/auth.util', () => ({
 
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
-import { AdsGatewayRequestContextService } from '@api/services/ads-gateway/ads-gateway-request-context.service';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
+import {
+  ADS_LOGIN_NOT_CONNECTED,
+  AdsGatewayRequestContextService,
+} from '@api/services/ads-gateway/ads-gateway-request-context.service';
 import {
   CredentialPlatform,
   toPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
 import { AdsPlatform } from '@genfeedai/contracts/interfaces';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 
 describe('AdsGatewayRequestContextService', () => {
   let service: AdsGatewayRequestContextService;
@@ -164,10 +168,10 @@ describe('AdsGatewayRequestContextService', () => {
         adAccountId: 'act-123',
         credentialId: otherOrgCredentialId,
       }),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    ).rejects.toBeInstanceOf(NotFoundException);
     await expect(
       service.metaDraftContext(user, otherOrgCredentialId),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    ).rejects.toBeInstanceOf(NotFoundException);
     await expect(
       service.createAdapterContext(user, AdsPlatform.META, {
         adAccountId: 'act-123',
@@ -205,7 +209,7 @@ describe('AdsGatewayRequestContextService', () => {
       });
 
     await expect(read(organicCredentialId)).rejects.toBeInstanceOf(
-      UnauthorizedException,
+      NotFoundException,
     );
     await expect(read(credentialId)).resolves.toMatchObject({
       accessToken: 'ads-token',
@@ -229,7 +233,7 @@ describe('AdsGatewayRequestContextService', () => {
         AdsPlatform.META,
         scope,
       ),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    ).rejects.toBeInstanceOf(NotFoundException);
     await expect(
       service.createAdapterContext(
         { ...user, allowedBrandIds: [row.brandId] } as unknown as User,
@@ -298,15 +302,9 @@ describe('AdsGatewayRequestContextService', () => {
     expect(context.loginCustomerId).toBe('999-999-9999');
   });
 
-  it.each([
-    [null, `Credential ${credentialId} not found or missing access token`],
-    [
-      { accessToken: null },
-      `Credential ${credentialId} not found or missing access token`,
-    ],
-  ])(
-    'rejects missing credential access with the existing error',
-    async (row, message) => {
+  it.each([[null], [{ accessToken: null }]])(
+    'answers 404, not 401, when the ads login is missing: the person is signed in',
+    async (row) => {
       credentialsService.findOne.mockResolvedValue(row);
 
       await expect(
@@ -314,7 +312,10 @@ describe('AdsGatewayRequestContextService', () => {
           adAccountId: 'act-123',
           credentialId,
         }),
-      ).rejects.toThrow(new UnauthorizedException(message));
+      ).rejects.toMatchObject({
+        message: ADS_LOGIN_NOT_CONNECTED,
+        status: 404,
+      });
     },
   );
 
@@ -329,10 +330,6 @@ describe('AdsGatewayRequestContextService', () => {
         adAccountId: 'act-123',
         credentialId,
       }),
-    ).rejects.toThrow(
-      new UnauthorizedException(
-        `Credential ${credentialId} not found or missing access token secret`,
-      ),
-    );
+    ).rejects.toMatchObject({ message: ADS_LOGIN_NOT_CONNECTED, status: 404 });
   });
 });

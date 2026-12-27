@@ -21,6 +21,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { IUser } from '@genfeedai/contracts/interfaces';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { useAccessState } from '@providers/access-state/access-state.provider';
 import CollectionView from '@ui/collection/CollectionView';
 import Container from '@ui/layout/container/Container';
@@ -86,7 +87,8 @@ export default function OrgLandingContent() {
     accessState?.memberRole !== MemberRole.OWNER &&
     accessState?.memberRole !== MemberRole.ADMIN;
   const { currentUser, isLoading: isCurrentUserLoading } = useCurrentUser();
-  const { orgSlug, orgHref } = useOrgUrl();
+  const { orgSlug } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const { replace } = useRouter();
   const { isResolved: isHomeAppResolved, resolveHref: resolveHomeHref } =
     useHomeApp();
@@ -182,7 +184,7 @@ export default function OrgLandingContent() {
               variant={ButtonVariant.DEFAULT}
               withWrapper={false}
             >
-              <Link href={orgHref(APP_ROUTES.SETTINGS.BRANDS)}>
+              <Link href={settingsHref(APP_ROUTES.SETTINGS.BRANDS)}>
                 <Plus className="size-4" />
                 {translate('newBrand')}
               </Link>

@@ -78,6 +78,8 @@ vi.mock('./replies-reply-composer', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn() }),
 }));
 

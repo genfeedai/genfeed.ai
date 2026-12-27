@@ -21,6 +21,7 @@ export const channelTargetAttributes = createEntityAttributes([
   'executionState',
   'isProviderDraft',
   'removedFromPlatformAt',
+  'analyticsFailureCount',
   'source',
   'analytics',
   'externalProviderId',

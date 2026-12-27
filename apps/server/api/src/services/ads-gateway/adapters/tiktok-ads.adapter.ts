@@ -11,6 +11,7 @@ import {
   resolveAdsInsightsDateRange,
 } from '@api/services/ads-gateway/ads-insights-range.util';
 import type {
+  TikTokAd,
   TikTokInsightsData,
   TikTokReportLevel,
 } from '@api/services/integrations/tiktok-ads/interfaces/tiktok-ads.interface';
@@ -161,7 +162,7 @@ export class TikTokAdsAdapter implements IAdsAdapter {
     const rows = await this.tiktokAdsService.getEntityReport(
       ctx.accessToken,
       ctx.adAccountId,
-      level === 'campaign'
+      level === 'campaign' || (level === 'ad' && parentId === undefined)
         ? { ...dateRange, level }
         : {
             ...dateRange,
@@ -179,6 +180,25 @@ export class TikTokAdsAdapter implements IAdsAdapter {
         insights: this.aggregateInsights(entityRows, dateRange),
       }))
       .filter(({ insights }) => insights.impressions > 0 || insights.spend > 0);
+  }
+
+  async listDailyResults(
+    ctx: AdsAdapterContext,
+    params: AdsInsightsParams,
+  ): Promise<UnifiedInsights[]> {
+    const rows = await this.tiktokAdsService.getDailyReport(
+      ctx.accessToken,
+      ctx.adAccountId,
+      resolveAdsInsightsDateRange(params, { defaultPreset: 'last_30d' }),
+    );
+    return rows
+      .filter((row) => row.impressions > 0 || row.spend > 0)
+      .map((row) => {
+        // TikTok writes a day as "2026-03-01 00:00:00".
+        const day = row.statTimeDay.slice(0, 10);
+        return this.aggregateInsights([row], { endDate: day, startDate: day });
+      })
+      .sort((a, b) => a.dateStart.localeCompare(b.dateStart));
   }
 
   async getCampaignInsights(
@@ -395,10 +415,26 @@ export class TikTokAdsAdapter implements IAdsAdapter {
     const ads = await this.tiktokAdsService.listAds(
       ctx.accessToken,
       ctx.adAccountId,
-      adSetId,
+      { adGroupId: adSetId },
     );
 
-    return ads.map((ad) => ({
+    return ads.map((ad) => this.toUnifiedAd(ad));
+  }
+
+  async listAdsByIds(
+    ctx: AdsAdapterContext,
+    adIds: string[],
+  ): Promise<UnifiedAd[]> {
+    const ads = await this.tiktokAdsService.listAds(
+      ctx.accessToken,
+      ctx.adAccountId,
+      { adIds },
+    );
+    return ads.map((ad) => this.toUnifiedAd(ad));
+  }
+
+  private toUnifiedAd(ad: TikTokAd): UnifiedAd {
+    return {
       adSetId: ad.adGroupId,
       creative: {
         body: ad.text,
@@ -412,7 +448,7 @@ export class TikTokAdsAdapter implements IAdsAdapter {
       name: ad.adName,
       platform: this.platform,
       status: ad.status,
-    }));
+    };
   }
 
   async createAd(

@@ -41,7 +41,7 @@ export function useBrandSwitch({
 }: Pick<ScopeSwitcherProps, 'brandSlug' | 'orgSlug'>) {
   const pathname = usePathname() ?? '';
   const { push } = useRouter();
-  // An open Settings or Connectors modal stays open across the switch.
+  // An open Settings modal stays open across the switch.
   const searchString = useSearchParams()?.toString() ?? '';
   const getUsersService = useAuthedService((token: string) =>
     UsersService.getInstance(token),
@@ -62,16 +62,15 @@ export function useBrandSwitch({
   // is rendered without route context.
   const { brandSlug: resolvedBrandSlug, orgSlug: resolvedOrgSlug } =
     useOrgUrl();
-  const { effectiveOrgSlug, isOrganizationScopeRoute, visibleBrandId } =
-    resolveShellScope({
-      brandId,
-      brandSlug,
-      brands,
-      orgSlug,
-      resolvedBrandSlug,
-      resolvedOrgSlug,
-      selectedBrand,
-    });
+  const { effectiveOrgSlug, visibleBrandId } = resolveShellScope({
+    brandId,
+    brandSlug,
+    brands,
+    orgSlug,
+    resolvedBrandSlug,
+    resolvedOrgSlug,
+    selectedBrand,
+  });
   // The chosen brand shows at once, before the route and the save request
   // settle. The real brand taking over (or any other change) ends the preview.
   const [pendingBrandId, setPendingBrandId] = useState<string | null>(null);
@@ -80,10 +79,7 @@ export function useBrandSwitch({
   const [, routeScope, routePage] = pathname.split('/').filter(Boolean);
   const isBrandless =
     (routeScope === '~' && routePage === 'apps') ||
-    organizationStatus === 'switching' ||
-    (Boolean(effectiveOrgSlug) &&
-      isOrganizationScopeRoute &&
-      pathname.startsWith(`/${effectiveOrgSlug}/~/settings`));
+    organizationStatus === 'switching';
 
   const selectBrand = useCallback(
     (nextBrandId: string) => {
@@ -143,9 +139,7 @@ export function useBrandSwitch({
     setBrandId('');
 
     if (effectiveOrgSlug) {
-      // Drop brand scope. Shared surfaces keep the same path under `~`;
-      // brand-only settings (publishing, voice, …) fall back to org brands
-      // instead of a 404 on /:org/~/settings/publishing.
+      // Drop brand scope. Shared surfaces keep the same path under `~`.
       push(
         carryModalParams(
           createOrganizationAppRoute(

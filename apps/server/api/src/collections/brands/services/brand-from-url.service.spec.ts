@@ -189,7 +189,7 @@ describe('BrandFromUrlService', () => {
       revisionStatus: 'draft',
       scanStatus: 'succeeded',
       reviewUrl:
-        'https://app.example.com/example-org/example/settings/brand-kit',
+        'https://app.example.com/example-org/example/agent?settings=brand%2Fbrand-kit',
     });
     expect(h.brands.create).toHaveBeenCalledWith({
       organizationId: 'org-1',

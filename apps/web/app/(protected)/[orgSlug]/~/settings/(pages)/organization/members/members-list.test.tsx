@@ -322,7 +322,7 @@ describe('MembersList seat limit', () => {
     ).toBeVisible();
     expect(screen.getByRole('link', { name: 'Get Team' })).toHaveAttribute(
       'href',
-      '/org-123/~/settings/subscription',
+      expect.stringContaining('settings=organization%2Fsubscription'),
     );
     expect(
       screen.queryByRole('button', { name: /Invite Member/i }),

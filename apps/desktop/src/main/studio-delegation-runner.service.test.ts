@@ -63,6 +63,9 @@ function createFakeProcess(onFinish?: () => void): {
   };
 }
 
+/** The organization each new thread was asked to be created in. */
+const threadOrganizations: Array<string | null> = [];
+
 function createFakeCloud(): DesktopCliAgentCloudClient {
   let seq = 0;
   return {
@@ -73,8 +76,9 @@ function createFakeCloud(): DesktopCliAgentCloudClient {
       organizationId: null,
       runtimeKey: 'local/claude-cli',
     }),
-    createAgentThread: async ({ brandId, runtimeKey }) => {
+    createAgentThread: async ({ brandId, organizationId, runtimeKey }) => {
       seq += 1;
+      threadOrganizations.push(organizationId ?? null);
       return {
         brandId,
         externalRuntime: null,
@@ -87,7 +91,7 @@ function createFakeCloud(): DesktopCliAgentCloudClient {
       brandId: null,
       externalRuntime: null,
       id: threadId,
-      organizationId: null,
+      organizationId: `org-of-${threadId}`,
       runtimeKey: 'local/claude-cli',
     }),
     getAgentThreadMessages: async () => [],
@@ -260,6 +264,12 @@ describe('StudioDelegationRunnerService end-to-end', () => {
     const taskId = delegations[0].taskId;
     expect(delegations[0].status).toBe('working');
     expect(delegations[0].brandId).toBe('brand-owner');
+
+    // The specialist works in the organization of the thread that asked.
+    expect(threadOrganizations.slice(0, 2)).toEqual([
+      null,
+      'org-of-thread_cloud_1',
+    ]);
 
     // Emit streaming text + completion from the specialist child process.
     const specialistProc = processes[1];

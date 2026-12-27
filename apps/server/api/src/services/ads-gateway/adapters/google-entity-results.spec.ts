@@ -24,6 +24,7 @@ const ENTITY_FIELDS = {
   ad_group: { field: 'ad_group.id', key: 'adGroup' },
   ad_group_ad: { field: 'ad_group_ad.ad.id', key: 'ad' },
   campaign: { field: 'campaign.id', key: 'campaign' },
+  customer: { field: 'segments.date', key: 'date' },
 } as const;
 
 type Resource = keyof typeof ENTITY_FIELDS;
@@ -33,6 +34,7 @@ const toEntity = (resource: Resource, id: string) =>
     ad_group: { adGroup: { id } },
     ad_group_ad: { adGroupAd: { ad: { id } } },
     campaign: { campaign: { id } },
+    customer: { segments: { date: id } },
   })[resource];
 
 /** Adds delivery up like a Google Ads report that does not select a date. */
@@ -51,6 +53,7 @@ const runReport = (days: Day[], query: string) => {
     (day) =>
       (!campaign || day.campaign === campaign) &&
       (!adGroup || day.adGroup === adGroup) &&
+      (!where.includes('metrics.impressions > 0') || !!day.impressions) &&
       day.date >= since &&
       day.date <= until,
   );
@@ -201,6 +204,55 @@ describe('Google Ads results per entity', () => {
 
     expect(results.map((row) => row.entityId)).toEqual(['100']);
   });
+
+  it('reads every ad of the account that ran, whatever its ad group', async () => {
+    days = [
+      day({ ad: '100', adGroup: '10' }),
+      day({ ad: '200', adGroup: '20', campaign: '2' }),
+      day({ ad: '300', impressions: 0 }),
+    ];
+
+    const results = await adapter.listEntityResults(ctx, {
+      level: 'ad',
+      timeRange,
+    });
+
+    expect(results.map((row) => row.entityId)).toEqual(['100', '200']);
+  });
+
+  it('adds the account up by day, in order, without idle days', async () => {
+    days = [
+      day({ costMicros: 3_000_000, date: '2026-03-05' }),
+      day({ campaign: '2', costMicros: 1_000_000, date: '2026-03-02' }),
+      day({ costMicros: 1_000_000, date: '2026-03-02' }),
+      day({ date: '2026-03-03', impressions: 0 }),
+      day({ date: '2026-03-08' }),
+    ];
+
+    const results = await adapter.listDailyResults(ctx, { timeRange });
+
+    expect(
+      results.map(({ dateStart, dateStop, impressions, spend }) => [
+        dateStart,
+        dateStop,
+        impressions,
+        spend,
+      ]),
+    ).toEqual([
+      ['2026-03-02', '2026-03-02', 200, 2],
+      ['2026-03-05', '2026-03-05', 100, 3],
+    ]);
+  });
+
+  it.each(['', '1) OR (1=1', "1'"])(
+    'refuses the ad id %j before asking Google',
+    async (adId) => {
+      await expect(adapter.listAdsByIds(ctx, ['1', adId])).rejects.toThrow(
+        'Invalid Google Ads ad ID.',
+      );
+      expect(queries).toEqual([]);
+    },
+  );
 
   it('asks once, however many campaigns there are', async () => {
     days = Array.from({ length: 50 }, (_, index) =>

@@ -61,6 +61,8 @@ vi.mock(
   () => ({ useCreativeAppAgentContext: mocks.publishContext }),
 );
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: mocks.push }),
 }));
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));

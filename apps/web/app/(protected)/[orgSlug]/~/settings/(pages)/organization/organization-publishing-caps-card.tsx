@@ -8,7 +8,7 @@ import {
   resolvePublishingQuotaCeiling,
 } from '@genfeedai/contracts/constants';
 import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
-import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { NotificationsService } from '@services/core/notifications.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
 import {
@@ -57,7 +57,7 @@ export default function OrganizationPublishingCapsCard() {
 function PublishingCapsForm() {
   const translate = useTranslations('pages.settings.publishingCaps');
   const notifications = NotificationsService.getInstance();
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const { settings, updateSettings } = useOrganization();
   const modalScope = useOptionalModalOrganizationScope();
   const isAllOrganizations = Boolean(modalScope?.isAllOrganizations);
@@ -251,7 +251,7 @@ function PublishingCapsForm() {
           <AlertDescription>{translate('notice.creditsBody')}</AlertDescription>
           <AlertActions>
             <Button asChild size={ButtonSize.SM}>
-              <Link href={orgHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
+              <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
                 {translate('notice.choosePlan')}
               </Link>
             </Button>

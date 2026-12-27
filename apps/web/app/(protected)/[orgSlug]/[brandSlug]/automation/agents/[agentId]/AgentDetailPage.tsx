@@ -20,6 +20,7 @@ import {
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { useVisiblePolling } from '@hooks/ui/use-visible-polling/use-visible-polling';
 import type {
   AgentStrategyWorkflowBinding,
@@ -75,7 +76,8 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
   const notificationsService = NotificationsService.getInstance();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { href, orgHref } = useOrgUrl();
+  const { href } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const collectionScope = useCollectionScope();
   const isReady = isCollectionFetchReady(collectionScope);
   const brandParams = toBrandListParams(collectionScope);
@@ -427,7 +429,7 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
           reviewLabel={detail('reviewContent')}
           runsHref={href(APP_ROUTES.AUTOMATION.RUNS)}
           title={detail('needsYouTitle')}
-          topUpHref={orgHref(APP_ROUTES.SETTINGS.CREDITS)}
+          topUpHref={settingsHref(APP_ROUTES.SETTINGS.CREDITS)}
           topUpLabel={detail('topUp')}
           viewRunsLabel={detail('viewRuns')}
         />

@@ -1,3 +1,4 @@
+import { findActorApiKey } from '@api/authorization/brand-access/actor-api-key.util';
 import {
   type BrandAccessActor,
   BrandAccessService,
@@ -23,6 +24,7 @@ import {
   MemberRole,
   WORKFLOW_NODE_CONTINUATION_ACTIVE_STATUSES,
 } from '@genfeedai/contracts';
+import { readApiKeyAllowedBrandIds } from '@genfeedai/contracts/constants';
 import type {
   ILibraryAssetMoved,
   ILibraryAssetMoveRefusal,
@@ -33,6 +35,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runAcrossBrands } from '@libs/prisma/brand-limit.context';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { ForbiddenException, Injectable } from '@nestjs/common';
@@ -40,7 +43,7 @@ import { ForbiddenException, Injectable } from '@nestjs/common';
 export interface MoveIngredientsToBrandParams {
   /** The caller, acting in the source organization. */
   actor: Omit<BrandAccessActor, 'organizationId'>;
-  editor: TagEditor & { allowedBrandIds?: readonly string[] };
+  editor: TagEditor;
   ids: string[];
   /** The source organization: the request's own. */
   organizationId: string;
@@ -48,12 +51,13 @@ export interface MoveIngredientsToBrandParams {
 }
 
 interface MoveCandidate {
+  /** The brand the caller reached the asset in; the move holds it to that. */
+  brandId: string | null;
   folder: MovableFolder | null;
   folderId: string | null;
   id: string;
   personaId: string | null;
   promptId: string | null;
-  tags: MovableTag[];
 }
 
 type MoveClient = Prisma.TransactionClient;
@@ -81,6 +85,12 @@ type MoveClient = Prisma.TransactionClient;
  * detaching it is the caller's call to make. Records that only point at the
  * asset (tracked links, clipper results, editor projects, spent credits) stay
  * in the source organization.
+ *
+ * A caller limited to some brands reaches assets inside that limit only. The
+ * limit names brands of the source organization, so what follows the target or
+ * hangs on an asset already reached is read across brands: the target itself
+ * (held to the caller's access in its own organization), what uses the asset,
+ * and the write, which is pinned to the brand the asset was reached in.
  */
 @Traced()
 @Injectable()
@@ -98,11 +108,19 @@ export class IngredientBrandMoveService {
    * The brands the caller can move assets to: for each organization of their
    * live memberships, the brands their access reaches there, read in that
    * organization's own tenant context by the same rule a move asserts. An
-   * organization the caller reaches no brand of is left out.
+   * organization the caller reaches no brand of is left out, and a caller who
+   * cannot move assets out of the source organization gets none.
    */
   async listTargets(
-    actor: Omit<BrandAccessActor, 'organizationId'>,
+    actor: BrandAccessActor,
   ): Promise<ILibraryAssetMoveTargets> {
+    const isSourceEditor = await runWithTenantContext(
+      { organizationId: actor.organizationId },
+      () => this.isSourceEditor(actor.organizationId, actor.userId),
+    );
+    if (!isSourceEditor) {
+      return { organizations: [] };
+    }
     const memberships = await this.members.findActiveForUserAccess(
       actor.userId,
     );
@@ -116,9 +134,10 @@ export class IngredientBrandMoveService {
 
     const organizations: ILibraryAssetMoveTargetOrganization[] = [];
     for (const organizationId of organizationIds) {
-      const target = await runWithTenantContext(
-        { organizationId },
-        async () => await this.readTargetOrganization(actor, organizationId),
+      const target = await runWithTenantContext({ organizationId }, () =>
+        runAcrossBrands(() =>
+          this.readTargetOrganization({ ...actor, organizationId }),
+        ),
       );
       if (target && target.brands.length > 0) {
         organizations.push(target);
@@ -128,12 +147,12 @@ export class IngredientBrandMoveService {
   }
 
   private async readTargetOrganization(
-    actor: Omit<BrandAccessActor, 'organizationId'>,
-    organizationId: string,
+    actor: BrandAccessActor,
   ): Promise<ILibraryAssetMoveTargetOrganization | null> {
+    const { organizationId } = actor;
     let where: Prisma.BrandWhereInput;
     try {
-      where = await this.brandAccess.predicate({ ...actor, organizationId });
+      where = await this.brandAccess.predicate(actor);
     } catch (error: unknown) {
       if (error instanceof ForbiddenException) {
         return null;
@@ -161,31 +180,37 @@ export class IngredientBrandMoveService {
     };
   }
 
+  /** A media-write key can act for a mover without inheriting their admin rights. */
+  private async isSourceEditor(
+    organizationId: string,
+    userId: string,
+  ): Promise<boolean> {
+    const role = await this.members.findMembershipRoleKey(organizationId, {
+      userId,
+      isActive: true,
+      isDeleted: false,
+      role: { is: { isDeleted: false } },
+    });
+    return (
+      role === MemberRole.OWNER ||
+      role === MemberRole.ADMIN ||
+      role === MemberRole.CREATOR
+    );
+  }
+
   async moveToBrand(
     params: MoveIngredientsToBrandParams,
   ): Promise<ILibraryAssetMoveResult> {
     const sourceOrganizationId = params.organizationId;
-    // A media-write key can act for a mover without inheriting their admin rights.
-    const sourceRole = await this.members.findMembershipRoleKey(
-      sourceOrganizationId,
-      {
-        userId: params.actor.userId,
-        isActive: true,
-        isDeleted: false,
-        role: { is: { isDeleted: false } },
-      },
-    );
     if (
-      sourceRole !== MemberRole.OWNER &&
-      sourceRole !== MemberRole.ADMIN &&
-      sourceRole !== MemberRole.CREATOR
+      !(await this.isSourceEditor(sourceOrganizationId, params.actor.userId))
     ) {
       throw new ForbiddenException(
         'Library move requires an active source editor',
       );
     }
     const ids = [...new Set(params.ids)];
-    const target = await this.resolveTarget(params);
+    const target = await runAcrossBrands(() => this.resolveTarget(params));
     const isCrossOrganization = target.organizationId !== sourceOrganizationId;
 
     const refused: ILibraryAssetMoveRefusal[] = [];
@@ -195,12 +220,15 @@ export class IngredientBrandMoveService {
       params.editor,
       target,
       refused,
+      await this.isKeyLimitedToBrands(params),
     );
 
-    const blockers = await findMoveBlockers(
-      this.prisma,
-      sourceOrganizationId,
-      candidates.map((candidate) => candidate.id),
+    const candidateIds = candidates.map((candidate) => candidate.id);
+    const [blockers, tagsById] = await runAcrossBrands(() =>
+      Promise.all([
+        findMoveBlockers(this.prisma, sourceOrganizationId, candidateIds),
+        this.readTags(sourceOrganizationId, candidateIds),
+      ]),
     );
 
     const movedIds: string[] = [];
@@ -211,15 +239,12 @@ export class IngredientBrandMoveService {
         refused.push({ id: candidate.id, reason: blocker });
         continue;
       }
-      const droppedTagIds = candidate.tags
+      const droppedTagIds = (tagsById.get(candidate.id) ?? [])
         .filter((tag) => !isTagVisibleToTarget(tag, target))
         .map((tag) => tag.id);
       try {
-        await this.moveOne(
-          candidate,
-          droppedTagIds,
-          sourceOrganizationId,
-          target,
+        await runAcrossBrands(() =>
+          this.moveOne(candidate, droppedTagIds, sourceOrganizationId, target),
         );
         movedIds.push(candidate.id);
         droppedTagIdsById.set(candidate.id, droppedTagIds);
@@ -238,12 +263,14 @@ export class IngredientBrandMoveService {
       }
     }
 
-    const moved = await this.readBack(
-      movedIds,
-      target,
-      droppedTagIdsById,
-      isCrossOrganization,
-      candidates,
+    const moved = await runAcrossBrands(() =>
+      this.readBack(
+        movedIds,
+        target,
+        droppedTagIdsById,
+        isCrossOrganization,
+        candidates,
+      ),
     );
 
     this.logger.log(`${this.constructorName} moved assets`, {
@@ -295,12 +322,34 @@ export class IngredientBrandMoveService {
     return target;
   }
 
+  /**
+   * Whether the caller is a key with a brand limit of its own. Such a key does
+   * not reach assets that have no brand here: a move would take a shared asset
+   * from every other brand. Read from the key, as the request's brands may be
+   * those of the member behind an unlimited one.
+   */
+  private async isKeyLimitedToBrands({
+    actor,
+    organizationId,
+  }: MoveIngredientsToBrandParams): Promise<boolean> {
+    if (!actor.isApiKey) {
+      return false;
+    }
+    const key = await findActorApiKey(this.prisma, {
+      apiKeyId: actor.apiKeyId,
+      organizationId,
+      userId: actor.userId,
+    });
+    return !key || readApiKeyAllowedBrandIds(key.metadata) !== undefined;
+  }
+
   private async readCandidates(
     sourceOrganizationId: string,
     ids: string[],
     editor: MoveIngredientsToBrandParams['editor'],
     target: MoveTarget,
     refused: ILibraryAssetMoveRefusal[],
+    isBrandRequired: boolean,
   ): Promise<MoveCandidate[]> {
     const rows = await this.prisma.ingredient.findMany({
       select: {
@@ -314,22 +363,11 @@ export class IngredientBrandMoveService {
         promptId: true,
         scope: true,
         status: true,
-        tags: {
-          select: {
-            brandId: true,
-            id: true,
-            isDeleted: true,
-            organizationId: true,
-            userId: true,
-          },
-        },
         userId: true,
       },
       where: scopedWhere(sourceOrganizationId, {
         id: { in: ids },
-        ...(editor.allowedBrandIds
-          ? { brandId: { in: [...editor.allowedBrandIds] } }
-          : {}),
+        ...(isBrandRequired ? { brandId: { not: null } } : {}),
       }),
     });
     const rowById = new Map(rows.map((row) => [row.id, row]));
@@ -352,15 +390,38 @@ export class IngredientBrandMoveService {
         continue;
       }
       candidates.push({
+        brandId: row.brandId,
         folder: row.folder,
         folderId: row.folderId,
         id: row.id,
         personaId: row.personaId,
         promptId: row.promptId,
-        tags: row.tags,
       });
     }
     return candidates;
+  }
+
+  /** Tags of any brand: one the target cannot see has to come off the asset. */
+  private async readTags(
+    organizationId: string,
+    ids: string[],
+  ): Promise<Map<string, MovableTag[]>> {
+    const rows = await this.prisma.ingredient.findMany({
+      select: {
+        id: true,
+        tags: {
+          select: {
+            brandId: true,
+            id: true,
+            isDeleted: true,
+            organizationId: true,
+            userId: true,
+          },
+        },
+      },
+      where: scopedWhere(organizationId, { id: { in: ids } }),
+    });
+    return new Map(rows.map((row) => [row.id, row.tags]));
   }
 
   private async moveOne(
@@ -374,8 +435,8 @@ export class IngredientBrandMoveService {
 
     await this.prisma.$transaction(async (tx) => {
       // Rewrite the row inside the source organization first. The update
-      // proves the asset is still a live asset of the source organization and
-      // holds its row lock until commit.
+      // proves the asset is still a live asset of the source organization, in
+      // the brand the caller reached it in, and holds its row lock until commit.
       await tx.ingredient.update({
         data: {
           ...(isCrossOrganization ? {} : { brandId: target.brandId }),
@@ -388,6 +449,7 @@ export class IngredientBrandMoveService {
         },
         select: { id: true },
         where: scopedWhere(sourceOrganizationId, {
+          brandId: candidate.brandId,
           id: candidate.id,
           status: { not: IngredientStatus.PROCESSING },
         }),

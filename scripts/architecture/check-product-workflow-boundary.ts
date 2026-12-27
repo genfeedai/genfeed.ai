@@ -168,6 +168,14 @@ export const PRODUCT_WORKFLOW_BOUNDARY_EXCEPTIONS: ProductWorkflowBoundaryExcept
     },
     {
       classification: 'workflow-adapter',
+      file: 'apps/server/api/src/endpoints/admin/announcements/discord-announcement-sender.service.ts',
+      id: 'admin-announcement-discord-send',
+      reason:
+        'The Discord action of the immutable admin announcement broadcast graph hands its message to the bot service here and waits for what Discord did with it.',
+      systemWorkflowIds: ['admin.announcement.broadcast'],
+    },
+    {
+      classification: 'workflow-adapter',
       file: 'apps/server/workers/src/services/scheduled-post-prepared-uploads.ts',
       id: 'scheduled-post-delivery-action',
       reason:

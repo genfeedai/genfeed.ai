@@ -14,7 +14,7 @@ import {
 } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 
 describe('ElevenLabsAccountVoicesService', () => {
   const organizationId = testId('org');
@@ -269,6 +269,22 @@ describe('ElevenLabsAccountVoicesService', () => {
       expect(voices.findOne).toHaveBeenLastCalledWith(
         { id: winnerId, isDeleted: false, organizationId },
         expect.any(Array),
+      );
+    });
+
+    it('explains that a brand the caller does not reach saved the voice', async () => {
+      // The brand limit hides the saved reference; the unique index sees it.
+      voices.prisma.ingredient.findMany.mockResolvedValue([]);
+      voices.patchAll
+        .mockRejectedValueOnce(
+          Object.assign(new Error('dup'), { code: 'P2002' }),
+        )
+        .mockResolvedValue({ modifiedCount: 1 });
+
+      await expect(service.import(user, 'el-voice-1')).rejects.toThrow(
+        new ConflictException(
+          'This voice is already saved under a brand you do not work in. Ask an owner or admin to move it.',
+        ),
       );
     });
 

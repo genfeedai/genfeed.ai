@@ -958,6 +958,7 @@ describe('A4 bounded current account scope recovery', () => {
           scopeCursor: 'scope-7',
         },
         source: 'content-learning-reconcile',
+        canStandInForOwner: true,
       },
       'learning-materialize-' +
         learningHash([
@@ -1174,6 +1175,7 @@ describe('A5 bounded fair account sweep', () => {
           refreshBucket: 17,
         },
         source: 'content-learning-reconcile',
+        canStandInForOwner: true,
       },
       `learning-materialize-${learningHash(['org', 'credential-0', 2, 7, 17])}`,
       { attempts: 3, dispatchClass: SystemWorkflowDispatchClass.BACKGROUND },
@@ -1189,6 +1191,7 @@ describe('A5 bounded fair account sweep', () => {
           accountCursor: 'account-049',
         },
         source: 'content-learning-reconcile',
+        canStandInForOwner: true,
       },
       'learning-materialize-' +
         learningHash(['continuation-v1', 'org', 17, null, 'account-049', null]),
@@ -1284,6 +1287,19 @@ describe('A5 bounded fair account sweep', () => {
     expect(
       f.queue.queueSystemWorkflow.mock.calls.map(([, key]) => key),
     ).toContain('learning-operation-operation');
+    // A training run can spend, so nobody stands in for the owner there.
+    expect(
+      f.queue.queueSystemWorkflow.mock.calls.map(
+        ([{ canStandInForOwner = false }, key]) => [
+          String(key).split('-', 2).join('-'),
+          canStandInForOwner,
+        ],
+      ),
+    ).toEqual([
+      ['learning-materialize', true],
+      ['learning-checkpoint', true],
+      ['learning-operation', false],
+    ]);
   });
 });
 
@@ -1357,6 +1373,7 @@ describe('A6 physical observation recovery and exact current source reporting', 
         organizationId: 'org',
         inputValues: { credentialId: 'credential', scopeKey: 'scope' },
         source: 'content-learning-reward',
+        canStandInForOwner: true,
       },
       'learning-account-rebuild-reward',
       { attempts: 3, dispatchClass: SystemWorkflowDispatchClass.BACKGROUND },

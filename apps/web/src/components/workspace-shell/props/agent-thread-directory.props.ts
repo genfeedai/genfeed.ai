@@ -39,11 +39,6 @@ export interface AgentThreadDirectory {
   hasLoadFailed: boolean;
   /** The first page of active threads has not arrived yet. */
   isLoading: boolean;
-  /**
-   * The conversation the agent page showed last in this organization, or null.
-   * It outlives the page, so another page can lead back to it.
-   */
-  lastConversationHref: string | null;
   paging: AgentThreadListPaging;
   resolution: ThreadResolutionState;
   retryLoad: () => void;

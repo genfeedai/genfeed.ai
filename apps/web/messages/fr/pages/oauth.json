@@ -6,6 +6,12 @@
       "retry": "Réessayer",
       "signIn": "Se connecter"
     },
+    "adsOnly": {
+      "connectPage": "Connecter une Page",
+      "description": "Cette connexion ne fonctionne que pour Meta Ads. Pour publier et répondre, reconnectez-vous avec un compte Facebook qui gère une Page et sélectionnez cette Page lors de la connexion.",
+      "keep": "Garder pour les publicités",
+      "title": "Aucune Page Facebook partagée"
+    },
     "auth": {
       "description": "Connectez-vous pour terminer la connexion de votre compte {platform}.",
       "title": "Connexion requise"
@@ -15,6 +21,9 @@
     "error": {
       "denied": "L'autorisation a été refusée. Vous pouvez réessayer de vous connecter.",
       "description": "Impossible de vérifier votre compte. Veuillez réessayer.",
+      "facebookPageNotShared": "Facebook n'a partagé aucune Page, rien n'a donc été connecté. Reconnectez-vous avec un compte Facebook qui gère une Page et sélectionnez cette Page lors de la connexion.",
+      "facebookPageNotSharedOnReconnect": "Facebook n'a pas partagé votre Page cette fois-ci, rien n'a donc été modifié. Reconnectez-vous avec un compte Facebook qui gère la Page et sélectionnez cette Page lors de la connexion.",
+      "facebookPageNotSharedTitle": "Aucune Page Facebook partagée",
       "failed": "Le fournisseur a rejeté cette autorisation. Veuillez réessayer.",
       "googleBusinessNotReadyTitle": "Google Business n'est pas prêt",
       "instagramMissingScopes": "Meta n'a pas accordé l'accès à votre compte professionnel Instagram. Relancez l'autorisation et autorisez l'accès au compte que vous souhaitez connecter.",

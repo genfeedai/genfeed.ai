@@ -7,7 +7,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   AGENT_EXTERNAL_RUNTIME_KEY_VALUES,
-  AGENT_EXTERNAL_RUNTIME_THREAD_SOURCE,
   type AgentExternalRuntimeKey,
   isAgentExternalRuntimeKey,
 } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
@@ -62,6 +61,10 @@ import {
   toPersistedToolCall,
 } from './cli-agent-runtime-request.util';
 import {
+  type CliAgentThreadClient,
+  openCliAgentThread,
+} from './cli-agent-thread.util';
+import {
   CliAgentTurnCards,
   type CliAgentTurnCardsClient,
 } from './cli-agent-turn-cards';
@@ -76,6 +79,10 @@ import {
   confirmCliAgentWorkspaceFolder,
 } from './cli-agent-workspace-folder.util';
 import type { DesktopCloudThreadMessage } from './cloud.service';
+import {
+  describeForLog,
+  toMemberFacingError,
+} from './cloud-failure-message.util';
 import type { DesktopDevice } from './desktop-device.service';
 import type { DesktopRemotePermissions } from './desktop-remote-permissions';
 
@@ -83,7 +90,6 @@ export { classifyDesktopCliAgentFailure, parseDesktopCliAgentTurnRequest };
 
 const GENFEED_KEY_PATTERN = /\bgf[cl]?_[A-Za-z0-9._-]+/g;
 const BEARER_TOKEN_PATTERN = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
-const WHITESPACE_RUNS_PATTERN = /\s+/g;
 
 function redactSecrets(value: string): string {
   return value
@@ -94,6 +100,7 @@ function redactSecrets(value: string): string {
 /** The Genfeed API calls the runtime needs (implemented by DesktopCloudService). */
 export interface DesktopCliAgentCloudClient
   extends CliAgentLiveFeedClient,
+    CliAgentThreadClient,
     CliAgentTurnCardsClient,
     CliAgentTurnHoldClient,
     CliAgentTurnStartClient {
@@ -101,14 +108,6 @@ export interface DesktopCliAgentCloudClient
     threadId: string,
     input: IAgentExternalTurnInput,
   ): Promise<IDesktopCloudAgentThread>;
-  createAgentThread(input: {
-    brandId: string | null;
-    modelChoices?: IDesktopCliAgentTurnRequest['modelChoices'];
-    runtimeKey: IDesktopCliAgentTurnRequest['runtimeKey'];
-    source: string;
-    title: string;
-  }): Promise<IDesktopCloudAgentThread>;
-  getAgentThread(threadId: string): Promise<IDesktopCloudAgentThread>;
   getAgentThreadMessages(
     threadId: string,
   ): Promise<DesktopCloudThreadMessage[]>;
@@ -265,7 +264,24 @@ export class DesktopCliAgentRuntimeService {
     emit: (event: IDesktopCliAgentTurnEvent) => void,
     questions: DesktopCliAgentTurnQuestions = this.options,
   ): Promise<IDesktopCliAgentTurnHandle> {
-    const request = parseDesktopCliAgentTurnRequest(rawRequest);
+    let request: IDesktopCliAgentTurnRequest | null = null;
+    try {
+      request = parseDesktopCliAgentTurnRequest(rawRequest);
+      return await this.startParsedTurn(request, emit, questions);
+    } catch (error) {
+      this.options.log?.(
+        'error',
+        `cli agent turn not started runtime=${request?.runtimeKey ?? 'invalid'} thread=${request?.threadId ?? 'new'} turn=${request?.turnId ?? 'invalid'}: ${redactSecrets(describeForLog(error))}`,
+      );
+      throw toMemberFacingError(error);
+    }
+  }
+
+  private async startParsedTurn(
+    request: IDesktopCliAgentTurnRequest,
+    emit: (event: IDesktopCliAgentTurnEvent) => void,
+    questions: DesktopCliAgentTurnQuestions,
+  ): Promise<IDesktopCliAgentTurnHandle> {
     const generation = this.sessionGeneration;
     const isCurrent = () => generation === this.sessionGeneration;
 
@@ -308,19 +324,7 @@ export class DesktopCliAgentRuntimeService {
 
       if (!isCurrent())
         throw new DesktopCliAgentRequestError('Session changed.');
-      thread = request.threadId
-        ? await this.options.cloud.getAgentThread(request.threadId)
-        : await this.options.cloud.createAgentThread({
-            brandId: request.brandId ?? null,
-            ...(request.modelChoices
-              ? { modelChoices: request.modelChoices }
-              : {}),
-            runtimeKey: request.runtimeKey,
-            source: AGENT_EXTERNAL_RUNTIME_THREAD_SOURCE,
-            title: request.prompt
-              .replace(WHITESPACE_RUNS_PATTERN, ' ')
-              .slice(0, 60),
-          });
+      thread = await openCliAgentThread(this.options.cloud, request);
 
       if (!isCurrent())
         throw new DesktopCliAgentRequestError('Session changed.');

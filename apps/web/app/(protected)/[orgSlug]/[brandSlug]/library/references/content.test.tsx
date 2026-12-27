@@ -442,6 +442,17 @@ describe('LibraryCharactersPage', () => {
       referenceIngredientIds: [],
     };
 
+    it('names no brand when the owning brand is hidden from the member', async () => {
+      mocks.listCharactersPage.mockResolvedValue(
+        paginatedResponse([{ ...sharedCharacter, owningBrandName: null }]),
+      );
+      renderPage();
+
+      expect(
+        (await screen.findAllByText('Shared with all brands'))[0],
+      ).toBeVisible();
+    });
+
     it('pages the character list from the server', async () => {
       mocks.listCharactersPage.mockResolvedValue(
         paginatedResponse([privateCharacter]),
@@ -465,7 +476,7 @@ describe('LibraryCharactersPage', () => {
       renderPage();
 
       expect(
-        await screen.findByText('Shared · Podcast · 3 brands'),
+        await screen.findByText('Shared by Podcast with all brands'),
       ).toBeInTheDocument();
       expect(screen.getAllByText('Shared', { exact: false })).toHaveLength(1);
     });
@@ -476,7 +487,7 @@ describe('LibraryCharactersPage', () => {
       );
       renderPage();
 
-      await screen.findByText('Shared · Podcast · 3 brands');
+      await screen.findByText('Shared by Podcast with all brands');
       expect(
         screen.queryByRole('button', { name: 'Manage availability for Anna' }),
       ).not.toBeInTheDocument();

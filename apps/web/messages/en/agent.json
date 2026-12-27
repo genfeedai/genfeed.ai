@@ -106,8 +106,7 @@
     "slugPlaceholder": "brand-slug"
   },
   "characterMentions": {
-    "empty": "No characters found",
-    "sharedBadge": "Shared · {brand} · {count, plural, one {# brand} other {# brands}}"
+    "empty": "No characters found"
   },
   "outreachSequence": {
     "defaultLabel": "Outreach sequence",
@@ -810,9 +809,17 @@
     "submitFailed": "Your answer could not be confirmed with the local agent. Try again.",
     "title": "Allow local command?"
   },
-  "desktopRuntimeBar": {
+  "composerPicker": {
+    "open": "What runs this conversation",
+    "runtimes": "Runs with",
+    "sections": "Settings to show",
+    "results": "Results",
+    "models": "Models",
+    "searchModels": "Search {runtime} models…",
+    "noModels": "No models found",
     "defaultModel": "Default model",
-    "localModelAria": "Local model"
+    "planNote": "Your {runtime} plan, no credits",
+    "genfeedNote": "Genfeed picks the best model for each request. This uses Genfeed credits."
   },
   "decisionInbox": {
     "ariaLabel": "Creative Decision Inbox",
@@ -841,7 +848,7 @@
     "variantMeta": "{kind} · {count, plural, one {# variant} other {# variants}}"
   },
   "remoteCompanion": {
-    "button": "Companion",
+    "button": "Pair Device",
     "buttonAria": "Pair remote companion device",
     "copied": "Copied",
     "copyCode": "Copy code",
@@ -880,20 +887,11 @@
     "statusWaitingDecision": "Needs you",
     "statusWorking": "Working"
   },
-  "studioSpecialists": {
-    "autoLead": "Auto (Lead)",
-    "selectAria": "Content specialist role"
-  },
   "studioThread": {
-    "fork": "Fork",
-    "forkFailed": "Could not fork this thread.",
-    "forkTitle": "{title} (fork)",
-    "forkWithCount": "Fork ({count})",
-    "parentThread": "Parent",
+    "openParent": "Open the original conversation",
     "phaseConfiguring": "Configuring…",
     "phaseConnecting": "Connecting…",
-    "phaseLaunching": "Launching runtime…",
-    "phaseReady": "Runtime ready"
+    "phaseLaunching": "Launching runtime…"
   },
   "variations": {
     "versionAndCount": "v{version} · {count}"

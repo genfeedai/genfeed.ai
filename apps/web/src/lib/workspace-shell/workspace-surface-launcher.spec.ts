@@ -37,16 +37,16 @@ describe('workspace surface launcher', () => {
     ).toBe('/other/~/workspace/overview');
   });
 
-  it('uses canvas navigation for settings and strips overlay and thread authority', () => {
+  it('uses canvas navigation for a product page and strips overlay and thread authority', () => {
     expect(
       resolveWorkspaceSurfaceLaunch({
         currentHref: '/acme/~/agent/thread-1',
         destinationHref:
-          '/acme/~/settings/subscription?overlay=library-picker&thread=thread-1',
+          '/acme/~/library/assets?overlay=library-picker&thread=thread-1',
       }),
     ).toMatchObject({
-      announcement: 'Opening organization settings in canvas mode.',
-      href: '/acme/~/settings/subscription',
+      announcement: 'Opening library in canvas mode.',
+      href: '/acme/~/library/assets',
       mode: 'canvas',
     });
   });

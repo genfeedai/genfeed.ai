@@ -41,7 +41,6 @@ export default function AppCatalogDetailsPanel({
         <div className="overflow-hidden rounded-card border border-border">
           <AppCatalogThumbnail
             appId={app.appId}
-            icon={app.icon}
             label={app.label}
             size="card"
           />

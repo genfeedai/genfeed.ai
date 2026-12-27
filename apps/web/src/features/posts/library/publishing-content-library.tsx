@@ -15,6 +15,7 @@ import {
   ITEMS_PER_PAGE,
 } from '@genfeedai/contracts/constants';
 import type { IPost } from '@genfeedai/contracts/interfaces';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import {
   getPublishingPostHref,
   getPublishingReleaseHref,
@@ -59,7 +60,6 @@ import {
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import PostDetailPanel from '@/features/posts/detail/PostDetailPanel';
 import { useConfirmPostRemoval } from '@/features/posts/hooks/use-confirm-post-removal/use-confirm-post-removal';
 import PublishingContentIdentity from '@/features/posts/library/publishing-content-identity';
@@ -122,7 +122,7 @@ export default function PublishingContentLibrary() {
   const { setViewToggleNode, setLeadingNode, setIsRefreshing, setRefresh } =
     usePostsLayout();
   const { href } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -925,7 +925,7 @@ export default function PublishingContentLibrary() {
         release={selectedRelease}
         error={drawerError}
         pendingAction={pendingAction}
-        reconnectHref={connectorsHref('socials')}
+        reconnectHref={settingsModalHref('brand/accounts')}
         onChangeCampaign={(campaignId) => {
           if (selectedRelease)
             void mutateRelease('release:campaign', (service) =>

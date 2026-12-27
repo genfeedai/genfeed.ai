@@ -44,6 +44,7 @@ export function normalizeMetaInsights(
           actionValues: row.action_values as MetaInsightsData['actionValues'],
         }
       : {}),
+    ...(row.reach == null ? {} : { reach: Number(row.reach) }),
     clicks: Number(row.clicks || 0),
     conversions: extractConversions(row),
     costPerResult: Number(
@@ -56,7 +57,6 @@ export function normalizeMetaInsights(
     dateStop: String(row.date_stop || ''),
     frequency: Number(row.frequency || 0),
     impressions: Number(row.impressions || 0),
-    reach: Number(row.reach || 0),
     spend: Number(row.spend || 0),
   };
 }

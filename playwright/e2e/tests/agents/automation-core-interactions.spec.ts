@@ -137,7 +137,7 @@ test.describe('Automation — Core Interactions', () => {
   test('agent settings page renders', async ({ authenticatedPage }) => {
     await assertRouteRenders(
       authenticatedPage,
-      '/test-org/brand-1/settings/agent',
+      '/test-org/brand-1/agent?settings=brand%2Fagent',
     );
 
     await tryClick(authenticatedPage, '[role="radio"]');

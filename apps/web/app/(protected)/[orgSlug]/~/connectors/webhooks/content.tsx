@@ -31,12 +31,12 @@ import { Pencil, Send } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
-import { ConnectorsModalTrail } from '@/features/connectors/modal/connectors-modal-trail.context';
 import MixedBadge from '@/features/settings/modal/MixedBadge';
 import {
   areStringSetsEqual,
   resolveMultiOrgField,
 } from '@/features/settings/modal/multi-org-settings.util';
+import { SettingsModalTrail } from '@/features/settings/modal/settings-modal-trail.context';
 import type {
   WebhookFormState,
   WebhookRow,
@@ -570,7 +570,7 @@ export default function SettingsWebhooksPage() {
 
     return (
       <>
-        <ConnectorsModalTrail
+        <SettingsModalTrail
           onBack={() => setEditingTarget(null)}
           trail={[{ label: trailLabel }]}
         />

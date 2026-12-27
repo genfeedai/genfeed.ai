@@ -1,7 +1,7 @@
 'use client';
 
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Lock } from 'lucide-react';
 import Link from 'next/link';
@@ -17,7 +17,7 @@ export default function AgentModelLockNotice({
   lockedModelLabel,
 }: AgentModelLockNoticeProps) {
   const translate = useTranslations('ui.agentModelLockNotice');
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
 
   return (
     <Alert
@@ -34,7 +34,7 @@ export default function AgentModelLockNotice({
           upgrade: (chunks) => (
             <Link
               className="font-medium text-foreground underline underline-offset-2"
-              href={orgHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}
+              href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}
             >
               {chunks}
             </Link>

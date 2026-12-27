@@ -8,12 +8,12 @@ import {
   Platform,
   parsePlatform,
 } from '@genfeedai/contracts';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { ReplyBotConfigsService } from '@genfeedai/services/automation/reply-bot-configs.service';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { useQueryClient } from '@tanstack/react-query';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
@@ -82,7 +82,7 @@ export default function RepliesPage() {
   const translate = useTranslations('pages.automation.replies');
   const { search, setSearch } = useAdminSearchParam();
   const router = useRouter();
-  const { orgSlug } = useOrgUrl();
+  const settingsModalHref = useSettingsModalHref();
   const { brandId: scopedBrandId, pageScope } = useCollectionScope();
   const { brand, isLoading: isBrandLoading } = useBrandDetail();
   const getReplyBotService = useAuthedService((token: string) =>
@@ -315,7 +315,8 @@ export default function RepliesPage() {
           icon={MessageCircleReply}
           action={{
             label: translateText('manageBrands'),
-            onClick: () => router.push(`/${orgSlug}/~/settings/brands`),
+            onClick: () =>
+              router.push(settingsModalHref('organization/brands')),
             variant: ButtonVariant.SECONDARY,
           }}
         />

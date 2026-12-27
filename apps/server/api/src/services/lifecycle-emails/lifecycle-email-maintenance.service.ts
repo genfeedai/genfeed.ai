@@ -23,8 +23,8 @@ import {
   APP_ROUTES,
   createBrandAppRoute,
   createOrganizationAppRoute,
-  getConnectorsLandingPath,
   getLifecycleSystemEmailDefinition,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import {
@@ -631,7 +631,7 @@ export class LifecycleEmailMaintenanceService implements OnModuleInit {
               ? createBrandAppRoute(
                   organizationPath,
                   encodeURIComponent(destinationBrand.slug),
-                  getConnectorsLandingPath('socials'),
+                  getSettingsLandingPath('brand/accounts'),
                 )
               : createBrandAppRoute(
                   organizationPath,

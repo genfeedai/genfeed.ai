@@ -207,7 +207,7 @@ export function createOrgHelpCommands(orgSlug: string): ICommand[] {
   return [
     {
       action: () => {
-        navigate(`${orgPath}/settings/help`);
+        navigate(`${orgPath}${APP_ROUTES.SETTINGS.HELP}`);
       },
       category: 'help',
       description: 'View all keyboard shortcuts',

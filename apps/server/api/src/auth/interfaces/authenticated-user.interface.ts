@@ -24,6 +24,11 @@ export interface AuthenticatedUser {
    */
   allowedBrandIds?: string[];
   /**
+   * Set next to `allowedBrandIds` when those are a member's brands, not a
+   * key's: the organization whose shared characters they may use as well.
+   */
+  sharedCharactersIn?: string;
+  /**
    * The default brand of a brand-limited API key, when it has one among
    * `allowedBrandIds`. Unlike `brandId` it is never a fallback pick.
    */

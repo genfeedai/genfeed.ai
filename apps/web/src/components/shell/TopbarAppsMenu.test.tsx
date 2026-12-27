@@ -20,8 +20,9 @@ const state = vi.hoisted(() => ({
   isMacBrowser: true,
 }));
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock('@/hooks/ui/use-is-mac-browser/use-is-mac-browser', () => ({
@@ -107,7 +108,7 @@ describe('TopbarAppsMenu', () => {
 
     expect(within(menu).getByRole('link', { name: 'Connect' })).toHaveAttribute(
       'href',
-      '?connectors=agents',
+      '?settings=organization%2Fagent-connections',
     );
     expect(
       within(menu).getByRole('button', { name: 'Install' }),
@@ -157,7 +158,7 @@ describe('TopbarAppsMenu', () => {
     expect(within(menu).getByText(/Codex/)).toBeInTheDocument();
     expect(within(menu).getByRole('link', { name: 'Manage' })).toHaveAttribute(
       'href',
-      '?connectors=agents',
+      '?settings=organization%2Fagent-connections',
     );
     expect(
       within(menu).queryByRole('link', { name: 'Connect' }),

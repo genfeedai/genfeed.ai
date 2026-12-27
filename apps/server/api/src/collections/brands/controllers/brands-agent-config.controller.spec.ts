@@ -3,6 +3,8 @@ import { BrandsAgentConfigController } from '@api/collections/brands/controllers
 import type { UpdateBrandAgentConfigDto } from '@api/collections/brands/dto/update-brand-agent-config.dto';
 import type { BrandsService } from '@api/collections/brands/services/brands.service';
 import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { DefaultModelFieldsService } from '@api/collections/models/services/default-model-fields.service';
+import type { ModelsService } from '@api/collections/models/services/models.service';
 import type { SkillsService } from '@api/collections/skills/services/skills.service';
 import type { WorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { BadRequestException } from '@nestjs/common';
@@ -130,10 +132,28 @@ describe('BrandsAgentConfigController', () => {
       brandsService as unknown as BrandsService,
       ingredientsService as unknown as IngredientsService,
       skillsService as unknown as SkillsService,
+      new DefaultModelFieldsService({
+        findAvailableModels: async () => [
+          {
+            capabilities: ['brand-ocr'],
+            category: 'text',
+            key: 'provider/ocr',
+          },
+        ],
+      } as unknown as ModelsService),
     );
   });
 
   describe('updateAgentConfig', () => {
+    it.each([
+      { defaultModel: 'provider/ocr' },
+      { platformOverrides: { twitter: { defaultModel: 'provider/ocr' } } },
+    ])('refuses an image reader as a brand text model: %o', async (dto) => {
+      await expect(
+        controller.updateAgentConfig(request, user, 'brand-1', dto),
+      ).rejects.toMatchObject({ status: 400 });
+    });
+
     it('saves the config and binds the saving principal as schedule actor (#6682)', async () => {
       const response = await controller.updateAgentConfig(
         request,

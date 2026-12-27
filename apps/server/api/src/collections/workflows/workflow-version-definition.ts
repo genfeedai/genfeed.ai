@@ -23,6 +23,7 @@ import {
   isEngineNativeNodeType,
   validateWorkflow,
 } from '@genfeedai/workflows/engine';
+import type { BrandLimit } from '@libs/prisma/brand-limit.context';
 import { sha256Hex, stableStringify } from '@libs/utils/canonical-hash.util';
 import { BadRequestException } from '@nestjs/common';
 
@@ -172,13 +173,15 @@ export async function createVersionedWorkflow(
   transaction: VersionedWorkflowTransaction,
   identityData: VersionedWorkflowIdentityInput,
   definitionInput: WorkflowDefinitionInput,
-  options: { brandLimit?: readonly string[]; platformSeedKey?: string } = {},
+  options: { brandLimit?: BrandLimit; platformSeedKey?: string } = {},
 ) {
-  // What a brand-limited key saves runs later, so it must name one of its
+  // What a brand-limited key or member saves runs later, so it must name one of its
   // brands, and its runs are held to them (#9130).
   if (options.brandLimit && !identityData.brandId) {
     throw new BadRequestException(
-      "Choose one of this API key's brands for the workflow.",
+      options.brandLimit.sharedCharactersIn
+        ? 'Choose one of your brands for the workflow.'
+        : "Choose one of this API key's brands for the workflow.",
     );
   }
   const definition = buildWorkflowVersionDefinition(definitionInput);
@@ -228,7 +231,7 @@ export async function appendWorkflowVersion(
   >,
   definition: ReturnType<typeof buildWorkflowVersionDefinition>,
   scalarPatch: Record<string, unknown>,
-  brandLimit?: readonly string[],
+  brandLimit?: BrandLimit,
 ) {
   assertTenantGraph(existing.organizationId, definition.graph);
   const version = await transaction.workflowVersion.create({

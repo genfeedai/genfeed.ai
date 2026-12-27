@@ -200,7 +200,7 @@ export default function ByokProviderRow({
 
 /**
  * The key form for one provider, shown in place above the list: never a
- * dialog over the Connectors modal.
+ * dialog over the Settings modal.
  */
 export function ByokProviderKeyForm({
   apiKeyValue,

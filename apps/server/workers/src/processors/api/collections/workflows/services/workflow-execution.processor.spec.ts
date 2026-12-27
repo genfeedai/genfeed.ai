@@ -1,5 +1,6 @@
 import type { WorkflowExecutionJobData } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { buildRevokedWorkflowActorMessage } from '@api/collections/workflows/services/workflow-resume-actor.util';
+import { ScheduledRunActorUnavailableError } from '@api/collections/workflows/utils/scheduled-run-actor.util';
 import { buildDelayPauseOutput } from '@api/collections/workflows/utils/workflow-delay-pause.util';
 import { getActionOriginContext } from '@api/index';
 import { ActionOrigin, WorkflowExecutionStatus } from '@genfeedai/contracts';
@@ -546,6 +547,22 @@ describe('WorkflowExecutionProcessor', () => {
         );
         expect(mockSystemWorkflowRunner.runWorkflow).not.toHaveBeenCalled();
         expect(mockSystemWorkflowRunner.startWorkflow).not.toHaveBeenCalled();
+      });
+
+      it('skips a follow-up run that nobody may run, without a retry', async () => {
+        mockSystemWorkflowRunner.startWorkflow.mockRejectedValueOnce(
+          new ScheduledRunActorUnavailableError('org-1'),
+        );
+
+        const result = await processor.process(
+          createMockJob({ systemRun: { input }, type: 'system-run' }) as never,
+        );
+
+        expect(result).toEqual({ status: WorkflowExecutionStatus.CANCELLED });
+        expect(mockLogger.warn).toHaveBeenCalledWith(
+          expect.stringContaining('without an eligible actor'),
+          expect.objectContaining({ organizationId: 'org-1' }),
+        );
       });
 
       it('still retries a 503 when module access cannot be verified', async () => {

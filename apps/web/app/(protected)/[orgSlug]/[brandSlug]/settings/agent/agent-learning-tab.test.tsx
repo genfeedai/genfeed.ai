@@ -136,7 +136,7 @@ describe('Harness Learning status and safety controls', () => {
     await screen.findByText('No connected accounts');
     fireEvent.click(screen.getByRole('button', { name: 'Connect account' }));
     expect(navigation.push).toHaveBeenCalledWith(
-      '/org/brand/settings/agent/learning?connectors=socials',
+      '/org/brand/settings/agent/learning?settings=brand%2Faccounts',
       { scroll: false },
     );
   });

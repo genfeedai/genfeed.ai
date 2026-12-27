@@ -4,6 +4,7 @@ import {
   AFFILIATE_STEPS,
 } from '@data/affiliate-program.data';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { EnvironmentService } from '@services/core/environment.service';
 import { Button } from '@ui/primitives/button';
 import FaqGrid from '@web-components/content/FaqGrid';
@@ -18,12 +19,10 @@ import SectionHeader from '@web-components/marketing/SectionHeader';
 import PageLayout from '@web-components/PageLayout';
 import { Coins, Gift, Link2 } from 'lucide-react';
 
-const AFFILIATE_HUB_PATH = '/settings/referrals';
-
 export default function AffiliatesContent() {
   // Signed-in visitors land on the Affiliate Hub; everyone else is sent through
   // sign-in and returned to it.
-  const hubHref = `${EnvironmentService.apps.app}${AFFILIATE_HUB_PATH}`;
+  const hubHref = `${EnvironmentService.apps.app}${APP_ROUTES.SETTINGS.REFERRALS}`;
 
   return (
     <MarketingEntrance hero={false} sections={false}>

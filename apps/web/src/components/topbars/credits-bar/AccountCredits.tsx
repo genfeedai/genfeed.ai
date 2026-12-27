@@ -3,7 +3,7 @@
 import { shouldShowCreditsNav } from '@genfeedai/config/license';
 import { useAccessState } from '@genfeedai/contexts/providers/access-state/access-state.provider';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { getDesktopCreditsVisibility } from '@genfeedai/services/core/desktop-runtime.service';
 import { DropdownMenuSeparator } from '@ui/primitives/dropdown-menu';
 import { useEffect, useRef } from 'react';
@@ -25,7 +25,7 @@ function AccountCreditsContent({
   creditsBreakdown,
   refreshCreditsBreakdown,
 }: AccountCreditsPlanProps) {
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const { accessState } = useAccessState();
   const runtime = useDesktopRuntimeContext();
   const showCredits = shouldShowCreditsNav(
@@ -77,7 +77,7 @@ function AccountCreditsContent({
   return (
     <>
       <CreditsMenuSection
-        billingHref={orgHref(APP_ROUTES.SETTINGS.CREDITS)}
+        billingHref={settingsHref(APP_ROUTES.SETTINGS.CREDITS)}
         isLoading={isLoading}
         usage={usage}
         visibleProviderSegments={visibleProviderSegments}

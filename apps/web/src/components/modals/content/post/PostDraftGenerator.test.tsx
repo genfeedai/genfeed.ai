@@ -32,7 +32,10 @@ vi.mock('@genfeedai/services/core/notifications.service', () => ({
   NotificationsService: { getInstance: () => ({ error: mocks.error }) },
 }));
 vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ href: (path: string) => `/acme/main${path}` }),
+  useOrgUrl: () => ({
+    brandSlug: 'brand',
+    href: (path: string) => `/acme/main${path}`,
+  }),
 }));
 vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({ brandId: 'brand-workspace' }),
@@ -164,7 +167,9 @@ describe('PostDraftGenerator', () => {
     const link = await screen.findByRole('link', { name: 'View receipt' });
     expect(link).toHaveAttribute(
       'href',
-      '/acme/main/settings/agent/receipts?receiptId=receipt-1',
+      expect.stringContaining(
+        'receiptId=receipt-1&settings=brand%2Fagent%2Freceipts',
+      ),
     );
     expect(screen.getByText(/provisional style/)).toBeInTheDocument();
   });

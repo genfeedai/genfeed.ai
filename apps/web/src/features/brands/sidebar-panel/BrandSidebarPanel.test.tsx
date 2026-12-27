@@ -138,7 +138,7 @@ describe('BrandSidebarPanel', () => {
 
     expect(screen.getByRole('link', { name: 'Open settings' })).toHaveAttribute(
       'href',
-      '/acme-org/brand-one/settings/profile',
+      '/acme-org/brand-one/agent?settings=brand%2Fprofile',
     );
   });
 

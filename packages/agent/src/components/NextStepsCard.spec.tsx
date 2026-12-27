@@ -64,7 +64,12 @@ function buildAction(
     id: 'next-steps-1',
     nextSteps: [
       {
-        ctas: [{ href: '/settings/brands', label: 'Open brand settings' }],
+        ctas: [
+          {
+            href: '/agent?settings=organization%2Fbrands',
+            label: 'Open brand settings',
+          },
+        ],
         id: 'next-step-1-brand_settings',
         title: 'Brand setup',
       },
@@ -84,7 +89,7 @@ describe('NextStepsCard', () => {
             {
               ctas: [
                 {
-                  href: '/settings/profile',
+                  href: '/agent?settings=brand%2Fprofile',
                   label: 'Open connections',
                 },
               ],
@@ -93,13 +98,21 @@ describe('NextStepsCard', () => {
             },
             {
               ctas: [
-                { href: '/settings/brands', label: 'Open brand settings' },
+                {
+                  href: '/agent?settings=organization%2Fbrands',
+                  label: 'Open brand settings',
+                },
               ],
               id: 'step-2',
               title: 'Brand setup',
             },
             {
-              ctas: [{ href: '/settings', label: 'Open settings' }],
+              ctas: [
+                {
+                  href: '/agent?settings=organization%2Fgeneral',
+                  label: 'Open settings',
+                },
+              ],
               id: 'step-3',
               title: 'Default settings',
             },
@@ -120,7 +133,9 @@ describe('NextStepsCard', () => {
     renderCard(<NextStepsCard action={buildAction()} />);
 
     const link = screen.getByRole('link', { name: /Open brand settings/ });
-    expect(link.getAttribute('href')).toBe('/settings/brands');
+    expect(link.getAttribute('href')).toBe(
+      '/agent?settings=organization%2Fbrands',
+    );
     // Raw anchors bypass client-side routing — navigation must render via the
     // application Link component (next/link).
     expect(link.getAttribute('data-testid')).toBe('app-link');
@@ -165,7 +180,10 @@ describe('NextStepsCard', () => {
           id: 'saved-step',
           title: 'Brand setup',
           ctas: [
-            { href: '/settings/brands', label: 'Open brand settings' },
+            {
+              href: '/agent?settings=organization%2Fbrands',
+              label: 'Open brand settings',
+            },
             {
               action: 'send_prompt',
               label: 'Do it here',
@@ -191,7 +209,9 @@ describe('NextStepsCard', () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(start.getAttribute('data-variant')).toBe(ButtonVariant.DEFAULT);
-    expect(brandSettings.getAttribute('href')).toBe('/settings/brands');
+    expect(brandSettings.getAttribute('href')).toBe(
+      '/agent?settings=organization%2Fbrands',
+    );
     expect(reviews.getAttribute('href')).toBe('/publishing/approvals');
     expect(screen.queryByText('Do it here')).toBeNull();
     fireEvent.click(start);
@@ -214,7 +234,7 @@ describe('NextStepsCard', () => {
               title: 'Connect social accounts',
               ctas: [
                 {
-                  href: '/acme/~/settings/skills?platform=x#accounts',
+                  href: '/agent?settings=brand%2Fskills&platform=x#accounts',
                   label: 'Open connections',
                 },
               ],
@@ -227,7 +247,7 @@ describe('NextStepsCard', () => {
       screen.getByRole('link', { name: /Open connections/ }),
     ).toHaveAttribute(
       'href',
-      '/acme/launch/settings/skills?platform=x#accounts',
+      '/acme/launch/agent?settings=brand%2Fskills&platform=x#accounts',
     );
   });
 

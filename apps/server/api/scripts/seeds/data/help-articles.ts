@@ -169,7 +169,7 @@ complete checkout.</p>
 
 <h2>Find your balance</h2>
 <p>Open <strong>Settings</strong>, switch to your organization, and choose
-<strong>Credits</strong> (<code>/{orgSlug}/~/settings/credits</code>). The page
+<strong>Credits</strong>. The page
 shows your <strong>Balance</strong> and <strong>Credits left</strong>, a
 progress bar for <strong>Credits left this cycle</strong>, and a low-credit
 warning when the organization falls below 1,000 credits. The top bar shows the
@@ -217,7 +217,7 @@ list. A paid plan lets you choose the model per turn.</p>
 
 <h2>Manage your subscription</h2>
 <p>Open <strong>Settings &rarr; Subscription</strong>
-(<code>/{orgSlug}/~/settings/subscription</code>) to see your plan, when the
+to see your plan, when the
 current period ends, and the plan options. Choose <strong>Switch to
 &lt;plan&gt;</strong> to change tiers, or <strong>Open Billing Portal</strong>
 to manage the subscription in Stripe's hosted portal.</p>
@@ -301,7 +301,7 @@ invite controls. Everyone else sees the member list without them.</p>
 <h2>Invite a member</h2>
 <ol>
   <li>Open <strong>Settings</strong>, switch to your organization, and choose
-  <strong>Members</strong> (<code>/{orgSlug}/~/settings/members</code>).</li>
+  <strong>Members</strong>.</li>
   <li>Choose <strong>Invite Member</strong>.</li>
   <li>Enter the person's details and pick a role. The default role is
   <strong>User</strong>.</li>
@@ -364,7 +364,7 @@ sidebar shows only the pages for the scope you are in. Some pages appear only fo
 certain roles or plans.</p>
 
 <h2>Personal settings</h2>
-<p>Your account, at <code>/settings/personal</code>.</p>
+<p>Your account. Open <strong>Settings</strong> from your avatar.</p>
 <ul>
   <li><strong>Personal:</strong> your profile.</li>
   <li><strong>Notifications:</strong> what Genfeed notifies you about,
@@ -456,8 +456,8 @@ open <strong>Settings &rarr; Brands</strong> in your organization and create
 one from there. Creating a brand does not require a new organization.</p>
 
 <h2>Brand Kit</h2>
-<p>Open the brand's settings and choose <strong>Brand Kit</strong>
-(<code>/{orgSlug}/{brandSlug}/settings/brand-kit</code>). It has four tabs:</p>
+<p>Open the brand's settings and choose <strong>Brand Kit</strong>.
+It has four tabs:</p>
 <ul>
   <li><strong>Overview:</strong> a summary of the kit.</li>
   <li><strong>Visual identity:</strong> colors, fonts, logo, reference images
@@ -489,8 +489,8 @@ kinds reach the agent:</p>
   analytics, Genfeed adds what is working to the brand's context.</li>
 </ul>
 <p>To see exactly what the agent is given, open the brand's
-<strong>Agent settings</strong> and then <strong>Agent context</strong>
-(<code>/{orgSlug}/{brandSlug}/settings/agent/context</code>). It lists the
+<strong>Agent settings</strong> and then <strong>Agent context</strong>.
+It lists the
 same context a chat turn uses: identity, voice, strategy, visual identity,
 guidelines, injected memories, performance insights, retrieved knowledge and
 active skills. Brand context is capped so it never crowds out the conversation,
@@ -522,8 +522,8 @@ to a brand, so each brand can publish to its own accounts.</p>
 
 <h2>Connect an account</h2>
 <ol>
-  <li>Select your brand in the top bar, then open <strong>Profile</strong>
-  (<code>/{orgSlug}/{brandSlug}/settings/profile</code>).</li>
+  <li>Select your brand in the top bar, open its settings and choose
+  <strong>Accounts</strong>.</li>
   <li>Choose <strong>Connect account</strong>.</li>
   <li>Search or browse the platform list, grouped as <strong>Social
   networks</strong>, <strong>Video</strong>, <strong>Communities</strong>,
@@ -615,8 +615,7 @@ each item. You can also discard a whole batch with <strong>Discard
 batch</strong>.</p>
 
 <h2>Turn the approval gate on or off</h2>
-<p>Open the brand's <strong>Publishing</strong> settings
-(<code>/{orgSlug}/{brandSlug}/settings/publishing</code>). While
+<p>Open the brand's <strong>Publishing</strong> settings. While
 <strong>Auto-publish</strong> is off, the page shows <strong>You have the final
 say</strong>: nothing publishes without your approval. Turning on Auto-publish
 removes that gate, and approved output publishes automatically.</p>
