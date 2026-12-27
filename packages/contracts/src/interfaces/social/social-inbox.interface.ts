@@ -310,6 +310,25 @@ export interface SocialReplyCampaignRecipient {
   updatedAt: string;
 }
 
+export interface ReplyAudienceChoice {
+  brandId?: string;
+  messageType: 'dm' | 'reply';
+  platform: SocialPlatform;
+}
+
+export interface ReplyAudiencePreview {
+  audienceToken: string;
+  count: number;
+  total: number;
+}
+
+export interface ConfirmedReplyCampaign
+  extends Omit<SocialReplyCampaignInput, 'conversationIds' | 'messageType'>,
+    ReplyAudienceChoice {
+  audienceToken: string;
+  requestId: string;
+}
+
 export interface SocialReplyCampaignInput {
   bodyTemplate: string;
   /** Conversations to enroll, in drain order. */
@@ -333,6 +352,7 @@ export interface SocialReplyCampaignPatch {
 }
 
 export interface SocialReplyCampaignQuery {
+  allBrands?: boolean;
   brandId?: string;
   limit?: number;
   page?: number;

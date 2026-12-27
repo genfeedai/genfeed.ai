@@ -190,6 +190,8 @@ describe('BrandPerformanceOverview', () => {
     });
     mocks.getTimeSeries.mockResolvedValue([]);
     mocks.getAccountAnalytics.mockResolvedValue({
+      audienceTotal: 54600,
+      total: 101,
       accounts: [
         account('x', Platform.TWITTER, [
           metric(AnalyticsMetric.VIEWS, { change: 412_000 }),
@@ -207,12 +209,12 @@ describe('BrandPerformanceOverview', () => {
     mocks.getTopContent.mockResolvedValue([post({})]);
   });
 
-  it('totals the brand across its accounts, subscribers included', async () => {
+  it('shows the server audience including accounts beyond the preview', async () => {
     open();
 
     const totals = await screen.findByRole('region', { name: 'Totals' });
     await waitFor(() => {
-      for (const value of ['817K', '3.9%', '25K', '72']) {
+      for (const value of ['817K', '3.9%', '55K', '72']) {
         expect(within(totals).getByText(value)).toBeInTheDocument();
       }
     });
@@ -221,10 +223,13 @@ describe('BrandPerformanceOverview', () => {
     );
   });
 
-  it('lists every account, with a dash where the network gave no number', async () => {
+  it('lists the account preview, with a dash where the network gave no number', async () => {
     open();
 
     const accounts = within(screen.getByTestId('operational-home-accounts'));
+    expect(
+      await accounts.findByRole('link', { name: 'See all' }),
+    ).toHaveAttribute('href', '/acme/moonrise/analytics/accounts');
     const x = await accounts.findByRole('row', { name: /@x\b/ });
     expect(cells(x)).toEqual(['412K', '20K', '3']);
     expect(cells(accounts.getByRole('row', { name: /@yt/ }))).toEqual([

@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import {
   assertPlatformAvailable,
   hiddenYoutubeWhere,
 } from '@api/action-origin/youtube-app-only.policy';
+import { isPrismaUniqueConstraintError } from '@api/collections/shared/slug-allocation.util';
 import {
   boundLimit,
   boundPage,
@@ -18,6 +20,10 @@ import type {
   SocialReplyCampaignRecipientListQuery,
   SocialReplyCampaignUpdateInput,
 } from '@api/collections/social-inbox/services/social-reply-campaign.types';
+import {
+  type AudienceScope,
+  resolveAudience,
+} from '@api/collections/social-inbox/services/social-reply-campaign-audience';
 import { buildSocialReplyCampaignWorkflowDefinition } from '@api/collections/social-inbox/services/social-reply-campaign-workflow-definition';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { scopedWhere } from '@api/index';
@@ -29,14 +35,23 @@ import {
   SocialReplyCampaignStatus,
   WorkflowExecutionTrigger,
 } from '@genfeedai/contracts';
+import type {
+  ConfirmedReplyCampaign,
+  ReplyAudienceChoice,
+} from '@genfeedai/contracts/interfaces';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import type {
   Prisma,
   SocialReplyCampaign,
   SocialReplyCampaignRecipient,
 } from '@genfeedai/prisma';
+import { readRecord } from '@genfeedai/utils/data/extract.util';
 import { Traced } from '@libs/tracing/traced';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
 
 /**
  * Transitions a campaign can be asked to make. `start` and `resume` differ only
@@ -126,50 +141,147 @@ export class SocialReplyCampaignService {
       input.platform,
     );
 
-    // Campaign + enrollment must land together. A partial create left orphan
-    // campaigns with `totalRecipients: 0` that operators could never start.
-    const withTotals = await this.prisma.$transaction(async (tx) => {
-      const campaign = await tx.socialReplyCampaign.create({
-        data: {
+    return this.prisma.$transaction((tx) =>
+      this.materialize(tx, scope, input, bodyTemplate, conversations),
+    );
+  }
+
+  async previewAudience(scope: AudienceScope, choice: ReplyAudienceChoice) {
+    return this.prisma.$transaction(
+      async (tx) => (await resolveAudience(tx, scope, choice)).preview,
+      { isolationLevel: 'RepeatableRead' },
+    );
+  }
+
+  async createFromAudience(
+    scope: AudienceScope,
+    input: ConfirmedReplyCampaign,
+  ) {
+    assertPlatformAvailable(input.platform);
+    const bodyTemplate = sanitizeBody(input.bodyTemplate);
+    // The existing primary key arbitrates concurrent requests, including
+    // retries after a commit whose HTTP response never reached the browser.
+    const id =
+      'c' +
+      createHash('sha256')
+        .update(
+          JSON.stringify([scope.organizationId, scope.userId, input.requestId]),
+        )
+        .digest('hex')
+        .slice(0, 24);
+    const requestHash = createHash('sha256')
+      .update(
+        JSON.stringify([
+          scope.brandId,
+          input.platform,
+          input.messageType,
+          input.name,
           bodyTemplate,
+          input.description,
+          input.maxPerHour,
+          input.maxPerDay,
+          input.minDelaySeconds,
+          input.audienceToken,
+        ]),
+      )
+      .digest('hex');
+    const replay = async () => {
+      const existing = await this.prisma.socialReplyCampaign.findFirst({
+        where: scopedWhere(scope.organizationId, {
+          id,
+          userId: scope.userId,
           brandId: scope.brandId ?? null,
-          description: input.description ?? null,
-          maxPerDay: input.maxPerDay ?? 50,
-          maxPerHour: input.maxPerHour ?? 10,
-          messageType: input.messageType ?? SocialMessageType.REPLY,
-          minDelaySeconds: input.minDelaySeconds ?? 60,
-          name: input.name,
-          organizationId: scope.organizationId,
-          platform: input.platform,
-          status: SocialReplyCampaignStatus.DRAFT,
-          userId: scope.userId ?? null,
+        }),
+      });
+      if (existing && readRecord(existing.metadata).requestHash !== requestHash)
+        throw new BadRequestException(
+          'This request already created a different draft. Refresh campaigns.',
+        );
+      return existing;
+    };
+    const previous = await replay();
+    if (previous) return previous;
+    try {
+      return await this.prisma.$transaction(
+        async (tx) => {
+          const { ids, preview } = await resolveAudience(tx, scope, input);
+          if (preview.audienceToken !== input.audienceToken)
+            throw new ConflictException(
+              'Audience changed. Review the new count and confirm again.',
+            );
+          if (!ids.length)
+            throw new BadRequestException('No eligible conversations');
+          return this.materialize(
+            tx,
+            scope,
+            input,
+            bodyTemplate,
+            ids.map((id) => ({ id })),
+            { id, metadata: { requestHash } },
+          );
         },
-      });
+        { isolationLevel: 'RepeatableRead' },
+      );
+    } catch (error) {
+      if (!isPrismaUniqueConstraintError(error)) throw error;
+      const winner = await replay();
+      if (!winner) throw error;
+      return winner;
+    }
+  }
 
-      // Order is the caller's enrollment order: `position` freezes it so a
-      // resumed campaign continues exactly where it stopped.
-      const created = await tx.socialReplyCampaignRecipient.createMany({
-        data: conversations.map((conversation, index) => ({
-          campaignId: campaign.id,
-          conversationId: conversation.id,
-          idempotencyKey: buildRecipientIdempotencyKey(
-            campaign.id,
-            conversation.id,
-          ),
-          organizationId: scope.organizationId,
-          position: index,
-          status: SocialReplyCampaignRecipientStatus.PENDING,
-        })),
-        skipDuplicates: true,
-      });
-
-      return tx.socialReplyCampaign.update({
-        data: { totalRecipients: created.count },
-        where: scopedWhere(scope.organizationId, { id: campaign.id }),
-      });
+  private async materialize(
+    tx: Prisma.TransactionClient,
+    scope: SocialInboxScope,
+    input: Omit<SocialReplyCampaignCreateInput, 'conversationIds'>,
+    bodyTemplate: string,
+    conversations: { id: string }[],
+    identity?: { id: string; metadata: { requestHash: string } },
+  ) {
+    const campaign = await tx.socialReplyCampaign.create({
+      data: {
+        ...identity,
+        bodyTemplate,
+        brandId: scope.brandId ?? null,
+        description: input.description ?? null,
+        maxPerDay: input.maxPerDay ?? 50,
+        maxPerHour: input.maxPerHour ?? 10,
+        messageType: input.messageType ?? SocialMessageType.REPLY,
+        minDelaySeconds: input.minDelaySeconds ?? 60,
+        name: input.name,
+        organizationId: scope.organizationId,
+        platform: input.platform,
+        status: SocialReplyCampaignStatus.DRAFT,
+        userId: scope.userId ?? null,
+      },
     });
 
-    return withTotals;
+    // Order is the caller's enrollment order: `position` freezes it so a
+    // resumed campaign continues exactly where it stopped.
+    const created = await tx.socialReplyCampaignRecipient.createMany({
+      data: conversations.map((conversation, index) => ({
+        campaignId: campaign.id,
+        conversationId: conversation.id,
+        idempotencyKey: buildRecipientIdempotencyKey(
+          campaign.id,
+          conversation.id,
+        ),
+        organizationId: scope.organizationId,
+        position: index,
+        status: SocialReplyCampaignRecipientStatus.PENDING,
+      })),
+    });
+
+    if (created.count !== conversations.length) {
+      throw new ConflictException(
+        'Enrollment incomplete. Review the audience again.',
+      );
+    }
+
+    return tx.socialReplyCampaign.update({
+      data: { totalRecipients: created.count },
+      where: scopedWhere(scope.organizationId, { id: campaign.id }),
+    });
   }
 
   async patch(
@@ -516,7 +628,8 @@ export class SocialReplyCampaignService {
     scope: SocialInboxScope,
     query: SocialReplyCampaignListQuery,
   ): Prisma.SocialReplyCampaignWhereInput {
-    const brandId = query.brandId ?? scope.brandId;
+    const brandId =
+      query.brandId ?? (query.allBrands ? undefined : scope.brandId);
     assertPlatformAvailable(query.platform);
     return {
       ...(brandId ? { brandId } : {}),

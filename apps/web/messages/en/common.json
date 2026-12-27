@@ -1,4 +1,18 @@
 {
+  "connectionPicker": {
+    "account": "{platform} account",
+    "adAccount": "Ad account",
+    "advanced": "Advanced",
+    "connect": "Connect a {platform} account in brand settings.",
+    "credential": "{platform} credential ID",
+    "loading": "Loading accounts…",
+    "login": "Connected account",
+    "noAccounts": "No ad accounts found. Check the connection or use Advanced.",
+    "noLogin": "Connect an advertising account for this brand.",
+    "none": "No account selected",
+    "retry": "Retry loading accounts",
+    "saved": "Saved account unavailable"
+  },
   "avatarScenes": {
     "change": "Change scene",
     "title": "Presenter scenes",
@@ -942,6 +956,9 @@
     "title": "Threads"
   },
   "contextSidebar": {
+    "copyStepId": "Copy step ID for {name}",
+    "removedStep": "No longer in this workflow",
+    "stepNumber": "Step {number}",
     "close": "Close details",
     "collapse": "Collapse details",
     "drawerDescription": "Details for the selected item.",

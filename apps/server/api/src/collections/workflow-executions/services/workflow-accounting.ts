@@ -62,7 +62,7 @@ export async function readWorkflowAccountings(
 ): Promise<Map<string, WorkflowAccounting>> {
   const executions = await prisma.workflowExecution.findMany({
     where: { id: { in: executionIds }, organizationId, isDeleted: false },
-    // Cost reports read up to 100 runs at once: never load run or node payloads.
+    // Cost reports read many runs at once: never load run or node payloads.
     select: {
       id: true,
       status: true,
@@ -217,6 +217,28 @@ export async function readWorkflowAccountings(
             'PROVIDER_FAILED',
           ].includes(row.status),
       );
+      const hasVendorRows = providerRows.some(
+        (row) => (row.workflowNodeId ?? '__unattributed__') === nodeId,
+      );
+      // A step gets its result row before it starts, so in a finished run a
+      // quoted step with neither that row nor any other trace never ran.
+      const isNeverStarted =
+        isTerminal &&
+        execution.nodeResults.length > 0 &&
+        !result &&
+        !rows.length &&
+        !hasVendorRows &&
+        !reservations.some(
+          (row) => (row.workflowNodeId ?? '__unattributed__') === nodeId,
+        ) &&
+        !continuations.some((row) => row.nodeId === nodeId);
+      // Steps priced at zero write no ledger row. Provider spend on one means
+      // the price does not tell the whole story, so its charge stays unknown.
+      const isPricedAtZero =
+        quote?.estimatedCredits === 0 &&
+        quote.unresolvedReason === null &&
+        !hasVendorRows;
+      const isKnownFree = isFreeControl || isNeverStarted || isPricedAtZero;
       const hasUnaccountedRetry =
         (result?.retryCount ?? 0) > 0 &&
         providerRows.some(
@@ -231,7 +253,7 @@ export async function readWorkflowAccountings(
         !hasPendingProvider &&
         !hasUnaccountedRetry &&
         !hasUnmatchedRefund &&
-        (hasEvidence || isFreeControl || hasNoChargeDisposition)
+        (hasEvidence || isKnownFree || hasNoChargeDisposition)
           ? knownActualCredits
           : null;
       const estimatedCredits = quote?.estimatedCredits ?? null;
@@ -278,6 +300,7 @@ export async function readWorkflowAccountings(
         !hasPendingProvider &&
         !hasUnaccountedRetry &&
         (isFreeControl ||
+          isNeverStarted ||
           (vendors.length > 0 &&
             vendors.every(
               (row) =>
@@ -289,7 +312,7 @@ export async function readWorkflowAccountings(
       const unresolvedReasons = [
         ...(nodeId === '__unattributed__' ? ['node_attribution_missing'] : []),
         ...(quote?.unresolvedReason ? [quote.unresolvedReason] : []),
-        ...(!hasEvidence && !isFreeControl && !hasNoChargeDisposition
+        ...(!hasEvidence && !isKnownFree && !hasNoChargeDisposition
           ? ['billing_evidence_missing']
           : []),
         ...(hasUnmatchedRefund ? ['refund_debit_evidence_missing'] : []),

@@ -12,6 +12,7 @@ import {
   analyticsPeriodTotalsSql,
   analyticsPostPeriodSql,
   analyticsSelectionSql,
+  analyticsTopContentPageSql,
   sameTenant,
 } from '@api/endpoints/analytics/analytics-period-sql';
 import {
@@ -136,24 +137,6 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
       WHERE p.id = "post_analytics"."postId" AND p."organizationId" = "post_analytics"."organizationId"
         AND p."brandId" = "post_analytics"."brandId" AND p."isDeleted" = false
         ${analyticsSelectionSql(selection)})`;
-  }
-
-  private postAnalyticsTopContentSortExpression(
-    metric:
-      | AnalyticsMetric.VIEWS
-      | AnalyticsMetric.ENGAGEMENT
-      | AnalyticsMetric.LIKES,
-  ): PrismaSql {
-    switch (metric) {
-      case AnalyticsMetric.ENGAGEMENT:
-        return Prisma.raw(
-          '(pa."totalLikes" + pa."totalComments" + pa."totalShares" + pa."totalSaves") DESC',
-        );
-      case AnalyticsMetric.LIKES:
-        return Prisma.raw('pa."totalLikes" DESC');
-      default:
-        return Prisma.raw('pa.effective_views DESC NULLS LAST');
-    }
   }
 
   @LogMethod({ level: 'log', logEnd: true, logError: true, logStart: true })
@@ -426,7 +409,10 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     platform?: CredentialPlatform,
     organizationId?: string,
     source?: 'extension',
-    selection: AnalyticsPeriodSelection = {},
+    selection: AnalyticsPeriodSelection & {
+      page?: number;
+      search?: string;
+    } = {},
   ): Promise<unknown[]> {
     // Enforce maximum limit to prevent excessive data fetching
     const safeLimit = Math.min(Math.max(1, limit), 100);
@@ -499,10 +485,14 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
       | AnalyticsMetric.ENGAGEMENT
       | AnalyticsMetric.LIKES;
     source?: 'extension';
-    selection?: AnalyticsPeriodSelection;
+    selection?: AnalyticsPeriodSelection & { page?: number; search?: string };
     destinations?: ReadonlyMap<string, string>;
   }): Promise<RawAnalyticsRow[]> {
-    const sortExpr = this.postAnalyticsTopContentSortExpression(metric);
+    const { previewLimit, resultPage } = analyticsTopContentPageSql(
+      metric,
+      safeLimit,
+      selection,
+    );
     const brandFilter = this.postAnalyticsOptionalTextFilter(
       'brandId',
       brandId,
@@ -578,9 +568,8 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
         AND i."isDeleted" = false
       WHERE true
         ${source ? Prisma.sql`AND p.source = ${source}` : Prisma.empty}
-      ORDER BY ${sortExpr}
-      LIMIT ${safeLimit})
-      SELECT * FROM collected
+      ${previewLimit}),
+      combined AS (SELECT * FROM collected
       UNION ALL
       SELECT p.id, p.id AS post_id, p.platform::text, p."publishedAt" AS date,
         NULL AS total_views, NULL AS total_impressions, 0 AS total_likes, 0 AS total_comments, 0 AS total_saves,
@@ -606,14 +595,8 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
             AND uncollected."brandId" = p."brandId" AND uncollected."isDeleted" = false
             AND uncollected."date" >= ${startDate} AND uncollected."date" <= ${endDate}
         )
-      ORDER BY ${
-        metric === AnalyticsMetric.ENGAGEMENT
-          ? Prisma.sql`total_engagement`
-          : metric === AnalyticsMetric.LIKES
-            ? Prisma.sql`total_likes`
-            : Prisma.sql`total_views`
-      } DESC NULLS LAST, post_id
-      LIMIT ${safeLimit}
+      )
+      ${resultPage}
     `,
     );
 

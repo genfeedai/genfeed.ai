@@ -1,10 +1,11 @@
-import type { WorkflowCostReportExecution } from '@genfeedai/contracts/interfaces';
 import type {
   ICostReportEntries,
   ICostReportEntriesQuery,
   ICostReportEntry,
   ICostReportQuery,
   ICostReportSummary,
+  ICostReportWorkflowRun,
+  ICostReportWorkflowRuns,
 } from '@genfeedai/contracts/interfaces/billing';
 import { EnvironmentService } from '@services/core/environment.service';
 import { HTTPBaseService } from '@services/core/interceptor.service';
@@ -26,17 +27,13 @@ export class CostsService extends HTTPBaseService {
     ) as CostsService;
   }
 
-  async getWorkflows(
-    query: ICostReportQuery,
-  ): Promise<WorkflowCostReportExecution[]> {
-    const response = await this.instance.get<JsonApiResponseDocument>(
-      '/workflows',
-      { params: query },
-    );
-    return deserializeCollection<WorkflowCostReportExecution>(response.data);
+  async getWorkflowRunsPage(
+    query: ICostReportEntriesQuery,
+  ): Promise<ICostReportWorkflowRuns> {
+    return this.getPage<ICostReportWorkflowRun>('/workflows', query);
   }
 
-  async exportWorkflows(query: ICostReportQuery): Promise<ArrayBuffer> {
+  async exportWorkflowRunsCsv(query: ICostReportQuery): Promise<ArrayBuffer> {
     const response = await this.instance.get<ArrayBuffer>('/workflows/export', {
       params: query,
       responseType: 'arraybuffer',
@@ -61,11 +58,17 @@ export class CostsService extends HTTPBaseService {
   async getEntriesPage(
     query: ICostReportEntriesQuery,
   ): Promise<ICostReportEntries> {
-    const response = await this.instance.get<JsonApiResponseDocument>(
-      '/entries',
-      { params: query },
-    );
-    const docs = deserializeCollection<ICostReportEntry>(response.data);
+    return this.getPage<ICostReportEntry>('/entries', query);
+  }
+
+  private async getPage<T>(
+    path: string,
+    query: ICostReportEntriesQuery,
+  ): Promise<{ docs: T[]; limit: number; skip: number; total: number }> {
+    const response = await this.instance.get<JsonApiResponseDocument>(path, {
+      params: query,
+    });
+    const docs = deserializeCollection<T>(response.data);
     const pagination = response.data.links?.pagination;
     return {
       docs,

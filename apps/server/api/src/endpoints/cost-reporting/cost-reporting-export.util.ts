@@ -1,5 +1,9 @@
-import type { WorkflowCostReportExecution } from '@genfeedai/contracts/interfaces';
-import type { ICostReportEntry } from '@genfeedai/contracts/interfaces/billing';
+import type {
+  CostReportRunCreditState,
+  CostReportRunStarter,
+  ICostReportEntry,
+  ICostReportWorkflowRun,
+} from '@genfeedai/contracts/interfaces/billing';
 
 const FORMULA_PREFIX_PATTERN = /^\s*[=+\-@]/;
 const CSV_SPECIAL_CHARS_PATTERN = /[",\r\n]/;
@@ -58,49 +62,44 @@ export function buildCostReportCsv(entries: ICostReportEntry[]): string {
   return [CSV_HEADERS.join(','), ...rows].join('\n');
 }
 
-export function buildWorkflowCostCsv(
-  entries: WorkflowCostReportExecution[],
-): string {
+const RUN_STARTER_LABELS: Record<CostReportRunStarter, string> = {
+  agent: 'Agent',
+  api: 'API',
+  event: 'Event',
+  member: 'Member',
+  schedule: 'Schedule',
+  system: 'Genfeed',
+};
+
+const CREDIT_STATE_LABELS: Record<CostReportRunCreditState, string> = {
+  final: 'Final',
+  partial: 'So far, not final',
+  pending: 'Not final yet',
+  unknown: 'Not recorded',
+};
+
+/** The columns of the Workflow runs page; a gap stays empty, never zero. */
+export function buildWorkflowRunsCsv(runs: ICostReportWorkflowRun[]): string {
   const headers = [
-    'execution_id',
-    'workflow_id',
-    'created_at',
-    'estimated_credits',
-    'actual_credits',
-    'known_actual_credits',
-    'variance_credits',
-    'provider_cost_micros',
-    'known_provider_cost_micros',
-    'estimated_provider_cost_micros',
-    'variance_provider_cost_micros',
-    'accounting_states',
-    'unresolved_reasons',
-    'node_breakdown',
+    'started_at',
+    'workflow',
+    'brand',
+    'started_by',
+    'status',
+    'credits',
+    'credits_note',
   ];
   return [
     headers.join(','),
-    ...entries.map((entry) =>
+    ...runs.map((run) =>
       [
-        entry.id,
-        entry.workflowId,
-        entry.createdAt,
-        entry.accounting?.estimatedCredits ?? null,
-        entry.accounting?.actualCredits ?? null,
-        entry.accounting?.knownActualCredits ?? null,
-        entry.accounting?.varianceCredits ?? null,
-        entry.accounting?.actualProviderCostMicros ?? null,
-        entry.accounting?.knownProviderCostMicros ?? null,
-        entry.accounting?.estimatedProviderCostMicros ?? null,
-        entry.accounting?.varianceProviderCostMicros ?? null,
-        entry.accounting?.nodes
-          .map((node) => `${node.nodeId}:${node.state}`)
-          .join('; ') ?? 'unavailable',
-        entry.accounting?.nodes
-          .flatMap((node) =>
-            node.unresolvedReasons.map((reason) => `${node.nodeId}:${reason}`),
-          )
-          .join('; ') ?? 'unavailable',
-        entry.accounting ? JSON.stringify(entry.accounting.nodes) : null,
+        run.createdAt,
+        run.workflowLabel ?? 'Unavailable workflow',
+        run.brandLabel ?? 'No brand',
+        run.startedByName ?? RUN_STARTER_LABELS[run.startedBy],
+        run.isAwaitingApproval ? 'awaiting approval' : run.status.toLowerCase(),
+        run.credits,
+        CREDIT_STATE_LABELS[run.creditState],
       ]
         .map(csvCell)
         .join(','),

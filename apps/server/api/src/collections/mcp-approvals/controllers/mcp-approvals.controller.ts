@@ -132,15 +132,21 @@ export class McpApprovalsController {
   @TenantReadPolicy('selected')
   @Get()
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'List MCP approval requests for the organization' })
+  @ApiOperation({
+    summary:
+      'List the MCP approval requests you made; owners and admins see all',
+  })
   @ApiResponse({ description: 'Approvals returned', status: HttpStatus.OK })
   async findAll(
     @CurrentUser() user: User,
     @Query() query: McpApprovalsQueryDto,
   ): Promise<McpApprovalListResponse> {
-    const readScope = resolveTenantReadScope(user);
-    const organization = readScope.organizationId;
-    const list = await this.service.findByOrganization(organization, query);
+    const { organizationId } = resolveTenantReadScope(user);
+    const list = await this.service.findPageReadable(
+      organizationId,
+      user,
+      query,
+    );
     const { links } = transformPaginationFormat(list);
     return { data: list.docs.map((a) => this.toResponse(a)), links };
   }
@@ -203,16 +209,8 @@ export class McpApprovalsController {
     @CurrentUser() user: User,
     @Param('id') id: string,
   ): Promise<{ data: McpApprovalResponse }> {
-    const readScope = resolveTenantReadScope(user);
-    const organization = readScope.organizationId;
-    const approval = await this.service.findOne(
-      scopedWhere(organization, { id }),
-    );
-
-    if (!approval) {
-      throw new NotFoundException('MCP approval');
-    }
-
+    const { organizationId } = resolveTenantReadScope(user);
+    const approval = await this.service.findReadable(id, organizationId, user);
     return { data: await this.toScopedResponse(approval) };
   }
 

@@ -12,6 +12,7 @@ import {
 } from '@api/endpoints/analytics/analytics-period-sql';
 import { AnalyticsMetric, CredentialPlatform } from '@genfeedai/contracts';
 import { Prisma } from '@genfeedai/prisma';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Client } from 'pg';
 
 vi.unmock('@genfeedai/prisma');
@@ -348,6 +349,44 @@ describe.skipIf(!connectionString)('period measurements on PostgreSQL', () => {
     expect(Number(totals.total_views)).toBe(112);
   });
 
+  it('counts matches beyond fifty without ranking other brands for a limited member', async () => {
+    await client.query(`INSERT INTO posts (id,"publishedAt","organizationId","brandId",platform,label)
+      SELECT 'candidate-' || n, '2026-01-02'::timestamp, 'org', 'brand', 'twitter', CASE WHEN n > 50 THEN '<b>Launch_100%</b>' ELSE 'LaunchX1000' END FROM generate_series(1,52) n;
+      INSERT INTO post_analytics ("postId", platform, date, "organizationId","brandId","totalViews")
+      SELECT 'candidate-' || n, 'TWITTER', '2026-01-02', 'org','brand',100-n FROM generate_series(1,51) n;
+      INSERT INTO brands VALUES ('outside','org','Private',false);
+      INSERT INTO posts(id,"publishedAt","organizationId","brandId",platform,label) VALUES ('other','2026-01-02','org','outside','twitter','Launch_100%'),('unmeasured','2026-01-02','org','outside','twitter','Launch_100%');
+      INSERT INTO post_analytics ("postId",platform,date,"organizationId","brandId","totalViews") VALUES ('other','TWITTER','2026-01-02','org','outside',999);`);
+    const service = analyticsService();
+    const read = (page: number) =>
+      runWithBrandLimit(['brand'], () =>
+        service.getTopContent(
+          '2026-01-02',
+          '2026-01-04',
+          1,
+          AnalyticsMetric.VIEWS,
+          undefined,
+          undefined,
+          'org',
+          undefined,
+          { page, search: 'launch_100%' },
+        ),
+      );
+    expect(await read(1)).toEqual([
+      expect.objectContaining({
+        postId: 'candidate-51',
+        matchCount: 2,
+        rank: 51,
+      }),
+    ]);
+    expect(await read(2)).toEqual([
+      expect.objectContaining({
+        postId: 'candidate-52',
+        matchCount: 2,
+        rank: 52,
+      }),
+    ]);
+  });
   it('executes the real ranked-post endpoint query with the same account and date scope', async () => {
     await post('old');
     await post('other', '2026-01-02', 'org', 'second-account');
