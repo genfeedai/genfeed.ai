@@ -32,6 +32,7 @@ export const loadOrganizationAccountCheck = traced(
     if (!credentialPlatform) return () => false;
 
     const accounts = await runAcrossBrands(() =>
+      // sql-risk-audit: ignore unbounded-read -- one platform's connected accounts of one organization, and a cut list would let a reply loop start
       prisma.credential.findMany({
         select: { externalHandle: true, externalId: true, username: true },
         where: scopedWhere(organizationId, {
