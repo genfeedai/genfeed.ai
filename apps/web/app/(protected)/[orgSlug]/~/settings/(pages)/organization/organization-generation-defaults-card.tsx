@@ -15,6 +15,7 @@ import RetiredModelAlert from '@/components/models/RetiredModelAlert';
 import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
 import { useEnabledTextModelOptions } from '@/features/models/hooks/useEnabledTextModelOptions';
 import { useRetiredModels } from '@/features/models/hooks/useRetiredModels';
+import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 import { resolveMultiOrgField } from '@/features/settings/modal/multi-org-settings.util';
 import {
   type ExtendedOrganizationSettings,
@@ -25,7 +26,6 @@ import {
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 import OrganizationGenerationDefaultsMediaSection from './organization-generation-defaults-media-section';
 import OrganizationGenerationDefaultsTextSection from './organization-generation-defaults-text-section';
-import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 
 const GENERATION_DEFAULT_KEYS: ReadonlyArray<keyof GenerationDefaultsState> = [
   ...TEXT_DEFAULT_FIELDS,
