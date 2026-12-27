@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -11,6 +12,7 @@ import type { IMarketplaceCreditPurchaseResult } from '@genfeedai/contracts/inte
 import { Body, Controller, Param, Post } from '@nestjs/common';
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('marketplace-purchases')
 export class MarketplacePurchaseController {
   constructor(

@@ -81,6 +81,7 @@ describe('brand reach of routes that read the API key themselves', () => {
           provide: PrismaService,
           useValue: asPrismaService({
             brand: { findFirst: async () => null },
+            credential: { findFirst: async () => null },
             ingredient: { findFirst: async () => null },
             member: {
               findFirst: async () => ({

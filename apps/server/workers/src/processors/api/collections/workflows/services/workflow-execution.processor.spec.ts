@@ -1,5 +1,8 @@
 import type { WorkflowExecutionJobData } from '@api/collections/workflows/services/workflow-execution-queue.service';
-import { buildRevokedWorkflowActorMessage } from '@api/collections/workflows/services/workflow-resume-actor.util';
+import {
+  buildLostWorkflowBrandMessage,
+  buildRevokedWorkflowActorMessage,
+} from '@api/collections/workflows/services/workflow-resume-actor.util';
 import { ScheduledRunActorUnavailableError } from '@api/collections/workflows/utils/scheduled-run-actor.util';
 import { buildDelayPauseOutput } from '@api/collections/workflows/utils/workflow-delay-pause.util';
 import { getActionOriginContext } from '@api/index';
@@ -637,27 +640,33 @@ describe('WorkflowExecutionProcessor', () => {
         workflowId: 'wf-1',
       });
 
-      it('records the executor refusal as a skipped run instead of an unrecoverable failure', async () => {
-        mockExecutor.continueExistingExecution.mockResolvedValueOnce(
-          failedWith(buildRevokedWorkflowActorMessage('exec-pending')),
-        );
+      it.each([
+        buildRevokedWorkflowActorMessage('exec-pending'),
+        buildLostWorkflowBrandMessage('exec-pending'),
+      ])(
+        'records a refusal as a skipped run instead of an unrecoverable failure: %s',
+        async (refusal) => {
+          mockExecutor.continueExistingExecution.mockResolvedValueOnce(
+            failedWith(refusal),
+          );
 
-        await expect(
-          processor.process(revokedJob() as never),
-        ).resolves.toMatchObject({
-          executionId: 'exec-pending',
-          status: WorkflowExecutionStatus.FAILED,
-        });
-        expect(mockLogger.warn).toHaveBeenCalledWith(
-          expect.stringContaining('recorded actor lost organization access'),
-          expect.objectContaining({
-            canonicalId: 'analytics-sync',
+          await expect(
+            processor.process(revokedJob() as never),
+          ).resolves.toMatchObject({
             executionId: 'exec-pending',
-            organizationId: 'org-1',
-          }),
-        );
-        expect(mockSystemWorkflowRunner.runWorkflow).not.toHaveBeenCalled();
-      });
+            status: WorkflowExecutionStatus.FAILED,
+          });
+          expect(mockLogger.warn).toHaveBeenCalledWith(
+            expect.stringContaining('recorded actor lost access'),
+            expect.objectContaining({
+              canonicalId: 'analytics-sync',
+              executionId: 'exec-pending',
+              organizationId: 'org-1',
+            }),
+          );
+          expect(mockSystemWorkflowRunner.runWorkflow).not.toHaveBeenCalled();
+        },
+      );
 
       it('still fails an ordinary executor failure terminally with compensation', async () => {
         mockExecutor.continueExistingExecution.mockResolvedValueOnce(

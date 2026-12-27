@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import {
@@ -64,6 +65,7 @@ export class HeyGenController {
     private readonly voiceCatalogService: HeyGenVoiceCatalogService,
   ) {}
 
+  @AssignedBrandsOnly('content')
   @Get('voices')
   async getVoices(@CurrentUser() user: User): Promise<HeygenVoicesResponse> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
@@ -97,6 +99,7 @@ export class HeyGenController {
   }
 
   /** HeyGen Voice (text-to-speech) voices; `voices` is the avatar video catalog. */
+  @AssignedBrandsOnly('content')
   @Get('speech-voices')
   async getSpeechVoices(
     @CurrentUser() user: User,
@@ -131,6 +134,7 @@ export class HeyGenController {
     }
   }
 
+  @AssignedBrandsOnly('content')
   @Get('avatars/page')
   async getAvatarPage(
     @CurrentUser() user: User,

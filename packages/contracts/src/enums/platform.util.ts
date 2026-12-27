@@ -74,7 +74,6 @@ const PLATFORM_COMPACT_LABELS: Readonly<Record<Platform, string>> = {
   [Platform.TIKTOK_ADS]: 'TTA',
   [Platform.TWITCH]: 'TW',
   [Platform.TWITTER]: 'X',
-  [Platform.UNIPILE]: 'UP',
   [Platform.WHATSAPP]: 'WA',
   [Platform.WORDPRESS]: 'WP',
   [Platform.X_ADS]: 'XA',
