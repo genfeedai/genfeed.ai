@@ -1,3 +1,4 @@
+import { loadOrganizationAccountCheck } from '@api/collections/credentials/utils/organization-account.util';
 import type {
   SocialConversationDocument,
   SocialMessage,
@@ -16,7 +17,8 @@ type WorkflowTriggerClaim = {
   attemptedAt: Date;
   jobId: string;
 };
-type TriggerMessage = Pick<SocialMessage, 'id' | 'userId' | 'body'>;
+type TriggerMessage = Pick<SocialMessage, 'id' | 'userId' | 'body'> &
+  Partial<Pick<SocialMessage, 'workflowTriggerStatus'>>;
 type TriggerConversation = Pick<SocialConversationDocument, 'id' | 'platform'>;
 type TriggerTransaction = {
   socialConversation: Pick<
@@ -27,6 +29,7 @@ type TriggerTransaction = {
 };
 export type CommentTriggerIngestPorts = {
   prisma: Pick<TriggerTransaction, 'socialMessage'> & {
+    credential: Pick<PrismaService['credential'], 'findMany'>;
     $transaction: (
       write: (transaction: TriggerTransaction) => Promise<void>,
     ) => Promise<void>;
@@ -43,6 +46,25 @@ export async function queueSocialCommentTrigger(
   const userId = input.userId ?? message.userId ?? undefined;
   const { prisma, queueService } = ports;
   if (!queueService || !userId || isAccountOwnComment(input)) {
+    return;
+  }
+  // A sync passes every known comment again; a queued one is settled.
+  if (
+    message.workflowTriggerStatus === SocialMessageWorkflowTriggerStatus.QUEUED
+  ) {
+    return;
+  }
+  const isOrganizationAccount = await loadOrganizationAccountCheck(
+    prisma,
+    input.organizationId,
+    input.platform,
+  );
+  if (
+    isOrganizationAccount({
+      externalId: input.participantExternalId,
+      handle: input.participantHandle,
+    })
+  ) {
     return;
   }
 
