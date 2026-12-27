@@ -17,6 +17,8 @@ export type PlatformAuthor = {
  * whichever brand it belongs to. No automation answers those: two brands that
  * both reply automatically would otherwise answer each other in public.
  *
+ * A disconnected account does not count: Genfeed cannot reply from it.
+ *
  * It looks past the caller's brands on purpose and gives back only yes or no.
  */
 export const loadOrganizationAccountCheck = traced(
@@ -32,7 +34,10 @@ export const loadOrganizationAccountCheck = traced(
     const accounts = await runAcrossBrands(() =>
       prisma.credential.findMany({
         select: { externalHandle: true, externalId: true, username: true },
-        where: scopedWhere(organizationId, { platform: credentialPlatform }),
+        where: scopedWhere(organizationId, {
+          isConnected: true,
+          platform: credentialPlatform,
+        }),
       }),
     );
     const ids = new Set(accounts.map((account) => account.externalId));

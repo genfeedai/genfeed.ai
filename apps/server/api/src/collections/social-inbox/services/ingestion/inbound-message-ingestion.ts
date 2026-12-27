@@ -111,6 +111,9 @@ export type InboundMessageIngestPorts = {
   };
   realtime: Pick<SocialInboxRealtimeService, 'emit'>;
   hasWorkflowQueue: () => boolean;
+  isByOrganizationAccount: (
+    input: InboundSocialMessageInput,
+  ) => Promise<boolean>;
   queueCommentTrigger: (
     input: InboundSocialMessageInput,
     message: SocialMessage,
@@ -134,6 +137,11 @@ export async function ingestInboundSocialMessage(
     sourceContentId: input.sourceContentId,
   });
 
+  // Asked before anything is stored: if it fails, the comment stays unknown and
+  // the next sync brings it back. Once stored, X would not list it again.
+  const mayTriggerWorkflow =
+    ports.hasWorkflowQueue() && !(await ports.isByOrganizationAccount(input));
+
   const conversation = await findOrCreateConversation(
     {
       ...input,
@@ -153,7 +161,9 @@ export async function ingestInboundSocialMessage(
   });
 
   if (existing) {
-    await ports.queueCommentTrigger(input, existing, conversation);
+    if (mayTriggerWorkflow) {
+      await ports.queueCommentTrigger(input, existing, conversation);
+    }
     return existing;
   }
 
@@ -185,7 +195,7 @@ export async function ingestInboundSocialMessage(
         status: 'received',
         userId: input.userId,
         workflowTriggerStatus:
-          ports.hasWorkflowQueue() && input.userId
+          mayTriggerWorkflow && input.userId
             ? SocialMessageWorkflowTriggerStatus.PENDING
             : undefined,
       },
@@ -206,7 +216,9 @@ export async function ingestInboundSocialMessage(
     if (!winner) {
       throw error;
     }
-    await ports.queueCommentTrigger(input, winner, conversation);
+    if (mayTriggerWorkflow) {
+      await ports.queueCommentTrigger(input, winner, conversation);
+    }
     return winner;
   }
 
@@ -265,7 +277,9 @@ export async function ingestInboundSocialMessage(
     });
   }
 
-  await ports.queueCommentTrigger(input, message, conversation);
+  if (mayTriggerWorkflow) {
+    await ports.queueCommentTrigger(input, message, conversation);
+  }
 
   await ports.realtime.emit(conversation, 'message-created');
 
