@@ -59,10 +59,7 @@ import {
   readScheduledDeliveryResult,
 } from '@workers/services/scheduled-post-delivery-input.util';
 import { ScheduledPostFailureService } from '@workers/services/scheduled-post-failure.service';
-import {
-  describeTerminalFailure,
-  isScheduledTimeMissed,
-} from '@workers/services/scheduled-post-missed.util';
+import { describeTerminalFailure } from '@workers/services/scheduled-post-missed.util';
 import { ScheduledPostPreparedUploads } from '@workers/services/scheduled-post-prepared-uploads';
 import { ScheduledPostProviderAttempts } from '@workers/services/scheduled-post-provider-attempts';
 import {
@@ -185,15 +182,14 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
   ): Promise<PublishResult> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
+    // Decided once: a missed post is refused below. Dating it as tried would
+    // let it go out by itself if this run stopped before that.
+    const missed = await this.gates.checkNotMissed(post);
     try {
       await this.persistPublishState(post, {
         error: null,
         executionState: TargetExecutionState.PUBLISHING,
-        // A missed post is refused below. Dating it as tried would let it go
-        // out by itself if this run stopped before that.
-        lastAttemptAt: (await isScheduledTimeMissed(this.prisma, post))
-          ? undefined
-          : new Date(),
+        lastAttemptAt: missed ? undefined : new Date(),
       });
     } catch (error: unknown) {
       // The breakout fence denies the entry into PUBLISHING: nothing is reserved, and the
@@ -236,6 +232,7 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
         source,
         ids,
         attempt,
+        missed,
         workflowExecutionId,
         url,
       );
@@ -263,6 +260,7 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
       ProviderPublishAttempt,
       { kind: 'publish' | 'unconfirmed' }
     >,
+    missed: DeliveryGateFailure | null,
     workflowExecutionId: string,
     url: string,
   ): Promise<PublishResult> {
@@ -275,10 +273,7 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
     const fail = (failure: DeliveryGateFailure): Promise<PublishResult> =>
       this.failChannel(post, failure).then(release);
     try {
-      if (held) {
-        const missed = await this.gates.checkNotMissed(post);
-        if (missed) return await fail(missed);
-      }
+      if (held && missed) return await fail(missed);
       const loaded = await this.gates.loadResources(post, ids, url);
       if (!loaded.ok) {
         return await fail(loaded.failure);
@@ -306,13 +301,18 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
         this.gates.checkContent(post, ids, prepared.value, url);
 
       if (attempt.kind === 'unconfirmed') {
+        // An overdue post is never sent again blind: it may be live already.
+        const overdue = await this.gates.checkNotMissed(
+          post,
+          attempt.attemptStartedAt,
+        );
         const resolved = await this.attempts.resolveUnconfirmed(
           post,
           prepared.value,
           attempt,
           workflowExecutionId,
           url,
-          !this.isRetryBudgetExhausted(post),
+          !overdue && !this.isRetryBudgetExhausted(post),
         );
         if (resolved.kind === 'in_flight') {
           throw new ProviderPublishInFlightError(post.id.toString());
@@ -348,9 +348,7 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
           );
         }
         const failure =
-          (await this.gates.checkNotMissed(post, attempt.attemptStartedAt)) ??
-          (await checkCredential()) ??
-          (await checkContent());
+          overdue ?? (await checkCredential()) ?? (await checkContent());
         if (failure) return await fail(failure);
       } else {
         const failure = await checkContent();

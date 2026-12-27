@@ -188,15 +188,25 @@ export class ScheduledPostDeliveryGates {
   }
 
   /**
-   * Refuses a post that is long overdue. Verifying an unconfirmed send dates
-   * the post's last attempt again each time, so the lateness then counts from
-   * `unconfirmedSince`, when that send started.
+   * Refuses a post that is long overdue. With an unconfirmed send neither date
+   * alone says when the post was last really tried: checking the send dates the
+   * post again, and a run that stopped before it sent an overdue post leaves a
+   * fresh receipt. The earlier of the two is the real one.
    */
   async checkNotMissed(
     post: PostEntity,
     unconfirmedSince?: Date,
   ): Promise<DeliveryGateFailure | null> {
-    if (!(await isScheduledTimeMissed(this.prisma, post, unconfirmedSince)))
+    const lastTriedAt =
+      unconfirmedSince && post.lastAttemptAt
+        ? new Date(
+            Math.min(
+              unconfirmedSince.getTime(),
+              new Date(post.lastAttemptAt).getTime(),
+            ),
+          )
+        : post.lastAttemptAt;
+    if (!(await isScheduledTimeMissed(this.prisma, post, lastTriedAt)))
       return null;
     return {
       activity: createScheduledTimeMissedActivity(post),

@@ -38,7 +38,11 @@ import {
   SCHEDULED_POST_MISSED_MESSAGE,
   SCHEDULED_POST_RELEASE_UNAVAILABLE_MESSAGE,
 } from '@workers/services/scheduled-post.constants';
-import { occurrenceScope } from '@workers/services/scheduled-post-provider-receipt.util';
+import {
+  claimProviderPublishAttempt,
+  occurrenceScope,
+  reserveProviderPublishAttempt,
+} from '@workers/services/scheduled-post-provider-receipt.util';
 import {
   afterAll,
   afterEach,
@@ -101,6 +105,7 @@ describe.skipIf(!connectionString)(
     beforeEach(() => {
       publisher.sent.length = 0;
       publisher.hooks.duringSend = undefined;
+      publisher.hooks.isAbsenceKnown = undefined;
     });
 
     const read = (id: string) => db.post.findUniqueOrThrow({ where: { id } });
@@ -462,22 +467,10 @@ describe.skipIf(!connectionString)(
           vi.useRealTimers();
         });
 
-        // What the publisher wrote for such posts before they could be sent:
-        // nothing, or a try from when the post was not in a group yet.
-        it.each([
-          ['was never tried', {}, null],
-          ['was tried a day ago', { lastAttemptAt: ago(DAY - 60) }, null],
-          ['waits as publishing', { targetExecutionState: PUBLISHING }, null],
-          [
-            'has a send that was never confirmed, checked a minute ago',
-            { lastAttemptAt: ago(120), targetExecutionState: PUBLISHING },
-            UNCERTAIN,
-          ],
-          ['was being failed when the worker stopped', {}, ATTEMPTING],
-        ])('is never sent when it %s', async (_name, fields, receipt) => {
+        /** Every sweep took the approval again and never gave it back. */
+        async function createStuck(fields: object = {}) {
           const id = await createOverdue(DAY);
           const post = await db.post.update({ data: fields, where: { id } });
-          // Every sweep took the approval again and never gave it back.
           await db.publishApproval.update({
             data: {
               status: PublishApprovalStatus.EXECUTING,
@@ -485,31 +478,99 @@ describe.skipIf(!connectionString)(
             },
             where: { id: post.publishApprovalId as string },
           });
-          if (receipt) {
-            await db.postProviderPublishReceipt.create({
-              data: {
-                ...occurrenceScope(post as never),
-                attemptStartedAt: ago(DAY),
-                attemptToken: randomUUID(),
-                leaseRenewedAt: ago(DAY),
-                status: receipt,
-                workflowExecutionId: randomUUID(),
-              },
-            });
-          }
-
+          return post;
+        }
+        const addReceipt = (post: { id: string }, status: string) =>
+          db.postProviderPublishReceipt.create({
+            data: {
+              ...occurrenceScope(post as never),
+              attemptStartedAt: ago(DAY),
+              attemptToken: 'token',
+              leaseRenewedAt: ago(DAY),
+              status,
+              workflowExecutionId: randomUUID(),
+            },
+          });
+        async function sweepFor(id: string, atMinutes = [0, 2, 20, 50, 120]) {
           const now = Date.now();
           vi.useFakeTimers({ toFake: ['Date'] });
-          for (const minutes of [0, 2, 20, 50, 120]) {
+          for (const minutes of atMinutes) {
             vi.setSystemTime(now + minutes * 60_000);
             await publish(id);
           }
-
           expect(publisher.sent).toEqual([]);
-          expect(await read(id)).toMatchObject({
-            targetError: { code: SCHEDULED_POST_MISSED_CODE },
-            targetExecutionState: FAILED,
+          return read(id);
+        }
+        const missed = {
+          targetError: { code: SCHEDULED_POST_MISSED_CODE },
+          targetExecutionState: FAILED,
+        };
+
+        // What the publisher wrote for such posts before they could be sent:
+        // nothing, or a try from when the post was not in a group yet.
+        it.each([
+          ['was never tried', {}],
+          ['was tried a day ago', { lastAttemptAt: ago(DAY - 60) }],
+          ['waits as publishing', { targetExecutionState: PUBLISHING }],
+        ])('is not sent when it %s', async (_name, fields) => {
+          const { id } = await createStuck(fields);
+
+          expect(await sweepFor(id)).toMatchObject(missed);
+        });
+
+        const checkedJustNow = {
+          lastAttemptAt: ago(120),
+          targetExecutionState: PUBLISHING,
+        };
+
+        it.each([
+          ['a send was never confirmed', checkedJustNow, UNCERTAIN],
+          ['the worker stopped while failing it', {}, ATTEMPTING],
+        ])(
+          'is not sent when %s and the platform has no post',
+          async (_name, fields, receipt) => {
+            publisher.hooks.isAbsenceKnown = true;
+            const post = await createStuck(fields);
+            await addReceipt(post, receipt);
+
+            expect(await sweepFor(post.id)).toMatchObject(missed);
+          },
+        );
+
+        it('stays unconfirmed when the platform cannot tell whether it has the post', async () => {
+          const post = await createStuck(checkedJustNow);
+          await addReceipt(post, UNCERTAIN);
+
+          expect(await sweepFor(post.id)).toMatchObject({
+            targetError: { code: 'publish_outcome_unverified' },
+            targetExecutionState: PUBLISHING,
           });
+        });
+
+        it('is not sent after a run that stopped right after it reserved the send', async () => {
+          publisher.hooks.isAbsenceKnown = true;
+          const post = await createStuck();
+          await reserveProviderPublishAttempt(
+            world.prisma,
+            post as never,
+            'stopped',
+          );
+
+          expect(await sweepFor(post.id, [31, 33, 50])).toMatchObject(missed);
+        });
+
+        it('is not sent after a run that stopped right after it took over an unconfirmed send', async () => {
+          publisher.hooks.isAbsenceKnown = true;
+          const post = await createStuck(checkedJustNow);
+          const { id: receiptId } = await addReceipt(post, UNCERTAIN);
+          await claimProviderPublishAttempt(
+            world.prisma,
+            post as never,
+            { attemptToken: 'token', receiptId, status: UNCERTAIN },
+            'stopped',
+          );
+
+          expect(await sweepFor(post.id, [31, 33, 50])).toMatchObject(missed);
         });
       });
 
