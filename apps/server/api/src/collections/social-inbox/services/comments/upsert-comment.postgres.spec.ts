@@ -332,6 +332,19 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
       });
     });
 
+    it('shows the text in the inbox once it is known', async () => {
+      const [root, inboundId, id] = [nextId(), nextId(), nextId()];
+      await receive(inboundId, root);
+      const later = {
+        externalParentMessageId: inboundId,
+        publishedAt: new Date(Date.now() + 1000),
+      };
+      await upsertComment(prisma, reply(id, { ...later, body: '' }));
+      await upsertComment(prisma, reply(id, { ...later, body: 'our answer' }));
+
+      expect((await row(id)).conversation.latestMessageText).toBe('our answer');
+    });
+
     it('links the parent comment when only the post was known', async () => {
       const [root, parentId, id] = [nextId(), nextId(), nextId()];
       const about = await sourcePost(root);
@@ -764,6 +777,81 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
       ).toEqual({ parentMessageId: pending.id });
     },
   );
+
+  it('keeps what only the copy knew when a send takes its id', async () => {
+    const [parentId, id] = [nextId(), nextId()];
+    const parent = await upsertComment(prisma, reply(parentId));
+    const copy = await upsertComment(
+      prisma,
+      reply(id, {
+        externalParentMessageId: parentId,
+        origin: SocialMessageOrigin.EXTENSION,
+        sender: { externalId: 'brand-account', handle: 'brand' },
+      }),
+    );
+    const pending = await prisma.socialMessage.create({
+      data: {
+        body: 'good point',
+        brandId,
+        conversationId: copy?.conversationId ?? '',
+        direction: 'outbound',
+        idempotencyKey: randomUUID(),
+        organizationId,
+        platform: 'twitter',
+        senderHandle: 'known already',
+        status: 'pending',
+      },
+    });
+
+    await prisma.$transaction((tx) =>
+      releaseSyncedCopy(
+        tx,
+        { brandId, externalMessageId: id, organizationId, platform: 'twitter' },
+        pending.id,
+      ),
+    );
+
+    expect(
+      await prisma.socialMessage.findUnique({ where: { id: pending.id } }),
+    ).toMatchObject({
+      externalParentMessageId: parentId,
+      idempotencyKey: pending.idempotencyKey,
+      parentMessageId: parent?.id,
+      senderExternalId: 'brand-account',
+      senderHandle: 'known already',
+    });
+  });
+
+  it('returns the comment that took over while an older copy was updated', async () => {
+    const id = nextId();
+    const copy = await upsertComment(
+      prisma,
+      reply(id, { body: '', origin: SocialMessageOrigin.NATIVE }),
+    );
+    let winnerId = '';
+    // A send retires the copy after this writer read it, before it writes.
+    const racing = prisma.$extends({
+      query: {
+        socialMessage: {
+          async updateMany({ args, query }) {
+            if (!winnerId) {
+              await prisma.socialMessage.updateMany({
+                data: { externalMessageId: null, isDeleted: true },
+                where: { id: copy?.id, organizationId },
+              });
+              winnerId = (await upsertComment(prisma, reply(id)))?.id ?? '';
+            }
+            return query(args);
+          },
+        },
+      },
+    });
+
+    const result = await upsertComment(asPrismaService(racing), reply(id));
+
+    expect(result?.id).toBe(winnerId);
+    expect(result?.id).not.toBe(copy?.id);
+  });
 
   it('confirms a send when a sync takes its id at the same moment', async () => {
     const [root, inboundId, id] = [nextId(), nextId(), nextId()];
