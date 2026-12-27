@@ -1,13 +1,22 @@
 import { randomUUID } from 'node:crypto';
+import {
+  BRAND,
+  createVoiceWorld,
+  HEYGEN,
+  ORG,
+  SCRIPT,
+} from '@api/collections/voices/fixtures/voice-speech.fixture';
 import { VoiceActionClaimService } from '@api/collections/voices/services/voice-action-claim.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
+import { testId } from '@helpers/testing/test-id.helper';
 import { PrismaPg } from '@prisma/adapter-pg';
 
 vi.unmock('@genfeedai/prisma');
 vi.unmock('@prisma/adapter-pg');
 
 // Explicit opt-in only: an isolated migrated database, never DATABASE_URL.
+const USER = testId('user');
 const connectionString = process.env.BILLING_ACCOUNT_SCOPE_TEST_DATABASE_URL;
 
 /** The claim relies on what a unique index and two writers really do. */
@@ -67,6 +76,73 @@ describe.skipIf(!connectionString)('who owns a voice request', () => {
 
     expect(new Set(owners).size).toBe(1);
     expect(ids).toContain(owners[0]);
+  });
+
+  it('belongs to one organization', async () => {
+    const own = action(randomUUID());
+    const [ours, theirs] = [await voice(), await voice()];
+    const other = randomUUID();
+
+    expect(await claims.resolveOwner(own(ours))).toBe(ours);
+    expect(
+      await claims.resolveOwner({ ...own(theirs), organizationId: other }),
+    ).toBe(theirs);
+    expect(await claims.resolveOwner(own(theirs))).toBe(ours);
+
+    await db.mediaGenerationDispatch.deleteMany({
+      where: { organizationId: other },
+    });
+  });
+
+  it('is one voice, job, provider call and charge for two requests at once', async () => {
+    await db.user.create({ data: { handle: USER, id: USER } });
+    await db.organization.create({
+      data: { id: ORG, label: ORG, slug: ORG, userId: USER },
+    });
+    await db.brand.create({
+      data: {
+        id: BRAND,
+        label: BRAND,
+        organizationId: ORG,
+        slug: BRAND,
+        userId: USER,
+      },
+    });
+    try {
+      for (let round = 0; round < 20; round += 1) {
+        const world = createVoiceWorld({ db, isQueueHeld: true });
+        const request = { ...HEYGEN, sourceActionId: randomUUID() };
+
+        const [first, second] = await Promise.all([
+          world.generate(request),
+          world.generate(request),
+        ]);
+        await world.runJobs();
+
+        expect(second.id).toBe(first.id);
+        expect(world.jobKeys()).toEqual([`voice-generation:${first.id}`]);
+        expect(world.spoken).toEqual([SCRIPT]);
+        expect(world.charged).toHaveLength(1);
+        expect(
+          await db.ingredient.findMany({
+            select: { id: true, status: true },
+            where: {
+              isDeleted: false,
+              organizationId: ORG,
+              sourceActionId: request.sourceActionId,
+            },
+          }),
+        ).toEqual([{ id: first.id, status: IngredientStatus.GENERATED }]);
+      }
+    } finally {
+      await db.mediaGenerationDispatch.deleteMany({
+        where: { organizationId: ORG },
+      });
+      await db.ingredient.deleteMany({ where: { organizationId: ORG } });
+      await db.brand.deleteMany({ where: { id: BRAND } });
+      await db.organization.deleteMany({ where: { id: ORG } });
+      await db.user.deleteMany({ where: { id: USER } });
+    }
   });
 
   it('passes to one new voice after a failure', async () => {

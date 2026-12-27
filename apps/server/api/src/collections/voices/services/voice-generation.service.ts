@@ -15,6 +15,12 @@ import { VoicePromptPreparationService } from '@api/collections/voices/services/
 import { chosenVoiceSpeed } from '@api/collections/voices/services/voice-prompt-preparation.util';
 import { VoicesService } from '@api/collections/voices/services/voices.service';
 import { readSpeechReceipt } from '@api/collections/voices/utils/elevenlabs-voice-binding.schema';
+import {
+  assertSameRequest,
+  readSpeechRequest,
+  SPEECH_REQUEST_KEY,
+  speechRequestHash,
+} from '@api/collections/voices/utils/speech-request.util';
 import { AGENT_RUNTIME_ACTION_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { scopedWhere } from '@api/index';
@@ -109,8 +115,10 @@ const SPEECH_BILLING_KEY = 'speechBilling';
 function speechProviderData(
   receipt: SpeechBillingReceipt,
   speech: GeneratedSpeech,
+  request: string | undefined,
 ) {
   return {
+    ...(request ? { [SPEECH_REQUEST_KEY]: request } : {}),
     [SPEECH_BILLING_KEY]: receipt,
     ...(speech.wordTimings
       ? { [SPEECH_WORD_TIMINGS_KEY]: packSpeechWordTimings(speech.wordTimings) }
@@ -228,6 +236,9 @@ export class VoiceGenerationService implements OnModuleInit {
         ...(preparedPrompt.promptId
           ? { promptId: preparedPrompt.promptId }
           : {}),
+        ...(dto.sourceActionId
+          ? { providerData: { [SPEECH_REQUEST_KEY]: speechRequestHash(dto) } }
+          : {}),
         status: IngredientStatus.PROCESSING,
         sourceActionId: dto.sourceActionId,
         voiceSource: 'generated',
@@ -295,6 +306,7 @@ export class VoiceGenerationService implements OnModuleInit {
     dto: GenerateVoiceDto,
     voice: IngredientDocument,
   ): Promise<IngredientDocument> {
+    assertSameRequest(voice, dto);
     if (String(voice.status).toUpperCase() !== IngredientStatus.PROCESSING)
       return voice;
     const { organizationId } = user;
@@ -306,11 +318,14 @@ export class VoiceGenerationService implements OnModuleInit {
         organizationId,
         sourceActionId: dto.sourceActionId,
       });
-      if (owner !== ingredientId)
-        return this.findRequiredIngredient({
+      if (owner !== ingredientId) {
+        const owned = await this.findRequiredIngredient({
           ingredientId: owner,
           organizationId,
         });
+        assertSameRequest(owned, dto);
+        return owned;
+      }
     }
     await this.recordActivity(
       ingredientId,
@@ -521,6 +536,7 @@ export class VoiceGenerationService implements OnModuleInit {
         brandId: existing?.brandId ?? undefined,
       },
       readSpeechReceipt(existing?.generationProvider),
+      readSpeechRequest(existing?.providerData),
     );
     if (
       String(generated.status).toUpperCase() === IngredientStatus.PROCESSING
@@ -619,6 +635,7 @@ export class VoiceGenerationService implements OnModuleInit {
   private async executeGeneration(
     params: VoiceGenerationParams,
     storedSpeechReceipt: ElevenLabsSpeechReceipt | undefined,
+    request: string | undefined,
   ): Promise<IngredientDocument> {
     let receipt: SpeechBillingReceipt;
     try {
@@ -710,7 +727,7 @@ export class VoiceGenerationService implements OnModuleInit {
                 }),
               }
             : {}),
-          providerData: speechProviderData(receipt, speech),
+          providerData: speechProviderData(receipt, speech, request),
           // The object key is the stored identity; the URL is derived on read.
           ...(speech.s3Key ? { s3Key: speech.s3Key } : {}),
           status: IngredientStatus.GENERATED,

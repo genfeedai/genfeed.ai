@@ -1,11 +1,15 @@
 import {
+  BRAND,
   createVoiceWorld,
   HEYGEN,
+  ORG,
   SCRIPT,
+  userOf,
 } from '@api/collections/voices/fixtures/voice-speech.fixture';
 import { IngredientStatus } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
-import { describe, expect, it } from 'vitest';
+import { testId } from '@helpers/testing/test-id.helper';
+import { describe, expect, it, vi } from 'vitest';
 
 const FLASH = { model: MODEL_KEYS.ELEVENLABS_FLASH_V2_5 };
 const CLICK = { sourceActionId: 'click-1' };
@@ -64,6 +68,83 @@ describe.each(PROVIDERS)(
         { status: IngredientStatus.FAILED },
         { status: IngredientStatus.GENERATED },
       ]);
+    });
+
+    it('is made again, and charged once, after the server stopped halfway', async () => {
+      const world = createVoiceWorld({ isQueueHeld: true });
+      const stopped = await world.generate(request);
+      world.isStopping = true;
+      void world.runJobs();
+      await vi.waitFor(() => expect(world.spoken).toHaveLength(1));
+      world.isStopping = false;
+      world.dropJobs();
+      // What the clean-up of stuck voices writes.
+      Object.assign(world.voices[0] ?? {}, { status: IngredientStatus.FAILED });
+
+      const retried = await world.generate(request);
+      await world.runJobs();
+
+      expect(retried.id).not.toBe(stopped.id);
+      expect(world.voices[1]).toMatchObject({
+        status: IngredientStatus.GENERATED,
+      });
+      expect(world.charged).toHaveLength(charges);
+    });
+
+    it.each([
+      ['script', { text: 'Another script.' }],
+      ['voice', { voiceId: 'voice-2' }],
+    ])(
+      'is refused when the action id comes back with another %s',
+      async (_field, change) => {
+        const world = createVoiceWorld({ isQueueHeld: true });
+        const refusal = 'already belongs to a different voice request';
+        await world.generate(request);
+
+        await expect(world.generate({ ...request, ...change })).rejects.toThrow(
+          refusal,
+        );
+        await world.runJobs();
+        await expect(world.generate({ ...request, ...change })).rejects.toThrow(
+          refusal,
+        );
+
+        expect(world.spoken).toEqual([SCRIPT]);
+        expect(world.voices).toHaveLength(1);
+      },
+    );
+
+    it('refuses the slower of two different scripts that arrive together', async () => {
+      const world = createVoiceWorld({ isQueueHeld: true });
+
+      const results = await Promise.allSettled([
+        world.generate(request),
+        world.generate({ ...request, text: 'Another script.' }),
+      ]);
+      await world.runJobs();
+
+      expect(results.map(({ status }) => status).sort()).toEqual([
+        'fulfilled',
+        'rejected',
+      ]);
+      expect(world.spoken).toHaveLength(1);
+    });
+
+    it('is its own voice in each organization', async () => {
+      const world = createVoiceWorld({ isQueueHeld: true });
+      const other = testId('other-org');
+
+      const [ours, theirs] = await Promise.all([
+        world.generate(request),
+        world.generate(request, userOf(BRAND, other)),
+      ]);
+
+      expect(ours.id).not.toBe(theirs.id);
+      expect(world.voices).toMatchObject([
+        { isDeleted: false, organizationId: ORG },
+        { isDeleted: false, organizationId: other },
+      ]);
+      expect(world.jobKeys()).toHaveLength(2);
     });
 
     it('is made twice when each request is its own', async () => {
@@ -146,6 +227,12 @@ describe('the speed of a voice', () => {
     ['is kept inside the range when written in words', HEYGEN, '2x', 1.25],
     ['follows a slow pace', FLASH, 'slow', 0.85],
     ['is left out on a model that ignores it', {}, 'slow', undefined],
+    [
+      'is left out, not refused, on a chosen v4 model',
+      { model: MODEL_KEYS.ELEVENLABS_V4 },
+      'slow',
+      undefined,
+    ],
     ['is left out when normal', HEYGEN, 'normal', undefined],
   ])('%s', async (_, provider, pacing, speed) => {
     const world = createVoiceWorld();

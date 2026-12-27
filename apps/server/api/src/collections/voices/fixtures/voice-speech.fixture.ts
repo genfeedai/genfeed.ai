@@ -6,6 +6,7 @@ import { VoiceActionClaimService } from '@api/collections/voices/services/voice-
 import { VoiceCreditsService } from '@api/collections/voices/services/voice-credits.service';
 import { VoiceGenerationService } from '@api/collections/voices/services/voice-generation.service';
 import { VoicePromptPreparationService } from '@api/collections/voices/services/voice-prompt-preparation.service';
+import { VoicesService } from '@api/collections/voices/services/voices.service';
 import {
   AGENT_RUNTIME_ACTION_IDS,
   AGENT_RUNTIME_WORKFLOW_DEFINITIONS,
@@ -14,26 +15,26 @@ import {
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
-import { VoiceProvider } from '@genfeedai/contracts';
+import { IngredientCategory, VoiceProvider } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { REVIEWED_RATE_SHEET_ENTRIES } from '@genfeedai/pricing';
-import { Prisma } from '@genfeedai/prisma';
+import { Prisma, type PrismaClient } from '@genfeedai/prisma';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
 
-const ORG = testId('org');
-const BRAND = testId('brand');
+export const ORG = testId('org');
+export const BRAND = testId('brand');
 export const SCRIPT = 'Welcome to our new store. Come in and say hello.';
 export const HEYGEN = {
   model: MODEL_KEYS.HEYGEN_VOICE,
   voiceProvider: VoiceProvider.HEYGEN,
 };
 
-export const userOf = (brandId?: string) =>
+export const userOf = (brandId?: string, organizationId = ORG) =>
   ({
     brandId,
     id: 'auth-user-1',
-    organizationId: ORG,
+    organizationId,
     userId: testId('user'),
   }) as unknown as User;
 
@@ -96,9 +97,15 @@ const tick = () => {
 
 /**
  * Speech from request to charge; only providers, tables and the queue are fake.
- * With `isQueueHeld`, jobs wait for `runJobs`.
+ * With `isQueueHeld`, jobs wait for `runJobs`. With `db`, the tables are real.
  */
-export function createVoiceWorld({ isQueueHeld = false } = {}) {
+export function createVoiceWorld({
+  db,
+  isQueueHeld = false,
+}: {
+  db?: PrismaClient;
+  isQueueHeld?: boolean;
+} = {}) {
   const voices: Array<Record<string, unknown>> = [];
   const claims: Row[] = [];
   const spoken: string[] = [];
@@ -108,19 +115,26 @@ export function createVoiceWorld({ isQueueHeld = false } = {}) {
   const jobs = new Map<string, () => Promise<unknown>>();
   const world = {
     failure: undefined as Error | undefined,
+    /** The server stops during the provider call: no answer, no failure. */
+    isStopping: false,
     pacing: undefined as string | undefined,
     polish: (script: string, _skills?: string[]) => script,
   };
   const logger = createMockLogger();
   const ingredient = table(voices);
   const dispatches = table(claims);
-  const prisma = {
+  const prisma = db ?? {
     ingredient,
     mediaGenerationDispatch: {
       ...dispatches,
       createMany: async ({ data }: { data: Row[] }) => {
         const [claim = {}] = data;
-        if (claims.some((row) => row.sourceActionId === claim.sourceActionId))
+        const { category, organizationId, sourceActionId } = claim;
+        if (
+          claims.some((row) =>
+            matches(row, { category, organizationId, sourceActionId }),
+          )
+        )
           return { count: 0 };
         claims.push({ ...claim, updatedAt: tick() });
         return { count: 1 };
@@ -132,18 +146,21 @@ export function createVoiceWorld({ isQueueHeld = false } = {}) {
     },
     metadata: { updateMany: async () => ({ count: 1 }) },
   };
-  const voicesService = {
-    findOne: (where: Row) => ingredient.findFirst({ where }),
-    patchAll: async (where: Row, data: Row) => {
-      await ingredient.updateMany({ data, where });
-    },
-    prisma,
-  };
+  const voicesService = db
+    ? new VoicesService(db as never, logger, { get: () => undefined } as never)
+    : {
+        findOne: (where: Row) => ingredient.findFirst({ where }),
+        patchAll: async (where: Row, data: Row) => {
+          await ingredient.updateMany({ data, where });
+        },
+        prisma,
+      };
   let runJob: ((job: { input: unknown }) => Promise<unknown>) | undefined;
   const say = async (text: string, speed?: number) => {
     spoken.push(text);
     speeds.push(speed);
     await roundTrip();
+    if (world.isStopping) await new Promise(() => undefined);
     if (world.failure) throw world.failure;
     return { audioUrl: 'https://files.example/voice.wav', duration: 3 };
   };
@@ -241,7 +258,26 @@ export function createVoiceWorld({ isQueueHeld = false } = {}) {
     new VoiceActionClaimService(
       prisma as never,
       {
-        createMediaDocuments: async (_user: User, data: object) => {
+        createMediaDocuments: async (user: User, data: Row) => {
+          if (db) {
+            const {
+              extension: _extension,
+              model,
+              organizationId,
+              ...columns
+            } = data;
+            return {
+              ingredientData: await db.ingredient.create({
+                data: {
+                  ...columns,
+                  category: IngredientCategory.VOICE,
+                  modelUsed: String(model),
+                  organizationId: String(organizationId),
+                  userId: String(user.userId),
+                },
+              }),
+            };
+          }
           const id = `voice-${voices.length + 1}`;
           voices.push({ isDeleted: false, s3Key: null, ...data, id });
           return { ingredientData: { id } };
@@ -313,6 +349,7 @@ export function createVoiceWorld({ isQueueHeld = false } = {}) {
           ...dto,
         })
       ).credits,
+    jobKeys: () => [...jobs.keys()],
     /** Runs every queued job at once, as separate workers would. */
     runJobs: () => Promise.allSettled([...jobs.values()].map((run) => run())),
     speeds,
