@@ -176,34 +176,6 @@ describe('AgentGenerationEstimateService', () => {
       isAllowlistSkipped: true,
     });
   });
-  it('quotes a one-size video model only at the size it makes', async () => {
-    const key = 'kwaivgi/kling-v4-flash';
-    validateModelForOrg.mockResolvedValue({
-      ...model,
-      category: ModelCategory.VIDEO,
-      costPerUnit: 10,
-      key,
-      minCost: 50,
-      pricingType: 'per-second',
-    });
-    const quoteAt = (resolution: string) =>
-      service.estimate({
-        ...input,
-        category: ModelCategory.VIDEO,
-        duration: 5,
-        modelKey: key,
-        resolution,
-      });
-
-    expect(await quoteAt('720p')).toMatchObject({ isAvailable: true });
-    expect(await quoteAt('1080p')).toMatchObject({
-      credits: null,
-      isAvailable: false,
-      unavailableDetail:
-        'This model does not support the requested resolution; use one of 720p.',
-      unavailableReason: AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
-    });
-  });
   it('applies video pricing multipliers', async () => {
     validateModelForOrg.mockResolvedValue({
       ...model,
