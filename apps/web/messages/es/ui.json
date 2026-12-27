@@ -921,7 +921,11 @@
       "updatedAt": "Actualizado el"
     }
   },
+  "buyerOnly": {
+    "askOwner": "Un propietario o administrador puede hacerlo."
+  },
   "creditsStatus": {
+    "askOwner": "Pídeselo a un propietario o administrador",
     "buyCredits": "Comprar créditos",
     "lowLabel": "Queda poco uso",
     "lowMessage": "Recarga para que las generaciones y las automatizaciones no se bloqueen.",

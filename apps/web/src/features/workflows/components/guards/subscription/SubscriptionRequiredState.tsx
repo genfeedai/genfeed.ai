@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonSize, ButtonVariant, CardEmptySize } from '@genfeedai/contracts';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -17,9 +18,11 @@ export default function SubscriptionRequiredState({
   return (
     <EmptyState
       actions={
-        <Button asChild size={ButtonSize.SM} variant={ButtonVariant.DEFAULT}>
-          <Link href={manageHref}>{manageLabel}</Link>
-        </Button>
+        <BuyerOnly>
+          <Button asChild size={ButtonSize.SM} variant={ButtonVariant.DEFAULT}>
+            <Link href={manageHref}>{manageLabel}</Link>
+          </Button>
+        </BuyerOnly>
       }
       className="mx-auto max-w-2xl"
       description={

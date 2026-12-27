@@ -21,6 +21,7 @@ import {
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import CollectionList from '@ui/collection/CollectionList';
@@ -236,15 +237,17 @@ function AgentHubActions({
       <CollectionItemActions
         overflow={[runNowAction, runWorkflowAction, toggleAction]}
         primary={
-          <Button
-            asChild
-            size={ButtonSize.SM}
-            variant={ButtonVariant.SECONDARY}
-          >
-            <Link href={settingsHref(APP_ROUTES.SETTINGS.CREDITS)}>
-              {translate('topUp')}
-            </Link>
-          </Button>
+          <BuyerOnly>
+            <Button
+              asChild
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
+            >
+              <Link href={settingsHref(APP_ROUTES.SETTINGS.CREDITS)}>
+                {translate('topUp')}
+              </Link>
+            </Button>
+          </BuyerOnly>
         }
       />
     );

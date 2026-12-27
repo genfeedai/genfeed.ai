@@ -1,4 +1,5 @@
 import { BetterAuthService } from '@api/auth/better-auth/better-auth.service';
+import { BillingPayerService } from '@api/collections/billing-accounts/services/billing-payer.service';
 import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
@@ -63,6 +64,7 @@ export class MarketplaceCreditPurchaseService {
     private readonly creditsUtilsService: CreditsUtilsService,
     private readonly creditTransactionsService: CreditTransactionsService,
     private readonly betterAuthService: BetterAuthService,
+    private readonly billingPayer: BillingPayerService,
   ) {}
 
   @HandleErrors('pay for marketplace listing with credits', 'marketplace')
@@ -86,12 +88,7 @@ export class MarketplaceCreditPurchaseService {
     // key space cannot be shared with another organization.
     const callKey = `marketplace-purchase:${organizationId}:${userId}:${listingId}:${input.idempotencyKey.trim()}`;
 
-    // An attempt whose credits went back is over. Charging it again would be
-    // a no-op on the ledger (the charge key already exists), so a retry of the
-    // same attempt could complete the listing without a net payment.
-    if (await this.wasReturned(organizationId, callKey)) {
-      throw new ConflictException(ATTEMPT_ENDED_MESSAGE);
-    }
+    const alreadyCharged = await this.admitAttempt(callKey, input);
 
     // Both tokens are signed before any credit moves, so a signing failure
     // cannot leave credits taken with no way to record or undo the purchase.
@@ -105,7 +102,6 @@ export class MarketplaceCreditPurchaseService {
     // A retry of an attempt that already took credits keeps the amount it
     // took, whatever the listing costs now: the marketplace then records, or
     // refuses, that same amount, and a refusal returns exactly what was taken.
-    const alreadyCharged = await this.chargedCredits(organizationId, callKey);
     const credits = alreadyCharged ?? (await this.quotePrice(listingId));
 
     await this.takeCredits({
@@ -211,6 +207,30 @@ export class MarketplaceCreditPurchaseService {
     throw new ServiceUnavailableException(
       'The marketplace could not record your purchase. Your credits were returned.',
     );
+  }
+
+  /**
+   * Refuses an attempt that is over or that the buyer may not start; answers
+   * the credits it already took, null when it took none.
+   */
+  private async admitAttempt(
+    callKey: string,
+    { organizationId, userId }: { organizationId: string; userId: string },
+  ): Promise<number | null> {
+    // An attempt whose credits went back is over. Charging it again would be
+    // a no-op on the ledger (the charge key already exists), so a retry of the
+    // same attempt could complete the listing without a net payment.
+    if (await this.wasReturned(organizationId, callKey)) {
+      throw new ConflictException(ATTEMPT_ENDED_MESSAGE);
+    }
+
+    // An attempt that already took credits may finish, whatever happened to the
+    // buyer's role since: stopping it would leave the credits taken for nothing.
+    const charged = await this.chargedCredits(organizationId, callKey);
+    if (charged === null) {
+      await this.billingPayer.requirePurchaser(organizationId, userId);
+    }
+    return charged;
   }
 
   /** The purchase exists in the marketplace and this attempt paid for it. */

@@ -21,6 +21,7 @@ import {
   getJsonApiErrorMessage,
 } from '@services/core/json-api-error-message';
 import { useQueryClient } from '@tanstack/react-query';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import CreativeAppNewPane from '@ui/layout/creative-app-new-pane/CreativeAppNewPane';
 import CreativeAppPromptBar from '@ui/layout/creative-app-prompt-bar/CreativeAppPromptBar';
 import ProjectChoicePrompt from '@ui/layout/project-choice-prompt/ProjectChoicePrompt';
@@ -339,15 +340,23 @@ export default function TurboNewPane() {
       )
     : null;
   const workflowNoticeLink =
-    automationAccess.reason === 'subscription-required'
-      ? {
-          href: settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION),
-          label: t('manageSubscription'),
-        }
-      : {
-          href: orgHref(APP_ROUTES.APPS.ORGANIZATION),
-          label: t('manageModules'),
-        };
+    automationAccess.reason === 'subscription-required' ? (
+      <BuyerOnly>
+        <Link
+          href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}
+          className="underline underline-offset-4"
+        >
+          {t('manageSubscription')}
+        </Link>
+      </BuyerOnly>
+    ) : (
+      <Link
+        href={orgHref(APP_ROUTES.APPS.ORGANIZATION)}
+        className="underline underline-offset-4"
+      >
+        {t('manageModules')}
+      </Link>
+    );
   const hasNoWorkflows =
     !isIdeas && isWorkflowEnabled && !loading && workflows.length === 0;
 
@@ -495,13 +504,7 @@ export default function TurboNewPane() {
         )}
         {workflowNotice && !isIdeas ? (
           <p className="text-center text-sm text-muted-foreground">
-            {workflowNotice}{' '}
-            <Link
-              href={workflowNoticeLink.href}
-              className="underline underline-offset-4"
-            >
-              {workflowNoticeLink.label}
-            </Link>
+            {workflowNotice} {workflowNoticeLink}
           </p>
         ) : null}
         {!isIdeas && isWorkflowEnabled && loading ? (

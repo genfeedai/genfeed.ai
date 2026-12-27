@@ -11,6 +11,7 @@ import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-a
 import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { NotificationsService } from '@services/core/notifications.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import {
   Alert,
   AlertActions,
@@ -237,11 +238,13 @@ function PublishingCapsForm() {
         <Alert variant="note">
           <AlertDescription>{translate('notice.trial')}</AlertDescription>
           <AlertActions>
-            <Button asChild size={ButtonSize.SM}>
-              <Link href={APP_ROUTES.ONBOARDING.PLANS}>
-                {translate('notice.choosePlan')}
-              </Link>
-            </Button>
+            <BuyerOnly>
+              <Button asChild size={ButtonSize.SM}>
+                <Link href={APP_ROUTES.ONBOARDING.PLANS}>
+                  {translate('notice.choosePlan')}
+                </Link>
+              </Button>
+            </BuyerOnly>
           </AlertActions>
         </Alert>
       ) : null}
@@ -250,11 +253,13 @@ function PublishingCapsForm() {
           <AlertTitle>{translate('notice.creditsTitle')}</AlertTitle>
           <AlertDescription>{translate('notice.creditsBody')}</AlertDescription>
           <AlertActions>
-            <Button asChild size={ButtonSize.SM}>
-              <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
-                {translate('notice.choosePlan')}
-              </Link>
-            </Button>
+            <BuyerOnly>
+              <Button asChild size={ButtonSize.SM}>
+                <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
+                  {translate('notice.choosePlan')}
+                </Link>
+              </Button>
+            </BuyerOnly>
           </AlertActions>
         </Alert>
       ) : null}

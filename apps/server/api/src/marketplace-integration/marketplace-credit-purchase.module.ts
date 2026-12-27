@@ -1,4 +1,5 @@
 import { BetterAuthModule } from '@api/auth/better-auth/better-auth.module';
+import { BillingAccountsModule } from '@api/collections/billing-accounts/billing-accounts.module';
 import { CreditsModule } from '@api/collections/credits/credits.module';
 import { MarketplaceCreditPurchaseService } from '@api/marketplace-integration/marketplace-credit-purchase.service';
 import { MarketplaceIntegrationModule } from '@api/marketplace-integration/marketplace-integration.module';
@@ -17,6 +18,7 @@ import { Module } from '@nestjs/common';
   controllers: [MarketplacePurchaseController],
   imports: [
     BetterAuthModule,
+    BillingAccountsModule,
     ConfigModule,
     CreditsModule,
     LoggerModule,
