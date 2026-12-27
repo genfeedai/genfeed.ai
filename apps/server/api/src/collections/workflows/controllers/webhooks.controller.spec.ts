@@ -1,6 +1,7 @@
 import { WebhooksController } from '@api/collections/workflows/controllers/webhooks.controller';
 import { WorkflowWebhookService } from '@api/collections/workflows/services/workflow-webhook.service';
 import { IS_PUBLIC_KEY } from '@libs/decorators/public.decorator';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -21,6 +22,7 @@ async function expectUnauthorized(promise: Promise<unknown>): Promise<void> {
 
 describe('WebhooksController', () => {
   let controller: WebhooksController;
+  const logger = createMockLogger();
 
   const mockWorkflow = {
     id: { toString: () => 'workflow123' },
@@ -43,12 +45,7 @@ describe('WebhooksController', () => {
         },
         {
           provide: LoggerService,
-          useValue: {
-            debug: vi.fn(),
-            error: vi.fn(),
-            log: vi.fn(),
-            warn: vi.fn(),
-          },
+          useValue: logger,
         },
       ],
     }).compile();
@@ -254,6 +251,43 @@ describe('WebhooksController', () => {
         expect(result.data.runId).toBe('run123');
       });
     });
+
+    it.each([
+      ['a started run', 'none', undefined],
+      ['a wrong secret', 'secret', undefined],
+      ['an unknown auth type', 'hmac', undefined],
+      ['a failed start', 'none', new Error('boom')],
+    ])(
+      'names the workflow, never the webhook address, when it logs %s',
+      async (_case, webhookAuthType, failure) => {
+        mockWorkflowWebhookService.findByWebhookId.mockResolvedValue({
+          ...mockWorkflow,
+          webhookAuthType,
+        });
+        if (failure) {
+          mockWorkflowWebhookService.triggerViaWebhook.mockRejectedValue(
+            failure,
+          );
+        } else {
+          mockWorkflowWebhookService.triggerViaWebhook.mockResolvedValue({
+            runId: 'run123',
+            status: 'queued',
+          });
+        }
+
+        await controller
+          .triggerWebhook('the-address', {})
+          .catch(() => undefined);
+
+        const lines = JSON.stringify([
+          logger.log.mock.calls,
+          logger.warn.mock.calls,
+          logger.error.mock.calls,
+        ]);
+        expect(lines).toContain('workflow123');
+        expect(lines).not.toContain('the-address');
+      },
+    );
 
     it('returns a generic 500 message and logs the real error, without leaking error.message', async () => {
       const noAuthWorkflow = { ...mockWorkflow, webhookAuthType: 'none' };
