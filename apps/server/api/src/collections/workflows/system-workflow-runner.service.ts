@@ -816,8 +816,7 @@ export class SystemWorkflowRunnerService
       workflowId: input.childWorkflowId,
       workflowLabel,
     };
-    // Waiting for its provider or a reviewer. The run finishes on its own and
-    // records its own result, which the batch results read from there.
+    // Waits for its provider or a reviewer; the batch results read its own run.
     if (execution.status === WorkflowExecutionStatus.RUNNING) {
       return { provenance, result: { status: 'running' } };
     }
@@ -835,12 +834,10 @@ export class SystemWorkflowRunnerService
   private resolvePinnedChildResult(
     execution: WorkflowExecutionResult,
   ): unknown {
-    for (const nodeResult of [...execution.nodeResults].reverse()) {
-      if (nodeResult.output !== undefined) {
-        return nodeResult.output;
-      }
-    }
-    return {};
+    const last = execution.nodeResults.findLast(
+      (nodeResult) => nodeResult.output !== undefined,
+    );
+    return last ? last.output : {};
   }
 
   private async executeChild(
