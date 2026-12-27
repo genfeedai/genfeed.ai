@@ -50,12 +50,16 @@ describe.skipIf(!connectionString)(
     const http = {
       get: vi.fn(
         (
-          _url: string,
+          url: string,
           { params }: { params: { count: number; start: number } },
         ) =>
           of({
             data: {
-              elements: listed
+              // A captured reply is kept as a post too; it has no comments.
+              elements: (url.includes(encodeURIComponent(postUrn))
+                ? listed
+                : []
+              )
                 .slice(params.start, params.start + params.count)
                 .map(({ id, isOwn, text }) => ({
                   actor: `urn:li:person:${isOwn ? accountId : 'reader'}`,
@@ -92,10 +96,11 @@ describe.skipIf(!connectionString)(
     });
     const sync = (limit = 25) => inbox.ingestLinkedInComments(scope, { limit });
     /** The extension records a reply the brand wrote on LinkedIn itself. */
-    const capture = (externalId: string) =>
+    const capture = (externalId: string, author?: { externalId: string }) =>
       recordExternalPublicationWrite(
         asPrismaService(prisma),
         {
+          author,
           brandId,
           contextUrl: `https://www.linkedin.com/feed/update/${postUrn}/`,
           description: 'our own reply',
@@ -174,20 +179,30 @@ describe.skipIf(!connectionString)(
     });
     afterAll(() => prisma.$disconnect());
 
-    it('receives a comment written before a reply the extension captured', async () => {
-      const [a, b, own, c] = ['a', 'b', 'own', 'c'].map(comment);
-      listed = [a];
-      await sync();
-      listed = [a, b, own, c];
-      await capture(own.id);
+    it.each([
+      ['known as sent before the sync', true, SocialMessageDirection.OUTBOUND],
+      ['recognised by the sync', false, SocialMessageDirection.OBSERVED],
+    ])(
+      'receives a comment written before a captured reply %s',
+      async (_case, isAuthorKnown, captured) => {
+        const [a, b, own, c] = ['a', 'b', 'own', 'c'].map(comment);
+        listed = [a];
+        await sync();
+        listed = [a, b, own, c];
+        await capture(
+          own.id,
+          isAuthorKnown ? { externalId: accountId } : undefined,
+        );
+        expect(await stored(captured)).toEqual([own.id]);
 
-      expect(await sync()).toMatchObject({ messagesCreated: 2 });
+        expect(await sync()).toMatchObject({ messagesCreated: 2 });
 
-      expect(await stored(SocialMessageDirection.INBOUND)).toEqual(
-        [a.id, b.id, c.id].sort(),
-      );
-      expect(await stored(SocialMessageDirection.OUTBOUND)).toEqual([own.id]);
-    });
+        expect(await stored(SocialMessageDirection.INBOUND)).toEqual(
+          [a.id, b.id, c.id].sort(),
+        );
+        expect(await stored(SocialMessageDirection.OUTBOUND)).toEqual([own.id]);
+      },
+    );
 
     it('reads on past pages that hold only own replies or no text', async () => {
       const [a, own1, own2, own3, own4, late] = [
