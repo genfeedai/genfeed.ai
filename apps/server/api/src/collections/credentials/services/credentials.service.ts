@@ -32,12 +32,11 @@ import { patchCredentialIfUnchanged } from '@api/collections/credentials/utils/c
 import {
   accountlessConnectionData,
   hashOAuthRequestToken,
-  REAPED_PENDING_CREDENTIAL_DATA,
   requireCredentialRelationId,
+  retireStalePendingCredentials,
 } from '@api/collections/credentials/utils/credential-persistence.util';
 import { emitCredentialConnectionSettled } from '@api/collections/credentials/utils/credential-profile-event.util';
 import { createAndAttachCredentialTag } from '@api/collections/credentials/utils/credential-tag.util';
-import { OAUTH_CONNECT_INTENT_STORAGE_KEY } from '@api/collections/credentials/utils/oauth-connect-intent.util';
 import {
   buildPendingOAuthFilter,
   claimedPendingOAuthFilter,
@@ -68,7 +67,6 @@ import {
   CredentialPlatform,
   FileInputType,
   fromPrismaCredentialPlatform,
-  toPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -78,6 +76,29 @@ import { Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
 export type { ResolveBrandAccountOptions } from '@api/collections/credentials/credential.types';
+
+/** Reconnect intent lives on warmupSignals, never in the OAuth state nonce. */
+const OAUTH_CONNECT_INTENT_STORAGE_KEY = 'oauthConnectIntent';
+
+function readPlainRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+/** Recover the reconnect-intent credential id stored on a pending credential, if any. */
+export function extractReconnectCredentialIdFromWarmupSignals(
+  warmupSignals: unknown,
+): string | undefined {
+  const intent = readPlainRecord(
+    readPlainRecord(warmupSignals)[OAUTH_CONNECT_INTENT_STORAGE_KEY],
+  );
+  const candidate = intent.reconnectCredentialId;
+
+  return typeof candidate === 'string' && candidate.trim().length > 0
+    ? candidate
+    : undefined;
+}
 
 /** Postgres reports a partial-unique collision as Prisma error P2002. */
 function isUniqueConstraintViolation(error: unknown): boolean {
@@ -462,38 +483,18 @@ export class CredentialsService
     } as unknown as CreateCredentialDto);
   }
 
-  /**
-   * Retire the caller's own abandoned connect attempts for this brand and
-   * platform so they cannot accumulate. Only rows that never reached the
-   * provider callback qualify: unidentified, unconnected, and older than the
-   * OAuth state TTL.
-   */
+  /** Retire the caller's own abandoned connect attempts for this platform. */
   private async reapStalePendingCredentials(
     brandId: string,
     organizationId: string,
     userId: string,
     platform: CredentialPlatform,
   ): Promise<void> {
-    const prismaPlatform = toPrismaCredentialPlatform(platform);
-
-    if (!prismaPlatform) {
-      return;
-    }
-
-    await this.prisma.credential.updateMany({
-      data: REAPED_PENDING_CREDENTIAL_DATA,
-      where: {
-        brandId,
-        externalId: null,
-        // A lapsed ads-only Facebook login has a name; an attempt never does.
-        externalName: null,
-        isConnected: false,
-        isDeleted: false,
-        organizationId,
-        platform: prismaPlatform,
-        updatedAt: { lt: new Date(Date.now() - OAUTH_STATE_TTL_MS) },
-        userId,
-      },
+    await retireStalePendingCredentials(this.prisma, {
+      brandId,
+      organizationId,
+      platform,
+      userId,
     });
   }
 

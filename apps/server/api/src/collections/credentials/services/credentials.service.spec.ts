@@ -21,9 +21,11 @@ import {
   CREDENTIAL_PROFILE_SYNCED_EVENT,
 } from '@api/collections/credentials/constants/credential-events.constants';
 import { CredentialCryptoService } from '@api/collections/credentials/services/credential-crypto.service';
-import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import {
+  CredentialsService,
+  extractReconnectCredentialIdFromWarmupSignals,
+} from '@api/collections/credentials/services/credentials.service';
 import { ProviderAccountPurgeService } from '@api/collections/credentials/services/provider-account-purge.service';
-import { extractReconnectCredentialIdFromWarmupSignals } from '@api/collections/credentials/utils/oauth-connect-intent.util';
 
 import { CredentialPlatform, SubscriptionTier } from '@genfeedai/contracts';
 import { asConfigService } from '@libs/config/config.mock';
