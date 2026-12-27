@@ -397,6 +397,10 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
       async ({ data }: { data: Partial<typeof context.row> }) =>
         Object.assign(context.row, data),
     );
+    context.prisma.agentStrategy.findFirst.mockImplementation(
+      async ({ where }: { where: { isActive?: boolean } }) =>
+        where.isActive && !context.row.isActive ? null : context.row,
+    );
     const sentAlerts: unknown[] = [];
     const dispatchedRuns: unknown[] = [];
     context.activityRecorder.recordInTransaction.mockImplementation(
