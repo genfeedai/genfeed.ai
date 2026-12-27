@@ -96,12 +96,6 @@ const ACCOUNT_ROUTES: ReadonlyArray<
     'PATCH',
   ],
   [
-    'PATCH /users/me/organizations/:organizationId',
-    UsersRelationshipsController,
-    UsersRelationshipsController.prototype.updateOrganizationSelection,
-    'PATCH',
-  ],
-  [
     'PATCH /users/me/brands/:brandId',
     UsersRelationshipsController,
     UsersRelationshipsController.prototype.updateBrandSelection,
