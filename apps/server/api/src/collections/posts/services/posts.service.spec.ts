@@ -604,6 +604,93 @@ describe('PostsService batchSchedule', () => {
     expect(post.create).not.toHaveBeenCalled();
   });
 
+  describe('Instagram Reel scheduling', () => {
+    const reel = {
+      brandId: 'brand-1',
+      category: PostCategory.REEL,
+      credentialId: 'credential-1',
+      description: 'Reel',
+      label: 'Reel',
+      organizationId: 'org-1',
+      platform: CredentialPlatform.INSTAGRAM,
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+      targetSettings: { placement: 'reel' },
+      userId: 'user-1',
+      visibility: PostVisibility.PUBLIC,
+    };
+    const photo = { id: 'photo', category: 'IMAGE' };
+
+    it('checks the attached file even if the post category says Reel', async () => {
+      const { ingredient, service } = makeService();
+      ingredient.findMany.mockReturnValue([photo]);
+      const error = await captureChannelTargetError(
+        service.create({ ...reel, ingredients: [photo.id] }, []),
+      );
+      expect(error.getResponse()).toMatchObject({
+        detail: expect.stringContaining('Add a video'),
+      });
+    });
+
+    it.each([{ ingredients: ['photo'] }, { description: 'New caption' }])(
+      'checks new and existing photos on a scheduled Reel edit %j',
+      async (edit) => {
+        const { ingredient, post, service } = makeService();
+        ingredient.findMany.mockReturnValue([photo]);
+        post.findFirst.mockResolvedValue({
+          ...reel,
+          id: 'post-1',
+          isDeleted: false,
+          parentId: null,
+          publishApprovalId: null,
+          _count: { children: 0, ingredientLinks: 1 },
+          ingredientLinks: [
+            {
+              ingredient: edit.ingredients
+                ? { id: 'clip', category: 'VIDEO' }
+                : photo,
+            },
+          ],
+        });
+        const error = await captureChannelTargetError(
+          service.patch('post-1', edit, []),
+        );
+        expect(error.getResponse()).toMatchObject({
+          detail: expect.stringContaining('Add a video'),
+        });
+      },
+    );
+
+    it('reports the reason for an image-only Reel skipped in a batch', async () => {
+      const { ingredient, post, service } = makeService();
+      ingredient.findMany.mockReturnValue([photo]);
+      post.findMany.mockResolvedValue([
+        { ...reel, id: 'post-1', parentId: null },
+      ]);
+      const result = await service.batchSchedule(
+        [
+          {
+            ingredientIds: [photo.id],
+            postId: 'post-1',
+            scheduledDate: '2027-01-01T10:00:00Z',
+            text: 'Reel',
+          },
+        ],
+        reel.organizationId,
+        reel,
+        reel.userId,
+      );
+      expect(result).toMatchObject({
+        posts: [],
+        refusedTargets: [
+          {
+            targetId: 'post-1',
+            reason: expect.stringContaining('Add a video'),
+          },
+        ],
+      });
+    });
+  });
+
   describe('channel target validation choke point on create (#5193)', () => {
     it('rejects scheduling a text-only post to a video-only platform', async () => {
       const { post, service } = makeService();
@@ -1190,7 +1277,7 @@ describe('PostsService batchSchedule', () => {
     );
 
     expect(result).toEqual({
-      invalidTargetPostIds: [],
+      refusedTargets: [],
       missingPostIds: [],
       posts: [],
     });
@@ -1304,7 +1391,7 @@ describe('PostsService batchSchedule', () => {
     expect($transaction).not.toHaveBeenCalled();
     expect(cacheService.invalidateByTags).not.toHaveBeenCalled();
     expect(result).toEqual({
-      invalidTargetPostIds: [],
+      refusedTargets: [],
       missingPostIds: ['post-foreign'],
       posts: [],
     });

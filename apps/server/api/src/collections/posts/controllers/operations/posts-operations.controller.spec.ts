@@ -973,7 +973,7 @@ Tweet 3: Tech innovation is changing the world.`,
       // items scheduled (#5193: an unresolved id now excludes the item).
       mockIngredientsService.findByIds.mockResolvedValue([mockIngredient]);
       mockPostsService.batchSchedule.mockResolvedValue({
-        invalidTargetPostIds: [],
+        refusedTargets: [],
         missingPostIds: [],
         posts: [
           { ...mockPost, status: PostStatus.SCHEDULED },
@@ -1002,6 +1002,26 @@ Tweet 3: Tech innovation is changing the world.`,
         }),
       ).rejects.toMatchObject({ status: HttpStatus.NOT_FOUND });
       expect(mockPostsService.batchSchedule).not.toHaveBeenCalled();
+    });
+
+    it('returns the refusal beside the successfully scheduled posts', async () => {
+      const refusedTargets = [
+        { targetId: testId('other'), reason: 'Add a video.' },
+      ];
+      mockPostsService.batchSchedule.mockResolvedValue({
+        missingPostIds: [],
+        posts: [mockPost],
+        refusedTargets,
+      });
+      const result = await controller.batchUpdate(
+        mockRequest,
+        turboRunScheduleDto,
+        mockUser,
+      );
+      expect(result).toMatchObject({
+        data: [mockPost],
+        meta: { refusedTargets },
+      });
     });
 
     it('should schedule the whole batch with one service call', async () => {
@@ -1078,7 +1098,7 @@ Tweet 3: Tech innovation is changing the world.`,
       // The scoped read inside batchSchedule reports ids outside the
       // organization instead of the controller probing each one.
       mockPostsService.batchSchedule.mockResolvedValueOnce({
-        invalidTargetPostIds: [],
+        refusedTargets: [],
         missingPostIds: [postId, testId('other')],
         posts: [],
       });
