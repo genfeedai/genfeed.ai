@@ -16,6 +16,12 @@ type CheckoutCustomerInput = {
   userId: string;
 };
 
+type CheckoutCustomer = {
+  /** Only a billing administrator may take a saved card off the account. */
+  canRemoveCards: boolean;
+  stripeCustomerId: string;
+};
+
 /**
  * Finds the one Stripe customer an organization pays with, creating what is
  * missing: billing account, customer and subscription record. Only somebody who
@@ -32,11 +38,11 @@ export class CheckoutCustomerService {
     private readonly billingAccountsService: BillingAccountsService,
   ) {}
 
-  async resolveStripeCustomerId({
+  async resolveCustomer({
     billingEmail,
     organizationId,
     userId,
-  }: CheckoutCustomerInput): Promise<string> {
+  }: CheckoutCustomerInput): Promise<CheckoutCustomer> {
     const [existingSubscription, organization] = await Promise.all([
       this.subscriptionsService.findByOrganizationId(organizationId),
       this.organizationsService.findOne({
@@ -83,6 +89,12 @@ export class CheckoutCustomerService {
       await this.subscriptionsService.patch(subscription.id, { customerId });
     }
 
-    return stripeCustomerId;
+    return {
+      canRemoveCards: await this.billingAccountsService.canAdminister(
+        account.id,
+        userId,
+      ),
+      stripeCustomerId,
+    };
   }
 }

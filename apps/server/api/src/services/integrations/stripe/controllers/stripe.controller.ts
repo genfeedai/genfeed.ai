@@ -191,8 +191,8 @@ export class StripeController {
 
       const userId = dbUser.id.toString();
 
-      const stripeCustomerId =
-        await this.checkoutCustomerService.resolveStripeCustomerId({
+      const { canRemoveCards, stripeCustomerId } =
+        await this.checkoutCustomerService.resolveCustomer({
           billingEmail: email,
           organizationId: user.organizationId,
           userId,
@@ -208,7 +208,7 @@ export class StripeController {
         origin,
         quantity,
         redirectUrls,
-        { organizationId: user.organizationId },
+        { canRemoveCards, organizationId: user.organizationId },
         offer,
       );
 

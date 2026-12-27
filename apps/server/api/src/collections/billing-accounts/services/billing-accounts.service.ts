@@ -334,12 +334,23 @@ export class BillingAccountsService {
     userId: string;
   }): Promise<void> {
     if (await this.isOwnerOrAdmin(input.organizationId, input.userId)) return;
-    const billingRole = input.billingAccountId
-      ? await this.findRole(input.billingAccountId, input.userId)
-      : null;
-    if (!billingAccountRoleSatisfies(billingRole, MUTATING_ROLE)) {
+    if (
+      !input.billingAccountId ||
+      !(await this.canAdminister(input.billingAccountId, input.userId))
+    ) {
       throw new ForbiddenException(OWNER_OR_ADMIN_MESSAGE);
     }
+  }
+
+  /** Whether somebody may change how an account pays, not only pay for it. */
+  async canAdminister(
+    billingAccountId: string,
+    userId: string,
+  ): Promise<boolean> {
+    return billingAccountRoleSatisfies(
+      await this.findRole(billingAccountId, userId),
+      MUTATING_ROLE,
+    );
   }
 
   private async isOwnerOrAdmin(

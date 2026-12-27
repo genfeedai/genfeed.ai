@@ -757,7 +757,7 @@ export class StripeService {
     origin: string,
     quantity: number = 1000,
     redirectUrls?: { success: string; cancel: string },
-    billingContext?: { organizationId: string },
+    billingContext?: { canRemoveCards?: boolean; organizationId: string },
     offer?: CheckoutOffer,
     expiresAt?: Date,
   ): Promise<StripeCheckoutSession> {
@@ -785,7 +785,9 @@ export class StripeService {
         },
         allowed_payment_method_types: ['card'],
         saved_payment_method_options: {
-          payment_method_remove: 'enabled',
+          payment_method_remove: billingContext?.canRemoveCards
+            ? 'enabled'
+            : 'disabled',
           payment_method_save: 'enabled',
         },
         tax_id_collection: {

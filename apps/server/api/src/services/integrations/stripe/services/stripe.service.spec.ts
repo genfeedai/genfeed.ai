@@ -142,6 +142,34 @@ describe('StripeService', () => {
       expect(params).not.toHaveProperty('payment_method_types');
     });
 
+    it.each([
+      [true, 'enabled'],
+      [false, 'disabled'],
+    ])(
+      'when the payer may remove saved cards is %s, removal is %s',
+      async (canRemoveCards, removal) => {
+        const createSpy = vi
+          .spyOn(service.stripe.checkout.sessions, 'create')
+          .mockResolvedValue(checkoutSessionResponse('sess'));
+
+        await service.createPaymentSession(
+          'cust',
+          'payg_id',
+          'http://origin',
+          2_000,
+          undefined,
+          { canRemoveCards, organizationId: 'org_1' },
+        );
+
+        expect(createSpy.mock.calls[0]?.[0]).toMatchObject({
+          saved_payment_method_options: {
+            payment_method_remove: removal,
+            payment_method_save: 'enabled',
+          },
+        });
+      },
+    );
+
     it('should pass quantity to stripe checkout', async () => {
       const createSpy = vi
         .spyOn(service.stripe.checkout.sessions, 'create')

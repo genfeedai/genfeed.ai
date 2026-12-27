@@ -10,10 +10,12 @@ const ORGANIZATION = { id: 'org-1', label: 'Acme' };
 
 function setup({
   organization = ORGANIZATION,
+  isBillingAdministrator = true,
   mayPay = true,
   subscription = null,
 }: {
   organization?: typeof ORGANIZATION | null;
+  isBillingAdministrator?: boolean;
   mayPay?: boolean;
   subscription?: {
     customerId: string;
@@ -59,6 +61,7 @@ function setup({
       },
     } as unknown as OrganizationBillingAccountService,
     {
+      canAdminister: async () => isBillingAdministrator,
       ensureForOrganization: async (input: Record<string, unknown>) =>
         billingAccounts.push(input),
       requirePayer: async () => {
@@ -76,11 +79,14 @@ describe('CheckoutCustomerService', () => {
     const { provisioned, service, subscriptions } = setup();
 
     await expect(
-      service.resolveStripeCustomerId({
+      service.resolveCustomer({
         organizationId: 'org-1',
         userId: 'user-1',
       }),
-    ).resolves.toBe('cus_1');
+    ).resolves.toEqual({
+      canRemoveCards: true,
+      stripeCustomerId: 'cus_1',
+    });
 
     expect(provisioned).toEqual([
       expect.objectContaining({
@@ -106,7 +112,7 @@ describe('CheckoutCustomerService', () => {
       },
     });
 
-    await service.resolveStripeCustomerId({
+    await service.resolveCustomer({
       billingEmail: 'owner@example.com',
       organizationId: 'org-1',
       userId: 'user-1',
@@ -120,13 +126,21 @@ describe('CheckoutCustomerService', () => {
     ]);
   });
 
+  it('leaves the saved cards alone for a payer without a billing role', async () => {
+    const { service } = setup({ isBillingAdministrator: false });
+
+    await expect(
+      service.resolveCustomer({ organizationId: 'org-1', userId: 'admin-1' }),
+    ).resolves.toMatchObject({ canRemoveCards: false });
+  });
+
   it('creates nothing for a person who may not pay for the organization', async () => {
     const { billingAccounts, provisioned, service, subscriptions } = setup({
       mayPay: false,
     });
 
     await expect(
-      service.resolveStripeCustomerId({
+      service.resolveCustomer({
         organizationId: 'org-1',
         userId: 'user-2',
       }),
@@ -140,7 +154,7 @@ describe('CheckoutCustomerService', () => {
     const { provisioned, service } = setup({ organization: null });
 
     await expect(
-      service.resolveStripeCustomerId({
+      service.resolveCustomer({
         organizationId: 'org-404',
         userId: 'user-1',
       }),

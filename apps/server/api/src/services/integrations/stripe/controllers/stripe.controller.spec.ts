@@ -98,7 +98,9 @@ describe('StripeController', () => {
     resolveOrProvision: ReturnType<typeof vi.fn>;
   };
   let billingAccountsService: {
+    canAdminister: ReturnType<typeof vi.fn>;
     ensureForOrganization: ReturnType<typeof vi.fn>;
+    requirePayer: ReturnType<typeof vi.fn>;
     requireRole: ReturnType<typeof vi.fn>;
     resolveForOrganization: ReturnType<typeof vi.fn>;
   };
@@ -251,10 +253,12 @@ describe('StripeController', () => {
       }),
     };
     billingAccountsService = {
+      canAdminister: vi.fn().mockResolvedValue(true),
       ensureForOrganization: vi.fn(async (input: unknown) => {
         ensuredAccounts.push(input);
         return { id: 'ba_1' };
       }),
+      requirePayer: vi.fn().mockResolvedValue(undefined),
       requireRole: vi.fn().mockResolvedValue('OWNER'),
       resolveForOrganization: vi.fn().mockResolvedValue({ id: 'ba_1' }),
     };
@@ -333,7 +337,7 @@ describe('StripeController', () => {
       expect(checkouts).toEqual([
         {
           customer: 'cus_test123',
-          metadata: { organizationId: orgId },
+          metadata: { canRemoveCards: true, organizationId: orgId },
           origin: 'https://app.genfeed.ai',
           price: 'price_abc123',
           quantity: 1,
@@ -349,7 +353,17 @@ describe('StripeController', () => {
         mockRequest,
       );
       expect(checkouts.map(({ metadata }) => metadata)).toEqual([
-        { organizationId: orgId },
+        { canRemoveCards: true, organizationId: orgId },
+      ]);
+    });
+
+    it('leaves the saved cards alone for an admin without a billing role', async () => {
+      billingAccountsService.canAdminister.mockResolvedValue(false);
+
+      await controller.createCheckoutSession(mockUser, dto, mockRequest);
+
+      expect(checkouts.map(({ metadata }) => metadata)).toEqual([
+        { canRemoveCards: false, organizationId: orgId },
       ]);
     });
 
@@ -378,7 +392,7 @@ describe('StripeController', () => {
         'https://app.genfeed.ai',
         undefined,
         undefined,
-        { organizationId: orgId },
+        { canRemoveCards: true, organizationId: orgId },
         'onboarding-starter',
       );
     });
@@ -573,7 +587,7 @@ describe('StripeController', () => {
       expect(checkouts).toEqual([
         {
           customer: 'cus_test123',
-          metadata: { organizationId: orgId },
+          metadata: { canRemoveCards: true, organizationId: orgId },
           origin: 'https://app.genfeed.ai',
           price: 'price_payg',
           quantity: 5_000,
