@@ -157,5 +157,24 @@
     "list": "Could not load this list",
     "results": "Could not load results. Your ads are still listed below.",
     "retry": "Try again"
+  },
+  "creatives": {
+    "title": "Ad creatives",
+    "sort": "Rank by",
+    "open": "Open {name}",
+    "remix": "Remix",
+    "video": "Video",
+    "total": "ads",
+    "noPreview": "The ad platform returned no picture for this ad.",
+    "rankedBy": "Every ad that ran in these dates, highest {metric} first.",
+    "rankedByCtr": "Every ad that ran in these dates, highest CTR first. Ads with fewer than {minimum} impressions come last, because their rate is mostly chance.",
+    "empty": {
+      "title": "No ads ran in these dates",
+      "description": "Choose a longer period or another ad account."
+    },
+    "errors": {
+      "results": "Could not load results for these ads",
+      "previews": "Could not load the ad pictures. Results are still shown below."
+    }
   }
 }

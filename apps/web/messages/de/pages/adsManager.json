@@ -157,5 +157,24 @@
     "list": "Diese Liste konnte nicht geladen werden",
     "results": "Ergebnisse konnten nicht geladen werden. Deine Anzeigen sind weiterhin unten aufgeführt.",
     "retry": "Erneut versuchen"
+  },
+  "creatives": {
+    "title": "Anzeigenmotive",
+    "sort": "Sortieren nach",
+    "open": "{name} öffnen",
+    "remix": "Remixen",
+    "video": "Video",
+    "total": "Anzeigen",
+    "noPreview": "Die Werbeplattform hat für diese Anzeige kein Bild geliefert.",
+    "rankedBy": "Alle Anzeigen, die in diesem Zeitraum liefen, höchster Wert bei {metric} zuerst.",
+    "rankedByCtr": "Alle Anzeigen, die in diesem Zeitraum liefen, höchste CTR zuerst. Anzeigen mit weniger als {minimum} Impressionen stehen am Ende, weil ihre Rate meist Zufall ist.",
+    "empty": {
+      "title": "In diesem Zeitraum liefen keine Anzeigen",
+      "description": "Wähle einen längeren Zeitraum oder ein anderes Werbekonto."
+    },
+    "errors": {
+      "results": "Ergebnisse für diese Anzeigen konnten nicht geladen werden",
+      "previews": "Die Anzeigenbilder konnten nicht geladen werden. Die Ergebnisse stehen weiter unten."
+    }
   }
 }

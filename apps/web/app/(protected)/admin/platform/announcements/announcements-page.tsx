@@ -200,22 +200,30 @@ export default function AnnouncementsPage({
     try {
       const service = await getAnnouncementsService();
 
-      await service.broadcast({
+      const announcement = await service.broadcast({
         body: form.body.trim(),
-        channels: {
-          discord: form.discordEnabled,
-          twitter: form.twitterEnabled,
-        },
+        channels: [
+          ...(form.discordEnabled ? (['discord'] as const) : []),
+          ...(form.twitterEnabled ? (['twitter'] as const) : []),
+        ],
         discordChannelId: form.discordEnabled
           ? form.discordChannelId.trim()
           : undefined,
         tweetText: form.tweetText.trim() || undefined,
       });
 
-      notificationsService.success(translate('notifications.published'));
+      if (announcement.discordStatus === 'failed') {
+        notificationsService.error(translate('notifications.discordFailed'));
+      } else if (announcement.discordStatus === 'unknown') {
+        notificationsService.warning(translate('notifications.discordUnknown'));
+      } else {
+        notificationsService.success(translate('notifications.published'));
+      }
       dispatch({ type: 'SUBMIT_SUCCESS' });
 
-      logger.info('Announcement broadcast successful');
+      logger.info('Announcement broadcast finished', {
+        discordStatus: announcement.discordStatus,
+      });
     } catch (error) {
       logger.error('Failed to broadcast announcement', error);
       notificationsService.error(translate('notifications.publishFailed'));

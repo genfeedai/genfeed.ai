@@ -6,6 +6,7 @@ export const announcementAttributes = createEntityAttributes([
   'channels',
   'discordChannelId',
   'discordMessageUrl',
+  'discordStatus',
   'isDeleted',
   'publishedAt',
   'tweetId',

@@ -12,7 +12,9 @@ test.describe('All App Pages', () => {
 
   test('protected ads pages render', async ({ authenticatedPage }) => {
     expect(bucketNamed(protectedRouteBuckets, 'protected ads').routes).toEqual(
-      ['', '/campaigns'].map((suffix) => `/test-org/brand-1/ads${suffix}`),
+      ['', '/campaigns', '/creatives'].map(
+        (suffix) => `/test-org/brand-1/ads${suffix}`,
+      ),
     );
     await sweepProtectedBucket(authenticatedPage, 'protected ads');
   });

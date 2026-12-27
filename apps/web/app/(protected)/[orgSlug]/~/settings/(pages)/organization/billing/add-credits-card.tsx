@@ -2,13 +2,10 @@ import { EnvironmentService } from '@services/core/environment.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { useState } from 'react';
-import type { AddCreditsCardProps } from '@/features/settings/props/add-credits-card.props';
 import { useStartCheckout } from '@/hooks/data/subscription/use-start-checkout/use-start-checkout';
 import CreditTopUpPanel from '../credits/credit-top-up-panel';
 
-export default function AddCreditsCard({
-  secondaryAction,
-}: AddCreditsCardProps) {
+export default function AddCreditsCard() {
   const [isStartingCheckout, setIsStartingCheckout] = useState(false);
 
   const openCheckout = useStartCheckout();
@@ -53,8 +50,6 @@ export default function AddCreditsCard({
   return (
     <CreditTopUpPanel
       isStartingCheckout={isStartingCheckout}
-      secondaryAction={secondaryAction}
-      submitLabel="Add credit"
       onSubmit={handleAddCredits}
     />
   );
