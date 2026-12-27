@@ -321,18 +321,14 @@ export default function TrendsOutliers({
           <Button
             asChild
             key={example.id}
+            tooltip={example.caption}
             size={ButtonSize.SM}
             variant={ButtonVariant.LINK}
             withWrapper={false}
           >
-            <a
-              href={url}
-              rel="noopener noreferrer"
-              target="_blank"
-              title={example.caption}
-            >
+            <a href={url} rel="noopener noreferrer" target="_blank">
               @{example.creator}{' '}
-              <ExternalLink aria-hidden="true" className="size-3" />
+              <ExternalLink aria-hidden="true" className="size-3.5" />
             </a>
           </Button>
         ) : null;
@@ -590,8 +586,13 @@ export default function TrendsOutliers({
     >
       <section className="space-y-2">
         <Text as="h2" size="base" weight="semibold">
-          {translate('openings.title')}
-          {selectedNiche && ` · ${translate(`niches.${selectedNiche}`)}`}
+          <MetaLine
+            isInline
+            items={[
+              translate('openings.title'),
+              selectedNiche && translate(`niches.${selectedNiche}`),
+            ]}
+          />
         </Text>
         {!selectedNiche ? (
           <Text as="p" color="muted" size="sm">

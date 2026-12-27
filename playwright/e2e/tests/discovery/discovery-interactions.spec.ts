@@ -638,6 +638,10 @@ test.describe('Discovery — deep interactions', () => {
         { ratio: 1 },
       );
       await captureEvidence(page, testInfo, `trends-mobile-${theme}`);
+      await openings.getByRole('link', { name: '@pixel' }).hover();
+      await expect(
+        page.getByRole('tooltip', { name: '3 AI tools for editing' }),
+      ).toBeVisible();
       await chooseFilterOption(page, 'Source', /^Public trends/);
       await expect(page).toHaveURL(/source=trends/);
       await expect(openings).toHaveCount(0);
