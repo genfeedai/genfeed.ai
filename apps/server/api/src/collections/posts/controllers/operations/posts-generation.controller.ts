@@ -107,6 +107,13 @@ export class PostsGenerationController {
     private readonly textGenerationCreditsService: TextGenerationCreditsService,
   ) {}
 
+  private findSourcePost(postId: string) {
+    return this.postsService.findOne({ id: postId }, [
+      PopulatePatterns.ingredientsMinimal,
+      PopulatePatterns.credentialMinimal,
+    ]);
+  }
+
   /**
    * Generate a strict set of source-aware, brand-contextualized variations.
    * The source guard intentionally runs before CreditsGuard so missing or
@@ -285,10 +292,7 @@ export class PostsGenerationController {
     @Param('postId') postId: string,
     @Body() dto: ExpandToThreadDto,
   ): Promise<JsonApiCollectionResponse> {
-    const originalPost = await this.postsService.findOne({ id: postId }, [
-      PopulatePatterns.ingredientsMinimal,
-      PopulatePatterns.credentialMinimal,
-    ]);
+    const originalPost = await this.findSourcePost(postId);
     const existingChildren = originalPost
       ? await this.postsService.count(originalPost.organizationId, {
           parentId: postId,
@@ -370,10 +374,7 @@ export class PostsGenerationController {
     @Body() dto: EnhancePostDto,
     @CurrentUser() user: User,
   ): Promise<JsonApiSingleResponse> {
-    const post = await this.postsService.findOne({ id: postId }, [
-      PopulatePatterns.ingredientsMinimal,
-      PopulatePatterns.credentialMinimal,
-    ]);
+    const post = await this.findSourcePost(postId);
 
     const enhanceAccess = postAccessBlockReason(
       post,
@@ -433,10 +434,7 @@ export class PostsGenerationController {
     @Body() dto: ScoreSeoDto,
     @CurrentUser() user: User,
   ): Promise<JsonApiSingleResponse> {
-    const post = await this.postsService.findOne({ id: postId }, [
-      PopulatePatterns.ingredientsMinimal,
-      PopulatePatterns.credentialMinimal,
-    ]);
+    const post = await this.findSourcePost(postId);
 
     const seoAccess = postAccessBlockReason(post, user.organizationId, postId);
     if (seoAccess) {
