@@ -3,6 +3,7 @@ import {
   CLAUDE_MCP_TOOL_NAMES,
   getMcpCatalogOperations,
 } from '@genfeedai/actions';
+import { validateChannelTargetSettings } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
 import { MCP_TOOL_CAP } from '@genfeedai/mcp-kit';
 import { LoggerService } from '@libs/logger/logger.service';
 import { ClientService } from '@mcp/services/client.service';
@@ -86,6 +87,35 @@ async function build(mode: 'standard' | 'claude' = 'standard') {
   return { registry, client, logger, module };
 }
 describe('canonical MCP dispatch and immediate retirement', () => {
+  it('returns the schedule refusal for an image-only Reel through check_channel', async () => {
+    const { registry, client, module } = await build();
+    try {
+      client.validateSchedulerTarget.mockImplementation(async (input) =>
+        validateChannelTargetSettings(input),
+      );
+      const result = await registry.handleToolCall({
+        name: 'check_channel',
+        arguments: {
+          action: 'validate',
+          input: {
+            platform: 'instagram',
+            publishMode: 'scheduled',
+            settings: { placement: 'reel' },
+            media: [{ kind: 'image' }],
+          },
+        },
+      });
+      expect(result.structuredContent).toMatchObject({
+        data: {
+          valid: false,
+          errors: [{ message: expect.stringContaining('Add a video') }],
+        },
+      });
+    } finally {
+      await module.close();
+    }
+  });
+
   it.each(operations)(
     'rejects retired $executionName immediately without effects',
     async (operation) => {
