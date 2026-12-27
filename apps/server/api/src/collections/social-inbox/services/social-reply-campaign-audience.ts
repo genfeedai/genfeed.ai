@@ -64,6 +64,7 @@ export async function resolveAudience(
   const ids: string[] = [];
   let total = 0;
   const where = scopedWhere(organizationId, {
+    brand: { is: scopedWhere(organizationId) },
     brandId:
       brandId ?? (allowedBrandIds ? { in: allowedBrandIds } : { not: null }),
     isInboxVisible: true,

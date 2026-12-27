@@ -34,6 +34,7 @@ type StoreRecipient = Record<string, unknown> & {
 };
 
 type StoreConversation = {
+  brand?: { organizationId: string; isDeleted: boolean };
   latestMessageAt?: Date;
   createdAt?: Date;
   brandId: string | null;
@@ -60,6 +61,16 @@ function matchesWhere<T extends Record<string, unknown>>(
 
     if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
       const operator = value as Record<string, unknown>;
+      if ('is' in operator) {
+        const related = item[key];
+        return (
+          Boolean(related) &&
+          matchesWhere(
+            related as Record<string, unknown>,
+            operator.is as Record<string, unknown>,
+          )
+        );
+      }
       if ('in' in operator && Array.isArray(operator.in)) {
         return operator.in.includes(item[key]);
       }
@@ -336,6 +347,7 @@ describe('SocialReplyCampaignService', () => {
         ...SCOPE,
         id: String(index).padStart(5, '0'),
         isDeleted: false,
+        brand: { organizationId: SCOPE.organizationId, isDeleted: false },
         isInboxVisible: true,
         status: 'open',
         platform: 'instagram',
@@ -395,6 +407,35 @@ describe('SocialReplyCampaignService', () => {
       expect(context.recipients.map((r) => r.conversationId)).toEqual(
         rows.slice(0, 500).map((row) => row.id),
       );
+    });
+
+    it('refuses another organization’s brand for preview and creation, even for an inconsistent conversation reference', async () => {
+      const context = createContext();
+      const foreign = {
+        ...conversation(1),
+        brandId: 'foreign',
+        brand: { organizationId: 'other', isDeleted: false },
+      };
+      context.conversations.push(foreign, {
+        ...foreign,
+        id: 'other',
+        organizationId: 'other',
+      });
+      const selected = { ...SCOPE, brandId: foreign.brandId };
+      const preview = await context.service.previewAudience(selected, {
+        ...choice,
+        brandId: foreign.brandId,
+      });
+      expect(preview.count).toBe(0);
+      await expect(
+        context.service.createFromAudience(selected, {
+          ...draft,
+          brandId: foreign.brandId,
+          audienceToken: preview.audienceToken,
+        }),
+      ).rejects.toThrow('No eligible conversations');
+      expect(context.campaigns).toEqual([]);
+      expect(context.recipients).toEqual([]);
     });
 
     it('enrolls all 135 visible matches and excludes other brands, tenants, deleted, hidden, archived and unavailable threads', async () => {
