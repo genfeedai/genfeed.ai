@@ -59,6 +59,20 @@ export class AdsGatewayService extends HTTPBaseService {
     return this.read(platform, 'ads', { ...account, adSetId }, signal);
   }
 
+  /** The named ads. One the platform no longer returns is absent. */
+  listAdsByIds(
+    { platform, ...account }: AdsAccountScope,
+    adIds: string[],
+    signal?: AbortSignal,
+  ): Promise<UnifiedAd[]> {
+    return this.read(
+      platform,
+      'ads',
+      { ...account, adIds: adIds.join(',') },
+      signal,
+    );
+  }
+
   /** Results for every item on one level. Items with no delivery are absent. */
   listResults(
     { platform, ...account }: AdsAccountScope,
