@@ -739,7 +739,10 @@ export default function PostDetail({
             onRetryTarget={(targetId) => void retryTarget(targetId)}
             retryingTargetId={retryingTargetId}
             onReviewHref={href(APP_ROUTES.PUBLISHING.APPROVALS)}
+            onDelete={handleDeletePost}
+            onOpenDraft={(id) => router.push(href(getPublishingPostHref(id)))}
             getPostHref={(id) => href(getPublishingPostHref(id))}
+            isPublishing={isSavingSchedule || isPublishBlocked}
             post={post}
           />
           {sidebar}
@@ -867,7 +870,10 @@ export default function PostDetail({
               onRetryTarget={(targetId) => void retryTarget(targetId)}
               retryingTargetId={retryingTargetId}
               onReviewHref={href(APP_ROUTES.PUBLISHING.APPROVALS)}
+              onDelete={handleDeletePost}
+              onOpenDraft={(id) => router.push(href(getPublishingPostHref(id)))}
               getPostHref={(id) => href(getPublishingPostHref(id))}
+              isPublishing={isSavingSchedule || isPublishBlocked}
               post={post}
             />
           </>

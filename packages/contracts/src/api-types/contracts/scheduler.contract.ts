@@ -140,6 +140,28 @@ export function isRefusedSchedule(state: unknown, error: unknown): boolean {
   );
 }
 
+/** The schedule a recovery button was rendered for. A retry must not replace a newer one. */
+export const scheduleRecoveryFromSchema = z.object({
+  state: z.nativeEnum(TargetExecutionState),
+  scheduledDate: dateStringSchema.nullable(),
+});
+export type ScheduleRecoveryFrom = z.infer<typeof scheduleRecoveryFromSchema>;
+
+export function needsScheduleRecovery(
+  state: unknown,
+  error: unknown,
+  date: Date | string | null | undefined,
+  now: number,
+): boolean {
+  return (
+    isRefusedSchedule(state, error) ||
+    (!!date &&
+      (state === TargetExecutionState.FAILED ||
+        (state === TargetExecutionState.SCHEDULED &&
+          new Date(date).getTime() < now)))
+  );
+}
+
 /** Structured provider failure detail recorded against a channel target. */
 export const channelTargetErrorSchema = z.object({
   code: z.string().min(1),

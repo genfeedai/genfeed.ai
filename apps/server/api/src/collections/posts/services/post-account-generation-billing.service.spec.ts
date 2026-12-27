@@ -164,6 +164,18 @@ describe('PostAccountGenerationBillingService', () => {
   });
 
   describe('reserveRun', () => {
+    it('quotes the same single dispatch without a hold and stops a changed price', async () => {
+      expect(await service.quote(scope.organizationId, MODEL)).toBe(2);
+      expect(holds).toEqual([]);
+      modelCost = 3;
+      await expect(
+        service.reserveRun({ ...run(1), expectedCredits: 2 }),
+      ).rejects.toThrow('price changed');
+      expect(holds).toEqual([]);
+      byokKey = 'org-key';
+      expect(await service.quote(scope.organizationId, MODEL)).toBe(0);
+    });
+
     it('holds the whole run once, before any dispatch', async () => {
       balance = 100;
 

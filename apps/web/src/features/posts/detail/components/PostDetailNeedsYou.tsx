@@ -7,7 +7,10 @@ import {
   PostStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import { isRefusedSchedule } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import {
+  isRefusedSchedule,
+  needsScheduleRecovery,
+} from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { isPostAwaitingReview } from '@helpers/content/post-review.helper';
 import { publishRecovery } from '@helpers/publisher/publish-recovery.helper';
@@ -24,12 +27,16 @@ import { Button } from '@ui/primitives/button';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
+import PostScheduleRecovery from './PostScheduleRecovery';
 
 export interface PostDetailNeedsYouProps {
   post: IPost;
   isPublished: boolean;
   /** Approves a post a publish hold paused; the member's yes is the review. */
   onApproveHeld?: () => void;
+  onOpenDraft?: (id: string) => void;
+  onDelete?: () => void;
+  isPublishing?: boolean;
   getPostHref?: (id: string) => string;
   onPublishNow?: () => void;
   /** Re-arms a failed post; a failed post cannot be published again as new. */
@@ -75,6 +82,9 @@ export default function PostDetailNeedsYou({
   isPublished,
   onApproveHeld,
   onPublishNow,
+  onOpenDraft,
+  onDelete,
+  isPublishing,
   getPostHref,
   onRetryPublish,
   onReviewHref,
@@ -121,10 +131,23 @@ export default function PostDetailNeedsYou({
     return () => clearTimeout(timer);
   }, [isPublished, isRefused, post.targetExecutionState, scheduledAt]);
 
+  const showRecovery =
+    !isPublished &&
+    !isWaitingForConversion &&
+    !!post.credentialId &&
+    !!post.platform &&
+    !!onOpenDraft &&
+    !!onDelete &&
+    needsScheduleRecovery(
+      post.targetExecutionState,
+      post.targetError,
+      post.scheduledDate,
+      now,
+    );
   const items = useMemo<NeedsYouItem[]>(() => {
     const results: NeedsYouItem[] = [];
 
-    if (isRefused && !isPublished) {
+    if (!showRecovery && isRefused && !isPublished) {
       results.push({
         id: 'stopped',
         isFailure: true,
@@ -133,7 +156,11 @@ export default function PostDetailNeedsYou({
         }),
         detail: post.targetError?.message,
       });
-    } else if (post.status === PostStatus.FAILED && onRetryPublish) {
+    } else if (
+      !showRecovery &&
+      post.status === PostStatus.FAILED &&
+      onRetryPublish
+    ) {
       const recovery = publishRecovery(post.targetError);
       results.push({
         action: recovery
@@ -207,7 +234,7 @@ export default function PostDetailNeedsYou({
       post.targetExecutionState === TargetExecutionState.SCHEDULED &&
       Boolean(post.scheduledDate) &&
       scheduledAt < now;
-    if (!isWaitingForConversion && isOverdue && onPublishNow) {
+    if (!isWaitingForConversion && !showRecovery && isOverdue && onPublishNow) {
       results.push({
         action: { label: translate('overdueAction'), onClick: onPublishNow },
         id: 'overdue',
@@ -219,6 +246,7 @@ export default function PostDetailNeedsYou({
   }, [
     failedTargets,
     isRefused,
+    showRecovery,
     getPostHref,
     isPublished,
     isWaitingForConversion,
@@ -255,9 +283,24 @@ export default function PostDetailNeedsYou({
   return (
     <CollectionSection
       className={className}
-      itemCount={items.length}
+      itemCount={items.length + (showRecovery ? 1 : 0)}
       title={translate('title')}
     >
+      {showRecovery ? (
+        <PostScheduleRecovery
+          key={post.id}
+          post={post}
+          isFuture={scheduledAt > now}
+          isPublishing={isPublishing}
+          onOpenDraft={onOpenDraft}
+          onDelete={onDelete}
+          onPublish={
+            post.targetExecutionState === TargetExecutionState.FAILED
+              ? onRetryPublish
+              : onPublishNow
+          }
+        />
+      ) : null}
       {failures.map((item) => (
         <Alert
           data-testid={`post-needs-you-row-${item.id}`}

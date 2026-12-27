@@ -1,6 +1,7 @@
 'use client';
 
 import { TargetExecutionState } from '@genfeedai/contracts';
+import { needsScheduleRecovery } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
   IPost,
@@ -277,7 +278,23 @@ export function usePostDetailActions({
       // latency can't reject the request or silently schedule it instead.
       const releases = await getReleaseGroupsService();
       const groupId = await resolveReleaseGroupId();
-      await releases.publishTargetNow(groupId, requirePostId(post));
+      const state = post.targetExecutionState;
+      if (
+        state &&
+        needsScheduleRecovery(
+          state,
+          post.targetError,
+          post.scheduledDate,
+          Date.now(),
+        )
+      ) {
+        await releases.publishTargetNow(groupId, requirePostId(post), {
+          state,
+          scheduledDate: post.scheduledDate
+            ? new Date(post.scheduledDate).toISOString()
+            : null,
+        });
+      } else await releases.publishTargetNow(groupId, requirePostId(post));
       await fetchPost();
       notificationsService.success('Publishing now');
     } catch (err) {
