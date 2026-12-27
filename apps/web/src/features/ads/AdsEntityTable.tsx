@@ -103,14 +103,14 @@ export default function AdsEntityTable({
     resultColumn('spend', (value) =>
       formatAdMoney(value, account.currency, locale),
     ),
+    resultColumn('conversions', formatFullNumber),
+    resultColumn('roas', (value) => formatAdRoas(value, locale)),
     resultColumn('impressions', formatFullNumber),
+    resultColumn('clicks', formatFullNumber),
+    resultColumn('ctr', (value) => formatAdRate(value, locale)),
     ...(account.platform === AdsPlatform.META
       ? [resultColumn('reach', formatFullNumber)]
       : []),
-    resultColumn('clicks', formatFullNumber),
-    resultColumn('ctr', (value) => formatAdRate(value, locale)),
-    resultColumn('conversions', formatFullNumber),
-    resultColumn('roas', (value) => formatAdRoas(value, locale)),
   ];
 
   return (

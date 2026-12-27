@@ -169,6 +169,11 @@ test.describe('ads campaigns @core', () => {
       page.getByTestId('desktop-sidebar-rail').getByTestId('sidebar-shell'),
     ).toHaveAttribute('data-shell-current-app', 'ads');
     await expectSettledTotals(page);
+    // The results that matter most fit on a laptop without scrolling.
+    for (const name of ['Spend', 'Conversions', 'ROAS'])
+      await expect(page.getByRole('columnheader', { name })).toBeInViewport({
+        ratio: 1,
+      });
     await attachPageScreenshot(page, testInfo, 'ads-campaigns');
 
     await page
