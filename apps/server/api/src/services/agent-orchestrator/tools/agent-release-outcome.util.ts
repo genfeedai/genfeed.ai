@@ -68,34 +68,37 @@ export const createAgentRelease = traced(
   },
 );
 
-export async function writeAgentPublishAudit(
-  service: AgentPublishAuditsService | undefined,
-  params: {
-    brandId: string | null;
-    channels: string[];
-    ctx: ToolExecutionContext;
-    policy: {
-      autonomyMode: AgentAutonomyMode;
-      result: AgentPublishPolicyResult;
-    };
-    postGroupId: string;
+export const writeAgentPublishAudit = traced(
+  'writeAgentPublishAudit',
+  async (
+    service: AgentPublishAuditsService | undefined,
+    params: {
+      brandId: string | null;
+      channels: string[];
+      ctx: ToolExecutionContext;
+      policy: {
+        autonomyMode: AgentAutonomyMode;
+        result: AgentPublishPolicyResult;
+      };
+      postGroupId: string;
+    },
+  ): Promise<void> => {
+    if (!service) {
+      return;
+    }
+    await service.createAudit({
+      workflowExecutionId: params.ctx.runId ?? null,
+      agentStrategyId: params.ctx.strategyId ?? null,
+      agentThreadId: params.ctx.validatedScope?.threadId ?? null,
+      autonomyMode: params.policy.autonomyMode,
+      brandId: params.brandId,
+      channel: params.channels.join(',') || null,
+      decision: params.policy.result.decision,
+      organizationId: params.ctx.organizationId,
+      policyName: params.policy.result.policyName,
+      postGroupId: params.postGroupId,
+      reason: params.policy.result.reason,
+      userId: params.ctx.userId,
+    });
   },
-): Promise<void> {
-  if (!service) {
-    return;
-  }
-  await service.createAudit({
-    workflowExecutionId: params.ctx.runId ?? null,
-    agentStrategyId: params.ctx.strategyId ?? null,
-    agentThreadId: params.ctx.validatedScope?.threadId ?? null,
-    autonomyMode: params.policy.autonomyMode,
-    brandId: params.brandId,
-    channel: params.channels.join(',') || null,
-    decision: params.policy.result.decision,
-    organizationId: params.ctx.organizationId,
-    policyName: params.policy.result.policyName,
-    postGroupId: params.postGroupId,
-    reason: params.policy.result.reason,
-    userId: params.ctx.userId,
-  });
-}
+);

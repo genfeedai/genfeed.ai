@@ -19,7 +19,7 @@ import {
   findAgentCardRelease,
   resolveAgentPublishCardId,
 } from '@api/services/agent-orchestrator/tools/agent-publish-card-release.util';
-import { resolveConfirmedPublishTargets } from '@api/services/agent-orchestrator/tools/agent-publish-confirmed-targets.util';
+import { resolveConfirmedAccounts } from '@api/services/agent-orchestrator/tools/agent-publish-confirmed-targets.util';
 import {
   authorizeAgentTextDraft,
   blockMcpCreatePost,
@@ -52,7 +52,6 @@ import {
   formatTargetBlockersError,
   normalizePublishPlatforms,
   parseAgentPublishTargetPayloads,
-  readCredentialId,
   resolvePublishMediaKind,
   resolvePublishValidationMedia,
   toCanonicalChannelTarget,
@@ -182,60 +181,19 @@ export class AgentPublishToolHandler {
     const {
       caption,
       contentId,
-      credentials,
       ctx,
       ingredient,
       platforms,
       postingSetId,
       scheduledAt,
       sourceActionId,
-      targets: requestedTargets,
       timezone,
       visibility,
     } = input;
 
-    if (credentials.length === 0) {
-      return {
-        creditsUsed: 0,
-        error:
-          'No connected social accounts are available for the selected platforms.',
-        success: false,
-      };
-    }
-    const credentialsById = new Map(
-      credentials.flatMap((credential) => {
-        const credentialId = readCredentialId(credential.id);
-        return credentialId ? [[credentialId, credential] as const] : [];
-      }),
-    );
-    const resolvedTargets = resolveConfirmedPublishTargets({
-      credentials,
-      credentialsById,
-      requestedTargets,
-      visibility,
-    });
-    if ('error' in resolvedTargets) {
-      return resolvedTargets.error;
-    }
-
-    const createdPlatforms = Array.from(
-      new Set(resolvedTargets.targets.map((target) => String(target.platform))),
-    );
-    const missingPlatforms = platforms.filter(
-      (platform) => !createdPlatforms.includes(platform),
-    );
-    if (missingPlatforms.length > 0) {
-      return {
-        creditsUsed: 0,
-        data: {
-          availablePlatforms: createdPlatforms,
-          contentId,
-          missingPlatforms,
-        },
-        error: `Missing connected accounts for: ${missingPlatforms.join(', ')}.`,
-        success: false,
-      };
-    }
+    const accounts = resolveConfirmedAccounts(input);
+    if ('error' in accounts) return accounts.error;
+    const { credentialsById, createdPlatforms, resolvedTargets } = accounts;
 
     const baseContent = this.resolvePublishBaseContent(caption, ingredient);
     const media = resolvePublishValidationMedia(ingredient, contentId);
@@ -962,6 +920,14 @@ export class AgentPublishToolHandler {
       });
     }
 
+    return this.createTextPost(params, ctx, visibility);
+  }
+
+  private async createTextPost(
+    params: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+    visibility: PostVisibility,
+  ): Promise<AgentToolResult> {
     await authorizeAgentTextDraft(this.agentScopeContextService, params, ctx);
 
     if (ctx.isProactive && !Object.hasOwn(params, 'postId'))
