@@ -382,6 +382,7 @@ function createWorld() {
   const failures: Row[] = [];
   const executors = new Map<string, NodeExecutor>();
   let transactions = 0;
+  let lastTransaction: Promise<unknown> = Promise.resolve();
   const world = {
     /** What a step does and returns. */
     onStep: async (request: StepRequest): Promise<unknown> => ({
@@ -445,7 +446,10 @@ function createWorld() {
     $transaction: async (work: (client: unknown) => Promise<unknown>) => {
       transactions += 1;
       world.onTransaction(transactions);
-      return work(prisma);
+      // One at a time: the database aborts and repeats one that overlaps.
+      const run = lastTransaction.then(() => work(prisma));
+      lastTransaction = run.catch(() => undefined);
+      return run;
     },
   };
   const prisma: unknown = new Proxy(clientMethods, {
@@ -512,6 +516,10 @@ function createWorld() {
     register(actionId, executor);
     executors.set(actionId, executor);
   };
+  adapter.registerExecutor('delay', async () => ({
+    delayMs: 60_000,
+    resumeAt: new Date(Date.now() + 60_000).toISOString(),
+  }));
   const executor = new WorkflowExecutorService(
     prisma as never,
     logger,
@@ -1281,6 +1289,27 @@ describe('SystemWorkflowRunnerService', () => {
       ]);
     });
 
+    it('keeps a shared run when only one of two requests could queue it', async () => {
+      const world = createWorld();
+      world.register(chain('report', [step('write')]));
+      let attempts = 0;
+      world.onQueue = () => {
+        attempts += 1;
+        if (attempts === 1) throw new Error('queue unavailable');
+      };
+      const submit = () =>
+        world.enqueue('report', { idempotencyKey: 'task-1' });
+
+      const outcomes = await Promise.allSettled([submit(), submit()]);
+
+      expect(outcomes.map(({ status }) => status).sort()).toEqual([
+        'fulfilled',
+        'rejected',
+      ]);
+      expect(world.runs()).toMatchObject([{ status: 'PENDING' }]);
+      expect(world.jobs).toHaveLength(1);
+    });
+
     it('refuses to fund a graph that is not a registered generation', async () => {
       const world = createWorld();
       world.register(
@@ -1708,16 +1737,21 @@ describe('SystemWorkflowRunnerService', () => {
         ]);
       });
 
-      it('queues nothing for a child that is not registered', async () => {
-        const world = createWorld();
-        world.register(scheduled({ childWorkflowId: 'unknown' }));
+      it.each(['fail-fast', 'collect'])(
+        'fails when its child is not registered (%s)',
+        async (failureMode) => {
+          const world = createWorld();
+          world.register(
+            scheduled({ childWorkflowId: 'unknown', failureMode }),
+          );
 
-        await expect(world.run('parent')).rejects.toThrow(
-          'Unknown system workflow: unknown',
-        );
+          await expect(world.run('parent')).rejects.toThrow(
+            'Unknown system workflow: unknown',
+          );
 
-        expect(world.jobs).toEqual([]);
-      });
+          expect(world.jobs).toEqual([]);
+        },
+      );
     });
 
     describe('as one child', () => {
@@ -1900,7 +1934,10 @@ describe('SystemWorkflowRunnerService', () => {
 
     describe('from a version a customer saved', () => {
       /** A customer's workflow with two saved versions; the first is pinned. */
-      const addCustomerWorkflow = (world: World) => {
+      const addCustomerWorkflow = (
+        world: World,
+        pinnedNodes = [step('draft', 'item'), step('polish')],
+      ) => {
         world.insert('workflow', {
           currentVersionId: 'version-2',
           id: 'customer-workflow',
@@ -1911,7 +1948,7 @@ describe('SystemWorkflowRunnerService', () => {
           userId: PERSON,
         });
         for (const [version, nodes] of [
-          [1, [step('draft', 'item'), step('polish')]],
+          [1, pinnedNodes],
           [2, [step('changed-later')]],
         ] as const) {
           const { contentHash, graph, inputSchema } =
@@ -1982,6 +2019,34 @@ describe('SystemWorkflowRunnerService', () => {
               result: { from: 'polish' },
             },
             { result: { from: 'polish' } },
+          ],
+        });
+      });
+
+      it('does not count a run that still waits as a failure', async () => {
+        const world = createWorld();
+        const wait = { ...step('wait'), type: 'delay' as never };
+        addCustomerWorkflow(world, [step('render', 'item'), wait, step('use')]);
+        world.register(pinned({ failureMode: 'collect-unless-all-failed' }));
+
+        const { result } = await world.run('parent');
+
+        const [, first, second] = world.runs();
+        expect([first.status, second.status]).toEqual(['RUNNING', 'RUNNING']);
+        expect(world.ran.map(({ node }) => node)).toEqual(['render', 'render']);
+        expect(result).toMatchObject({
+          count: 2,
+          results: [
+            {
+              index: 0,
+              provenance: { executionId: first.id },
+              result: { status: 'running' },
+            },
+            {
+              index: 1,
+              provenance: { executionId: second.id },
+              result: { status: 'running' },
+            },
           ],
         });
       });
@@ -2431,6 +2496,11 @@ describe('SystemWorkflowRunnerService', () => {
       [
         'whose workflow another organization owns',
         { owner: { organizationId: OTHER_ORG, userId: 'owner-2' } },
+        UNAVAILABLE,
+      ],
+      [
+        'whose workflow another organization passes off as a platform one',
+        { owner: { ...platform, organizationId: OTHER_ORG } },
         UNAVAILABLE,
       ],
       [
