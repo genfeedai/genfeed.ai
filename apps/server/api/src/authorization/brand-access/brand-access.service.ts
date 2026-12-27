@@ -173,9 +173,6 @@ export class BrandAccessService {
       // Membership decides here, not the role a key's scopes are capped to.
       distributionBrandIds:
         !isCloudDeployment() || isMembershipPrivileged ? keyBrandIds : brandIds,
-      // A member uses characters and Library elements shared with their brands.
-      // A key limited to some brands sees those brands only.
-      reachesSharedCharacters: keyBrandIds === undefined,
     };
   }
 
@@ -268,14 +265,14 @@ export class BrandAccessService {
   async memberBrandLimit(
     actor: BrandAccessActor,
   ): Promise<BrandLimit | undefined> {
-    const { distributionBrandIds, reachesSharedCharacters } =
-      await this.resolve(actor);
-    if (!distributionBrandIds) {
+    const brandIds = await this.distributionBrandIds(actor);
+    if (!brandIds) {
       return undefined;
     }
     return {
-      brandIds: distributionBrandIds,
-      ...(reachesSharedCharacters && distributionBrandIds.length > 0
+      brandIds,
+      // Work shared with one of these brands, for a limited key as well.
+      ...(brandIds.length > 0
         ? { sharedCharactersIn: actor.organizationId }
         : {}),
     };

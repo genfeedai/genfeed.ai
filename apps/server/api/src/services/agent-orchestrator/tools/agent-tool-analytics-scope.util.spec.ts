@@ -177,7 +177,7 @@ describe('runWithinMemberBrands', () => {
     ).resolves.toMatchObject({ limit: ['brand-b'] });
   });
 
-  it('adds shared characters for a member, not inside a limited key', async () => {
+  it('adds shared characters, not inside a run saved without them', async () => {
     const sharedWith = async () => {
       let organizationId: string | undefined;
       await runWithinMemberBrands(
@@ -196,5 +196,8 @@ describe('runWithinMemberBrands', () => {
     await expect(
       runWithBrandLimit(['brand-a'], sharedWith),
     ).resolves.toBeUndefined();
+    await expect(
+      runWithBrandLimit(['brand-a'], sharedWith, 'org-1'),
+    ).resolves.toBe('org-1');
   });
 });

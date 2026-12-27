@@ -211,7 +211,7 @@ describe.skipIf(!connectionString)(
 
     it('refuses a workflow without a brand from a limited key', async () => {
       await expect(saveWorkflow([brandA], null)).rejects.toThrow(
-        "Choose one of this API key's brands",
+        'Choose one of your brands',
       );
     });
 
