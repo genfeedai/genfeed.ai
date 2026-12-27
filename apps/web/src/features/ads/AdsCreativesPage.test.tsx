@@ -61,13 +61,13 @@ vi.mock('@/features/research/remix/RemixBriefInspector', () => ({
 vi.mock('@ui/layout/container/Container', () => ({
   default: ({
     children,
-    leading,
+    right,
   }: {
     children: ReactNode;
-    leading?: ReactNode;
+    right?: ReactNode;
   }) => (
     <main>
-      {leading}
+      {right}
       {children}
     </main>
   ),
