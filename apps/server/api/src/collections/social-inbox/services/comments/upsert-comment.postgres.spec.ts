@@ -181,6 +181,17 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
       },
     });
     sourceId = source.id;
+    await prisma.credential.create({
+      data: {
+        brandId,
+        externalHandle: 'brand',
+        externalId: 'brand-account',
+        isConnected: true,
+        organizationId,
+        platform: 'TWITTER',
+        userId,
+      },
+    });
   });
   beforeEach(() => vi.clearAllMocks());
   afterAll(() => prisma.$disconnect());
@@ -363,10 +374,11 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
   });
 
   describe('extension capture', () => {
-    const capture = (externalId: string, parentId: string) =>
+    const capture = (externalId: string, parentId: string, handle = 'brand') =>
       recordExternalPublicationWrite(
         asPrismaService(prisma),
         {
+          author: { handle },
           brandId,
           contextUrl: `https://x.com/someone/status/${parentId}`,
           description: 'my reply',
@@ -390,6 +402,61 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
         externalParentMessageId: parentId,
         origin: 'EXTENSION',
         sourcePostId: parent.id,
+      });
+    });
+
+    it('still receives a comment wrongly reported as the brand’s reply', async () => {
+      const [parentId, id] = [nextId(), nextId()];
+      await capture(id, parentId, 'person');
+      expect(await row(id)).toMatchObject({
+        direction: 'observed',
+        isInboxVisible: false,
+        origin: 'EXTENSION',
+      });
+      await receive(id, parentId);
+
+      const stored = await row(id);
+      expect(stored).toMatchObject({
+        direction: 'inbound',
+        isInboxVisible: true,
+        senderHandle: 'person',
+      });
+      expect(stored.conversation).toMatchObject({
+        isInboxVisible: true,
+        unreadCount: 1,
+      });
+      expect(queueCommentTrigger).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not receive a reply a connected account wrote', async () => {
+      const [parentId, id] = [nextId(), nextId()];
+      await capture(id, parentId);
+      await receive(id, parentId);
+
+      expect(await row(id)).toMatchObject({ direction: 'outbound' });
+      expect(queueCommentTrigger).not.toHaveBeenCalled();
+    });
+
+    it('claims a reported reply once its account is connected', async () => {
+      const [parentId, id] = [nextId(), nextId()];
+      await capture(id, parentId, 'late');
+      expect(await row(id)).toMatchObject({ direction: 'observed' });
+      await prisma.credential.create({
+        data: {
+          brandId,
+          externalHandle: 'late',
+          externalId: `late-${id}`,
+          isConnected: true,
+          organizationId,
+          platform: 'TWITTER',
+          userId,
+        },
+      });
+      await capture(id, parentId, 'late');
+
+      expect(await row(id)).toMatchObject({
+        direction: 'outbound',
+        isInboxVisible: true,
       });
     });
 
@@ -460,7 +527,7 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
       );
 
       expect(await row('comment-1')).toMatchObject({
-        direction: 'outbound',
+        direction: 'observed',
         postId: own.id,
       });
     });

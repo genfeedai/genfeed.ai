@@ -620,7 +620,8 @@ describe('PostsService reported publication capture', () => {
         expect.objectContaining({
           body: input.description,
           brandId: 'brand-1',
-          direction: SocialMessageDirection.OUTBOUND,
+          // No connected account matches the author, so it proves nothing.
+          direction: SocialMessageDirection.OBSERVED,
           externalMessageId: externalId,
           organizationId: 'org-1',
           origin: SocialMessageOrigin.EXTENSION,
