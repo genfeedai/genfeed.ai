@@ -5,7 +5,7 @@ import {
   type ServerCredentialStore,
 } from '@api/server.dependencies';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import type { TwitterMediaSource } from '@api/services/integrations/twitter/services/twitter-media-download.util';
 import type {
   TwitterListTimelineOptions,
@@ -106,7 +106,7 @@ export class TwitterService {
     private readonly credentialsService: ServerCredentialStore &
       ConditionalCredentialWriter,
     private readonly responseMapper: TwitterResponseMapper,
-    @Optional() private readonly creditAlerts?: ProviderCreditAlerts,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {
     this.twitterClient = new TwitterApi(
       // @ts-expect-error TS2769

@@ -1,5 +1,5 @@
 import { CacheService } from '@api/services/cache/cache.service';
-import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import {
   type CrunEstimateResponse,
   type CrunResponse,
@@ -32,7 +32,7 @@ const BASE = 'https://api.crun.ai/api/v1/client/job/';
 export class CrunClient {
   constructor(
     private readonly cache: CacheService,
-    @Optional() private readonly creditAlerts?: ProviderCreditAlerts,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
 
   createTask(credential: CrunResolvedCredential, request: CrunProviderRequest) {

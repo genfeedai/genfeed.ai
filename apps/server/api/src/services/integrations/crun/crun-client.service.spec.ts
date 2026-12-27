@@ -1,5 +1,5 @@
 import type { CacheService } from '@api/services/cache/cache.service';
-import type { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
+import type { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { CrunClient } from '@api/services/integrations/crun/crun-client.service';
 import type { CrunResolvedCredential } from '@api/services/integrations/crun/crun-task.schema';
 
@@ -42,7 +42,7 @@ describe('Crun single-request transport', () => {
       {
         refused: (provider: string) => outage.add(provider),
         recovered: (provider: string) => outage.delete(provider),
-      } as unknown as ProviderCreditAlerts,
+      } as unknown as ProviderCreditReporter,
     );
     respond(402, {});
     await tracked.createTask(

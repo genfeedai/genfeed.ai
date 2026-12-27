@@ -1,5 +1,5 @@
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
-import type { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
+import type { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import type { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import {
   isReplicateSubmissionRejected,
@@ -72,7 +72,7 @@ function createHarness(
   const alerts = {
     refused: (provider: string) => signals.set(provider, 'refused'),
     recovered: (provider: string) => signals.delete(provider),
-  } as unknown as ProviderCreditAlerts;
+  } as unknown as ProviderCreditReporter;
 
   return {
     signals,

@@ -2,7 +2,7 @@ import { UPLOAD_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { ByokProviderFactoryService } from '@api/services/byok/byok-provider-factory.service';
 import { CacheService } from '@api/services/cache/cache.service';
-import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import {
   ApifyAccountLimitSuspension,
   ApifyActorRun,
@@ -190,7 +190,7 @@ export class ApifyBaseService {
     private readonly byokProviderFactory?: ByokProviderFactoryService,
     @Optional() private readonly cacheService?: CacheService,
     @Optional() private readonly activityRecorder?: ActivityRecorderService,
-    @Optional() private readonly creditAlerts?: ProviderCreditAlerts,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
 
   /**

@@ -13,7 +13,7 @@ import {
 import { DiscordAnnouncementSenderService } from '@api/endpoints/admin/announcements/discord-announcement-sender.service';
 import { BroadcastAnnouncementDto } from '@api/endpoints/admin/announcements/dto/broadcast-announcement.dto';
 import type { PageWindow } from '@api/helpers/dto/pagination-query.dto';
-import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { observeXRequest } from '@api/services/integrations/twitter/utils/twitter-credit.util';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import {
@@ -67,7 +67,7 @@ export class AdminAnnouncementsService implements OnModuleInit {
     private readonly loggerService: LoggerService,
     private readonly discordSender: DiscordAnnouncementSenderService,
     private readonly workflowRunner: SystemWorkflowRunnerService,
-    @Optional() private readonly creditAlerts?: ProviderCreditAlerts,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
 
   onModuleInit(): void {

@@ -1,5 +1,5 @@
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
-import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { buildOpenAiSamplingParams } from '@api/services/integrations/llm/model-sampling.util';
 import type {
   OpenRouterChatCompletionParams,
@@ -33,7 +33,7 @@ export class OpenAiLlmService {
   constructor(
     private readonly configService: ConfigService,
     private readonly loggerService: LoggerService,
-    @Optional() private readonly creditAlerts?: ProviderCreditAlerts,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
 
   private resolveApiKey(apiKeyOverride?: string): string {

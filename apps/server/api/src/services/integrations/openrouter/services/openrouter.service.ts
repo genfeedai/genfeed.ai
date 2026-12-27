@@ -1,6 +1,6 @@
 import { UPLOAD_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
-import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { modelAcceptsTemperature } from '@api/services/integrations/llm/model-sampling.util';
 import { applyOpenRouterPromptCache } from '@api/services/integrations/llm/prompt-cache.util';
 import {
@@ -108,7 +108,7 @@ export class OpenRouterService {
     private readonly configService: ConfigService,
     private readonly loggerService: LoggerService,
     private readonly httpService: HttpService,
-    @Optional() private readonly creditAlerts?: ProviderCreditAlerts,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
 
   private resolveApiKey(apiKeyOverride?: string): string {

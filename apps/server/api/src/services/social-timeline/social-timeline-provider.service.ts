@@ -1,5 +1,5 @@
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
-import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { observeXRequest } from '@api/services/integrations/twitter/utils/twitter-credit.util';
 import { YoutubeAuthService } from '@api/services/integrations/youtube/services/modules/youtube-auth.service';
 import { createYoutubeClient } from '@api/services/integrations/youtube/utils/youtube-client.util';
@@ -111,7 +111,7 @@ export class SocialTimelineProviderService {
     private readonly credentials: CredentialsService,
     private readonly youtubeAuth: YoutubeAuthService,
     private readonly config: ConfigService,
-    @Optional() private readonly creditAlerts?: ProviderCreditAlerts,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
 
   private async xClient(

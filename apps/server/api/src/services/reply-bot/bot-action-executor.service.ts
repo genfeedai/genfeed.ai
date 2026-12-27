@@ -1,7 +1,7 @@
 import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-optional-provider.util';
 import { assertSenderPublishesBrand } from '@api/publish-approvals/publish-approval-authorization';
 import { assertYoutubeMemberApproval } from '@api/publish-approvals/youtube-member-approval';
-import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { observeXRequest } from '@api/services/integrations/twitter/utils/twitter-credit.util';
@@ -49,7 +49,7 @@ export class BotActionExecutorService {
     @Optional() private readonly youtubeService: YoutubeService | undefined,
     @Optional() private readonly twitterService: TwitterService | undefined,
     @Optional() private readonly moduleRef?: ModuleRef,
-    @Optional() private readonly creditAlerts?: ProviderCreditAlerts,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
 
   /**

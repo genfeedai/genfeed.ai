@@ -1,4 +1,4 @@
-import type { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
+import type { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { PollTimeoutException } from '@api/shared/services/poll-until/poll-until.exception';
 import type { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
 import { asConfigService } from '@libs/config/config.mock';
@@ -33,7 +33,7 @@ function createHarness(apiKey: string | null = 'env-key') {
   const alerts = {
     refused: (provider: string) => signals.set(provider, 'refused'),
     recovered: (provider: string) => signals.delete(provider),
-  } as unknown as ProviderCreditAlerts;
+  } as unknown as ProviderCreditReporter;
   const get = vi.fn();
   const post = vi.fn();
   const put = vi.fn();

@@ -182,7 +182,18 @@ export default function ProviderBalances({
                 time: stamp.format(new Date(row.lastRefusalAt)),
               })
             : t(`states.${row.status}`);
-        const badge = <Badge variant={tones[row.status]}>{statusLabel}</Badge>;
+        const badge = (
+          <Badge
+            variant={tones[row.status]}
+            className={
+              row.lastRefusalAt
+                ? 'h-auto min-h-5 whitespace-normal py-0.5 text-left'
+                : undefined
+            }
+          >
+            {statusLabel}
+          </Badge>
+        );
         const reason =
           row.status === 'ok'
             ? row.reason.replace(healthyStatusSuffix, '') || null

@@ -1,5 +1,5 @@
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 
 const mockSendDm = vi.fn();
 
@@ -69,7 +69,7 @@ describe('TwitterService', () => {
       providers: [
         TwitterService,
         {
-          provide: ProviderCreditAlerts,
+          provide: ProviderCreditReporter,
           useValue: {
             refused: (provider: string) => outage.add(provider),
             recovered: (provider: string) => outage.delete(provider),

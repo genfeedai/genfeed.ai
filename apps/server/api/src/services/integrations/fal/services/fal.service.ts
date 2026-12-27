@@ -1,4 +1,4 @@
-import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import {
   FalOutOfCreditError,
   isFalExhaustedBalance,
@@ -131,7 +131,7 @@ export class FalService {
     private readonly loggerService: LoggerService,
     private readonly httpService: HttpService,
     private readonly pollUntilService: PollUntilService,
-    @Optional() private readonly creditAlerts?: ProviderCreditAlerts,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {
     const apiKey = this.configService.get('FAL_API_KEY') as string | undefined;
     if (apiKey) {

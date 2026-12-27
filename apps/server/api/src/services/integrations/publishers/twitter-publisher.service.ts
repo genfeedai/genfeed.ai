@@ -1,7 +1,7 @@
 import { type CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
-import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { BasePublisherService } from '@api/services/integrations/publishers/base-publisher.service';
 import type {
   FollowUpPublishContext,
@@ -169,7 +169,7 @@ export class TwitterPublisherService extends BasePublisherService {
     private readonly twitterService: TwitterService,
     private readonly credentialsService: CredentialsService,
     private readonly postsService: PostsService,
-    @Optional() private readonly creditAlerts?: ProviderCreditAlerts,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {
     super(configService, logger);
   }

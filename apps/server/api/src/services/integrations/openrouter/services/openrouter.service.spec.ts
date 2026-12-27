@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream';
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
-import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import type {
   OpenRouterChatCompletionParams,
   OpenRouterChatCompletionResponse,
@@ -64,7 +64,7 @@ describe('OpenRouterService', () => {
       providers: [
         OpenRouterService,
         {
-          provide: ProviderCreditAlerts,
+          provide: ProviderCreditReporter,
           useValue: {
             refused: (provider: string) => outage.add(provider),
             recovered: (provider: string) => outage.delete(provider),

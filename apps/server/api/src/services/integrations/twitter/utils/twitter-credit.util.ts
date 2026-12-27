@@ -1,4 +1,4 @@
-import type { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
+import type { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { traced } from '@libs/tracing/traced';
 import { isTwitterCreditsDepletedError } from './twitter-api-error.util';
 
@@ -6,7 +6,7 @@ import { isTwitterCreditsDepletedError } from './twitter-api-error.util';
 export const observeXRequest = traced(
   'observeXRequest',
   async <T>(
-    alerts: ProviderCreditAlerts | undefined,
+    alerts: ProviderCreditReporter | undefined,
     request: Promise<T>,
   ): Promise<T> => {
     try {

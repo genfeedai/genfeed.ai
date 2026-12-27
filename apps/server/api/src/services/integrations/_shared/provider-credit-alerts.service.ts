@@ -16,25 +16,12 @@ import { RedisService } from '@libs/redis/redis.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 import { ACTIVITY_DAYS, refusalKey } from './provider-balance.util';
+import {
+  CREDIT_PROVIDER_NAMES,
+  type CreditProvider,
+  type ProviderCreditReporter,
+} from './provider-credit-reporter';
 
-const names = {
-  replicate: 'Replicate',
-  fal: 'fal.ai',
-  twitter: 'X',
-  crun: 'Crun',
-  openrouter: 'OpenRouter',
-  apify: 'Apify',
-  heygen: 'HeyGen',
-  higgsfield: 'Higgsfield',
-  bfl: 'BFL',
-  google: 'Google',
-  runway: 'Runway',
-  xai: 'xAI',
-  openai: 'OpenAI',
-  anthropic: 'Anthropic',
-  hedra: 'Hedra',
-} as const;
-export type CreditProvider = keyof typeof names;
 const ANTHROPIC_LOW_CREDIT = /credit balance is too low/i;
 const DAY = 86_400_000;
 
@@ -79,7 +66,7 @@ end
 
 @Traced()
 @Injectable()
-export class ProviderCreditAlerts {
+export class ProviderCreditAlerts implements ProviderCreditReporter {
   constructor(
     private readonly cache: CacheClientService,
     private readonly prisma: PrismaService,
@@ -97,7 +84,7 @@ export class ProviderCreditAlerts {
     if (
       row.status === 'out-of-credit' &&
       row.lastRefusalAt &&
-      row.provider in names
+      row.provider in CREDIT_PROVIDER_NAMES
     ) {
       await this.observe(row.provider as CreditProvider, 'confirmed');
     }
@@ -162,7 +149,7 @@ export class ProviderCreditAlerts {
 
   async sweep() {
     await Promise.all(
-      (Object.keys(names) as CreditProvider[]).map((provider) =>
+      (Object.keys(CREDIT_PROVIDER_NAMES) as CreditProvider[]).map((provider) =>
         this.observe(provider, 'sweep'),
       ),
     );
@@ -219,7 +206,7 @@ export class ProviderCreditAlerts {
   }
 
   private async notify(provider: CreditProvider, id: string, phase: string) {
-    const name = names[provider];
+    const name = CREDIT_PROVIDER_NAMES[provider];
     const title =
       phase === 'reminder'
         ? `${name} is still out of credit`

@@ -3,7 +3,7 @@ import {
   SERVER_TOKENS,
   type ServerByokResolver,
 } from '@api/server.dependencies';
-import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import {
   HiggsFieldProviderError,
   readHttpStatusCode,
@@ -130,7 +130,7 @@ export class HiggsFieldService {
     @Inject(SERVER_TOKENS.byok)
     private readonly byokService: ServerByokResolver,
     private readonly pollUntilService: PollUntilService,
-    @Optional() private readonly creditAlerts?: ProviderCreditAlerts,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {
     this.endpoint = (
       this.configService.get('HIGGSFIELD_API_BASE_URL') ?? HIGGSFIELD_API_BASE
