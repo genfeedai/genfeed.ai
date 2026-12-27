@@ -14,7 +14,7 @@ import {
   type Row,
   USER,
   type WebhookWorld,
-} from '@api/endpoints/webhooks/webhooks.world.fixture';
+} from '@api/endpoints/webhooks/fixtures/webhooks.world.fixture';
 import {
   AssetCategory,
   AssetParent,

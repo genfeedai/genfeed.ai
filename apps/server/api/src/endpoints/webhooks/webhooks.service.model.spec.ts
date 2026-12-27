@@ -4,7 +4,7 @@ import {
   createWebhookWorld,
   INGREDIENT,
   type WebhookWorld,
-} from '@api/endpoints/webhooks/webhooks.world.fixture';
+} from '@api/endpoints/webhooks/fixtures/webhooks.world.fixture';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import {
   explore,
