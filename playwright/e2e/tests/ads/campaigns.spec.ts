@@ -33,6 +33,7 @@ const SUMMER = insights({
   cpm: 10,
   ctr: 2,
   impressions: 12_000,
+  reach: 8400,
   revenue: 360,
   roas: 3,
   spend: 120,
@@ -168,6 +169,11 @@ test.describe('ads campaigns @core', () => {
       page.getByTestId('desktop-sidebar-rail').getByTestId('sidebar-shell'),
     ).toHaveAttribute('data-shell-current-app', 'ads');
     await expectSettledTotals(page);
+    // The results that matter most fit on a laptop without scrolling.
+    for (const name of ['Spend', 'Conversions', 'ROAS'])
+      await expect(page.getByRole('columnheader', { name })).toBeInViewport({
+        ratio: 1,
+      });
     await attachPageScreenshot(page, testInfo, 'ads-campaigns');
 
     await page

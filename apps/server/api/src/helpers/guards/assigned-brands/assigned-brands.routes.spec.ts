@@ -12,17 +12,40 @@ import { ArticlesController } from '@api/collections/articles/controllers/articl
 import { ArticlesTrafficController } from '@api/collections/articles/controllers/articles-traffic.controller';
 import { ArticlesOperationsController } from '@api/collections/articles/controllers/operations/articles-operations.controller';
 import { ArticlesTransformationsController } from '@api/collections/articles/controllers/transformations/articles-transformations.controller';
+import { AvatarsController } from '@api/collections/avatars/controllers/avatars.controller';
 import { BrandMemoryController } from '@api/collections/brand-memory/controllers/brand-memory.controller';
 import { CampaignsController } from '@api/collections/campaigns/controllers/campaigns.controller';
+import { CaptionsController } from '@api/collections/captions/controllers/captions.controller';
 import { ContentLearningController } from '@api/collections/content-learning/controllers/content-learning.controller';
 import { CreativePatternsController } from '@api/collections/creative-patterns/controllers/creative-patterns.controller';
 import { CredentialsPublishingController } from '@api/collections/credentials/controllers/credentials-publishing.controller';
 import { CreditsController } from '@api/collections/credits/controllers/credits.controller';
 import { DistributionsController } from '@api/collections/distributions/controllers/distributions.controller';
 import { EvaluationsController } from '@api/collections/evaluations/controllers/evaluations.controller';
+import { GifsController } from '@api/collections/gifs/controllers/gifs.controller';
+import { CrunImageQuoteController } from '@api/collections/images/controllers/crun-image-quote.controller';
+import { ImagesController } from '@api/collections/images/controllers/images.controller';
+import { ImagesOperationsController } from '@api/collections/images/controllers/operations/images-operations.controller';
+import { ImagesRelationshipsController } from '@api/collections/images/controllers/relationships/images-relationships.controller';
+import { ImagesReframeController } from '@api/collections/images/controllers/transformations/images-reframe.controller';
+import { ImagesResizeController } from '@api/collections/images/controllers/transformations/images-resize.controller';
+import { ImagesUpscaleController } from '@api/collections/images/controllers/transformations/images-upscale.controller';
+import { ImagesUploadsController } from '@api/collections/images/controllers/upload/images-uploads.controller';
+import { IngredientExportsController } from '@api/collections/ingredients/controllers/ingredient-exports.controller';
+import { IngredientGenerationCostController } from '@api/collections/ingredients/controllers/ingredient-generation-cost.controller';
+import { IngredientPerceptionController } from '@api/collections/ingredients/controllers/ingredient-perception.controller';
+import { IngredientsController } from '@api/collections/ingredients/controllers/ingredients.controller';
+import { IngredientsMovesController } from '@api/collections/ingredients/controllers/ingredients-moves.controller';
+import { IngredientsOperationsController } from '@api/collections/ingredients/controllers/ingredients-operations.controller';
+import { IngredientsRelationshipsController } from '@api/collections/ingredients/controllers/ingredients-relationships.controller';
+import { IngredientsRestoreController } from '@api/collections/ingredients/controllers/ingredients-restore.controller';
+import { IngredientsTagsController } from '@api/collections/ingredients/controllers/ingredients-tags.controller';
 import { InsightsController } from '@api/collections/insights/controllers/insights.controller';
 import { ArticleDeliveriesController } from '@api/collections/long-form-deliveries/controllers/article-deliveries.controller';
 import { NewsletterDeliveriesController } from '@api/collections/long-form-deliveries/controllers/newsletter-deliveries.controller';
+import { MusicsController } from '@api/collections/musics/controllers/musics.controller';
+import { MusicsOperationsController } from '@api/collections/musics/controllers/musics-operations.controller';
+import { MusicsUploadController } from '@api/collections/musics/controllers/musics-upload.controller';
 import { NewslettersController } from '@api/collections/newsletters/controllers/newsletters.controller';
 import { OutliersController } from '@api/collections/outliers/controllers/outliers.controller';
 import { PersonasContentController } from '@api/collections/personas/controllers/personas-content.controller';
@@ -45,7 +68,27 @@ import { SavedAdsController } from '@api/collections/saved-ads/controllers/saved
 import { SocialReplyCampaignController } from '@api/collections/social-inbox/controllers/social-reply-campaign.controller';
 import { SocialWarmupEnrollmentsController } from '@api/collections/social-warmup-enrollments/controllers/social-warmup-enrollments.controller';
 import { TrackedLinksController } from '@api/collections/tracked-links/controllers/tracked-links.controller';
+import { AvatarVideoController } from '@api/collections/videos/controllers/avatar-video.controller';
+import { BatchInterpolationController } from '@api/collections/videos/controllers/batch-interpolation.controller';
+import { VideosCaptionsController } from '@api/collections/videos/controllers/captions/videos-captions.controller';
+import { CrunVideoQuoteController } from '@api/collections/videos/controllers/crun-video-quote.controller';
+import { VideosLiveSessionsController } from '@api/collections/videos/controllers/live-sessions/videos-live-sessions.controller';
+import { VideosProvenanceController } from '@api/collections/videos/controllers/provenance/videos-provenance.controller';
+import { VideosMergeController } from '@api/collections/videos/controllers/relationships/videos-merge.controller';
 import { VideosRelationshipsController } from '@api/collections/videos/controllers/relationships/videos-relationships.controller';
+import { VideosClipChainController } from '@api/collections/videos/controllers/transformations/clip-chain/videos-clip-chain.controller';
+import { VideosEditsController } from '@api/collections/videos/controllers/transformations/edits/videos-edits.controller';
+import { VideosEffectsController } from '@api/collections/videos/controllers/transformations/effects/videos-effects.controller';
+import { VideosExtendController } from '@api/collections/videos/controllers/transformations/extend/videos-extend.controller';
+import { VideosGifController } from '@api/collections/videos/controllers/transformations/gif/videos-gif.controller';
+import { VideosLipSyncController } from '@api/collections/videos/controllers/transformations/lip-sync/videos-lip-sync.controller';
+import { VideosReframeController } from '@api/collections/videos/controllers/transformations/reframe/videos-reframe.controller';
+import { VideosResizeController } from '@api/collections/videos/controllers/transformations/resize/videos-resize.controller';
+import { VideosTranslateController } from '@api/collections/videos/controllers/transformations/translate/videos-translate.controller';
+import { VideosUpscaleController } from '@api/collections/videos/controllers/transformations/upscale/videos-upscale.controller';
+import { VideosUpscaleQuoteController } from '@api/collections/videos/controllers/transformations/upscale/videos-upscale-quote.controller';
+import { VideosUploadController } from '@api/collections/videos/controllers/upload/videos-upload.controller';
+import { VideosController } from '@api/collections/videos/controllers/videos.controller';
 import { CostReportingController } from '@api/endpoints/cost-reporting/cost-reporting.controller';
 import { AssignedBrandsGuard } from '@api/helpers/guards/assigned-brands/assigned-brands.guard';
 import { AdsGatewayController } from '@api/services/ads-gateway/ads-gateway.controller';
@@ -93,6 +136,7 @@ const ROUTES: ReadonlyArray<[Type, string]> = [
   [BrandMemoryController, 'getInsights'],
   [CampaignsController, 'compare'],
   [CreativePatternsController, 'findAll'],
+  [IngredientsRelationshipsController, 'findPosts'],
   [InsightsController, 'getForecast'],
   [InsightsController, 'updateInsight'],
   [OutliersController, 'list'],
@@ -199,6 +243,101 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [PostsRemovalController, 'deletePost'],
   [PostsThreadDraftController, 'draftThread'],
   [PostsTranslationController, 'translatePost'],
+  [IngredientsMovesController, 'listTargets'],
+  [IngredientsMovesController, 'move'],
+  [CrunImageQuoteController, 'quote'],
+  [ImagesController, 'findAll'],
+  [ImagesController, 'findOne'],
+  [ImagesController, 'remove'],
+  [ImagesOperationsController, 'create'],
+  [ImagesOperationsController, 'edit'],
+  [ImagesOperationsController, 'splitContactSheet'],
+  [ImagesRelationshipsController, 'findChildren'],
+  [ImagesReframeController, 'reframeImage'],
+  [ImagesResizeController, 'resizeImage'],
+  [ImagesUpscaleController, 'upscaleImage'],
+  [ImagesUploadsController, 'upload'],
+  [ImagesUploadsController, 'uploadNFT'],
+  [ImagesUploadsController, 'generatePresignedUrl'],
+  [ImagesUploadsController, 'confirmUpload'],
+  [IngredientExportsController, 'export'],
+  [IngredientGenerationCostController, 'findGenerationCost'],
+  [IngredientPerceptionController, 'findPerception'],
+  [IngredientPerceptionController, 'findModeration'],
+  [IngredientsOperationsController, 'cloneIngredient'],
+  [IngredientsOperationsController, 'refreshMetadata'],
+  [IngredientsOperationsController, 'updateMetadata'],
+  [IngredientsOperationsController, 'deleteIngredient'],
+  [IngredientsOperationsController, 'bulkDelete'],
+  [IngredientsRelationshipsController, 'findStack'],
+  [IngredientsRelationshipsController, 'findChildren'],
+  [IngredientsRelationshipsController, 'findMetadata'],
+  [IngredientsRelationshipsController, 'findMadeFrom'],
+  [IngredientsRelationshipsController, 'findUsedIn'],
+  [IngredientsRelationshipsController, 'findVersions'],
+  [IngredientsRelationshipsController, 'setActiveVersion'],
+  [IngredientsRestoreController, 'bulkRestore'],
+  [IngredientsTagsController, 'updateTags'],
+  [IngredientsTagsController, 'bulkTag'],
+  [IngredientsController, 'findAll'],
+  [IngredientsController, 'getSummary'],
+  [IngredientsController, 'getBatch'],
+  [IngredientsController, 'update'],
+  [IngredientsController, 'cancelGeneration'],
+  [AvatarVideoController, 'quoteAvatarVideo'],
+  [AvatarVideoController, 'readAvatarSpeech'],
+  [AvatarVideoController, 'createAvatarVideo'],
+  [BatchInterpolationController, 'createBatchInterpolation'],
+  [VideosCaptionsController, 'getCaptions'],
+  [VideosCaptionsController, 'createVideoWithCaptions'],
+  [VideosLiveSessionsController, 'openSession'],
+  [VideosLiveSessionsController, 'getSession'],
+  [VideosLiveSessionsController, 'terminateSession'],
+  [VideosProvenanceController, 'getProvenance'],
+  [VideosProvenanceController, 'getWatermarkEvaluation'],
+  [VideosMergeController, 'mergeVideos'],
+  [VideosClipChainController, 'createClipChain'],
+  [VideosEditsController, 'trimVideo'],
+  [VideosEditsController, 'addTextOverlay'],
+  [VideosEffectsController, 'reverseVideo'],
+  [VideosEffectsController, 'mirrorVideo'],
+  [VideosEffectsController, 'repostVariant'],
+  [VideosExtendController, 'extendVideo'],
+  [VideosGifController, 'createGif'],
+  [VideosLipSyncController, 'createLipSyncVideo'],
+  [VideosReframeController, 'reframeVideo'],
+  [VideosResizeController, 'resizeVideo'],
+  [VideosResizeController, 'resizeToPortrait'],
+  [VideosTranslateController, 'translateVideo'],
+  [VideosUpscaleQuoteController, 'findUpscaleQuote'],
+  [VideosUpscaleController, 'upscaleVideo'],
+  [VideosUploadController, 'createUpload'],
+  [VideosController, 'findAll'],
+  [VideosController, 'findOne'],
+  [VideosController, 'getThumbnail'],
+  [VideosController, 'remove'],
+  [VideosController, 'create'],
+  [VideosRelationshipsController, 'findChildren'],
+  [CrunVideoQuoteController, 'quote'],
+  [AvatarsController, 'getHeygenVoices'],
+  [AvatarsController, 'getHedraVoices'],
+  [AvatarsController, 'getElevenlabsVoices'],
+  [AvatarsController, 'getHedraAvatars'],
+  [AvatarsController, 'findAll'],
+  [CaptionsController, 'findAll'],
+  [CaptionsController, 'findOne'],
+  [CaptionsController, 'create'],
+  [CaptionsController, 'update'],
+  [CaptionsController, 'remove'],
+  [GifsController, 'findAll'],
+  [GifsController, 'findOne'],
+  [GifsController, 'remove'],
+  [MusicsController, 'findAll'],
+  [MusicsController, 'findOne'],
+  [MusicsController, 'patch'],
+  [MusicsController, 'remove'],
+  [MusicsOperationsController, 'create'],
+  [MusicsUploadController, 'createUpload'],
 ];
 
 describe('content routes', () => {
