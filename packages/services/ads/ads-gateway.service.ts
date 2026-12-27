@@ -51,9 +51,10 @@ export class AdsGatewayService extends HTTPBaseService {
     return this.read(platform, 'campaigns', account, signal);
   }
 
+  /** The ad sets of one campaign, or on Meta of the whole account. */
   listAdSets(
     { platform, ...account }: AdsAccountScope,
-    campaignId: string,
+    campaignId: string | undefined,
     signal?: AbortSignal,
   ): Promise<UnifiedAdSet[]> {
     return this.read(platform, 'adsets', { ...account, campaignId }, signal);

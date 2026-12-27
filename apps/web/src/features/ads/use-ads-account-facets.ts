@@ -11,10 +11,11 @@ import type {
   AdsManagerLocation,
 } from '@/features/ads/props/ads-manager.props';
 
-/** The filters every page about one ad account has: login, account and dates. */
+/** The filters every page about one ad account has: login, account and dates.
+ * A page that reads fixed dates passes none. */
 export function useAdsAccountFacets(
   { account, accounts, login, logins }: AdsAccountSelection,
-  datePreset: string,
+  datePreset: string | undefined,
   choose: (key: keyof AdsManagerLocation, value?: string) => void,
 ): FilterMenuFacet[] {
   const translate = useTranslations('pages.adsManager');
@@ -45,18 +46,19 @@ export function useAdsAccountFacets(
       selection: 'single',
       value: account.id,
     });
-  facets.push({
-    defaultValue: DEFAULT_ADS_DATE_RANGE,
-    key: 'range',
-    label: translate('filters.range'),
-    onChange: (value) =>
-      choose('range', value === DEFAULT_ADS_DATE_RANGE ? undefined : value),
-    options: ADS_DATE_RANGES.map((range) => ({
-      label: translate(`ranges.${range}`),
-      value: range,
-    })),
-    selection: 'single',
-    value: datePreset,
-  });
+  if (datePreset)
+    facets.push({
+      defaultValue: DEFAULT_ADS_DATE_RANGE,
+      key: 'range',
+      label: translate('filters.range'),
+      onChange: (value) =>
+        choose('range', value === DEFAULT_ADS_DATE_RANGE ? undefined : value),
+      options: ADS_DATE_RANGES.map((range) => ({
+        label: translate(`ranges.${range}`),
+        value: range,
+      })),
+      selection: 'single',
+      value: datePreset,
+    });
   return facets;
 }

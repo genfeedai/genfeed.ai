@@ -358,5 +358,39 @@
       "closed": "Fermé"
     },
     "connect": "Connecter"
+  },
+  "recommendations": {
+    "title": "Recommandations",
+    "error": "Impossible de calculer les recommandations",
+    "basis": "D’après les 7 derniers jours complets. Les publicités avec moins de {minimum} impressions sont exclues. Rien ne change sans votre confirmation.",
+    "conflict": "Le budget de {name} a changé sur la plateforme publicitaire, rien n’a donc été enregistré. Consultez la nouvelle recommandation.",
+    "empty": {
+      "title": "Rien à changer pour le moment",
+      "description": "Sur les 7 derniers jours complets, aucune publicité active ni aucun budget ne se démarque. Les publicités avec moins de {minimum} impressions sont exclues."
+    },
+    "columns": {
+      "action": "Que faire",
+      "reason": "Pourquoi"
+    },
+    "levels": {
+      "ad": "{hasParent, select, true {Publicité · {parent}} other {Publicité}}",
+      "adset": "{hasParent, select, true {Ensemble de publicités · {parent}} other {Ensemble de publicités}}",
+      "campaign": "Campagne"
+    },
+    "lower": {
+      "action": "Réduire à {amount} par jour",
+      "title": "Réduire le budget de {name} ?",
+      "confirm": "Réduire le budget"
+    },
+    "reasons": {
+      "clicks": "Peu de personnes cliquent : {ctr}, moins de la moitié des {account} de l’ensemble des publicités de ce compte.",
+      "loss": "Cela rapporte moins que cela ne coûte. Le ROAS est de {roas}.",
+      "strong": "Le budget est entièrement utilisé et le rendement est bon. Le ROAS est de {roas}."
+    },
+    "raise": {
+      "action": "Passer à {amount} par jour",
+      "title": "Augmenter le budget de {name} ?",
+      "confirm": "Augmenter le budget"
+    }
   }
 }

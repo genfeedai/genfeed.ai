@@ -26,6 +26,7 @@ describe('Organization ads entry', () => {
     { segments: ['create'] },
     { segments: ['creatives'] },
     { segments: ['overview'] },
+    { segments: ['recommendations'] },
   ])('asks for a brand at $segments', async ({ segments }) => {
     render(await open(segments));
     expect(screen.getByText('Choose a brand')).toBeDefined();

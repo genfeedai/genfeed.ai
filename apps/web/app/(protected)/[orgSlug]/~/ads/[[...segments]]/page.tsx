@@ -8,6 +8,7 @@ const PAGES = new Set([
   'create',
   'creatives',
   'overview',
+  'recommendations',
 ]);
 
 export default async function AdsOrganizationPage({

@@ -358,5 +358,39 @@
       "closed": "Cerrada"
     },
     "connect": "Conectar"
+  },
+  "recommendations": {
+    "title": "Recomendaciones",
+    "error": "No se pudieron calcular las recomendaciones",
+    "basis": "Según los últimos 7 días completos. No se incluyen los anuncios con menos de {minimum} impresiones. Nada cambia hasta que lo confirmes.",
+    "conflict": "El presupuesto de {name} cambió en la plataforma publicitaria, así que no se guardó nada. Revisa la nueva recomendación.",
+    "empty": {
+      "title": "No hay nada que cambiar por ahora",
+      "description": "En los últimos 7 días completos no destacó ningún anuncio activo ni presupuesto. No se incluyen los anuncios con menos de {minimum} impresiones."
+    },
+    "columns": {
+      "action": "Qué hacer",
+      "reason": "Por qué"
+    },
+    "levels": {
+      "ad": "{hasParent, select, true {Anuncio · {parent}} other {Anuncio}}",
+      "adset": "{hasParent, select, true {Conjunto de anuncios · {parent}} other {Conjunto de anuncios}}",
+      "campaign": "Campaña"
+    },
+    "lower": {
+      "action": "Bajar a {amount} al día",
+      "title": "¿Bajar el presupuesto de {name}?",
+      "confirm": "Bajar presupuesto"
+    },
+    "reasons": {
+      "clicks": "Pocas personas hacen clic: {ctr}, menos de la mitad del {account} de todos los anuncios de esta cuenta.",
+      "loss": "Genera menos de lo que cuesta. El ROAS es {roas}.",
+      "strong": "Usa todo su presupuesto y rinde bien. El ROAS es {roas}."
+    },
+    "raise": {
+      "action": "Subir a {amount} al día",
+      "title": "¿Subir el presupuesto de {name}?",
+      "confirm": "Subir presupuesto"
+    }
   }
 }
