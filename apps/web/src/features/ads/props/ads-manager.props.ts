@@ -144,6 +144,8 @@ export interface AdsResultTotalsProps {
 }
 
 export interface AdsEntityNameProps {
+  /** Shown muted under the name. */
+  detail?: string;
   row: AdsEntityRow;
 }
 

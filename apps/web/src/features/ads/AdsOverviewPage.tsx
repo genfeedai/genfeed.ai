@@ -41,6 +41,13 @@ const RANGES = ADS_DATE_RANGES.filter(
 );
 const NO_REPORTS: AdsOverviewReport[] = [];
 
+function getComparisonKey(previousRows?: unknown[]) {
+  if (!previousRows) return 'overview.notCompared';
+  return previousRows.length > 0
+    ? 'overview.compared'
+    : 'overview.nothingBefore';
+}
+
 /** How all of a brand's ad accounts did, next to the period before. */
 export default function AdsOverviewPage() {
   const translate = useTranslations('pages.adsManager');
@@ -74,9 +81,18 @@ export default function AdsOverviewPage() {
     ({ account }) => account.currency === currency,
   );
   const countedReports = counted.flatMap(({ key }) => reportOf(key) ?? []);
-  const hasFullComparison = countedReports.every(
+  // Without a single readable account a total would be a made-up zero.
+  const hasTotals =
+    reports.isLoading || countedReports.some(({ current }) => current);
+  const previousRows = countedReports.every(
     ({ current, previous }) => current && previous,
-  );
+  )
+    ? countedReports.flatMap(({ previous }) => previous ?? [])
+    : undefined;
+  const chartEntries = counted.flatMap(({ key, scope }) => {
+    const daily = reportOf(key)?.daily;
+    return daily ? [{ daily, platform: scope.platform }] : [];
+  });
 
   const names = (keys: string[]) =>
     new Intl.ListFormat(locale).format(
@@ -208,28 +224,28 @@ export default function AdsOverviewPage() {
             {note}
           </InlineMessage>
         ))}
-        <AdsResultTotals
-          currency={currency}
-          isLoading={reports.isLoading}
-          previousRows={
-            hasFullComparison
-              ? countedReports.flatMap(({ previous }) => previous ?? [])
-              : undefined
-          }
-          rows={countedReports.flatMap(({ current }) => current ?? [])}
-        />
-        <InlineMessage size="xs" tone="muted">
-          {reports.isLoading || hasFullComparison
-            ? translate('overview.compared', { days: ADS_OVERVIEW_DAYS[range] })
-            : translate('overview.notCompared')}
-        </InlineMessage>
-        {reports.data ? (
+        {hasTotals ? (
+          <>
+            <AdsResultTotals
+              currency={currency}
+              isLoading={reports.isLoading}
+              previousRows={previousRows}
+              rows={countedReports.flatMap(({ current }) => current ?? [])}
+            />
+            <InlineMessage size="xs" tone="muted">
+              {translate(
+                reports.data
+                  ? getComparisonKey(previousRows)
+                  : 'overview.compared',
+                { days: ADS_OVERVIEW_DAYS[range] },
+              )}
+            </InlineMessage>
+          </>
+        ) : null}
+        {chartEntries.length > 0 ? (
           <AdsOverviewCharts
             currency={currency}
-            entries={counted.flatMap(({ key, scope }) => {
-              const daily = reportOf(key)?.daily;
-              return daily ? [{ daily, platform: scope.platform }] : [];
-            })}
+            entries={chartEntries}
             period={periods.current}
           />
         ) : null}

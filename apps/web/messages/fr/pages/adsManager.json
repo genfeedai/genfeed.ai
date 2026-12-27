@@ -190,6 +190,7 @@
     "currency": "Devise",
     "compared": "Par rapport aux {days} jours précédents.",
     "notCompared": "Pas de comparaison : les résultats de la période précédente n’ont pas pu être lus pour tous les comptes.",
+    "nothingBefore": "Aucune publicité n’a été diffusée dans les {days} jours précédents ; il n’y a donc rien à comparer.",
     "openCampaigns": "Ouvrir les campagnes de {name}",
     "openCreatives": "Ouvrir {name} dans Créations",
     "perDay": {
