@@ -392,7 +392,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #6120: superadmin operates on a bot in any organization.
     {
       file: 'apps/server/api/src/collections/bots/controllers/bots.controller.ts',
-      line: 307,
+      line: 309,
     },
     // #6120: superadmin list of another organization's credentials.
     {
@@ -440,7 +440,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #6120: superadmin names a foreign organization.
     {
       file: 'apps/server/api/src/collections/engagement-rules/controllers/engagement-rules.controller.ts',
-      line: 141,
+      line: 143,
     },
     // #6120: superadmin reads any organization's folder.
     {
