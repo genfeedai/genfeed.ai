@@ -58,11 +58,11 @@ export function AgentThreadQuote({
       {selection && !isReadOnly ? (
         <Button
           className="absolute z-30 mt-1.5 select-none shadow-dropdown"
+          data-quote-control
           icon={<Quote className="size-3.5" />}
           label={translate('quote')}
           onClick={quote}
           // Pressing it must not clear the selection it quotes.
-          onPointerDown={(event) => event.stopPropagation()}
           onMouseDown={(event) => event.preventDefault()}
           size={ButtonSize.SM}
           style={{ left: Math.max(selection.left, 0), top: selection.top }}

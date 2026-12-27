@@ -7,6 +7,9 @@ export interface QuoteSelection {
   top: number;
 }
 
+/** The Quote button: pressing it must not hide it before the click lands. */
+const QUOTE_CONTROL_SELECTOR = '[data-quote-control]';
+
 const POINTER_END_EVENTS = ['pointerup', 'pointercancel'] as const;
 
 /**
@@ -50,7 +53,13 @@ export function createQuoteSelectionStore() {
       root = element;
     },
     subscribe: (notify: () => void): (() => void) => {
-      const handlePointerDown = () => {
+      const handlePointerDown = (event: PointerEvent) => {
+        if (
+          event.target instanceof Element &&
+          event.target.closest(QUOTE_CONTROL_SELECTOR)
+        ) {
+          return;
+        }
         isPointerDown = true;
         notify();
       };
