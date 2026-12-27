@@ -445,7 +445,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #6120: superadmin reads any organization's folder.
     {
       file: 'apps/server/api/src/collections/folders/controllers/folders.controller.ts',
-      line: 94,
+      line: 96,
     },
     // #6120: superadmin-only CRUD over platform (organization-less) font
     // families.
