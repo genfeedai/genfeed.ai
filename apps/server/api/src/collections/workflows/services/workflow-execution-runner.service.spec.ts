@@ -248,6 +248,29 @@ describe('WorkflowExecutionRunnerService.resumeAfterDelay — never strands a ru
     expect(graphRunner.executeNodeGraph).not.toHaveBeenCalled();
   });
 
+  it('stops a delayed run before funding or running anything when its actor lost the brand (#14732)', async () => {
+    vi.stubEnv('GENFEED_CLOUD', '1');
+    prisma.member.findFirst.mockResolvedValue({
+      brands: [{ id: 'brand-kept' }],
+      id: 'member-1',
+      role: { key: 'creator' },
+    });
+    executionsService.findOne.mockResolvedValue({
+      metadata: { brandLimit: ['brand-lost'] },
+      status: WorkflowExecutionStatus.PENDING,
+      userId: 'user-1',
+      workflowVersionId: 'version-1',
+    });
+
+    const result = await runner.resumeAfterDelay(jobData);
+    vi.unstubAllEnvs();
+
+    expect(result.status).toBe(WorkflowExecutionStatus.FAILED);
+    expect(result.error).toContain('no longer has access to a brand');
+    expect(renewFunding).not.toHaveBeenCalled();
+    expect(graphRunner.executeNodeGraph).not.toHaveBeenCalled();
+  });
+
   it('blocks a missing delayed execution before hydration without a queued actor fallback', async () => {
     executionsService.findOne.mockResolvedValue(null);
     await expect(runner.resumeAfterDelay(jobData)).rejects.toThrow(

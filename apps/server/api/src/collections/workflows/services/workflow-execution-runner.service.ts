@@ -20,7 +20,6 @@ import {
 import { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflows/services/workflow-generation-admission-plan.service';
 import { WorkflowNodeGraphRunnerService } from '@api/collections/workflows/services/workflow-node-graph-runner.service';
 import {
-  buildRevokedWorkflowActorMessage,
   requireRecordedWorkflowActor,
   WorkflowActorMembershipVerifier,
 } from '@api/collections/workflows/services/workflow-resume-actor.util';
@@ -135,11 +134,14 @@ export class WorkflowExecutionRunnerService {
       executionId,
       delayedExecution?.userId,
     );
-    if (
-      !(await this.actorMembership.isActiveMember(organizationId, actorUserId))
-    ) {
+    const refusal = await this.actorMembership.findResumeRefusal(
+      { ...delayedExecution, id: executionId, workflowId },
+      organizationId,
+      actorUserId,
+    );
+    if (refusal) {
       return this.failUnavailablePinnedExecution({
-        errorMessage: buildRevokedWorkflowActorMessage(executionId),
+        errorMessage: refusal,
         executionId,
         organizationId,
         startedAt: delayedExecution?.startedAt ?? new Date(),

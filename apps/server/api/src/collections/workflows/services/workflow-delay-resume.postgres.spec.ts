@@ -16,6 +16,7 @@ import { WorkflowWebhookService } from '@api/collections/workflows/services/work
 import type { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
 import { runOnWorkflowQueue } from '@api/collections/workflows/utils/workflow-delay-pause.util';
 import {
+  MemberRole,
   WorkflowExecutionTrigger,
   WorkflowLifecycle,
   WorkflowStatus,
@@ -30,10 +31,19 @@ import {
 import { PrismaClient } from '@genfeedai/prisma';
 import type { NodeExecutor, WorkflowEngine } from '@genfeedai/workflows/engine';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Queue, Worker } from 'bullmq';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 vi.unmock('@genfeedai/prisma');
 vi.unmock('@prisma/adapter-pg');
@@ -544,6 +554,113 @@ describe.skipIf(!connectionString)(
 
       expect((await readRun(executionId)).status).toBe('CANCELLED');
       expect(stepsRun()).toEqual(['wait']);
+    });
+
+    describe('a member held to some brands (#14732)', () => {
+      let keptBrandId: string;
+      let runBrandId: string;
+
+      beforeEach(async () => {
+        vi.stubEnv('GENFEED_CLOUD', '1');
+        const db = database();
+        const createBrand = () =>
+          db.brand.create({
+            data: { label: 'B', organizationId, slug: randomUUID(), userId },
+          });
+        runBrandId = (await createBrand()).id;
+        keptBrandId = (await createBrand()).id;
+        const role = await db.role.upsert({
+          create: { key: MemberRole.CREATOR, label: MemberRole.CREATOR },
+          update: {},
+          where: { key: MemberRole.CREATOR },
+        });
+        await assign([runBrandId, keptBrandId], role.id);
+      });
+      afterEach(() => vi.unstubAllEnvs());
+
+      async function assign(brandIds: string[], roleId?: string) {
+        const member = await database().member.findFirstOrThrow({
+          select: { id: true },
+          where: { isDeleted: false, organizationId, userId },
+        });
+        await database().member.update({
+          data: {
+            brands: { set: brandIds.map((id) => ({ id })) },
+            ...(roleId ? { roleId } : {}),
+          },
+          where: { id: member.id },
+        });
+      }
+
+      const start = async (
+        process: ReturnType<typeof bootProcess>,
+        pause: Step,
+      ) => {
+        const workflowId = await createWorkflow([
+          step('first'),
+          pause,
+          step('last'),
+        ]);
+        const { executionId } = await runWithBrandLimit([runBrandId], () =>
+          startManually(process, workflowId),
+        );
+        expect((await readRun(executionId)).status).toBe('RUNNING');
+        return { executionId, workflowId };
+      };
+      const gate: Step = {
+        config: {},
+        id: 'review',
+        type: 'reviewGate',
+      };
+      const approve = (
+        process: ReturnType<typeof bootProcess>,
+        run: { executionId: string; workflowId: string },
+      ) =>
+        process.executor.submitReviewGateApproval(
+          run.workflowId,
+          run.executionId,
+          userId,
+          organizationId,
+          'review',
+          true,
+        );
+
+      it('stops at the delay when the brand was taken away', async () => {
+        const process = bootProcess();
+        const { executionId } = await start(process, delay('wait'));
+        await assign([keptBrandId]);
+
+        await process.workNextJob();
+
+        const run = await readRun(executionId);
+        expect(run.status).toBe('FAILED');
+        expect(run.error).toContain('no longer has access to a brand');
+        expect(stepsRun()).toEqual(['first', 'wait']);
+      });
+
+      it('stops at the review when the brand was taken away', async () => {
+        const process = bootProcess();
+        const run = await start(process, gate);
+        await assign([keptBrandId]);
+
+        await expect(approve(process, run)).rejects.toThrow(
+          'no longer has access to a brand',
+        );
+
+        expect((await readRun(run.executionId)).status).toBe('FAILED');
+        expect(stepsRun()).toEqual(['first']);
+      });
+
+      it('goes on after the delay and the review while the brand is assigned', async () => {
+        const process = bootProcess();
+        const delayed = await start(process, delay('wait'));
+        await process.workNextJob();
+        expect((await readRun(delayed.executionId)).status).toBe('COMPLETED');
+
+        const reviewed = await start(process, gate);
+        await approve(process, reviewed);
+        expect((await readRun(reviewed.executionId)).status).toBe('COMPLETED');
+      });
     });
 
     describe('a pause whose resume job was never queued', () => {
