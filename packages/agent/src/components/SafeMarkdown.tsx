@@ -228,7 +228,7 @@ const SAFE_MARKDOWN_COMPONENTS: Components = {
   ),
   blockquote: ({ children }): ReactElement => (
     <Blockquote
-      className="my-2 border-l-2 pl-3 first:mt-0 last:mb-0 [&_p]:text-inherit"
+      className="my-2 border-l-2 border-border pl-3 first:mt-0 last:mb-0 [&_p]:text-inherit"
       variant="subtle"
     >
       {children}

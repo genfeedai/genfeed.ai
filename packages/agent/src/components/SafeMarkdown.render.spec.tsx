@@ -56,7 +56,7 @@ describe('SafeMarkdown rendering', () => {
     );
 
     const quote = screen.getByRole('blockquote');
-    expect(quote).toHaveTextContent(/^Tuesday: one carousel$/);
+    expect(quote.textContent?.trim()).toBe('Tuesday: one carousel');
     expect(quote).toHaveClass('border-l-2');
   });
 
