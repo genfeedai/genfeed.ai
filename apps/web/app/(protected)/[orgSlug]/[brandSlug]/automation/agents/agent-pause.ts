@@ -6,3 +6,10 @@ export function isPausedForLowCredits(
 ): boolean {
   return strategy.isActive && strategy.pauseReason === 'insufficient_credits';
 }
+
+/** Switched off because its person lost its brand; somebody turns it back on. */
+export function isPausedWithoutBrand(
+  strategy: Pick<AgentStrategy, 'isActive' | 'pauseReason'>,
+): boolean {
+  return !strategy.isActive && strategy.pauseReason === 'brand_access_lost';
+}

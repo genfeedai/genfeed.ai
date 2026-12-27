@@ -96,7 +96,10 @@ import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import { getBrandLimit } from '@libs/prisma/brand-limit.context';
+import {
+  type BrandLimit,
+  getFullBrandLimit,
+} from '@libs/prisma/brand-limit.context';
 import {
   BadRequestException,
   InternalServerErrorException,
@@ -3691,12 +3694,15 @@ describe('AgentToolExecutorService', () => {
     const { analyticsService, service } = createService();
     Object.assign(service, {
       brandAccessService: {
-        memberBrandLimit: async () => ({ brandIds: ['brand-assigned'] }),
+        memberBrandLimit: async () => ({
+          brandIds: ['brand-assigned'],
+          heldByUserId: testId('user'),
+        }),
       },
     });
-    let limit: readonly string[] | undefined;
+    let limit: BrandLimit | undefined;
     analyticsService.getOverview.mockImplementationOnce(async () => {
-      limit = getBrandLimit();
+      limit = getFullBrandLimit();
       return { totalPosts: 1 };
     });
 
@@ -3707,7 +3713,10 @@ describe('AgentToolExecutorService', () => {
     );
 
     expect(result.success).toBe(true);
-    expect(limit).toEqual(['brand-assigned']);
+    expect(limit).toMatchObject({
+      brandIds: ['brand-assigned'],
+      heldByUserId: testId('user'),
+    });
   });
 
   it.each([
@@ -7192,6 +7201,46 @@ describe('AgentToolExecutorService', () => {
       href: `/automation/workflows/${result.data?.id}`,
       label: 'Open workflow',
     });
+  });
+
+  it('installs nothing when the brand named for a seeded template is not found', async () => {
+    const {
+      brandsService,
+      service,
+      workflowInstallCacheService,
+      workflowsService,
+    } = createService();
+    const organizationId = testId('org2');
+    const sourceActionId = 'workflow-install-source-action-1';
+    workflowInstallCacheService.get.mockResolvedValueOnce({
+      organizationId,
+      sourceActionId,
+      threadId: '',
+      toolName: 'install_official_workflow',
+    });
+    brandsService.findOne.mockResolvedValue(null);
+
+    const result = await service.executeTool(
+      'install_official_workflow',
+      {
+        brandId: testId('deletedbrand'),
+        sourceActionId,
+        sourceId: 'social-media-video-series',
+        sourceName: 'Social Media Video Series',
+        sourceType: 'seeded-template',
+      },
+      {
+        confirmationOrigin: 'thread-ui-action',
+        organizationId,
+        userId: testId('user'),
+      },
+    );
+
+    expect(result).toMatchObject({
+      error: 'Brand is not available in this organization',
+      success: false,
+    });
+    expect(workflowsService.createWorkflow).not.toHaveBeenCalled();
   });
 
   it('rejects an install confirmation whose sourceActionId does not match a pending confirmation', async () => {

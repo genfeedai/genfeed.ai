@@ -392,6 +392,7 @@
     "on": "Activé",
     "organization": "Organisation",
     "organizationHint": "S’applique à toutes les marques, sauf si une marque le remplace.",
+    "organizationManagersOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ce réglage pour tout l’espace de travail.",
     "organizationLabel": "Amélioration des prompts de l’organisation",
     "palette": {
       "absent": "Introuvable",

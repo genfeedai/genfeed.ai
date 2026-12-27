@@ -309,7 +309,9 @@ test('shows platform balances below KPIs and refreshes both reports together', a
   await expect(table.getByRole('row').nth(2)).toContainText('HeyGen');
   await expect(table.getByRole('row').nth(6)).toContainText('OpenRouter');
   await expect(table).not.toContainText('Balance above threshold');
-  await expect(table.getByRole('row').nth(1)).toContainText('Out of credit');
+  await expect(table.getByRole('row').nth(1)).toContainText(
+    'Refused for credit since Nov 1, 04:12 UTC',
+  );
   await expect(
     table.getByRole('link', { name: 'Open fal.ai billing' }),
   ).toHaveAttribute('href', 'https://fal.ai/dashboard/billing');

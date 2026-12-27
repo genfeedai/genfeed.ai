@@ -474,6 +474,26 @@ describe('NotificationInboxPanel', () => {
     );
     expect(row).not.toHaveClass('rounded-md');
   });
+  it('leaves room for what to do about a paused schedule', () => {
+    current.history.data.pages[0].items = [
+      {
+        ...item,
+        activity: {
+          brandId: null,
+          createdAt: item.occurredAt,
+          entityId: 'run-1',
+          entityModel: 'WorkflowExecution',
+          id: 'activity-1',
+          key: ActivityKey.WORKFLOW_EXECUTION_FAILED,
+          source: ActivitySource.WORKFLOW_EXECUTION,
+          value: 'The schedule of “Morning post” was paused: turn it back on.',
+        },
+        topic: 'workflow.status',
+      },
+    ];
+    open();
+    expect(screen.getByText(/turn it back on/)).toHaveClass('line-clamp-5');
+  });
   it('loads history only while its view is on screen', () => {
     const view = render(<NotificationInboxPanel isActive={false} />);
     expect(hook).toHaveBeenLastCalledWith(false);

@@ -20,11 +20,6 @@ describe('Users split controllers', () => {
     ['findMeSettings', 'me/settings', RequestMethod.GET],
     ['updateMeSettings', 'me/settings', RequestMethod.PATCH],
     ['findMeOrganizations', 'me/organizations', RequestMethod.GET],
-    [
-      'updateOrganizationSelection',
-      'me/organizations/:organizationId',
-      RequestMethod.PATCH,
-    ],
     ['updateBrandSelection', 'me/brands/:brandId', RequestMethod.PATCH],
     ['updateSettings', ':userId/settings', RequestMethod.PATCH],
   ] as const)(

@@ -35,10 +35,7 @@ import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-serv
 import { useRouteParams } from '@hooks/navigation/use-route-params';
 import { useSocketManager } from '@hooks/utils/use-socket-manager/use-socket-manager';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  buildSocialConnections,
-  getAccountConnectionStatus,
-} from '@ui/modals/brands/brand/ModalBrand.types';
+import { buildSocialConnections } from '@ui/modals/brands/brand/ModalBrand.types';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSaveQueue } from '@/hooks/utils/use-save-queue/use-save-queue';
@@ -488,21 +485,9 @@ export function useBrandDetail(): UseBrandDetailReturn {
     [brand?.credentials],
   );
 
-  // Counts rows that are actually connected — not a raw `isConnected`
-  // tally, which still counts an identity-less or expired credential as
-  // connected even though its own row reads "Needs reconnect".
-  const connectedPlatformsCount = useMemo(
-    () =>
-      socialConnections.filter(
-        (connection) => getAccountConnectionStatus(connection) === 'connected',
-      ).length,
-    [socialConnections],
-  );
-
   return {
     brand,
     brandId,
-    connectedPlatformsCount,
     deletingRefId,
     generateModalType,
     handleCopy,

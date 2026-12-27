@@ -322,6 +322,7 @@ export interface IProviderBalance {
   estimatedSpendUsd: number | null;
   lastSuccessAt: string | null;
   lastRefusalAt: string | null;
+  refusalSince?: string | null;
 }
 
 export interface IProviderBalanceReport {

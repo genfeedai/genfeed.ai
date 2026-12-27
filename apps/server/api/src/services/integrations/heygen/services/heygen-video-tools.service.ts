@@ -160,11 +160,13 @@ export class HeyGenVideoToolsService {
           },
         }),
       );
+      this.heyGenService.recordSubmissionStatus(apiKey, response.status);
       return response.data;
     } catch (error: unknown) {
       if (!isAxiosError(error)) throw error;
       const status = error.response?.status;
       if (status === 402) {
+        this.heyGenService.recordSubmissionStatus(apiKey, status);
         throw new HeyGenSubmissionRejectedError();
       }
       // A client error means no job was created, so it is safe to refund. A

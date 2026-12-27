@@ -10,6 +10,7 @@ import {
   parseActivityKey,
 } from '@genfeedai/contracts';
 import type { INotificationInboxItem } from '@genfeedai/contracts/interfaces';
+import { cn } from '@genfeedai/helpers';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
 import { normalizeOperationError } from '@genfeedai/services/core/operation-error';
 import { classifyGenerationFailure } from '@genfeedai/utils/media/generation-failure.util';
@@ -342,7 +343,15 @@ export default function NotificationInboxPanel({
                       value={item.occurredAt}
                     />
                   </span>
-                  <span className="line-clamp-2 text-xs leading-4 text-muted-foreground">
+                  {/* A paused schedule says here what to do next. */}
+                  <span
+                    className={cn(
+                      'text-xs leading-4 text-muted-foreground',
+                      item.topic === 'workflow.status'
+                        ? 'line-clamp-5'
+                        : 'line-clamp-2',
+                    )}
+                  >
                     {description}
                   </span>
                   {!href && !request ? (

@@ -12,6 +12,7 @@ import { ActivityRecorderService } from '@api/services/activity-recording/activi
 import { CacheService } from '@api/services/cache/cache.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import {
+  ActivityKey,
   IngredientCategory,
   IngredientOrigin,
   IngredientStatus,
@@ -222,6 +223,58 @@ describe('CronIngredientsService', () => {
         expect(cacheService.releaseLock).toHaveBeenCalled();
       },
     );
+
+    it('closes the activity of a voice that hung', async () => {
+      const activity = {
+        id: 'activity-voice',
+        key: ActivityKey.VOICE_PROCESSING,
+        value: JSON.stringify({
+          ingredientId: 'voice-1',
+          resultId: 'voice-1',
+          resultType: 'VOICE',
+        }),
+      };
+      ingredientsService.findAll
+        .mockResolvedValue({
+          docs: [],
+        } as unknown as AggregatePaginateResult<IngredientEntity>)
+        .mockResolvedValueOnce({
+          docs: [
+            {
+              category: IngredientCategory.VOICE,
+              createdAt: new Date(Date.now() - 45 * 60 * 1000),
+              id: 'voice-1',
+              organizationId: 'org-test',
+              status: IngredientStatus.PROCESSING,
+              userId: 'user-test',
+            },
+          ],
+        } as unknown as AggregatePaginateResult<IngredientEntity>);
+      ingredientsService.patchAll.mockResolvedValue({
+        modifiedCount: 1,
+        modifiedIds: ['voice-1'],
+      });
+      Object.assign(activitiesService, {
+        findByActionValue: async (key: string, id: string) =>
+          activity.key === key && activity.value.includes(id)
+            ? { ...activity }
+            : null,
+      });
+      activitiesService.update.mockImplementation(
+        async (_row: unknown, change: Partial<typeof activity>) =>
+          Object.assign(activity, change),
+      );
+
+      await service.checkStuckProcessingIngredients();
+
+      expect(activity.key).toBe(ActivityKey.VOICE_FAILED);
+      expect(JSON.parse(activity.value)).toEqual({
+        error: 'Processing timed out',
+        ingredientId: 'voice-1',
+        resultId: 'voice-1',
+        resultType: 'VOICE',
+      });
+    });
 
     it('should find and mark stuck ingredients as FAILED', async () => {
       ingredientsService.findAll.mockResolvedValue(

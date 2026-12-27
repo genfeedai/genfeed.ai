@@ -261,6 +261,7 @@ export class OptimizersController {
    * Get best posting times
    */
   @Get('times')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @UseGuards(CreditsGuard)
   @Credits({
     description: 'Best posting times (text model)',

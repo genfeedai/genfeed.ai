@@ -43,6 +43,7 @@ function createService(
     poll: async <T>(read: () => Promise<T>) => ({ value: await read() }),
   } as unknown as PollUntilService;
   const heyGenService = {
+    recordSubmissionStatus: vi.fn(),
     resolveOrganizationConnection: async () => ({ apiKey: 'platform-key' }),
   } as unknown as HeyGenService;
   return {

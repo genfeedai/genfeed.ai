@@ -83,20 +83,22 @@ export class TaskCommentsController {
   @Delete(':commentId')
   @RequiredScopes(ApiKeyScope.ADMIN)
   async remove(
+    @Param('taskId') taskId: string,
     @Param('commentId') commentId: string,
     @CurrentUser() user: User,
   ) {
-    const organization = user.organizationId;
-    const comment = await this.taskCommentsService.findOneSelect(
-      { id: commentId, organizationId: organization },
-      { id: true },
-    );
-
-    if (!comment) {
-      return { deleted: false };
-    }
-
-    await this.taskCommentsService.patch(commentId, { isDeleted: true });
-    return { deleted: true };
+    return {
+      deleted: await this.taskCommentsService.deleteForActor(
+        {
+          organizationId: user.organizationId,
+          userId: await resolveAgentThreadDatabaseUserId(
+            user,
+            this.usersService,
+          ),
+        },
+        taskId,
+        commentId,
+      ),
+    };
   }
 }

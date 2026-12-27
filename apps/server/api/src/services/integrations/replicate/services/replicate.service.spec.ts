@@ -1,7 +1,10 @@
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
-import type { CacheService } from '@api/services/cache/cache.service';
+import type { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import type { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
-import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import {
+  isReplicateSubmissionRejected,
+  ReplicateProviderError,
+} from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import inputSchema from '@api/services/prompt-builder/builders/replicate/fixtures/kling-v4.5-preview.input.json';
 import { ReplicatePromptBuilder } from '@api/services/prompt-builder/builders/replicate-prompt.builder';
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
@@ -66,9 +69,10 @@ function createHarness(
   });
   const loggerService = createMockLogger();
   const signals = new Map<string, string>();
-  const cache = {
-    set: async (key: string, value: string) => signals.set(key, value),
-  } as unknown as CacheService;
+  const alerts = {
+    refused: (provider: string) => signals.set(provider, 'refused'),
+    recovered: (provider: string) => signals.delete(provider),
+  } as unknown as ProviderCreditReporter;
 
   return {
     signals,
@@ -79,7 +83,7 @@ function createHarness(
       configService,
       loggerService,
       openRouterService as OpenRouterService | undefined,
-      cache,
+      alerts,
     ),
   };
 }
@@ -1384,14 +1388,13 @@ describe('ReplicateService', () => {
       const run = (key?: string) =>
         service.runModel('black-forest-labs/flux-schnell', {}, key);
       predictionsCreate.mockRejectedValue({ response: { status: 402 } });
-      await expect(run('customer-key')).rejects.toMatchObject({
-        statusCode: 402,
-      });
+      const customerError = await run('customer-key').catch((error) => error);
+      expect(customerError).toMatchObject({ statusCode: 402 });
+      expect(customerError.providerBalance).toBeUndefined();
+      expect(isReplicateSubmissionRejected(customerError)).toBe(true);
       expect(signals.size).toBe(0);
       await expect(run()).rejects.toMatchObject({ statusCode: 402 });
-      expect(
-        signals.get('platform:provider:replicate:last-credit-refusal'),
-      ).toMatch(/^\d{4}-/);
+      expect(signals.get('replicate')).toBe('refused');
       signals.clear();
       await expect(run()).rejects.toMatchObject({ circuitBroken: true });
       expect(signals.size).toBe(0);

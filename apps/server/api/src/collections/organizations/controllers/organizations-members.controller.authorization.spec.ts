@@ -239,6 +239,42 @@ describe('Organization member mutations (real HTTP role guard)', () => {
     });
   });
 
+  describe('an admin key limited to some brands', () => {
+    beforeEach(() => {
+      principal = {
+        ...principal,
+        allowedBrandIds: [brandId],
+        isApiKey: true,
+        scopes: [ApiKeyScope.ADMIN],
+      };
+    });
+
+    it('may change a member who works in assigned brands', async () => {
+      await patchMember(otherMemberId, { roleId }).expect(200);
+    });
+
+    it('may not make somebody an admin of every brand', async () => {
+      nextRoleKey = MemberRole.ADMIN;
+      await patchMember(otherMemberId, { roleId }).expect(403);
+      expect(members.patch).not.toHaveBeenCalled();
+    });
+
+    it('may not invite an admin of every brand', async () => {
+      nextRoleKey = MemberRole.ADMIN;
+      await request(app.getHttpServer())
+        .post(`/organizations/${organizationId}/members`)
+        .send({ email: 'new@example.com', roleId })
+        .expect(403);
+      expect(invitations.createInvitation).not.toHaveBeenCalled();
+    });
+
+    it('may not remove an admin of every brand', async () => {
+      targetRoleKey = MemberRole.ADMIN;
+      await patchMember(otherMemberId, { isDeleted: true }).expect(403);
+      expect(members.patch).not.toHaveBeenCalled();
+    });
+  });
+
   it.each([
     ['missing', null],
     ['inactive', { isActive: false, isDeleted: false }],
