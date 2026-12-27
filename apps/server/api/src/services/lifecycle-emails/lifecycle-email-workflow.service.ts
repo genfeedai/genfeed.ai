@@ -11,6 +11,7 @@ import {
 import { createGenfeedActionNode } from '@genfeedai/actions';
 import type { LifecycleEmailWorkflowInput } from '@genfeedai/contracts/interfaces';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
+import { runAcrossBrands } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 
@@ -176,21 +177,24 @@ export class LifecycleEmailWorkflowService implements OnModuleInit {
       request.step,
       request.triggerKey,
     ].join('-');
-    await this.queue.queueSystemWorkflow(
-      {
-        actionType: LIFECYCLE_EMAIL_WORKFLOW_DEFINITION.canonicalId,
-        canonicalId: LIFECYCLE_EMAIL_WORKFLOW_DEFINITION.canonicalId,
-        inputValues: { request },
-        organizationId: request.organizationId,
-        source: 'lifecycle-email',
-        userId: request.userId,
-      },
-      jobId,
-      {
-        attempts: 3,
-        delayMs: Math.max(0, scheduledFor.getTime() - Date.now()),
-        dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
-      },
+    // Account mail about the person, not about a brand.
+    await runAcrossBrands(() =>
+      this.queue.queueSystemWorkflow(
+        {
+          actionType: LIFECYCLE_EMAIL_WORKFLOW_DEFINITION.canonicalId,
+          canonicalId: LIFECYCLE_EMAIL_WORKFLOW_DEFINITION.canonicalId,
+          inputValues: { request },
+          organizationId: request.organizationId,
+          source: 'lifecycle-email',
+          userId: request.userId,
+        },
+        jobId,
+        {
+          attempts: 3,
+          delayMs: Math.max(0, scheduledFor.getTime() - Date.now()),
+          dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
+        },
+      ),
     );
   }
 

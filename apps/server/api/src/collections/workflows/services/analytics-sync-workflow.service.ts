@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   assertYoutubeAvailable,
   isYoutubeHiddenFrom,
@@ -62,6 +63,7 @@ import { postExecutionStateReadFilter } from '@genfeedai/contracts/api-types/con
 import type { AnalyticsPersistenceContext } from '@genfeedai/contracts/interfaces';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import type { ExecutionContext } from '@genfeedai/workflows/engine';
+import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 
@@ -112,6 +114,17 @@ export type QueuedAnalyticsWorkflowResult = {
   jobId: string;
   workflowId: string;
 };
+
+/** All brands of this caller: a limited one must not join a wider run. */
+function allBrandsKey(): string {
+  const brandIds = getBrandLimit();
+  return brandIds
+    ? `some-${createHash('sha256')
+        .update([...brandIds].sort().join())
+        .digest('hex')
+        .slice(0, 16)}`
+    : 'all';
+}
 
 const DISCOVERY_LIMIT = 500;
 const HOUR_MS = 60 * 60 * 1000;
@@ -182,7 +195,7 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
         source: 'analytics-api',
         userId: input.userId,
       },
-      `analytics-sync-${input.organizationId}-${input.brandId ?? 'all'}-${this.windowKey(5 * 60 * 1000)}${youtubeExclusionKeySuffix()}`,
+      `analytics-sync-${input.organizationId}-${input.brandId ?? allBrandsKey()}-${this.windowKey(5 * 60 * 1000)}${youtubeExclusionKeySuffix()}`,
       {
         attempts: 1,
         dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE,
