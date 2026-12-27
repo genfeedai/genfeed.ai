@@ -21,6 +21,7 @@ import {
   getActionDefinition,
 } from '@genfeedai/actions';
 import { buildLogicalWriteKey } from '@genfeedai/actions/server';
+import { MemberRole } from '@genfeedai/contracts';
 import {
   GenerationEntryAttribution,
   GenerationEntryChannel,
@@ -29,6 +30,7 @@ import {
   type ActionContractJsonSchema,
   compileActionContract,
 } from '@genfeedai/workflows/engine';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 vi.mock(
   '@api/collections/outreach-campaigns/services/outreach-campaigns.service',
@@ -3689,7 +3691,7 @@ describe('AgentToolExecutorService', () => {
     const { analyticsService, service } = createService();
     Object.assign(service, {
       brandAccessService: {
-        assignedBrandLimit: async () => ({ brandIds: ['brand-assigned'] }),
+        memberBrandLimit: async () => ({ brandIds: ['brand-assigned'] }),
       },
     });
     let limit: readonly string[] | undefined;
@@ -3707,6 +3709,46 @@ describe('AgentToolExecutorService', () => {
     expect(result.success).toBe(true);
     expect(limit).toEqual(['brand-assigned']);
   });
+
+  it.each([
+    ['capture_memory', undefined],
+    ['get_posts', undefined],
+    ['get_posts', 'brand-lost'],
+  ] as const)(
+    'tells a member without a brand whom to ask when %s runs in a thread of brand %s',
+    async (toolName, brandId) => {
+      const { service } = createService();
+      Object.assign(service, {
+        brandAccessService: brandAccessFixture(
+          asPrismaService({
+            member: {
+              findFirst: async () => ({
+                brands: [],
+                role: { key: MemberRole.CREATOR },
+              }),
+            },
+            brand: { findFirst: async () => null },
+          }),
+        ),
+      });
+      vi.stubEnv('GENFEED_CLOUD', 'true');
+      try {
+        const result = await service.executeTool(toolName, {}, {
+          brandId,
+          organizationId: testId('org'),
+          userId: testId('user'),
+          validatedScope: { brandId, organizationId: testId('org') },
+        } as never);
+        expect(result).toMatchObject({
+          error:
+            'No brand is assigned to you. Ask an owner or admin for access.',
+          success: false,
+        });
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
 
   it('should capture memory and report routed destinations', async () => {
     const { agentMemoryCaptureService, service } = createService();

@@ -3,15 +3,11 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { getBrandOrganizationAccountType } from '@contexts/user/brand-context/brand-context.helpers';
 import { useCurrentUser } from '@contexts/user/user-context/user-context';
-import {
-  hasSingleStepOnboarding,
-  isCloudDeployment,
-} from '@genfeedai/config/deployment';
+import { hasSingleStepOnboarding } from '@genfeedai/config/deployment';
 import {
   ButtonSize,
   ButtonVariant,
   ComponentSize,
-  MemberRole,
   ViewType,
 } from '@genfeedai/contracts';
 import {
@@ -22,7 +18,6 @@ import {
 import type { IUser } from '@genfeedai/contracts/interfaces';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useSettingsHref } from '@hooks/navigation/use-settings-href';
-import { useAccessState } from '@providers/access-state/access-state.provider';
 import CollectionView from '@ui/collection/CollectionView';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
@@ -30,7 +25,6 @@ import { ListRow } from '@ui/lists/list-row/ListRow';
 import Loading from '@ui/loading/default/Loading';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
-import { InlineMessage } from '@ui/primitives/inline-message';
 import { Building2, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -41,6 +35,10 @@ import {
   BrandFacts,
   BrandPickerCard,
 } from '@/features/brands/components/picker/BrandPickerCard';
+import {
+  useHasNoAssignedBrand,
+  useIsBrandAssignmentPending,
+} from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 import type { OrgLandingBrandItemProps } from '@/props/pages/org-landing.props';
 
 /** Up to this many brands the picker shows logo cards; above it, a list. There is no switch. */
@@ -77,15 +75,10 @@ function BrandRow({ brand, href }: OrgLandingBrandItemProps) {
 
 export default function OrgLandingContent() {
   const translate = useTranslations('pages.organizationLanding');
-  const { brands, isReady, isBrandScopeResolved } = useBrand();
-  const { accessState } = useAccessState();
-  const hasNoBrandAccess =
-    isCloudDeployment() &&
-    isBrandScopeResolved &&
-    brands.length === 0 &&
-    Boolean(accessState?.memberRole) &&
-    accessState?.memberRole !== MemberRole.OWNER &&
-    accessState?.memberRole !== MemberRole.ADMIN;
+  const { brands, isReady } = useBrand();
+  // The layout shows a member without a brand whom to ask instead of this page.
+  const hasNoAssignedBrand = useHasNoAssignedBrand();
+  const isBrandAssignmentPending = useIsBrandAssignmentPending();
   const { currentUser, isLoading: isCurrentUserLoading } = useCurrentUser();
   const { orgSlug } = useOrgUrl();
   const settingsHref = useSettingsHref();
@@ -106,7 +99,13 @@ export default function OrgLandingContent() {
 
   // use-effect-audit: ignore redirects the route in the router
   useEffect(() => {
-    if (!isReady || isCurrentUserLoading || !currentUser || hasNoBrandAccess) {
+    if (
+      !isReady ||
+      isCurrentUserLoading ||
+      !currentUser ||
+      hasNoAssignedBrand ||
+      isBrandAssignmentPending
+    ) {
       return;
     }
 
@@ -132,9 +131,10 @@ export default function OrgLandingContent() {
   }, [
     accountType,
     getBrandHomeHref,
-    hasNoBrandAccess,
     brands.length,
     currentUser,
+    hasNoAssignedBrand,
+    isBrandAssignmentPending,
     isCurrentUserLoading,
     isHomeAppResolved,
     isReady,
@@ -150,13 +150,6 @@ export default function OrgLandingContent() {
   // Zero or one brand, or unfinished onboarding, always ends in a redirect, so
   // the picker never paints for those viewers — not even as a skeleton.
   const isRedirecting = isReady && (brands.length <= 1 || isOnboardingPending);
-
-  if (hasNoBrandAccess)
-    return (
-      <InlineMessage className="px-6 py-12" tone="muted">
-        {translate('noBrandAccess')}
-      </InlineMessage>
-    );
 
   if (isRedirecting) {
     return (

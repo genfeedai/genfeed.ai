@@ -744,29 +744,37 @@ describe('the brands a member may publish to and see analytics for', () => {
     await f.service.assertDistribution(keyActor, 'brand-b');
   });
 
-  it('refuses a member without a brand analytics and leaves content as it is', async () => {
+  it('refuses a member without a brand, also through their key', async () => {
     const f = fixture();
     f.member.brands = [];
-    await expect(
-      f.service.assignedBrandLimit(actor, 'analytics'),
-    ).rejects.toThrow('No brand is assigned to you');
-    expect(
-      await f.service.assignedBrandLimit(actor, 'content'),
-    ).toBeUndefined();
+    f.findKey.mockResolvedValue({ metadata: {}, scopes: ['read', 'write'] });
+    for (const caller of [actor, keyActor]) {
+      await expect(f.service.assignedBrandLimit(caller)).rejects.toThrow(
+        'No brand is assigned to you. Ask an owner or admin for access.',
+      );
+    }
   });
 
-  it('refuses a limited key that shares no brand with its member everywhere', async () => {
+  it.each([MemberRole.OWNER, MemberRole.ADMIN])(
+    'never refuses an %s, in an organization without a brand too',
+    async (role) => {
+      const f = fixture();
+      f.member.role.key = role;
+      f.member.brands = [];
+      expect(await f.service.assignedBrandLimit(actor)).toBeUndefined();
+    },
+  );
+
+  it('refuses a limited key that shares no brand with its member', async () => {
     const f = fixture();
     f.member.brands = [{ id: 'brand-a' }];
     f.findKey.mockResolvedValue({
       metadata: { allowedBrandIds: ['brand-b'] },
       scopes: ['read', 'write'],
     });
-    for (const surface of ['analytics', 'content'] as const) {
-      await expect(
-        f.service.assignedBrandLimit(keyActor, surface),
-      ).rejects.toThrow('No brand is assigned to you');
-    }
+    await expect(f.service.assignedBrandLimit(keyActor)).rejects.toThrow(
+      'No brand is assigned to you',
+    );
   });
 
   it("keeps a limited key to its own brands within its owner's reach", async () => {
@@ -786,20 +794,16 @@ describe('the brands a member may publish to and see analytics for', () => {
     const f = fixture();
     f.member.brands = [{ id: 'brand-a' }];
     const member = { brandIds: ['brand-a'], sharedCharactersIn: 'org-a' };
-    expect(await f.service.assignedBrandLimit(actor, 'content')).toEqual(
-      member,
-    );
+    expect(await f.service.assignedBrandLimit(actor)).toEqual(member);
 
     f.findKey.mockResolvedValue({ metadata: {}, scopes: ['read', 'write'] });
-    expect(await f.service.assignedBrandLimit(keyActor, 'content')).toEqual(
-      member,
-    );
+    expect(await f.service.assignedBrandLimit(keyActor)).toEqual(member);
 
     f.findKey.mockResolvedValue({
       metadata: { allowedBrandIds: ['brand-a'] },
       scopes: ['read', 'write'],
     });
-    expect(await f.service.assignedBrandLimit(keyActor, 'content')).toEqual({
+    expect(await f.service.assignedBrandLimit(keyActor)).toEqual({
       brandIds: ['brand-a'],
     });
   });
@@ -837,19 +841,14 @@ describe('listing the members who do not see a brand', () => {
       member: {
         findMany: async ({ take, where }: Prisma.MemberFindManyArgs) => {
           const role = where?.role as { is: { key: { notIn: string[] } } };
-          const brands = where?.brands as {
-            none: { id: string };
-            some?: { isDeleted: false };
-          };
+          const brands = where?.brands as { none: { id: string } };
           const after = (where?.id as { gt: string } | undefined)?.gt ?? '';
           return (where?.organizationId === 'org-a' ? people : crowd)
             .filter(
               (person) =>
                 person.userId > after &&
                 !role.is.key.notIn.includes(person.role) &&
-                !person.brands.includes(brands.none.id) &&
-                (!brands.some ||
-                  person.brands.some((id) => id !== 'brand-deleted')),
+                !person.brands.includes(brands.none.id),
             )
             .slice(0, take)
             .map(({ userId }) => ({ id: userId, userId }));
@@ -858,10 +857,12 @@ describe('listing the members who do not see a brand', () => {
     }),
   );
 
-  it('names the members who only have other brands', async () => {
+  it('names the members with other brands and those with none', async () => {
     runtime.cloud = true;
     expect(await service.membersOutsideBrand('org-a', 'brand-a')).toEqual([
       'elsewhere',
+      'unassigned',
+      'was-assigned',
     ]);
   });
 

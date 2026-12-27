@@ -851,6 +851,51 @@ describe('proxy', () => {
     );
   });
 
+  it.each([
+    { expected: '/acme', path: '/', role: 'user' },
+    { expected: '/acme', path: '/login', role: 'user' },
+    {
+      expected: '/acme/~/workspace/overview',
+      path: '/workspace',
+      role: 'user',
+    },
+    { expected: '/onboarding', path: '/', role: 'owner' },
+    { expected: '/onboarding', path: '/login', role: 'admin' },
+  ])(
+    'opens $expected for an invited $role without a brand on $path',
+    async ({ expected, path, role }) => {
+      vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', 'true');
+      fetchMock.mockImplementation(async (input: string | URL) => {
+        const url = String(input);
+        const answer = url.endsWith('/auth/token')
+          ? { token: BEARER_TOKEN }
+          : url.endsWith('/auth/bootstrap')
+            ? {
+                access: { isOnboardingCompleted: false, memberRole: role },
+                brands: [],
+                currentUser: {
+                  id: 'user_1',
+                  isOnboardingCompleted: false,
+                  onboardingStepsCompleted: [],
+                },
+              }
+            : [{ isActive: true, slug: 'acme' }];
+        return new Response(JSON.stringify(answer), { status: 200 });
+      });
+      const { default: proxy } = await import('./proxy');
+
+      const response = await proxy(makeSignedInRequest(path));
+
+      expect(response.status).toBe(307);
+      const location = new URL(response.headers.get('location') ?? '');
+      expect(location.pathname).toBe(expected);
+      if (expected === '/onboarding') return;
+      // The address it opens is served as it is: no second redirect.
+      const next = await proxy(makeSignedInRequest(location.pathname));
+      expect(next.headers.get('location')).toBeNull();
+    },
+  );
+
   it('returns a brand-new magic-link account on / to the OAuth consent screen', async () => {
     fetchMock.mockImplementation(async (input: string | URL) => {
       const url = String(input);

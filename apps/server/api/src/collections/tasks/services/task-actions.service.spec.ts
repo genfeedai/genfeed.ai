@@ -112,11 +112,12 @@ describe('TaskActionsService', () => {
       },
     );
 
+    currentTask = { ...baseTask, eventStream: [], userId: 'requester-1' };
     await service.approve(taskId, organizationId, reviewerUserId);
 
     expect(audiences).toEqual([
-      { brandId: 'brand-1', organizationId },
-      { brandId: 'brand-1', organizationId },
+      { brandId: 'brand-1', organizationId, startedBy: 'requester-1' },
+      { brandId: 'brand-1', organizationId, startedBy: 'requester-1' },
     ]);
   });
 

@@ -1209,6 +1209,10 @@
       "title": "Mit einer Vorlage starten"
     }
   },
+  "noAssignedBrand": {
+    "description": "Bitten Sie einen Inhaber oder Admin dieser Organisation, Ihnen Zugriff auf eine Marke zu geben.",
+    "title": "Ihnen ist keine Marke zugewiesen"
+  },
   "brandRequired": {
     "description": "Wählen Sie oben in der Leiste eine aus, um fortzufahren.",
     "loading": "Ausgewählte Marke wird geladen…",
