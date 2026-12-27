@@ -106,6 +106,10 @@ vi.mock('@/features/library/voices/hooks/use-voice-catalog', () => ({
   useVoiceCatalog: (...args: unknown[]) => mocks.voiceHook(...args),
 }));
 
+vi.mock('@hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({ href: (path: string) => `/acme/demo${path}` }),
+}));
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
@@ -315,6 +319,13 @@ describe('RemixBriefInspector', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Choose library asset' }),
     );
+    expect(screen.getByRole('link', { name: 'View asset 1' })).toHaveAttribute(
+      'href',
+      '/acme/demo/library/assets?asset=ingredient-1',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Remove asset 1' }),
+    ).toBeEnabled();
     fireEvent.click(screen.getByRole('combobox', { name: 'Fidelity' }));
     fireEvent.click(screen.getByRole('option', { name: 'Strict' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save idea' }));

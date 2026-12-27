@@ -1,7 +1,10 @@
 'use client';
 
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { AgentStrategy } from '@services/automation/agent-strategies.service';
-import { Text } from '@ui/typography/text';
+import { ListRow } from '@ui/lists/list-row/ListRow';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
 type Props = {
@@ -16,6 +19,7 @@ export default function AgentCampaignAgentsList({
   strategies,
 }: Props) {
   const translate = useTranslations('common.agentCampaign');
+  const { href } = useOrgUrl();
   const strategiesById = new Map(
     strategies.map((strategy) => [strategy.id, strategy]),
   );
@@ -37,22 +41,27 @@ export default function AgentCampaignAgentsList({
             const strategy = strategiesById.get(agentId);
 
             return (
-              <div
+              <ListRow
                 key={agentId}
-                className="flex items-center justify-between gap-4 bg-muted p-3"
-              >
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium text-foreground">
-                    {strategy?.label ?? translate('agents.unavailable')}
-                  </span>
-                  <Text variant="eyebrow" size="xs" className="block">
-                    {strategy?.agentType ?? translate('agents.unavailableRole')}
-                  </Text>
-                </span>
-                <span className="shrink-0 font-mono text-2xs text-muted-foreground">
-                  {agentId}
-                </span>
-              </div>
+                density="compact"
+                title={
+                  strategy ? (
+                    <Link
+                      className="hover:underline"
+                      href={href(
+                        `${APP_ROUTES.AUTOMATION.AGENTS}/${strategy.id}`,
+                      )}
+                    >
+                      {strategy.label}
+                    </Link>
+                  ) : (
+                    translate('agents.unavailable')
+                  )
+                }
+                meta={
+                  strategy?.agentType ?? translate('agents.unavailableRole')
+                }
+              />
             );
           })}
         </div>
