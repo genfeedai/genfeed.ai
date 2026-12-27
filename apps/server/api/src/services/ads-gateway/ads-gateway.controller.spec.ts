@@ -173,7 +173,11 @@ describe('AdsGatewayController', () => {
     ).resolves.toEqual(['ad result']);
     expect(mockAdapter.listEntityResults).toHaveBeenCalledWith(
       expect.objectContaining({ adAccountId: validAdAccountId }),
-      { datePreset: 'last_7d', level: 'ad', parentId: undefined },
+      {
+        level: 'ad',
+        parentId: undefined,
+        timeRange: { since: '2026-08-12', until: '2026-08-18' },
+      },
     );
   });
 
@@ -185,7 +189,7 @@ describe('AdsGatewayController', () => {
     await expect(
       controller.listAds(
         mockUser,
-        'x',
+        'meta',
         validCredentialId,
         validAdAccountId,
         undefined,
