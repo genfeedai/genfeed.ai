@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   createForBrand: vi.fn(),
   findForBrand: vi.fn(),
   promoteWinners: vi.fn(),
+  search: '',
   updateProfile: vi.fn(),
 }));
 
@@ -44,6 +45,12 @@ vi.mock('@/hooks/pages/use-brand-detail/use-brand-detail', () => ({
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
   useAuthIdentity: (await import('@app-tests/query-client.harness'))
     .useTestViewer,
+}));
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/acme/moonrise/workspace/overview',
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(mocks.search),
 }));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
@@ -166,6 +173,7 @@ vi.mock('@ui/layout/container/Container', () => ({
 describe('BrandContentRulesPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.search = '';
     mocks.brandDetail = {
       brand: { id: 'brand-1', label: 'Acme' },
       brandId: 'brand-1',
@@ -330,6 +338,16 @@ describe('BrandContentRulesPage', () => {
     expect(
       await screen.findByRole('link', { name: 'Generation receipts' }),
     ).toHaveAttribute('href', '/acme/moonrise/settings/agent/receipts');
+  });
+  it('keeps the receipts link in the Settings modal when it is open there', async () => {
+    mocks.search = 'settings=brand%2Fbrand-kit%2Frules';
+    render(<BrandContentRulesPage />, { wrapper: queryClientWrapper() });
+    expect(
+      await screen.findByRole('link', { name: 'Generation receipts' }),
+    ).toHaveAttribute(
+      'href',
+      '/acme/moonrise/workspace/overview?settings=brand%2Fagent%2Freceipts',
+    );
   });
   it('preserves explicit winner promotion on profile tabs', async () => {
     mocks.promoteWinners.mockResolvedValue({ promoted: 2, skipped: 1 });

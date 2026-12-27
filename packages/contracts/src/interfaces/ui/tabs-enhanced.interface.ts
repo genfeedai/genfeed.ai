@@ -17,6 +17,8 @@ export interface RouteTabItem extends NavigationTab {
   id?: string;
   matchMode?: TabsMatchMode;
   matchPaths?: string[];
+  /** `false` keeps the page where it is when the link navigates. */
+  scroll?: boolean;
 }
 
 export type TabsItem = TabItem | RouteTabItem | string;
