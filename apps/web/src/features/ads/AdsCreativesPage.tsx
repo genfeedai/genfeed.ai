@@ -5,6 +5,7 @@ import { isBrandRemixAdPlatform } from '@genfeedai/contracts/api-types/contracts
 import { formatFullNumber } from '@genfeedai/helpers/formatting/format/format.helper';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { Alert, AlertActions, AlertTitle } from '@ui/primitives/alert';
@@ -135,30 +136,6 @@ function AdsCreativesContent() {
     <Container
       icon={Images}
       label={translate('creatives.title')}
-      leading={
-        login && (
-          <FilterMenu
-            facets={[
-              ...facets,
-              {
-                defaultValue: DEFAULT_SORT,
-                isCounted: false,
-                key: 'sort',
-                label: translate('creatives.sort'),
-                onChange: (value) =>
-                  choose('sort', value === DEFAULT_SORT ? undefined : value),
-                options: ADS_CREATIVE_SORTS.map((item) => ({
-                  label: translate(`columns.${item}`),
-                  value: item,
-                })),
-                selection: 'single',
-                value: sort,
-              },
-            ]}
-            onClear={() => clear(['range'])}
-          />
-        )
-      }
       refresh={
         login && (
           <ButtonRefresh
@@ -167,6 +144,37 @@ function AdsCreativesContent() {
               accounts.isFetching || results.isFetching || previews.isFetching
             }
             onClick={refresh}
+          />
+        )
+      }
+      right={
+        login && (
+          <SubbarControls
+            filters={
+              <FilterMenu
+                facets={[
+                  ...facets,
+                  {
+                    defaultValue: DEFAULT_SORT,
+                    isCounted: false,
+                    key: 'sort',
+                    label: translate('creatives.sort'),
+                    onChange: (value) =>
+                      choose(
+                        'sort',
+                        value === DEFAULT_SORT ? undefined : value,
+                      ),
+                    options: ADS_CREATIVE_SORTS.map((item) => ({
+                      label: translate(`columns.${item}`),
+                      value: item,
+                    })),
+                    selection: 'single',
+                    value: sort,
+                  },
+                ]}
+                onClear={() => clear(['range'])}
+              />
+            }
           />
         )
       }
