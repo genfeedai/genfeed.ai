@@ -1,12 +1,57 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
-import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import type {
+  BrandAccessActor,
+  BrandAccessService,
+} from '@api/authorization/brand-access/brand-access.service';
 import type { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
+import { isEntityId } from '@api/helpers/validation/entity-id.validator';
 import type { Prisma } from '@genfeedai/prisma';
 import { ForbiddenException } from '@nestjs/common';
 
 type ListTenant = ReturnType<
   typeof CollectionFilterUtil.resolveListOrganizationId
 >;
+
+/** The caller as the brand access service knows them, API-key identity included. */
+function libraryActor(user: User, organizationId: string): BrandAccessActor {
+  return {
+    apiKeyId: user.apiKeyId,
+    isApiKey: user.isApiKey,
+    organizationId,
+    scopes: user.scopes,
+    userId: user.userId || user.id,
+  };
+}
+
+/**
+ * Refuses a Library read of a brand the caller may not access. The saved brand
+ * is not the limit: the app saves a brand switch in the background, and two
+ * tabs can be open on different brands (#14626). An API key limited to some
+ * brands has no switch, so it keeps to its own active brand.
+ */
+export async function assertLibraryBrand(
+  brandAccess: BrandAccessService | undefined,
+  brandId: string | undefined,
+  user: User,
+  isSuperAdmin: boolean,
+): Promise<void> {
+  if (!isEntityId(brandId) || isSuperAdmin || brandId === user.brandId) {
+    return;
+  }
+
+  // Only a member's own brand limit carries `sharedCharactersIn`.
+  const isLimitedKey = Boolean(
+    user.allowedBrandIds && !user.sharedCharactersIn,
+  );
+  if (isLimitedKey || !brandAccess) {
+    throw new ForbiddenException({
+      detail: 'Access denied to this brand',
+      title: 'Forbidden',
+    });
+  }
+
+  await brandAccess.assert(libraryActor(user, user.organizationId), brandId);
+}
 
 /**
  * `allBrands` widens a Library read only as far as the caller's brand access:
@@ -32,13 +77,9 @@ export async function resolveAllBrandsFilter(
   }
 
   // API-key identity travels with the actor so a key's role cap applies.
-  const { brandIds } = await brandAccess.resolve({
-    apiKeyId: user.apiKeyId,
-    isApiKey: user.isApiKey,
-    organizationId: tenant.organizationId,
-    scopes: user.scopes,
-    userId,
-  });
+  const { brandIds } = await brandAccess.resolve(
+    libraryActor(user, tenant.organizationId),
+  );
 
   // Unbranded assets are organization-shared, so a restricted member keeps
   // them alongside their assigned brands.

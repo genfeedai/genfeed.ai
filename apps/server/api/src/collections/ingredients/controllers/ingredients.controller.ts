@@ -14,6 +14,7 @@ import { IngredientStackService } from '@api/collections/ingredients/services/in
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { patchIngredientWithStatusEdge } from '@api/collections/ingredients/utils/ingredient-status-transition.util';
 import {
+  assertLibraryBrand,
   libraryBrandWhere,
   libraryCacheIdentity,
   resolveAllBrandsFilter,
@@ -106,7 +107,7 @@ export class IngredientsController {
    * Brand axis of a Library read. `allBrands` (organization view) spans every
    * brand the caller may access; an explicit `brandId` still narrows it.
    */
-  private resolveLibraryBrandFilter(
+  private async resolveLibraryBrandFilter(
     query: IngredientsQueryDto,
     tenant: ReturnType<typeof CollectionFilterUtil.resolveListOrganizationId>,
     user: User,
@@ -116,13 +117,21 @@ export class IngredientsController {
       return tenant.brandId;
     }
     const isSuperAdmin = getIsSuperAdmin(user, request);
-    return query.allBrands && !query.brandId
-      ? resolveAllBrandsFilter(this.brandAccess, tenant, user, isSuperAdmin)
-      : CollectionFilterUtil.buildAuthorizedBrandFilter(
-          query.brandId,
-          user,
-          isSuperAdmin,
-        );
+    if (query.allBrands && !query.brandId) {
+      return await resolveAllBrandsFilter(
+        this.brandAccess,
+        tenant,
+        user,
+        isSuperAdmin,
+      );
+    }
+    await assertLibraryBrand(
+      this.brandAccess,
+      query.brandId,
+      user,
+      isSuperAdmin,
+    );
+    return CollectionFilterUtil.buildBrandFilter(query.brandId, user);
   }
 
   /**
@@ -263,7 +272,9 @@ export class IngredientsController {
       : await listIngredients();
     const evaluated =
       (await this.evaluationProjection?.attachToPage(data, {
-        brandId: tenant.isOrganizationOverride ? tenant.brandId : user.brandId,
+        brandId: tenant.isOrganizationOverride
+          ? tenant.brandId
+          : (query.brandId ?? user.brandId),
       })) ?? data;
     const reviewed =
       (await this.reviewState?.attachToPage(
