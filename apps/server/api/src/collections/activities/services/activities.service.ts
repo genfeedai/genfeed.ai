@@ -14,8 +14,11 @@ import {
 import { collapsePostActivities } from '@api/collections/activities/utils/activity-post-groups.util';
 import { loadChargeOutputs } from '@api/collections/activities/utils/charge-output.util';
 import {
+  FAILABLE_GENERATION_KEYS,
   FOLDED_WHERE,
+  PLAIN_FAILED_KEYS,
   readableFoldedRows,
+  TRANSFORM_PROCESSING_KEYS,
   UNREAD_WHERE,
 } from '@api/collections/activities/utils/folded-rows.util';
 import { hydrateGenerationActivity } from '@api/collections/activities/utils/generation-activity.util';
@@ -86,7 +89,15 @@ export class ActivitiesService extends BaseService<
     options: AggregationOptions,
     enableCache = true,
   ): Promise<AggregatePaginateResult<ActivityDocument>> {
-    const result = await super.findAll(input, options, enableCache);
+    const query = input as { where?: Record<string, unknown> };
+    const result = await super.findAll(
+      {
+        ...query,
+        where: await this.withoutRepeatedFailures(query.where ?? {}),
+      },
+      options,
+      enableCache,
+    );
     return {
       ...result,
       docs: await this.hydrateGenerationActivities(result.docs),
@@ -199,7 +210,9 @@ export class ActivitiesService extends BaseService<
         },
       ],
     };
-    const scoped = this.scopeListWhere(where);
+    const scoped = this.scopeListWhere(
+      await this.withoutRepeatedFailures(where),
+    );
     // tenant-scope-ignore: `scoped` is the controller's list scope (brand, organization or owner) run through the BaseService tenant and soft-delete filter, the same where the list reads
     return await this.prisma.activity.count({
       where: { AND: [scoped as Prisma.ActivityWhereInput, isUnread] },
@@ -284,21 +297,64 @@ export class ActivitiesService extends BaseService<
     });
   }
 
-  findByActionValue(
-    action: string,
-    value: string,
-    userId: string,
-    organizationId?: string,
+  /**
+   * The row of a generation that is running or already failed, whether it makes
+   * something new, upscales or reframes. The newest one, so a late failure
+   * settles on the row that already told the person.
+   */
+  async findFailableGeneration(
+    ingredientId: string,
+    organizationId: string | null,
   ): Promise<ActivityDocument | null> {
-    return super.findOne({
-      action,
-      data: {
-        path: ['value'],
-        string_contains: value,
+    // tenant-scope-ignore: filtered by organizationId; null is the self-hosted scope
+    const row = await this.prisma.activity.findFirst({
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      where: {
+        action: { in: FAILABLE_GENERATION_KEYS },
+        entityId: ingredientId,
+        isDeleted: false,
+        organizationId,
       },
-      userId,
-      ...(organizationId ? { isDeleted: false, organizationId } : {}),
     });
+    return row && this.normalizeDocument(row);
+  }
+
+  /**
+   * A failed upscale or reframe used to get a second, plain "failed" row while
+   * its own row stayed on processing. Leaves that second row out of a list that
+   * already holds the first, so one failure is listed and counted once.
+   */
+  private async withoutRepeatedFailures(
+    where: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    const limits = [where.AND ?? []].flat();
+    const unfinished = this.scopeListWhere({
+      ...where,
+      AND: [...limits, { action: { in: TRANSFORM_PROCESSING_KEYS } }],
+    });
+    // sql-risk-audit: ignore unbounded-read -- Only upscales and reframes that are running or were left unfinished; a take could list one failure twice.
+    // tenant-scope-ignore: `unfinished` is the caller's own list scope, run through the BaseService tenant and soft-delete filter
+    const rows = await this.prisma.activity.findMany({
+      select: { entityId: true },
+      where: unfinished as Prisma.ActivityWhereInput,
+    });
+    const entityIds = rows.flatMap(({ entityId }) => entityId ?? []);
+    if (!entityIds.length) return where;
+    // Spelled out because a SQL `NOT` would skip rows with a null column.
+    return {
+      ...where,
+      AND: [
+        ...limits,
+        {
+          OR: [
+            { action: null },
+            { action: { notIn: PLAIN_FAILED_KEYS } },
+            { entityId: null },
+            { entityId: { notIn: entityIds } },
+          ],
+        },
+      ],
+    };
   }
 
   /** `memberBrandIds` limits which folded rows are marked read with the row. */

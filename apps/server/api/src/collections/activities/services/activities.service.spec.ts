@@ -736,3 +736,60 @@ describe('ActivitiesService writes to a row that stands for others', () => {
     expect(scopes).toEqual([['org-2', 'org-2']]);
   });
 });
+
+describe('ActivitiesService failed upscales and reframes', () => {
+  const upscale = video('upscale', { category: 'IMAGE', status: 'FAILED' });
+  const image = video('image', { category: 'IMAGE', status: 'FAILED' });
+  /** The upscale's own row, the second one it used to get, and a plain image. */
+  const rows = () =>
+    [
+      generationRow(
+        upscale,
+        { id: 'own' },
+        ActivityKey.IMAGE_UPSCALE_PROCESSING,
+      ),
+      generationRow(
+        upscale,
+        { createdAt: at(3), id: 'second' },
+        ActivityKey.IMAGE_FAILED,
+      ),
+      generationRow(image, { id: 'image' }, ActivityKey.IMAGE_FAILED),
+    ] as unknown as Row[];
+  const makeService = (stored: Row[]) =>
+    new ActivitiesService(
+      {
+        activity: table(stored),
+        ingredient: table([upscale, image]),
+      } as never,
+      { debug: vi.fn(), error: vi.fn(), warn: vi.fn() } as never,
+    );
+  const asMember = <T>(work: () => Promise<T>) =>
+    runWithTenantContext({ organizationId: 'org-1' }, work);
+  const where = { isDeleted: false, organizationId: 'org-1' };
+
+  it('lists and counts one failure once', async () => {
+    const service = makeService(rows());
+
+    const { docs, totalDocs } = await asMember(() =>
+      service.findAll({ where }, { limit: 10, page: 1 }),
+    );
+
+    expect(docs.map(({ id, key }) => [id, key])).toEqual([
+      ['own', ActivityKey.IMAGE_UPSCALE_FAILED],
+      ['image', ActivityKey.IMAGE_FAILED],
+    ]);
+    expect(totalDocs).toBe(2);
+    expect(await asMember(() => service.countUnread(where))).toBe(2);
+  });
+
+  it('finds the row a failure settles on, inside its organization', async () => {
+    const [own] = rows();
+    const service = makeService([own as Row]);
+
+    expect(await service.findFailableGeneration('upscale', 'org-1')).toEqual(
+      expect.objectContaining({ id: 'own' }),
+    );
+    expect(await service.findFailableGeneration('upscale', 'org-2')).toBeNull();
+    expect(await service.findFailableGeneration('image', 'org-1')).toBeNull();
+  });
+});

@@ -420,6 +420,13 @@ export class VideosReframeController {
       websocketUrl,
       user.id,
       getUserRoomName(user.id),
+      {
+        key: ActivityKey.VIDEO_REFRAME_FAILED,
+        organizationId: user.organizationId,
+        source: ActivitySource.VIDEO_REFRAME,
+        userId: user.userId ?? user.id,
+        value: JSON.stringify({ ingredientId }),
+      },
     );
   }
 }
