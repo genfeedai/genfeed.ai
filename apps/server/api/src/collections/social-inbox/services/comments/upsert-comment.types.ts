@@ -7,7 +7,7 @@ export type CommentStore = Pick<
   'post' | 'socialConversation' | 'socialMessage' | 'sourcePost'
 >;
 
-export interface CommentSender {
+interface CommentSender {
   avatarUrl?: string | null;
   externalId?: string | null;
   handle?: string | null;

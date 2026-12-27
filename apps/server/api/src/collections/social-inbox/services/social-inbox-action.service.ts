@@ -8,7 +8,7 @@ import type {
   SocialMessage,
   SocialMessageDocument,
 } from '@api/collections/social-inbox/schemas/social-inbox.schema';
-import { releaseSyncedCopy } from '@api/collections/social-inbox/services/comments/upsert-comment';
+import { markOutboundMessageSent } from '@api/collections/social-inbox/services/mark-outbound-message-sent.util';
 import {
   clamp,
   readAvailability,
@@ -693,49 +693,7 @@ export class SocialInboxActionService implements OnModuleInit {
     conversation: SocialConversationDocument,
   ): Promise<string> {
     const now = new Date();
-    await this.prisma.$transaction(async (tx) => {
-      // A sync can read the reply back before this runs and take its id.
-      if (state.externalMessageId && conversation.brandId) {
-        await releaseSyncedCopy(
-          tx,
-          {
-            brandId: conversation.brandId,
-            externalMessageId: state.externalMessageId,
-            organizationId: state.organizationId,
-            platform: conversation.platform,
-          },
-          requireOutboundString(state.outboundMessageId, 'outboundMessageId'),
-        );
-      }
-      const finalized = await tx.socialMessage.updateMany({
-        data: {
-          actionProvenance: buildActionProvenance({
-            action: state.action,
-            conversation,
-            input: toSocialActionInput(state),
-            scope: toOutboundScope(state),
-            status: 'sent',
-          }) as Prisma.InputJsonValue,
-          externalMessageId: state.externalMessageId,
-          ...(state.externalParentMessageId === undefined
-            ? {}
-            : { externalParentMessageId: state.externalParentMessageId }),
-          failureReason: null,
-          publishedAt: now,
-          sourceUrl: state.externalUrl,
-          status: 'sent',
-        },
-        where: scopedWhere(state.organizationId, {
-          conversationId: conversation.id,
-          id: state.outboundMessageId,
-          status: 'pending',
-        }),
-      });
-
-      if (finalized.count !== 1) {
-        throw new ConflictException('Social action reservation was lost');
-      }
-    });
+    await markOutboundMessageSent(this.prisma, state, conversation, now);
 
     await this.prisma.socialConversation.update({
       data: {
