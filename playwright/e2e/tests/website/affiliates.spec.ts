@@ -15,7 +15,11 @@ test.describe('Website Affiliates Page', () => {
     const cta = page
       .getByRole('link', { name: /get your affiliate link/i })
       .first();
-    await expect(cta).toHaveAttribute('href', /\/settings\/referrals$/);
+    // The app opens the settings window on its referrals page.
+    await expect(cta).toHaveAttribute(
+      'href',
+      /\/agent\?settings=organization%2Freferrals$/,
+    );
   });
 
   test('is listed in the sitemap', async ({ request }) => {
