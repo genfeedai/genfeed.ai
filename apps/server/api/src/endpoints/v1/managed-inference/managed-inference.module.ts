@@ -5,6 +5,7 @@ import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { ManagedInferenceController } from '@api/endpoints/v1/managed-inference/managed-inference.controller';
 import { ManagedInferenceService } from '@api/endpoints/v1/managed-inference/managed-inference.service';
 import { ManagedInferenceClientService } from '@api/endpoints/v1/managed-inference/managed-inference-client.service';
+import { AssignedBrandsModule } from '@api/helpers/guards/assigned-brands/assigned-brands.module';
 import { FalModule } from '@api/services/integrations/fal/fal.module';
 import { LeonardoAIModule } from '@api/services/integrations/leonardoai/leonardoai.module';
 import { ManagedInferenceRuntimeModule } from '@api/services/integrations/managed-inference-runtime/managed-inference-runtime.module';
@@ -19,6 +20,7 @@ import { Module } from '@nestjs/common';
   exports: [ManagedInferenceClientService],
   imports: [
     ApiKeysModule,
+    AssignedBrandsModule,
     ConfigModule,
     CreditsModule,
     FalModule,
