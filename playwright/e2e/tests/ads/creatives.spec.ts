@@ -69,6 +69,7 @@ test.describe('ads creatives @core', () => {
     authenticatedPage: page,
   }, testInfo) => {
     const writes: string[] = [];
+    let results = RESULTS;
     await mockAdsLogins(page, [
       {
         adsCapability: 'ok',
@@ -113,7 +114,7 @@ test.describe('ads creatives @core', () => {
             },
           ],
           ads: ADS.filter((ad) => ids.includes(ad.id)),
-          results: url.searchParams.get('level') === 'ad' ? RESULTS : [],
+          results: url.searchParams.get('level') === 'ad' ? results : [],
         };
         await route.fulfill({ json: answers[resource ?? ''] ?? [] });
       },
@@ -142,6 +143,17 @@ test.describe('ads creatives @core', () => {
     // An ad without sales shows its return as missing, not as zero.
     await page.goto(`${brandPath('/ads/creatives')}?sort=roas`);
     await expect(page.getByTestId('ads-creative-ad3')).toContainText('ROAS —');
+
+    await page.setViewportSize({ height: 844, width: 390 });
+    await page.goto(brandPath('/ads/creatives'));
+    await expect(page.getByAltText('Creative for Beach days')).toBeVisible();
+    await attachPageScreenshot(page, testInfo, 'ads-creatives-phone');
+
+    results = [];
+    await page.setViewportSize({ height: 720, width: 1280 });
+    await page.goto(brandPath('/ads/creatives'));
+    await expect(page.getByText('No ads ran in these dates')).toBeVisible();
+    await attachPageScreenshot(page, testInfo, 'ads-creatives-empty');
     expect(writes).toEqual([]);
     await expectNoErrorOverlay(page);
   });

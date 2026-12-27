@@ -168,6 +168,12 @@
     "total": "Anzeigen",
     "noPreview": "Die Werbeplattform hat für diese Anzeige kein Bild geliefert.",
     "rankedBy": "Alle Anzeigen, die in diesem Zeitraum liefen, höchster Wert bei {metric} zuerst.",
+    "rankedMetrics": {
+      "spend": "Ausgaben",
+      "roas": "ROAS",
+      "conversions": "Conversions",
+      "clicks": "Klicks"
+    },
     "rankedByCtr": "Alle Anzeigen, die in diesem Zeitraum liefen, höchste CTR zuerst. Anzeigen mit weniger als {minimum} Impressionen stehen am Ende, weil ihre Rate meist Zufall ist.",
     "empty": {
       "title": "In diesem Zeitraum liefen keine Anzeigen",

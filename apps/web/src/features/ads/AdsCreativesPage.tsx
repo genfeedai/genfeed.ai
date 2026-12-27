@@ -112,7 +112,7 @@ function AdsCreativesContent() {
                 minimum: formatFullNumber(MIN_RANKED_IMPRESSIONS),
               })
             : translate('creatives.rankedBy', {
-                metric: translate(`columns.${sort}`),
+                metric: translate(`creatives.rankedMetrics.${sort}`),
               })}
         </InlineMessage>
         <AdsCreativesGrid
