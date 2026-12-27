@@ -212,6 +212,19 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.goToApiKeys();
 
+      // The message comes after the last retry. Closed any earlier, the error
+      // details would open again over the page.
+      await expect(
+        authenticatedPage.getByText('Failed to load API keys'),
+      ).toBeAttached();
+      const errorDetails = authenticatedPage.getByRole('dialog', {
+        name: 'Request failed',
+      });
+      await errorDetails
+        .getByRole('button', { exact: true, name: 'Close' })
+        .click();
+      await expect(errorDetails).toHaveCount(0);
+
       // Creating a key stays available after a failed load.
       await expect(settingsPage.generateApiKeyButton).toBeVisible();
     });
