@@ -629,7 +629,9 @@ export class PersonasService extends BaseService<
       return [];
     }
     const references = await this.prisma.libraryElementReference.findMany({
+      distinct: ['ingredientId'],
       select: { ingredientId: true },
+      take: ingredientIds.length,
       where: {
         element: {
           is: scopedWhere(organizationId, brandAvailabilityWhere(brandId)),
