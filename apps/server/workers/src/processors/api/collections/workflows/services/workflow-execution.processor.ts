@@ -2,6 +2,7 @@ import { ScheduledConversationRunnerService } from '@api/collections/scheduled-c
 import { readStoredBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import {
+  type SkippedDelayResume,
   WorkflowExecutionJobData,
   WorkflowExecutionQueueService,
 } from '@api/collections/workflows/services/workflow-execution-queue.service';
@@ -115,7 +116,8 @@ export class WorkflowExecutionProcessor extends WorkerHost {
       systemRun?.input.organizationId ??
       triggerEvent?.organizationId ??
       delayResumeData?.organizationId;
-    if (!organizationId) return;
+    // A skipped trigger has no result: nothing ran, so nothing is held.
+    if (!organizationId || !result) return;
 
     const outcome = result as {
       executionId?: string;
@@ -172,10 +174,7 @@ export class WorkflowExecutionProcessor extends WorkerHost {
           );
 
         case 'delay-resume':
-          return await this.queueService.runWithQueuedOrganizationModule(
-            job.data,
-            () => this.processDelayResume(job),
-          );
+          return await this.processDelayResume(job);
 
         case 'scheduled-fire':
           return await this.queueService.runWithQueuedOrganizationModule(
@@ -731,19 +730,42 @@ export class WorkflowExecutionProcessor extends WorkerHost {
 
   /**
    * Process a delay resume: continue workflow execution from where it paused.
+   * A module refused before anything ran leaves the run waiting: the recovery
+   * sweep resumes it once the module is back (#14819).
    */
   private async processDelayResume(
     job: Job<WorkflowExecutionJobData>,
   ): Promise<unknown> {
     const { delayResumeData } = job.data;
-    if (!delayResumeData) {
-      throw new Error('Delay resume job missing delayResumeData');
+    let hasStarted = false;
+    try {
+      return await this.queueService.runWithQueuedOrganizationModule(
+        job.data,
+        async () => {
+          if (!delayResumeData) {
+            throw new Error('Delay resume job missing delayResumeData');
+          }
+          return this.systemWorkflowRunner.runWithStoredWorkflowModule(
+            delayResumeData,
+            () => {
+              hasStarted = true;
+              return this.resumeAdmittedDelay(job, delayResumeData);
+            },
+          );
+        },
+      );
+    } catch (error: unknown) {
+      const denial = hasStarted ? null : readModuleAccessDenial(error);
+      if (!denial) throw error;
+      this.logger.warn(`${this.logContext} left a module-denied run waiting`, {
+        denialCode: denial.code,
+        executionId: delayResumeData?.executionId,
+        jobId: job.id,
+        moduleId: denial.moduleId,
+        organizationId: delayResumeData?.organizationId,
+      });
+      return { skippedModuleId: denial.moduleId } satisfies SkippedDelayResume;
     }
-
-    return this.systemWorkflowRunner.runWithStoredWorkflowModule(
-      delayResumeData,
-      () => this.resumeAdmittedDelay(job, delayResumeData),
-    );
   }
 
   private async resumeAdmittedDelay(

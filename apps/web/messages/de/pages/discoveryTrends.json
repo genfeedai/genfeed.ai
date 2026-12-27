@@ -209,6 +209,31 @@
     "views": "Aufrufe"
   },
   "outliers": {
+    "match": {
+      "creator": "Nur Konto passt",
+      "post": "Beitrag passt"
+    },
+    "rankedIntro": "Beiträge mit Bezug zur Nische stehen zuerst. Innerhalb jeder Gruppe haben Zahlen aus den letzten sieben Tagen Vorrang. Klicke auf eine Zeile, um sie zu öffnen.",
+    "openings": {
+      "browseTopics": "Themen und Videos ansehen",
+      "noPosts": "Mit diesen Filtern gibt es keine Ausreißer für {niche}. Wähle eine andere Nische oder setze die Filter zurück.",
+      "choose": "Wähle eine einzelne Nische, um Beitragsanfänge zu vergleichen.",
+      "creators": "Creator",
+      "examples": "Beispiele",
+      "intro": "Die ersten Wörter der Beitragstexte der letzten 45 Tage. Es zählen nur Beiträge mit Text oder Hashtags zum Thema „{niche}“.",
+      "median": "Median",
+      "opening": "Einstieg und Formel",
+      "sparse": "Zu wenig Daten. Mit diesen Filtern verwenden keine {count} verschiedenen Creator denselben Einstiegstyp.",
+      "title": "Beitragsanfänge",
+      "types": {
+        "pov": "POV",
+        "question": "Frage",
+        "list": "Liste",
+        "number": "Zahl",
+        "command": "Aufforderung",
+        "versus": "Vergleich"
+      }
+    },
     "empty": "Keine Ausreißer entsprechen diesen Filtern",
     "filters": {
       "group": "Gruppieren nach",
@@ -239,6 +264,7 @@
       "textTerms": "Beiträge von {platform} öffnen sich auf {platform}, unter dem Namen des Creators. Genfeed speichert den Link, den Textanfang und die Zahlen. Zahlen abgelesen am {date}."
     },
     "columns": {
+      "countsReadAt": "Zahlen erfasst",
       "multiple": "Faktor",
       "niche": "Nische",
       "platform": "Plattform",

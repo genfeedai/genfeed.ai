@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AnthropicService } from './anthropic.service';
 
+let lastRefusal = 0;
 const outages = new Set<string>();
 const mockFinalMessage = vi.fn();
 const mockStream = vi.fn();
@@ -132,7 +133,10 @@ describe('AnthropicService', () => {
           provide: ProviderCreditReporter,
           useValue: {
             refused: (name: string) => outages.add(name),
-            recovered: (name: string) => outages.delete(name),
+            recovered: (name: string, started?: number) => {
+              if (started === undefined || started > lastRefusal)
+                outages.delete(name);
+            },
             llmFailure: ProviderCreditAlerts.prototype.llmFailure,
           },
         },
@@ -142,6 +146,21 @@ describe('AnthropicService', () => {
     }).compile();
 
     service = module.get<AnthropicService>(AnthropicService);
+  });
+
+  it('orders a completed message by submission time when another request fails mid-stream', async () => {
+    mockFinalMessage.mockImplementationOnce(async () => {
+      lastRefusal = Date.now();
+      outages.add('anthropic');
+      return mockAnthropicResponse;
+    });
+    try {
+      await service.chatCompletion(defaultParams);
+      expect(outages.has('anthropic')).toBe(true);
+    } finally {
+      lastRefusal = 0;
+      outages.clear();
+    }
   });
 
   it('only treats a low balance on the platform key as an outage', async () => {

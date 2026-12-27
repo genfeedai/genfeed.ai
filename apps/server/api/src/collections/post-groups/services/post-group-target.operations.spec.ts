@@ -534,6 +534,48 @@ describe('schedulePostGroupTarget legacy group ids', () => {
     ]);
   });
 
+  it('does not enqueue a second publish when the recovery request is replayed', async () => {
+    const stopped = makeTarget({
+      id: 'target-1',
+      targetExecutionState: TargetExecutionState.PAUSED,
+    });
+    stopped.scheduledDate = new Date(1000);
+    stopped.targetError = {
+      code: 'schedule_approval_refused',
+      message: 'Video too large',
+    };
+    const retry = {
+      groupId: releaseId,
+      organizationId: 'org-1',
+      targetId: 'target-1',
+      userId: 'user-1',
+      scheduledDate: new Date(),
+      workflowSource: 'publish_now' as const,
+      recoveryFrom: {
+        state: TargetExecutionState.PAUSED,
+        scheduledDate: stopped.scheduledDate.toISOString(),
+      },
+    };
+    const accepted = {
+      ...stopped,
+      scheduledDate: retry.scheduledDate,
+      targetError: null,
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+    };
+    getTargetOrThrow.mockResolvedValueOnce(stopped).mockResolvedValue(accepted);
+    await schedulePostGroupTarget(retry, dependencies);
+    await expect(
+      schedulePostGroupTarget(
+        { ...retry, scheduledDate: new Date(Date.now() + 1) },
+        dependencies,
+      ),
+    ).rejects.toThrow('changed');
+    expect(enqueueReleaseTargets).toHaveBeenCalledOnce();
+    expect(
+      dependencies.publishApprovalsService.createForCurrentPost,
+    ).toHaveBeenCalledOnce();
+  });
+
   it('resolves a legacy id before scheduling and enqueues that release', async () => {
     await schedulePostGroupTarget(
       {

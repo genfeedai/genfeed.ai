@@ -942,6 +942,28 @@ describe('OpenRouterService', () => {
   });
 
   describe('streamChatCompletionAggregated', () => {
+    it('keeps a refusal observed after stream acceptance', async () => {
+      httpService.post.mockReturnValue(
+        of(
+          axiosResponse(
+            Readable.from([
+              'data: {"choices":[{"delta":{"content":"Hello"}}]}\n\n',
+              'data: [DONE]\n\n',
+            ]),
+          ),
+        ),
+      );
+      await service.streamChatCompletionAggregated(
+        defaultParams,
+        undefined,
+        async () => {
+          outage.add('openrouter');
+        },
+      );
+      expect(outage.has('openrouter')).toBe(true);
+      outage.clear();
+    });
+
     it('emits text deltas and aggregates content, id and usage', async () => {
       const fakeStream = Readable.from([
         'data: {"id":"gen-9","choices":[{"delta":{"content":"Hello"}}]}\n\n',

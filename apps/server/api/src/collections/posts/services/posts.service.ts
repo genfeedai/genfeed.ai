@@ -159,7 +159,7 @@ export class PostsService extends BaseService<
       threadPosts: _threadPosts,
     } = dto;
 
-    await assertNewPostReferences(this.prisma, dto);
+    const linkedMedia = await assertNewPostReferences(this.prisma, dto);
 
     const prismaWriteData: Record<string, unknown> = {
       ...pickDefinedFields(dtoRecord, POST_SCALAR_FIELDS),
@@ -197,7 +197,7 @@ export class PostsService extends BaseService<
         caption: dto.description,
         category: dto.category,
         credentialId: dto.credentialId,
-        ingredients: dto.ingredients,
+        ingredients: linkedMedia,
         platform: dto.platform,
         publishMode: 'scheduled',
         settings: dto.targetSettings as Record<string, unknown> | undefined,

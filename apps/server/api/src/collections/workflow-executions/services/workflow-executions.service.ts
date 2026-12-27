@@ -975,10 +975,12 @@ export class WorkflowExecutionsService extends BaseService<
     );
   }
 
-  /**
-   * A page of customer activity. Each run reports what the ledger charged for
-   * it: the stored `creditsUsed` misses charges settled by a provider callback.
-   */
+  /** The runs, each with what the ledger charged for it and for its steps. */
+  withCharges(organizationId: string, runs: WorkflowExecutionDocument[]) {
+    return withLedgerCredits(this.prisma, organizationId, runs);
+  }
+
+  /** A page of customer activity, with charges. */
   async findCustomerPage(
     organizationId: string,
     input: unknown,
@@ -987,7 +989,7 @@ export class WorkflowExecutionsService extends BaseService<
     const page = await this.findAll(input, options);
     return {
       ...page,
-      docs: await withLedgerCredits(this.prisma, organizationId, page.docs),
+      docs: await this.withCharges(organizationId, page.docs),
     };
   }
 

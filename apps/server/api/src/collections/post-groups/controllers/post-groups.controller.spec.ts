@@ -15,7 +15,11 @@ import { PostGroupReopenService } from '@api/collections/post-groups/services/po
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import { ANY_MEMBER_WRITE_KEY } from '@api/helpers/decorators/roles/roles.decorator';
 import { API_KEY_SCOPES_KEY } from '@api/helpers/guards/api-key/api-key.guard';
-import { ApiKeyScope, ReleaseStatus } from '@genfeedai/contracts';
+import {
+  ApiKeyScope,
+  ReleaseStatus,
+  TargetExecutionState,
+} from '@genfeedai/contracts';
 import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { Request } from 'express';
@@ -277,6 +281,31 @@ describe('PostGroupsController', () => {
     );
     expect(service.scheduleTarget).not.toHaveBeenCalled();
     expect(service.updateTarget).not.toHaveBeenCalled();
+  });
+
+  it('keeps the previous schedule only as a guard and refuses malformed guards', async () => {
+    const recoveryFrom = {
+      state: TargetExecutionState.PAUSED,
+      scheduledDate: '2026-01-03T10:00:00.000Z',
+    };
+    const publish = (guard: unknown) =>
+      controller.updateTarget(req, user, 'group-1', 'target-1', {
+        action: 'publish-now',
+        recoveryFrom: guard,
+      });
+    await expect(
+      publish({ ...recoveryFrom, scheduledDate: 'now' }),
+    ).rejects.toThrow('Invalid schedule');
+    expect(service.publishTargetNow).not.toHaveBeenCalled();
+    await expect(publish(recoveryFrom)).resolves.toEqual({ id: 'group-1' });
+    expect(service.publishTargetNow).toHaveBeenCalledWith(
+      'org-1',
+      'user-1',
+      'group-1',
+      'target-1',
+      { source: 'post-desk' },
+      recoveryFrom,
+    );
   });
 
   it('routes the TikTok app handoff through the dedicated target action', async () => {

@@ -40,6 +40,14 @@ describe('hand-authored action definitions', () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
+  it('advertises recurring caption openings through the existing trends operation', () => {
+    const insights = SOURCE_TOOLS.find((tool) => tool.name === 'get_insights');
+    const trends = SOURCE_TOOLS.find((tool) => tool.name === 'get_trends');
+    expect(insights?.description).toContain('caption openings');
+    expect(trends?.description).toContain('captionOpenings');
+    expect(trends?.description).toContain('untrusted');
+  });
+
   it('lets get_trends narrow outliers to creators or brands', () => {
     const tool = SOURCE_TOOLS.find(
       (candidate) => candidate.name === 'get_trends',

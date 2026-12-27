@@ -72,6 +72,7 @@ describe('PostAccountGenerationService', () => {
   const activityRecorder = { record: vi.fn(), update: vi.fn() };
   const textTaskModel = testTextTaskModel();
   const billing = {
+    quote: vi.fn(),
     assertBatchSize: vi.fn(),
     queuedApiKey: vi.fn(),
     bindDispatch: vi.fn(),
@@ -89,6 +90,7 @@ describe('PostAccountGenerationService', () => {
   };
   const logger = { error: vi.fn(), warn: vi.fn() };
   const postsService = {
+    prisma: { post: { findFirst: vi.fn() } },
     create: vi.fn(),
     find: vi.fn(),
     findAll: vi.fn(),
@@ -311,6 +313,198 @@ describe('PostAccountGenerationService', () => {
     return { posts };
   }
 
+  describe('recovering a missed post', () => {
+    const source = {
+      id: 'old',
+      updatedAt: new Date(5000),
+      category: 'VIDEO',
+      credentialId,
+      description: 'A weekly recap',
+      platform: 'twitter',
+      scheduledDate: new Date(1),
+      targetExecutionState: TargetExecutionState.PAUSED,
+      targetError: { code: 'media_conversion_failed' },
+      ingredientLinks: [
+        {
+          ingredient: {
+            id: 'copy',
+            generationSource: 'channel-video-conversion',
+            parentId: 'original',
+          },
+        },
+      ],
+    };
+    beforeEach(() => {
+      postsService.prisma.post.findFirst.mockImplementation(
+        async ({ where }) => {
+          if (where.id) return source;
+          const key = where.targetIdempotencyKey;
+          return (
+            [...store.values()]
+              .reverse()
+              .find((doc) =>
+                where.isDeleted === true
+                  ? doc.isDeleted &&
+                    String(doc.targetIdempotencyKey).startsWith(key.startsWith)
+                  : doc.targetIdempotencyKey === key,
+              ) ?? null
+          );
+        },
+      );
+      billing.quote.mockResolvedValue(2);
+    });
+
+    it('only a new quote after deletion can buy a replacement draft', async () => {
+      const first = await service.quoteRecovery('old', identity);
+      const old = await service.recoverDraft('old', first, identity);
+      await postsService.patch(old.id, { isDeleted: true });
+      const replacement = await service.quoteRecovery('old', identity);
+      expect(replacement.version).not.toEqual(first.version);
+      await expect(
+        service.recoverDraft('old', first, identity),
+      ).rejects.toThrow();
+      const next = await service.recoverDraft('old', replacement, identity);
+      const replay = await service.recoverDraft('old', replacement, identity);
+      expect(next.id).not.toBe(old.id);
+      expect(replay.id).toBe(next.id);
+      expect(
+        [...store.values()].filter((d) => !d.isDeleted).map((d) => d.id),
+      ).toEqual([next.id]);
+      expect(billing.reserveRun).toHaveBeenCalledTimes(2);
+      expect(queue.enqueue).toHaveBeenCalledTimes(2);
+    });
+
+    it('rejects a scheduled post during pickup and after a recent retry before quoting or charging', async () => {
+      const now = Date.now();
+      const scheduled = {
+        ...source,
+        targetExecutionState: TargetExecutionState.SCHEDULED,
+        targetError: null,
+      };
+      for (const timing of [
+        { scheduledDate: new Date(now - 1) },
+        {
+          scheduledDate: new Date(now - 7200000),
+          lastAttemptAt: new Date(now - 1000),
+        },
+        {
+          scheduledDate: new Date(now - 7200000),
+          nextScheduledDate: new Date(now - 1000),
+        },
+      ]) {
+        postsService.prisma.post.findFirst.mockResolvedValueOnce({
+          ...scheduled,
+          ...timing,
+        });
+        await expect(service.quoteRecovery('old', identity)).rejects.toThrow(
+          'no longer needs',
+        );
+      }
+      expect(billing.quote).not.toHaveBeenCalled();
+      expect(store.size).toBe(0);
+    });
+
+    it('quotes without generating, then makes one same-channel draft with the original video and no schedule', async () => {
+      seam.generate.mockImplementation(seamAnswers(async () => 'ok'));
+      expect(await service.quoteRecovery('old', identity)).toEqual({
+        credits: 2,
+        version: source.updatedAt.toISOString(),
+      });
+      expect(store.size).toBe(0);
+      expect(billing.reserveRun).not.toHaveBeenCalled();
+      const draft = await service.recoverDraft(
+        'old',
+        { credits: 2, version: source.updatedAt.toISOString() },
+        identity,
+      );
+      const job = queue.enqueue.mock.calls[0][0] as AccountGenerationJobData;
+      expect(job.dto).toMatchObject({
+        count: 1,
+        credentialId,
+        topic: 'A weekly recap',
+        format: 'post',
+      });
+      await runner.process(job);
+      expect([...store.values()]).toEqual([
+        expect.objectContaining({
+          id: draft.id,
+          brandId,
+          credentialId,
+          category: 'VIDEO',
+          platform: 'twitter',
+          ingredients: ['original'],
+          originalPostId: 'old',
+          targetExecutionState: TargetExecutionState.DRAFT,
+        }),
+      ]);
+      const replay = await service.recoverDraft(
+        'old',
+        { credits: 2, version: source.updatedAt.toISOString() },
+        identity,
+      );
+      expect(replay.id).toBe(draft.id);
+      expect(store.size).toBe(1);
+      expect(billing.reserveRun).toHaveBeenCalledOnce();
+      expect(queue.enqueue).toHaveBeenCalledOnce();
+      expect(store.get(draft.id)?.scheduledDate).toBeUndefined();
+      expect(postsService.prisma.post.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            brandId,
+            organizationId,
+            id: 'old',
+            isDeleted: false,
+          }),
+        }),
+      );
+    });
+    it('refuses a stale quote and an actor without access to the brand before reserving credits', async () => {
+      postsService.prisma.post.findFirst.mockResolvedValue(source);
+      const outsider = { ...identity, allowedBrandIds: ['other-brand'] };
+      await expect(service.quoteRecovery('old', outsider)).rejects.toThrow(
+        'not found',
+      );
+      await expect(
+        service.recoverDraft(
+          'old',
+          { credits: 2, version: source.updatedAt.toISOString() },
+          outsider,
+        ),
+      ).rejects.toThrow('not found');
+      await expect(
+        service.recoverDraft(
+          'old',
+          { credits: 2, version: new Date(1).toISOString() },
+          identity,
+        ),
+      ).rejects.toThrow('changed');
+      expect(store.size).toBe(0);
+      expect(billing.reserveRun).not.toHaveBeenCalled();
+      expect(queue.enqueue).not.toHaveBeenCalled();
+    });
+
+    it('does not start a run for a deliberate pause or a source outside the brand', async () => {
+      postsService.prisma.post.findFirst
+        .mockResolvedValueOnce({ ...source, targetError: null })
+        .mockResolvedValueOnce(null);
+      await expect(
+        service.recoverDraft(
+          'old',
+          { credits: 2, version: source.updatedAt.toISOString() },
+          identity,
+        ),
+      ).rejects.toThrow('no longer needs');
+      await expect(
+        service.recoverDraft(
+          'old',
+          { credits: 2, version: source.updatedAt.toISOString() },
+          identity,
+        ),
+      ).rejects.toThrow('not found');
+      expect(store.size).toBe(0);
+      expect(billing.reserveRun).not.toHaveBeenCalled();
+    });
+  });
   describe('start', () => {
     it('creates only a bounded initial page for a large account run', async () => {
       const posts = await service.start({ ...dto, count: 13 }, identity);

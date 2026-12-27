@@ -192,7 +192,7 @@ describe('agent tools that read without a brand argument', () => {
       ({ id }) => id,
     );
 
-  function workflowTools(executions: { findAll: unknown }) {
+  function workflowTools(executions: { findCustomerPage: unknown }) {
     return new AgentWorkflowToolExecuteService(
       workflowsService as never,
       {} as never,
@@ -206,19 +206,17 @@ describe('agent tools that read without a brand argument', () => {
   }
 
   it('lists the workflows of the acting brand and of no brand', async () => {
-    const result = await workflowTools({ findAll: vi.fn() }).listWorkflows(
-      {},
-      restricted,
-    );
+    const result = await workflowTools({
+      findCustomerPage: vi.fn(),
+    }).listWorkflows({}, restricted);
 
     expect(listed(result)).toEqual(['own', 'shared']);
   });
 
   it('lists every workflow for a caller without a brand limit', async () => {
-    const result = await workflowTools({ findAll: vi.fn() }).listWorkflows(
-      {},
-      context(),
-    );
+    const result = await workflowTools({
+      findCustomerPage: vi.fn(),
+    }).listWorkflows({}, context());
 
     expect(listed(result)).toEqual(['own', 'sibling', 'shared']);
   });
@@ -226,7 +224,10 @@ describe('agent tools that read without a brand argument', () => {
   it('lists the runs of the workflows the key may see', async () => {
     let runWhere: { workflow?: BrandWhere } = {};
     const tools = workflowTools({
-      findAll: async (query: { where: { workflow?: BrandWhere } }) => {
+      findCustomerPage: async (
+        _organizationId: string,
+        query: { where: { workflow?: BrandWhere } },
+      ) => {
         runWhere = query.where;
         return { docs: [] };
       },

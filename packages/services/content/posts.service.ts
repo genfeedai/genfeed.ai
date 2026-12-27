@@ -135,6 +135,28 @@ export class PostsService extends BaseService<
     return response.data.posts;
   }
 
+  public async quoteRecovery(
+    id: string,
+    signal?: AbortSignal,
+  ): Promise<{ credits: number; version: string }> {
+    const response = await this.instance.post<{
+      credits: number;
+      version: string;
+    }>(`/${encodeURIComponent(id)}/recovery-quote`, {}, { signal });
+    return response.data;
+  }
+
+  public async recoverDraft(
+    id: string,
+    quote: { credits: number; version: string },
+  ): Promise<Post> {
+    const response = await this.instance.post<JsonApiResponseDocument>(
+      `/${encodeURIComponent(id)}/recovery-drafts`,
+      quote,
+    );
+    return this.mapOne(response.data);
+  }
+
   public async scoreSeo(id: string, data: ScoreSeoRequest = {}): Promise<Post> {
     const response = await this.instance.post<JsonApiResponseDocument>(
       `/${id}/seo-scores`,

@@ -140,6 +140,51 @@ export function isRefusedSchedule(state: unknown, error: unknown): boolean {
   );
 }
 
+/** The schedule a recovery button was rendered for. A retry must not replace a newer one. */
+export const scheduleRecoveryFromSchema = z.object({
+  state: z.nativeEnum(TargetExecutionState),
+  scheduledDate: dateStringSchema.nullable(),
+});
+export type ScheduleRecoveryFrom = z.infer<typeof scheduleRecoveryFromSchema>;
+
+export const SCHEDULED_POST_MISSED_AFTER_SECONDS = 60 * 60;
+
+type ScheduleTimes = {
+  scheduledDate?: Date | string | null;
+  nextScheduledDate?: Date | string | null;
+  lastAttemptAt?: Date | string | null;
+};
+
+/** A repeat that just came due or a recent delivery attempt restarts the worker's grace period. */
+export function isScheduleOverdue(post: ScheduleTimes, now: number): boolean {
+  const due = [post.scheduledDate, post.nextScheduledDate]
+    .flatMap((date) => (date ? [new Date(date).getTime()] : []))
+    .filter((time) => time <= now);
+  if (!due.length) return false;
+  const since = Math.max(
+    ...due,
+    post.lastAttemptAt ? new Date(post.lastAttemptAt).getTime() : 0,
+  );
+  return now - since > SCHEDULED_POST_MISSED_AFTER_SECONDS * 1000;
+}
+
+export function needsScheduleRecovery(
+  post: ScheduleTimes & {
+    targetExecutionState?: unknown;
+    targetError?: unknown;
+  },
+  now: number,
+): boolean {
+  const state = post.targetExecutionState;
+  return (
+    isRefusedSchedule(state, post.targetError) ||
+    (!!post.scheduledDate &&
+      (state === TargetExecutionState.FAILED ||
+        (state === TargetExecutionState.SCHEDULED &&
+          isScheduleOverdue(post, now))))
+  );
+}
+
 /** Structured provider failure detail recorded against a channel target. */
 export const channelTargetErrorSchema = z.object({
   code: z.string().min(1),

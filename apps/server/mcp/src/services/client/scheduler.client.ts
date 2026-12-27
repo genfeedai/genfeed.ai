@@ -60,8 +60,6 @@ export class SchedulerClient {
     release: Record<string, unknown>,
     idempotencyKey?: string,
   ): Promise<IReleaseGroup> {
-    this.base.logger.debug('Creating scheduled release');
-
     return this.base.request(
       'creating scheduled release',
       async (http) => {
@@ -238,8 +236,6 @@ export class SchedulerClient {
   }
 
   getScheduledRelease(releaseId: string): Promise<IReleaseGroup> {
-    this.base.logger.debug(`Getting scheduled release: ${releaseId}`);
-
     return this.base.request(
       'getting scheduled release',
       async (http) => {
@@ -259,11 +255,6 @@ export class SchedulerClient {
     changes: Record<string, unknown>,
     targetId?: string,
   ): Promise<IReleaseGroup> {
-    this.base.logger.debug('Updating scheduled release', {
-      releaseId,
-      targetId,
-    });
-
     return this.base.request(
       'updating scheduled release',
       async (http) => {
@@ -285,11 +276,6 @@ export class SchedulerClient {
     action: ScheduledReleaseControlAction,
     scheduledDate?: string,
   ): Promise<IReleaseGroup> {
-    this.base.logger.debug('Controlling scheduled release', {
-      action,
-      releaseId,
-    });
-
     return this.base.request(
       'controlling scheduled release',
       async (http) => {
@@ -309,8 +295,6 @@ export class SchedulerClient {
   listSchedulerCapabilities(
     options: SchedulerCapabilityListOptions = {},
   ): Promise<Array<Record<string, unknown>>> {
-    this.base.logger.debug('Listing scheduler capabilities', { options });
-
     return this.base.request(
       'listing scheduler capabilities',
       async (http) => {
@@ -326,8 +310,6 @@ export class SchedulerClient {
   listBrandPublishingReadiness(
     brandId: string,
   ): Promise<IPublishingProviderReadiness[]> {
-    this.base.logger.debug('Listing brand publishing readiness', { brandId });
-
     return this.base.request(
       'listing brand publishing readiness',
       async (http) => {
@@ -345,8 +327,6 @@ export class SchedulerClient {
     query?: string,
     audioType?: string,
   ): Promise<Array<Record<string, unknown>>> {
-    this.base.logger.debug('Searching Instagram music', { credentialId });
-
     return this.base.request(
       'searching Instagram music',
       async (http) => {
@@ -366,8 +346,6 @@ export class SchedulerClient {
   }
 
   getSchedulerCapability(platform: string): Promise<Record<string, unknown>> {
-    this.base.logger.debug(`Getting scheduler capability: ${platform}`);
-
     return this.base.request(
       'getting scheduler capability',
       async (http) => {
@@ -383,10 +361,6 @@ export class SchedulerClient {
   validateSchedulerTarget(
     input: ValidateSchedulerTargetInput,
   ): Promise<Record<string, unknown>> {
-    this.base.logger.debug('Validating scheduler target', {
-      platform: input.platform,
-    });
-
     return this.base.request(
       'validating scheduler target',
       async (http) => {

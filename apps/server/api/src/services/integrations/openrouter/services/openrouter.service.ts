@@ -602,13 +602,12 @@ export class OpenRouterService {
     const apiKey = this.resolveApiKey(apiKeyOverride);
 
     try {
-      const result = await this.streamChatCompletionAggregatedOnce(
+      return await this.streamChatCompletionAggregatedOnce(
         params,
         apiKey,
+        !apiKeyOverride,
         onToken,
       );
-      if (!apiKeyOverride) void this.creditAlerts?.recovered('openrouter');
-      return result;
     } catch (error: unknown) {
       if (
         !apiKeyOverride &&
@@ -627,6 +626,7 @@ export class OpenRouterService {
   private async streamChatCompletionAggregatedOnce(
     params: OpenRouterChatCompletionParams,
     apiKey: string,
+    hosted: boolean,
     onToken?: OpenRouterStreamTokenHandler,
   ): Promise<OpenRouterChatCompletionResponse> {
     let content = '';
@@ -710,6 +710,7 @@ export class OpenRouterService {
       ),
     );
 
+    if (hosted) void this.creditAlerts?.recovered('openrouter');
     const stream = response.data as AsyncIterable<Uint8Array | string>;
     const decoder = new TextDecoder();
     let buffer = '';

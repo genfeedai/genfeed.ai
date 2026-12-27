@@ -11,6 +11,7 @@ import {
 } from '@api/collections/posts/services/post-ingredient-links.util';
 import { assertPublishingPaymentAdmission } from '@api/collections/posts/services/post-publishing-payment-admission.util';
 import { bindScheduledPublishApprovals } from '@api/collections/posts/services/post-schedule-approval.util';
+import { scheduleRefusalError } from '@api/collections/posts/services/post-schedule-refusal.util';
 import { assertStrategyCadenceAdmission } from '@api/collections/posts/services/post-strategy-cadence-admission.util';
 import type { ScheduledPostWorkflowQueueService } from '@api/collections/posts/services/scheduled-post-workflow-queue.service';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
@@ -38,7 +39,7 @@ export interface PostBatchScheduleTarget {
 
 export interface PostBatchScheduleResult {
   /** Items that resolved to a real Post but failed the channel contract. */
-  invalidTargetPostIds: string[];
+  refusedTargets: { targetId: string; reason: string }[];
   missingPostIds: string[];
   posts: PostDocument[];
 }
@@ -108,7 +109,7 @@ function categoryForScheduledMedia(
  *
  * Each item is validated against the channel contract (#5193) before any of
  * its writes are queued — an item that fails is skipped (and its id
- * reported via `invalidTargetPostIds`) rather than scheduled with content
+ * reported via `refusedTargets`) rather than scheduled with content
  * the target platform can't take.
  */
 function planBatchWrites(
@@ -121,13 +122,13 @@ function planBatchWrites(
   target: PostBatchScheduleTarget,
   categoryByIngredientId: ReadonlyMap<string, string>,
 ): {
-  invalidTargetPostIds: string[];
+  refusedTargets: PostBatchScheduleResult['refusedTargets'];
   updateIndexes: number[];
   writes: Prisma.PrismaPromise<unknown>[];
 } {
   const writes: Prisma.PrismaPromise<unknown>[] = [];
   const updateIndexes: number[] = [];
-  const invalidTargetPostIds: string[] = [];
+  const refusedTargets: PostBatchScheduleResult['refusedTargets'] = [];
 
   for (const item of items) {
     const postId = String(item.postId);
@@ -171,7 +172,10 @@ function planBatchWrites(
         error: error.message,
         postId,
       });
-      invalidTargetPostIds.push(postId);
+      refusedTargets.push({
+        targetId: postId,
+        reason: scheduleRefusalError(error).message,
+      });
       continue;
     }
 
@@ -227,7 +231,7 @@ function planBatchWrites(
     );
   }
 
-  return { invalidTargetPostIds, updateIndexes, writes };
+  return { refusedTargets, updateIndexes, writes };
 }
 
 /**
@@ -251,7 +255,7 @@ export async function batchSchedulePosts(
   target: PostBatchScheduleTarget,
 ): Promise<PostBatchScheduleResult> {
   if (items.length === 0) {
-    return { invalidTargetPostIds: [], missingPostIds: [], posts: [] };
+    return { refusedTargets: [], missingPostIds: [], posts: [] };
   }
 
   const requestedIds = [...new Set(items.map((item) => String(item.postId)))];
@@ -323,7 +327,7 @@ export async function batchSchedulePosts(
 
   const planned = existingPosts.some((post) => post.agentStrategyId)
     ? await context.prisma.$transaction(async (tx) => {
-        const invalidTargetPostIds: string[] = [];
+        const refusedTargets: PostBatchScheduleResult['refusedTargets'] = [];
         const updateIndexes: number[] = [];
         const results: unknown[] = [];
         for (const item of items) {
@@ -339,7 +343,7 @@ export async function batchSchedulePosts(
             target,
             categoryByIngredientId,
           );
-          invalidTargetPostIds.push(...plan.invalidTargetPostIds);
+          refusedTargets.push(...plan.refusedTargets);
           if (plan.writes.length === 0) continue;
           await assertStrategyCadenceAdmission(tx, {
             ...current,
@@ -356,7 +360,7 @@ export async function batchSchedulePosts(
           );
           for (const write of plan.writes) results.push(await write);
         }
-        return { invalidTargetPostIds, updateIndexes, results };
+        return { refusedTargets, updateIndexes, results };
       })
     : await executeLegacyBatchWrites(
         context,
@@ -366,10 +370,10 @@ export async function batchSchedulePosts(
         target,
         categoryByIngredientId,
       );
-  const { invalidTargetPostIds, updateIndexes, results } = planned;
+  const { refusedTargets, updateIndexes, results } = planned;
 
   if (results.length === 0)
-    return { invalidTargetPostIds, missingPostIds, posts: [] };
+    return { refusedTargets, missingPostIds, posts: [] };
 
   const invalidateCache = async () =>
     context.cacheService?.invalidateByTags([...context.cacheTags]);
@@ -395,13 +399,13 @@ export async function batchSchedulePosts(
     throw error;
   }
   context.logger.log('Batch scheduled posts', {
-    invalid: invalidTargetPostIds.length,
+    invalid: refusedTargets.length,
     missing: missingPostIds.length,
     organizationId,
     requested: requestedIds.length,
     updated: updateIndexes.length,
   });
-  return { invalidTargetPostIds, missingPostIds, posts };
+  return { refusedTargets, missingPostIds, posts };
 }
 
 async function executeLegacyBatchWrites(
@@ -412,7 +416,7 @@ async function executeLegacyBatchWrites(
   target: PostBatchScheduleTarget,
   categoryByIngredientId: ReadonlyMap<string, string>,
 ) {
-  const { invalidTargetPostIds, updateIndexes, writes } = planBatchWrites(
+  const { refusedTargets, updateIndexes, writes } = planBatchWrites(
     context,
     items,
     existingById,
@@ -422,10 +426,10 @@ async function executeLegacyBatchWrites(
   );
 
   if (writes.length === 0) {
-    return { invalidTargetPostIds, updateIndexes, results: [] };
+    return { refusedTargets, updateIndexes, results: [] };
   }
 
   const results = await context.prisma.$transaction(writes);
 
-  return { invalidTargetPostIds, updateIndexes, results };
+  return { refusedTargets, updateIndexes, results };
 }

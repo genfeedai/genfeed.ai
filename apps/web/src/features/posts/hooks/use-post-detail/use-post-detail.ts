@@ -37,6 +37,7 @@ export interface UsePostDetailReturn {
   // State
   post: IPost | null;
   sortedChildren: IPost[];
+  scheduleCheckedAt: number;
   isLoading: boolean;
   error: string | null;
   credential: ICredential | undefined;
@@ -305,6 +306,7 @@ export function usePostDetail({
     isExpandingToThread: state.isExpandingToThread,
     isLastChildGrokTweet: state.isLastChildGrokTweet,
     isLoading: state.isLoading,
+    scheduleCheckedAt: state.scheduleCheckedAt,
     isPublished: state.isPublished,
     isPublishBlocked: state.isPublishBlocked,
     isSavingDescription: state.isSavingDescription,

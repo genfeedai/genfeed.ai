@@ -374,7 +374,7 @@ describe('AgentResultModal', () => {
       expect(screen.getByRole('dialog', { name: 'Trends' })).toBeVisible();
       expect(screen.getByRole('link', { name: 'Open trends' })).toHaveAttribute(
         'href',
-        '/acme/moonrise/discovery/trends',
+        '/acme/moonrise/discovery/trends?source=trends',
       );
       expect(mocks.getTrendsDiscovery.mock.lastCall?.[0]).toMatchObject({
         brandId: 'brand-1',

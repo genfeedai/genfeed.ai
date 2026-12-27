@@ -1157,7 +1157,9 @@ describe('InstagramPublisherService', () => {
       const result = service.validatePost(context, mediaInfo);
 
       expect(result.valid).toBe(false);
-      expect(result.error).toContain('reels require a video');
+      expect(result.error).toBe(
+        'Instagram reels require a video. Add a video or choose Feed for photos.',
+      );
     });
 
     it('should pass validation when a reel placement has a video', () => {

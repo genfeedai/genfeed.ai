@@ -69,7 +69,7 @@ const ANALYTICS_CARD = {
 const TRENDS_CARD = {
   id: 'trends-tiktok-1766150000000',
   outcomeBullets: ['Cozy gaming'],
-  primaryCta: { href: '/discovery/trends', label: 'Open trends' },
+  primaryCta: { href: '/discovery/trends?source=trends', label: 'Open trends' },
   status: 'completed',
   title: 'TikTok trends loaded',
   type: 'completion_summary_card',
@@ -644,7 +644,7 @@ test.describe('Agent result details', () => {
       });
       await expect(
         dialog.getByRole('link', { exact: true, name: 'Open trends' }),
-      ).toHaveAttribute('href', /\/discovery\/trends$/);
+      ).toHaveAttribute('href', /\/discovery\/trends\?source=trends$/);
       const overflow = await dialog.evaluate(
         (element) => element.scrollWidth - element.clientWidth,
       );
