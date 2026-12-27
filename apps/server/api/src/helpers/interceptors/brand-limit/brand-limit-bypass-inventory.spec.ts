@@ -42,6 +42,10 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
     'brand-filtered': 1,
   },
   'endpoints/analytics/account-analytics.service.ts': { 'brand-filtered': 4 },
+  // One brand its callers checked: the totals of that brand.
+  'collections/brands/services/brand-reach.service.ts': {
+    'checked-records': 1,
+  },
   'endpoints/analytics/analytics.service.ts': { 'brand-filtered': 11 },
   'endpoints/analytics/entity-leaderboard.service.ts': { 'brand-filtered': 4 },
   'endpoints/cost-reporting/cost-reporting.service.ts': { 'brand-filtered': 2 },

@@ -3,6 +3,7 @@ import { verifyBrandAccess } from '@api/collections/brands/controllers/brand-acc
 import { BrandReadScopes } from '@api/collections/brands/decorators/brand-read-scopes.decorator';
 import { BrandReachService } from '@api/collections/brands/services/brand-reach.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -18,6 +19,7 @@ import { Controller, Get, Param, UseGuards } from '@nestjs/common';
  * visitors, never from the owner.
  */
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('brands/:brandId/reach')
 @UseGuards(RolesGuard)
 @BrandReadScopes()

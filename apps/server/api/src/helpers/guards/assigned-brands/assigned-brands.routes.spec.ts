@@ -1,16 +1,58 @@
 import { AuthBootstrapController } from '@api/auth/controllers/auth-bootstrap.controller';
+import { AgentCampaignsController } from '@api/collections/agent-campaigns/controllers/agent-campaigns.controller';
 import { AgentMemoriesController } from '@api/collections/agent-memories/controllers/agent-memories.controller';
+import { BrandContentAgentsController } from '@api/collections/agent-strategies/controllers/brand-content-agents.controller';
 import { AvatarTwinsController } from '@api/collections/avatar-twins/controllers/avatar-twins.controller';
+import { BotsController } from '@api/collections/bots/controllers/bots.controller';
+import { BrandedGenerationFeedbackController } from '@api/collections/branded-generation-receipts/controllers/branded-generation-feedback.controller';
+import { BrandedGenerationReceiptsController } from '@api/collections/branded-generation-receipts/controllers/branded-generation-receipts.controller';
+import { BrandInterviewController } from '@api/collections/brands/brand-interview/controllers/brand-interview.controller';
+import { BrandFontAssetsController } from '@api/collections/brands/controllers/brand-font-assets.controller';
+import { BrandKitController } from '@api/collections/brands/controllers/brand-kit.controller';
+import { BrandKitEditsController } from '@api/collections/brands/controllers/brand-kit-edits.controller';
+import { BrandLutController } from '@api/collections/brands/controllers/brand-lut.controller';
+import { BrandOsRevisionsController } from '@api/collections/brands/controllers/brand-os-revisions.controller';
+import { BrandOsScanController } from '@api/collections/brands/controllers/brand-os-scan.controller';
+import { BrandReachController } from '@api/collections/brands/controllers/brand-reach.controller';
 import { BrandRelocationsController } from '@api/collections/brands/controllers/brand-relocations.controller';
+import { BrandSettingsController } from '@api/collections/brands/controllers/brand-settings.controller';
 import { BrandsController } from '@api/collections/brands/controllers/brands.controller';
+import { BrandsAgentConfigController } from '@api/collections/brands/controllers/brands-agent-config.controller';
 import { BrandsSetupController } from '@api/collections/brands/controllers/brands-setup.controller';
+import { ClipperProjectGenerationController } from '@api/collections/clipper-projects/clipper-project-generation.controller';
+import { ClipperProjectHandoffsController } from '@api/collections/clipper-projects/clipper-project-handoffs.controller';
+import { ClipperProjectHighlightsController } from '@api/collections/clipper-projects/clipper-project-highlights.controller';
+import { ClipperProjectIngestionController } from '@api/collections/clipper-projects/clipper-project-ingestion.controller';
+import { ClipperProjectPublicToolController } from '@api/collections/clipper-projects/clipper-project-public-tool.controller';
+import { ClipperProjectReferenceFramesController } from '@api/collections/clipper-projects/clipper-project-reference-frames.controller';
+import { ClipperProjectsController } from '@api/collections/clipper-projects/clipper-projects.controller';
+import { ClipperResultsController } from '@api/collections/clipper-results/clipper-results.controller';
+import { CreatorsController } from '@api/collections/content-intelligence/controllers/creators.controller';
+import { GenerateController } from '@api/collections/content-intelligence/controllers/generate.controller';
+import { PatternsController } from '@api/collections/content-intelligence/controllers/patterns.controller';
+import { PlaybooksController } from '@api/collections/content-intelligence/controllers/playbooks.controller';
+import { BrandRemixGenerationController } from '@api/collections/content-runs/controllers/brand-remix-generation.controller';
+import { ContentRunsController } from '@api/collections/content-runs/controllers/content-runs.controller';
+import { StoryboardAssetBibleController } from '@api/collections/content-runs/controllers/storyboard-asset-bible.controller';
+import { StoryboardReverseController } from '@api/collections/content-runs/controllers/storyboard-reverse.controller';
+import { StoryboardRunsController } from '@api/collections/content-runs/controllers/storyboard-runs.controller';
+import { StoryboardShotRendersController } from '@api/collections/content-runs/controllers/storyboard-shot-renders.controller';
 import { ContextsController } from '@api/collections/contexts/controllers/contexts.controller';
 import { KnowledgeSourceGovernanceController } from '@api/collections/contexts/controllers/knowledge-source-governance.controller';
 import { KnowledgeSourceUploadsController } from '@api/collections/contexts/controllers/knowledge-source-uploads.controller';
 import { KnowledgeSourcesController } from '@api/collections/contexts/controllers/knowledge-sources.controller';
 import { KnowledgeSpacesController } from '@api/collections/contexts/controllers/knowledge-spaces.controller';
+import { RetryCreditBackController } from '@api/collections/credits/controllers/retry-credit-back.controller';
+import { DashboardLayoutsController } from '@api/collections/dashboard-layouts/controllers/dashboard-layouts.controller';
+import { EditorProjectsController } from '@api/collections/editor-projects/editor-projects.controller';
 import { RemotionCompositionsController } from '@api/collections/editor-projects/remotion-compositions.controller';
+import { EngagementRulesController } from '@api/collections/engagement-rules/controllers/engagement-rules.controller';
 import { HarnessProfilesController } from '@api/collections/harness-profiles/controllers/harness-profiles.controller';
+import { ImportedSourceMediaController } from '@api/collections/imported-sources/controllers/imported-source-media.controller';
+import { ImportedSourcesController } from '@api/collections/imported-sources/controllers/imported-sources.controller';
+import { LibraryAutoSortController } from '@api/collections/library-auto-sort/controllers/library-auto-sort.controller';
+import { LinksController } from '@api/collections/links/controllers/links.controller';
+import { ListeningTopicsController } from '@api/collections/listening-topics/controllers/listening-topics.controller';
 import { McpApprovalsController } from '@api/collections/mcp-approvals/controllers/mcp-approvals.controller';
 import { InvitationsController } from '@api/collections/members/controllers/invitations.controller';
 import { MembersController } from '@api/collections/members/controllers/members.controller';
@@ -622,6 +664,212 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [AgentWorkflowsController, 'createWorkflow'],
   [AgentWorkflowsController, 'getWorkflow'],
   [AgentWorkflowsController, 'applyEvent'],
+  [AgentCampaignsController, 'createFromTemplate'],
+  [AgentCampaignsController, 'patch'],
+  [AgentCampaignsController, 'getCampaignStatus'],
+  [BrandContentAgentsController, 'list'],
+  [BrandContentAgentsController, 'updateDailyVideoPlan'],
+  [BrandContentAgentsController, 'pause'],
+  [BotsController, 'getLivestreamSession'],
+  [BotsController, 'patchLivestreamSession'],
+  [BotsController, 'updateLivestreamOverride'],
+  [BotsController, 'ingestLivestreamTranscript'],
+  [BotsController, 'ingestRestreamChat'],
+  [BotsController, 'sendLivestreamMessageNow'],
+  [BrandedGenerationFeedbackController, 'summary'],
+  [BrandedGenerationFeedbackController, 'get'],
+  [BrandedGenerationFeedbackController, 'rate'],
+  [BrandedGenerationFeedbackController, 'withdraw'],
+  [BrandedGenerationReceiptsController, 'list'],
+  [BrandedGenerationReceiptsController, 'identityPreview'],
+  [BrandedGenerationReceiptsController, 'get'],
+  [BrandedGenerationReceiptsController, 'history'],
+  [BrandedGenerationReceiptsController, 'getRevision'],
+  [BrandedGenerationReceiptsController, 'readPrompt'],
+  [BrandInterviewController, 'start'],
+  [BrandInterviewController, 'getActiveForBrand'],
+  [BrandInterviewController, 'getCompleteness'],
+  [BrandInterviewController, 'getById'],
+  [BrandInterviewController, 'submitAnswer'],
+  [BrandInterviewController, 'skipField'],
+  [BrandInterviewController, 'complete'],
+  [BrandInterviewController, 'abandon'],
+  [BrandFontAssetsController, 'list'],
+  [BrandFontAssetsController, 'file'],
+  [BrandFontAssetsController, 'upload'],
+  [BrandFontAssetsController, 'remove'],
+  [BrandKitEditsController, 'visualIdentity'],
+  [BrandKitEditsController, 'identity'],
+  [BrandKitEditsController, 'approvalDraft'],
+  [BrandKitEditsController, 'approve'],
+  [BrandKitEditsController, 'rules'],
+  [BrandKitEditsController, 'writingVoice'],
+  [BrandKitEditsController, 'strategy'],
+  [BrandKitController, 'kit'],
+  [BrandKitController, 'defaultReferences'],
+  [BrandKitController, 'exportKit'],
+  [BrandKitController, 'downloadLogo'],
+  [BrandKitController, 'importKit'],
+  [BrandKitController, 'logoColorCandidates'],
+  [BrandKitController, 'fillPlatformImagesFromMaster'],
+  [BrandLutController, 'upload'],
+  [BrandLutController, 'remove'],
+  [BrandOsRevisionsController, 'list'],
+  [BrandOsRevisionsController, 'get'],
+  [BrandOsRevisionsController, 'create'],
+  [BrandOsRevisionsController, 'update'],
+  [BrandOsRevisionsController, 'approve'],
+  [BrandOsScanController, 'start'],
+  [BrandOsScanController, 'get'],
+  [BrandReachController, 'findBrandReach'],
+  [BrandSettingsController, 'update'],
+  [BrandSettingsController, 'remove'],
+  [BrandsAgentConfigController, 'updateAgentConfig'],
+  [BrandsAgentConfigController, 'crawlBrandKitWebsite'],
+  [BrandsAgentConfigController, 'applyBrandKitDraft'],
+  [BrandsAgentConfigController, 'createManualBrandKitDraft'],
+  [BrandsAgentConfigController, 'claimBrandOsPreview'],
+  [BrandsAgentConfigController, 'readClaimedBrandOsPreview'],
+  [BrandsAgentConfigController, 'importBrandKitAssets'],
+  [BrandsAgentConfigController, 'generateBrandVoice'],
+  [BrandsAgentConfigController, 'updateEnabledSkills'],
+  [ClipperProjectGenerationController, 'generateClips'],
+  [ClipperProjectGenerationController, 'retryFailedClips'],
+  [ClipperProjectGenerationController, 'getHookClipApproval'],
+  [ClipperProjectGenerationController, 'submitHookClipDecision'],
+  [ClipperProjectHandoffsController, 'createEditorHandoff'],
+  [ClipperProjectHandoffsController, 'createPublishHandoff'],
+  [ClipperProjectHandoffsController, 'retryLibraryLink'],
+  [ClipperProjectHighlightsController, 'getHighlights'],
+  [ClipperProjectHighlightsController, 'rewriteHighlight'],
+  [ClipperProjectIngestionController, 'createDraft'],
+  [ClipperProjectIngestionController, 'saveDraft'],
+  [ClipperProjectIngestionController, 'createFromIngredient'],
+  [ClipperProjectIngestionController, 'createFromYoutube'],
+  [ClipperProjectIngestionController, 'prepareUpload'],
+  [ClipperProjectIngestionController, 'finalizeUpload'],
+  [ClipperProjectIngestionController, 'retrySource'],
+  [ClipperProjectIngestionController, 'analyzeYoutube'],
+  [ClipperProjectPublicToolController, 'claim'],
+  [ClipperProjectReferenceFramesController, 'selectReferenceFrame'],
+  [ClipperProjectsController, 'create'],
+  [ClipperProjectsController, 'findAll'],
+  [ClipperProjectsController, 'findOne'],
+  [ClipperProjectsController, 'update'],
+  [ClipperResultsController, 'create'],
+  [ClipperResultsController, 'findAll'],
+  [ClipperResultsController, 'findOne'],
+  [ClipperResultsController, 'update'],
+  [CreatorsController, 'findAll'],
+  [CreatorsController, 'findOne'],
+  [CreatorsController, 'create'],
+  [CreatorsController, 'importCreators'],
+  [CreatorsController, 'analyze'],
+  [CreatorsController, 'rescrape'],
+  [CreatorsController, 'remove'],
+  [GenerateController, 'generate'],
+  [PatternsController, 'findAll'],
+  [PatternsController, 'findOne'],
+  [PatternsController, 'remove'],
+  [PlaybooksController, 'findAll'],
+  [PlaybooksController, 'findOne'],
+  [PlaybooksController, 'create'],
+  [PlaybooksController, 'update'],
+  [PlaybooksController, 'buildInsights'],
+  [PlaybooksController, 'remove'],
+  [BrandRemixGenerationController, 'quote'],
+  [BrandRemixGenerationController, 'execute'],
+  [ContentRunsController, 'attachSceneSource'],
+  [ContentRunsController, 'quoteScenes'],
+  [ContentRunsController, 'executeScenes'],
+  [ContentRunsController, 'cancelScenes'],
+  [ContentRunsController, 'resumeScenes'],
+  [ContentRunsController, 'listBrandRuns'],
+  [ContentRunsController, 'listBrandRemixRuns'],
+  [ContentRunsController, 'createBriefRun'],
+  [ContentRunsController, 'createBrandRemixRun'],
+  [ContentRunsController, 'getRun'],
+  [ContentRunsController, 'getBrandRemixRun'],
+  [ContentRunsController, 'reviseBrandRemixRun'],
+  [ContentRunsController, 'startBrandRemixRun'],
+  [ContentRunsController, 'submitBrandRemixRunForReview'],
+  [ContentRunsController, 'preparePausedMetaCampaignDraft'],
+  [ContentRunsController, 'analyzeRunRecommendations'],
+  [ContentRunsController, 'createRemixPack'],
+  [StoryboardAssetBibleController, 'quoteAssets'],
+  [StoryboardAssetBibleController, 'startAssets'],
+  [StoryboardAssetBibleController, 'reconcileAssets'],
+  [StoryboardReverseController, 'reversePlan'],
+  [StoryboardRunsController, 'create'],
+  [StoryboardRunsController, 'list'],
+  [StoryboardRunsController, 'get'],
+  [StoryboardRunsController, 'replaceCharacter'],
+  [StoryboardRunsController, 'characterReplacements'],
+  [StoryboardRunsController, 'characterReplacementStatus'],
+  [StoryboardRunsController, 'quoteStills'],
+  [StoryboardRunsController, 'generateStills'],
+  [StoryboardRunsController, 'reconcileStills'],
+  [StoryboardRunsController, 'estimateLongForm'],
+  [StoryboardRunsController, 'translateLongForm'],
+  [StoryboardRunsController, 'createSlideshowPost'],
+  [StoryboardRunsController, 'quoteARoll'],
+  [StoryboardRunsController, 'renderARoll'],
+  [StoryboardRunsController, 'reconcileARoll'],
+  [StoryboardRunsController, 'quoteAnimatic'],
+  [StoryboardRunsController, 'renderAnimatic'],
+  [StoryboardRunsController, 'assembleLongForm'],
+  [StoryboardRunsController, 'assembleAnimatic'],
+  [StoryboardRunsController, 'getCapabilities'],
+  [StoryboardRunsController, 'updatePlan'],
+  [StoryboardRunsController, 'resetPlan'],
+  [StoryboardRunsController, 'draftPlan'],
+  [StoryboardRunsController, 'approvePlan'],
+  [StoryboardRunsController, 'updateSource'],
+  [StoryboardShotRendersController, 'quoteRenders'],
+  [StoryboardShotRendersController, 'startRenders'],
+  [StoryboardShotRendersController, 'reconcileRenders'],
+  [RetryCreditBackController, 'preview'],
+  [DashboardLayoutsController, 'findForPage'],
+  [DashboardLayoutsController, 'upsert'],
+  [DashboardLayoutsController, 'remove'],
+  [EditorProjectsController, 'create'],
+  [EditorProjectsController, 'findAll'],
+  [EditorProjectsController, 'findOne'],
+  [EditorProjectsController, 'update'],
+  [EditorProjectsController, 'duplicate'],
+  [EditorProjectsController, 'remove'],
+  [EditorProjectsController, 'render'],
+  [EditorProjectsController, 'cancelRender'],
+  [EngagementRulesController, 'findAll'],
+  [EngagementRulesController, 'create'],
+  [EngagementRulesController, 'findOne'],
+  [EngagementRulesController, 'update'],
+  [EngagementRulesController, 'remove'],
+  [ImportedSourceMediaController, 'start'],
+  [ImportedSourceMediaController, 'observe'],
+  [ImportedSourceMediaController, 'retry'],
+  [ImportedSourcesController, 'save'],
+  [ImportedSourcesController, 'list'],
+  [ImportedSourcesController, 'get'],
+  [ImportedSourcesController, 'recapture'],
+  [LibraryAutoSortController, 'suggest'],
+  [LibraryAutoSortController, 'apply'],
+  [LibraryAutoSortController, 'undo'],
+  [LinksController, 'create'],
+  [LinksController, 'patch'],
+  [LinksController, 'remove'],
+  [ListeningTopicsController, 'findAll'],
+  [ListeningTopicsController, 'create'],
+  [ListeningTopicsController, 'findOne'],
+  [ListeningTopicsController, 'collect'],
+  [ListeningTopicsController, 'analyze'],
+  [ListeningTopicsController, 'reviewTheme'],
+  [ListeningTopicsController, 'listThemeOutcomes'],
+  [ListeningTopicsController, 'update'],
+  [ListeningTopicsController, 'remove'],
+  [ListeningTopicsController, 'listEvidence'],
+  [ListeningTopicsController, 'listThemes'],
+  [ListeningTopicsController, 'listSignals'],
   [AvatarTwinsController, 'start'],
   [BrandsSetupController, 'scrapeBrand'],
   [BrandsSetupController, 'addReferenceImages'],
