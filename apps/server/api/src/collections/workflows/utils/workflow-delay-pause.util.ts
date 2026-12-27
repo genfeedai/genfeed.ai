@@ -8,8 +8,8 @@ import { WORKFLOW_EXECUTION_QUEUE } from '@genfeedai/contracts/queue';
 
 /**
  * How long after its delay ended a paused run is still recovered. A run that
- * waited longer is left to the stale-run sweep: its content and its spending
- * are out of date, so it must not start again by surprise.
+ * waited longer is ended with a reason: its content and its spending are out of
+ * date, so it must not start again by surprise.
  */
 export const DELAY_RECOVERY_WINDOW_MS = 24 * 60 * 60 * 1000;
 

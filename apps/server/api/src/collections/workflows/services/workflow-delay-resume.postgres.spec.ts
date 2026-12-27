@@ -71,6 +71,7 @@ const QUEUE_NAMES = [
 type StoredJob = {
   data: WorkflowExecutionJobData;
   delay: number;
+  getState: () => Promise<string>;
   id: string;
   queueName: string;
   state: 'completed' | 'delayed';
@@ -93,6 +94,7 @@ class QueueStore {
           data,
           delay,
           id,
+          getState: async () => this.jobs.get(id)?.state ?? 'unknown',
           queueName,
           state: 'delayed' as const,
         };
@@ -279,6 +281,8 @@ describe.skipIf(!connectionString)(
           executions,
           queue,
           logger,
+          executor,
+          moduleAccess as never,
         ),
         runControl: new WorkflowRunControlService(
           workflows,
@@ -710,17 +714,23 @@ describe.skipIf(!connectionString)(
       });
 
       it.each([
-        [23, 1],
-        [25, 0],
+        [23, 1, 'RUNNING', null],
+        [
+          25,
+          0,
+          'FAILED',
+          'This run waited at a delay and could not continue within 24 hours of the delay ending.',
+        ],
       ])(
-        '%i hours after its delay ended gets %i resume jobs',
-        async (hours, expected) => {
+        '%i hours after its delay ended gets %i resume jobs and is %s',
+        async (hours, expected, status, error) => {
           const { executionId, process } = await strandRun();
           await endDelayAt(executionId, new Date(Date.now() - hours * HOUR_MS));
 
           await process.recovery.recoverOverdueDelays();
 
           expect(store.waiting(organizationId)).toHaveLength(expected);
+          expect(await readRun(executionId)).toMatchObject({ error, status });
         },
       );
     });
