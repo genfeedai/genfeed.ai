@@ -20,9 +20,11 @@ import {
   createPublishingApprovalsRoute,
   getPostEditCapability,
   isPostTextEditableOnPlatform,
+  needsLiveCheck,
 } from '@genfeedai/contracts/constants';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { toConnectedAccount } from '@genfeedai/helpers/publisher/connected-account.helper';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import {
   getPostsPlatformLabel,
   getPublishingPostHref,
@@ -43,7 +45,6 @@ import { useTranslations } from 'next-intl';
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import TargetPreview from '@/components/previews/TargetPreview';
 import RecordFactLine from '@/components/record-detail/RecordFactLine';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import PostDetailSidebar from '@/features/posts/components/posts/post-detail-sidebar/PostDetailSidebar';
 import PostDetailComments, {
   type PostDetailComment,
@@ -168,6 +169,7 @@ export default function PostDetail({
     handleDraftThread,
     handleSetGrokQuestion,
     handleDeletePost,
+    handleAnswerLiveCheck,
     handleEditOnPlatform,
     handleDeleteChild,
     handleChangeMedia,
@@ -534,7 +536,7 @@ export default function PostDetail({
   );
 
   const editorHref = href(getPublishingPostHref(postId));
-  const connectChannelHref = useConnectorsModalHref()('socials');
+  const connectChannelHref = useSettingsModalHref()('brand/accounts');
 
   // A draft with no channel can be pointed at any connected account of the
   // brand; the server resolves the platform from the account.
@@ -620,6 +622,7 @@ export default function PostDetail({
     return (
       <PostDetailSidebar
         publishedPage={publishedPage}
+        onAnswerLiveCheck={handleAnswerLiveCheck}
         preview={preview}
         {...(presentation === 'sidebar'
           ? {
@@ -668,6 +671,7 @@ export default function PostDetail({
     credential,
     descriptionDraft,
     threadPreview,
+    handleAnswerLiveCheck,
     handleScheduleChange,
     handleScoreSeo,
     publishNow,
@@ -895,6 +899,10 @@ export default function PostDetail({
                     platform={post.platform}
                     post={threadPreview}
                     removedAt={post.removedFromPlatformAt}
+                    onAnswerLiveCheck={
+                      needsLiveCheck(post) ? handleAnswerLiveCheck : undefined
+                    }
+                    url={post.platformUrl}
                   />
                 ) : (
                   <PostDetailContent

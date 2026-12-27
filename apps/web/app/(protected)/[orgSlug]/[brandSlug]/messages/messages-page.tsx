@@ -27,9 +27,11 @@ import type {
   SocialConversationStatus,
   SocialInboxSyncRealtimeEvent,
 } from '@genfeedai/contracts/interfaces';
+import { isAdsOnlyConnection } from '@genfeedai/helpers/oauth/ads-only-connection.helper';
 import type { SocialMessageModel } from '@genfeedai/models/social/social-message.model';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { replaceSearchParams } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import { SocialMessagesService } from '@services/social/messages.service';
 import Card from '@ui/card/Card';
@@ -106,6 +108,7 @@ function StatusPill({ status }: { status: string }) {
 export default function MessagesPage() {
   const translate = useTranslations('common.messages');
   const { brandSlug, href, orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const translateModules = useTranslations(
     'common.settings.organizationModules',
   );
@@ -171,9 +174,9 @@ export default function MessagesPage() {
           : undefined;
   const blockedSettingsHref =
     !moduleAccess.isAllowed && moduleAccess.reason === 'subscription-required'
-      ? orgHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)
+      ? settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)
       : !moduleAccess.isAllowed && moduleAccess.reason === 'disabled'
-        ? orgHref(APP_ROUTES.SETTINGS.MODULES)
+        ? orgHref(APP_ROUTES.APPS.ORGANIZATION)
         : undefined;
   const workspaceNavPanel = useWorkspaceNavPanel();
   const searchParams = useSearchParams();
@@ -233,6 +236,7 @@ export default function MessagesPage() {
           (credential) =>
             credential.isConnected === true &&
             !credential.isDeleted &&
+            !isAdsOnlyConnection(credential) &&
             MESSAGE_CREDENTIAL_PLATFORMS.has(
               String(credential.platform).toLowerCase() as Platform,
             ),

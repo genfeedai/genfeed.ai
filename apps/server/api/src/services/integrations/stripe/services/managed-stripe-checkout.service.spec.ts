@@ -166,7 +166,8 @@ describe('ManagedStripeCheckoutService', () => {
       });
 
       expect(sessions[0]).toMatchObject({
-        cancelUrl: 'https://app.genfeed.ai/settings/credits',
+        cancelUrl:
+          'https://app.genfeed.ai/agent?settings=organization%2Fcredits',
         successUrl:
           'https://app.genfeed.ai/managed-credits/success?session_id={CHECKOUT_SESSION_ID}',
       });

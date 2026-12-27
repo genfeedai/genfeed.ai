@@ -18,7 +18,7 @@ export async function publishAvailableBalance(
     await websocketService.emit(
       `/credits/${organizationId}`,
       { balance: available },
-      { organizationId },
+      { brandId: null, organizationId },
     );
   } catch (error: unknown) {
     loggerService.warn('CreditsUtilsService failed to publish wallet balance', {

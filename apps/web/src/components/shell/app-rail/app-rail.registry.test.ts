@@ -95,7 +95,7 @@ describe('app rail registry', () => {
       getActiveAppId(APP_RAIL_REGISTRY, '/acme/~/analytics/overview'),
     ).toBe('analytics');
     expect(
-      getActiveAppId(APP_RAIL_REGISTRY, '/settings/personal'),
+      getActiveAppId(APP_RAIL_REGISTRY, '/acme/~/connect/social'),
     ).toBeUndefined();
     expect(getActiveAppId([ADMIN_RAIL_APP], '/admin/customers/users')).toBe(
       'admin',
@@ -114,7 +114,6 @@ describe('app rail registry', () => {
     );
     // Workspace is the home and has no flag; non-module routes have none.
     expect(getAppRailFlagKeyForPath('/acme/brand/workspace')).toBeUndefined();
-    expect(getAppRailFlagKeyForPath('/settings/personal')).toBeUndefined();
     expect(getAppRailFlagKeyForPath('/admin/customers/users')).toBeUndefined();
   });
 

@@ -63,6 +63,7 @@ const DEFAULT_GSC_DIMENSIONS: GoogleSearchConsoleDimension[] = [
 
 @AutoSwagger()
 @UseGuards(RolesGuard)
+@AssignedBrandsOnly('content')
 @Controller('services/google-search-console')
 export class GoogleSearchConsoleController {
   private readonly constructorName = String(this.constructor.name);

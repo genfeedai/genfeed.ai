@@ -774,7 +774,7 @@ describe('SettingsAgentsPage', () => {
     );
     expect(screen.getByRole('link', { name: 'Upgrade' })).toHaveAttribute(
       'href',
-      '/acme/settings/subscription',
+      expect.stringContaining('settings=organization%2Fsubscription'),
     );
     // Generation + review overrides stay; the thinking picker is gone. The
     // model catalog is a separate, independently-loading query — wait for it

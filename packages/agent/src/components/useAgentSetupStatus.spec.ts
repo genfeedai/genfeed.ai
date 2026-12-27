@@ -10,7 +10,8 @@ vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
   useBrand: () => useBrandMock(),
 }));
 
-vi.mock('@genfeedai/helpers', () => ({
+vi.mock('@genfeedai/helpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@genfeedai/helpers')>()),
   computeBrandCompleteness: (brand: unknown) =>
     computeBrandCompletenessMock(brand),
 }));

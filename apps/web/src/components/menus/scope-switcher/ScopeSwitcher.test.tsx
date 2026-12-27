@@ -221,19 +221,6 @@ describe('ScopeSwitcher', () => {
       expect(trigger().querySelector('img')).toBeNull();
     });
 
-    it.each([
-      '/settings',
-      '/settings/personal',
-      '/settings/help',
-      '/alpha/~/settings/personal',
-      '/alpha/~/settings/notifications',
-    ])('goes away on your own settings: %s', (pathname) => {
-      state.pathname = pathname;
-      const { container } = render(switcher({}));
-
-      expect(container).toBeEmptyDOMElement();
-    });
-
     it('goes away in Admin', () => {
       const { container } = render(
         switcher({ ...ON_BRAND, isAdminChrome: true }),
@@ -314,7 +301,7 @@ describe('ScopeSwitcher', () => {
       expect(state.push).toHaveBeenCalledWith('/alpha/sunset/library/assets');
     });
 
-    it('links each row to its settings, connectors and public profile', () => {
+    it('links each row to its settings and public profile', () => {
       render(switcher());
       openMenu();
 
@@ -327,12 +314,8 @@ describe('ScopeSwitcher', () => {
           ]),
       );
       expect(links).toMatchObject({
-        'Open Bravo connectors':
-          '/bravo/~/workspace/overview?connectors=agents',
         'Open Bravo settings':
           '/bravo/~/workspace/overview?settings=organization%2Fgeneral',
-        'Open Sunset connectors':
-          '/alpha/sunset/workspace/overview?connectors=socials',
         'Open Sunset public profile': expect.stringMatching(/sunset$/),
         'Open Sunset settings':
           '/alpha/sunset/workspace/overview?settings=brand%2Fprofile',
@@ -359,12 +342,12 @@ describe('ScopeSwitcher', () => {
       expect(onClose).toHaveBeenCalledOnce();
     });
 
-    it.each(['/alpha/~/apps', '/alpha/~/settings/general'])(
+    it.each(['/alpha/~/apps', '/alpha/~/support'])(
       'opens the Overview of a brand picked on %s, which has no brand',
       (pathname) => {
         state.pathname = pathname;
         render(switcher(ON_ORGANIZATION));
-        expect(trigger()).toHaveTextContent(/Alpha$/);
+        expect(trigger()).toHaveTextContent(/Alpha/);
         openMenu();
         fireEvent.click(screen.getByRole('option', { name: /Sunset$/ }));
 
@@ -426,8 +409,6 @@ describe('ScopeSwitcher', () => {
     it.each([
       ['/alpha/moonrise/library/assets', '/alpha/~/library/assets'],
       ['/alpha/moonrise/agent/cm00000000000000000000001', '/alpha/~/agent/new'],
-      // There is no such page for an organization.
-      ['/alpha/moonrise/settings/publishing', '/alpha/~/settings/brands'],
     ])('goes from %s to %s', (pathname, href) => {
       state.pathname = pathname;
       render(switcher());

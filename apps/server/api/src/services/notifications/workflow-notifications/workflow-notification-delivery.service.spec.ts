@@ -1453,7 +1453,7 @@ describe('channel message delivery (#5197)', () => {
         platform: 'TWITTER',
       };
       const reconnect =
-        'https://app.genfeed.ai/acme/genfeed/publishing/overview?connectors=socials';
+        'https://app.genfeed.ai/acme/genfeed/publishing/overview?settings=brand%2Faccounts';
 
       it('shows its picture, network and handle, and links to reconnect it', async () => {
         const { email, findFirst } = await send(credential);

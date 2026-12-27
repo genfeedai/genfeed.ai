@@ -15,7 +15,6 @@ import {
   getActiveAppId,
 } from '@/components/shell/app-rail/app-rail.active-app';
 import {
-  hasAppsBeyondDashboard,
   resolveAvailableRailApps,
   resolveOrganizationApps,
 } from '@/components/shell/app-rail/app-rail.availability';
@@ -67,26 +66,6 @@ function useOrganizationModuleView() {
     platformFlags,
     settingsLoading,
   };
-}
-
-/**
- * Whether the organization has an app beyond the core set (Workspace, Trends,
- * Library, Publishing, Analytics, Agent). The Apps link and the Modules settings page
- * show only then. It ignores what the member installed: the Apps page is where
- * they install. False while organization settings load.
- */
-export function useHasAppsBeyondDashboard(): boolean {
-  const { moduleAccess, modulePreferences, platformFlags } =
-    useOrganizationModuleView();
-  return useMemo(
-    () =>
-      hasAppsBeyondDashboard({
-        flags: platformFlags,
-        moduleAccess,
-        modulePreferences,
-      }),
-    [moduleAccess, modulePreferences, platformFlags],
-  );
 }
 
 /**

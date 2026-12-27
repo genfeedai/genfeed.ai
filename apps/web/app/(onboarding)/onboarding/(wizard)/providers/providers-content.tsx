@@ -4,7 +4,7 @@ import { useOnboarding } from '@contexts/onboarding/onboarding-context';
 import { useCurrentUser } from '@contexts/user/user-context/user-context';
 import {
   APP_ROUTES,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 import type { OnboardingAccessMode } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
@@ -165,7 +165,7 @@ export default function ProvidersContent() {
     setPendingMode('byok');
     await persistAccessMode('byok');
     await handleStepComplete('providers');
-    push(getConnectorsLandingPath('api-keys'));
+    push(getSettingsLandingPath('organization/api-keys'));
   };
 
   const handleCloudContinue = async () => {

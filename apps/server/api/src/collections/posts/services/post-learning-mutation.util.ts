@@ -14,6 +14,11 @@ import {
   learningPublicationPostSelect,
 } from '@api/collections/content-learning/services/learning-publication-source.types';
 import type { PostDocument } from '@api/collections/posts/post.schema';
+import {
+  assertGenerationPlaceholder,
+  type GenerationPlaceholderScope,
+  generationPlaceholderWhere,
+} from '@api/collections/posts/services/post-generation-placeholder.util';
 import { readPostGenerationReceipts } from '@api/collections/posts/services/post-generation-receipts.read';
 import { preparePostPatchWrite } from '@api/collections/posts/services/post-patch-write.util';
 import { withPublishedAtFromPublicationDate } from '@api/collections/posts/services/post-published-at.util';
@@ -111,6 +116,14 @@ export type GeneratedDraftEditScope = {
   organizationId: string;
   brandId: string;
   userId: string;
+};
+export type PostLearningPatch = {
+  id: string;
+  dto: PostUpdateInput;
+  populate: PopulateInput;
+  draftScope?: GeneratedDraftEditScope;
+  placeholder?: GenerationPlaceholderScope;
+  actorUserId?: string | null;
 };
 const accountSelect = {
   id: true,
@@ -539,8 +552,10 @@ async function preparePostMutation(
   remove: boolean,
   fenceScope: LearningMutationFenceScope,
   draftScope?: GeneratedDraftEditScope,
+  organizationId?: string,
 ): Promise<PostPlan | null> {
   const tenantOrganizationId =
+    organizationId ??
     draftScope?.organizationId ??
     (isCrossOrgUnsafe() ? undefined : getTenantContext()?.organizationId);
   // tenant-scope-ignore: the pre-fence read only resolves the owning organization for its fence; discovery below re-reads under the fence.
@@ -635,16 +650,10 @@ function approvalScope({ material, row }: PostSnapshot) {
 export async function patchPostWithLearning(
   tx: Prisma.TransactionClient,
   context: PostLearningMutationContext,
-  patch: {
-    id: string;
-    dto: PostUpdateInput;
-    populate: PopulateInput;
-    draftScope?: GeneratedDraftEditScope;
-    actorUserId?: string | null;
-  },
+  patch: PostLearningPatch,
   fenceScope: LearningMutationFenceScope,
 ): Promise<PostLearningPatchResult> {
-  const { id, populate, draftScope } = patch;
+  const { id, populate, draftScope, placeholder } = patch;
   const dto = withPublishedAtFromPublicationDate(patch.dto);
   const plan = await preparePostMutation(
     tx,
@@ -653,8 +662,15 @@ export async function patchPostWithLearning(
     false,
     fenceScope,
     draftScope,
+    placeholder?.organizationId,
   );
   if (!plan) throw new NotFoundException('Post', id);
+  const placeholderWhere = placeholder
+    ? generationPlaceholderWhere(placeholder.outcome)
+    : {};
+  // Under the row lock and before the approval checks, so a post that is being
+  // sent is refused here; the write below carries the same condition.
+  if (placeholder) await assertGenerationPlaceholder(tx, id, placeholder);
   // Recheck the authorized draft under the canonical mutation's row lock.
   if (draftScope) {
     const draft = await tx.post.findFirst({
@@ -709,6 +725,7 @@ export async function patchPostWithLearning(
       transaction: tx,
       organizationId: plan.organizationId,
       childIds: plan.childIds,
+      isGenerationPlaceholder: Boolean(placeholder),
       logger: { log: (...args) => logs.push(args) },
       findOne: (where) =>
         context.readPost(
@@ -753,7 +770,12 @@ export async function patchPostWithLearning(
   }
   let updatedPost = await context.writePost(
     tx,
-    { id, organizationId: plan.organizationId, isDeleted: false },
+    {
+      ...placeholderWhere,
+      id,
+      organizationId: plan.organizationId,
+      isDeleted: false,
+    },
     prepared.prismaWriteData,
     populate,
   );

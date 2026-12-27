@@ -3,13 +3,10 @@ import type {
   UnifiedInsights,
 } from '@genfeedai/contracts/interfaces';
 import { AdsPlatform } from '@genfeedai/contracts/interfaces';
-import type { Page, TestInfo } from '@playwright/test';
-import {
-  createPlaywrightMockApiRoutePattern,
-  playwrightApiEndpoint,
-} from '../../config/environment';
+import type { Page } from '@playwright/test';
+import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { buildProtectedAppBootstrapPayload } from '../../utils/api-interceptor';
+import { attachPageScreenshot, mockAdsLogins } from '../../utils/ads-mocks';
 import { brandPath } from '../../utils/app-chrome';
 import { assertRouteLoads } from '../../utils/app-page-sweep';
 import { expectNoErrorOverlay } from '../../utils/route-assertions';
@@ -36,6 +33,7 @@ const SUMMER = insights({
   cpm: 10,
   ctr: 2,
   impressions: 12_000,
+  reach: 8400,
   revenue: 360,
   roas: 3,
   spend: 120,
@@ -106,10 +104,9 @@ async function mockAdsManager(
 ): Promise<{ reads: URL[]; writes: string[] }> {
   const reads: URL[] = [];
   const writes: string[] = [];
-  const bootstrap = buildProtectedAppBootstrapPayload();
-  const brand = {
-    ...bootstrap.brands[0],
-    credentials: adsCapability
+  await mockAdsLogins(
+    page,
+    adsCapability
       ? [
           {
             adsCapability,
@@ -121,14 +118,6 @@ async function mockAdsManager(
           },
         ]
       : [],
-  };
-  await page.route(`${playwrightApiEndpoint}/auth/bootstrap**`, (route) =>
-    route.fulfill({ json: { ...bootstrap, brands: [brand] } }),
-  );
-  await page.route(`${playwrightApiEndpoint}/users/me/brands**`, (route) =>
-    route.fulfill({
-      json: { data: [{ attributes: brand, id: brand.id, type: 'brands' }] },
-    }),
   );
   await page.route(
     createPlaywrightMockApiRoutePattern('ads/.*'),
@@ -159,20 +148,6 @@ async function expectSettledTotals(page: Page): Promise<void> {
   await expect(page.getByText('12', { exact: true })).toHaveCount(2);
 }
 
-async function attachScreenshot(
-  page: Page,
-  testInfo: TestInfo,
-  name: string,
-): Promise<void> {
-  await testInfo.attach(name, {
-    // The Next.js dev badge is not part of the page.
-    body: await page.screenshot({
-      style: 'nextjs-portal { display: none; }',
-    }),
-    contentType: 'image/png',
-  });
-}
-
 test.describe('ads campaigns @core', () => {
   test.use({ memberRole: 'admin' });
 
@@ -194,7 +169,12 @@ test.describe('ads campaigns @core', () => {
       page.getByTestId('desktop-sidebar-rail').getByTestId('sidebar-shell'),
     ).toHaveAttribute('data-shell-current-app', 'ads');
     await expectSettledTotals(page);
-    await attachScreenshot(page, testInfo, 'ads-campaigns');
+    // The results that matter most fit on a laptop without scrolling.
+    for (const name of ['Spend', 'Conversions', 'ROAS'])
+      await expect(page.getByRole('columnheader', { name })).toBeInViewport({
+        ratio: 1,
+      });
+    await attachPageScreenshot(page, testInfo, 'ads-campaigns');
 
     await page
       .getByRole('link', { exact: true, name: 'Open ad sets in Summer sale' })
@@ -212,7 +192,7 @@ test.describe('ads campaigns @core', () => {
       '€120.00',
     );
     await expectSettledTotals(page);
-    await attachScreenshot(page, testInfo, 'ads-ads');
+    await attachPageScreenshot(page, testInfo, 'ads-ads');
 
     await page.getByRole('link', { exact: true, name: 'Demo shop' }).click();
     await expect(
@@ -259,17 +239,17 @@ test.describe('ads campaigns @core', () => {
     await expect(
       page.getByRole('button', { exact: true, name: 'Pause' }),
     ).toBeVisible();
-    await attachScreenshot(page, testInfo, 'ads-actions');
+    await attachPageScreenshot(page, testInfo, 'ads-actions');
 
     await page.getByRole('button', { exact: true, name: 'Edit' }).click();
     const editor = page.getByRole('dialog', { name: 'Edit Summer sale' });
     await editor.getByLabel(/Daily budget/).fill('40');
-    await attachScreenshot(page, testInfo, 'ads-edit');
+    await attachPageScreenshot(page, testInfo, 'ads-edit');
     await editor.getByRole('button', { name: 'Review changes' }).click();
     await expect(
       page.getByText('Daily budget: €25.00 to €40.00.'),
     ).toBeVisible();
-    await attachScreenshot(page, testInfo, 'ads-edit-confirm');
+    await attachPageScreenshot(page, testInfo, 'ads-edit-confirm');
 
     // Going back keeps the edit, and nothing has been sent.
     await page.getByRole('button', { exact: true, name: 'Back' }).click();
@@ -282,7 +262,7 @@ test.describe('ads campaigns @core', () => {
 
     await page.getByRole('button', { exact: true, name: 'Pause' }).click();
     await expect(page.getByText('Pause Summer sale?')).toBeVisible();
-    await attachScreenshot(page, testInfo, 'ads-pause-confirm');
+    await attachPageScreenshot(page, testInfo, 'ads-pause-confirm');
     await page
       .getByRole('dialog', { name: 'Pause Summer sale?' })
       .getByRole('button', { exact: true, name: 'Pause' })
@@ -316,7 +296,7 @@ test.describe('ads campaigns @core', () => {
       page.getByRole('button', { exact: true, name: 'Reconnect Facebook' }),
     ).toBeVisible();
     expect(reads).toEqual([]);
-    await attachScreenshot(page, testInfo, 'ads-no-permission');
+    await attachPageScreenshot(page, testInfo, 'ads-no-permission');
   });
 
   test('offers to connect an ad platform when nothing is connected', async ({
@@ -334,26 +314,14 @@ test.describe('ads campaigns @core', () => {
   test('edits and pauses a Google Ads campaign with loginCustomerId and keeps ad groups read-only', async ({
     authenticatedPage: page,
   }, testInfo) => {
-    const bootstrap = buildProtectedAppBootstrapPayload();
-    const brand = {
-      ...bootstrap.brands[0],
-      credentials: [
-        {
-          id: 'google-login',
-          isConnected: true,
-          label: 'Demo Google Ads',
-          platform: 'google_ads',
-        },
-      ],
-    };
-    await page.route(`${playwrightApiEndpoint}/auth/bootstrap**`, (route) =>
-      route.fulfill({ json: { ...bootstrap, brands: [brand] } }),
-    );
-    await page.route(`${playwrightApiEndpoint}/users/me/brands**`, (route) =>
-      route.fulfill({
-        json: { data: [{ attributes: brand, id: brand.id, type: 'brands' }] },
-      }),
-    );
+    await mockAdsLogins(page, [
+      {
+        id: 'google-login',
+        isConnected: true,
+        label: 'Demo Google Ads',
+        platform: 'google_ads',
+      },
+    ]);
     const changes: unknown[] = [];
     let campaign = {
       dailyBudget: 50,
@@ -456,7 +424,7 @@ test.describe('ads campaigns @core', () => {
     await expect(
       page.getByRole('link', { name: 'Open in Google Ads' }),
     ).toBeVisible();
-    await attachScreenshot(page, testInfo, 'ads-google-actions');
+    await attachPageScreenshot(page, testInfo, 'ads-google-actions');
 
     await page.getByRole('button', { exact: true, name: 'Edit' }).click();
     const editor = page.getByRole('dialog', { name: 'Edit Brand Search' });
@@ -472,7 +440,7 @@ test.describe('ads campaigns @core', () => {
     await page.getByRole('button', { exact: true, name: 'Pause' }).click();
     await expect(page.getByText('Pause Brand Search?')).toBeVisible();
     await expect(page.getByText(/use Google Ads/)).toBeVisible();
-    await attachScreenshot(page, testInfo, 'ads-google-pause-confirm');
+    await attachPageScreenshot(page, testInfo, 'ads-google-pause-confirm');
     await page
       .getByRole('dialog', { name: 'Pause Brand Search?' })
       .getByRole('button', { exact: true, name: 'Pause' })

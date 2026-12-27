@@ -15,8 +15,9 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock(
@@ -512,7 +513,6 @@ function getSourceSelect() {
 
 // Every app is on offer unless a test turns the agent off.
 vi.mock('@/components/shell/use-available-rail-apps', () => ({
-  useHasAppsBeyondDashboard: () => true,
   useIsAppAvailable: (appId: string) =>
     appId !== 'agent' || agentApp.isAvailable,
   useIsHrefAvailable: () => () => true,
@@ -610,23 +610,25 @@ describe('AdsResearchPageClient', () => {
     });
     useBrandMock.mockReturnValue({
       brandId: 'brand-1',
-      credentials: [
-        {
-          externalHandle: 'Google Ads',
-          id: 'cred-google',
-          isConnected: true,
-          platform: 'google',
-        },
-        {
-          externalHandle: 'Meta Ads',
-          id: 'cred-meta',
-          isConnected: true,
-          platform: 'meta',
-        },
-      ],
       isBrandScopeResolved: true,
       isReady: true,
-      selectedBrand: { label: 'Moonrise Studio' },
+      selectedBrand: {
+        credentials: [
+          {
+            externalHandle: 'Google Ads',
+            id: 'cred-google',
+            isConnected: true,
+            platform: 'google',
+          },
+          {
+            externalHandle: 'Meta Ads',
+            id: 'cred-meta',
+            isConnected: true,
+            platform: 'meta',
+          },
+        ],
+        label: 'Moonrise Studio',
+      },
     });
   });
 
@@ -1300,10 +1302,9 @@ describe('AdsResearchPageClient', () => {
   it('keeps competitor research available without credentials or ads', () => {
     useBrandMock.mockReturnValue({
       brandId: 'brand-1',
-      credentials: [],
       isBrandScopeResolved: true,
       isReady: true,
-      selectedBrand: { label: 'Moonrise Studio' },
+      selectedBrand: { credentials: [], label: 'Moonrise Studio' },
     });
     useQueryStates[0].data = {
       ...resultsState,
@@ -1378,24 +1379,26 @@ describe('AdsResearchPageClient', () => {
   it('offers connection only for owned ads and excludes disconnected or deleted credentials', () => {
     useBrandMock.mockReturnValue({
       brandId: 'brand-1',
-      credentials: [
-        {
-          externalHandle: 'Disconnected Meta',
-          id: 'cred-disconnected',
-          isConnected: false,
-          platform: 'facebook',
-        },
-        {
-          externalHandle: 'Deleted Google',
-          id: 'cred-deleted',
-          isConnected: true,
-          isDeleted: true,
-          platform: 'google_ads',
-        },
-      ],
       isBrandScopeResolved: true,
       isReady: true,
-      selectedBrand: { label: 'Moonrise Studio' },
+      selectedBrand: {
+        credentials: [
+          {
+            externalHandle: 'Disconnected Meta',
+            id: 'cred-disconnected',
+            isConnected: false,
+            platform: 'facebook',
+          },
+          {
+            externalHandle: 'Deleted Google',
+            id: 'cred-deleted',
+            isConnected: true,
+            isDeleted: true,
+            platform: 'google_ads',
+          },
+        ],
+        label: 'Moonrise Studio',
+      },
     });
     useQueryStates[0].data = {
       ...resultsState,
@@ -1415,7 +1418,7 @@ describe('AdsResearchPageClient', () => {
 
     expect(
       screen.getByRole('link', { name: 'Manage ad connections' }),
-    ).toHaveAttribute('href', '?connectors=socials');
+    ).toHaveAttribute('href', '?settings=brand%2Faccounts');
     expect(
       screen.getByRole('button', { name: 'Competitors' }),
     ).toBeInTheDocument();
@@ -1445,9 +1448,8 @@ describe('AdsResearchPageClient', () => {
     (state) => {
       useBrandMock.mockReturnValue({
         brandId: 'brand-1',
-        credentials: [],
         ...state,
-        selectedBrand: { label: 'Moonrise Studio' },
+        selectedBrand: { credentials: [], label: 'Moonrise Studio' },
       });
       render(<AdsResearchPageClient />);
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -1478,12 +1480,14 @@ describe('AdsResearchPageClient', () => {
 
     useBrandMock.mockReturnValue({
       brandId: 'brand-1',
-      credentials: [
-        { id: 'cred-google', isConnected: false, platform: 'google' },
-      ],
       isBrandScopeResolved: true,
       isReady: true,
-      selectedBrand: { label: 'Moonrise Studio' },
+      selectedBrand: {
+        credentials: [
+          { id: 'cred-google', isConnected: false, platform: 'google' },
+        ],
+        label: 'Moonrise Studio',
+      },
     });
     rerender();
 
@@ -1495,10 +1499,9 @@ describe('AdsResearchPageClient', () => {
   it('keeps public ads visible without prompting for an owned account', () => {
     useBrandMock.mockReturnValue({
       brandId: 'brand-1',
-      credentials: [],
       isBrandScopeResolved: true,
       isReady: true,
-      selectedBrand: { label: 'Moonrise Studio' },
+      selectedBrand: { credentials: [], label: 'Moonrise Studio' },
     });
     useQueryStates[0].data = {
       ...resultsState,

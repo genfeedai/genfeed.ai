@@ -10,6 +10,7 @@ import type { KnowledgeSelection } from '@genfeedai/contracts/interfaces';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import type { BrandKnowledgeSelection } from '@props/content/knowledge-library.props';
 import { TasksService } from '@services/management/tasks.service';
 import { useRouter } from 'next/navigation';
@@ -35,6 +36,7 @@ export function AgentWorkspacePageShell({
   const translateStart = useTranslations('common.agentWorkspace.start');
   const { push } = useRouter();
   const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const { getToken } = useAuthIdentity();
   const { agentApiService, isLoaded, handleOAuthConnect } = useAgentWorkspace();
   const handleBrandCreate = useAgentBrandCreate();
@@ -90,8 +92,8 @@ export function AgentWorkspacePageShell({
   // reference on every render of this shell, defeating that memoization for
   // the entire conversation history, so stabilize them with `useCallback`.
   const handleNavigateToBilling = useCallback(() => {
-    push(orgHref(APP_ROUTES.SETTINGS.CREDITS));
-  }, [push, orgHref]);
+    push(settingsHref(APP_ROUTES.SETTINGS.CREDITS));
+  }, [push, settingsHref]);
 
   // #4670 Open in Studio: the card already built the full, org-scoped Studio
   // generate URL (including the handoff id) via its own useOrgUrl() — this

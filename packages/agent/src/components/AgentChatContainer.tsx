@@ -7,11 +7,11 @@ import {
 import { AgentChatEmptyState } from '@genfeedai/agent/components/AgentChatEmptyState';
 import { AgentChatPromptBar } from '@genfeedai/agent/components/AgentChatPromptBar';
 import { AgentChatSuggestionsBar } from '@genfeedai/agent/components/AgentChatSuggestionsBar';
+import { AgentComposerPicker } from '@genfeedai/agent/components/AgentComposerPicker';
 import { AgentConversationSkeleton } from '@genfeedai/agent/components/AgentConversationSkeleton';
-import { AgentDesktopRuntimeBar } from '@genfeedai/agent/components/AgentDesktopRuntimeBar';
+import { AgentDesktopThreadStatus } from '@genfeedai/agent/components/AgentDesktopThreadStatus';
 import { AgentGenerationReviewDockContext } from '@genfeedai/agent/components/AgentGenerationReviewDockContext';
 import { AgentInlineVariationStrip } from '@genfeedai/agent/components/AgentInlineVariationStrip';
-import { AgentModelChoices } from '@genfeedai/agent/components/AgentModelChoices';
 import { AgentRemotePermissionStack } from '@genfeedai/agent/components/AgentRemotePermissionStack';
 import { AgentThreadUpdateNotice } from '@genfeedai/agent/components/AgentThreadUpdateNotice';
 import { AgentWebLocalCliNotice } from '@genfeedai/agent/components/AgentWebLocalCliNotice';
@@ -26,6 +26,7 @@ import { useOverlayElementHeight } from '@genfeedai/agent/hooks/use-overlay-elem
 import { useStableSocketConnectionState } from '@genfeedai/agent/hooks/use-stable-socket-connection-state';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { selectActiveRun } from '@genfeedai/agent/stores/agent-chat.store.run';
+import { useDesktopStudioThread } from '@genfeedai/agent/stores/desktop-studio.store';
 import { isDesktopCliRuntimeKey } from '@genfeedai/agent/utils/agent-runtime-options.util';
 import { isAgentRunActive } from '@genfeedai/agent/utils/agent-thread-snapshot.util';
 import { getGenfeedDesktopBridge } from '@genfeedai/agent/utils/desktop-bridge.util';
@@ -97,34 +98,32 @@ export function AgentChatContainer({
   const { modelChoices, onModelChoiceChange, updateFailure } =
     useAgentModelChoices({ apiService });
   const isChoosingModels = useIsChoosingModels();
-  const modelChoicesControl =
-    isReadOnly || !isChoosingModels ? null : (
-      <AgentModelChoices
-        apiService={apiService}
-        creditsAvailable={creditsRemaining}
-        modelChoices={modelChoices}
-        onModelChoiceChange={onModelChoiceChange}
-      />
-    );
   const activeThreadId = useAgentChatStore((state) => state.activeThreadId);
   const threadComputer = useAgentThreadComputer(
     apiService,
     !isReadOnly && runtimeSelection.webBlockedRuntime ? activeThreadId : null,
   );
-  // Desktop's runtime controls sit in the prompt bar's toolbar, before `+`.
-  const composerControls =
-    isReadOnly ||
-    runtimeSelection.webBlockedRuntime ||
-    !(
-      runtimeSelection.hasDesktopCliRuntimes || runtimeSelection.runtimeNotice
-    ) ? (
-      modelChoicesControl
-    ) : (
-      <>
-        <AgentDesktopRuntimeBar selection={runtimeSelection} />
-        {modelChoicesControl}
-      </>
+  const canPickRuntime =
+    !runtimeSelection.webBlockedRuntime &&
+    (runtimeSelection.hasDesktopCliRuntimes ||
+      runtimeSelection.runtimeNotice !== null);
+  const composerPicker =
+    isReadOnly || !(canPickRuntime || isChoosingModels) ? null : (
+      <AgentComposerPicker
+        apiService={apiService}
+        creditsAvailable={creditsRemaining}
+        isChoosingModels={isChoosingModels}
+        modelChoices={modelChoices}
+        onModelChoiceChange={onModelChoiceChange}
+        runtimeSelection={canPickRuntime ? runtimeSelection : undefined}
+      />
     );
+  const setActiveThread = useAgentChatStore((state) => state.setActiveThread);
+  const startupPhase = useAgentChatStore((state) => state.desktopStartupPhase);
+  const parentThreadId =
+    useDesktopStudioThread(activeThreadId).lineage?.parentThreadId ?? null;
+  const startingPhase =
+    startupPhase && startupPhase !== 'ready' ? startupPhase : null;
   // A turn running on a computer is followed and stopped from here. Switching
   // the thread away would end it, so that is offered once it is over.
   const isLocalRunLive = useAgentChatStore((state) => {
@@ -157,11 +156,22 @@ export function AgentChatContainer({
     ) : null;
 
   const runtimeBanner =
-    runtimeSelection.updateFailure || updateFailure || runtimeWarning ? (
+    runtimeSelection.updateFailure ||
+    updateFailure ||
+    runtimeWarning ||
+    startingPhase ||
+    parentThreadId ? (
       <>
         <AgentThreadUpdateNotice failure={updateFailure} />
         <AgentThreadUpdateNotice failure={runtimeSelection.updateFailure} />
         {runtimeWarning}
+        {startingPhase || parentThreadId ? (
+          <AgentDesktopThreadStatus
+            onOpenParent={setActiveThread}
+            parentThreadId={parentThreadId}
+            startupPhase={startingPhase}
+          />
+        ) : null}
       </>
     ) : null;
 
@@ -368,7 +378,7 @@ export function AgentChatContainer({
         apiService={apiService}
         knowledgeSelection={knowledgeSelection}
         knowledgeSection={knowledgeSection}
-        modelChoices={composerControls}
+        modelChoices={composerPicker}
         chatAttachments={container.chatAttachments}
         clearAllAttachments={container.clearAllAttachments}
         dragHandlers={container.dragHandlers}
@@ -477,7 +487,7 @@ export function AgentChatContainer({
               apiService={apiService}
               knowledgeSelection={knowledgeSelection}
               knowledgeSection={knowledgeSection}
-              modelChoices={composerControls}
+              modelChoices={composerPicker}
               chatAttachments={container.chatAttachments}
               clearAllAttachments={container.clearAllAttachments}
               composerBanner={runtimeBanner}

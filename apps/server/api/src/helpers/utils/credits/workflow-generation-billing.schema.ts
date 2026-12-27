@@ -350,6 +350,7 @@ export const workflowExecutionGenerationBillingSchema = z
     reservationId: identity.nullable(),
     expiresAt: z.iso.datetime(),
     dispatchClosed: z.boolean(),
+    resumedAt: z.iso.datetime().optional(),
     operations: z.array(workflowGenerationOperationEvidenceSchema),
   })
   .superRefine((plan, context) => {

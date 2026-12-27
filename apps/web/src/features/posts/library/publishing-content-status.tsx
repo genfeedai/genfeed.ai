@@ -16,6 +16,7 @@ import { useProviderDraftLabel } from '@/features/posts/shared/use-provider-draf
 export default function PublishingContentStatus({
   isProviderDraft = false,
   isRemovedFromPlatform = false,
+  needsLiveCheck = false,
   platform,
   status,
   publishedAt,
@@ -32,6 +33,8 @@ export default function PublishingContentStatus({
           <Badge variant="info">{providerDraftLabel(platform)}</Badge>
         ) : isRemovedFromPlatform ? (
           <Badge variant="warning">{translate('removed.label')}</Badge>
+        ) : needsLiveCheck ? (
+          <Badge variant="warning">{translate('unreachable.label')}</Badge>
         ) : (
           <Badge status={status}>{formatPublishingContentStatus(status)}</Badge>
         )}

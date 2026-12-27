@@ -19,13 +19,18 @@ const open = (segments: string[]) =>
   });
 
 describe('Organization ads entry', () => {
-  it.each([{ segments: [] }, { segments: ['campaigns'] }])(
-    'asks for a brand at $segments',
-    async ({ segments }) => {
-      render(await open(segments));
-      expect(screen.getByText('Choose a brand')).toBeDefined();
-    },
-  );
+  it.each([
+    { segments: [] },
+    { segments: ['accounts'] },
+    { segments: ['campaigns'] },
+    { segments: ['create'] },
+    { segments: ['creatives'] },
+    { segments: ['overview'] },
+    { segments: ['recommendations'] },
+  ])('asks for a brand at $segments', async ({ segments }) => {
+    render(await open(segments));
+    expect(screen.getByText('Choose a brand')).toBeDefined();
+  });
 
   it.each([{ segments: ['unknown'] }, { segments: ['campaigns', 'one'] }])(
     'rejects $segments',

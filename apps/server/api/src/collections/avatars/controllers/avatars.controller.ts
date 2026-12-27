@@ -3,6 +3,7 @@ import { AvatarsQueryDto } from '@api/collections/avatars/dto/avatars-query.dto'
 import { AvatarsService } from '@api/collections/avatars/services/avatars.service';
 import { type IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { brandOrUnbrandedClauses } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
@@ -53,6 +54,7 @@ interface ProviderAvatarsAttributes<TAvatar> {
 }
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('avatars')
 export class AvatarsController {
   private readonly constructorName: string = String(this.constructor.name);

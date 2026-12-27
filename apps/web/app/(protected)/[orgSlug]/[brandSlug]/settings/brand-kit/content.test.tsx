@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   isDirty: true,
   capture: vi.fn(),
   push: vi.fn(),
+  search: '',
   upload: vi.fn(),
   revisionContent: {
     id: 'draft-1',
@@ -49,12 +50,15 @@ const mocks = vi.hoisted(() => ({
   } satisfies IBrandKitDraft,
 }));
 vi.mock('next/navigation', () => ({
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(mocks.search),
   usePathname: () => '/acme/acme/settings/brand-kit',
   useRouter: () => ({ push: mocks.push }),
 }));
 vi.mock('@hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ href: (path: string) => `/acme/acme${path}` }),
+  useOrgUrl: () => ({
+    brandSlug: 'brand',
+    href: (path: string) => `/acme/acme${path}`,
+  }),
 }));
 vi.mock('@/hooks/auth/use-user-role/use-user-role', () => ({
   useUserRole: () => mocks.role,
@@ -177,6 +181,31 @@ describe('Brand Kit workspace', () => {
     };
     mocks.role = 'owner';
     mocks.isDirty = true;
+    mocks.search = '';
+  });
+
+  it('keeps its links in the Settings modal when it is open there', () => {
+    mocks.isDirty = false;
+    mocks.search = 'settings=brand%2Fbrand-kit';
+    render(<BrandKitPage />);
+    fireEvent.keyDown(
+      within(screen.getByTestId('subbar')).getByRole('button', {
+        name: 'Brand Kit actions',
+      }),
+      { key: 'Enter' },
+    );
+    expect(
+      screen.getByRole('menuitem', { name: 'Content rules & examples' }),
+    ).toHaveAttribute(
+      'href',
+      '/acme/acme/settings/brand-kit?settings=brand%2Fbrand-kit%2Frules',
+    );
+    expect(
+      screen.getByRole('menuitem', { name: 'Guided setup' }),
+    ).toHaveAttribute(
+      'href',
+      '/acme/acme/settings/brand-kit?settings=brand%2Fbrand-kit%2Fsetup',
+    );
   });
 
   it('keeps the page title when the brand is missing', () => {

@@ -106,8 +106,7 @@
     "slugPlaceholder": "slug-de-la-marque"
   },
   "characterMentions": {
-    "empty": "Aucun personnage trouvé",
-    "sharedBadge": "Partagé · {brand} · {count, plural, one {# marque} other {# marques}}"
+    "empty": "Aucun personnage trouvé"
   },
   "outreachSequence": {
     "defaultLabel": "Séquence de prospection",
@@ -810,9 +809,17 @@
     "submitFailed": "Votre réponse n’a pas pu être confirmée auprès de l’agent local. Réessayez.",
     "title": "Autoriser la commande locale ?"
   },
-  "desktopRuntimeBar": {
+  "composerPicker": {
+    "open": "Ce qui exécute cette conversation",
+    "runtimes": "Exécuté avec",
+    "sections": "Réglages à afficher",
+    "results": "Résultats",
+    "models": "Modèles",
+    "searchModels": "Rechercher des modèles {runtime}…",
+    "noModels": "Aucun modèle trouvé",
     "defaultModel": "Modèle par défaut",
-    "localModelAria": "Modèle local"
+    "planNote": "Votre abonnement {runtime}, sans crédits",
+    "genfeedNote": "Genfeed choisit le meilleur modèle pour chaque demande. Cela utilise des crédits Genfeed."
   },
   "decisionInbox": {
     "ariaLabel": "Boîte de décisions créatives",
@@ -841,7 +848,7 @@
     "variantMeta": "{kind} · {count, plural, one {# variante} other {# variantes}}"
   },
   "remoteCompanion": {
-    "button": "Compagnon",
+    "button": "Associer un appareil",
     "buttonAria": "Associer un appareil compagnon distant",
     "copied": "Copié",
     "copyCode": "Copier le code",
@@ -880,20 +887,11 @@
     "statusWaitingDecision": "En attente de vous",
     "statusWorking": "En cours"
   },
-  "studioSpecialists": {
-    "autoLead": "Auto (Chef)",
-    "selectAria": "Rôle de spécialiste de contenu"
-  },
   "studioThread": {
-    "fork": "Dupliquer",
-    "forkFailed": "Impossible de créer une branche de cette conversation.",
-    "forkTitle": "{title} (branche)",
-    "forkWithCount": "Dupliquer ({count})",
-    "parentThread": "Parent",
+    "openParent": "Ouvrir la conversation d’origine",
     "phaseConfiguring": "Configuration…",
     "phaseConnecting": "Connexion…",
-    "phaseLaunching": "Lancement du moteur…",
-    "phaseReady": "Moteur prêt"
+    "phaseLaunching": "Lancement du moteur…"
   },
   "variations": {
     "versionAndCount": "v{version} · {count}"

@@ -18,6 +18,7 @@ import {
 } from '@api/helpers/decorators/credits/credits.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { ApiKeyRoleGrant } from '@api/helpers/decorators/roles/roles.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -71,6 +72,7 @@ import {
 const SPLIT_FRAME_PERSIST_CONCURRENCY = 4;
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('images')
 @UseGuards(RolesGuard)
 @OrganizationModule('playground')

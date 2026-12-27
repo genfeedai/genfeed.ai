@@ -132,7 +132,7 @@ export class UserStripeController {
       );
 
       // Create checkout session
-      const successUrl = `${origin}${APP_ROUTES.SETTINGS.CREDITS}?credits=success`;
+      const successUrl = `${origin}${APP_ROUTES.SETTINGS.CREDITS}&credits=success`;
       const cancelUrl = `${origin}${APP_ROUTES.SETTINGS.CREDITS}`;
 
       const session = await this.stripeService.createUserPaymentSession({

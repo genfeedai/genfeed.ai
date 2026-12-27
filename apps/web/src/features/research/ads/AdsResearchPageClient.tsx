@@ -4,6 +4,7 @@ import { ContextSidebarPanel } from '@contexts/ui/context-sidebar-context';
 import { ButtonSize, ButtonVariant, ViewType } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { AdsChannel, AdsPlatform } from '@genfeedai/contracts/interfaces';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Card from '@ui/card/Card';
@@ -23,7 +24,6 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import ResearchScanBadge from '@/features/research/scans/ResearchScanBadge';
 import ResearchScanLimitAlert from '@/features/research/scans/ResearchScanLimitAlert';
 import { useResearchPagination } from '@/features/research/work-surface/ResearchWorkSurfaceProvider';
@@ -172,7 +172,7 @@ export default function AdsResearchPageClient() {
     viewType,
     setViewType,
   } = useAdsResearchPageClient();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const isAgentAvailable = useIsAppAvailable('agent');
   // Called after the research hook so the ads queries keep their identity;
   // the watchlist is an independent concern layered on the same page.
@@ -213,7 +213,7 @@ export default function AdsResearchPageClient() {
   const discoveryTiles = currentPage === 1 ? discoveryWall.tiles : [];
 
   const hasCredentials = credentialOptions.length > 0;
-  const credentialsHref = connectorsHref('socials');
+  const credentialsHref = settingsModalHref('brand/accounts');
   const showConnectStrip =
     source === 'my_accounts' &&
     !isLoading &&

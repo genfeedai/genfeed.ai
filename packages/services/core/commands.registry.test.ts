@@ -312,7 +312,7 @@ describe('commands.registry', () => {
       shortcutsCmd?.action();
 
       expect(window.location.href).toBe(
-        `https://app.genfeed.ai/${TEST_ORG}/~/settings/help`,
+        `https://app.genfeed.ai/${TEST_ORG}/~/agent?settings=personal%2Fhelp`,
       );
     });
   });

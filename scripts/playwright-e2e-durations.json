@@ -103,7 +103,6 @@
     "playwright/e2e/tests/publishing/publishing-agent-reload.spec.ts": 13.1,
     "playwright/e2e/tests/responsive/mobile.spec.ts": 32.8,
     "playwright/e2e/tests/settings/billing.spec.ts": 11.4,
-    "playwright/e2e/tests/settings/brand-detail.spec.ts": 26.6,
     "playwright/e2e/tests/settings/brand-interview.spec.ts": 13.3,
     "playwright/e2e/tests/settings/brand-lut.spec.ts": 6.7,
     "playwright/e2e/tests/settings/brand-os-export.spec.ts": 8.7,

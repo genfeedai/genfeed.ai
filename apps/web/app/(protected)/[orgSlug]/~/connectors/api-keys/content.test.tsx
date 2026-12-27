@@ -491,7 +491,7 @@ describe('SettingsApiKeysPage', () => {
     });
   });
 
-  describe('inside the Connectors modal', () => {
+  describe('inside the Settings modal', () => {
     it('opens a key in place of the table, with its tail under the name and no description', async () => {
       renderPage(createTestQueryClient(), { inline: true });
 

@@ -16,6 +16,7 @@ import {
   readRuntimeBrief,
   runtimeRecord,
 } from '@api-test/fixtures/proactive-agent-runtime.fixture';
+import { startMiddayClock } from '@api-test/helpers/midday-clock';
 import {
   AgentPublishDecision,
   TargetExecutionState,
@@ -657,6 +658,7 @@ describe('proactive organization to strategy run and attributed draft integratio
 describe('isolated PostgreSQL/Redis proactive runtime', () => {
   let fixture: ProactiveAgentRuntimeFixture;
   beforeEach(async () => {
+    startMiddayClock();
     fixture = new ProactiveAgentRuntimeFixture();
     await fixture.initialize();
     vi.stubGlobal(

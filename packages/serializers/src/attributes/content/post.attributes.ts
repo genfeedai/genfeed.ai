@@ -90,6 +90,7 @@ export const postAttributes = createEntityAttributes([
   'isShareToFeedSelected',
   'isHiddenFromProfile',
   'removedFromPlatformAt',
+  'analyticsFailureCount',
   'isLinkTrackingEnabled',
   'generationId',
   'brandedReceiptId',

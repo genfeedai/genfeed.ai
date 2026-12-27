@@ -178,7 +178,7 @@ test.describe('Mobile Responsive', () => {
 
       await expect(authenticatedPage).toHaveURL(/brands/);
       await expect(
-        authenticatedPage.locator('main, [data-testid="main-content"]'),
+        authenticatedPage.getByTestId('settings-modal-page'),
       ).toBeVisible();
     });
 
@@ -188,12 +188,12 @@ test.describe('Mobile Responsive', () => {
         width: 390,
       });
 
-      await authenticatedPage.goto(APP_ROUTES.SETTINGS.ROOT);
+      await authenticatedPage.goto(APP_ROUTES.SETTINGS.GENERAL);
       await authenticatedPage.waitForLoadState('domcontentloaded');
 
       await expect(authenticatedPage).toHaveURL(/settings/);
       await expect(
-        authenticatedPage.locator('main, [data-testid="main-content"]'),
+        authenticatedPage.getByTestId('settings-modal-page'),
       ).toBeVisible();
     });
   });
@@ -261,9 +261,7 @@ test.describe('Mobile Responsive', () => {
 
       // Tap on navigation links to verify touch works
       const navLinks = authenticatedPage.locator(
-        'a[href*="/playground"],' +
-          ' a[href*="/analytics"],' +
-          ' a[href*="/settings/brands"]',
+        'a[href*="/playground"], a[href*="/analytics"]',
       );
 
       const firstLink = navLinks.first();

@@ -956,6 +956,8 @@ export class SocialInboxIngestionService {
         ...(scope.brandId && !credentialId ? { brandId: scope.brandId } : {}),
         isConnected: true,
         platform,
+        // A Facebook login bound to no Page has no inbox to read.
+        ...(platform === 'FACEBOOK' ? { externalId: { not: null } } : {}),
       }),
     });
   }

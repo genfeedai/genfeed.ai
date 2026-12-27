@@ -17,7 +17,7 @@ import {
   createOrganizationPlansRoute,
   createPublishingApprovalsRoute,
   createPublishingBatchRoute,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 import {
   buildReviewInboxItemId,
@@ -206,7 +206,7 @@ function nextStepUrl(code: McpToolErrorCode): string | undefined {
     case 'plan_required':
       return appUrl(APP_ROUTES.SETTINGS.SUBSCRIPTION);
     case 'unauthorized':
-      return appUrl(getConnectorsLandingPath('agents'));
+      return appUrl(getSettingsLandingPath('organization/agent-connections'));
     default:
       return undefined;
   }

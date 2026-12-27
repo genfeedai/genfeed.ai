@@ -508,7 +508,7 @@ describe('ModelsList', () => {
       await screen.findByRole('menuitemradio', { name: /^Video/ }),
     );
 
-    expect(mockReplace).toHaveBeenCalledWith('/models?type=video', {
+    expect(mockReplace).toHaveBeenCalledWith('/models?modelCategory=video', {
       scroll: false,
     });
   });

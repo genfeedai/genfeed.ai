@@ -95,8 +95,8 @@ describe.each(routes)(
         screen.queryByRole('button', { name: 'Create new work' }),
       ).toBeNull();
       expect(
-        screen.getByRole('link', { name: 'Organization modules' }),
-      ).toHaveAttribute('href', '/acme/~/settings/general');
+        screen.getByRole('link', { name: 'Organization apps' }),
+      ).toHaveAttribute('href', '/acme/~/apps/organization');
     });
     it('allows creation even when hasPaidModuleSubscription is false under credit-pack access', () => {
       state.settings = {
@@ -132,7 +132,7 @@ describe.each(routes)(
         screen.queryByRole('button', { name: 'Create new work' }),
       ).toBeNull();
       expect(
-        screen.getByRole('link', { name: 'Organization modules' }),
+        screen.getByRole('link', { name: 'Organization apps' }),
       ).toBeVisible();
     });
     it('preserves self-hosted access from verified server billing configuration', () => {

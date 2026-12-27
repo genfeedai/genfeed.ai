@@ -101,6 +101,7 @@ describe('PublicClipperToolStoreService', () => {
         storedSession({
           highlights: [storedHighlight],
           preview: {
+            isVerticalJob: true,
             jobId: 'preview-job-1',
             recommendationId: 'moment-1',
             s3Key: 'previews/preview-1.mp4',
@@ -121,6 +122,7 @@ describe('PublicClipperToolStoreService', () => {
     await expect(service.getSession(previewToken)).resolves.toMatchObject({
       highlights: [storedHighlight],
       preview: {
+        isVerticalJob: true,
         jobId: 'preview-job-1',
         recommendationId: 'moment-1',
         s3Key: 'previews/preview-1.mp4',

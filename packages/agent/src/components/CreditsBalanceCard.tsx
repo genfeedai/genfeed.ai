@@ -3,7 +3,7 @@
 import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
 import { CardGap, CardVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import Card from '@ui/card/Card';
 import { Progress } from '@ui/primitives/progress';
 import { DollarSign } from 'lucide-react';
@@ -16,8 +16,8 @@ interface CreditsBalanceCardProps {
 export function CreditsBalanceCard({
   action,
 }: CreditsBalanceCardProps): ReactElement {
-  const { orgHref } = useOrgUrl();
-  const billingHref = orgHref(APP_ROUTES.SETTINGS.CREDITS);
+  const settingsHref = useSettingsHref();
+  const billingHref = settingsHref(APP_ROUTES.SETTINGS.CREDITS);
   const usagePercent = action.usagePercent ?? 0;
   const usageLabel = action.usageLabel ?? `${usagePercent}% used`;
 

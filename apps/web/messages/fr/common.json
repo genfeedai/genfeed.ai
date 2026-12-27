@@ -85,7 +85,7 @@
       "loadError": "Impossible de charger votre utilisation.",
       "retryUsage": "Réessayer",
       "leftNote": "Voici ce qui reste des crédits ajoutés à votre compte. Ce solde ne se réinitialise pas.",
-      "extraNote": "Votre utilisation supplémentaire provient des crédits que vous avez ajoutés. Elle est consommée après votre offre et ne se réinitialise pas.",
+      "extraNote": "Vous avez de l'utilisation supplémentaire grâce aux crédits que vous avez ajoutés. Elle est consommée après votre offre et ne se réinitialise pas.",
       "referralDescription": "Partagez votre lien d'affiliation et gagnez sur les achats de crédits des clients parrainés.",
       "referralTitle": "Gagnez 10 % en crédits",
       "viewReferrals": "Voir les affiliés"
@@ -117,6 +117,9 @@
         "owner": "{brand} (propriétaire)",
         "save": "Enregistrer la disponibilité",
         "sharedBadge": "Partagé · {brand} · {count, plural, one {# marque} other {# marques}}",
+        "sharedBadgeAllBrands": "Partagé par {brand} avec toutes les marques",
+        "sharedBadgeAllBrandsUnnamed": "Partagé avec toutes les marques",
+        "sharedBadgeUnnamed": "Partagé · {count, plural, one {# marque} other {# marques}}",
         "success": "Disponibilité mise à jour.",
         "title": "Disponibilité du personnage"
       },
@@ -243,13 +246,12 @@
       }
     },
     "organizationModules": {
-      "adminOnly": "Seuls les propriétaires et les administrateurs peuvent modifier les paramètres des modules.",
-      "manageApps": "Gérer les applications",
       "paidPlan": "Forfait payant",
       "subscriptionRequired": "Nécessite un abonnement mensuel. N’apparaît pas dans la barre latérale tant que vous ne vous abonnez pas.",
       "subscriptionAction": "S'abonner",
-      "shown": "Affiché",
-      "hidden": "Masqué",
+      "availableToMembers": "Disponible pour les membres",
+      "hiddenFromMembers": "Masquée pour les membres",
+      "availabilityToggle": "{app} disponible pour les membres",
       "loading": "Chargement des paramètres des modules…",
       "saving": "Enregistrement des paramètres des modules…",
       "saveFailed": "Impossible d'enregistrer les paramètres des modules. Réessayez.",
@@ -308,8 +310,8 @@
         }
       },
       "disabledTitle": "{module} est masqué pour votre organisation",
-      "disabledHelp": "Un propriétaire ou un administrateur peut le réafficher dans les paramètres de l'organisation. Les projets existants restent consultables et exportables.",
-      "manageModules": "Modules de l'organisation",
+      "disabledHelp": "Un propriétaire ou un administrateur peut la réafficher sur la page Applications. Les projets existants restent lisibles et exportables.",
+      "manageModules": "Applications de l'organisation",
       "subscriptionTitle": "{module} nécessite un abonnement payant actif",
       "subscriptionHelp": "Les données existantes restent consultables et exportables. Un forfait payant est requis pour démarrer de nouveaux travaux.",
       "manageSubscription": "Gérer l'abonnement",
@@ -382,6 +384,8 @@
     "approvals": "Approbations",
     "calendar": "Calendrier",
     "campaigns": "Campagnes",
+    "creatives": "Créations",
+    "recommendations": "Recommandations",
     "affiliates": "Affiliés",
     "agentSettings": "Paramètres de l’agent",
     "brandKit": "Kit de marque",
@@ -393,14 +397,11 @@
     "members": "Membres",
     "memory": "Mémoire",
     "models": "Modèles",
-    "modules": "Modules",
+    "apps": "Applications",
     "postingSets": "Groupes de publication",
     "profile": "Profil",
     "publishing": "Publication",
-    "readiness": "État de préparation",
-    "rssSources": "Sources RSS",
     "skills": "Compétences",
-    "socials": "Réseaux sociaux",
     "subscription": "Abonnement",
     "usage": "Utilisation",
     "automation": "Automatisation",
@@ -419,11 +420,13 @@
     "library": "Bibliothèque",
     "messages": "Messages",
     "workspace": "Espace de travail",
-    "connectors": "Connecteurs",
     "issues": "Éditions",
     "write": "Écrire",
     "subscribers": "Abonnés",
-    "forYou": "Pour vous"
+    "forYou": "Pour vous",
+    "ai": "IA",
+    "channels": "Canaux",
+    "connections": "Connexions"
   },
   "appSidebar": {
     "navigation": "Navigation principale",
@@ -433,11 +436,8 @@
     "unpinPage": "Désépingler {page} de la barre latérale",
     "back": "Retour",
     "customize": "Personnaliser la barre latérale",
-    "customizeHint": "Les pages désactivées restent sous Plus.",
-    "groups": {
-      "daily": "Au quotidien",
-      "app": "Apps"
-    }
+    "done": "Terminé",
+    "reorderPage": "Réorganiser {page}"
   },
   "appRail": {
     "apps": "Applications",
@@ -459,10 +459,8 @@
     "reordered": "{app} déplacé à la position {position} sur {total}.",
     "navigation": "Navigation des applications",
     "goTo": "Aller à {app}",
-    "connectors": "Connecteurs",
     "help": "Aide",
     "settings": "Paramètres",
-    "searchConnectors": "Rechercher des connecteurs",
     "searchSettings": "Rechercher dans les paramètres",
     "noSettingsMatch": "Aucun paramètre ne correspond à « {query} ».",
     "organizationSettings": "Paramètres de l’organisation",
@@ -698,10 +696,17 @@
     "loadFailed": "Impossible de charger vos applications. Rechargez la page pour réessayer.",
     "loadingApp": "Chargement de l’application",
     "organizationDisabled": "Masquée par votre organisation.",
-    "manageModules": "Paramètres de l’organisation",
+    "manageModules": "Applications de l'organisation",
     "subscriptionRequired": "Nécessite une offre payante.",
     "viewPlans": "Voir les offres",
-    "unavailable": "Indisponible pour le moment."
+    "unavailable": "Indisponible pour le moment.",
+    "tabs": {
+      "label": "Sections des applications",
+      "mine": "Mes applications",
+      "organization": "Organisation"
+    },
+    "mineHint": "Choisissez les applications affichées dans votre barre latérale.",
+    "organizationHint": "Désactiver une application la masque pour tout le monde dans {organization}."
   },
   "appsMenu": {
     "trigger": "CLI et connecteur MCP",
@@ -1448,22 +1453,6 @@
     "updateFailed": "Échec de la mise à jour. Veuillez réessayer."
   },
   "home": {
-    "activity": {
-      "empty": "Aucune activité récente pour l'instant.",
-      "open": "Voir l'activité",
-      "title": "Activité récente",
-      "unavailable": "L'activité récente est temporairement indisponible. Les résumés des approbations, de la publication et des identifiants restent disponibles.",
-      "modulesLabel": "Modules d’activité",
-      "fullHistory": "Historique complet",
-      "openObject": "Ouvrir {title}",
-      "modules": {
-        "all": "Toute l’activité",
-        "library": "Bibliothèque",
-        "publishing": "Publication",
-        "automation": "Automatisation",
-        "discovery": "Découverte"
-      }
-    },
     "approvals": {
       "empty": "Rien n'attend d'être relu.",
       "open": "Ouvrir la file",
@@ -1496,36 +1485,7 @@
       "accountNeedsReconnect": "{account} doit être reconnecté"
     },
     "credentials": {
-      "addBrand": "Ajouter une marque",
-      "empty": "Aucun compte n'est encore connecté.",
-      "loading": "Chargement de l'état des identifiants…",
-      "manage": "Gérer les comptes",
-      "reconnect": "Reconnecter",
-      "title": "Comptes",
-      "unavailable": "L'état des identifiants est temporairement indisponible. Les résumés des approbations, de la publication et de l'activité restent disponibles.",
-      "attentionAbove": "Les problèmes de compte figurent dans la file ci-dessus."
-    },
-    "publishing": {
-      "empty": "Aucune publication pour l'instant. Créez une publication pour commencer à publier.",
-      "open": "Ouvrir la publication",
-      "title": "Publication",
-      "unavailable": "Impossible de charger l'état de la publication. L'état des identifiants et l'activité restent disponibles.",
-      "addBrand": "Ajoutez une marque avant d'ouvrir la publication propre à une marque."
-    },
-    "schedule": {
-      "empty": "Rien n'est planifié pour les 7 prochains jours.",
-      "open": "Ouvrir le calendrier",
-      "title": "7 prochains jours",
-      "unavailable": "Le planning à venir est temporairement indisponible. Les résumés des approbations, de la publication et des identifiants restent disponibles.",
-      "retry": "Réessayer le planning à venir",
-      "scheduled": "planifié"
-    },
-    "metrics": {
-      "readyToReview": "Prêt à relire",
-      "pendingPosts": "Publications en attente",
-      "active": "Actifs",
-      "failedToday": "Échecs aujourd'hui",
-      "needAttention": "À examiner"
+      "reconnect": "Reconnecter"
     },
     "timeUnavailable": "Heure indisponible"
   },

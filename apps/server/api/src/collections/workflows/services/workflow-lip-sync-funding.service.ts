@@ -2,6 +2,8 @@ import { GenerationBillingService } from '@api/collections/credits/services/gene
 import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import { AvatarVideoBillingService } from '@api/collections/videos/services/avatar-video-billing.service';
 import { readAvatarDurationSeconds } from '@api/collections/videos/services/avatar-video-duration.util';
+import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
+import type { LipSyncEstimateBasis } from '@api/collections/workflows/utils/workflow-lip-sync-estimate.util';
 import { ByokService } from '@api/services/byok/byok.service';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -12,7 +14,7 @@ import {
 } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, HttpException, Injectable } from '@nestjs/common';
 
 /** What a lip-sync node dispatches with and how its output is funded. */
 export interface WorkflowLipSyncFunding {
@@ -52,7 +54,61 @@ export class WorkflowLipSyncFundingService {
     private readonly byokService: ByokService,
     private readonly prisma: PrismaService,
     private readonly loggerService: LoggerService,
+    private readonly helper: WorkflowEngineExecutorHelperService,
   ) {}
+
+  /**
+   * What a lip-sync that has not run yet is expected to hold, priced like the
+   * hold itself. Reserves nothing. Null when the length or the price is unknown.
+   */
+  async estimateCredits(
+    basis: LipSyncEstimateBasis,
+    organizationId: string,
+  ): Promise<number | null> {
+    if (await this.isCustomerKeyUsed(basis.isVideo, organizationId)) return 0;
+    const seconds =
+      basis.seconds ?? (await this.savedSeconds(basis.source, organizationId));
+    if (seconds === undefined) return null;
+    try {
+      const { credits } = await this.modelQuotes.quoteSnapshotByKey(
+        basis.model,
+        { duration: Math.ceil(seconds), organizationId },
+      );
+      return Number.isFinite(credits) && credits > 0 ? credits : null;
+    } catch (error: unknown) {
+      // An unpriced model is refused when the step starts, not in an estimate.
+      if (error instanceof HttpException) return null;
+      throw error;
+    }
+  }
+
+  private async isCustomerKeyUsed(
+    isVideo: boolean,
+    organizationId: string,
+  ): Promise<boolean> {
+    if (isVideo)
+      return Boolean(
+        await this.byokService.lookupApiKey(
+          organizationId,
+          ByokProvider.REPLICATE,
+        ),
+      );
+    const { binding } =
+      await this.heygenService.resolveOrganizationConnection(organizationId);
+    return binding.kind === 'byok';
+  }
+
+  private async savedSeconds(
+    source: unknown,
+    organizationId: string,
+  ): Promise<number | undefined> {
+    const id =
+      this.helper.extractIngredientId(source) ??
+      (typeof source === 'string' && !source.includes('/')
+        ? source
+        : undefined);
+    return id ? this.findSeconds(id, organizationId) : undefined;
+  }
 
   async fundPhotoAnimation(
     input: LipSyncFundingInput,
@@ -149,20 +205,26 @@ export class WorkflowLipSyncFundingService {
 
   /** The voice's measured length: the meter both modes are held at. */
   private async measuredSeconds(input: LipSyncFundingInput): Promise<number> {
-    const audio = await this.prisma.ingredient.findFirst({
-      select: { metadata: { select: { duration: true } } },
-      where: {
-        id: input.audioIngredientId,
-        isDeleted: false,
-        organizationId: input.organizationId,
-      },
-    });
-    const measured = readAvatarDurationSeconds(audio?.metadata?.duration);
+    const measured = await this.findSeconds(
+      input.audioIngredientId,
+      input.organizationId,
+    );
     if (measured === undefined)
       throw new BadRequestException(
         'Add a saved narration with a known length to price this lip-sync.',
       );
     return Math.ceil(measured);
+  }
+
+  private async findSeconds(
+    ingredientId: string,
+    organizationId: string,
+  ): Promise<number | undefined> {
+    const media = await this.prisma.ingredient.findFirst({
+      select: { metadata: { select: { duration: true } } },
+      where: { id: ingredientId, isDeleted: false, organizationId },
+    });
+    return readAvatarDurationSeconds(media?.metadata?.duration);
   }
 
   private async releaseOutput(

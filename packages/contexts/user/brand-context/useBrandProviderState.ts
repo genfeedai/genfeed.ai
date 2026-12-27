@@ -6,6 +6,7 @@ import type {
   ICredential,
   IOrganizationSetting,
 } from '@genfeedai/contracts/interfaces';
+import { isAdsOnlyConnection } from '@genfeedai/helpers/oauth/ads-only-connection.helper';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthUser } from '@genfeedai/hooks/auth/use-auth-user/use-auth-user';
 import {
@@ -565,7 +566,9 @@ export function useBrandProviderState({
     () =>
       effectiveSelectedBrand &&
       Array.isArray(effectiveSelectedBrand.credentials)
-        ? effectiveSelectedBrand.credentials
+        ? effectiveSelectedBrand.credentials.filter(
+            (credential) => !isAdsOnlyConnection(credential),
+          )
         : [],
     [effectiveSelectedBrand],
   );

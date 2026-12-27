@@ -9,6 +9,7 @@ import {
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { useVisiblePolling } from '@hooks/ui/use-visible-polling/use-visible-polling';
 import type { CollectionOverflowAction } from '@props/ui/collection/collection.props';
 import {
@@ -200,7 +201,7 @@ function AgentHubActions({
   primaryAction,
   strategy,
 }: AgentHubActionsProps) {
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const translate = useTranslations('pages.automation.agentHub');
 
   const runNowAction: CollectionOverflowAction = {
@@ -240,7 +241,7 @@ function AgentHubActions({
             size={ButtonSize.SM}
             variant={ButtonVariant.SECONDARY}
           >
-            <Link href={orgHref(APP_ROUTES.SETTINGS.CREDITS)}>
+            <Link href={settingsHref(APP_ROUTES.SETTINGS.CREDITS)}>
               {translate('topUp')}
             </Link>
           </Button>

@@ -5,6 +5,7 @@ import type {
   OrganicSearchReport,
   SearchMetrics,
 } from '@genfeedai/contracts/interfaces';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { ServicesService } from '@services/external/services.service';
@@ -29,7 +30,6 @@ import { MetaLine } from '@ui/typography/meta-line';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 
 import { CitationReport, SearchArchive } from './SearchFiles';
 
@@ -77,7 +77,7 @@ function Report({
   onBrief,
 }: PanelProps & { brandId: string; organizationId: string }) {
   const t = useTranslations('common.organicSearch');
-  const connectors = useConnectorsModalHref();
+  const connectors = useSettingsModalHref();
   const [siteUrl, setSite] = useState<string>();
   const [days, setDays] = useState(28);
   const query = useAuthedQuery({
@@ -153,7 +153,7 @@ function Report({
             setWeekly(false);
           }}
         />
-        <Link className="underline" href={connectors('socials')}>
+        <Link className="underline" href={connectors('brand/accounts')}>
           {t('connect')}
         </Link>
       </div>

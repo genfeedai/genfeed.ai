@@ -6,8 +6,8 @@ import {
   BRAND_KIT_LOGO_SLOTS,
 } from '@genfeedai/contracts/constants';
 import type { IBrandKitDraft } from '@genfeedai/contracts/interfaces';
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { BrandsService } from '@services/social/brands.service';
 import BrandCompletenessCard from '@ui/card/brand-completeness-card/BrandCompletenessCard';
 import Container from '@ui/layout/container/Container';
@@ -53,7 +53,7 @@ export default function BrandKitPage() {
   const canManage = role === MemberRole.OWNER || role === MemberRole.ADMIN;
   const [refreshKey, setRefreshKey] = useState(0);
   const [workflow, setWorkflow] = useState<'scan' | 'manual' | null>(null);
-  const { href } = useOrgUrl();
+  const href = useSettingsHref();
   const getBrandsService = useAuthedService((token: string) =>
     BrandsService.getInstance(token),
   );

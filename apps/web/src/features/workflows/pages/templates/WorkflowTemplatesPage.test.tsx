@@ -231,6 +231,7 @@ vi.mock('next/link', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
   useRouter: () => ({ replace: mocks.replace }),
   useSearchParams: () => mocks.searchParams,
 }));
@@ -1184,7 +1185,10 @@ describe('WorkflowTemplatesPage', () => {
       await renderLoadedPage();
       expect(
         await screen.findByRole('link', { name: 'Manage subscription' }),
-      ).toHaveAttribute('href', '/demo/~/settings/subscription');
+      ).toHaveAttribute(
+        'href',
+        expect.stringContaining('settings=organization%2Fsubscription'),
+      );
       expect(
         screen.queryByRole('button', { name: /try again/i }),
       ).not.toBeInTheDocument();

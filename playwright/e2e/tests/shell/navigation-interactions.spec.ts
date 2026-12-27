@@ -310,7 +310,7 @@ test.describe('Shell — navigation interactions', () => {
     const sidebar = await openMainMenu(authenticatedPage);
     const pages = sidebar.getByTestId('app-sidebar-pages').getByRole('link');
 
-    // Workspace is not a default page: it shows only while it is open.
+    // Workspace is not a default page: while it is open, More is marked.
     await expect
       .poll(() =>
         pages.evaluateAll((links) =>
@@ -321,11 +321,11 @@ test.describe('Shell — navigation interactions', () => {
         'app-sidebar-page-library',
         'app-sidebar-page-publishing',
         'app-sidebar-page-analytics',
-        'app-sidebar-page-workspace',
       ]);
-    await expect(
-      sidebar.getByTestId('app-sidebar-page-workspace'),
-    ).toHaveAttribute('aria-current', 'page');
+    await expect(sidebar.getByTestId('app-sidebar-more')).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
     await expect(
       sidebar
         .getByTestId('agent-threads-panel')
@@ -381,6 +381,62 @@ test.describe('Shell — navigation interactions', () => {
     await messages.hover();
     await sidebar.getByRole('button', { name: /^Unpin Messages/ }).click();
     await expect(messages).toHaveCount(0);
+
+    await assertHealthy(authenticatedPage);
+  });
+
+  test('Customize sidebar chooses the pages and drags them into order', async ({
+    authenticatedPage,
+  }) => {
+    await authenticatedPage.goto(`${BRAND_BASE}/workspace`, {
+      waitUntil: 'domcontentloaded',
+    });
+    await settle(authenticatedPage);
+
+    const sidebar = await openMainMenu(authenticatedPage);
+    await sidebar.getByTestId('app-sidebar-more').click();
+    await authenticatedPage
+      .getByTestId('app-sidebar-more-menu')
+      .getByRole('button', { name: 'Customize sidebar' })
+      .click();
+    const panel = sidebar.getByTestId('app-sidebar-customize');
+    await expect(panel.getByRole('button', { name: 'Done' })).toBeFocused();
+    await expect(sidebar.getByTestId('app-sidebar-pages')).toHaveCount(0);
+
+    await panel.getByRole('checkbox', { name: 'Messages' }).click();
+    await panel.getByRole('checkbox', { name: 'Calendar' }).click();
+
+    const handle = panel.getByRole('button', { name: 'Reorder Library' });
+    const target = panel.getByRole('button', { name: 'Reorder Analytics' });
+    const from = await handle.boundingBox();
+    const to = await target.boundingBox();
+    if (!from || !to) throw new Error('The handles have no layout box');
+    const { mouse } = authenticatedPage;
+    await mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await mouse.down();
+    await mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+    await mouse.up();
+
+    // A row from below the fold reaches the top: the list scrolls with it.
+    const rows = panel.getByRole('listitem');
+    const ads = panel.getByRole('button', { name: 'Reorder Ads' });
+    await expect(ads).not.toBeInViewport();
+    await ads.hover();
+    await expect(panel.getByRole('button', { name: 'Done' })).toBeInViewport();
+    await mouse.down();
+    await mouse.move(from.x, 70, { steps: 40 });
+    await expect(rows.first()).toHaveText('Ads');
+    await expect(ads).toBeInViewport();
+    await mouse.up();
+
+    await panel.getByRole('button', { name: 'Done' }).click();
+
+    const pages = sidebar.getByTestId('app-sidebar-pages').getByRole('link');
+    await expect(pages).toHaveText(['Analytics', 'Library', 'Messages']);
+
+    await authenticatedPage.reload({ waitUntil: 'domcontentloaded' });
+    await openMainMenu(authenticatedPage);
+    await expect(pages).toHaveText(['Analytics', 'Library', 'Messages']);
 
     await assertHealthy(authenticatedPage);
   });

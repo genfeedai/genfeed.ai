@@ -1,7 +1,7 @@
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { APP_ROUTES, withModalParam } from '@genfeedai/contracts/constants';
 import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
-import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import type { PostDraftGeneratorProps } from '@genfeedai/props/modals/modal.props';
 import { PostsService } from '@genfeedai/services/content/posts.service';
 import { getJsonApiErrorMember } from '@genfeedai/services/core/json-api-error-message';
@@ -51,7 +51,7 @@ export default function PostDraftGenerator({
   const pendingRequest = useRef<{ key: string; signature: string } | null>(
     null,
   );
-  const { href } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const getService = useAuthedService(
     useCallback((token: string) => PostsService.getInstance(token), []),
   );
@@ -150,7 +150,13 @@ export default function PostDraftGenerator({
           )}{' '}
           <Link
             className="font-medium text-foreground underline underline-offset-2"
-            href={`${href(APP_ROUTES.SETTINGS.AGENT_RECEIPTS)}?receiptId=${encodeURIComponent(receipt.id)}`}
+            href={settingsHref(
+              withModalParam(
+                APP_ROUTES.SETTINGS.AGENT_RECEIPTS,
+                'receiptId',
+                receipt.id,
+              ),
+            )}
           >
             {translate('viewReceipt')}
           </Link>

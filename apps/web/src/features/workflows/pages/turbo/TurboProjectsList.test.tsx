@@ -29,6 +29,8 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
   }),
 }));
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn() }),
 }));
 vi.mock('@/hooks/feature-flags/use-feature-flag', () => ({
@@ -154,7 +156,10 @@ describe('TurboProjectsList load recovery', () => {
     );
     expect(
       screen.getByRole('link', { name: 'Manage subscription' }),
-    ).toHaveAttribute('href', '/acme/~/settings/subscription');
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=organization%2Fsubscription'),
+    );
     expect(
       screen.queryByRole('button', { name: 'Retry loading' }),
     ).not.toBeInTheDocument();

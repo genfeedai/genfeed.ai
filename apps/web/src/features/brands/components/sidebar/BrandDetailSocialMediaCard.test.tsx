@@ -1,18 +1,22 @@
-import { queryClientWrapper } from '@app-tests/query-client.harness';
+import {
+  queryClientWrapper,
+  TEST_VIEWER,
+} from '@app-tests/query-client.harness';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { resolveOAuthConnectPlatformCatalog } from '@genfeedai/helpers/oauth/oauth-connect-platforms';
 import {
   act,
   fireEvent,
-  render,
+  render as renderBare,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BrandDetailSocialMediaCard from '@/features/brands/components/sidebar/BrandDetailSocialMediaCard';
+import { SettingsModalTrailProvider } from '@/features/settings/modal/settings-modal-trail.context';
 
 const warmupConnection = vi.hoisted(() => ({ isConnected: true }));
 const useOAuthConnectPlatforms = vi.hoisted(() => vi.fn());
@@ -30,7 +34,10 @@ vi.mock('next/navigation', async (importOriginal) => ({
 }));
 
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
-  useAuthedService: () => async () => ({ scheduleHistoryImport }),
+  useAuthedService: () => async () => ({
+    getPublishingContext: () => new Promise(() => {}),
+    scheduleHistoryImport,
+  }),
 }));
 
 vi.mock(
@@ -93,6 +100,7 @@ vi.mock('@helpers/auth/auth.helper', () => ({
 
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
   useAuthIdentity: () => ({
+    ...TEST_VIEWER,
     getToken,
   }),
 }));
@@ -209,6 +217,24 @@ vi.mock('@ui/card/Card', () => ({
 }));
 
 const openSpy = vi.fn();
+const render = (ui: ReactElement) =>
+  renderBare(ui, { wrapper: queryClientWrapper() });
+
+/** Opens a row of the accounts table. */
+const openRow = (name: string) =>
+  fireEvent.click(screen.getByRole('button', { name: `Details for ${name}` }));
+
+/** Opens an account's own page, in place of the table. */
+const openAccountSettings = (name: string) => {
+  openRow(name);
+  fireEvent.click(screen.getByRole('button', { name: 'Account settings' }));
+};
+
+/** Asks to disconnect the account whose page is open. */
+const requestDisconnect = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(screen.getByRole('button', { name: 'More actions' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Disconnect' }));
+};
 Object.defineProperty(window, 'open', {
   value: openSpy,
   writable: true,
@@ -370,7 +396,7 @@ describe('BrandDetailSocialMediaCard', () => {
     expect(screen.queryByText('Lapsed Account')).not.toBeInTheDocument();
   });
 
-  it('derives account status on the page variant: Needs reconnect vs Connected', () => {
+  it('says which account needs reconnecting on the page variant', () => {
     render(
       <BrandDetailSocialMediaCard
         brandId="brand-1"
@@ -395,42 +421,17 @@ describe('BrandDetailSocialMediaCard', () => {
       />,
     );
 
-    expect(screen.getByRole('img', { name: 'Connected' })).toBeInTheDocument();
-    // The broken account's warning icon is a Reconnect button.
+    expect(
+      screen.getByText('2 accounts, 1 needs attention'),
+    ).toBeInTheDocument();
     const brokenRow = screen
       .getAllByRole('row')
       .find((row) => row.textContent?.includes('Broken TikTok'));
     expect(
-      within(brokenRow as HTMLElement).getByRole('button', {
-        name: 'Reconnect',
-      }),
-    ).toBeEnabled();
-  });
-
-  it('passes fetched account health down to the accounts table on the page variant', async () => {
-    render(
-      <BrandDetailSocialMediaCard
-        brandId="brand-1"
-        connections={[
-          {
-            credentialId: 'credential-1',
-            externalId: 'ext-1',
-            isConnected: true,
-            platform: CredentialPlatform.TWITTER,
-          },
-        ]}
-        connectedPlatformsCount={1}
-        variant="page"
-      />,
-    );
-
-    // `listBrandAccountHealth` (mocked above) returns a "warming" summary
-    // for credential-1 — the accounts table must show that live health next
-    // to the account's "Connected" badge.
-    expect(
-      await screen.findByRole('img', { name: 'Warming' }),
+      within(brokenRow as HTMLElement).getByText('Reconnect'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Connected' })).toBeInTheDocument();
+    openRow('Broken TikTok');
+    expect(screen.getByRole('button', { name: 'Reconnect' })).toBeEnabled();
   });
 
   it('clears the old permission warning when the same account reconnects', async () => {
@@ -461,18 +462,11 @@ describe('BrandDetailSocialMediaCard', () => {
     );
 
     const { rerender } = render(page('2098-01-01T00:00:00.000Z'));
-    expect(
-      await screen.findByRole('img', { name: 'Needs reconnect' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Reconnect')).toBeInTheDocument();
 
     rerender(page('2099-01-01T00:00:00.000Z'));
-    expect(
-      await screen.findByRole('img', { name: 'Connected' }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Warming' })).toBeInTheDocument();
-    expect(
-      screen.queryByRole('img', { name: 'Needs reconnect' }),
-    ).not.toBeInTheDocument();
+    expect(await screen.findByText('Checking')).toBeInTheDocument();
+    expect(screen.queryByText('Reconnect')).not.toBeInTheDocument();
   });
 
   it('still fetches account health when the only connection is connected but needs reconnecting', async () => {
@@ -521,6 +515,7 @@ describe('BrandDetailSocialMediaCard', () => {
       />,
     );
 
+    openRow('Genfeed');
     fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
 
     await waitFor(() => {
@@ -580,10 +575,9 @@ describe('BrandDetailSocialMediaCard', () => {
         connectedPlatformsCount={1}
         variant="page"
       />,
-      { wrapper: queryClientWrapper() },
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    openAccountSettings('Genfeed');
 
     // The account opens as a page in place of the table, not a dialog.
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -592,6 +586,32 @@ describe('BrandDetailSocialMediaCard', () => {
       'credential-1',
     );
     expect(screen.getByRole('radio', { name: 'Import' })).toBeInTheDocument();
+  });
+
+  it('shows no channel settings for an ads-only login that needs reconnecting', () => {
+    render(
+      <BrandDetailSocialMediaCard
+        brandId="brand-1"
+        connections={[
+          {
+            credentialId: 'credential-1',
+            externalId: null,
+            isConnected: false,
+            name: 'Sample Person',
+            platform: CredentialPlatform.FACEBOOK,
+          },
+        ]}
+        connectedPlatformsCount={0}
+        variant="page"
+      />,
+    );
+
+    openAccountSettings('Sample Person');
+
+    const page = within(screen.getByTestId('account-settings-page'));
+    expect(page.getByText(/shared no Page with this login/)).toBeVisible();
+    expect(page.getByRole('button', { name: 'Reconnect' })).toBeEnabled();
+    expect(page.queryByTestId('posting-times-editor')).toBeNull();
   });
 
   it('shows no section tabs for an account with posting times only', () => {
@@ -610,10 +630,9 @@ describe('BrandDetailSocialMediaCard', () => {
         connectedPlatformsCount={1}
         variant="page"
       />,
-      { wrapper: queryClientWrapper() },
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    openAccountSettings('Genfeed');
 
     expect(screen.getByTestId('posting-times-editor')).toBeInTheDocument();
     expect(screen.queryByRole('radio', { name: 'Import' })).toBeNull();
@@ -679,7 +698,6 @@ describe('BrandDetailSocialMediaCard', () => {
           connectedPlatformsCount={1}
           variant="page"
         />,
-        { wrapper: queryClientWrapper() },
       );
 
       const offer = screen.getByText(/posts from Genfeed Studio/);
@@ -688,7 +706,10 @@ describe('BrandDetailSocialMediaCard', () => {
       // never touch.
       const stack = screen.getByRole('table').closest('.gap-4');
       expect(stack).toContainElement(offer);
-      expect(screen.getByRole('button', { name: 'Settings' })).toBeEnabled();
+      openRow('Genfeed Studio');
+      expect(
+        screen.getByRole('button', { name: 'Account settings' }),
+      ).toBeEnabled();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(scheduleHistoryImport).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole('button', { name: choice }));
@@ -976,6 +997,7 @@ describe('BrandDetailSocialMediaCard', () => {
   });
 
   it('disconnects a single account and leaves its platform siblings alone', async () => {
+    const user = userEvent.setup();
     const onRefresh = vi.fn();
 
     render(
@@ -999,17 +1021,10 @@ describe('BrandDetailSocialMediaCard', () => {
         onRefresh={onRefresh}
         variant="page"
       />,
-      { wrapper: queryClientWrapper() },
     );
 
-    fireEvent.click(
-      within(screen.getByRole('row', { name: /Genfeed Labs/ })).getByRole(
-        'button',
-        {
-          name: 'Disconnect',
-        },
-      ),
-    );
+    openAccountSettings('Genfeed Labs');
+    await requestDisconnect(user);
 
     // The confirmation has to say the other account survives — that is the
     // whole difference from the old one-account-per-platform behaviour.
@@ -1029,6 +1044,8 @@ describe('BrandDetailSocialMediaCard', () => {
   });
 
   it("keeps another account's page open when an earlier disconnect finishes", async () => {
+    const user = userEvent.setup();
+    const trail = document.body.appendChild(document.createElement('div'));
     let finishDelete: () => void = () => undefined;
     deleteCredential.mockImplementationOnce(
       () =>
@@ -1038,47 +1055,39 @@ describe('BrandDetailSocialMediaCard', () => {
     );
 
     render(
-      <BrandDetailSocialMediaCard
-        brandId="brand-1"
-        connections={[
-          {
-            credentialId: 'credential-1',
-            handle: 'genfeed',
-            name: 'Genfeed',
-            platform: CredentialPlatform.TWITTER,
-          },
-          {
-            credentialId: 'credential-2',
-            handle: 'genfeedlabs',
-            name: 'Genfeed Labs',
-            platform: CredentialPlatform.TWITTER,
-          },
-        ]}
-        connectedPlatformsCount={2}
-        variant="page"
-      />,
-      { wrapper: queryClientWrapper() },
+      <SettingsModalTrailProvider element={trail} sectionLabel="Accounts">
+        <BrandDetailSocialMediaCard
+          brandId="brand-1"
+          connections={[
+            {
+              credentialId: 'credential-1',
+              handle: 'genfeed',
+              name: 'Genfeed',
+              platform: CredentialPlatform.TWITTER,
+            },
+            {
+              credentialId: 'credential-2',
+              handle: 'genfeedlabs',
+              name: 'Genfeed Labs',
+              platform: CredentialPlatform.TWITTER,
+            },
+          ]}
+          connectedPlatformsCount={2}
+          variant="page"
+        />
+      </SettingsModalTrailProvider>,
     );
 
-    fireEvent.click(
-      within(screen.getByRole('row', { name: /Genfeed Labs/ })).getByRole(
-        'button',
-        { name: 'Disconnect' },
-      ),
-    );
+    openAccountSettings('Genfeed Labs');
+    await requestDisconnect(user);
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
     await waitFor(() =>
       expect(deleteCredential).toHaveBeenCalledWith('credential-2'),
     );
 
     // Back to the table while the request runs, then into the other account.
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(
-      within(screen.getByRole('row', { name: /Genfeed(?! Labs)/ })).getByRole(
-        'button',
-        { name: 'Settings' },
-      ),
-    );
+    fireEvent.click(within(trail).getByRole('button', { name: 'Accounts' }));
+    openAccountSettings('Genfeed');
     expect(screen.getByTestId('posting-times-editor')).toHaveTextContent(
       'credential-1',
     );
@@ -1091,6 +1100,7 @@ describe('BrandDetailSocialMediaCard', () => {
     expect(screen.getByTestId('posting-times-editor')).toHaveTextContent(
       'credential-1',
     );
+    trail.remove();
   });
 
   it('asks before disconnecting from the account header menu', async () => {
@@ -1110,9 +1120,8 @@ describe('BrandDetailSocialMediaCard', () => {
         connectedPlatformsCount={1}
         variant="page"
       />,
-      { wrapper: queryClientWrapper() },
     );
-    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    openAccountSettings('Genfeed');
 
     // A healthy account shows neither action until the menu opens.
     expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull();
@@ -1160,9 +1169,8 @@ describe('BrandDetailSocialMediaCard', () => {
         connectedPlatformsCount={0}
         variant="page"
       />,
-      { wrapper: queryClientWrapper() },
     );
-    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    openAccountSettings('Genfeed');
 
     expect(screen.getByRole('button', { name: 'Reconnect' })).toBeEnabled();
 
@@ -1200,14 +1208,8 @@ describe('BrandDetailSocialMediaCard', () => {
         connectedPlatformsCount={1}
         variant="page"
       />,
-      { wrapper: queryClientWrapper() },
     );
-    const row = within(screen.getByRole('row', { name: /Genfeed/ }));
-
-    expect(row.queryByRole('button', { name: 'Disconnect' }) !== null).toBe(
-      isOffered,
-    );
-    fireEvent.click(row.getByRole('button', { name: 'Settings' }));
+    openAccountSettings('Genfeed');
     await user.click(screen.getByRole('button', { name: 'More actions' }));
     expect(
       await screen.findByRole('menuitem', { name: 'Reconnect' }),
@@ -1223,7 +1225,6 @@ describe('BrandDetailSocialMediaCard', () => {
         connections={connections}
         connectedPlatformsCount={1}
       />,
-      { wrapper: queryClientWrapper() },
     );
     fireEvent.click(screen.getByRole('button', { name: 'Manage' }));
 

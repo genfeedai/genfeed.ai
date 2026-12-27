@@ -12,6 +12,12 @@ const platformModels = [
   { category: 'image', key: 'provider/image' },
   { category: 'image-edit', key: 'provider/image-edit' },
   { category: 'text', key: 'provider/text' },
+  { capabilities: ['brand-ocr'], category: 'text', key: 'provider/ocr' },
+  {
+    capabilities: ['brand-detection'],
+    category: 'text',
+    key: 'provider/boxes',
+  },
   { category: 'video', key: 'provider/video' },
   { category: 'voice', key: MODEL_KEYS.ELEVENLABS_V4 },
   { category: 'voice', key: MODEL_KEYS.HEYGEN_AVATAR },
@@ -140,5 +146,45 @@ describe('DefaultModelFieldsService', () => {
     await expect(
       validate({ defaultVideoModel: 'provider/gone' }, stored),
     ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it.each([
+    'defaultCopywritingModel',
+    'defaultRewritingModel',
+    'defaultModel',
+    'defaultModelReview',
+    'defaultModelUpdate',
+  ])('refuses an image reader as %s', async (field) => {
+    for (const key of ['provider/ocr', 'provider/boxes']) {
+      await expect(validate({ [field]: key })).rejects.toMatchObject({
+        message: `${field} "${key}" is not an available text model`,
+        status: 400,
+      });
+    }
+  });
+
+  it('lets other settings save over an image reader saved earlier', async () => {
+    await expect(
+      validate(
+        {
+          defaultCopywritingModel: 'provider/ocr',
+          defaultImageModel: 'provider/image',
+        },
+        { defaultCopywritingModel: 'provider/ocr' },
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it('refuses a newly picked image reader where unlisted keys are allowed', async () => {
+    const check = (keys: string[], stored: string[] = []) =>
+      service.assertCanWriteText({ keys, organizationId: 'org-1', stored });
+
+    await expect(check(['provider/ocr'])).rejects.toMatchObject({
+      status: 400,
+    });
+    await expect(check(['vendor/unlisted'])).resolves.toBeUndefined();
+    await expect(
+      check(['provider/ocr'], ['provider/ocr']),
+    ).resolves.toBeUndefined();
   });
 });

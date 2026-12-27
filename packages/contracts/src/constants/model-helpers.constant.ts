@@ -1,5 +1,6 @@
 import { ModelCategory } from '..';
 
+import { BRAND_VISION_CAPABILITY_BY_KIND } from './brand-vision-models.constant';
 import {
   type ImageModelCapability,
   MODEL_OUTPUT_CAPABILITIES,
@@ -19,6 +20,27 @@ const DURATION_WITH_OPTIONS_CATEGORIES = new Set([
   ModelCategory.MUSIC,
   ModelCategory.VOICE,
 ]);
+
+/**
+ * `Model.capabilities` tags of models filed under text that read an image
+ * instead of writing.
+ */
+export const NON_WRITING_MODEL_CAPABILITIES: readonly string[] = Object.values(
+  BRAND_VISION_CAPABILITY_BY_KIND,
+);
+
+/** Whether a catalog model can be offered or saved as a writing or agent text model. */
+export function canWriteText(model: {
+  capabilities?: readonly string[] | null;
+  category?: string | null;
+}): boolean {
+  return (
+    model.category === ModelCategory.TEXT &&
+    !model.capabilities?.some((capability) =>
+      NON_WRITING_MODEL_CAPABILITIES.includes(capability),
+    )
+  );
+}
 
 /**
  * Resolve capability from an optional pre-built capability object or the static constant.

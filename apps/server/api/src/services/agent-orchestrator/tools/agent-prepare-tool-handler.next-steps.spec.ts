@@ -35,7 +35,12 @@ describe('AgentPrepareToolHandler.suggestNextSteps', () => {
     expect(result.success).toBe(true);
     expect(readSteps(result)).toEqual([
       {
-        ctas: [{ href: '/settings/brands', label: 'Open brand settings' }],
+        ctas: [
+          {
+            href: '/agent?settings=organization%2Fbrands',
+            label: 'Open brand settings',
+          },
+        ],
         description: undefined,
         id: 'next-step-1-brand_settings',
         title: 'Brand setup',
@@ -62,7 +67,7 @@ describe('AgentPrepareToolHandler.suggestNextSteps', () => {
         label: 'Start',
         payload: { prompt: 'Walk me through connecting my first account.' },
       },
-      { href: '/agent?connectors=socials', label: 'Open connections' },
+      { href: '/agent?settings=brand%2Faccounts', label: 'Open connections' },
     ]);
     expect(result.nextActions?.[0]?.type).toBe('next_steps_card');
   });

@@ -6,6 +6,10 @@ import { recoverStalledAgentTransfers } from '@api/collections/agent-transfers/s
 import { WorkflowDelayRecoveryService } from '@api/collections/workflows/services/workflow-delay-recovery.service';
 import { PLATFORM_WORKFLOW_SCHEDULE_SOURCE } from '@api/collections/workflows/system-workflow-definition';
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import {
+  resolveScheduledRunActors,
+  type ScheduledRunActor,
+} from '@api/collections/workflows/utils/scheduled-run-actor.util';
 import { SYSTEM_WORKFLOW_RUNNER } from '@api/collections/workflows/workflows.tokens';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { AgentEventWaitService } from '@api/services/agent-event-run/agent-event-wait.service';
@@ -66,6 +70,27 @@ const PUBLISHED_POST_GATED_TEMPLATE_IDS: ReadonlySet<string> = new Set([
   'analytics-sync',
   'content-loop-autopilot',
 ]);
+
+/**
+ * Jobs that only measure and learn, so an active owner or admin may run them
+ * while the recorded owner is not an active member, as in a workspace prepared
+ * for a customer (#14652). `proactive-agent-strategies` can spend credits and
+ * publish, so it only ever runs as the recorded owner.
+ */
+const STAND_IN_TEMPLATE_IDS: ReadonlySet<string> = new Set([
+  'content-learning.reconcile',
+  'content-learning.retention',
+  'analytics-collect',
+  'analytics-sync',
+  'content-loop-autopilot',
+]);
+
+const ownersOf = (
+  organizations: ReadonlyArray<{ id: string; userId: string }>,
+): Map<string, ScheduledRunActor> =>
+  new Map(
+    organizations.map(({ id, userId }) => [id, { metadata: {}, userId }]),
+  );
 
 const ORGANIZATION_ACTIVITY_WINDOW_MS = 48 * 60 * 60 * 1000;
 
@@ -250,8 +275,15 @@ export class PlatformWorkflowSchedulesService {
           canonicalId,
           inFlightSince,
         );
-      for (const organization of dispatchCandidates) {
-        if (inFlightOrganizationIds.has(organization.id)) continue;
+      const toDispatch = dispatchCandidates.filter(
+        (organization) => !inFlightOrganizationIds.has(organization.id),
+      );
+      const actors = STAND_IN_TEMPLATE_IDS.has(templateId)
+        ? await resolveScheduledRunActors(this.prisma, toDispatch)
+        : ownersOf(toDispatch);
+      for (const organization of toDispatch) {
+        const actor = actors.get(organization.id);
+        if (!actor) continue;
         try {
           await this.runner.enqueueWorkflow(
             {
@@ -259,7 +291,8 @@ export class PlatformWorkflowSchedulesService {
               canonicalId,
               idempotencyKey: `platform:${templateId}:${organization.id}:${slot}`,
               organizationId: organization.id,
-              userId: organization.userId,
+              metadata: actor.metadata,
+              userId: actor.userId,
               source: PLATFORM_WORKFLOW_SCHEDULE_SOURCE,
               trigger: WorkflowExecutionTrigger.SCHEDULED,
             },

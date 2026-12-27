@@ -5,6 +5,7 @@ import {
   formatPlatformLabel,
 } from '@genfeedai/contracts';
 import type { OverviewCard } from '@genfeedai/contracts/interfaces/ui/overview-card.interface';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
@@ -30,7 +31,6 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import OverviewLayout from '@/components/overview/OverviewLayout';
 import { useIsHrefAvailable } from '@/components/shell/use-available-rail-apps';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import type {
   PlatformConnectionHealth,
   PlatformHomeContentProps,
@@ -59,7 +59,7 @@ export default function PlatformHomePage({
 }: PlatformHomeContentProps) {
   const translate = useTranslations('pages.platforms.home');
   const { href } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const { brand, brandId, hasBrandId, isLoading, socialConnections } =
     useBrandDetail();
   const connectPlatform = usePlatformOAuthConnect({ brandId });
@@ -132,7 +132,7 @@ export default function PlatformHomePage({
                 size={ButtonSize.SM}
                 withWrapper={false}
               >
-                <Link href={connectorsHref('socials')}>
+                <Link href={settingsModalHref('brand/accounts')}>
                   {translate('empty.manage')}
                 </Link>
               </Button>
@@ -180,7 +180,7 @@ export default function PlatformHomePage({
       color: 'bg-categorical-emerald/10 text-categorical-emerald',
       cta: connectionCta,
       description: connectionDescription,
-      href: connectorsHref('socials'),
+      href: settingsModalHref('brand/accounts'),
       icon: Plug,
       id: 'connection',
       label: translate('connection.label'),

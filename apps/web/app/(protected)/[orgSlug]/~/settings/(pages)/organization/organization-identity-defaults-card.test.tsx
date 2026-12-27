@@ -48,8 +48,10 @@ const mocks = vi.hoisted(() => ({
   ],
 }));
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsHref: () => (path: string) => path.slice(path.indexOf('?')),
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
@@ -223,6 +225,7 @@ vi.mock('@utils/media/ingredient-type.util', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/',
   useRouter: () => ({
     push: mocks.push,
@@ -346,7 +349,10 @@ describe('OrganizationIdentityDefaultsCard', () => {
     });
 
     const link = await screen.findByRole('link', { name: 'Reconnect HeyGen' });
-    expect(link).toHaveAttribute('href', '?connectors=providers');
+    expect(link).toHaveAttribute(
+      'href',
+      '?settings=organization%2Fintegrations',
+    );
   });
 
   it('falls back to the CDN placeholder when the avatar has no image', () => {
@@ -428,7 +434,9 @@ describe('OrganizationIdentityDefaultsCard', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Select a Brand to Browse Avatars' }),
     );
-    expect(mocks.push).toHaveBeenCalledWith('/org/settings/brands');
+    expect(mocks.push).toHaveBeenCalledWith(
+      expect.stringContaining('settings=organization%2Fbrands'),
+    );
   });
 
   it('renders empty/loading states and reports save failures', async () => {

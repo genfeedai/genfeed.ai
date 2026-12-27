@@ -33,12 +33,15 @@ import {
 } from '@/components/shell/app-rail/app-rail.registry';
 import RailAccount from '@/components/shell/app-rail/RailAccount';
 import AppSidebarCommands from '@/components/shell/app-sidebar/AppSidebarCommands';
+import AppSidebarCustomize from '@/components/shell/app-sidebar/AppSidebarCustomize';
 import AppSidebarFrame from '@/components/shell/app-sidebar/AppSidebarFrame';
 import AppSidebarMore from '@/components/shell/app-sidebar/AppSidebarMore';
 import { SidebarCloseContext } from '@/components/shell/app-sidebar/sidebar-close.context';
 import {
   setSidebarPageKept,
+  setSidebarPageOrder,
   useSidebarKeptPages,
+  useSidebarPageOrder,
 } from '@/components/shell/app-sidebar/sidebar-pages.store';
 import { useSidebarBootRecord } from '@/components/shell/app-sidebar/use-sidebar-boot-record';
 import {
@@ -75,12 +78,22 @@ const CALENDAR_APP_ID = 'publishing';
 const LIBRARY_APP_ID = 'library';
 const MESSAGES_APP_ID = 'messages';
 
-/** The pages that come first, in this order; the rest follow the registry. */
+/** The pages that come first until the person reorders them. */
 const LEADING_APP_IDS = [LIBRARY_APP_ID, CALENDAR_APP_ID, 'analytics'];
 
-function getPageRank(appId: string): number {
-  const rank = LEADING_APP_IDS.indexOf(appId);
-  return rank === -1 ? LEADING_APP_IDS.length : rank;
+/** The person's order, then the leading pages, then the registry's order. */
+function toSidebarPages(
+  apps: readonly AppRailItemConfig[],
+  pageOrder: readonly string[],
+): AppRailItemConfig[] {
+  const order = [...new Set([...pageOrder, ...LEADING_APP_IDS])];
+  const getRank = (appId: string) => {
+    const rank = order.indexOf(appId);
+    return rank === -1 ? order.length : rank;
+  };
+  return apps
+    .filter((app) => app.id !== AGENT_APP_ID)
+    .toSorted((a, b) => getRank(a.id) - getRank(b.id));
 }
 
 function AppProtectedSidebarContent({
@@ -128,6 +141,8 @@ function AppProtectedSidebarContent({
   const isAgentAvailable =
     isSuperAdmin || apps.some((app) => app.id === AGENT_APP_ID);
   const keptPages = useSidebarKeptPages();
+  const pageOrder = useSidebarPageOrder();
+  const [isCustomizing, setIsCustomizing] = useState(false);
   const workspaceCount = useWorkspaceInboxCount();
   const unseenGenerations = useUnseenGenerationCount();
   const libraryCount = pathname?.includes(APP_ROUTES.LIBRARY.ASSETS)
@@ -144,7 +159,7 @@ function AppProtectedSidebarContent({
   );
 
   const threads = useAgentChatStore((state) => state.threads);
-  const { agentApiService, buildThreadHref, lastConversationHref, resolution } =
+  const { agentApiService, buildThreadHref, resolution } =
     useAgentThreadDirectory();
 
   const activeAppId = getActiveAppId(apps, pathname) ?? null;
@@ -262,38 +277,24 @@ function AppProtectedSidebarContent({
     };
   };
 
-  const morePages: AppSidebarMorePage[] = apps
-    .filter((app) => app.id !== AGENT_APP_ID)
-    .toSorted((a, b) => getPageRank(a.id) - getPageRank(b.id))
-    .map((app) => ({
+  const allPages: AppSidebarMorePage[] = toSidebarPages(apps, pageOrder).map(
+    (app) => ({
       ...toPage(app, app.id === activeAppId),
-      description: translateRail(app.description),
-      group: app.group,
       isKept: keptPages[app.id] ?? false,
-    }));
+    }),
+  );
 
-  const sidebarPages = possibleApps
-    .filter((app) => app.id !== AGENT_APP_ID)
-    .toSorted((a, b) => getPageRank(a.id) - getPageRank(b.id))
-    .filter((app) => keptPages[app.id] || app.id === possibleActiveAppId)
-    .map((app) => {
-      const page = morePages.find(({ id }) => id === app.id);
-      return page
-        ? { ...page, isTemporary: !page.isKept }
-        : { id: app.id, isPending: true as const };
-    });
-
-  const openLastConversation = () => {
-    router.push(lastConversationHref ?? assistantHref);
-  };
-
-  const handleKeepChange = (pageId: string, isKept: boolean) => {
-    setSidebarPageKept(pageId, isKept);
-    if (!isKept && pageId === MESSAGES_APP_ID && activeAppId === pageId) {
-      openLastConversation();
-      onClose?.();
-    }
-  };
+  // Only what the person keeps. Opening another page marks More instead of
+  // adding a row, so the rows never change by themselves.
+  const sidebarPages = toSidebarPages(possibleApps, pageOrder)
+    .filter((app) => keptPages[app.id])
+    .map(
+      (app) =>
+        allPages.find(({ id }) => id === app.id) ?? {
+          id: app.id,
+          isPending: true as const,
+        },
+    );
 
   const adminLink: AccountAdminLink | undefined = showAdmin
     ? {
@@ -315,7 +316,7 @@ function AppProtectedSidebarContent({
     if (!onClose || !(event.target instanceof Element)) return;
     const link = event.target.closest('a[href]');
     if (!link) return;
-    const messagesHref = morePages.find(
+    const messagesHref = allPages.find(
       (page) => page.id === MESSAGES_APP_ID,
     )?.href;
     if (link.getAttribute('href') !== messagesHref) onClose();
@@ -409,12 +410,26 @@ function AppProtectedSidebarContent({
               }
             : undefined
         }
+        customize={
+          isCustomizing ? (
+            <AppSidebarCustomize
+              onDone={() => setIsCustomizing(false)}
+              onKeepChange={setSidebarPageKept}
+              onOrderChange={setSidebarPageOrder}
+              pages={allPages}
+            />
+          ) : undefined
+        }
         footer={footer}
         label={translate('navigation')}
         more={
-          <AppSidebarMore onKeepChange={handleKeepChange} pages={morePages} />
+          <AppSidebarMore
+            onCustomize={() => setIsCustomizing(true)}
+            onKeepChange={setSidebarPageKept}
+            pages={allPages}
+          />
         }
-        onUnpinPage={(pageId) => handleKeepChange(pageId, false)}
+        onUnpinPage={(pageId) => setSidebarPageKept(pageId, false)}
         pages={sidebarPages}
         search={search}
       >

@@ -1,6 +1,6 @@
 # Help resources
 
-The canonical page is `/<org>/~/settings/help`; `/settings/help` re-exports it for personal settings. Neither page needs organization or brand bootstrap data. Character settings link to its `#characters` section.
+Help is the `personal/help` page of the Settings window. It needs no organization or brand bootstrap data. Character settings link to its `#characters` section.
 
 `help-resources.config.ts` defines seven stable resource IDs and the responsible owner. Documentation owns the self-hosted guides, Studio guide and FAQ; the website Help articles (`genfeed.ai/articles`, category `help`) own the Cloud getting-started path; product owns release notes and Cloud support; community owns the community destination; the installation operator owns self-hosted support. These ownership identifiers are configuration metadata, not support entitlements.
 

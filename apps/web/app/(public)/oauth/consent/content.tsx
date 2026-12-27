@@ -5,7 +5,7 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   createOrganizationAppRoute,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 import { resolveMcpAccessModeForResource } from '@genfeedai/helpers/integrations/mcp-resource.helper';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
@@ -666,7 +666,9 @@ export default function OAuthConsentContent() {
                       <Link
                         href={createOrganizationAppRoute(
                           connectorOrganization.slug,
-                          getConnectorsLandingPath('agents'),
+                          getSettingsLandingPath(
+                            'organization/agent-connections',
+                          ),
                         )}
                         rel="noopener noreferrer"
                         target="_blank"

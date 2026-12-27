@@ -1,6 +1,7 @@
 import { ModelsService } from '@api/collections/models/services/models.service';
 import { ModelCategory } from '@genfeedai/contracts';
 import {
+  canWriteText,
   DEFAULT_MODEL_CHOICE_TYPES,
   type GenerationChoiceType,
   isVoiceSpeechModel,
@@ -54,6 +55,36 @@ export class DefaultModelFieldsService {
   constructor(private readonly modelsService: ModelsService) {}
 
   /**
+   * Refuses a newly picked model that reads images, for settings that also
+   * accept keys outside the catalog.
+   */
+  async assertCanWriteText(params: {
+    keys: ReadonlyArray<string | undefined>;
+    organizationId: string;
+    stored: ReadonlyArray<string | undefined>;
+  }): Promise<void> {
+    const keys = params.keys.filter(
+      (key) => Boolean(key) && !params.stored.includes(key),
+    );
+    if (keys.length === 0) {
+      return;
+    }
+
+    const models = await this.modelsService.findAvailableModels({
+      category: ModelCategory.TEXT,
+      organizationId: params.organizationId,
+    });
+    const rejected = models.find(
+      (model) => keys.includes(model.key) && !canWriteText(model),
+    );
+    if (rejected) {
+      throw new BadRequestException(
+        `"${rejected.key}" is not an available ${ModelCategory.TEXT} model`,
+      );
+    }
+  }
+
+  /**
    * Checks only new values. An empty value clears the default, and a settings
    * form resends every field, so a stored default whose model has since been
    * retired must not block an unrelated save.
@@ -86,6 +117,8 @@ export class DefaultModelFieldsService {
           (model) =>
             model.key === key &&
             model.category === category &&
+            // Image readers share the text category and cannot write.
+            (category !== ModelCategory.TEXT || canWriteText(model)) &&
             // Avatar rows share the voice category and cannot speak a text.
             (category !== ModelCategory.VOICE || isVoiceSpeechModel(model.key)),
         )

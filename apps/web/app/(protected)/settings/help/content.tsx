@@ -1,6 +1,7 @@
 'use client';
 
 // biome-ignore assist/source/organizeImports: Keep external imports before workspace aliases.
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { CardGap } from '@genfeedai/contracts';
 import {
   BookOpen,
@@ -91,6 +92,7 @@ function HelpResourceCard({ resource, selfHosted }: HelpResourceCardProps) {
 }
 
 export default function SettingsHelpPage() {
+  const settingsHref = useSettingsHref();
   const translate = useTranslations('pages.help');
   const selfHosted = isSelfHostedDeployment();
   const resources = getHelpResources(selfHosted);
@@ -151,7 +153,7 @@ export default function SettingsHelpPage() {
           {translate('buildDetails')}
         </Text>
         <Link
-          href={APP_ROUTES.SETTINGS.ABOUT}
+          href={settingsHref(APP_ROUTES.SETTINGS.ABOUT)}
           className="inline-flex text-sm underline underline-offset-4"
         >
           {translate('about')}

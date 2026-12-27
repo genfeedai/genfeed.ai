@@ -56,6 +56,8 @@ vi.mock('@/features/workflows/hooks/use-turbo-brand-ideas', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: mocks.push }),
 }));
 
@@ -424,6 +426,20 @@ describe('TurboNewPane', () => {
     await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(1));
   });
 
+  it('links a workflow project to the organization apps while Automation is off', () => {
+    mocks.isIdeasEnabled = false;
+    mocks.settings = {
+      hasOrganizationBilling: true,
+      isReleasePreviewEnabled: true,
+      moduleOverrides: { automation: false },
+    };
+    renderPane();
+
+    expect(
+      screen.getByRole('link', { name: 'Organization apps' }),
+    ).toHaveAttribute('href', '/acme/~/apps/organization');
+  });
+
   it('keeps ideas available while Automation is off', async () => {
     mocks.settings = {
       hasOrganizationBilling: true,
@@ -525,7 +541,10 @@ describe('TurboNewPane', () => {
     );
     expect(
       screen.getByRole('link', { name: 'Manage subscription' }),
-    ).toHaveAttribute('href', '/acme/~/settings/subscription');
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=organization%2Fsubscription'),
+    );
     expect(
       screen.queryByRole('textbox', { name: 'Creative angle' }),
     ).not.toBeInTheDocument();

@@ -89,6 +89,12 @@ jobs:
       - name: Check the brand fixture generator
         run: node --test apps/server/api/src/services/brand-validation/fixtures/generate-fixtures.test.mjs
 
+      # Here because this job already has a browser: Playwright does not run on
+      # pull requests (#9768).
+      - name: Run the agent browser tests
+        run: bun run test:browser
+        working-directory: packages/agent
+
       - name: Apply Prisma migrations to test DB
         run: bun x prisma migrate deploy
         working-directory: packages/prisma

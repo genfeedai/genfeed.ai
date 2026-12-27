@@ -115,10 +115,6 @@
     "title": "Papierkorb",
     "body": "Gelöschte Assets bleiben hier, bis sie endgültig entfernt werden. Stellen Sie wieder her, was Sie noch brauchen."
   },
-  "settingsModules": {
-    "title": "Module",
-    "body": "Das Ausblenden eines Moduls entfernt dessen App für alle in Ihrer Organisation. Arbeit über die API und MCP läuft weiter, und bestehende Projekte bleiben lesbar und exportierbar."
-  },
   "studioPlayground": {
     "title": "Playground",
     "body": "Erstellen Sie Bilder, Video, Audio und Text aus einem Prompt. Ergebnisse landen in der Bibliothek und können direkt in einen Beitrag übernommen werden."

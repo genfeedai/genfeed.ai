@@ -161,7 +161,7 @@ test('Brand OS settings downloads privately, publishes, explicitly updates a new
     });
   });
 
-  await adminPage.goto('/test-org/brand-1/settings/brand-kit');
+  await adminPage.goto('/test-org/brand-1/agent?settings=brand%2Fbrand-kit');
   const openFromActions = async (name: string) => {
     await adminPage
       .getByRole('button', { name: 'Brand Kit actions', exact: true })

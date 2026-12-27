@@ -1,15 +1,18 @@
 import {
   APP_ROUTES,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 import type { Page, Route } from '@playwright/test';
+import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { generateMockBrand } from '../../utils/api-interceptor';
 import { brandPath } from '../../utils/app-chrome';
 import { exactUrlPattern } from '../../utils/exact-url';
 
-const CONNECTED_ACCOUNTS_ROUTE = brandPath(getConnectorsLandingPath('socials'));
+const CONNECTED_ACCOUNTS_ROUTE = brandPath(
+  getSettingsLandingPath('brand/accounts'),
+);
 
 async function mockBrandWithXAccount(page: Page): Promise<void> {
   const brand = generateMockBrand({
@@ -42,8 +45,14 @@ async function mockBrandWithXAccount(page: Page): Promise<void> {
     });
   };
 
-  await page.route('**/api.genfeed.ai/**/brands/slug**', fulfillBrand);
-  await page.route('**/api.genfeed.ai/**/brands/brand-1', fulfillBrand);
+  await page.route(
+    createPlaywrightMockApiRoutePattern('brands/slug'),
+    fulfillBrand,
+  );
+  await page.route(
+    createPlaywrightMockApiRoutePattern('brands/brand-1$'),
+    fulfillBrand,
+  );
 }
 
 async function mockXVerify(page: Page): Promise<void> {
@@ -94,6 +103,9 @@ test.describe('Accounts after the OAuth redirect', () => {
     });
     await expect(table).toBeVisible({ timeout: 20000 });
     await expect(table.getByText('@GenfeedAI')).toBeVisible();
-    await expect(table.getByRole('img', { name: 'Connected' })).toBeVisible();
+    await table.getByRole('button', { name: 'Details for Genfeed.ai' }).click();
+    await expect(
+      table.getByRole('button', { name: 'Account settings' }),
+    ).toBeVisible();
   });
 });

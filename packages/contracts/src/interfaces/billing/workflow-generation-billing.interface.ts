@@ -171,5 +171,7 @@ export interface WorkflowExecutionGenerationBilling {
   reservationId: string | null;
   expiresAt: string;
   dispatchClosed: boolean;
+  /** Set while a person continues a run that stopped for lack of credits. */
+  resumedAt?: string;
   operations: WorkflowGenerationOperationEvidence[];
 }

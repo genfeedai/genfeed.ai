@@ -27,7 +27,7 @@ export type CharacterAdmissionPath = (typeof CHARACTER_ADMISSION_PATHS)[number];
 export interface CharacterAdmission {
   /**
    * Requested ids that are a reference image (primary or not) of a character
-   * the active brand may use.
+   * or a Library element the active brand may use.
    */
   availableAvatarIds: Set<string>;
   /**

@@ -115,10 +115,6 @@
     "title": "Corbeille",
     "body": "Les éléments supprimés restent ici jusqu’à leur purge. Restaurez tout ce dont vous avez encore besoin."
   },
-  "settingsModules": {
-    "title": "Modules",
-    "body": "Masquer un module retire son application pour toute votre organisation. Le travail via l’API et MCP continue de fonctionner, et les projets existants restent consultables et exportables."
-  },
   "studioPlayground": {
     "title": "Playground",
     "body": "Créez des images, des vidéos, de l’audio et du texte à partir d’un prompt. Les résultats arrivent dans la Bibliothèque et peuvent aller directement dans une publication."

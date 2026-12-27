@@ -1,3 +1,4 @@
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 /**
  * Videos Upload Controller
  * Handles video upload operations:
@@ -46,6 +47,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request } from 'express';
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('videos')
 @UseGuards(RolesGuard)
 export class VideosUploadController {

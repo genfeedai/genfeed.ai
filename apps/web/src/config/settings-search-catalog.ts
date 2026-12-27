@@ -3,6 +3,7 @@ import {
   APP_ROUTES,
   createBrandAppRoute,
   createOrganizationAppRoute,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 import type {
   SettingsSearchCatalogOptions,
@@ -40,7 +41,7 @@ const BRAND_SECTION_ITEMS: SettingsSearchItem[] = [
     group: 'Brand Kit',
     label: 'Guided setup',
     description: 'Brand identity interview',
-    href: `${APP_ROUTES.SETTINGS.BRAND_KIT}/setup`,
+    href: APP_ROUTES.SETTINGS.BRAND_KIT_SETUP,
     keywords: ['interview', 'setup', 'identity'],
   },
   {
@@ -49,7 +50,7 @@ const BRAND_SECTION_ITEMS: SettingsSearchItem[] = [
     group: 'Brand Kit',
     label: 'Content rules',
     description: 'Structure, delivery, positioning and examples',
-    href: `${APP_ROUTES.SETTINGS.BRAND_KIT}/rules`,
+    href: APP_ROUTES.SETTINGS.BRAND_KIT_RULES,
     keywords: ['harness', 'rules', 'structure', 'delivery', 'examples'],
   },
   {
@@ -157,23 +158,15 @@ function itemsForScope(
     isEnterprise: options.isEnterprise,
     scope,
     showCredits: options.showCredits,
-  }).flatMap((item) => {
-    if (!item.href) {
-      return [];
-    }
-
-    return [
-      {
-        description: item.group ? `${item.group} · ${item.label}` : item.label,
-        group: item.group ?? '',
-        href: item.href,
-        id: `${scope}:${item.href}`,
-        keywords: uniqueKeywords([item.label, item.group, scope]),
-        label: item.label,
-        scope,
-      },
-    ];
-  });
+  }).map((item) => ({
+    description: `${item.group} · ${item.label}`,
+    group: item.group,
+    href: getSettingsLandingPath(item.pageId),
+    id: item.pageId,
+    keywords: uniqueKeywords([item.label, item.group, scope]),
+    label: item.label,
+    scope,
+  }));
 }
 
 export function buildSettingsSearchCatalog(
@@ -228,12 +221,8 @@ export function resolveSettingsSearchHref(
   item: SettingsSearchItem,
   context: SettingsSearchHrefContext,
 ): string | null {
-  const hashIndex = item.href.indexOf('#');
-  const pathname = hashIndex >= 0 ? item.href.slice(0, hashIndex) : item.href;
-  const hash = hashIndex >= 0 ? item.href.slice(hashIndex) : '';
-
   if (item.scope === SettingsSurface.PERSONAL) {
-    return `${pathname}${hash}`;
+    return item.href;
   }
 
   if (!context.orgSlug) {
@@ -241,12 +230,12 @@ export function resolveSettingsSearchHref(
   }
 
   if (item.scope === SettingsSurface.ORGANIZATION) {
-    return `${createOrganizationAppRoute(context.orgSlug, pathname)}${hash}`;
+    return createOrganizationAppRoute(context.orgSlug, item.href);
   }
 
   if (!context.brandSlug) {
     return null;
   }
 
-  return `${createBrandAppRoute(context.orgSlug, context.brandSlug, pathname)}${hash}`;
+  return createBrandAppRoute(context.orgSlug, context.brandSlug, item.href);
 }

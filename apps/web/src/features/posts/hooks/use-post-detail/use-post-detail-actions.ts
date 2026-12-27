@@ -64,6 +64,8 @@ export interface UsePostDetailActionsReturn {
   handlePublishViaTikTokApp: () => Promise<void>;
   handleDeletePost: () => void;
   /** Edits the published post on its network. Resolves true once the network confirmed it. */
+  /** Stores whether a post Genfeed cannot read still exists. */
+  handleAnswerLiveCheck: (isLive: boolean) => Promise<boolean>;
   handleEditOnPlatform: (changes: {
     description?: string;
     label?: string;
@@ -446,6 +448,31 @@ export function usePostDetailActions({
     [post, getPostsService, adoptSavedText, fetchPost, notificationsService],
   );
 
+  const handleAnswerLiveCheck = useCallback(
+    async (isLive: boolean): Promise<boolean> => {
+      if (!post) {
+        return false;
+      }
+
+      try {
+        const service = await getPostsService();
+        await service.answerLiveCheck(requirePostId(post), isLive);
+        await fetchPost();
+        notificationsService.success(
+          isLive
+            ? 'Genfeed will check this post again'
+            : 'Post marked as deleted',
+        );
+        return true;
+      } catch (err) {
+        logger.error('Storing whether the post still exists failed', err);
+        notificationsService.error('Your answer was not saved. Try again.');
+        return false;
+      }
+    },
+    [post, getPostsService, fetchPost, notificationsService],
+  );
+
   // AI rewrites return a proposal; the caller decides whether to apply it.
   const requestRewriteDraft = useCallback(
     async (
@@ -554,6 +581,7 @@ export function usePostDetailActions({
     handleContentSave,
     handleDraftThread,
     handleDeletePost,
+    handleAnswerLiveCheck,
     handleEditOnPlatform,
     handlePerTweetEnhance,
     handlePublishNow,

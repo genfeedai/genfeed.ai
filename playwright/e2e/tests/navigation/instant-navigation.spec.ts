@@ -93,7 +93,7 @@ for (const testId of [
   'app-sidebar-page-publishing',
   'app-sidebar-page-analytics',
 ] as const) {
-  test(`${testId} paints from brand settings without waiting for a server render`, async ({
+  test(`${testId} paints from the activity page without waiting for a server render`, async ({
     authenticatedPage: page,
   }, testInfo) => {
     const isPrefetched = trackPrefetches(page);
@@ -109,7 +109,7 @@ for (const testId of [
           createBrandAppRoute(
             'test-org',
             'brand-1',
-            APP_ROUTES.SETTINGS.BRAND_KIT,
+            APP_ROUTES.WORKSPACE.ACTIVITY,
           ),
         );
 

@@ -12,6 +12,7 @@ export const optionTileGroupVariants = cva('', {
       2: 'grid grid-cols-2 gap-2',
       3: 'grid grid-cols-3 gap-2',
       4: 'grid grid-cols-2 gap-2 sm:grid-cols-4',
+      6: 'grid grid-cols-3 gap-2 sm:grid-cols-6',
       auto: 'flex flex-wrap gap-2',
       scroll: 'flex gap-2 overflow-x-auto',
     },

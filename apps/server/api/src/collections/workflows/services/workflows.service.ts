@@ -66,7 +66,7 @@ import {
 import type { PopulateOption } from '@genfeedai/contracts/interfaces';
 import type { AggregationOptions } from '@libs/interfaces/query.interface';
 import { LoggerService } from '@libs/logger/logger.service';
-import { getBrandLimit } from '@libs/prisma/brand-limit.context';
+import { getFullBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -236,7 +236,7 @@ export class WorkflowsService extends BaseService<
         transaction,
         workflow as VersionedWorkflowIdentityInput,
         definition,
-        { brandLimit: getBrandLimit(), platformSeedKey },
+        { brandLimit: getFullBrandLimit(), platformSeedKey },
       ),
     );
 
@@ -324,7 +324,7 @@ export class WorkflowsService extends BaseService<
         existing,
         nextDefinition,
         scalarPatch,
-        getBrandLimit(),
+        getFullBrandLimit(),
       ),
     );
 

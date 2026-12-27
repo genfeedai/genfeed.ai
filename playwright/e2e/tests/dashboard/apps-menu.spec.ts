@@ -15,8 +15,8 @@ import { DashboardPage } from '../../pages/dashboard.page';
  */
 
 const API_KEYS = createPlaywrightMockApiRoutePattern('api-keys(?:[/?]|$)');
-// Connectors opens as a modal over the current page, so the link keeps the page.
-const CONNECT_HREF = /\?connectors=agents$/;
+// Settings opens as a modal over the current page, so the link keeps the page.
+const CONNECT_HREF = /\?settings=organization%2Fagent-connections$/;
 
 test.describe('Topbar Apps menu', () => {
   test.beforeEach(async ({ authenticatedPage }) => {

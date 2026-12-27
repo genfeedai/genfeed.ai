@@ -6,26 +6,29 @@ import ElementsProvider from '@providers/elements/elements.provider';
 import PromptBarProvider from '@providers/promptbar/promptbar.provider';
 import dynamic from 'next/dynamic';
 import type { ReactElement } from 'react';
-import type { SettingsOrganizationSubscriptionRouteProps } from '@/features/settings/props/subscription-page.props';
 
 const LOADING = () => null;
 
 const AgentsPage = dynamic(
   () =>
-    import('@app/(protected)/[orgSlug]/~/settings/(organization)/agents/page'),
+    import(
+      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/policy/content'
+    ),
   {
     loading: LOADING,
   },
 );
 const BrandsPage = dynamic(
-  () => import('@app/(protected)/[orgSlug]/~/settings/brands/page'),
+  () => import('@app/(protected)/[orgSlug]/~/settings/brands/brands-list'),
   {
     loading: LOADING,
   },
 );
 const CreditsPage = dynamic(
   () =>
-    import('@app/(protected)/[orgSlug]/~/settings/(organization)/credits/page'),
+    import(
+      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/credits/content'
+    ),
   {
     loading: LOADING,
   },
@@ -33,7 +36,7 @@ const CreditsPage = dynamic(
 const EarningsPage = dynamic(
   () =>
     import(
-      '@app/(protected)/[orgSlug]/~/settings/(organization)/earnings/page'
+      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/earnings/content'
     ),
   {
     loading: LOADING,
@@ -41,28 +44,43 @@ const EarningsPage = dynamic(
 );
 const GeneralPage = dynamic(
   () =>
-    import('@app/(protected)/[orgSlug]/~/settings/(organization)/general/page'),
+    import(
+      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/content'
+    ),
   {
     loading: LOADING,
   },
 );
 const MembersPage = dynamic(
   () =>
-    import('@app/(protected)/[orgSlug]/~/settings/(organization)/members/page'),
+    import(
+      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/members/members-list'
+    ),
   {
     loading: LOADING,
   },
 );
 const MemoryPage = dynamic(
   () =>
-    import('@app/(protected)/[orgSlug]/~/settings/(organization)/memory/page'),
+    import(
+      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/memory/content'
+    ),
   {
     loading: LOADING,
   },
 );
-const ModulesPage = dynamic(
+const ModelsPage = dynamic(
   () =>
-    import('@app/(protected)/[orgSlug]/~/settings/(organization)/modules/page'),
+    import('@app/(protected)/[orgSlug]/~/settings/models/models-settings-page'),
+  {
+    loading: LOADING,
+  },
+);
+const ModulesCard = dynamic(
+  () =>
+    import(
+      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/organization-modules-card'
+    ),
   {
     loading: LOADING,
   },
@@ -70,7 +88,7 @@ const ModulesPage = dynamic(
 const ReferralsPage = dynamic(
   () =>
     import(
-      '@app/(protected)/[orgSlug]/~/settings/(organization)/referrals/page'
+      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/referrals/content'
     ),
   {
     loading: LOADING,
@@ -79,7 +97,7 @@ const ReferralsPage = dynamic(
 const SubscriptionPage = dynamic(
   () =>
     import(
-      '@app/(protected)/[orgSlug]/~/settings/(organization)/subscription/page'
+      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/subscription/content'
     ),
   {
     loading: LOADING,
@@ -87,34 +105,32 @@ const SubscriptionPage = dynamic(
 );
 const UsagePage = dynamic(
   () =>
-    import('@app/(protected)/[orgSlug]/~/settings/(organization)/usage/page'),
+    import(
+      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/usage/content'
+    ),
   {
     loading: LOADING,
   },
 );
 
 /**
- * The organization pages the Settings modal shows, each the component its route
- * renders, inside the catalogs that route's layout gives it.
+ * The organization pages the Settings modal shows, inside the catalogs they read.
  */
 export default function OrganizationSettingsPages({
   page,
-  params,
+  subpage,
 }: {
   page: string;
-  params: SettingsOrganizationSubscriptionRouteProps['params'];
+  subpage?: string;
 }): ReactElement | null {
   return (
     <AppPageIntlProvider pages={organizationMessages}>
-      {renderPage(page, params)}
+      {renderPage(page, subpage)}
     </AppPageIntlProvider>
   );
 }
 
-function renderPage(
-  page: string,
-  params: SettingsOrganizationSubscriptionRouteProps['params'],
-): ReactElement | null {
+function renderPage(page: string, subpage?: string): ReactElement | null {
   switch (page) {
     case 'agents':
       return <AgentsPage />;
@@ -123,7 +139,7 @@ function renderPage(
     case 'credits':
       return <CreditsPage />;
     case 'earnings':
-      return <EarningsPage params={params} />;
+      return <EarningsPage />;
     case 'general':
       return (
         <ElementsProvider enabled>
@@ -136,12 +152,14 @@ function renderPage(
       return <MembersPage />;
     case 'memory':
       return <MemoryPage />;
+    case 'models':
+      return <ModelsPage view={subpage} />;
     case 'modules':
-      return <ModulesPage />;
+      return <ModulesCard />;
     case 'referrals':
-      return <ReferralsPage params={params} />;
+      return <ReferralsPage />;
     case 'subscription':
-      return <SubscriptionPage params={params} />;
+      return <SubscriptionPage />;
     case 'usage':
       return <UsagePage />;
     default:

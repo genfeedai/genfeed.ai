@@ -124,7 +124,7 @@ describe('getActivityDescription', () => {
         key: ActivityKey.SOCIAL_INTEGRATION_DISCONNECTED,
         value: 'Twitter credential requires reconnection',
       } as IActivity),
-    ).toBe('/agent?connectors=socials');
+    ).toBe('/agent?settings=brand%2Faccounts');
     expect(
       getActivityDestinationPath({
         entityId: 'exec-7',

@@ -36,12 +36,14 @@ import type {
 import { AdsChannel, AdsPlatform } from '@genfeedai/contracts/interfaces';
 import type { Page, Route } from '@playwright/test';
 import {
+  createPlaywrightMockApiRoutePattern,
   playwrightApiEndpoint,
   playwrightApiOrigin,
 } from '../config/environment';
 import {
   buildProtectedAppBootstrapPayload,
   buildSubscriptionMockBody,
+  generateMockBrand,
   generateMockCreditsBreakdown,
   generateMockIngredient,
   generateMockOrganization,
@@ -1090,6 +1092,58 @@ export async function mockEmptyContentLibrary(
 /**
  * Mock for analytics/dashboard data
  */
+/**
+ * Makes `brand` the selected brand in every read the app takes it from: the
+ * session bootstrap, the brand by slug and the brand by id.
+ */
+export async function mockSelectedBrand(
+  page: Page,
+  brand: ReturnType<typeof generateMockBrand>,
+): Promise<void> {
+  for (const pattern of ['brands/slug', `brands/${brand.id}(?:\\?.*)?$`]) {
+    await page.route(
+      createPlaywrightMockApiRoutePattern(pattern),
+      async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.fallback();
+          return;
+        }
+        await route.fulfill({
+          json: { data: { attributes: brand, id: brand.id, type: 'brand' } },
+        });
+      },
+    );
+  }
+
+  await page.route(/\/v1\/auth\/bootstrap(?:\?.*)?$/, async (route) => {
+    await route.fulfill({
+      json: { ...buildProtectedAppBootstrapPayload(), brands: [brand] },
+    });
+  });
+}
+
+/** The default brand with one connected account, so its results have a source. */
+export async function mockBrandWithAccount(page: Page): Promise<void> {
+  await mockSelectedBrand(
+    page,
+    generateMockBrand({
+      credentials: [
+        {
+          brandId: 'brand-1',
+          externalHandle: 'mock',
+          externalId: 'tiktok-user-1',
+          externalName: 'Mock account',
+          id: 'mock-id',
+          isConnected: true,
+          isDeleted: false,
+          label: 'Mock account',
+          platform: 'tiktok',
+        },
+      ],
+    }),
+  );
+}
+
 export async function mockAnalyticsData(page: Page): Promise<void> {
   const periodEnd = '2025-03-01T12:00:00.000Z';
   await routeApiPattern(page, '/auth/bootstrap/overview**', async (route) => {

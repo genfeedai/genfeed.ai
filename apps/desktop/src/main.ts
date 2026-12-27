@@ -57,6 +57,10 @@ import {
 } from './main/boot-screen';
 import { DesktopCliAgentRuntimeService } from './main/cli-agent-runtime.service';
 import { DesktopCloudService } from './main/cloud.service';
+import {
+  describeForLog,
+  toMemberFacingError,
+} from './main/cloud-failure-message.util';
 import { DesktopConfigService } from './main/config.service';
 import { DesktopDeviceService } from './main/desktop-device.service';
 import { DesktopRemoteControlService } from './main/desktop-remote-control.service';
@@ -1376,7 +1380,12 @@ const registerIpcHandlers = (): void => {
       if (!localControlPlaneServer) {
         throw new Error('The local control plane is still starting.');
       }
-      return localControlPlaneServer.forkThread(request);
+      try {
+        return await localControlPlaneServer.forkThread(request);
+      } catch (error) {
+        writeLog('error', `thread fork failed: ${describeForLog(error)}`);
+        throw toMemberFacingError(error);
+      }
     },
   );
   registerPrivilegedIpcHandler(

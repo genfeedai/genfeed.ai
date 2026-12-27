@@ -4,7 +4,7 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { ResearchScanStatus } from '@genfeedai/contracts/interfaces';
 import { RESEARCH_SCAN_LIMITS } from '@genfeedai/pricing';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import {
   Alert,
   AlertActions,
@@ -30,7 +30,7 @@ export default function ResearchScanLimitAlert({
 }) {
   const translate = useTranslations('pages.adsResearch.scans.limit');
   const format = useFormatter();
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
 
   if (!status?.limit || status.remaining !== 0 || !status.nextAvailableAt) {
     return null;
@@ -66,7 +66,7 @@ export default function ResearchScanLimitAlert({
             size={ButtonSize.SM}
             variant={ButtonVariant.SECONDARY}
           >
-            <Link href={orgHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
+            <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
               {translate('seePlans')}
             </Link>
           </Button>

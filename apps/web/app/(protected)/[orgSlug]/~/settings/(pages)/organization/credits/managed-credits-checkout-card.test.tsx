@@ -112,7 +112,7 @@ describe('ManagedCreditsCheckoutCard', () => {
       target: { value: 'buyer@example.com' },
     });
     fireEvent.click(screen.getByText('$50'));
-    fireEvent.click(screen.getByText('Get credits'));
+    fireEvent.click(screen.getByText('Add $50'));
 
     await waitFor(() => {
       expect(createCheckoutSessionMock).toHaveBeenCalledWith({
@@ -135,7 +135,7 @@ describe('ManagedCreditsCheckoutCard', () => {
     expect(
       screen.getByText('Choose an amount to continue.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Get credits' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add credits' })).toBeDisabled();
     expect(createCheckoutSessionMock).not.toHaveBeenCalled();
   });
 
@@ -147,7 +147,7 @@ describe('ManagedCreditsCheckoutCard', () => {
       target: { value: '' },
     });
 
-    expect(screen.getByRole('button', { name: 'Get credits' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add $10' })).toBeDisabled();
     expect(createCheckoutSessionMock).not.toHaveBeenCalled();
     expect(notificationErrorMock).not.toHaveBeenCalled();
   });
@@ -162,7 +162,7 @@ describe('ManagedCreditsCheckoutCard', () => {
         target: { value: '250' },
       },
     );
-    fireEvent.click(screen.getByText('Get credits'));
+    fireEvent.click(screen.getByText('Add $250'));
 
     await waitFor(() => {
       expect(createCheckoutSessionMock).toHaveBeenCalledWith(

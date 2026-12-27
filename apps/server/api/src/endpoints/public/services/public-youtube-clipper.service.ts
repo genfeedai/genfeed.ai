@@ -47,7 +47,6 @@ import {
 const MAX_FREE_RECOMMENDATIONS = 3;
 /** The page stops polling once the preview is ready, so its link must last. */
 const PREVIEW_URL_EXPIRES_IN_SECONDS = 3600;
-const PORTRAIT_JOB_SUFFIX = '-portrait';
 const MIN_IDEMPOTENCY_KEY_LENGTH = 8;
 const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._:-]+$/;
@@ -612,7 +611,7 @@ export class PublicYoutubeClipperService implements OnModuleInit {
       }
 
       const s3Key = this.readString(result.s3Key);
-      if (s3Key && !jobId.endsWith(PORTRAIT_JOB_SUFFIX)) {
+      if (s3Key && !session.preview.isVerticalJob) {
         return await this.dispatchPortraitPreview(previewToken, session, s3Key);
       }
 
@@ -641,9 +640,8 @@ export class PublicYoutubeClipperService implements OnModuleInit {
     s3Key: string,
   ): Promise<StoredPublicYoutubeClipperSession> {
     const previewId = `public-youtube-preview-${session.id}`;
-    const portraitJobId = `${previewId}${PORTRAIT_JOB_SUFFIX}`;
-    await this.fileQueueService.processVideo({
-      id: portraitJobId,
+    const { jobId } = await this.fileQueueService.processVideo({
+      id: `${previewId}-portrait`,
       ingredientId: previewId,
       organizationId: PUBLIC_LONG_FORM_ORGANIZATION_ID,
       params: {
@@ -658,7 +656,8 @@ export class PublicYoutubeClipperService implements OnModuleInit {
     });
     return this.store.patchByToken(previewToken, {
       preview: {
-        jobId: portraitJobId,
+        isVerticalJob: true,
+        jobId,
         recommendationId: session.preview.recommendationId,
         status: 'generating',
       },

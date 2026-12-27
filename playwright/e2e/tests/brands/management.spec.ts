@@ -1,9 +1,14 @@
 import {
+  APP_ROUTES,
+  getSettingsLandingPath,
+} from '@genfeedai/contracts/constants';
+import {
   mockActiveSubscription,
   mockBrandsData,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { BrandsPage } from '../../pages/brands.page';
+import { brandPath } from '../../utils/app-chrome';
 
 /**
  * E2E Tests for Brand Management
@@ -68,13 +73,13 @@ test.describe('Brand Management', () => {
 
       // Should be on detail page or still on brands
       const url = authenticatedPage.url();
-      expect(url).toMatch(/brands/);
+      expect(url).toMatch(/settings=(organization%2Fbrands|brand%2F)/);
     });
 
     test('should show brand settings', async ({ authenticatedPage }) => {
       const brandsPage = new BrandsPage(authenticatedPage);
 
-      await brandsPage.gotoBrandDetail('brand-1');
+      await authenticatedPage.goto(brandPath(APP_ROUTES.SETTINGS.PROFILE));
 
       await expect(brandsPage.mainContent).toBeVisible();
 
@@ -95,7 +100,9 @@ test.describe('Brand Management', () => {
     }) => {
       const brandsPage = new BrandsPage(authenticatedPage);
 
-      await brandsPage.gotoBrandDetail('brand-1');
+      await authenticatedPage.goto(
+        brandPath(getSettingsLandingPath('brand/accounts')),
+      );
       await brandsPage.waitForPageLoad();
 
       // Accounts section or account cards

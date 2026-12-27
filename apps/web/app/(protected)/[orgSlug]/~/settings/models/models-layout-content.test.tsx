@@ -1,14 +1,13 @@
 import { selectFilterOption } from '@app-tests/filter-menu.helpers';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { SubscriptionTier } from '@genfeedai/contracts';
 import { FeatureFlagProvider } from '@/hooks/feature-flags/provider';
 import ModelsLayoutContent from './models-layout-content';
 
 const mockPush = vi.fn();
-const mockPathname = vi.hoisted(() => ({ value: '/acme/~/settings/models' }));
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
@@ -17,7 +16,7 @@ vi.mock('next-intl', async () => {
 
 vi.mock('next/navigation', () => ({
   useParams: () => ({ brandSlug: 'brand', orgSlug: 'acme' }),
-  usePathname: () => mockPathname.value,
+  usePathname: () => '/acme/brand/library/assets',
   useRouter: () => ({
     back: vi.fn(),
     forward: vi.fn(),
@@ -26,7 +25,8 @@ vi.mock('next/navigation', () => ({
     refresh: vi.fn(),
     replace: vi.fn(),
   }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () =>
+    new URLSearchParams('type=video&settings=organization/models'),
 }));
 
 vi.mock('@contexts/models/models-context/models-context', () => ({
@@ -57,19 +57,16 @@ vi.mock('@/components/lazy/modal/LazyModal', () => ({
 
 vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({
+    brandSlug: 'brand',
     orgHref: (path: string) =>
       `/acme/~${path.startsWith('/') ? path : `/${path}`}`,
   }),
 }));
 
 describe('ModelsLayoutContent', () => {
-  beforeEach(() => {
-    mockPathname.value = '/acme/~/settings/models';
-  });
-
   it('should render without crashing', () => {
     const { container } = render(
-      <ModelsLayoutContent>
+      <ModelsLayoutContent activeType="all">
         <div>children</div>
       </ModelsLayoutContent>,
     );
@@ -79,7 +76,7 @@ describe('ModelsLayoutContent', () => {
   it('offers the model types as one facet of the Filters menu', async () => {
     const user = userEvent.setup();
     render(
-      <ModelsLayoutContent>
+      <ModelsLayoutContent activeType="all">
         <div>children</div>
       </ModelsLayoutContent>,
     );
@@ -99,7 +96,7 @@ describe('ModelsLayoutContent', () => {
 
   it('renders a model type filter instead of type tabs or a dropdown', () => {
     render(
-      <ModelsLayoutContent>
+      <ModelsLayoutContent activeType="all">
         <div>children</div>
       </ModelsLayoutContent>,
     );
@@ -116,26 +113,27 @@ describe('ModelsLayoutContent', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('navigates when a model type is selected', async () => {
+  it('switches view in the window, over the same page, when a model type is selected', async () => {
     const user = userEvent.setup();
     mockPush.mockClear();
 
     render(
-      <ModelsLayoutContent>
+      <ModelsLayoutContent activeType="all">
         <div>children</div>
       </ModelsLayoutContent>,
     );
 
     await selectFilterOption(user, 'Model type', 'Trainings');
 
-    expect(mockPush).toHaveBeenCalledWith('/acme/~/settings/models/trainings', {
-      scroll: false,
-    });
+    expect(mockPush).toHaveBeenCalledWith(
+      '/acme/brand/library/assets?type=video&settings=organization%2Fmodels%2Ftrainings',
+      { scroll: false },
+    );
   });
 
   it('renders refresh from its slot ahead of the Filters menu', () => {
     render(
-      <ModelsLayoutContent>
+      <ModelsLayoutContent activeType="all">
         <div>children</div>
       </ModelsLayoutContent>,
     );
@@ -150,10 +148,8 @@ describe('ModelsLayoutContent', () => {
   });
 
   it('hides refresh on the Custom Models tab', () => {
-    mockPathname.value = '/acme/~/settings/models/custom';
-
     render(
-      <ModelsLayoutContent>
+      <ModelsLayoutContent activeType="custom">
         <div>children</div>
       </ModelsLayoutContent>,
     );
@@ -167,11 +163,9 @@ describe('ModelsLayoutContent', () => {
   });
 
   it('offers a new training on the Trainings tab', () => {
-    mockPathname.value = '/acme/~/settings/models/trainings';
-
     render(
       <FeatureFlagProvider defaults={{ model_training: true }}>
-        <ModelsLayoutContent>
+        <ModelsLayoutContent activeType="trainings">
           <div>children</div>
         </ModelsLayoutContent>
       </FeatureFlagProvider>,
@@ -183,11 +177,9 @@ describe('ModelsLayoutContent', () => {
   });
 
   it('offers no new training while trainings are paused (#14049)', () => {
-    mockPathname.value = '/acme/~/settings/models/trainings';
-
     render(
       <FeatureFlagProvider defaults={{ model_training: false }}>
-        <ModelsLayoutContent>
+        <ModelsLayoutContent activeType="trainings">
           <div>children</div>
         </ModelsLayoutContent>
       </FeatureFlagProvider>,

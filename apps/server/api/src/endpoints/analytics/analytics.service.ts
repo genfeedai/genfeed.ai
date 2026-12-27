@@ -48,6 +48,20 @@ import { Injectable } from '@nestjs/common';
 type PrismaSql = ReturnType<typeof Prisma.sql>;
 type PostAnalyticsTextColumn = 'brandId' | 'organizationId';
 
+interface PostPeriodScope {
+  brandId?: string;
+  endDate: Date;
+  organizationId?: string;
+  platform?: string;
+  startDate: Date;
+}
+
+type PostGains = {
+  comments?: number;
+  likes?: number;
+  views?: number;
+};
+
 export type { AnalyticsBestPostingTime } from '@api/endpoints/analytics/analytics-response.projection';
 
 const analyticsResponseProjection = new AnalyticsResponseProjection();
@@ -101,7 +115,7 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
   }
 
   private postAnalyticsOptionalPlatformFilter(
-    platform?: CredentialPlatform,
+    platform?: string,
     alias?: 'pa',
   ): PrismaSql {
     if (!platform) {
@@ -421,32 +435,17 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
       endDateStr,
     );
 
-    const sortExpr = this.postAnalyticsTopContentSortExpression(metric);
-    const brandFilter = this.postAnalyticsOptionalTextFilter(
-      'brandId',
-      brandId,
-    );
-    const platformFilter = this.postAnalyticsOptionalPlatformFilter(platform);
-    const orgFilter = Prisma.sql`${this.postAnalyticsOptionalTextFilter('organizationId', organizationId)} ${this.selectionFilter(selection)}`;
-
-    const results = await this.fetchTopContent(
+    const results = await this.fetchTopContent({
       startDate,
       endDate,
       safeLimit,
-      sortExpr,
-      brandFilter,
-      platformFilter,
-      orgFilter,
-      source,
-      organizationId
-        ? Prisma.sql`AND p."organizationId" = ${organizationId}
-        ${analyticsSelectionSql(selection)}
-        ${brandId ? Prisma.sql`AND p."brandId" = ${brandId}` : Prisma.empty}
-        ${platform ? Prisma.sql`AND p.platform = ${platform}` : Prisma.empty}`
-        : Prisma.sql`AND false`,
       metric,
-      Boolean(selection.postId),
-    );
+      brandId,
+      platform,
+      organizationId,
+      source,
+      selection,
+    });
 
     return analyticsResponseProjection.buildTopContent(
       results,
@@ -454,19 +453,78 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     );
   }
 
-  private async fetchTopContent(
-    startDate: Date,
-    endDate: Date,
-    safeLimit: number,
-    sortExpr: PrismaSql,
-    brandFilter: PrismaSql,
-    platformFilter: PrismaSql,
-    orgFilter: PrismaSql,
-    source: 'extension' | undefined,
-    uncollectedScope: PrismaSql,
-    metric: AnalyticsMetric,
-    includeHistoricalUncollected: boolean,
-  ): Promise<RawAnalyticsRow[]> {
+  /** Read measured gains for the destinations already selected by the export. */
+  public async getPostPeriodGains(
+    scope: PostPeriodScope & {
+      organizationId: string;
+      destinations: ReadonlyMap<string, string>;
+    },
+  ): Promise<Map<string, PostGains>> {
+    const gains = new Map<string, PostGains>();
+    if (!scope.destinations.size) return gains;
+
+    const rows = await this.fetchTopContent({
+      ...scope,
+      safeLimit: scope.destinations.size,
+      metric: AnalyticsMetric.VIEWS,
+    });
+    for (const row of rows) {
+      const id = String(row.post_id);
+      if (scope.destinations.get(id) !== row.platform) continue;
+      gains.set(id, {
+        comments:
+          row.total_comments == null ? undefined : Number(row.total_comments),
+        likes: row.total_likes == null ? undefined : Number(row.total_likes),
+        views: row.total_views == null ? undefined : Number(row.total_views),
+      });
+    }
+    return gains;
+  }
+
+  private async fetchTopContent({
+    startDate,
+    endDate,
+    safeLimit,
+    metric,
+    brandId,
+    platform,
+    organizationId,
+    source,
+    selection = {},
+    destinations,
+  }: PostPeriodScope & {
+    safeLimit: number;
+    metric:
+      | AnalyticsMetric.VIEWS
+      | AnalyticsMetric.ENGAGEMENT
+      | AnalyticsMetric.LIKES;
+    source?: 'extension';
+    selection?: AnalyticsPeriodSelection;
+    destinations?: ReadonlyMap<string, string>;
+  }): Promise<RawAnalyticsRow[]> {
+    const sortExpr = this.postAnalyticsTopContentSortExpression(metric);
+    const brandFilter = this.postAnalyticsOptionalTextFilter(
+      'brandId',
+      brandId,
+    );
+    const platformFilter = this.postAnalyticsOptionalPlatformFilter(platform);
+    const orgFilter = Prisma.sql`${this.postAnalyticsOptionalTextFilter('organizationId', organizationId)} ${this.selectionFilter(selection)}`;
+    // Apply the export's pairs after resolving duplicate baselines, before ranking.
+    // The shared period query enforces assigned brands even without a named brand.
+    const destinationFilter = destinations
+      ? Prisma.sql`WHERE (g."postId", g.platform::text) IN (
+          SELECT * FROM unnest(${[...destinations.keys()]}::text[], ${[...destinations.values()]}::text[])
+        )`
+      : Prisma.empty;
+    // The export already has every post. Only the page needs placeholder rows.
+    const uncollectedScope =
+      organizationId && !destinations
+        ? Prisma.sql`AND p."organizationId" = ${organizationId}
+        ${analyticsSelectionSql(selection)}
+        ${brandId ? Prisma.sql`AND p."brandId" = ${brandId}` : Prisma.empty}
+        ${platform ? Prisma.sql`AND p.platform = ${platform}` : Prisma.empty}`
+        : Prisma.sql`AND false`;
+    const includeHistoricalUncollected = Boolean(selection.postId);
     const postJoin = source
       ? Prisma.sql`INNER JOIN "posts" p ON p.id = pa."postId" AND ${sameTenant('p', 'pa')} AND p."isDeleted" = false`
       : Prisma.sql`LEFT JOIN "posts" p ON p.id = pa."postId" AND ${sameTenant('p', 'pa')} AND p."isDeleted" = false`;
@@ -481,6 +539,7 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
         SELECT g.*, g."postId" AS id, g."totalViews" AS effective_views,
           p."organizationId", p."brandId"
         FROM post_gains g INNER JOIN posts p ON p.id = g."postId" AND p."isDeleted" = false
+        ${destinationFilter}
       ),
       collected AS (SELECT
         pa.id,

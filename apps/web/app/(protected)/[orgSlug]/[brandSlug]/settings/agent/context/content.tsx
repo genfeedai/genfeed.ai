@@ -5,7 +5,7 @@ import type {
   AgentBrandContextEditTarget,
   AgentBrandContextLayerKey,
 } from '@genfeedai/contracts/interfaces';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import Container from '@ui/layout/container/Container';
 import Loading from '@ui/loading/default/Loading';
 import { Badge } from '@ui/primitives/badge';
@@ -44,7 +44,7 @@ const RETRIEVAL_LAYERS: AgentBrandContextLayerKey[] = [
  */
 export default function BrandSettingsAgentContextPage() {
   const translate = useTranslations('pages.brandAgentContext');
-  const { href } = useOrgUrl();
+  const href = useSettingsHref();
   const {
     archivePersonalMemory,
     brandId,

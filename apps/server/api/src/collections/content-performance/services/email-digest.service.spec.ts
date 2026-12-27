@@ -293,7 +293,7 @@ describe('EmailDigestService durable delivery', () => {
       expect(html).toContain('Record next');
       expect(html).toContain('authority signals');
       expect(html).toContain(
-        'https://app.genfeed.ai/test-org/test-brand/settings/knowledge',
+        'https://app.genfeed.ai/test-org/test-brand/agent?settings=brand%2Fknowledge',
       );
     });
 
@@ -317,7 +317,7 @@ describe('EmailDigestService durable delivery', () => {
 
       expect(html).toContain('No ideas were promoted this week');
       expect(html).toContain(
-        'https://app.genfeed.ai/test-org/test-brand/settings/knowledge',
+        'https://app.genfeed.ai/test-org/test-brand/agent?settings=brand%2Fknowledge',
       );
     });
 
@@ -355,7 +355,7 @@ describe('EmailDigestService durable delivery', () => {
         'https://app.genfeed.ai/test-org/test-brand/library/assets',
         {
           corpusUrl:
-            'https://app.genfeed.ai/test-org/test-brand/settings/knowledge',
+            'https://app.genfeed.ai/test-org/test-brand/agent?settings=brand%2Fknowledge',
           isExpert: false,
           patternText: null,
           recordNextPrompt: '',

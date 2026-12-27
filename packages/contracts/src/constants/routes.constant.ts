@@ -1,7 +1,9 @@
-import { isBrandOnlyConnectorsHref } from './connectors-modal.constant';
+import {
+  getSettingsLandingPath,
+  isBrandSettingsModalHref,
+} from './settings-modal.constant';
 
 const LEADING_SLASH_PATTERN = /^\//;
-const QUERY_OR_HASH_PATTERN = /[?#]/u;
 
 export const APP_ROUTES = {
   ROOT: '/',
@@ -181,6 +183,8 @@ export const APP_ROUTES = {
     FEED: '/discovery/feed',
     /** News ranked on the brand's niche, each story one click from a draft. */
     NEWS: '/discovery/news',
+    /** The brand's RSS feeds and what each does with a new item. */
+    NEWS_FEEDS: '/discovery/news/feeds',
     ROOT: '/discovery',
     /** Market trends: topics, viral videos, hashtags, sounds, source health. */
     TRENDS: '/discovery/trends',
@@ -271,7 +275,12 @@ export const APP_ROUTES = {
   /** Ads a brand already runs: campaigns, ad sets, ads and results (#13403). */
   ADS: {
     ROOT: '/ads',
+    OVERVIEW: '/ads/overview',
     CAMPAIGNS: '/ads/campaigns',
+    CREATIVES: '/ads/creatives',
+    CREATE: '/ads/create',
+    RECOMMENDATIONS: '/ads/recommendations',
+    ACCOUNTS: '/ads/accounts',
   },
   NEWSLETTER: {
     ROOT: '/newsletter',
@@ -321,80 +330,72 @@ export const APP_ROUTES = {
     REMIX: '/publishing/remix',
     ROOT: '/publishing',
   },
+  /**
+   * Settings has no pages of its own: each of these opens the Settings window
+   * on one page, over the agent conversation. Inside the web app, pass them
+   * through `useSettingsHref()` to open the window over the current page.
+   */
   SETTINGS: {
-    AGENT: '/settings/agent',
-    AGENT_CONTEXT: '/settings/agent/context',
-    AGENT_LEARNING: '/settings/agent/learning',
-    AGENT_RECEIPTS: '/settings/agent/receipts',
-    BRAND_KIT: '/settings/brand-kit',
-    BRAND_KIT_RULES: '/settings/brand-kit/rules',
-    BRAND_KIT_SETUP: '/settings/brand-kit/setup',
-    BRAND_KIT_STRATEGY: '/settings/brand-kit#strategy',
-    BRAND_KIT_VOICE: '/settings/brand-kit#voice',
-    BRANDS: '/settings/brands',
-    CREDITS: '/settings/credits',
+    ABOUT: getSettingsLandingPath('personal/about'),
+    /** Defaults for a brand's agent: voice, model, autonomy. */
+    AGENT: getSettingsLandingPath('brand/agent'),
+    AGENT_CONTEXT: getSettingsLandingPath('brand/agent/context'),
+    AGENT_LEARNING: getSettingsLandingPath('brand/agent/learning'),
+    AGENT_RECEIPTS: getSettingsLandingPath('brand/agent/receipts'),
+    /** Org agent/automation defaults. Menu label is Agent policies. */
+    AGENTS: getSettingsLandingPath('organization/agents'),
+    BRAND_KIT: getSettingsLandingPath('brand/brand-kit'),
+    BRAND_KIT_RULES: getSettingsLandingPath('brand/brand-kit/rules'),
+    BRAND_KIT_SETUP: getSettingsLandingPath('brand/brand-kit/setup'),
+    BRAND_KIT_STRATEGY: `${getSettingsLandingPath('brand/brand-kit')}#strategy`,
+    BRAND_KIT_VOICE: `${getSettingsLandingPath('brand/brand-kit')}#voice`,
+    BRAND_USAGE: getSettingsLandingPath('brand/usage'),
+    BRANDS: getSettingsLandingPath('organization/brands'),
+    CREDITS: getSettingsLandingPath('organization/credits'),
     /** Desktop only: the workspace folder and the editing tools on this computer. */
-    DESKTOP: '/settings/desktop',
+    DESKTOP: getSettingsLandingPath('personal/desktop'),
     /** What creators earned from readers, and what the organization paid. */
-    EARNINGS: '/settings/earnings',
-    /**
-     * Brand Knowledge: saved sources generations cite. Lives next to Brand
-     * Kit, separate from the asset library.
-     */
-    KNOWLEDGE: '/settings/knowledge',
-    /** Referral link, rewards and history (billing-enabled deployments). */
-    REFERRALS: '/settings/referrals',
-    SUBSCRIPTION: '/settings/subscription',
-    ELEMENTS_SCENES: '/settings/elements/scenes',
-    ABOUT: '/settings/about',
-    HELP: '/settings/help',
-    MEMBERS: '/settings/members',
-    /** Which tools the organization can use; the Store links turned-off apps here. */
-    MODULES: '/settings/modules',
-    /** Personal email and future in-app notification preferences. */
-    NOTIFICATIONS: '/settings/notifications',
-    /** Creation heatmap, streaks, and setup checklist. */
-    PROGRESS: '/settings/progress',
-    MODEL_CUSTOM: '/settings/models/custom',
-    MODEL_IMAGE: '/settings/models?type=image',
-    MODELS: '/settings/models',
-    MODEL_TRAININGS: '/settings/models/trainings',
-    MODEL_VIDEO: '/settings/models?type=video',
-    PERSONAL: '/settings/personal',
-    /** A brand's own profile: the public page, its accounts and its posts. */
-    PROFILE: '/settings/profile',
+    EARNINGS: getSettingsLandingPath('organization/earnings'),
+    /** Organization identity, language, generation and publishing defaults. */
+    GENERAL: getSettingsLandingPath('organization/general'),
+    HELP: getSettingsLandingPath('personal/help'),
+    /** Brand Knowledge: saved sources generations cite. */
+    KNOWLEDGE: getSettingsLandingPath('brand/knowledge'),
     /** A brand's website links, as a table. */
-    LINKS: '/settings/links',
-    /**
-     * Org agent/automation defaults. Menu label is Agents — keep the slug
-     * identical.
-     */
-    AGENTS: '/settings/agents',
+    LINKS: getSettingsLandingPath('brand/links'),
+    MEMBERS: getSettingsLandingPath('organization/members'),
     /**
      * Org-shared agent memory governance. Cloud/EE only — personal memory
      * stays on the agent surface.
      */
-    MEMORY: '/settings/memory',
-    PUBLISHING: '/settings/publishing',
+    MEMORY: getSettingsLandingPath('organization/memory'),
+    MODEL_CUSTOM: getSettingsLandingPath('organization/models/custom'),
+    MODEL_TRAININGS: getSettingsLandingPath('organization/models/trainings'),
+    MODELS: getSettingsLandingPath('organization/models'),
+    /** Which tools the organization can use; the Store links turned-off apps here. */
+    MODULES: getSettingsLandingPath('organization/modules'),
+    /** Personal email and in-app notification preferences. */
+    NOTIFICATIONS: getSettingsLandingPath('personal/notifications'),
+    PERSONAL: getSettingsLandingPath('personal/personal'),
     /** Named groups of connected accounts to publish to together, as a table. */
-    POSTING_SETS: '/settings/posting-sets',
-    /** Feeds that turn into posts for chosen channels, as a table. */
-    RSS_SOURCES: '/settings/rss-sources',
-    /** Whether each connected account can publish, as a table. */
-    READINESS: '/settings/readiness',
-    /**
-     * Organization settings home. Bare `/:orgSlug/~/settings` redirects here
-     * the same way Workspace ROOT redirects to Overview.
-     */
-    GENERAL: '/settings/general',
-    ROOT: '/settings',
+    POSTING_SETS: getSettingsLandingPath('brand/posting-sets'),
+    /** A brand's own profile: the public page, its accounts and its posts. */
+    PROFILE: getSettingsLandingPath('brand/profile'),
+    /** Creation heatmap, streaks, and setup checklist. */
+    PROGRESS: getSettingsLandingPath('personal/progress'),
+    PUBLISHING: getSettingsLandingPath('brand/publishing'),
+    /** Referral link, rewards and history (billing-enabled deployments). */
+    REFERRALS: getSettingsLandingPath('organization/referrals'),
     /** Brand-enabled agent skills and organization-owned skill variants. */
-    SKILLS: '/settings/skills',
-    USAGE: '/settings/usage',
+    SKILLS: getSettingsLandingPath('brand/skills'),
+    SUBSCRIPTION: getSettingsLandingPath('organization/subscription'),
+    USAGE: getSettingsLandingPath('organization/usage'),
   },
   /** #5502 native app catalog; installation is per organization membership. */
   APPS: {
     ROOT: '/apps',
+    /** Owner/admin tab: which apps the organization offers its members. */
+    ORGANIZATION: '/apps/organization',
   },
   /**
    * The former Studio apps. Each is its own top-level product root
@@ -444,7 +445,6 @@ export const APP_ROUTE_PREFIXES = {
   OVERVIEW: '/overview',
   PLATFORMS: APP_ROUTES.PLATFORMS.ROOT,
   PUBLISHING: APP_ROUTES.PUBLISHING.ROOT,
-  SETTINGS: APP_ROUTES.SETTINGS.ROOT,
   WORKSPACE: APP_ROUTES.WORKSPACE.ROOT,
   PLAYGROUND: APP_ROUTES.STUDIO.PLAYGROUND,
   STORYBOARD: APP_ROUTES.STUDIO.STORYBOARD,
@@ -463,45 +463,6 @@ export const STUDIO_APP_ROUTE_PREFIXES = [
   APP_ROUTE_PREFIXES.CLIPPER,
   APP_ROUTE_PREFIXES.EDITOR,
 ] as const;
-
-export const APP_ROUTE_TEMPLATES = {
-  BRAND: '/:orgSlug/:brandSlug',
-  BRAND_PROFILE: '/:orgSlug/:brandSlug/settings/profile',
-  BRAND_SETTINGS: '/:orgSlug/:brandSlug/settings',
-  ORGANIZATION: '/:orgSlug/~',
-  ORGANIZATION_SETTINGS: '/:orgSlug/~/settings',
-  PERSONAL_SETTINGS: APP_ROUTES.SETTINGS.PERSONAL,
-} as const;
-
-/**
- * Personal settings live on the unscoped `/settings/*` shell. These child
- * segments must not be rewritten onto `/:orgSlug/~/settings/*`.
- */
-export const PERSONAL_SETTINGS_CHILD_SEGMENTS = [
-  'personal',
-  'notifications',
-  'progress',
-  'help',
-  'about',
-  'desktop',
-] as const;
-
-export function isPersonalSettingsPath(pathname: string): boolean {
-  if (pathname === APP_ROUTES.SETTINGS.ROOT) {
-    return true;
-  }
-
-  if (!pathname.startsWith(`${APP_ROUTES.SETTINGS.ROOT}/`)) {
-    return false;
-  }
-
-  const segment =
-    pathname.slice(APP_ROUTES.SETTINGS.ROOT.length + 1).split('/')[0] ?? '';
-
-  return (PERSONAL_SETTINGS_CHILD_SEGMENTS as readonly string[]).includes(
-    segment,
-  );
-}
 
 /** Artifact type → canonical editor route root. */
 export const ARTIFACT_EDITOR_ROUTES = {
@@ -565,6 +526,8 @@ export const RESERVED_APP_ROOT_SEGMENTS: ReadonlySet<string> = new Set(
     'request-access',
     'reset-password',
     'serwist',
+    // No page of its own, but links to it were sent: no organization may take it.
+    'settings',
     'sign-in',
     'trpc',
     'v1',
@@ -724,34 +687,6 @@ export function createOrganizationAppRoute(
   return `/${orgSlug}/~${normalizeScopedRoutePath(toOrganizationScopePath(path))}`;
 }
 
-/**
- * Settings that only exist under `/:org/:brand/settings/*` — there is no
- * org-level `/:org/~/settings/...` page for them.
- */
-const BRAND_ONLY_SETTINGS_PREFIXES = [
-  APP_ROUTES.SETTINGS.PROFILE,
-  APP_ROUTES.SETTINGS.LINKS,
-  APP_ROUTES.SETTINGS.AGENT,
-  APP_ROUTES.SETTINGS.PUBLISHING,
-  APP_ROUTES.SETTINGS.POSTING_SETS,
-  APP_ROUTES.SETTINGS.RSS_SOURCES,
-  APP_ROUTES.SETTINGS.READINESS,
-  APP_ROUTES.SETTINGS.SKILLS,
-  APP_ROUTES.SETTINGS.KNOWLEDGE,
-  APP_ROUTES.SETTINGS.BRAND_KIT_SETUP,
-  APP_ROUTES.SETTINGS.AGENT_CONTEXT,
-  APP_ROUTES.SETTINGS.BRAND_KIT_RULES,
-  APP_ROUTES.SETTINGS.BRAND_KIT,
-] as const;
-
-export function isBrandOnlySettingsPath(pathname: string): boolean {
-  const path = pathname.split(QUERY_OR_HASH_PATTERN)[0] ?? pathname;
-
-  return BRAND_ONLY_SETTINGS_PREFIXES.some(
-    (prefix) => path === prefix || path.startsWith(`${prefix}/`),
-  );
-}
-
 function workspaceSurfacePath(pathname: string): string {
   const parts = pathname.split('/').filter(Boolean);
   if (parts.length < 3) {
@@ -766,9 +701,7 @@ function toOrganizationScopePath(brandScopedPath: string): string {
     ? brandScopedPath
     : `/${brandScopedPath}`;
 
-  return isBrandOnlySettingsPath(path) || isBrandOnlyConnectorsHref(path)
-    ? APP_ROUTES.SETTINGS.BRANDS
-    : path;
+  return isBrandSettingsModalHref(path) ? APP_ROUTES.SETTINGS.BRANDS : path;
 }
 
 /**

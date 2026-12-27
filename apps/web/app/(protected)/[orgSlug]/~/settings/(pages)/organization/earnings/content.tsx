@@ -171,13 +171,15 @@ export default function SettingsEarningsPage() {
         </div>
 
         <MetricCardGrid columns={3}>
-          <MetricCard
-            appearance="inset"
-            isLoading={isLoading}
-            label={translate('stats.earnedBalance')}
-            size="sm"
-            value={credits(data?.earnedBalance ?? 0)}
-          />
+          {data?.earnedBalance === null ? null : (
+            <MetricCard
+              appearance="inset"
+              isLoading={isLoading}
+              label={translate('stats.earnedBalance')}
+              size="sm"
+              value={credits(data?.earnedBalance ?? 0)}
+            />
+          )}
           <MetricCard
             appearance="inset"
             isLoading={isLoading}

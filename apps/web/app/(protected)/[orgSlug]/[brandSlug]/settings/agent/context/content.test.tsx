@@ -7,20 +7,32 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BrandSettingsAgentContextPage from './content';
 
-const { archiveMock, previewMock, refreshMock, state } = vi.hoisted(() => ({
-  archiveMock: vi.fn().mockResolvedValue(undefined),
-  previewMock: vi.fn(),
-  refreshMock: vi.fn(),
-  state: { current: null as unknown },
-}));
+const { archiveMock, location, previewMock, refreshMock, state } = vi.hoisted(
+  () => ({
+    archiveMock: vi.fn().mockResolvedValue(undefined),
+    location: { search: '' },
+    previewMock: vi.fn(),
+    refreshMock: vi.fn(),
+    state: { current: null as unknown },
+  }),
+);
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
 });
 
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/acme/brand/workspace/overview',
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(location.search),
+}));
+
 vi.mock('@hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ href: (path: string) => `/acme/brand${path}` }),
+  useOrgUrl: () => ({
+    brandSlug: 'brand',
+    href: (path: string) => `/acme/brand${path}`,
+  }),
 }));
 
 vi.mock('@ui/layout/container/Container', () => ({
@@ -153,7 +165,21 @@ function pageState(
 describe('BrandSettingsAgentContextPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    location.search = '';
     state.current = pageState();
+  });
+
+  it('keeps its edit links in the Settings modal when it is open there', () => {
+    location.search = 'settings=brand%2Fagent%2Fcontext';
+    render(<BrandSettingsAgentContextPage />);
+
+    const voice = screen.getByTestId('agent-context-layer-voice');
+    expect(
+      within(voice).getByRole('link', { name: 'Open Brand voice' }),
+    ).toHaveAttribute(
+      'href',
+      '/acme/brand/workspace/overview?settings=brand%2Fbrand-kit#voice',
+    );
   });
 
   it('shows each layer with its status, edit link, and empty-state nudge', () => {
@@ -174,10 +200,16 @@ describe('BrandSettingsAgentContextPage', () => {
     ).toBeInTheDocument();
     expect(
       within(voice).getByRole('link', { name: 'Open Brand voice' }),
-    ).toHaveAttribute('href', '/acme/brand/settings/brand-kit#voice');
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=brand%2Fbrand-kit#voice'),
+    );
     expect(
       within(voice).getByRole('link', { name: 'Run interview' }),
-    ).toHaveAttribute('href', '/acme/brand/settings/brand-kit/setup');
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=brand%2Fbrand-kit%2Fsetup'),
+    );
 
     const prompting = screen.getByTestId('agent-context-layer-prompting');
     expect(

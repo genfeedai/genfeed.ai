@@ -15,6 +15,10 @@ import {
   type DraftModelChoicesSaver,
   takeDraftModelChoices,
 } from '@genfeedai/agent/utils/draft-model-choices.util';
+import {
+  removeUnsentMessage,
+  returnToComposer,
+} from '@genfeedai/agent/utils/return-unsent-message.util';
 import { syncAgentThreadFromTurn } from '@genfeedai/agent/utils/sync-agent-thread-from-turn';
 import {
   type AgentExternalRuntimeKey,
@@ -539,7 +543,6 @@ export function runDesktopCliAgentTurn(params: {
     options?.signal?.addEventListener('abort', handleAbort, { once: true });
 
     const configValues = store.getState().acpConfigValues[runtimeKey];
-    const selectedSpecialistRole = store.getState().selectedSpecialistRole;
 
     bridge.agentRuntime
       .startTurn({
@@ -551,9 +554,6 @@ export function runDesktopCliAgentTurn(params: {
         ...(pageContext ? { pageContext } : {}),
         prompt: content,
         runtimeKey,
-        ...(selectedSpecialistRole
-          ? { specialistRole: selectedSpecialistRole }
-          : {}),
         threadId,
         turnId,
         ...(workspaceFolder ? { workspaceFolder } : {}),
@@ -599,8 +599,16 @@ export function runDesktopCliAgentTurn(params: {
         }));
       })
       .catch((error: unknown) => {
+        // Desktop refused the turn before it ran, so nothing was saved: the
+        // message goes back into the composer instead of failing the thread.
+        removeUnsentMessage({
+          before: thread,
+          messageId: userMessageId,
+          runId,
+          threadId,
+        });
         settle('failed');
-        store.getState().setError(readErrorMessage(error));
+        returnToComposer(content, threadId, readErrorMessage(error));
       });
   });
 }

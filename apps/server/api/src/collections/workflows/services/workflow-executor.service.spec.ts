@@ -1279,6 +1279,59 @@ describe('WorkflowExecutorService', () => {
       expect(engineAdapter.executeNode).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ['resume', true],
+      ['provider-callback', false],
+    ])(
+      'reopens a failed run for its unpaid steps only when a person asks (%s)',
+      async (type, isReopened) => {
+        const recorded: unknown[][] = [];
+        buildFunded();
+        executionsService.findOne.mockResolvedValue({
+          id: 'exec-1',
+          metadata: {},
+          nodeResults: [],
+          organizationId: 'org-1',
+          status: WorkflowExecutionStatus.FAILED,
+          trigger: WorkflowExecutionTrigger.MANUAL,
+          userId: 'user-1',
+          workflowId: 'workflow-1',
+          workflowVersionId: WORKFLOW_VERSION_ID,
+        });
+        const funded = new WorkflowExecutorService(
+          prisma as never,
+          logger as never,
+          engineAdapter as never,
+          executionsService as never,
+          queueService as never,
+          websocketService as never,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          {
+            recordResume: async (...args: unknown[]) => {
+              recorded.push(args);
+              throw new Error('stop here');
+            },
+          } as never,
+        );
+
+        await expect(
+          funded.continueExistingExecution('exec-1', {
+            data: {},
+            organizationId: 'org-1',
+            platform: 'manual',
+            type,
+            userId: 'user-1',
+          }),
+        ).rejects.toThrow('stop here');
+
+        expect(recorded).toEqual([['exec-1', 'org-1', isReopened]]);
+      },
+    );
+
     it('refuses the approval and tells the reviewer what to do', async () => {
       const funded = buildFunded();
       const convert = engineAdapter.convertToExecutableWorkflow;
@@ -2023,6 +2076,31 @@ describe('WorkflowExecutorService', () => {
         expect(engineAdapter.executeNode).not.toHaveBeenCalled();
       },
     );
+
+    it('fails a run whose stand-in no longer has the role, though still a member (#14652)', async () => {
+      prisma.member.findFirst.mockImplementation(async ({ where }) =>
+        where.role ? null : { id: 'member-1' },
+      );
+      executionsService.findOne.mockResolvedValue({
+        id: 'exec-demoted',
+        organizationId: 'org-1',
+        result: { metadata: { actingForOwnerUserId: 'owner-1' } },
+        startedAt: new Date('2026-01-01T00:00:00.000Z'),
+        status: WorkflowExecutionStatus.PENDING,
+        userId: 'demoted-user',
+        workflowId: 'workflow-1',
+        workflowVersionId: WORKFLOW_VERSION_ID,
+      });
+      executionsService.completeExecution.mockResolvedValue({ metadata: {} });
+
+      const result = await service.continueExistingExecution(
+        'exec-demoted',
+        triggerEvent,
+      );
+
+      expect(result.status).toBe(WorkflowExecutionStatus.FAILED);
+      expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+    });
 
     it.each([undefined, null, 42, {}, '', '  \t'])(
       'blocks continuation with invalid recorded actor %j before hydration',

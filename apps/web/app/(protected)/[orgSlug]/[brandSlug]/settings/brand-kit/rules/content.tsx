@@ -6,11 +6,11 @@ import type {
   ICreateHarnessProfilePayload,
   IHarnessProfile,
 } from '@genfeedai/contracts/interfaces';
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { HarnessProfilesService } from '@genfeedai/services/ai/harness-profiles.service';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useQueryClient } from '@tanstack/react-query';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
@@ -161,7 +161,7 @@ export default function BrandContentRulesPage() {
   const translate = useTranslations('pages.brandHarnessSettings');
   const receiptTranslate = useTranslations('pages.generationReceipts');
   const { brand, brandId, hasBrandId, isLoading } = useBrandDetail();
-  const { href } = useOrgUrl();
+  const href = useSettingsHref();
   const getHarnessProfilesService = useAuthedService((token: string) =>
     HarnessProfilesService.getInstance(token),
   );

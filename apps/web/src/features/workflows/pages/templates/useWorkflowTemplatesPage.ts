@@ -11,6 +11,7 @@ import {
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import {
   getJsonApiErrorMember,
   getJsonApiErrorMessage,
@@ -61,7 +62,8 @@ function templateActionError(
 export function useWorkflowTemplatesPage({
   navigation = 'replace',
 }: WorkflowTemplatesPageOptions = {}) {
-  const { href, orgHref, orgSlug, brandSlug } = useOrgUrl();
+  const { href, orgSlug, brandSlug } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const { isLoaded, userId } = useAuthIdentity();
   const {
     isRouteConfirmed,
@@ -483,7 +485,7 @@ export function useWorkflowTemplatesPage({
   return {
     state,
     previewOnly,
-    subscriptionHref: orgHref(APP_ROUTES.SETTINGS.SUBSCRIPTION),
+    subscriptionHref: settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION),
     dispatch,
     href,
     detailsItem,

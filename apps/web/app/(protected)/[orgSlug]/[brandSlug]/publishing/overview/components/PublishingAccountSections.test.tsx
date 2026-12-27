@@ -9,8 +9,9 @@ import type { PublishingOverviewHealthRow } from '@/features/posts/props/publish
 import AccountHealthSection from './AccountHealthSection';
 import CadenceGapsSection from './CadenceGapsSection';
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
@@ -76,7 +77,7 @@ describe('publishing account sections', () => {
       screen.getByRole('link', {
         name: /healthReconnectAction.*Studio account.*instagram/,
       }),
-    ).toHaveAttribute('href', '?connectors=socials');
+    ).toHaveAttribute('href', '?settings=brand%2Faccounts');
   });
 
   it('falls back to account initials when credential identity is missing', () => {
@@ -111,7 +112,7 @@ describe('publishing account sections', () => {
     expect(screen.getByText('cadenceNeverPublished')).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: /cadenceReconnectAction/ }),
-    ).toHaveAttribute('href', '?connectors=socials');
+    ).toHaveAttribute('href', '?settings=brand%2Faccounts');
   });
 
   it('keeps a long account name available through a tooltip', async () => {

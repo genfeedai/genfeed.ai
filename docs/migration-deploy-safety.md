@@ -48,6 +48,12 @@ The existing deploy concurrency group serializes hosted releases; external
 out-of-band ECS changes during the verification/migration window are unsupported.
 Do not roll back to a release predating the retirement marker after contracting.
 
+Prisma runs the statements of a migration one by one, and PostgreSQL ignores
+`SET LOCAL` outside a transaction. A new migration that uses it must put it
+between `BEGIN;` and `COMMIT;`, together with the statements it covers. Keep
+`CREATE INDEX CONCURRENTLY` outside: PostgreSQL cannot run it in a transaction.
+CI rejects both mistakes in added migrations.
+
 Applied migration files are immutable, including their comments: Prisma records
 checksums. CI rejects edits/deletions/renames to SQL present at the diff base.
 Repair historical mistakes with a reviewed forward migration or compatible

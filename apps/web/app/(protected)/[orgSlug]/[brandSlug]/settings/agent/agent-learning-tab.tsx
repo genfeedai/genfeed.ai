@@ -23,7 +23,7 @@ import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useConnectorsModal } from '@/features/connectors/modal/use-connectors-modal';
+import { useSettingsModal } from '@/features/settings/modal/use-settings-modal';
 import type {
   AgentLearningStatusProps,
   AgentLearningTabProps,
@@ -96,7 +96,7 @@ function LearningStatus({
   isCurrent,
 }: AgentLearningStatusProps) {
   const translate = useTranslations('pages.brandHarnessSettings.learning');
-  const connectors = useConnectorsModal();
+  const settingsModal = useSettingsModal();
   const scope = useCollectionScope();
   const role = useUserRole();
   const canManage = role === MemberRole.OWNER || role === MemberRole.ADMIN;
@@ -331,7 +331,7 @@ function LearningStatus({
               canManage
                 ? {
                     label: translate('connectAccount'),
-                    onClick: () => connectors.open('socials'),
+                    onClick: () => settingsModal.open('brand/accounts'),
                   }
                 : undefined
             }

@@ -13,7 +13,7 @@ import {
 } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 import type { OnboardingAccessMode } from '@genfeedai/contracts/interfaces';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
@@ -186,7 +186,7 @@ export default function SummaryContent() {
 
     setPendingMode('byok');
     await persistAccessMode('byok');
-    push(getConnectorsLandingPath('api-keys'));
+    push(getSettingsLandingPath('organization/api-keys'));
   };
 
   const handleContinueSelfHosted = async () => {
@@ -323,7 +323,7 @@ export default function SummaryContent() {
                 wrapperClassName="w-full md:w-auto"
               >
                 <Link
-                  href={getConnectorsLandingPath('api-keys')}
+                  href={getSettingsLandingPath('organization/api-keys')}
                   onClick={(event) => {
                     void handleByokClick(event);
                   }}

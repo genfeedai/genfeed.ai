@@ -16,9 +16,11 @@ import {
   type PostBatchScheduleResult,
   type PostBatchScheduleTarget,
 } from '@api/collections/posts/services/post-batch-schedule.util';
+import { assertPostCampaignMembership } from '@api/collections/posts/services/post-campaign-membership.util';
 import { listPostContentMentions } from '@api/collections/posts/services/post-content-mentions.read';
 import type { PostCreateInput } from '@api/collections/posts/services/post-create.types';
 import { normalizePostDocument } from '@api/collections/posts/services/post-document-projection.util';
+import type { GenerationPlaceholderOutcome } from '@api/collections/posts/services/post-generation-placeholder.util';
 import {
   createPostIngredientLinks,
   flattenLoadedPostIngredients,
@@ -28,6 +30,7 @@ import {
   createPostChildWithLearning,
   type GeneratedDraftEditScope,
   type PostLearningMutationContext,
+  type PostLearningPatch,
   patchPostWithLearning,
   removePostWithLearning,
 } from '@api/collections/posts/services/post-learning-mutation.util';
@@ -51,6 +54,7 @@ import {
 import { queueYoutubePostUpload } from '@api/collections/posts/services/post-youtube-upload.util';
 import { ScheduledPostWorkflowQueueService } from '@api/collections/posts/services/scheduled-post-workflow-queue.service';
 import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
 import { scopedWhere } from '@api/index';
@@ -113,6 +117,13 @@ export type PostUpdateInput = Partial<UpdatePostDto> &
     userId?: string;
   };
 
+const DEFAULT_POPULATE: PopulateOption[] = [
+  PopulatePatterns.ingredientsMinimal,
+  PopulatePatterns.credentialMinimal,
+  PopulatePatterns.userMinimal,
+  PopulatePatterns.brandMinimal,
+];
+
 @Traced()
 @Injectable()
 export class PostsService extends BaseService<
@@ -136,12 +147,8 @@ export class PostsService extends BaseService<
 
   async create(
     dto: PostCreateInput,
-    populate: PopulateInput = [
-      PopulatePatterns.ingredientsMinimal,
-      PopulatePatterns.credentialMinimal,
-      PopulatePatterns.userMinimal,
-      PopulatePatterns.brandMinimal,
-    ],
+    populate: PopulateInput = DEFAULT_POPULATE,
+    options: { isGenerationPlaceholder?: boolean } = {},
   ): Promise<PostDocument> {
     const dtoRecord = dto as unknown as Record<string, unknown>;
     const {
@@ -177,7 +184,7 @@ export class PostsService extends BaseService<
     prismaWriteData.visibility = visibility;
     assertPublishTarget(executionState, dto.credentialId, dto.platform);
     assertVisibilitySupported(visibility, dto.platform);
-    await this.assertCampaignMembership(dto);
+    await assertPostCampaignMembership(this.prisma, dto);
     await assertPublishingPaymentAdmission(this.prisma, prismaWriteData);
     if (executionState === TargetExecutionState.SCHEDULED) {
       // Choke point for #5193: every caller of `create()` that schedules a
@@ -217,7 +224,9 @@ export class PostsService extends BaseService<
       return child;
     }
     if (
-      needsScheduledPublishApproval(executionState) ||
+      // A placeholder waits in PUBLISHING without content; nothing may send it.
+      (!options.isGenerationPlaceholder &&
+        needsScheduledPublishApproval(executionState)) ||
       requiresStrategyCadenceAdmission(prismaWriteData)
     )
       return this.createAdmittedPost(prismaWriteData, populate, dto.userId);
@@ -284,12 +293,7 @@ export class PostsService extends BaseService<
 
   findOne(
     params: Record<string, unknown>,
-    populate: PopulateInput = [
-      PopulatePatterns.ingredientsMinimal,
-      PopulatePatterns.credentialMinimal,
-      PopulatePatterns.userMinimal,
-      PopulatePatterns.brandMinimal,
-    ],
+    populate: PopulateInput = DEFAULT_POPULATE,
   ): Promise<PostDocument | null> {
     return super.findOne(params, populate).then((post) => {
       // Every route that opens, edits or deletes one post by id loads it here.
@@ -356,8 +360,37 @@ export class PostsService extends BaseService<
     if (!id) throw new ValidationException('Document ID is required');
     if (!dto || typeof dto !== 'object')
       throw new ValidationException('Update data is required');
+    return this.applyPatch({ id, dto, populate, draftScope, actorUserId });
+  }
+
+  /**
+   * Ends a generation run's own placeholder: the written text as a draft, or a
+   * failure. The one way out of PUBLISHING besides the publisher's; answers
+   * null and changes nothing once the row is anything but that placeholder.
+   */
+  async finishGenerationPlaceholder(
+    id: string,
+    organizationId: string,
+    dto: PostUpdateInput & {
+      targetExecutionState: GenerationPlaceholderOutcome;
+    },
+    populate: PopulateInput = [],
+  ): Promise<PostDocument | null> {
+    try {
+      return await this.applyPatch({
+        id,
+        dto,
+        populate,
+        placeholder: { organizationId, outcome: dto.targetExecutionState },
+      });
+    } catch (error: unknown) {
+      if (error instanceof NotFoundException) return null;
+      throw error;
+    }
+  }
+
+  private async applyPatch(patch: PostLearningPatch): Promise<PostDocument> {
     const context = this.postLearningContext();
-    const patch = { id, dto, populate, draftScope, actorUserId };
     const result = await withLearningFenceEscalation((fenceScope) =>
       this.prisma.$transaction((tx) =>
         patchPostWithLearning(tx, context, patch, fenceScope),
@@ -471,30 +504,6 @@ export class PostsService extends BaseService<
     await this.cacheService?.invalidateByTags(
       buildWriteCacheTags(this.collectionName, organizationId),
     );
-  }
-
-  private async assertCampaignMembership(dto: PostCreateInput): Promise<void> {
-    if (!dto.campaignId) {
-      return;
-    }
-    const organizationId = dto.organizationId;
-    if (!organizationId) {
-      throw new BadRequestException(
-        'Campaign membership requires an organization id.',
-      );
-    }
-    const campaign = await this.prisma.campaign.findFirst({
-      select: { id: true },
-      where: scopedWhere(organizationId, {
-        ...(dto.brandId ? { brandId: dto.brandId } : {}),
-        id: dto.campaignId,
-      }),
-    });
-    if (!campaign) {
-      throw new BadRequestException(
-        `Campaign '${dto.campaignId}' is unavailable in this organization`,
-      );
-    }
   }
 
   protected override normalizeDocument(document: unknown): PostDocument {
@@ -633,12 +642,7 @@ export class PostsService extends BaseService<
   @HandleErrors('create thread', 'posts')
   async createThread(
     threadPosts: PostCreateInput[],
-    populate: PopulateOption[] = [
-      PopulatePatterns.ingredientsMinimal,
-      PopulatePatterns.credentialMinimal,
-      PopulatePatterns.userMinimal,
-      PopulatePatterns.brandMinimal,
-    ],
+    populate: PopulateOption[] = DEFAULT_POPULATE,
   ): Promise<PostDocument[]> {
     const createdPosts: PostDocument[] = [];
 
@@ -684,12 +688,7 @@ export class PostsService extends BaseService<
   async getChildren(
     parentId: string,
     organizationId: string,
-    _populate: PopulateOption[] = [
-      PopulatePatterns.ingredientsMinimal,
-      PopulatePatterns.credentialMinimal,
-      PopulatePatterns.userMinimal,
-      PopulatePatterns.brandMinimal,
-    ],
+    _populate: PopulateOption[] = DEFAULT_POPULATE,
     limit: number = 100,
   ): Promise<PostDocument[]> {
     const safeLimit = Math.min(limit, 500);
@@ -771,12 +770,7 @@ export class PostsService extends BaseService<
   async addThreadReply(
     parentId: string,
     dto: PostCreateInput,
-    populate: PopulateOption[] = [
-      PopulatePatterns.ingredientsMinimal,
-      PopulatePatterns.credentialMinimal,
-      PopulatePatterns.userMinimal,
-      PopulatePatterns.brandMinimal,
-    ],
+    populate: PopulateOption[] = DEFAULT_POPULATE,
   ): Promise<PostDocument> {
     const parentPost = await this.findOne({ id: parentId });
     if (!parentPost) {
@@ -825,12 +819,7 @@ export class PostsService extends BaseService<
       organizationId: string;
       userId: string;
     },
-    populate: PopulateOption[] = [
-      PopulatePatterns.ingredientsMinimal,
-      PopulatePatterns.credentialMinimal,
-      PopulatePatterns.userMinimal,
-      PopulatePatterns.brandMinimal,
-    ],
+    populate: PopulateOption[] = DEFAULT_POPULATE,
   ): Promise<PostDocument> {
     const originalPost = await this.findOne(
       scopedWhere(dto.organizationId, { id: originalPostId }),
@@ -895,12 +884,7 @@ export class PostsService extends BaseService<
   async getFullThread(
     postId: string,
     organizationId: string,
-    populate: PopulateOption[] = [
-      PopulatePatterns.ingredientsMinimal,
-      PopulatePatterns.credentialMinimal,
-      PopulatePatterns.userMinimal,
-      PopulatePatterns.brandMinimal,
-    ],
+    populate: PopulateOption[] = DEFAULT_POPULATE,
     maxPosts: number = 500,
   ): Promise<PostDocument[]> {
     const post = await this.findOne(

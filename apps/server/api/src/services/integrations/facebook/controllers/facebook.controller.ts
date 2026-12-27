@@ -10,6 +10,7 @@ import {
   claimOAuthVerifyCredential,
   verifiedOAuthState,
 } from '@api/collections/credentials/utils/oauth-verify-claim.util';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -46,6 +47,7 @@ import {
 import type { Request } from 'express';
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('services/facebook')
 export class FacebookController {
   private readonly constructorName: string = String(this.constructor.name);
@@ -149,8 +151,6 @@ export class FacebookController {
         );
       }
 
-      const { organizationId } = credential;
-
       const { accessToken, expiresIn, scope } =
         await this.facebookService.exchangeAuthCodeForAccessToken(body.code);
 
@@ -186,37 +186,35 @@ export class FacebookController {
       // is the channel posts and comments belong to. With several Pages the
       // credential keeps its token and waits for `POST :credentialId/select-
       // page`; the serialized credential then reports `needsAccountSelection`.
-      // A user with no Page keeps the user-level connection, which is all Meta
-      // Ads needs.
+      const connection = {
+        accessToken,
+        accessTokenExpiry: expiresIn
+          ? new Date(Date.now() + expiresIn * 1000)
+          : undefined,
+        isDeleted: false,
+        oauthState: verifiedOAuthState(body.state),
+        ...buildGrantedScopesCredentialPatch(grantedScopes),
+      };
+
+      if (pages.length === 0) {
+        return serializeSingle(
+          request,
+          CredentialSerializer,
+          await this.pageConnection.settleWithoutPage(
+            credential,
+            profile,
+            connection,
+          ),
+        );
+      }
+
       let updatedCredential = await this.credentialsService.patch(
         credential.id,
-        {
-          accessToken,
-          accessTokenExpiry: expiresIn
-            ? new Date(Date.now() + expiresIn * 1000)
-            : undefined,
-          isConnected: pages.length === 0,
-          isDeleted: false,
-          oauthState: verifiedOAuthState(body.state),
-          ...buildGrantedScopesCredentialPatch(grantedScopes),
-        },
+        { ...connection, isConnected: false },
       );
 
       const [onlyPage] = pages;
-      if (pages.length === 0) {
-        updatedCredential = await this.credentialsService.updateExternalProfile(
-          updatedCredential.id,
-          organizationId,
-          {
-            avatarUrl: profile.picture?.data?.url,
-            // A personal Facebook profile has no public @handle through Graph —
-            // only a name and (private) email. Never persist either as a handle.
-            handle: undefined,
-            id: credential.externalId || profile.id,
-            name: profile.name,
-          },
-        );
-      } else if (pages.length === 1 && onlyPage) {
+      if (pages.length === 1 && onlyPage) {
         const [connected] = await this.pageConnection.connectPages(
           updatedCredential,
           [onlyPage],

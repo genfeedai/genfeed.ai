@@ -17,8 +17,9 @@ const api = vi.hoisted(() => ({
   sample: { durationSeconds: 90, isTooQuiet: false },
 }));
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock('next-intl', async () => {
@@ -197,7 +198,7 @@ describe('VoiceStudio', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Open Integrations' }),
-    ).toHaveAttribute('href', '?connectors=providers');
+    ).toHaveAttribute('href', '?settings=organization%2Fintegrations');
   });
 
   it('offers a retry when the connected accounts cannot be read', async () => {

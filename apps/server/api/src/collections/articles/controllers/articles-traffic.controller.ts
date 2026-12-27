@@ -1,6 +1,7 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { ArticleTrafficQueryDto } from '@api/collections/articles/dto/article-traffic-query.dto';
 import { ArticleTrafficService } from '@api/collections/articles/services/article-traffic.service';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -12,6 +13,7 @@ import type { ArticleTraffic } from '@genfeedai/contracts/interfaces/content/art
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 
 @AutoSwagger()
+@AssignedBrandsOnly()
 @Controller('articles')
 @UseGuards(RolesGuard)
 export class ArticlesTrafficController {

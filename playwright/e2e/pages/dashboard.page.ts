@@ -12,7 +12,7 @@ export const ACTIVITY_URL = new RegExp(
  * Page Object Model for the Dashboard/Overview Page
  *
  * Provides an abstraction layer for interacting with the main dashboard
- * including navigation, activity feed, and analytics widgets.
+ * including navigation, the attention queue, and the brand's results.
  *
  * @module dashboard.page
  */
@@ -30,7 +30,6 @@ export class DashboardPage {
   readonly navStudio: Locator;
   readonly navActivities: Locator;
   readonly navEditor: Locator;
-  readonly navSettings: Locator;
 
   // User menu
   readonly userMenuButton: Locator;
@@ -41,11 +40,11 @@ export class DashboardPage {
   // Actionable review and account attention queue.
   readonly attentionSection: Locator;
 
-  // Activity feed — the operational-home activity surface
-  // (`ActivitySurface` in operational-home-sections.tsx).
-  readonly activitySection: Locator;
-  readonly activityList: Locator;
-  readonly activityItem: Locator;
+  // The brand's results below the attention queue
+  // (`BrandPerformanceOverview`).
+  readonly performanceSection: Locator;
+  readonly accountRow: Locator;
+  readonly publishedRow: Locator;
 
   // Quick actions
   readonly quickActionsSection: Locator;
@@ -90,9 +89,6 @@ export class DashboardPage {
     this.navEditor = this.sidebar
       .locator(`a[href*="${APP_ROUTES.STUDIO.EDITOR}"]`)
       .first();
-    this.navSettings = this.sidebar
-      .locator(`a[href*="${APP_ROUTES.SETTINGS.ROOT}"]`)
-      .first();
 
     // User menu
     this.userMenuButton = page
@@ -113,12 +109,14 @@ export class DashboardPage {
     // Attention queue
     this.attentionSection = page.getByTestId('operational-home-needs-you');
 
-    // Activity feed
-    this.activitySection = page.getByTestId('operational-home-activity');
-    this.activityList = page.locator(
-      '[data-testid="activity-list"], ul[role="list"]',
-    );
-    this.activityItem = page.getByTestId('operational-home-activity-row');
+    // Brand results
+    this.performanceSection = page.getByTestId('operational-home-performance');
+    this.accountRow = page
+      .getByTestId('operational-home-accounts')
+      .locator('tbody tr');
+    this.publishedRow = page
+      .getByTestId('operational-home-published')
+      .locator('tbody tr');
 
     // Quick actions
     this.quickActionsSection = page.locator(
@@ -259,14 +257,6 @@ export class DashboardPage {
     );
   }
 
-  async navigateToSettings(): Promise<void> {
-    await this.#gotoOrClick(
-      this.navSettings,
-      APP_ROUTES.SETTINGS.PERSONAL,
-      /settings/,
-    );
-  }
-
   /**
    * Open the user menu
    */
@@ -301,20 +291,6 @@ export class DashboardPage {
   }
 
   /**
-   * Get the number of activity items
-   */
-  async getActivityCount(): Promise<number> {
-    return await this.activityItem.count();
-  }
-
-  /**
-   * Get activity item text by index
-   */
-  async getActivityText(index = 0): Promise<string> {
-    return (await this.activityItem.nth(index).textContent()) || '';
-  }
-
-  /**
    * Click on a quick action button
    */
   async clickQuickAction(action: 'video' | 'image' | 'upload'): Promise<void> {
@@ -343,11 +319,6 @@ export class DashboardPage {
 
   async assertTopbarVisible(): Promise<void> {
     await expect(this.topbar).toBeVisible();
-  }
-
-  async assertActivitiesDisplayed(minCount = 1): Promise<void> {
-    const count = await this.getActivityCount();
-    expect(count).toBeGreaterThanOrEqual(minCount);
   }
 
   async assertAttentionDisplayed(): Promise<void> {

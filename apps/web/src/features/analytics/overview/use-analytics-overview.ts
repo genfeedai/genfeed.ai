@@ -8,6 +8,7 @@ import {
 } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { DashboardScopePreferences } from '@genfeedai/contracts/interfaces';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { getDateRangeWithDefaults } from '@helpers/utils/date-range.util';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
@@ -24,7 +25,6 @@ import type {
   AnalyticsOverviewHeroContent,
 } from '@/features/analytics/props/analytics-overview-hero.props';
 import { buildAnalyticsPerformanceQuery } from '@/features/analytics/reporting-selection';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import { useAnalytics } from '@/hooks/data/analytics/use-analytics/use-analytics';
 import { useLeaderboards } from '@/hooks/data/analytics/use-leaderboards/use-leaderboards';
 import { useTopPosts } from '@/hooks/data/analytics/use-top-posts/use-top-posts';
@@ -48,7 +48,7 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
     UsersService.getInstance(token),
   );
   const { href } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const { brandId } = useCollectionScope();
   const { dateRange, refreshTrigger, filters } = useAnalyticsContext();
   const hasReportingSelection = Boolean(
@@ -313,8 +313,8 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
 
   const connectAccountsHref =
     scope === PageScope.SUPERADMIN
-      ? connectorsHref('providers')
-      : connectorsHref('socials');
+      ? settingsModalHref('organization/integrations')
+      : settingsModalHref('brand/accounts');
 
   const heroContent = useMemo<AnalyticsOverviewHeroContent | null>(() => {
     // Active dashboards need no status strip — metrics and charts carry the page.

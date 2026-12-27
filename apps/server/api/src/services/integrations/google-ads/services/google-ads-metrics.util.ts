@@ -47,7 +47,7 @@ export function buildGoogleAdsEntityMetricsQuery({
 }: GoogleAdsEntityMetricsParams): string {
   const { id, parent, resource } = ENTITY_REPORTS[level];
   const conditions: string[] = [];
-  if (parent) {
+  if (parent && parentId) {
     conditions.push(`${parent} = ${parentId}`);
   }
   if (dateRange) {
@@ -55,9 +55,22 @@ export function buildGoogleAdsEntityMetricsQuery({
       `segments.date BETWEEN '${dateRange.startDate}' AND '${dateRange.endDate}'`,
     );
   }
+  // An account keeps every ad it ever had; only the ones that ran matter here.
+  if (parent && !parentId) {
+    conditions.push('metrics.impressions > 0');
+  }
   const where = conditions.length ? ` WHERE ${conditions.join(' AND ')}` : '';
 
   return `SELECT ${id}, ${GOOGLE_ADS_METRIC_FIELDS} FROM ${resource}${where}`;
+}
+
+export function buildGoogleAdsDailyMetricsQuery(
+  dateRange: GoogleAdsEntityMetricsParams['dateRange'],
+): string {
+  const where = dateRange
+    ? ` WHERE segments.date BETWEEN '${dateRange.startDate}' AND '${dateRange.endDate}'`
+    : '';
+  return `SELECT segments.date, ${GOOGLE_ADS_METRIC_FIELDS} FROM customer${where}`;
 }
 
 export function toGoogleAdsEntityMetrics(

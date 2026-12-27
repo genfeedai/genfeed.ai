@@ -392,11 +392,25 @@ export class XAdsAdapter implements IAdsAdapter {
     ctx: AdsAdapterContext,
     adSetId?: string,
   ): Promise<UnifiedAd[]> {
+    return this.readAds(ctx, { lineItemId: adSetId });
+  }
+
+  async listAdsByIds(
+    ctx: AdsAdapterContext,
+    adIds: string[],
+  ): Promise<UnifiedAd[]> {
+    return this.readAds(ctx, { promotedTweetIds: adIds });
+  }
+
+  private async readAds(
+    ctx: AdsAdapterContext,
+    scope: { lineItemId?: string; promotedTweetIds?: string[] },
+  ): Promise<UnifiedAd[]> {
     const credentials = this.getCredentials(ctx);
     const promotedTweets = await this.xAdsService.listPromotedTweets(
       credentials,
       ctx.adAccountId,
-      adSetId,
+      scope,
     );
     const tweetsById = await this.readTweets(
       credentials,

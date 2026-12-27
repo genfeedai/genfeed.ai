@@ -1,5 +1,7 @@
 import type {
+  MetaAd,
   MetaAdCreative,
+  MetaGraphAd,
   MetaGraphAdCreative,
 } from '@api/services/integrations/meta-ads/interfaces/meta-ads.interface';
 
@@ -49,5 +51,21 @@ export function readMetaAdCreative(
     title:
       creative.title || link?.name || video?.title || feed?.titles?.[0]?.text,
     videoId: creative.video_id || video?.video_id || feedVideo?.video_id,
+  };
+}
+
+export function readMetaAd({
+  adset_id,
+  creative,
+  id,
+  name,
+  status,
+}: MetaGraphAd): MetaAd {
+  return {
+    adSetId: adset_id,
+    creative: creative && readMetaAdCreative(creative),
+    id,
+    name,
+    status,
   };
 }

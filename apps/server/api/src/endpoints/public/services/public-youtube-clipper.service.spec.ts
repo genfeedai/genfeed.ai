@@ -422,7 +422,8 @@ describe('PublicYoutubeClipperService', () => {
       stored = {
         ...storedSession,
         preview: {
-          jobId: `${cutJobId}-portrait`,
+          isVerticalJob: true,
+          jobId: 'vertical-job-1',
           recommendationId: 'moment-1',
           status: 'generating',
         },
@@ -446,10 +447,26 @@ describe('PublicYoutubeClipperService', () => {
     });
 
     it('is made vertical before the visitor sees it', async () => {
+      // The files service names each job itself and knows no other name.
+      const verticalJobId = 'bac6941b-789c-4c78-ab14-8e02756f1ca1';
       stored = {
         ...stored,
-        preview: { ...stored.preview, jobId: cutJobId },
+        preview: {
+          jobId: cutJobId,
+          recommendationId: 'moment-1',
+          status: 'generating',
+        },
       };
+      files.processVideo.mockResolvedValue({
+        jobId: verticalJobId,
+        status: 'queued',
+      });
+      files.getJobStatus.mockImplementation(async (jobId: string) => {
+        if (![cutJobId, verticalJobId].includes(jobId)) {
+          throw new Error('Job not found');
+        }
+        return { result: { s3Key, url: cdnUrl }, state: 'completed' };
+      });
 
       files.processVideo.mockRejectedValueOnce(
         new Error('Files queue unavailable'),

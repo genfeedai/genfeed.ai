@@ -270,7 +270,7 @@ test.describe('Workflows builder & canvas interactions', () => {
     );
     await expect(
       page.getByRole('link', { name: 'Manage subscription' }),
-    ).toHaveAttribute('href', '/test-org/~/settings/subscription');
+    ).toHaveAttribute('href', /[?&]settings=organization%2Fsubscription$/);
     await expect(page.getByRole('button', { name: /try again/i })).toHaveCount(
       0,
     );

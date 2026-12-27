@@ -110,7 +110,7 @@ describe('CreatorSubscriptionCard', () => {
     expect(await screen.findByText('Not enough credits')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Buy credits' })).toHaveAttribute(
       'href',
-      '/acme/~/settings/credits',
+      '/acme/~/agent?settings=organization%2Fcredits',
     );
   });
 

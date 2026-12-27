@@ -1,8 +1,10 @@
 import type { SendStreamMessageOptions } from '@genfeedai/agent/hooks/agent-chat-stream.types';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
-import { recordOf } from '@genfeedai/agent/stores/agent-chat.store.run';
-import { serializeAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
+import {
+  removeUnsentMessage,
+  returnToComposer,
+} from '@genfeedai/agent/utils/return-unsent-message.util';
 import {
   type AgentRemoteMessageRefusal,
   buildAgentLocalRunId,
@@ -33,16 +35,8 @@ export async function sendRemoteMessage(params: {
   const { content, describe, onStarted, options, threadId } = params;
   const store = useAgentChatStore;
   const isOpen = () => store.getState().activeThreadId === threadId;
-  const giveBack = (problem: RemoteMessageProblem) => {
-    store.getState().seedComposer(content, threadId, true);
-    if (isOpen()) {
-      store
-        .getState()
-        .setError(
-          serializeAgentError({ message: describe(problem), source: 'unsent' }),
-        );
-    }
-  };
+  const giveBack = (problem: RemoteMessageProblem) =>
+    returnToComposer(content, threadId, describe(problem));
   if (options?.attachments?.length || options?.artifactReferences?.length) {
     giveBack('attachments');
     return;
@@ -70,26 +64,7 @@ export async function sendRemoteMessage(params: {
     return;
   }
 
-  // Another turn may have started in the thread meanwhile.
-  if (recordOf(store.getState(), threadId).runId === runId) {
-    store.getState().transitionRun(threadId, { type: 'reset' });
-    // A reset says nothing about the thread, so its row would stay "Working".
-    if (before) {
-      const { attentionState, pendingInputCount, runStatus, runtimeState } =
-        before;
-      store.getState().updateThread(threadId, {
-        attentionState,
-        pendingInputCount,
-        runStatus,
-        runtimeState,
-      });
-    }
-  }
-  if (isOpen()) {
-    store.setState(({ messages }) => ({
-      messages: messages.filter(({ id }) => id !== messageId),
-    }));
-  }
+  removeUnsentMessage({ before, messageId, runId, threadId });
   // Stopped by the member: they no longer want it sent.
   if (result.refusal !== 'stopped') giveBack(result.refusal);
 }
