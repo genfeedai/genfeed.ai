@@ -4608,7 +4608,9 @@ describe('SocialInboxService', () => {
       const linkedIn = createContext();
       seedReconnect(linkedIn, CredentialPlatform.LINKEDIN);
       seedPosts(linkedIn, Platform.LINKEDIN);
-      linkedIn.linkedInService.listPostComments.mockResolvedValue([]);
+      linkedIn.linkedInService.listPostComments.mockResolvedValue({
+        comments: [],
+      });
       await linkedIn.service.ingestLinkedInComments(scope);
 
       for (const read of [
@@ -5163,9 +5165,9 @@ describe('SocialInboxService', () => {
           url: 'https://www.linkedin.com/feed/update/urn:li:share:123',
         },
       ]);
-      context.linkedInService.listPostComments.mockResolvedValue(
-        recordedComments,
-      );
+      context.linkedInService.listPostComments.mockResolvedValue({
+        comments: recordedComments,
+      });
     }
 
     it('normalizes recorded LinkedIn comments through the shared ingest path', async () => {

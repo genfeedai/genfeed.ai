@@ -715,11 +715,11 @@ export class SocialInboxIngestionService {
 
   private linkedInPorts() {
     return {
-      countExistingMessages: (query: {
+      countReceivedMessages: (query: {
         organizationId: string;
         platform: string;
         postId: string;
-      }) => this.countExistingMessages(query),
+      }) => this.countReceivedMessages(query),
       findConnectedCredentials: (
         inboxScope: SocialInboxScope,
         platform: PrismaCredentialPlatform,
@@ -932,13 +932,15 @@ export class SocialInboxIngestionService {
     return latest?.externalMessageId ?? undefined;
   }
 
-  private async countExistingMessages(query: {
+  /** A reply the brand wrote says nothing about how far the sync got. */
+  private async countReceivedMessages(query: {
     organizationId: string;
     platform: string;
     postId: string;
   }): Promise<number> {
     return this.prisma.socialMessage.count({
       where: scopedWhere(query.organizationId, {
+        direction: SocialMessageDirection.INBOUND,
         platform: query.platform,
         postId: query.postId,
       }),
