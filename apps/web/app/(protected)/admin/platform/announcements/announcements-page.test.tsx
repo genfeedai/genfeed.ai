@@ -6,8 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AnnouncementsPage from './announcements-page';
 
 const mocks = vi.hoisted(() => ({
+  broadcast: vi.fn(),
   getAnnouncements: vi.fn(),
-  notifications: { error: vi.fn(), success: vi.fn() },
+  notifications: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
 }));
 
 const isDesktopNavigationMock = vi.fn(() => true);
@@ -32,6 +33,7 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => async () => ({
+    broadcast: mocks.broadcast,
     getAnnouncements: mocks.getAnnouncements,
   }),
 }));
@@ -157,4 +159,67 @@ describe('AnnouncementsPage tweet count', () => {
 
     expect(screen.getByText('294')).toBeInTheDocument();
   });
+});
+
+describe('AnnouncementsPage Discord delivery', () => {
+  const announcement = (discordStatus: string) => ({
+    body: `Launch ${discordStatus}`,
+    channels: ['discord'],
+    createdAt: '2026-12-01T00:00:00.000Z',
+    discordStatus,
+    id: discordStatus,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    isDesktopNavigationMock.mockReturnValue(true);
+  });
+
+  it('shows in the history what Discord did with each announcement', async () => {
+    mocks.getAnnouncements.mockResolvedValue(
+      paginatedResponse(['delivered', 'failed', 'unknown'].map(announcement), {
+        totalDocs: 3,
+        totalPages: 1,
+      }),
+    );
+    render(<AnnouncementsPage defaultTab="history" />);
+
+    expect(await screen.findByText('Launch delivered')).toBeVisible();
+    expect(screen.getByText('Discord: delivered')).toBeVisible();
+    expect(screen.getByText('Discord: failed')).toBeVisible();
+    expect(screen.getByText('Discord: unknown')).toBeVisible();
+  });
+
+  it.each([
+    ['delivered', 'success', 'Announcement published'],
+    ['failed', 'error', 'Discord did not post the announcement'],
+    [
+      'unknown',
+      'warning',
+      'Discord did not confirm the announcement. Check the channel before you send it again.',
+    ],
+  ] as const)(
+    'tells the admin when a send is %s',
+    async (discordStatus, tone, message) => {
+      mocks.broadcast.mockResolvedValue(announcement(discordStatus));
+      mocks.getAnnouncements.mockResolvedValue(
+        paginatedResponse([], { totalDocs: 0, totalPages: 1 }),
+      );
+      const { container } = render(<AnnouncementsPage />);
+      const fill = (id: string, value: string) =>
+        fireEvent.change(container.querySelector(id) as HTMLElement, {
+          target: { value },
+        });
+      fill('#announcement-body', 'Launch day');
+      fill('#discord-channel-id', '1234567890');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+
+      await waitFor(() =>
+        expect(mocks.notifications[tone].mock.calls).toEqual([[message]]),
+      );
+      // The API accepts a list of channels and nothing else.
+      expect(mocks.broadcast.mock.calls[0]?.[0].channels).toEqual(['discord']);
+    },
+  );
 });

@@ -158,6 +158,10 @@ export default defineConfig({
         replacement: path.resolve(__dirname, '../serializers/src/index.ts'),
       },
       {
+        find: /^@genfeedai\/serializers\/(.*)$/,
+        replacement: path.resolve(__dirname, '../serializers/src/$1'),
+      },
+      {
         find: /^@serializers\/(.*)$/,
         replacement: path.resolve(__dirname, '../serializers/src/$1'),
       },
