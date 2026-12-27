@@ -115,8 +115,8 @@ describe('TaskActionsService', () => {
     await service.approve(taskId, organizationId, reviewerUserId);
 
     expect(audiences).toEqual([
-      { brandId: 'brand-1', organizationId },
-      { brandId: 'brand-1', organizationId },
+      { brandId: 'brand-1', organizationId, startedBy: baseTask.userId },
+      { brandId: 'brand-1', organizationId, startedBy: baseTask.userId },
     ]);
   });
 

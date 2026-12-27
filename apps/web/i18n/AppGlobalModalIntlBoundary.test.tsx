@@ -111,7 +111,7 @@ function UnavailableShellProbe() {
         description={platform('description')}
         resetErrorBoundary={() => undefined}
       />
-      <span>{landing('noBrandAccess')}</span>
+      <span>{landing('brandUnavailable')}</span>
       <span>{routing('failure.title')}</span>
     </>
   );
@@ -153,7 +153,7 @@ describe('host global modal catalog boundary', () => {
       screen.getByText(pages.platformFlags.unavailable.title),
     ).toBeTruthy();
     expect(
-      screen.getByText(pages.organizationLanding.noBrandAccess),
+      screen.getByText(pages.organizationLanding.brandUnavailable),
     ).toBeTruthy();
     expect(
       screen.getByText(pages.organizationRouting.failure.title),

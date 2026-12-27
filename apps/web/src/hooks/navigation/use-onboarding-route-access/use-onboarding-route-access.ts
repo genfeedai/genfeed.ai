@@ -1,14 +1,10 @@
 'use client';
 
-import {
-  hasSingleStepOnboarding,
-  isCloudDeployment,
-} from '@genfeedai/config/deployment';
+import { hasSingleStepOnboarding } from '@genfeedai/config/deployment';
 import { useAccessState } from '@genfeedai/contexts/providers/access-state/access-state.provider';
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { getBrandOrganizationAccountType } from '@genfeedai/contexts/user/brand-context/brand-context.helpers';
 import { useCurrentUser } from '@genfeedai/contexts/user/user-context/user-context';
-import { MemberRole } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   getResumeStep,
@@ -18,6 +14,7 @@ import {
 import { getPlaywrightAuthState } from '@genfeedai/helpers/auth/auth.helper';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
 import { useMemo } from 'react';
+import { useHasNoAssignedBrand } from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 
 export function useOnboardingRouteAccess(pathname: string) {
   const { isLoaded: isAuthLoaded, isSignedIn } = useAuthIdentity();
@@ -33,14 +30,8 @@ export function useOnboardingRouteAccess(pathname: string) {
     isSuperAdmin,
     needsOnboarding,
   } = useAccessState();
-  const { selectedBrand, brands, isBrandScopeResolved } = useBrand();
-  const hasNoBrandAccess =
-    isCloudDeployment() &&
-    isBrandScopeResolved &&
-    brands.length === 0 &&
-    Boolean(accessState?.memberRole) &&
-    accessState?.memberRole !== MemberRole.OWNER &&
-    accessState?.memberRole !== MemberRole.ADMIN;
+  const { selectedBrand, brands } = useBrand();
+  const hasNoAssignedBrand = useHasNoAssignedBrand();
   const brand = selectedBrand ?? brands[0];
   const isOnboardingRoute = pathname.startsWith(APP_ROUTES.ONBOARDING.ROOT);
 
@@ -65,7 +56,7 @@ export function useOnboardingRouteAccess(pathname: string) {
       return null;
     }
 
-    if (hasNoBrandAccess) return null;
+    if (hasNoAssignedBrand) return null;
 
     if (needsOnboarding) {
       if (currentUser.isOnboardingCompleted === true) {
@@ -111,7 +102,7 @@ export function useOnboardingRouteAccess(pathname: string) {
     return null;
   }, [
     accessState,
-    hasNoBrandAccess,
+    hasNoAssignedBrand,
     brand,
     pathname,
     currentUser,

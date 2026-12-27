@@ -37,3 +37,21 @@ export function isProtectedWorkspaceRoute(pathname: string): boolean {
     pathname.startsWith(`${APP_ROUTE_PREFIXES.WORKSPACE}/`)
   );
 }
+
+/**
+ * Pages that are not about a brand's content: the account, the organization,
+ * the app catalog and the agent, which keeps its own threads open.
+ */
+const BRANDLESS_SECTIONS = new Set([
+  'admin',
+  'agent',
+  'apps',
+  'connect',
+  'settings',
+  'support',
+]);
+
+/** Whether a page shows a brand's content; a page no rule names does. */
+export function isProtectedBrandContentRoute(pathname: string): boolean {
+  return !BRANDLESS_SECTIONS.has(pathname.split('/')[1] ?? '');
+}

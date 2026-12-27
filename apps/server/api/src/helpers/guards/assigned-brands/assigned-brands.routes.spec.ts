@@ -1,3 +1,17 @@
+import { AuthBootstrapController } from '@api/auth/controllers/auth-bootstrap.controller';
+import { BrandsController } from '@api/collections/brands/controllers/brands.controller';
+import { BrandsSetupController } from '@api/collections/brands/controllers/brands-setup.controller';
+import { InvitationsController } from '@api/collections/members/controllers/invitations.controller';
+import { MembersController } from '@api/collections/members/controllers/members.controller';
+import { OrganizationsController } from '@api/collections/organizations/controllers/organizations.controller';
+import { OrganizationsMembersController } from '@api/collections/organizations/controllers/organizations-members.controller';
+import { OrganizationsOperationsController } from '@api/collections/organizations/controllers/organizations-operations.controller';
+import { OrganizationsSettingsController } from '@api/collections/organizations/controllers/organizations-settings.controller';
+import { UsersController } from '@api/collections/users/controllers/users.controller';
+import { UsersNotificationInboxController } from '@api/collections/users/controllers/users-notification-inbox.controller';
+import { UsersNotificationPreferencesController } from '@api/collections/users/controllers/users-notification-preferences.controller';
+import { UsersRelationshipsController } from '@api/collections/users/controllers/users-relationships.controller';
+import { OnboardingController } from '@api/endpoints/onboarding/onboarding.controller';
 /**
  * The controllers that hold a member to their assigned brands (#14151). Each
  * case runs the real guard against the real handler's metadata. Report and
@@ -143,6 +157,7 @@ import { YoutubeController } from '@api/services/integrations/youtube/controller
 import { MemberRole } from '@genfeedai/contracts';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { Type } from '@nestjs/common';
+import { METHOD_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
 import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host';
 
@@ -561,8 +576,9 @@ describe('content routes', () => {
     const limited = await enter(controller, method, [{ id: 'b-1' }]);
     expect(limited).toMatchObject({ allowedBrandIds: ['b-1'], brandId: 'b-1' });
 
-    const unassigned = await enter(controller, method, []);
-    expect(unassigned).not.toHaveProperty('allowedBrandIds');
+    await expect(enter(controller, method, [])).rejects.toThrow(
+      'No brand is assigned to you',
+    );
   });
 });
 
@@ -591,4 +607,45 @@ describe('report and publish routes', () => {
       );
     },
   );
+});
+
+describe('account and setup routes', () => {
+  it.each(
+    (
+      [
+        [AuthBootstrapController],
+        [UsersController],
+        [UsersRelationshipsController],
+        [UsersNotificationInboxController],
+        [UsersNotificationPreferencesController],
+        [MembersController],
+        [InvitationsController],
+        [OrganizationsController],
+        [OrganizationsMembersController],
+        [OrganizationsOperationsController],
+        [OrganizationsSettingsController],
+        [BrandsController],
+        [BrandsSetupController],
+        [OnboardingController],
+      ] satisfies [Type][]
+    ).map(([controller]) => [controller.name, controller] as const),
+  )('%s stays open to a member with no brand', async (_name, controller) => {
+    const methods = Object.getOwnPropertyNames(controller.prototype).filter(
+      (method) =>
+        Reflect.hasMetadata(METHOD_METADATA, controller.prototype[method]),
+    );
+    expect(methods).not.toHaveLength(0);
+    for (const method of methods) {
+      const user = { organizationId: 'org-1', userId: 'user-1' };
+      await expect(
+        guard.canActivate(
+          new ExecutionContextHost(
+            [{ params: {}, user }, {}],
+            controller,
+            controller.prototype[method],
+          ),
+        ),
+      ).resolves.toBe(true);
+    }
+  });
 });

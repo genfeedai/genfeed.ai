@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { MemberRole } from '@genfeedai/contracts';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  accessState: { memberRole: 'admin' as MemberRole },
   brandState: {
     brands: [] as Array<{
       createdAt?: string;
@@ -18,7 +16,6 @@ const mocks = vi.hoisted(() => ({
       totalCredentials: number;
     }>,
     isReady: true,
-    isBrandScopeResolved: true,
   },
   currentUserState: {
     currentUser: {
@@ -40,10 +37,6 @@ vi.mock('@/components/shell/use-home-app', () => ({
     resolveHref: (orgSlug: string, brandSlug?: string) =>
       `/${orgSlug}/${brandSlug ?? '~'}/${mocks.homeApp.appId}`,
   }),
-}));
-
-vi.mock('@providers/access-state/access-state.provider', () => ({
-  useAccessState: () => ({ accessState: mocks.accessState, isLoading: false }),
 }));
 
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
@@ -104,8 +97,6 @@ describe('OrgLandingContent', () => {
     vi.clearAllMocks();
     mocks.homeApp = { appId: 'workspace', isResolved: true };
     mocks.brandState.isReady = true;
-    mocks.brandState.isBrandScopeResolved = true;
-    mocks.accessState.memberRole = MemberRole.ADMIN;
     mocks.brandState.brands = [];
     mocks.currentUserState.currentUser = {
       id: 'user_1',
@@ -116,33 +107,6 @@ describe('OrgLandingContent', () => {
     vi.stubEnv('NEXT_PUBLIC_DESKTOP_SHELL', undefined);
     vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', undefined);
   });
-
-  it('shows the neutral Cloud zero state for an ordinary member without routing into onboarding', () => {
-    vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', 'true');
-    mocks.accessState.memberRole = MemberRole.USER;
-    render(<OrgLandingContent />);
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'No brands assigned. Ask an organization admin for access.',
-    );
-    expect(mocks.replace).not.toHaveBeenCalled();
-  });
-
-  it.each([MemberRole.ADMIN, MemberRole.OWNER])(
-    'retains empty Cloud organization onboarding for %s',
-    async (role) => {
-      vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', 'true');
-      mocks.accessState.memberRole = role;
-      render(<OrgLandingContent />);
-      await waitFor(() => {
-        expect(mocks.replace).toHaveBeenCalledWith('/onboarding/brand');
-      });
-      expect(
-        screen.queryByText(
-          'No brands assigned. Ask an organization admin for access.',
-        ),
-      ).not.toBeInTheDocument();
-    },
-  );
 
   it('redirects to the shared brand step when the organization has no projects', async () => {
     render(<OrgLandingContent />);

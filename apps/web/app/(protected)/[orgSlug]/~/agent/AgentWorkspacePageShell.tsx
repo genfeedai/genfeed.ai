@@ -16,14 +16,20 @@ import { TasksService } from '@services/management/tasks.service';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
+import NoAssignedBrandState from '@/components/states/NoAssignedBrandState';
 import { useAgentThreadCollaboration } from '@/components/workspace-shell/use-agent-thread-collaboration';
 import type { AgentWorkspacePageShellProps } from '@/features/agents/props/agent-workspace-page-shell.props';
 import { AgentStartScreen } from '@/features/agents/start-screen/AgentStartScreen';
 import KnowledgeReferenceSection from '@/features/library/knowledge/components/KnowledgeReferenceSection';
 import { useAgentBrandCreate } from '@/hooks/agent/use-agent-brand-create';
+import { useHasNoAssignedBrand } from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 import { useAgentWorkspace } from './agent-workspace-context';
 
 const EMPTY_KNOWLEDGE_SELECTION: KnowledgeSelection = {};
+
+function renderNoAssignedBrand() {
+  return <NoAssignedBrandState />;
+}
 
 function renderAgentStartScreen({ send }: { send: (prompt: string) => void }) {
   return <AgentStartScreen onSend={send} />;
@@ -34,6 +40,7 @@ export function AgentWorkspacePageShell({
   threadId,
 }: AgentWorkspacePageShellProps) {
   const translateStart = useTranslations('common.agentWorkspace.start');
+  const hasNoAssignedBrand = useHasNoAssignedBrand();
   const { push } = useRouter();
   const { orgHref } = useOrgUrl();
   const settingsHref = useSettingsHref();
@@ -115,7 +122,9 @@ export function AgentWorkspacePageShell({
             {...(showStartScreen
               ? {
                   emptyStateTitle: translateStart('title'),
-                  renderStartScreen: renderAgentStartScreen,
+                  renderStartScreen: hasNoAssignedBrand
+                    ? renderNoAssignedBrand
+                    : renderAgentStartScreen,
                 }
               : {})}
             knowledgeSection={

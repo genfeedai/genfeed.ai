@@ -1205,6 +1205,10 @@
       "title": "Partir d'un modèle"
     }
   },
+  "noAssignedBrand": {
+    "description": "Demandez à un propriétaire ou à un administrateur de cette organisation de vous donner accès à une marque.",
+    "title": "Aucune marque ne vous est attribuée"
+  },
   "brandRequired": {
     "description": "Choisissez-en une dans la barre du haut pour continuer.",
     "loading": "Chargement de la marque sélectionnée…",

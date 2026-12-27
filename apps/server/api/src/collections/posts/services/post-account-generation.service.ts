@@ -828,7 +828,11 @@ export class PostAccountGenerationService {
           status: Status.FAILED,
           ...(receipt ? { brandedReceipt: this.summary(receipt) } : {}),
         },
-        { brandId: post.brandId, organizationId: post.organizationId },
+        {
+          brandId: post.brandId,
+          organizationId: post.organizationId,
+          startedBy: post.userId,
+        },
       );
     } catch (patchError) {
       this.logger.error(
@@ -860,7 +864,11 @@ export class PostAccountGenerationService {
         status: Status.COMPLETED,
         ...(learningReceipt ? { learningReceipt } : {}),
       },
-      { brandId: post.brandId, organizationId: post.organizationId },
+      {
+        brandId: post.brandId,
+        organizationId: post.organizationId,
+        startedBy: post.userId,
+      },
     );
   }
 

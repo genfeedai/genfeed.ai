@@ -112,24 +112,45 @@ describe('runWithinMemberBrands', () => {
     ).resolves.toEqual({ limit: ['brand-a'], sharesCache: false });
   });
 
-  it('refuses a member with no assigned brand analytics only', async () => {
+  it.each<CuratedActionName>([
+    'generate_image',
+    'get_assets',
+    'get_editor_projects',
+    'get_review_queue',
+  ])(
+    'tells a member with no assigned brand whom to ask on %s',
+    async (toolName) => {
+      await expect(
+        seenBy(brandAccessFor(MemberRole.CREATOR, []), toolName),
+      ).rejects.toThrow(
+        'No brand is assigned to you. Ask an owner or admin for access.',
+      );
+    },
+  );
+
+  it.each<CuratedActionName>([
+    'get_account',
+    'get_brands',
+    'get_genfeed_tools',
+    'request_input',
+    'update_task_list',
+  ])('still runs %s without a brand, held to none', async (toolName) => {
     await expect(
-      seenBy(brandAccessFor(MemberRole.CREATOR, []), 'get_review_queue'),
-    ).resolves.toEqual({ limit: undefined, sharesCache: true });
+      seenBy(brandAccessFor(MemberRole.CREATOR, []), toolName),
+    ).resolves.toEqual({ limit: [], sharesCache: false });
   });
 
-  it('shows no brand when the request and the member share none', async () => {
+  it('is refused when the request and the member share no brand', async () => {
     const seenByKey = (toolName: CuratedActionName) =>
       runWithBrandLimit(['brand-b'], () =>
         seenBy(brandAccessFor(MemberRole.CREATOR, ['brand-a']), toolName),
       );
 
-    await expect(seenByKey('get_review_queue')).resolves.toMatchObject({
-      limit: [],
-    });
-    await expect(seenByKey('get_analytics')).rejects.toThrow(
-      'No brand is assigned to you',
-    );
+    for (const toolName of ['get_review_queue', 'get_analytics'] as const) {
+      await expect(seenByKey(toolName)).rejects.toThrow(
+        'No brand is assigned to you',
+      );
+    }
   });
 
   it.each<CuratedActionName>([
@@ -137,10 +158,12 @@ describe('runWithinMemberBrands', () => {
     'create_brand',
     'create_brand_from_url',
     'get_brand_scan_status',
-  ])('lets %s see every brand', async (toolName) => {
-    await expect(
-      seenBy(brandAccessFor(MemberRole.CREATOR, ['brand-a']), toolName),
-    ).resolves.toEqual({ limit: undefined, sharesCache: true });
+  ])('lets %s see every brand, before the first one too', async (toolName) => {
+    for (const brandIds of [['brand-a'], []]) {
+      await expect(
+        seenBy(brandAccessFor(MemberRole.CREATOR, brandIds), toolName),
+      ).resolves.toEqual({ limit: undefined, sharesCache: true });
+    }
   });
 
   it('never widens a limit the request already carries', async () => {
