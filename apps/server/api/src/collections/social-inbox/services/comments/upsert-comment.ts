@@ -50,6 +50,17 @@ const EXISTING_COMMENT_SELECT = {
   sourceUrl: true,
 } satisfies Prisma.SocialMessageSelect;
 
+/** What a sync or the extension can know about a reply and its send does not. */
+const COPIED_DETAILS_SELECT = {
+  externalParentMessageId: true,
+  parentMessageId: true,
+  senderAvatarUrl: true,
+  senderExternalId: true,
+  senderHandle: true,
+  senderName: true,
+  sourceUrl: true,
+} satisfies Prisma.SocialMessageSelect;
+
 type ExistingComment = Prisma.SocialMessageGetPayload<{
   select: typeof EXISTING_COMMENT_SELECT;
 }>;
@@ -131,7 +142,8 @@ export const upsertComment = traced(
 
 /**
  * Frees an external id that a sync or the extension stored before the send that
- * produced it was confirmed. The sent row keeps the id; replies to the copy move under it.
+ * produced it was confirmed. The sent row keeps the id and takes over what only
+ * the copy knew; replies to the copy move under it.
  */
 export const releaseSyncedCopy = traced(
   'releaseSyncedCopy',
@@ -141,7 +153,7 @@ export const releaseSyncedCopy = traced(
     keepId: string,
   ): Promise<void> => {
     const copy = await db.socialMessage.findFirst({
-      select: { id: true },
+      select: { id: true, ...COPIED_DETAILS_SELECT },
       where: scopedWhere(identity.organizationId, {
         brandId: identity.brandId,
         externalMessageId: identity.externalMessageId,
@@ -163,6 +175,22 @@ export const releaseSyncedCopy = traced(
       data: { parentMessageId: keepId },
       where: scopedWhere(identity.organizationId, { parentMessageId: copy.id }),
     });
+    const kept = await db.socialMessage.findFirst({
+      select: COPIED_DETAILS_SELECT,
+      where: scopedWhere(identity.organizationId, { id: keepId }),
+    });
+    if (kept) {
+      const { id: _copyId, ...details } = copy;
+      const missing = Object.fromEntries(
+        Object.entries(details).filter(
+          ([field, value]) => value && !kept[field as keyof typeof kept],
+        ),
+      );
+      await db.socialMessage.updateMany({
+        data: missing,
+        where: scopedWhere(identity.organizationId, { id: keepId }),
+      });
+    }
     await db.socialMessage.updateMany({
       data: { externalMessageId: null, isDeleted: true },
       where: scopedWhere(identity.organizationId, { id: copy.id }),
@@ -188,7 +216,7 @@ async function mergeComment(
   db: CommentStore,
   existing: ExistingComment,
   input: UpsertCommentInput,
-): Promise<UpsertCommentResult> {
+): Promise<UpsertCommentResult | null> {
   const isPromoted =
     existing.direction === SocialMessageDirection.OBSERVED &&
     input.direction === SocialMessageDirection.OUTBOUND;
@@ -249,14 +277,25 @@ async function mergeComment(
   }
 
   if (Object.keys(data).length > 0) {
-    await db.socialMessage.updateMany({
+    const merged = await db.socialMessage.updateMany({
       data,
       where: scopedWhere(input.organizationId, { id: existing.id }),
     });
+    if (merged.count === 0) {
+      // A confirmed send retired this copy in between; its row is the comment.
+      const winner = await findComment(db, input);
+      return winner
+        ? {
+            conversationId: winner.conversationId,
+            id: winner.id,
+            isCreated: false,
+          }
+        : null;
+    }
   }
   const isOutbound =
     isPromoted || existing.direction === SocialMessageDirection.OUTBOUND;
-  if (isOutbound && (isPromoted || data.conversationId)) {
+  if (isOutbound && (isPromoted || data.conversationId || data.body)) {
     await advanceThreadPreview(db, conversationId, {
       ...input,
       body: existing.body || input.body,
