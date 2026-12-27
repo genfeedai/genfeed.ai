@@ -974,8 +974,9 @@ export class WorkflowExecutionsService extends BaseService<
   }
 
   /**
-   * A page of customer activity. Each run reports what the ledger charged for
-   * it: the stored `creditsUsed` misses charges settled by a provider callback.
+   * A page of customer activity. Each run and step reports what the ledger
+   * charged for it: the stored `creditsUsed` misses charges settled by a
+   * provider callback, and a stored step holds its catalog price.
    */
   async findCustomerPage(
     organizationId: string,
@@ -987,6 +988,19 @@ export class WorkflowExecutionsService extends BaseService<
       ...page,
       docs: await withLedgerCredits(this.prisma, organizationId, page.docs),
     };
+  }
+
+  /** One run of `findCustomerPage`, with the same charges. */
+  async findCustomerRun(
+    organizationId: string,
+    params: Record<string, unknown>,
+  ): Promise<WorkflowExecutionDocument | null> {
+    const run = await this.findOne({ ...params, organizationId });
+    if (!run) return null;
+    const [charged] = await withLedgerCredits(this.prisma, organizationId, [
+      run,
+    ]);
+    return charged ?? null;
   }
 
   @HandleErrors('get execution stats', 'workflow-executions')

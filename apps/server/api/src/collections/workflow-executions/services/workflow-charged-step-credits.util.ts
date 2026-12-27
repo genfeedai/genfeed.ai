@@ -1,8 +1,19 @@
 import type { WorkflowExecutionDocument } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
 import { workflowExecutionGenerationBillingSchema } from '@api/helpers/utils/credits/workflow-generation-billing.schema';
 import { calculateWorkflowGenerationSettlement } from '@api/helpers/utils/credits/workflow-generation-settlement.util';
-import type { WorkflowAccounting } from '@genfeedai/contracts/interfaces';
+import type {
+  WorkflowAccounting,
+  WorkflowNodeAccounting,
+} from '@genfeedai/contracts/interfaces';
 import { traced } from '@libs/tracing/traced';
+
+/** The part of a run's accounting that says what it was charged. */
+export type WorkflowRunCharges = Pick<
+  WorkflowAccounting,
+  'knownActualCredits'
+> & {
+  nodes: Pick<WorkflowNodeAccounting, 'knownActualCredits' | 'nodeId'>[];
+};
 
 /**
  * Reports what each step was charged. The number stored with a step is its
@@ -14,7 +25,7 @@ export const withChargedStepCredits = traced(
   'withChargedStepCredits',
   (
     execution: WorkflowExecutionDocument,
-    accounting: WorkflowAccounting | null,
+    accounting: WorkflowRunCharges | null,
   ): WorkflowExecutionDocument => {
     if (!accounting) return execution;
     const charged = new Map(

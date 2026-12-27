@@ -487,8 +487,8 @@ describe('AgentToolExecutorService', () => {
       }),
     };
     const workflowExecutionsService = {
-      findAll: vi.fn().mockResolvedValue({ docs: [] }),
-      findOne: vi.fn().mockResolvedValue(null),
+      findCustomerPage: vi.fn().mockResolvedValue({ docs: [] }),
+      findCustomerRun: vi.fn().mockResolvedValue(null),
       findOneSelect: delegateFindOneSelect(),
     };
     const trendsService = {
@@ -7767,7 +7767,7 @@ describe('AgentToolExecutorService', () => {
 
   it('get_workflow_runs returns scoped run history from the workflow executions service', async () => {
     const { service, workflowExecutionsService } = createService();
-    workflowExecutionsService.findAll.mockResolvedValue({
+    workflowExecutionsService.findCustomerPage.mockResolvedValue({
       docs: [{ id: 'run-1', attributes: { status: 'completed' } }],
     });
 
@@ -7779,7 +7779,8 @@ describe('AgentToolExecutorService', () => {
 
     expect(result.success).toBe(true);
     expect(result.data?.count).toBe(1);
-    expect(workflowExecutionsService.findAll).toHaveBeenCalledWith(
+    expect(workflowExecutionsService.findCustomerPage).toHaveBeenCalledWith(
+      CTX.organizationId,
       {
         orderBy: { createdAt: -1 },
         where: {
@@ -7795,7 +7796,7 @@ describe('AgentToolExecutorService', () => {
 
   it('get_workflow_run returns one workflow run from the workflow executions service', async () => {
     const { service, workflowExecutionsService } = createService();
-    workflowExecutionsService.findOne.mockResolvedValue({
+    workflowExecutionsService.findCustomerRun.mockResolvedValue({
       id: 'run-1',
       attributes: { progress: 100 },
     });
@@ -7811,10 +7812,10 @@ describe('AgentToolExecutorService', () => {
       id: 'run-1',
       attributes: { progress: 100 },
     });
-    expect(workflowExecutionsService.findOne).toHaveBeenCalledWith({
-      id: 'run-1',
-      organizationId: CTX.organizationId,
-    });
+    expect(workflowExecutionsService.findCustomerRun).toHaveBeenCalledWith(
+      CTX.organizationId,
+      { id: 'run-1' },
+    );
   });
 
   it('get_workflow_inputs returns input variable definitions', async () => {

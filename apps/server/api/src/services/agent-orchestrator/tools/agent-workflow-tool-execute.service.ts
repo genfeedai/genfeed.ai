@@ -300,7 +300,8 @@ export class AgentWorkflowToolExecuteService {
     // A run belongs to its workflow's brand.
     if (brandWhere.AND) where.workflow = brandWhere;
 
-    const result = await this.workflowExecutionsService.findAll(
+    const result = await this.workflowExecutionsService.findCustomerPage(
+      ctx.organizationId,
       { orderBy: { createdAt: -1 }, where },
       { limit, page },
     );
@@ -328,11 +329,13 @@ export class AgentWorkflowToolExecuteService {
       };
     }
 
-    const run = await this.workflowExecutionsService.findOne({
-      id: runId,
-      organizationId: ctx.organizationId,
-      ...buildLimitedCallerRunWhere(ctx.organizationId, ctx.userId),
-    });
+    const run = await this.workflowExecutionsService.findCustomerRun(
+      ctx.organizationId,
+      {
+        id: runId,
+        ...buildLimitedCallerRunWhere(ctx.organizationId, ctx.userId),
+      },
+    );
 
     if (!run) {
       return {

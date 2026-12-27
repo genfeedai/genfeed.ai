@@ -2,6 +2,11 @@ import {
   CREDIT_USAGE_AMOUNT_SQL,
   CREDIT_USAGE_FILTER_SQL,
 } from '@api/collections/credits/services/credit-usage.util';
+import type { WorkflowExecutionDocument } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
+import {
+  type WorkflowRunCharges,
+  withChargedStepCredits,
+} from '@api/collections/workflow-executions/services/workflow-charged-step-credits.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Prisma } from '@genfeedai/prisma';
 import {
@@ -11,51 +16,65 @@ import {
 import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { traced } from '@libs/tracing/traced';
 
-/** Net credits the ledger charged for each named run; uncharged runs are absent. */
+/**
+ * Net credits the ledger charged for each named run, in total and by step;
+ * uncharged runs are absent.
+ */
 export const readWorkflowExecutionCharges = traced(
   'readWorkflowExecutionCharges',
   async (
     prisma: PrismaService,
     organizationId: string,
     executionIds: string[],
-  ): Promise<Map<string, number>> => {
+  ): Promise<Map<string, WorkflowRunCharges>> => {
     if (executionIds.length === 0) return new Map();
-    // sql-risk-audit: ignore raw-sql-review -- Grouped lookup of the run ids of one result page in one organization (credit_transactions_workflow_accounting_idx); one row per run.
+    // sql-risk-audit: ignore raw-sql-review -- Grouped lookup of the run ids of one result page in one organization (credit_transactions_workflow_accounting_idx); one row per charged step.
     const rows = await prisma.$queryRaw<
-      { credits: number; executionId: string }[]
+      { credits: number; executionId: string; nodeId: string | null }[]
     >(Prisma.sql`
     SELECT "workflowExecutionId" AS "executionId",
+      "workflowNodeId" AS "nodeId",
       SUM(${CREDIT_USAGE_AMOUNT_SQL})::float8 AS "credits"
     FROM "credit_transactions"
     WHERE "organizationId" = ${organizationId}
       AND "isDeleted" = false
       AND "workflowExecutionId" = ANY(${executionIds}::text[])
       AND ${CREDIT_USAGE_FILTER_SQL}
-    GROUP BY "workflowExecutionId"
+    GROUP BY "workflowExecutionId", "workflowNodeId"
   `);
-    return new Map(
-      rows.map(({ credits, executionId }) => [executionId, credits]),
-    );
+    const charges = new Map<string, WorkflowRunCharges>();
+    for (const { credits, executionId, nodeId } of rows) {
+      const run = charges.get(executionId) ?? {
+        knownActualCredits: 0,
+        nodes: [],
+      };
+      run.knownActualCredits += credits;
+      if (nodeId) run.nodes.push({ knownActualCredits: credits, nodeId });
+      charges.set(executionId, run);
+    }
+    return charges;
   },
 );
 
-/** The runs, each with the net credits the ledger charged for it. */
+/** The runs, each with what the ledger charged for it and for its steps. */
 export const withLedgerCredits = traced(
   'withLedgerCredits',
-  async <T extends { id: string }>(
+  async (
     prisma: PrismaService,
     organizationId: string,
-    executions: T[],
-  ): Promise<(T & { creditsUsed: number })[]> => {
-    const charged = await readWorkflowExecutionCharges(
+    executions: WorkflowExecutionDocument[],
+  ): Promise<WorkflowExecutionDocument[]> => {
+    const charges = await readWorkflowExecutionCharges(
       prisma,
       organizationId,
       executions.map(({ id }) => id),
     );
-    return executions.map((execution) => ({
-      ...execution,
-      creditsUsed: charged.get(execution.id) ?? 0,
-    }));
+    return executions.map((execution) =>
+      withChargedStepCredits(
+        execution,
+        charges.get(execution.id) ?? { knownActualCredits: 0, nodes: [] },
+      ),
+    );
   },
 );
 
