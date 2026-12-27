@@ -17,6 +17,7 @@ import type {
 import AppTable from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
 import Pagination from '@ui/navigation/pagination/Pagination';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import { formatUsageCredits } from '@/features/settings/cost-usage/usage-credits.util';
@@ -98,11 +99,15 @@ export default function WorkflowRunsTable({
       key: 'workflowLabel',
       render: (run) => <span className="font-medium">{workflowName(run)}</span>,
       subtext: (run) => (
-        <span className="md:hidden">
-          <TableDateCell value={run.createdAt} />
-          {isBrandShown ? ` · ${brandName(run)}` : null}
-          {` · ${starter(run)}`}
-        </span>
+        <MetaLine
+          as="span"
+          className="md:hidden"
+          items={[
+            <TableDateCell key="when" value={run.createdAt} />,
+            isBrandShown && brandName(run),
+            starter(run),
+          ]}
+        />
       ),
     },
     ...(isBrandShown
