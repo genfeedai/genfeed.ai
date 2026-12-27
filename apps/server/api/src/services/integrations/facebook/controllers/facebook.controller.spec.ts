@@ -48,6 +48,7 @@ describe('FacebookController', () => {
     connectWithoutAccount: vi.fn().mockResolvedValue({ id: 'cred-1' }),
     createPendingForBrand: vi.fn(),
     findConnectedAccounts: vi.fn().mockResolvedValue([]),
+    mergeWarmupSignals: vi.fn(),
     patch: vi.fn().mockResolvedValue({ id: 'cred-1' }),
     patchAll: vi.fn().mockResolvedValue({ modifiedCount: 1 }),
     remove: vi.fn(),
@@ -488,14 +489,38 @@ describe('FacebookController', () => {
       mockCredentialsService.findOne.mockImplementation(
         async (where: Record<string, unknown>) =>
           [...rows.values()].find((row) =>
-            Object.entries(where).every(
-              ([key, value]) => (row[key] ?? null) === (value ?? null),
-            ),
+            Object.entries(where).every(([key, value]) => {
+              if (key !== 'warmupSignals') {
+                return (row[key] ?? null) === (value ?? null);
+              }
+              const { equals, path } = value as {
+                equals: string;
+                path: [string];
+              };
+              const signals = row.warmupSignals as
+                | Record<string, unknown>
+                | undefined;
+              return signals?.[path[0]] === equals;
+            }),
           ) ?? null,
       );
       mockCredentialsService.patch.mockImplementation(
         async (id: string, update: Record<string, unknown>) =>
           write(id, update),
+      );
+      mockCredentialsService.mergeWarmupSignals.mockImplementation(
+        async (
+          id: string,
+          _organizationId: string,
+          signals: Record<string, unknown>,
+        ) => {
+          write(id, {
+            warmupSignals: {
+              ...(rows.get(id)?.warmupSignals as object | undefined),
+              ...signals,
+            },
+          });
+        },
       );
       mockCredentialsService.connectWithoutAccount.mockImplementation(
         async (
@@ -545,6 +570,7 @@ describe('FacebookController', () => {
       mockCredentialsService.connectWithoutAccount
         .mockReset()
         .mockResolvedValue({ id: 'cred-1' });
+      mockCredentialsService.mergeWarmupSignals.mockReset();
       mockCredentialsService.updateExternalProfile.mockReset();
     });
 
@@ -640,20 +666,41 @@ describe('FacebookController', () => {
     });
 
     it('does not add the same ads login twice when the person tries again', async () => {
+      await verifyWith({ claimed: pending, scopes: ADS_SCOPES });
+      const first = rows.get('cred-pending') ?? {};
+
       await verifyWith({
-        claimed: pending,
+        claimed: { ...pending, id: 'cred-again' },
         scopes: ADS_SCOPES,
-        stored: [
-          {
-            ...connectedPage,
-            externalId: null,
-            externalName: 'Person',
-            id: 'cred-ads',
-          },
-        ],
+        // A new display name is still the same person.
+        stored: [{ ...first, externalName: 'Former Name' }],
       });
 
-      expect([...rows.keys()]).toEqual(['cred-ads']);
+      expect([...rows.keys()]).toEqual(['cred-pending']);
+      expect(rows.get('cred-pending')?.externalName).toBe('Person');
+    });
+
+    it('keeps both ads logins of two people with the same name', async () => {
+      await verifyWith({ claimed: pending, scopes: ADS_SCOPES });
+      const first = { ...rows.get('cred-pending'), accessToken: 'first-token' };
+
+      mockFacebookService.getUserProfile.mockResolvedValue({
+        id: 'fb-user-2',
+        name: 'Person',
+      });
+      await verifyWith({
+        claimed: { ...pending, id: 'cred-second' },
+        scopes: ADS_SCOPES,
+        stored: [first],
+      });
+
+      expect(rows.get('cred-pending')).toEqual(first);
+      expect(rows.get('cred-second')).toMatchObject({
+        accessToken: 'new-token',
+        externalId: null,
+        externalName: 'Person',
+        isConnected: true,
+      });
     });
   });
 

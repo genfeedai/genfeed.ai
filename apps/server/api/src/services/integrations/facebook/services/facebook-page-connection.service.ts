@@ -29,6 +29,12 @@ import {
 } from '@nestjs/common';
 
 /**
+ * Who an ads-only login belongs to. Its `externalId` stays empty, and a name is
+ * not an identity: two people can share one.
+ */
+const FACEBOOK_PERSON_ID_SIGNAL = 'facebookPersonId';
+
+/**
  * A Facebook credential is one Page: the Page is the channel posts, comments
  * and messages belong to. This service settles a connection that holds a user
  * token onto the Pages the account manages.
@@ -107,8 +113,14 @@ export class FacebookPageConnectionService {
       named?.userId === credential.userId || named?.externalId === profile.id
         ? named
         : null;
+    const settledId = existing?.id ?? credential.id;
+    await this.credentialsService.mergeWarmupSignals(
+      settledId,
+      organizationId,
+      { [FACEBOOK_PERSON_ID_SIGNAL]: profile.id },
+    );
     const settled = await this.credentialsService.connectWithoutAccount(
-      existing?.id ?? credential.id,
+      settledId,
       organizationId,
       profile,
       { ...connection },
@@ -153,8 +165,11 @@ export class FacebookPageConnectionService {
       (await this.credentialsService.findOne({
         ...account,
         externalId: null,
-        externalName: profile.name || profile.id,
         userId,
+        warmupSignals: {
+          equals: profile.id,
+          path: [FACEBOOK_PERSON_ID_SIGNAL],
+        },
       }))
     );
   }
