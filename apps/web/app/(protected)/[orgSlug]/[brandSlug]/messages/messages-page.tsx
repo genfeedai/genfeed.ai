@@ -106,7 +106,7 @@ function StatusPill({ status }: { status: string }) {
 
 export default function MessagesPage() {
   const translate = useTranslations('common.messages');
-  const { brandSlug, href } = useOrgUrl();
+  const { brandSlug, href, orgHref } = useOrgUrl();
   const settingsHref = useSettingsHref();
   const translateModules = useTranslations(
     'common.settings.organizationModules',
