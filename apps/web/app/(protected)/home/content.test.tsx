@@ -454,12 +454,16 @@ describe('OperationalHomeContent', () => {
       '/acme/~/workspace/overview?settings=organization%2Fbrands',
     );
 
-    for (const name of ['Attention queue', 'Publishing', 'Accounts']) {
+    for (const name of ['Attention queue', 'Publishing']) {
       expect(screen.getByRole('link', { name })).toHaveAttribute(
         'href',
         '/acme/~/settings/brands',
       );
     }
+    expect(screen.getByRole('link', { name: 'Accounts' })).toHaveAttribute(
+      'href',
+      '/acme/~/workspace/overview?settings=organization%2Fbrands',
+    );
   });
 
   it('wires the surface retry actions to their refresh handlers', () => {

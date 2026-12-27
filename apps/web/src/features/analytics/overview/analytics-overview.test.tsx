@@ -9,10 +9,12 @@ import type { UseLeaderboardsReturn } from '@/hooks/data/analytics/use-leaderboa
 import type { TopPostData } from '@/hooks/data/analytics/use-top-posts/use-top-posts';
 
 vi.mock('@/features/settings/modal/use-settings-modal', () => ({
-  useSettingsModalHref: () => (section: string) =>
-    section === 'socials' && !mockRoute.brandSlug
-      ? '/acme/~/settings/brands'
-      : `?settings=${encodeURIComponent(section)}`,
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(
+      pageId.startsWith('brand/') && !mockRoute.brandSlug
+        ? 'organization/brands'
+        : pageId,
+    )}`,
 }));
 
 vi.mock('next-intl', async () => {
@@ -582,7 +584,7 @@ describe('AnalyticsOverview', () => {
     mockAnalyticsReturn.analytics.totalCredentialsConnected = 2;
     const markup = renderOverview();
     mockRoute.brandSlug = 'brand-x';
-    expect(markup).toContain('/acme/~/settings/brands');
+    expect(markup).toContain('?settings=organization%2Fbrands');
     expect(markup).not.toContain('?settings=organization%2Fintegrations');
   });
 
