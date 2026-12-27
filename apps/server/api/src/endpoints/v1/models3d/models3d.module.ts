@@ -8,6 +8,7 @@ import { Models3dService } from '@api/endpoints/v1/models3d/services/models3d.se
 import { Models3dBillingService } from '@api/endpoints/v1/models3d/services/models3d-billing.service';
 import { Models3dBuildService } from '@api/endpoints/v1/models3d/services/models3d-build.service';
 import { WebhooksCoreModule } from '@api/endpoints/webhooks/webhooks-core.module';
+import { AssignedBrandsModule } from '@api/helpers/guards/assigned-brands/assigned-brands.module';
 import { QueuesModule } from '@api/queues/core/queues.module';
 import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
@@ -19,6 +20,7 @@ import { Module } from '@nestjs/common';
   controllers: [Models3dController],
   imports: [
     ApiKeysModule,
+    AssignedBrandsModule,
     ConfigModule,
     CreditsModule,
     FilesClientModule,
