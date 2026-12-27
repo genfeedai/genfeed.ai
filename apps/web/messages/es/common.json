@@ -1,4 +1,18 @@
 {
+  "connectionPicker": {
+    "account": "Cuenta de {platform}",
+    "adAccount": "Cuenta publicitaria",
+    "advanced": "Avanzado",
+    "connect": "Conecta una cuenta de {platform} en los ajustes de la marca.",
+    "credential": "ID de credencial de {platform}",
+    "loading": "Cargando cuentas…",
+    "login": "Cuenta conectada",
+    "noAccounts": "No se encontraron cuentas publicitarias. Comprueba la conexión o usa el modo avanzado.",
+    "noLogin": "Conecta una cuenta publicitaria para esta marca.",
+    "none": "Ninguna cuenta seleccionada",
+    "retry": "Volver a cargar cuentas",
+    "saved": "Cuenta guardada no disponible"
+  },
   "avatarScenes": {
     "change": "Cambiar escena",
     "title": "Escenas del presentador",

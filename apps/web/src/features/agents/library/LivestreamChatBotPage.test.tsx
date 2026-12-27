@@ -1,5 +1,5 @@
 import { LivestreamSession } from '@models/automation/livestream-session.model';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LivestreamChatBotPage from '@/features/agents/library/LivestreamChatBotPage';
 import {
@@ -16,6 +16,47 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({
     brandId: 'brand-1',
     isReady: true,
+    isBrandScopeResolved: true,
+    selectedBrand: {
+      id: 'brand-1',
+      credentials: [
+        ...Array.from({ length: 21 }, (_, i) => ({
+          id: `re-${i}`,
+          platform: 'restream',
+          brandId: 'brand-1',
+          isConnected: true,
+          externalName: `Restream ${i}`,
+        })),
+        {
+          id: 'yt',
+          platform: 'youtube',
+          brandId: 'brand-1',
+          isConnected: true,
+          externalName: 'Studio Live',
+        },
+        {
+          id: 'tw',
+          platform: 'twitch',
+          brandId: 'brand-1',
+          isConnected: true,
+          externalName: 'Gaming',
+        },
+        {
+          id: 'private',
+          platform: 'youtube',
+          brandId: 'restricted',
+          isConnected: true,
+          externalName: 'Restricted',
+        },
+        {
+          id: 'disconnected',
+          platform: 'youtube',
+          brandId: 'brand-1',
+          isConnected: false,
+          externalName: 'Disconnected',
+        },
+      ],
+    },
     organizationId: 'org-1',
   }),
 }));
@@ -72,7 +113,7 @@ function mockPage(
     manualTopic: '',
     promotionAngle: '',
     recentDeliveries: [],
-    restreamCredentials: [],
+    isUnbrandedBot: false,
     selectedPlatform: 'youtube',
     sendNowMessage: '',
     session: null,
@@ -90,6 +131,40 @@ function mockPage(
 describe('LivestreamChatBotPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('offers only connected accounts of the current platform and allowed brand, including later Restream accounts', async () => {
+    mockPage({
+      isLoading: false,
+      form: {
+        ...DEFAULT_FORM_STATE,
+        restreamCredentialId: 're-20',
+        twitchCredentialId: 'tw',
+        youtubeChannelId: 'external-channel',
+        youtubeLiveChatId: 'external-chat',
+        twitchSenderId: 'external-sender',
+      },
+    });
+    render(<LivestreamChatBotPage defaultPlatform="youtube" />);
+    expect(
+      screen.getByRole('combobox', { name: 'Twitch account' }),
+    ).toHaveTextContent('Gaming');
+    expect(
+      screen.getByRole('combobox', { name: 'Restream account' }),
+    ).toHaveTextContent('Restream 20');
+    for (const value of [
+      'external-channel',
+      'external-chat',
+      'external-sender',
+    ])
+      expect(screen.getByDisplayValue(value)).toBeVisible();
+    fireEvent.click(screen.getByRole('combobox', { name: 'YouTube account' }));
+    expect(
+      await screen.findByRole('option', { name: 'Studio Live' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('option', { name: /Restricted|Disconnected|Gaming/ }),
+    ).toBeNull();
   });
 
   it('renders the page chrome while the bot is still loading', () => {
