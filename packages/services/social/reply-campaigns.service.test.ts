@@ -100,6 +100,26 @@ describe('SocialReplyCampaignsService', () => {
     });
   });
 
+  it('previews and confirms a server audience without sending conversation ids', async () => {
+    const choice = { platform: 'instagram', messageType: 'reply' } as const;
+    const preview = { count: 500, total: 620, audienceToken: 'token' };
+    mockPost
+      .mockResolvedValueOnce({ data: { data: preview } })
+      .mockResolvedValueOnce({
+        data: campaignDocument({ totalRecipients: 500 }),
+      });
+    expect(await service.previewAudience(choice)).toEqual(preview);
+    const input = {
+      ...choice,
+      audienceToken: preview.audienceToken,
+      requestId: 'request',
+      name: 'Launch',
+      bodyTemplate: 'Hello',
+    };
+    expect((await service.createFromAudience(input)).totalRecipients).toBe(500);
+    expect(mockPost).toHaveBeenLastCalledWith('/confirmed', input);
+  });
+
   it('sends a transition to the dedicated status route', async () => {
     mockPatch.mockResolvedValue({
       data: campaignDocument({ status: 'paused' }),

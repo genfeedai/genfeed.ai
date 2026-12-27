@@ -49,6 +49,10 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
   'collections/newsletter-sends/services/newsletter-usage.service.ts': {
     'across-brands': 2,
   },
+  // Also hides other people's internal runs that have no brand.
+  'endpoints/cost-reporting/cost-report-workflow-runs.query.ts': {
+    'brand-filtered': 1,
+  },
   // Evaluations have no brand column: these follow the content they are about.
   'collections/evaluations/services/evaluation-brand-limit.query.ts': {
     'brand-filtered': 2,

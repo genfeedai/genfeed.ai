@@ -1,10 +1,13 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
-import { CostReportingService } from '@api/endpoints/cost-reporting/cost-reporting.service';
+import {
+  CostReportingService,
+  EXPORT_WORKFLOW_RUN_LIMIT,
+} from '@api/endpoints/cost-reporting/cost-reporting.service';
 import {
   buildCostReportCsv,
   buildUsageReportCsv,
-  buildWorkflowCostCsv,
+  buildWorkflowRunsCsv,
 } from '@api/endpoints/cost-reporting/cost-reporting-export.util';
 import {
   CostReportEntriesQueryDto,
@@ -24,10 +27,14 @@ import {
 } from '@api/helpers/utils/response/response.util';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
+import type {
+  ICostReportEntries,
+  ICostReportWorkflowRuns,
+} from '@genfeedai/contracts/interfaces/billing';
 import {
   CostReportEntrySerializer,
   CostReportSummarySerializer,
-  WorkflowExecutionSerializer,
+  CostReportWorkflowRunSerializer,
 } from '@genfeedai/serializers';
 import { Controller, Get, Query, Req, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
@@ -48,19 +55,14 @@ export class CostReportingController {
   async getWorkflows(
     @Req() request: RequestWithContext,
     @CurrentUser() user: User,
-    @Query() query: CostReportQueryDto,
+    @Query() query: CostReportEntriesQueryDto,
   ) {
-    const docs = await this.costReportingService.getWorkflowExecutions(
+    const result = await this.costReportingService.getWorkflowRuns(
       this.organizationId(request, user, resolveTenantReadScope(user)),
+      user.userId ?? user.id,
       query,
     );
-    return serializeCollection(request, WorkflowExecutionSerializer, {
-      docs,
-      limit: 100,
-      page: 1,
-      totalDocs: docs.length,
-      totalPages: 1,
-    });
+    return this.serializePage(request, CostReportWorkflowRunSerializer, result);
   }
 
   @Get('workflows/export')
@@ -72,18 +74,22 @@ export class CostReportingController {
     @Query() query: CostReportQueryDto,
     @Res() response: Response,
   ): Promise<void> {
-    const docs = await this.costReportingService.getWorkflowExecutions(
+    const runs = await this.costReportingService.getExportWorkflowRuns(
       this.organizationId(request, user),
+      user.userId ?? user.id,
       query,
     );
     response.setHeader('Content-Type', 'text/csv; charset=utf-8');
     response.setHeader(
       'Content-Disposition',
-      'attachment; filename="workflow-costs.csv"',
+      'attachment; filename="workflow-runs.csv"',
     );
     response.setHeader('X-Content-Type-Options', 'nosniff');
-    response.setHeader('X-Cost-Export-Limit', '100');
-    response.send(buildWorkflowCostCsv(docs));
+    response.setHeader(
+      'X-Cost-Export-Limit',
+      String(EXPORT_WORKFLOW_RUN_LIMIT),
+    );
+    response.send(buildWorkflowRunsCsv(runs));
   }
 
   @Get('summary')
@@ -113,15 +119,7 @@ export class CostReportingController {
       this.organizationId(request, user),
       query,
     );
-    const page = Math.floor(result.skip / result.limit) + 1;
-
-    return serializeCollection(request, CostReportEntrySerializer, {
-      docs: result.docs,
-      limit: result.limit,
-      page,
-      totalDocs: result.total,
-      totalPages: Math.ceil(result.total / result.limit),
-    });
+    return this.serializePage(request, CostReportEntrySerializer, result);
   }
 
   @Get('export')
@@ -170,6 +168,20 @@ export class CostReportingController {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('X-Cost-Export-Limit', '10000');
     response.send(buildUsageReportCsv(entries));
+  }
+
+  private serializePage(
+    request: RequestWithContext,
+    serializer: Parameters<typeof serializeCollection>[1],
+    result: ICostReportEntries | ICostReportWorkflowRuns,
+  ) {
+    return serializeCollection(request, serializer, {
+      docs: result.docs,
+      limit: result.limit,
+      page: Math.floor(result.skip / result.limit) + 1,
+      totalDocs: result.total,
+      totalPages: Math.ceil(result.total / result.limit),
+    });
   }
 
   private organizationId(

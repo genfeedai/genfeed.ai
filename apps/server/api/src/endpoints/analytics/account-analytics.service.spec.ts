@@ -7,6 +7,7 @@ import {
 import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import { AccountAnalyticsService } from '@api/endpoints/analytics/account-analytics.service';
 import { AnalyticsMetric } from '@genfeedai/contracts';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.unmock('@genfeedai/prisma');
@@ -84,6 +85,7 @@ describe('AccountAnalyticsService', () => {
     });
 
     expect(result.accounts).toEqual([]);
+    expect(result).toMatchObject({ audienceTotal: null });
     expect(result.unattributedPostCount).toBe(0);
     expect(prisma.credential.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -173,6 +175,44 @@ describe('AccountAnalyticsService', () => {
     ).toBe(1);
   });
 
+  it('totals followers and subscribers before paging for a member limited to one brand', async () => {
+    prisma.credential.findMany.mockResolvedValueOnce([
+      credential(1),
+      credential(2),
+      credential(3),
+    ]);
+    prisma.$queryRaw
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        {
+          date: new Date(),
+          credentialId: 'cred-1',
+          followers: 50,
+          subscribers: 50,
+        },
+        {
+          date: new Date(),
+          credentialId: 'cred-2',
+          followers: null,
+          subscribers: 15,
+        },
+        { credentialId: 'other-brand', followers: 999, subscribers: null },
+      ]);
+    const result = await runWithBrandLimit(['brand-1'], () =>
+      service.listAccounts('org-1', { limit: 1, page: 2, brandId: 'brand-1' }),
+    );
+    expect(result.accounts).toHaveLength(1);
+    expect(result).toMatchObject({ audienceTotal: 65, total: 3 });
+    expect(prisma.credential.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          brandId: 'brand-1',
+          organizationId: 'org-1',
+        }),
+      }),
+    );
+  });
   it('lists fifty accounts in one page', async () => {
     prisma.credential.findMany.mockResolvedValue(
       Array.from({ length: 50 }, (_, index) => credential(index)),

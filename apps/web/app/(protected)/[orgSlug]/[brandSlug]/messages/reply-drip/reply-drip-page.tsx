@@ -1,5 +1,6 @@
 'use client';
 
+import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import {
   ButtonSize,
   ButtonVariant,
@@ -7,11 +8,11 @@ import {
 } from '@genfeedai/contracts';
 import type { SocialPlatform } from '@genfeedai/contracts/interfaces';
 import type { SocialReplyCampaignModel } from '@genfeedai/models/social/social-reply-campaign.model';
-import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import type { SocialReplyCampaignTransition } from '@services/social/reply-campaigns.service';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Card from '@ui/card/Card';
 import Container from '@ui/layout/container/Container';
+import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { Alert } from '@ui/primitives/alert';
 import type { BadgeProps } from '@ui/primitives/badge';
 import { Badge } from '@ui/primitives/badge';
@@ -29,11 +30,8 @@ import {
 } from '@ui/primitives/select';
 import { Textarea } from '@ui/primitives/textarea';
 import { useLocale, useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
-import type {
-  ReplyCampaignDraft,
-  ReplyCampaignsPageProps,
-} from '@/features/messages/props/reply-campaigns-panel.props';
+import { useRef, useState } from 'react';
+import type { ReplyCampaignDraft } from '@/features/messages/props/reply-campaigns-panel.props';
 import { useReplyCampaigns } from './use-reply-campaigns';
 
 /** Reply drip — throttled outbound replies (Messages module). */
@@ -45,7 +43,7 @@ const EMPTY_DRAFT: ReplyCampaignDraft = {
   messageType: 'reply',
   minDelaySeconds: '60',
   name: '',
-  platform: '',
+  platform: 'instagram',
 };
 
 const STATUS_VARIANTS: Record<string, BadgeProps['variant']> = {
@@ -113,7 +111,10 @@ function CampaignRow({
 }: {
   busyCampaignId: string | null;
   campaign: SocialReplyCampaignModel;
-  onTransition: ReplyCampaignsPageProps['onTransition'];
+  onTransition: (
+    campaignId: string,
+    transition: SocialReplyCampaignTransition,
+  ) => Promise<void>;
 }) {
   const translate = useTranslations('pages.replyDrip');
 
@@ -183,281 +184,281 @@ function CampaignRow({
   );
 }
 
-function ReplyCampaignsContent({
-  busyCampaignId,
-  campaigns,
-  enrollableConversations,
-  error,
-  isCreating,
-  isLoading,
-  onCreate,
-  onTransition,
-}: ReplyCampaignsPageProps) {
-  const translate = useTranslations('pages.replyDrip');
-
-  const { pageScope } = useCollectionScope();
-  const [draft, setDraft] = useState<ReplyCampaignDraft>(EMPTY_DRAFT);
-
-  const platformOptions = useMemo(() => {
-    return [
-      ...new Set(
-        enrollableConversations.map((conversation) => conversation.platform),
-      ),
-    ];
-  }, [enrollableConversations]);
-
-  const selectedPlatform: SocialPlatform | '' =
-    draft.platform || (platformOptions[0] ?? '');
-
-  const enrolledIds = useMemo(() => {
-    if (!selectedPlatform) {
-      return [];
-    }
-
-    return enrollableConversations
-      .filter((conversation) => conversation.platform === selectedPlatform)
-      .map((conversation) => conversation.id);
-  }, [enrollableConversations, selectedPlatform]);
-
-  const canCreate =
-    Boolean(draft.name.trim()) &&
-    Boolean(draft.bodyTemplate.trim()) &&
-    Boolean(selectedPlatform) &&
-    enrolledIds.length > 0 &&
-    !isCreating;
-
-  async function handleCreate() {
-    if (!canCreate || !selectedPlatform) {
-      return;
-    }
-
-    await onCreate({
-      bodyTemplate: draft.bodyTemplate.trim(),
-      conversationIds: enrolledIds,
-      maxPerDay: parsePositiveInt(draft.maxPerDay, 50),
-      maxPerHour: parsePositiveInt(draft.maxPerHour, 10),
-      messageType: draft.messageType,
-      minDelaySeconds: parsePositiveInt(draft.minDelaySeconds, 60),
-      name: draft.name.trim(),
-      platform: selectedPlatform,
-    });
-
-    setDraft(EMPTY_DRAFT);
-  }
-
-  const platformLabel = selectedPlatform
-    ? (formatPlatformLabel(selectedPlatform) ?? selectedPlatform)
-    : null;
-
-  return (
-    <div className="space-y-6">
-      {error ? (
-        <Alert data-testid="reply-campaigns-error" variant="destructive">
-          {error}
-        </Alert>
-      ) : null}
-
-      <Card label={translate('newReplyDrip')}>
-        <Input
-          label={translate('name')}
-          onChange={(event) => {
-            setDraft((current) => ({ ...current, name: event.target.value }));
-          }}
-          value={draft.name}
-        />
-
-        <div className="space-y-1.5">
-          <Label
-            htmlFor="reply-drip-body"
-            className="text-sm font-medium text-foreground"
-          >
-            {translate('replyBody')}
-          </Label>
-          <Textarea
-            id="reply-drip-body"
-            onChange={(event) => {
-              setDraft((current) => ({
-                ...current,
-                bodyTemplate: event.target.value,
-              }));
-            }}
-            placeholder={translate('thanksForWatchingHereIs')}
-            rows={4}
-            value={draft.bodyTemplate}
-          />
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label
-              htmlFor="reply-drip-platform"
-              className="text-sm font-medium text-foreground"
-            >
-              {translate('platform')}
-            </Label>
-            <Select
-              onValueChange={(value) => {
-                setDraft((current) => ({
-                  ...current,
-                  platform: value as SocialPlatform,
-                }));
-              }}
-              value={selectedPlatform}
-            >
-              <SelectTrigger id="reply-drip-platform" className="w-full">
-                <SelectValue placeholder={translate('platform')} />
-              </SelectTrigger>
-              <SelectContent>
-                {platformOptions.map((option) => (
-                  <SelectItem key={option} value={option}>
-                    {formatPlatformLabel(option) ?? option}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label
-              htmlFor="reply-drip-message-type"
-              className="text-sm font-medium text-foreground"
-            >
-              {translate('messageType')}
-            </Label>
-            <Select
-              onValueChange={(value) => {
-                setDraft((current) => ({
-                  ...current,
-                  messageType: value as ReplyCampaignDraft['messageType'],
-                }));
-              }}
-              value={draft.messageType}
-            >
-              <SelectTrigger id="reply-drip-message-type" className="w-full">
-                <SelectValue placeholder={translate('messageType')} />
-              </SelectTrigger>
-              <SelectContent>
-                {MESSAGE_TYPE_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {translate(option.labelKey)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2">
-          <Input
-            label={translate('perHour')}
-            onChange={(event) => {
-              setDraft((current) => ({
-                ...current,
-                maxPerHour: event.target.value,
-              }));
-            }}
-            type="number"
-            value={draft.maxPerHour}
-          />
-          <Input
-            label={translate('perDay')}
-            onChange={(event) => {
-              setDraft((current) => ({
-                ...current,
-                maxPerDay: event.target.value,
-              }));
-            }}
-            type="number"
-            value={draft.maxPerDay}
-          />
-          <Input
-            label={translate('gapS')}
-            onChange={(event) => {
-              setDraft((current) => ({
-                ...current,
-                minDelaySeconds: event.target.value,
-              }));
-            }}
-            type="number"
-            value={draft.minDelaySeconds}
-          />
-        </div>
-
-        <p
-          className="text-xs text-gray-800"
-          data-testid="reply-campaign-roster"
-        >
-          {translate('rosterSummary', {
-            count: enrolledIds.length,
-            platform: platformLabel
-              ? // ui-guard-allow:meta-line-separator -- part of one interpolated translation sentence
-                ` · ${platformLabel}`
-              : '',
-            scope: translate(
-              pageScope === 'org' ? 'scopeOrganization' : 'scopeBrand',
-            ),
-          })}
-        </p>
-
-        <div>
-          <Button
-            isDisabled={!canCreate}
-            isLoading={isCreating}
-            onClick={() => {
-              void handleCreate();
-            }}
-            size={ButtonSize.SM}
-          >
-            {translate('createDrip')}
-          </Button>
-        </div>
-      </Card>
-
-      <Card label={translate('replyDrips')}>
-        {campaigns.length === 0 && !isLoading ? (
-          <p className="text-xs text-gray-800">
-            {translate('noReplyDripsYetSync')}
-          </p>
-        ) : null}
-
-        {campaigns.map((campaign) => (
-          <CampaignRow
-            busyCampaignId={busyCampaignId}
-            campaign={campaign}
-            key={campaign.id}
-            onTransition={onTransition}
-          />
-        ))}
-      </Card>
-    </div>
-  );
-}
+const platformOptions: SocialPlatform[] = [
+  'instagram',
+  'facebook',
+  'twitter',
+  'threads',
+  'linkedin',
+];
 
 export default function ReplyCampaignsPage() {
   const translate = useTranslations('pages.replyDrip');
-
-  const replyCampaigns = useReplyCampaigns();
+  const translateTotal = useTranslations('ui.listTotals');
+  const { openConfirm } = useConfirmModal();
+  const [draft, setDraft] = useState<ReplyCampaignDraft>(EMPTY_DRAFT);
+  const requestId = useRef<string | null>(null);
+  const confirming = useRef(false);
+  const {
+    busyCampaignId,
+    campaigns,
+    audience,
+    audienceChanged,
+    choice,
+    error,
+    isCreating,
+    isLoading,
+    refresh,
+    totals,
+    createCampaign,
+    transitionCampaign,
+  } = useReplyCampaigns(draft);
+  const selectedPlatform = draft.platform;
+  const canCreate = Boolean(
+    draft.name.trim() &&
+      draft.bodyTemplate.trim() &&
+      audience?.count &&
+      !isCreating,
+  );
+  const summary = audience
+    ? translate(
+        audience.count < audience.total ? 'cappedRoster' : 'rosterSummary',
+        {
+          count: audience.count,
+          total: audience.total,
+          platform: formatPlatformLabel(selectedPlatform) ?? selectedPlatform,
+          scope: translate(choice.brandId ? 'scopeBrand' : 'scopeOrganization'),
+        },
+      )
+    : translate('checking');
+  function handleCreate() {
+    if (!canCreate || !audience || confirming.current) return;
+    confirming.current = true;
+    requestId.current ??= crypto.randomUUID();
+    const input = {
+      ...choice,
+      requestId: requestId.current,
+      audienceToken: audience.audienceToken,
+      bodyTemplate: draft.bodyTemplate.trim(),
+      name: draft.name.trim(),
+      maxPerDay: parsePositiveInt(draft.maxPerDay, 50),
+      maxPerHour: parsePositiveInt(draft.maxPerHour, 10),
+      minDelaySeconds: parsePositiveInt(draft.minDelaySeconds, 60),
+    };
+    openConfirm({
+      label: translate('confirmTitle', { name: input.name }),
+      message:
+        [
+          translate(
+            input.messageType === 'dm' ? 'directMessage' : 'publicReply',
+          ),
+          summary,
+        ].join(' · ') +
+        ' ' +
+        translate('deliveryNote'),
+      confirmLabel: translate('createDrip'),
+      cancelLabel: translate('transition.cancel'),
+      onClose: () => {
+        confirming.current = false;
+      },
+      onConfirm: async () => {
+        try {
+          if (await createCampaign(input)) {
+            requestId.current = null;
+            setDraft(EMPTY_DRAFT);
+          }
+        } finally {
+          confirming.current = false;
+        }
+      },
+    });
+  }
 
   return (
     <Container
       label={translate('replyDrip')}
-      refresh={
-        <ButtonRefresh
-          onClick={replyCampaigns.refresh}
-          isRefreshing={replyCampaigns.isLoading}
-        />
-      }
+      refresh={<ButtonRefresh onClick={refresh} isRefreshing={isLoading} />}
     >
-      <ReplyCampaignsContent
-        busyCampaignId={replyCampaigns.busyCampaignId}
-        campaigns={replyCampaigns.campaigns}
-        enrollableConversations={replyCampaigns.enrollableConversations}
-        error={replyCampaigns.error}
-        isCreating={replyCampaigns.isCreating}
-        isLoading={replyCampaigns.isLoading}
-        onCreate={replyCampaigns.createCampaign}
-        onTransition={replyCampaigns.transitionCampaign}
-      />
+      <div className="space-y-6">
+        {error ? (
+          <Alert data-testid="reply-campaigns-error" variant="destructive">
+            {error}
+          </Alert>
+        ) : null}
+
+        <Card label={translate('newReplyDrip')}>
+          <Input
+            label={translate('name')}
+            onChange={(event) => {
+              setDraft((current) => ({ ...current, name: event.target.value }));
+            }}
+            value={draft.name}
+          />
+
+          <div className="space-y-1.5">
+            <Label
+              htmlFor="reply-drip-body"
+              className="text-sm font-medium text-foreground"
+            >
+              {translate('replyBody')}
+            </Label>
+            <Textarea
+              id="reply-drip-body"
+              onChange={(event) => {
+                setDraft((current) => ({
+                  ...current,
+                  bodyTemplate: event.target.value,
+                }));
+              }}
+              placeholder={translate('thanksForWatchingHereIs')}
+              rows={4}
+              value={draft.bodyTemplate}
+            />
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label
+                htmlFor="reply-drip-platform"
+                className="text-sm font-medium text-foreground"
+              >
+                {translate('platform')}
+              </Label>
+              <Select
+                onValueChange={(value) => {
+                  setDraft((current) => ({
+                    ...current,
+                    platform: value as SocialPlatform,
+                  }));
+                }}
+                value={selectedPlatform}
+              >
+                <SelectTrigger id="reply-drip-platform" className="w-full">
+                  <SelectValue placeholder={translate('platform')} />
+                </SelectTrigger>
+                <SelectContent>
+                  {platformOptions.map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {formatPlatformLabel(option) ?? option}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label
+                htmlFor="reply-drip-message-type"
+                className="text-sm font-medium text-foreground"
+              >
+                {translate('messageType')}
+              </Label>
+              <Select
+                onValueChange={(value) => {
+                  setDraft((current) => ({
+                    ...current,
+                    messageType: value as ReplyCampaignDraft['messageType'],
+                  }));
+                }}
+                value={draft.messageType}
+              >
+                <SelectTrigger id="reply-drip-message-type" className="w-full">
+                  <SelectValue placeholder={translate('messageType')} />
+                </SelectTrigger>
+                <SelectContent>
+                  {MESSAGE_TYPE_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {translate(option.labelKey)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <Input
+              label={translate('perHour')}
+              onChange={(event) => {
+                setDraft((current) => ({
+                  ...current,
+                  maxPerHour: event.target.value,
+                }));
+              }}
+              type="number"
+              value={draft.maxPerHour}
+            />
+            <Input
+              label={translate('perDay')}
+              onChange={(event) => {
+                setDraft((current) => ({
+                  ...current,
+                  maxPerDay: event.target.value,
+                }));
+              }}
+              type="number"
+              value={draft.maxPerDay}
+            />
+            <Input
+              label={translate('gapS')}
+              onChange={(event) => {
+                setDraft((current) => ({
+                  ...current,
+                  minDelaySeconds: event.target.value,
+                }));
+              }}
+              type="number"
+              value={draft.minDelaySeconds}
+            />
+          </div>
+
+          {audienceChanged ? (
+            <Alert variant="destructive">{translate('audienceChanged')}</Alert>
+          ) : null}
+          <div aria-live="polite" data-testid="reply-campaign-roster">
+            <InlineMessage>{summary}</InlineMessage>
+            <InlineMessage tone="muted" size="xs">
+              {translate('deliveryNote')}
+            </InlineMessage>
+          </div>
+
+          <div>
+            <Button
+              isDisabled={!canCreate}
+              isLoading={isCreating}
+              onClick={handleCreate}
+              size={ButtonSize.SM}
+            >
+              {translate('createDrip')}
+            </Button>
+          </div>
+        </Card>
+
+        <Card label={translate('replyDrips')}>
+          {campaigns.length === 0 && !isLoading ? (
+            <p className="text-xs text-gray-800">
+              {translate('noReplyDripsYetSync')}
+            </p>
+          ) : null}
+
+          {campaigns.map((campaign) => (
+            <CampaignRow
+              busyCampaignId={busyCampaignId}
+              campaign={campaign}
+              key={campaign.id}
+              onTransition={transitionCampaign}
+            />
+          ))}
+          {totals.totalPages > 1 ? (
+            <AutoPagination
+              totals={totals}
+              totalLabel={translateTotal('campaigns', {
+                count: totals.totalDocs,
+              })}
+            />
+          ) : null}
+        </Card>
+      </div>
     </Container>
   );
 }

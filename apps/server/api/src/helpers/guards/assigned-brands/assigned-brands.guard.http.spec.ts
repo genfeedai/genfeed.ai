@@ -23,9 +23,11 @@ import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   type CanActivate,
   Controller,
+  Delete,
   type ExecutionContext,
   Get,
   type INestApplication,
+  Patch,
   Post,
   Req,
 } from '@nestjs/common';
@@ -45,6 +47,10 @@ const BRAND_3 = 'clh3333333333333333333333';
 const ALL_BRANDS = [BRAND_1, BRAND_2, BRAND_3];
 /** A file of brand 3, attached to a character shared with every brand. */
 const SHARED_PICTURE = 'clh4444444444444444444444';
+
+/** A file of brand 3 that is shared with nobody. */
+const OTHER_PICTURE = 'clh5555555555555555555555';
+const OWN_RECORD = 'clh6666666666666666666666';
 
 const membership = { brandIds: [] as string[], role: MemberRole.USER };
 /** The brands the calling API key is limited to; undefined for a browser. */
@@ -123,6 +129,18 @@ class RowsController {
     };
   }
 
+  @AssignedBrandsOnly('content')
+  @Patch('library/:id')
+  change() {
+    return { isChanged: true };
+  }
+
+  @AssignedBrandsOnly('content')
+  @Delete('library')
+  discard() {
+    return { isDiscarded: true };
+  }
+
   @Get('content')
   content(@Req() req: SeenRequest) {
     return seen(req);
@@ -142,7 +160,8 @@ describe('assigned brands over HTTP', () => {
         }: {
           where: { id: { in: string[] }; NOT?: unknown };
         }) =>
-          where.id.in.includes(SHARED_PICTURE) && !where.NOT
+          where.id.in.includes(OTHER_PICTURE) ||
+          (where.id.in.includes(SHARED_PICTURE) && !where.NOT)
             ? { id: SHARED_PICTURE }
             : null,
       },
@@ -344,6 +363,33 @@ describe('assigned brands over HTTP', () => {
       });
       await request(app.getHttpServer())
         .get(`/library?id=${SHARED_PICTURE}`)
+        .expect(404);
+    });
+
+    it('may go into a saved record, not be the record that is changed', async () => {
+      const references = [SHARED_PICTURE];
+      const http = request(app.getHttpServer());
+
+      await http
+        .patch(`/library/${OWN_RECORD}`)
+        .send({ references })
+        .expect(200);
+      await http.patch(`/library/${SHARED_PICTURE}`).send({}).expect(404);
+      await http
+        .patch(`/library/${OWN_RECORD}?id=${SHARED_PICTURE}`)
+        .send({})
+        .expect(404);
+      for (const targets of [
+        { ids: references },
+        { id: SHARED_PICTURE },
+        [{ id: SHARED_PICTURE }],
+      ]) {
+        await http.patch(`/library/${OWN_RECORD}`).send(targets).expect(404);
+      }
+      await http.delete('/library').send({ references }).expect(404);
+      await http
+        .patch(`/library/${OWN_RECORD}`)
+        .send({ references: [OTHER_PICTURE] })
         .expect(404);
     });
 

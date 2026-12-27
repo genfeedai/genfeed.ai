@@ -1,3 +1,4 @@
+import automation from '../../messages/en/pages/automation.json';
 import costUsage from '../../messages/en/pages/costUsage.json';
 import creatorEarnings from '../../messages/en/pages/creatorEarnings.json';
 import identityDefaults from '../../messages/en/pages/identityDefaults.json';
@@ -7,6 +8,8 @@ import productEmailPreferences from '../../messages/en/pages/productEmailPrefere
 import settings from '../../messages/en/pages/settings.json';
 
 const messages = {
+  // The status of a run on the usage pages.
+  automation: { workflowExecutions: automation.workflowExecutions },
   settings: {
     brandMove: settings.brandMove,
     memory: settings.memory,
