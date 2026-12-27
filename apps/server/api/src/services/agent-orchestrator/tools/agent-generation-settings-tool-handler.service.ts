@@ -148,7 +148,9 @@ export class AgentGenerationSettingsToolHandler {
     return {
       success: true,
       creditsUsed: 0,
-      data: { ...(await this.settings.set(ctx.organizationId, input)) },
+      data: {
+        ...(await this.settings.set(ctx.organizationId, ctx.userId, input)),
+      },
     };
   }
 

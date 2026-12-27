@@ -21,6 +21,8 @@ export interface GenerationHarnessSettingsCardProps {
   error: string | null;
   isLoading: boolean;
   isSaving: boolean;
+  /** Members see the workspace value; only owners and admins change it. */
+  isOrganizationReadOnly?: boolean;
   onRefresh: () => void;
   onSave: (
     scope: UpdateGenerationHarnessSettings['scope'],

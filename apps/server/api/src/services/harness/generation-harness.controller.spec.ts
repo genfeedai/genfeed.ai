@@ -1,9 +1,30 @@
+import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { CreateImageDto } from '@api/collections/images/dto/create-image.dto';
 import { CreateVideoDto } from '@api/collections/videos/dto/create-video.dto';
-import { UpdateGenerationHarnessSettingsDto } from '@api/services/harness/generation-harness.controller';
+import {
+  GenerationHarnessController,
+  UpdateGenerationHarnessSettingsDto,
+} from '@api/services/harness/generation-harness.controller';
+import type { GenerationHarnessSettingsService } from '@api/services/harness/generation-harness-settings.service';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { describe, expect, it } from 'vitest';
+
+it('saves the setting as the signed-in person', async () => {
+  const controller = new GenerationHarnessController({
+    set: async (organizationId: string, actorUserId: string) => ({
+      actorUserId,
+      organizationId,
+    }),
+  } as unknown as GenerationHarnessSettingsService);
+
+  await expect(
+    controller.set(
+      { id: 'user-1', organizationId: 'org-1' } as AuthenticatedUser,
+      { isEnabled: false, scope: 'organization' },
+    ),
+  ).resolves.toEqual({ actorUserId: 'user-1', organizationId: 'org-1' });
+});
 
 describe('Generation harness strict inputs', () => {
   it.each([true, false, null])('accepts preference %s', async (isEnabled) => {

@@ -392,6 +392,7 @@
     "on": "An",
     "organization": "Organisation",
     "organizationHint": "Gilt für jede Marke, sofern eine Marke es nicht überschreibt.",
+    "organizationManagersOnly": "Nur Inhaber und Admins können dies für den gesamten Workspace ändern.",
     "organizationLabel": "Prompt-Verbesserung der Organisation",
     "palette": {
       "absent": "Nicht gefunden",

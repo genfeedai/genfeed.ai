@@ -50,6 +50,34 @@ describe('GenerationHarnessSettingsCard', () => {
     fireEvent.click(group.getByRole('button', { name: 'Default' }));
     expect(input.onSave).toHaveBeenCalledWith('brand', null);
   });
+  it('shows a member the workspace value without letting them change it', () => {
+    const input = props();
+    render(
+      <GenerationHarnessSettingsCard {...input} isOrganizationReadOnly />,
+      {
+        wrapper: EnglishMessages,
+      },
+    );
+
+    fireEvent.click(
+      within(
+        screen.getByRole('group', { name: 'Organization prompt enhancement' }),
+      ).getByRole('button', { name: 'Off' }),
+    );
+    expect(input.onSave).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(
+        'Only owners and admins can change this for the whole workspace.',
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      within(
+        screen.getByRole('group', { name: 'Brand prompt enhancement' }),
+      ).getByRole('button', { name: 'Off' }),
+    );
+    expect(input.onSave).toHaveBeenCalledWith('brand', false);
+  });
   it('gives the organization a plain On / Off control with no Default segment', () => {
     const input = props();
     render(<GenerationHarnessSettingsCard {...input} />, {
