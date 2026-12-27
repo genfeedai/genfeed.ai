@@ -63,7 +63,6 @@ import {
   CredentialPlatform,
   PostCategory,
   PostRepurposeMode,
-  parsePlatform,
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import {
@@ -317,9 +316,8 @@ export class PostsGenerationController {
     }
 
     const createdPosts: PostDocument[] = [originalPost];
-    const additionalCount = dto.count - 1;
 
-    for (let i = 0; i < additionalCount; i++) {
+    for (let i = 1; i < dto.count; i++) {
       const childPost = await this.postsService.create({
         brandId: user.brandId,
         category: PostCategory.TEXT,
@@ -327,11 +325,10 @@ export class PostsGenerationController {
         description: GENERATION_PLACEHOLDER_TEXT,
         ingredients: [],
         label: '',
-        order: i + 1,
+        order: i,
         organizationId: user.organizationId,
         parentId: postId,
-        platform:
-          parsePlatform(originalPost.platform) ?? CredentialPlatform.TWITTER,
+        platform: CredentialPlatform.TWITTER,
         targetExecutionState: TargetExecutionState.PUBLISHING,
         userId: user.userId ?? user.id,
       });

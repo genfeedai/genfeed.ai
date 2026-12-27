@@ -15,7 +15,8 @@ import {
 } from '@api/collections/content-learning/services/learning-publication-source.types';
 import type { PostDocument } from '@api/collections/posts/post.schema';
 import {
-  type GenerationPlaceholderOutcome,
+  assertGenerationPlaceholder,
+  type GenerationPlaceholderScope,
   generationPlaceholderWhere,
 } from '@api/collections/posts/services/post-generation-placeholder.util';
 import { readPostGenerationReceipts } from '@api/collections/posts/services/post-generation-receipts.read';
@@ -115,11 +116,6 @@ export type GeneratedDraftEditScope = {
   organizationId: string;
   brandId: string;
   userId: string;
-};
-/** A generation run ending its own placeholder. */
-export type GenerationPlaceholderScope = {
-  organizationId: string;
-  outcome: GenerationPlaceholderOutcome;
 };
 export type PostLearningPatch = {
   id: string;
@@ -674,14 +670,7 @@ export async function patchPostWithLearning(
     : {};
   // Under the row lock and before the approval checks, so a post that is being
   // sent is refused here; the write below carries the same condition.
-  if (
-    placeholder &&
-    !(await tx.post.findFirst({
-      select: { id: true },
-      where: scopedWhere(plan.organizationId, { ...placeholderWhere, id }),
-    }))
-  )
-    throw new NotFoundException('Generation placeholder', id);
+  if (placeholder) await assertGenerationPlaceholder(tx, id, placeholder);
   // Recheck the authorized draft under the canonical mutation's row lock.
   if (draftScope) {
     const draft = await tx.post.findFirst({

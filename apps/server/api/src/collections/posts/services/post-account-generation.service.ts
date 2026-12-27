@@ -34,6 +34,7 @@ import {
   PostAccountLearningService,
   type PostAccountLearningSession,
 } from '@api/collections/posts/services/post-account-learning.service';
+import { generationFailureFields } from '@api/collections/posts/services/post-generation-placeholder.util';
 import { extractPostGenerationLabel } from '@api/collections/posts/services/post-generation-text.util';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { TrendReferenceCorpusService } from '@api/collections/trends/services/trend-reference-corpus.service';
@@ -809,19 +810,8 @@ export class PostAccountGenerationService {
         postId,
         post.organizationId,
         {
-          targetError: {
-            code: failure.code,
-            failedAt: new Date().toISOString(),
-            isRetryable: true,
-            message: failure.message,
-          },
+          ...generationFailureFields(failure, receipt),
           targetExecutionState: TargetExecutionState.FAILED,
-          ...(receipt
-            ? {
-                brandedReceiptId: receipt.id,
-                brandedReceiptState: receipt.state,
-              }
-            : {}),
         },
       );
       if (!failed) {
