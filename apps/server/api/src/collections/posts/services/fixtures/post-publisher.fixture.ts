@@ -35,6 +35,8 @@ export function openPostPublisher(
     world;
   const database = prisma as never;
   const sent: string[] = [];
+  /** Runs while the platform has the post and has not answered yet. */
+  const hooks: { duringSend?: () => Promise<unknown> } = {};
   const actions = new Map<string, Action>();
   const runner = {
     registerAction: (id: string, action: Action) => actions.set(id, action),
@@ -74,6 +76,7 @@ export function openPostPublisher(
       getPublisher: (platform: string) => ({
         publish: async ({ post }: { post: { description: string } }) => {
           sent.push(post.description);
+          await hooks.duringSend?.();
           return {
             executionState: TargetExecutionState.PUBLISHED,
             externalId: randomUUID(),
@@ -150,9 +153,11 @@ export function openPostPublisher(
       const result = await step(DELIVER, { claim, request });
       return await step(FINALIZE, { claim, delivery: result, request });
     } catch (error: unknown) {
-      return step(FAIL, { request, workflowError: String(error) });
+      const workflowError =
+        error instanceof Error ? error.message : String(error);
+      return step(FAIL, { request, workflowError });
     }
   }
 
-  return { run, sent };
+  return { hooks, run, sent };
 }

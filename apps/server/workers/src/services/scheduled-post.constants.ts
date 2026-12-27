@@ -69,3 +69,17 @@ export const SCHEDULED_POST_SWEEP_LOCK_TTL_MS = 2 * 60 * 1000;
  */
 export const SCHEDULED_POST_UNSETTLED_APPROVAL_MESSAGE =
   'This post was approved as published, but the provider never returned a post id, so it could not be confirmed. Check the channel, then schedule it again if it is not there.';
+
+/**
+ * How late a post whose group has no release may still go out by itself. The
+ * sweep runs every minute, so a later one was held back by something.
+ */
+export const SCHEDULED_POST_MISSED_AFTER_SECONDS = 15 * 60;
+
+/** What the owner reads when such a post was not sent in time. */
+export const SCHEDULED_POST_MISSED_MESSAGE =
+  'This post missed its scheduled time, so it was not published. Check that it is not on the channel already, then retry it, schedule it again or delete it.';
+
+/** What the owner reads when the release of a due post was deleted. */
+export const SCHEDULED_POST_RELEASE_UNAVAILABLE_MESSAGE =
+  'The release of this post is no longer available, so it was not published. Schedule the post again if it should still go out.';

@@ -47,6 +47,7 @@ import { ScheduledPostDeliveryService } from '@workers/services/scheduled-post-d
 import { ScheduledPostDiscoveryService } from '@workers/services/scheduled-post-discovery.service';
 import { ScheduledPostExecutionGuardService } from '@workers/services/scheduled-post-execution-guard.service';
 import { ScheduledPostFailureService } from '@workers/services/scheduled-post-failure.service';
+import { assertScheduledTimeNotMissed } from '@workers/services/scheduled-post-missed.util';
 import { deferKeptUnsettledApproval } from '@workers/services/scheduled-post-unsettled-approval';
 
 type ScheduledPostClaim = {
@@ -108,6 +109,7 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
   ): Promise<ScheduledPostClaim> {
     const request = this.readRequest(action.input);
     const post = await this.requireEligiblePost(request);
+    await assertScheduledTimeNotMissed(this.prisma, post);
     const { approvalId, operationId, versionPinId } =
       this.requireApprovalIdentity(request);
     let executionStartedAt: string | null = null;
