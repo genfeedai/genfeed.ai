@@ -465,7 +465,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // createPreviewLink).
     {
       file: 'apps/server/api/src/collections/articles/controllers/articles.controller.ts',
-      line: 225,
+      line: 242,
     },
     // #6120: published public article slugs are unique across all
     // organizations.
