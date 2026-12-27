@@ -231,6 +231,32 @@ describe('WorkflowExecutorService', () => {
     );
   });
 
+  it('ends a run that can never go on with the reason it was given', async () => {
+    const row = { error: '', status: WorkflowExecutionStatus.RUNNING };
+    executionsService.completeExecution.mockImplementation(
+      async (_id: string, _organizationId: string, error: string) => {
+        Object.assign(row, { error, status: WorkflowExecutionStatus.FAILED });
+        return { metadata: {} };
+      },
+    );
+
+    const result = await service.failUnresumableExecution({
+      errorMessage: 'Workflows is switched off.',
+      executionId: 'exec-1',
+      organizationId: 'org-1',
+      startedAt: new Date(),
+      userId: 'user-1',
+      workflowId: 'workflow-1',
+    });
+
+    const ended = {
+      error: 'Workflows is switched off.',
+      status: WorkflowExecutionStatus.FAILED,
+    };
+    expect(row).toEqual(ended);
+    expect(result).toMatchObject({ executionId: 'exec-1', ...ended });
+  });
+
   it('rejects a new manual run against a retired pinned workflow', async () => {
     prisma.workflowVersion.findFirst.mockResolvedValue(
       pinnedVersion({

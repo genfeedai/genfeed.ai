@@ -19,13 +19,14 @@ import {
   getActionOriginContext,
   sanitizeActionOriginContext,
 } from '@api/index';
-import { reserveIdempotentJob } from '@api/queues/idempotent-job';
+import { hasLiveJob, reserveIdempotentJob } from '@api/queues/idempotent-job';
 import {
   ActionOrigin,
   type ActionOriginContext,
   type WorkflowExecutionStatus,
   WorkflowStatus,
 } from '@genfeedai/contracts';
+import type { OrganizationModuleId } from '@genfeedai/contracts/constants';
 import type { WorkflowTriggerQueueOptions } from '@genfeedai/contracts/interfaces';
 import {
   AGENT_TURN_QUEUE,
@@ -87,6 +88,14 @@ export interface WorkflowExecutionJobData {
       workflowLabel: string;
     };
   };
+}
+
+/**
+ * What a `delay-resume` job returns when the run's module was refused before
+ * anything ran: the run still waits, so its job id may be used again.
+ */
+export interface SkippedDelayResume {
+  skippedModuleId: string;
 }
 
 interface SystemWorkflowFailureReference {
@@ -236,6 +245,11 @@ const ENQUEUED_JOB_STATES = new Set<string>([
   'completed',
   'failed',
 ]);
+
+function readSkippedModuleId(result: unknown): OrganizationModuleId | null {
+  const { skippedModuleId } = (result ?? {}) as Partial<SkippedDelayResume>;
+  return skippedModuleId ? (skippedModuleId as OrganizationModuleId) : null;
+}
 
 /** One resume job per run and node, however often it is asked for. */
 function delayedResumeJobId(executionId: string, nodeId: string): string {
@@ -535,7 +549,8 @@ export class WorkflowExecutionQueueService {
   /**
    * Queue the job that resumes a run after its delay. Asked again for the same
    * delay it changes nothing, whichever queue holds the first job: the wait is
-   * neither repeated nor started over.
+   * neither repeated nor started over. Only a job that was skipped because its
+   * module was refused gives its id back, once that module is available (#14819).
    */
   async queueDelayedResume(
     data: DelayResumeJobData,
@@ -544,9 +559,29 @@ export class WorkflowExecutionQueueService {
   ): Promise<string> {
     const jobId = delayedResumeJobId(data.executionId, data.delayNodeId);
     for (const queue of this.systemWorkflowQueues()) {
-      if (await queue.getJob(jobId)) return jobId;
+      const job = await queue.getJob(jobId);
+      if (!job) continue;
+      const skippedModuleId = readSkippedModuleId(job.returnvalue);
+      if (!skippedModuleId) return jobId;
+      await this.moduleAccess.assertAccess(
+        data.organizationId,
+        skippedModuleId,
+      );
+      await job.remove();
     }
     return this.addResumeJob(data, delayMs, queueName);
+  }
+
+  /** Whether a job that will resume the run is still queued or running. */
+  async hasLiveDelayedResume(
+    executionId: string,
+    delayNodeId: string,
+  ): Promise<boolean> {
+    const jobId = delayedResumeJobId(executionId, delayNodeId);
+    for (const queue of this.systemWorkflowQueues()) {
+      if (await hasLiveJob(queue, jobId)) return true;
+    }
+    return false;
   }
 
   private async addResumeJob(

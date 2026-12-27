@@ -348,7 +348,7 @@ export class WorkflowExecutorService {
       actorUserId,
     );
     if (refusal) {
-      return this.failUnavailablePinnedExecution({
+      return this.failUnresumableExecution({
         errorMessage: refusal,
         executionId,
         organizationId: event.organizationId,
@@ -368,7 +368,7 @@ export class WorkflowExecutorService {
       );
     } catch (error) {
       if (error instanceof RetiredWorkflowExecutionError) {
-        return this.failUnavailablePinnedExecution({
+        return this.failUnresumableExecution({
           errorMessage: error.message,
           executionId,
           organizationId: event.organizationId,
@@ -380,7 +380,7 @@ export class WorkflowExecutorService {
       throw error;
     }
     if (!normalizedWorkflow) {
-      return this.failUnavailablePinnedExecution({
+      return this.failUnresumableExecution({
         errorMessage: `Workflow version ${execution.workflowVersionId} not found for execution ${executionId}`,
         executionId,
         organizationId: event.organizationId,
@@ -896,7 +896,8 @@ export class WorkflowExecutorService {
     );
   }
 
-  private failUnavailablePinnedExecution(input: {
+  /** Ends a run that can never go on, with the reason its owner reads. */
+  failUnresumableExecution(input: {
     errorMessage: string;
     executionId: string;
     organizationId: string;
