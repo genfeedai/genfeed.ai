@@ -1,12 +1,17 @@
 import { generateKeyPairSync } from 'node:crypto';
-import type { BrandDocument } from '@api/collections/brands/schemas/brand.schema';
 import { GenerationBillingService } from '@api/collections/credits/services/generation-billing.service';
+import { noCharacterAdmission } from '@api/collections/personas/utils/character-admission.util';
 import { AvatarVideoBillingService } from '@api/collections/videos/services/avatar-video-billing.service';
 import { AvatarVideoGenerationService } from '@api/collections/videos/services/avatar-video-generation.service';
-import type { AvatarVideoGenerationParams } from '@api/collections/videos/services/avatar-video-generation.types';
+import type {
+  AvatarGenerationPrice,
+  AvatarVideoGenerationContext,
+  AvatarVideoGenerationParams,
+} from '@api/collections/videos/services/avatar-video-generation.types';
 import { AvatarVideoLifecycleService } from '@api/collections/videos/services/avatar-video-lifecycle.service';
 import { AvatarVideoModelService } from '@api/collections/videos/services/avatar-video-model.service';
 import { AvatarVideoReferenceService } from '@api/collections/videos/services/avatar-video-reference.service';
+import type { GenerationPlaceholderScope } from '@api/common/interfaces/generation-placeholder-lifecycle.interface';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
   avatar6Snapshot,
@@ -17,7 +22,6 @@ import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { testConversationModelChoice } from '@api/services/router/conversation-model-choice.fixture';
-import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import {
   ByokProvider,
   IngredientCategory,
@@ -29,1147 +33,1537 @@ import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { MediaUrlConfig } from '@libs/media/media-url.util';
 import { HttpException, HttpStatus } from '@nestjs/common';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-interface ResolvedIdentityInputs {
-  audioUrl?: string;
-  elevenlabsVoiceId?: string;
-  heygenVoiceId?: string;
-  photoIngredientId?: string;
-  photoUrl?: string;
-  savedVoice?: {
-    externalVoiceId?: string | null;
-    voiceProvider?: string | null;
-    sampleAudioUrl?: string | null;
-  };
-}
+const ORG = 'org-1';
+const FOREIGN_ORG = 'org-foreign';
+const BRAND = 'brand-1';
+const VIDEO = 'avatar-video-1';
+const CDN = 'https://cdn.example.com';
+const PLATFORM_KEY = 'platform-heygen-key';
+/** The photo animation price of a clip of this many seconds. */
+const photoCredits = (seconds: number) =>
+  photoAnimationSnapshot(seconds).credits;
+/** 120 characters at 12 characters a second are a 10 s estimate. */
+const TEN_SECONDS = 'a'.repeat(120);
 
-interface ResolveIdentityInputsHarness {
-  resolveIdentityInputs: (
-    params: Record<string, unknown>,
-    contextValue: {
-      brandId: string;
-      organizationId: string;
-      userId: string;
+const context: AvatarVideoGenerationContext = {
+  brandId: BRAND,
+  organizationId: ORG,
+  userId: 'user-1',
+};
+
+type Row = Record<string, unknown> & { id: string };
+type Video = Row & { metadata: Record<string, unknown> };
+type Hold = {
+  amount: number;
+  id: string;
+  metadata?: Record<string, unknown>;
+  status: 'RELEASED' | 'RESERVED';
+  workloadId?: string;
+};
+type Speech = {
+  apiKey?: string;
+  linked: string[];
+  provider: 'elevenlabs' | 'genfeed';
+  text: string;
+  voice: string;
+};
+type Render = {
+  apiKey: string;
+  aspectRatio: string;
+  engine?: string;
+  fit?: string;
+  kind: 'native' | 'photo';
+  linked: string[];
+  motion?: unknown;
+  resolution?: string;
+  source: string;
+  speech: { audioUrl?: string; inputText?: string; voiceId?: string };
+  /** What was stored when HeyGen got the job. */
+  stored: { holds: Hold[]; videos: Video[] };
+};
+
+const PHOTO = { photoUrl: `${CDN}/avatar.png` };
+const NO_PHOTO = { photoUrl: undefined };
+const HEYGEN_VOICE = { heygenVoiceId: 'heygen-voice' };
+const NO_VOICE = { heygenVoiceId: undefined };
+const ELEVENLABS_VOICE = {
+  elevenlabsVoiceId: 'elevenlabs-voice',
+  heygenVoiceId: undefined,
+};
+const SAVED_VOICE = { clonedVoiceId: 'saved-voice', heygenVoiceId: undefined };
+const NARRATION = { audioIngredientId: 'narration', heygenVoiceId: undefined };
+/** The caller pays for the run itself, so the service holds nothing. */
+const RUN_SCOPE = {
+  groupId: 'run-1',
+  groupIndex: 0,
+  settleCreditsExternally: true,
+};
+
+const look = (lookId: string, supportedEngines = ['avatar_iv']) => ({
+  avatarType: 'digital_twin',
+  connection: {
+    credentialVersionId: 'saved-version',
+    kind: 'platform' as const,
+    organizationId: ORG,
+    provider: 'heygen' as const,
+  },
+  groupId: null,
+  label: 'My trained look',
+  lookId,
+  ownership: 'public' as const,
+  preview: `${CDN}/preview.jpg`,
+  provider: 'heygen' as const,
+  readiness: {
+    consentStatus: null,
+    groupStatus: null,
+    lookStatus: 'completed',
+    reason: null,
+    usable: true,
+  },
+  source: 'heygen-look' as const,
+  supportedEngines,
+  version: 1 as const,
+});
+
+/**
+ * Avatar generation on in-memory storage. Identity, engine choice, funding and
+ * holds are the real services; HeyGen, the speech providers, the wallet and
+ * the tables only keep what they are given.
+ */
+function createWorld(
+  mediaUrlConfig: MediaUrlConfig = { cdnUrl: CDN },
+  isAuthorizedMediaDeliveryEnabled = false,
+) {
+  const videos: Video[] = [];
+  const library: Row[] = [];
+  const voices: Row[] = [];
+  const holds: Hold[] = [];
+  const speeches: Speech[] = [];
+  const renders: Render[] = [];
+  const linked: string[] = [];
+  const progress: unknown[] = [];
+  const recoveries: Array<Record<string, unknown>> = [];
+  const looks = new Map<string, ReturnType<typeof look>>();
+  const world = {
+    balance: 100_000,
+    brandDefaults: {} as Record<string, unknown>,
+    broken: {} as {
+      heygen?: Error;
+      metadata?: Error;
+      notification?: Error;
+      voiceJob?: 'job' | 'url';
     },
-    brand: BrandDocument | null,
-  ) => Promise<ResolvedIdentityInputs>;
-}
+    characters: new Map<string, string>(),
+    isUnpriced: false,
+    /** The provider accounts the organization connected. */
+    keys: new Map<string, string>([
+      [ByokProvider.ELEVENLABS, 'own-elevenlabs-key'],
+    ]),
+    lostCharacters: new Set<string>(),
+    narrationProbe: null as number | null,
+    organizationDefaults: {} as Record<string, unknown>,
+    wordTimings: undefined as
+      | Array<{ endSeconds: number; startSeconds: number }>
+      | undefined,
+  };
 
-const AVATAR_PRICE = 3;
-/** A platform ElevenLabs speech quote, distinct from any avatar price. */
-const SPEECH_PRICE = 2;
+  const owns = (row: Row, query: Record<string, unknown>) =>
+    row.id === query.id &&
+    row.organizationId === query.organizationId &&
+    (query.brandId === undefined || row.brandId === query.brandId) &&
+    (query.category === undefined || row.category === query.category) &&
+    !(row.isDeleted && query.isDeleted === false);
+  const findIn = (rows: Row[]) => async (query: Record<string, unknown>) =>
+    rows.find((row) => owns(row, query)) ?? null;
+  const connectionOf = (organizationId: string, wanted?: string) => {
+    const apiKey =
+      wanted === 'platform' ? undefined : world.keys.get(ByokProvider.HEYGEN);
+    return {
+      apiKey: apiKey ?? PLATFORM_KEY,
+      binding: {
+        credentialVersionId: 'current-version',
+        kind: apiKey ? 'byok' : 'platform',
+        organizationId,
+        provider: 'heygen',
+      },
+    };
+  };
+  const submit = async (render: Omit<Render, 'linked' | 'stored'>) => {
+    renders.push({
+      ...render,
+      linked: [...linked],
+      stored: structuredClone({ holds, videos }),
+    });
+    if (world.broken.heygen) throw world.broken.heygen;
+    return `heygen-job-${renders.length}`;
+  };
 
-/** The private saved-voice lookup the identity-default specs replace. */
-interface SavedVoiceRefResolver {
-  resolveSavedVoiceRef: (...args: unknown[]) => Promise<unknown>;
+  const videosService = {
+    prisma: {
+      ingredient: {
+        findFirst: async ({ where }: { where: Record<string, unknown> }) =>
+          findIn([...videos, ...library])(where),
+        update: async ({
+          data,
+          where,
+        }: {
+          data: Record<string, unknown>;
+          where: Record<string, unknown>;
+        }) => Object.assign((await findIn(videos)(where)) ?? {}, data),
+      },
+    },
+  };
+  const logger = createMockLogger();
+  const heygen = {
+    generateNativeAvatarVideo: (
+      _id: string,
+      ref: { lookId: string },
+      speech: Render['speech'],
+      apiKey: string,
+      aspectRatio: string,
+      engine?: string,
+      resolution?: string,
+      motion?: unknown,
+      fit?: string,
+    ) =>
+      submit({
+        apiKey,
+        aspectRatio,
+        engine,
+        fit,
+        kind: 'native',
+        motion,
+        resolution,
+        source: ref.lookId,
+        speech,
+      }),
+    generatePhotoAvatarVideo: (
+      _id: string,
+      source: string,
+      speech: Render['speech'],
+      _organizationId: string,
+      _userId: string,
+      apiKey: string,
+      aspectRatio: string,
+      engine?: string,
+      resolution?: string,
+      motion?: unknown,
+      fit?: string,
+    ) =>
+      submit({
+        apiKey,
+        aspectRatio,
+        engine,
+        fit,
+        kind: 'photo',
+        motion,
+        resolution,
+        source,
+        speech,
+      }),
+    getAvatars: async () =>
+      [...looks.values()].map((avatarRef) => ({
+        avatarId: avatarRef.lookId,
+        avatarRef,
+      })),
+    resolveAvatarSelection: async (
+      ref: { lookId: string },
+      organizationId: string,
+    ) => {
+      const admitted = looks.get(ref.lookId);
+      if (!admitted)
+        throw new HttpException('Consent is pending', HttpStatus.BAD_REQUEST);
+      const connection = connectionOf(organizationId);
+      return {
+        avatarRef: { ...admitted, connection: connection.binding },
+        connection,
+      };
+    },
+    resolveOrganizationConnection: async (
+      organizationId: string,
+      kind?: string,
+    ) => connectionOf(organizationId, kind),
+    validateVoiceSelection: async () => undefined,
+  };
+  const credits = {
+    bindReservationOutput: async ({
+      amount,
+      metadata,
+      reservationId,
+      workloadId,
+    }: {
+      amount: number;
+      metadata: Record<string, unknown>;
+      reservationId: string;
+      workloadId: string;
+    }) => {
+      const pool = holds.find(({ id }) => id === reservationId);
+      if (pool) pool.amount -= amount;
+      const hold: Hold = {
+        amount,
+        id: `${reservationId}:${workloadId}`,
+        metadata,
+        status: 'RESERVED',
+        workloadId,
+      };
+      holds.push(hold);
+      return hold;
+    },
+    checkOrganizationCreditsAvailable: async (_org: string, amount: number) =>
+      world.balance >= amount,
+    findReservationForWorkload: async ({
+      workloadId,
+    }: {
+      workloadId: string;
+    }) => holds.find((hold) => hold.workloadId === workloadId) ?? null,
+    releaseReservation: async ({
+      reservationId,
+    }: {
+      reservationId: string;
+    }) => {
+      const hold = holds.find(({ id }) => id === reservationId);
+      if (hold) hold.status = 'RELEASED';
+    },
+    reserveCredits: async ({ amount }: { amount: number }) => {
+      const id = `pool-${holds.length + 1}`;
+      holds.push({ amount, id, status: 'RESERVED' });
+      return { id };
+    },
+  };
+  const noCrunTask = { crunGenerationTask: { findFirst: async () => null } };
+  const generationBilling = new GenerationBillingService(
+    credits as never,
+    {
+      queueDeduction: async (job: Record<string, unknown>) => {
+        recoveries.push(job);
+      },
+    } as never,
+    {
+      ...noCrunTask,
+      ingredient: {
+        updateMany: async ({
+          data,
+          where,
+        }: {
+          data: Record<string, unknown>;
+          where: Record<string, unknown>;
+        }) => {
+          const video = await findIn(videos)(where);
+          Object.assign(video ?? {}, data);
+          return { count: video ? 1 : 0 };
+        },
+      },
+      $transaction: async (run: (tx: unknown) => Promise<void>) =>
+        run({
+          ...noCrunTask,
+          $queryRaw: async () => undefined,
+          creditReservation: { findFirst: async () => null },
+          ingredient: { findFirst: async () => null },
+        }),
+    } as never,
+    logger,
+    { reconcileOutput: async () => false } as never,
+  );
+  const quoteSnapshotByKey = async (
+    key: string,
+    {
+      duration,
+      selectors,
+    }: { duration: number; selectors?: Record<string, string> },
+  ) => {
+    const snapshot =
+      key === MODEL_KEYS.HEYGEN_AVATAR
+        ? photoAnimationSnapshot(duration)
+        : key === MODEL_KEYS.HEYGEN_AVATAR_6
+          ? avatar6Snapshot(
+              'heygen/heygen-avatar-6',
+              duration,
+              3.33,
+              selectors?.resolution === '2k' ? '2k' : '1080p',
+            )
+          : avatarEngineSnapshot(
+              key === MODEL_KEYS.HEYGEN_AVATAR_V
+                ? 'heygen/avatar-v'
+                : 'heygen/avatar-iv',
+              selectors?.avatar_type ?? '',
+              duration,
+            );
+    return world.isUnpriced ? { ...snapshot, credits: 0 } : snapshot;
+  };
+
+  const service = new AvatarVideoGenerationService(
+    {
+      findOne: async (query: Record<string, unknown>) =>
+        query.id === BRAND && query.organizationId === ORG
+          ? { agentConfig: world.brandDefaults, id: BRAND }
+          : null,
+    } as never,
+    new AvatarVideoBillingService(
+      credits as never,
+      generationBilling,
+      { quoteSnapshotByKey } as never,
+      logger,
+      new AvatarVideoModelService(
+        {
+          selectModel: async ({
+            eligibleModelKeys,
+            prioritize,
+          }: {
+            eligibleModelKeys: string[];
+            prioritize: string;
+          }) => ({
+            selectedModel: eligibleModelKeys.at(
+              prioritize === RouterPriority.QUALITY ? -1 : 0,
+            ),
+          }),
+        } as never,
+        { validateModelForOrg: async (key: string) => ({ key }) } as never,
+        testConversationModelChoice(),
+      ),
+      {
+        lookupApiKey: async (_org: string, provider: string) => {
+          const apiKey = world.keys.get(provider);
+          return apiKey ? { apiKey } : null;
+        },
+      } as never,
+      heygen as never,
+      videosService.prisma as never,
+      {
+        probeMediaFromUrl: async () => ({
+          durationSeconds: world.narrationProbe,
+        }),
+      } as never,
+    ),
+    {
+      generateAndUploadAudio: async (
+        voice: string,
+        text: string,
+        _id: string,
+        _organizationId: string,
+        _userId: string,
+        apiKey?: string,
+      ) => {
+        speeches.push({
+          apiKey,
+          linked: [...linked],
+          provider: 'elevenlabs',
+          text,
+          voice,
+        });
+        return {
+          audioUrl: `${CDN}/speech.mp3`,
+          duration: 4,
+          wordTimings: world.wordTimings,
+        };
+      },
+    } as never,
+    {
+      handleFailedVideoGeneration: async (
+        _videos: unknown,
+        id: string,
+        organizationId: string,
+        _path: string,
+        _userId: string,
+        _room: string,
+        activity: { value: string },
+      ) => {
+        // The real handler parses the payload to find the activity to close.
+        const { error, ingredientId } = JSON.parse(activity.value);
+        if (ingredientId !== id) throw new Error('Unknown activity');
+        Object.assign((await findIn(videos)({ id, organizationId })) ?? {}, {
+          generationError: error,
+          status: IngredientStatus.FAILED,
+        });
+      },
+    } as never,
+    {
+      generateManagedVoiceForOrg: async ({
+        referenceAudio,
+        text,
+      }: {
+        referenceAudio: string;
+        text: string;
+      }) => {
+        speeches.push({
+          linked: [...linked],
+          provider: 'genfeed',
+          text,
+          voice: referenceAudio,
+        });
+        return world.broken.voiceJob === 'job' ? {} : { jobId: 'voice-job' };
+      },
+      pollManagedJobForOrg: async () =>
+        world.broken.voiceJob === 'url'
+          ? {}
+          : { audioUrl: `${CDN}/managed.mp3` },
+    } as never,
+    heygen as never,
+    logger,
+    {
+      patch: async (id: string, change: object) => {
+        if (world.broken.metadata && 'externalId' in change)
+          throw world.broken.metadata;
+        const video = videos.find((row) => row.metadata.id === id);
+        for (const [key, value] of Object.entries(change))
+          if (video && value !== undefined) video.metadata[key] = value;
+      },
+    } as never,
+    { findOne: async () => world.organizationDefaults } as never,
+    {
+      createMediaDocumentsInternal: async (data: Record<string, unknown>) => {
+        const id = `avatar-video-${videos.length + 1}`;
+        const metadata = { id: `metadata-${videos.length + 1}` };
+        videos.push({ ...data, id, metadata });
+        return { ingredientData: { id }, metadataData: { ...metadata } };
+      },
+    } as never,
+    videosService as never,
+    { findOne: findIn(voices) } as never,
+    new AvatarVideoLifecycleService(
+      { record: async () => ({ id: 'activity' }) } as never,
+      {
+        publishBackgroundTaskUpdate: async () => undefined,
+        publishVideoProgress: async (...update: unknown[]) => {
+          if (world.broken.notification) throw world.broken.notification;
+          progress.push(update);
+        },
+      } as never,
+    ),
+    new AvatarVideoReferenceService(
+      {
+        ingredientsEndpoint: `${CDN}/ingredients`,
+        isAuthorizedMediaDeliveryEnabled,
+      } as never,
+      {
+        findAvatarImageById: (id: string, organizationId: string) =>
+          findIn(library)({
+            category: IngredientCategory.AVATAR,
+            id,
+            isDeleted: false,
+            organizationId,
+          }),
+        findOne: findIn(library),
+      } as never,
+      {
+        issueServerPublish: async (_organizationId: string, ids: string[]) =>
+          new Map(ids.map((id) => [id, `${CDN}/issued/${id}?Signature=fresh`])),
+      } as never,
+      {
+        resolveCharacterReferences: async ({
+          brandId,
+          ingredientIds,
+        }: {
+          brandId: string;
+          ingredientIds: string[];
+        }) => {
+          if (
+            brandId === BRAND &&
+            ingredientIds.some((id) => world.lostCharacters.has(id))
+          )
+            throw new NotFoundException('Reference image');
+          return {
+            ...noCharacterAdmission(),
+            personaId: world.characters.get(ingredientIds[0] ?? '') ?? null,
+          };
+        },
+      } as never,
+    ),
+    new MediaUrlService({ mediaUrlConfig } as never),
+  );
+  const paramsWith = (
+    params: Partial<AvatarVideoGenerationParams>,
+  ): AvatarVideoGenerationParams => ({
+    ...PHOTO,
+    ...HEYGEN_VOICE,
+    text: 'Speech',
+    ...params,
+  });
+
+  return Object.assign(world, {
+    /** Asks for a photo avatar with a HeyGen voice, unless told otherwise. */
+    generate: (
+      params: Partial<AvatarVideoGenerationParams> = {},
+      {
+        onLinked,
+        onPriced,
+        scope,
+        ...overrides
+      }: Partial<AvatarVideoGenerationContext> & {
+        onLinked?: () => Promise<void>;
+        onPriced?: (price: AvatarGenerationPrice) => Promise<void>;
+        scope?: GenerationPlaceholderScope;
+      } = {},
+    ) =>
+      service.generateAvatarVideo(
+        paramsWith(params),
+        { ...context, ...overrides },
+        async (id) => {
+          linked.push(id);
+          await onLinked?.();
+        },
+        scope,
+        onPriced,
+      ),
+    holds,
+    own: (id: string, row: Record<string, unknown>) => {
+      library.push({ brandId: BRAND, id, organizationId: ORG, ...row });
+    },
+    progress,
+    quote: (params: Partial<AvatarVideoGenerationParams> = {}) =>
+      service.quote(paramsWith(params), context),
+    quoteCredits: (params: Partial<AvatarVideoGenerationParams> = {}) =>
+      service.quoteCredits(paramsWith(params), context),
+    recoveries,
+    renders,
+    saveVoice: (id: string, row: Record<string, unknown>) => {
+      voices.push({ id, organizationId: ORG, ...row });
+    },
+    speeches,
+    /** Adds a trained look the organization may render. */
+    train: (lookId: string, supportedEngines?: string[]) => {
+      const trained = look(lookId, supportedEngines);
+      looks.set(lookId, trained);
+      return trained;
+    },
+    videos,
+  });
 }
+type World = ReturnType<typeof createWorld>;
+
+const saveManagedVoice = (world: World) =>
+  world.saveVoice('saved-voice', {
+    sampleAudioUrl: `${CDN}/reference.wav`,
+    voiceProvider: VoiceProvider.GENFEED_AI,
+  });
+const saveNarration = (world: World, row: Record<string, unknown> = {}) =>
+  world.own('narration', {
+    category: IngredientCategory.AUDIO,
+    cdnUrl: `${CDN}/narration.mp3`,
+    metadata: { duration: 4.2 },
+    status: IngredientStatus.GENERATED,
+    ...row,
+  });
+
+/** The credits still held, by the video that holds them. */
+const heldCredits = ({ holds }: World) =>
+  holds
+    .filter(({ amount, status }) => status === 'RESERVED' && amount > 0)
+    .map(({ amount, workloadId }) => [workloadId, amount]);
+
+const expectNothingStarted = (world: World) =>
+  expect({
+    holds: world.holds,
+    renders: world.renders,
+    speeches: world.speeches,
+    videos: world.videos,
+  }).toEqual({ holds: [], renders: [], speeches: [], videos: [] });
 
 describe('AvatarVideoGenerationService', () => {
-  const createService = (
-    mediaUrlConfig: MediaUrlConfig = { cdnUrl: 'https://cdn.example.com' },
-  ) => {
-    const brandsService = {
-      findOne: vi.fn(),
-    };
-    const configService = {
-      isAuthorizedMediaDeliveryEnabled: false,
-      ingredientsEndpoint: 'http://localhost:3010',
-    };
-    const byokService = {
-      // The organization has its own ElevenLabs account unless a test says not.
-      resolveApiKey: vi
-        .fn()
-        .mockImplementation(async (_org: string, provider: ByokProvider) =>
-          provider === ByokProvider.ELEVENLABS
-            ? { apiKey: 'default-elevenlabs-key' }
-            : null,
-        ),
-      lookupApiKey: vi.fn(),
-    };
-    byokService.lookupApiKey.mockImplementation((org, provider) =>
-      byokService.resolveApiKey(org, provider),
-    );
-    const creditsUtilsService = {
-      bindReservationOutput: vi
-        .fn()
-        .mockResolvedValue({ id: 'avatar-output-hold', amount: AVATAR_PRICE }),
-      checkOrganizationCreditsAvailable: vi.fn().mockResolvedValue(true),
-      deductCreditsFromOrganization: vi.fn().mockResolvedValue(undefined),
-      findReservationForWorkload: vi.fn().mockResolvedValue(null),
-      releaseReservation: vi.fn().mockResolvedValue(undefined),
-      reserveCredits: vi.fn().mockResolvedValue({ id: 'service-pool-1' }),
-    };
-    const creditDeductionQueueService = {
-      queueDeduction: vi.fn().mockResolvedValue(undefined),
-    };
-    const modelCreditQuote = {
-      quoteSnapshotByKey: vi.fn(
-        async (
-          modelKey: string,
-          input: { duration: number; selectors?: { avatar_type: string } },
-        ) =>
-          modelKey.startsWith('elevenlabs/')
-            ? { costSource: 'reviewed-provider', credits: SPEECH_PRICE }
-            : modelKey === MODEL_KEYS.HEYGEN_AVATAR
-              ? // Flow tests hold a photo render at the AVATAR_PRICE stub.
-                {
-                  ...photoAnimationSnapshot(input.duration),
-                  allocatedCredits: [AVATAR_PRICE],
-                  credits: AVATAR_PRICE,
-                }
-              : avatarEngineSnapshot(
-                  modelKey as 'heygen/avatar-iv' | 'heygen/avatar-v',
-                  input.selectors?.avatar_type ?? '',
-                  input.duration,
-                ),
-      ),
-    };
-    const routerService = {
-      selectModel: vi.fn(
-        async (options: { eligibleModelKeys: readonly string[] }) => ({
-          selectedModel: options.eligibleModelKeys[0],
-        }),
-      ),
-    };
-    const modelRegistration = {
-      validateModelForOrg: vi.fn(async (key: string) => ({ key })),
-    };
-    const elevenlabsService = {
-      generateAndUploadAudio: vi.fn().mockResolvedValue({
-        audioUrl: 'https://cdn.example.com/speech.mp3',
-        duration: 4,
-      }),
-    };
-    const failedGenerationService = {
-      handleFailedVideoGeneration: vi.fn().mockResolvedValue(undefined),
-    };
-    const managedInferenceRuntimeService = {
-      generateManagedVoiceForOrg: vi
-        .fn()
-        .mockResolvedValue({ jobId: 'voice-job-1' }),
-      pollManagedJobForOrg: vi
-        .fn()
-        .mockResolvedValue({ audioUrl: 'https://cdn.example.com/fleet.mp3' }),
-    };
-    const heygenService = {
-      generatePhotoAvatarVideo: vi.fn().mockResolvedValue('heygen-job-1'),
-      generateNativeAvatarVideo: vi.fn().mockResolvedValue('heygen-native-job'),
-      resolveAvatarSelection: vi.fn(),
-      validateVoiceSelection: vi
-        .fn()
-        .mockResolvedValue({ voiceId: 'voice-1', ownership: 'public' }),
-      resolveOrganizationConnection: vi.fn(async (org) => {
-        const credential = await byokService.resolveApiKey(
-          org,
-          ByokProvider.HEYGEN,
-        );
-        return {
-          apiKey: credential?.apiKey ?? 'platform-key',
-          binding: {
-            provider: 'heygen',
-            kind: credential ? 'byok' : 'platform',
-            organizationId: org,
-            credentialVersionId: 'version-1',
-          },
-        };
-      }),
-      getAvatars: vi.fn().mockResolvedValue([]),
-    };
-    const ingredientsService = {
-      findOne: vi.fn(),
-      findAvatarImageById: vi.fn().mockResolvedValue({
-        cdnUrl: 'https://cdn.example.com/avatar.png',
-        id: 'avatar-1',
-      }),
-    };
-    const loggerService = createMockLogger();
-    const metadataService = {
-      patch: vi.fn().mockResolvedValue(undefined),
-    };
-    const orgSettingsService = {
-      findOne: vi.fn().mockResolvedValue(null),
-    };
-    const sharedService = {
-      createMediaDocumentsInternal: vi.fn().mockResolvedValue({
-        ingredientData: { id: 'avatar-ingredient-1' },
-        metadataData: { id: 'avatar-metadata-1' },
-      }),
-    };
-    const videosService = {
-      patch: vi.fn(),
-      prisma: {
-        ingredient: {
-          findFirst: vi.fn().mockResolvedValue(null),
-          update: vi.fn().mockResolvedValue({}),
-        },
-      },
-    };
-    const voicesService = {
-      findOne: vi.fn(),
-    };
-    const websocketService = {
-      publishBackgroundTaskUpdate: vi.fn().mockResolvedValue(undefined),
-      publishFileProcessing: vi.fn().mockResolvedValue(undefined),
-      publishVideoProgress: vi.fn().mockResolvedValue(undefined),
-    };
-    const activitiesService = {
-      record: vi.fn().mockResolvedValue({ id: 'avatar-activity' }),
-    };
-    const lifecycleService = new AvatarVideoLifecycleService(
-      activitiesService as never,
-      websocketService as never,
-    );
+  describe('photo', () => {
+    it.each([
+      ['its stored link', false, `${CDN}/stale.png`],
+      [
+        'a freshly signed link when links are protected',
+        true,
+        `${CDN}/issued/avatar?Signature=fresh`,
+      ],
+    ])('is sent to HeyGen as %s', async (_case, isProtected, source) => {
+      const world = createWorld(undefined, isProtected);
+      world.own('avatar', {
+        category: IngredientCategory.AVATAR,
+        cdnUrl: `${CDN}/stale.png`,
+      });
 
-    const billingTransaction = {
-      crunGenerationTask: { findFirst: vi.fn().mockResolvedValue(null) },
-      $queryRaw: vi.fn(),
-      creditReservation: { findFirst: vi.fn().mockResolvedValue(null) },
-      ingredient: { findFirst: vi.fn().mockResolvedValue(null) },
-    };
-    const billingPrisma = {
-      crunGenerationTask: { findFirst: vi.fn().mockResolvedValue(null) },
-      $transaction: async (
-        operation: (tx: typeof billingTransaction) => Promise<void>,
-      ) => operation(billingTransaction),
-    };
-    const generationBilling = new GenerationBillingService(
-      creditsUtilsService as never,
-      creditDeductionQueueService as never,
-      billingPrisma as never,
-      loggerService,
-      {
-        reconcileOutput: vi.fn().mockResolvedValue(false),
-        reconcile: vi.fn().mockResolvedValue(0),
-        closeDispatch: vi.fn(),
-        bindOutput: vi.fn(),
-      } as never,
-    );
-    const mediaIssuer = { issueServerPublish: vi.fn() };
-    // A raw audio URL is measured before the hold; flow tests use a 4 s clip.
-    const filesClient = {
-      probeMediaFromUrl: vi.fn().mockResolvedValue({ durationSeconds: 4 }),
-    };
-    const personas = personasServiceStub();
-    const service = new AvatarVideoGenerationService(
-      brandsService as never,
-      new AvatarVideoBillingService(
-        creditsUtilsService as never,
-        generationBilling,
-        modelCreditQuote as never,
-        loggerService,
-        new AvatarVideoModelService(
-          routerService as never,
-          modelRegistration as never,
-          testConversationModelChoice(),
-        ),
-        byokService as never,
-        heygenService as never,
-        videosService.prisma as never,
-        filesClient as never,
-      ),
-      elevenlabsService as never,
-      failedGenerationService as never,
-      managedInferenceRuntimeService as never,
-      heygenService as never,
-      loggerService,
-      metadataService as never,
-      orgSettingsService as never,
-      sharedService as never,
-      videosService as never,
-      voicesService as never,
-      lifecycleService,
-      new AvatarVideoReferenceService(
-        configService as never,
-        ingredientsService as never,
-        mediaIssuer as never,
-        personas,
-      ),
-      new MediaUrlService({ mediaUrlConfig } as never),
-    );
+      await world.generate({ ...NO_PHOTO, photoIngredientId: 'avatar' });
 
-    return {
-      filesClient,
-      personas,
-      videosService,
-      configService,
-      mediaIssuer,
-      brandsService,
-      byokService,
-      creditDeductionQueueService,
-      creditsUtilsService,
-      modelCreditQuote,
-      modelRegistration,
-      routerService,
-      elevenlabsService,
-      failedGenerationService,
-      managedInferenceRuntimeService,
-      heygenService,
-      ingredientsService,
-      metadataService,
-      orgSettingsService,
-      service,
-      sharedService,
-      voicesService,
-      websocketService,
-    };
-  };
-
-  const context = {
-    brandId: 'test-object-id',
-    organizationId: 'test-object-id',
-    userId: 'test-object-id',
-  };
-
-  it('reissues the canonical avatar source instead of using its cached URL when activated', async () => {
-    const h = createService();
-    h.configService.isAuthorizedMediaDeliveryEnabled = true;
-    h.brandsService.findOne.mockResolvedValue({
-      agentConfig: {},
-      id: 'brand-1',
+      expect(world.renders).toMatchObject([{ kind: 'photo', source }]);
+      expect(world.videos).toMatchObject([{ parentId: 'avatar' }]);
     });
-    h.mediaIssuer.issueServerPublish.mockResolvedValue(
-      new Map([
-        ['avatar-1', 'https://cdn.example.com/opaque-avatar?Signature=fresh'],
-      ]),
-    );
-    await h.service.generateAvatarVideo(
-      {
-        photoIngredientId: 'avatar-1',
-        heygenVoiceId: 'voice-1',
-        text: 'Speech',
-      },
-      context,
-    );
-    expect(h.mediaIssuer.issueServerPublish).toHaveBeenCalledWith(
-      context.organizationId,
-      ['avatar-1'],
-    );
-    expect(h.heygenService.generatePhotoAvatarVideo.mock.calls[0]?.[1]).toBe(
-      'https://cdn.example.com/opaque-avatar?Signature=fresh',
-    );
-  });
 
-  async function resolveIdentityInputs(
-    service: AvatarVideoGenerationService,
-    params: Record<string, unknown>,
-    brand: BrandDocument | null,
-  ): Promise<ResolvedIdentityInputs> {
-    return (
-      service as unknown as ResolveIdentityInputsHarness
-    ).resolveIdentityInputs(params, context, brand);
-  }
+    it('that is a character of the brand links the character to the video', async () => {
+      const world = createWorld();
+      world.own('avatar', { category: IngredientCategory.AVATAR });
+      world.characters.set('avatar', 'persona-1');
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
+      await world.generate({ ...NO_PHOTO, photoIngredientId: 'avatar' });
 
-  it.each([
-    ['HeyGen voice', { heygenVoiceId: 'voice-1' }, false, 0],
-    ['BYOK ElevenLabs speech', { elevenlabsVoiceId: 'voice-1' }, true, 0],
-    // Genfeed's own voices runtime has no per-character rate: included (#6932).
-    ['Genfeed saved voice', { clonedVoiceId: 'saved-voice-1' }, false, 0],
-  ])(
-    'quotes actual funding for %s with HeyGen BYOK',
-    async (_label, voice, elevenLabsByok, cost) => {
-      const {
-        service,
-        brandsService,
-        byokService,
-        voicesService,
-        managedInferenceRuntimeService,
-        elevenlabsService,
-        heygenService,
-      } = createService();
-      brandsService.findOne.mockResolvedValue({
-        agentConfig: {},
-        id: 'brand-1',
-      });
-      voicesService.findOne.mockResolvedValue({
-        voiceProvider: VoiceProvider.GENFEED_AI,
-        sampleAudioUrl: 'https://cdn.example.com/reference.wav',
-      });
-      byokService.resolveApiKey.mockImplementation(
-        async (_org: string, provider: ByokProvider) =>
-          provider === ByokProvider.HEYGEN || elevenLabsByok
-            ? { apiKey: 'org-key' }
-            : null,
-      );
-      await expect(
-        service.quoteCredits(
-          {
-            text: 'Speech',
-            photoUrl: 'https://cdn.example.com/photo.png',
-            ...voice,
-          },
-          context,
-        ),
-      ).resolves.toEqual({
-        billingMode: cost === 0 ? 'byok' : 'platform',
-        credits: cost,
-        modelKey: MODEL_KEYS.HEYGEN_AVATAR,
-      });
-      expect(
-        managedInferenceRuntimeService.generateManagedVoiceForOrg,
-      ).not.toHaveBeenCalled();
-      expect(elevenlabsService.generateAndUploadAudio).not.toHaveBeenCalled();
-      expect(heygenService.generatePhotoAvatarVideo).not.toHaveBeenCalled();
-    },
-  );
+      expect(world.videos).toMatchObject([{ personaId: 'persona-1' }]);
+    });
 
-  it.each([
-    ['provider-owned speech', { heygenVoiceId: 'voice-1' }, false],
-    ['own-account ElevenLabs speech', { elevenlabsVoiceId: 'voice-1' }, false],
-    ['saved Genfeed voice', { clonedVoiceId: 'voice-1' }, false],
-  ])(
-    'settles direct HeyGen BYOK avatars correctly with %s',
-    async (_label, voice, billable) => {
-      const {
-        service,
-        brandsService,
-        byokService,
-        voicesService,
-        creditsUtilsService,
-      } = createService();
-      brandsService.findOne.mockResolvedValue({
-        agentConfig: {},
-        id: 'brand-1',
-      });
-      voicesService.findOne.mockResolvedValue({
-        voiceProvider: VoiceProvider.GENFEED_AI,
-        sampleAudioUrl: 'https://cdn.example.com/reference.wav',
-      });
-      byokService.resolveApiKey.mockImplementation(
-        async (_org: string, provider: ByokProvider) =>
-          provider === ByokProvider.HEYGEN ||
-          provider === ByokProvider.ELEVENLABS
-            ? { apiKey: `${provider}-key` }
-            : null,
-      );
-      await service.generateAvatarVideo(
-        {
-          text: 'Speech',
-          photoUrl: 'https://cdn.example.com/avatar.png',
-          ...voice,
-        },
-        context,
-      );
-      expect(creditsUtilsService.bindReservationOutput).toHaveBeenCalledTimes(
-        billable ? 1 : 0,
-      );
-    },
-  );
-
-  describe('character admission (#6040)', () => {
-    it('refuses a photo that is a character the brand lost before funding or any output', async () => {
-      const {
-        brandsService,
-        creditsUtilsService,
-        personas,
-        service,
-        sharedService,
-      } = createService();
-      brandsService.findOne.mockResolvedValue({
-        agentConfig: {},
-        id: 'brand-1',
-      });
-      vi.mocked(personas.resolveCharacterReferences).mockRejectedValueOnce(
-        new NotFoundException('Reference image'),
-      );
+    it('of a character the brand lost is refused before anything starts', async () => {
+      const world = createWorld();
+      world.own('avatar', { category: IngredientCategory.AVATAR });
+      world.lostCharacters.add('avatar');
 
       await expect(
-        service.generateAvatarVideo(
-          {
-            heygenVoiceId: 'voice-1',
-            photoIngredientId: 'avatar-1',
-            text: 'Speech',
-          },
-          context,
-        ),
+        world.generate({ ...NO_PHOTO, photoIngredientId: 'avatar' }),
       ).rejects.toBeInstanceOf(NotFoundException);
-
-      expect(personas.resolveCharacterReferences).toHaveBeenCalledWith(
-        expect.objectContaining({
-          brandId: 'brand-1',
-          ingredientIds: ['avatar-1'],
-          path: 'avatar-video',
-        }),
-      );
-      expect(creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
-      expect(sharedService.createMediaDocumentsInternal).not.toHaveBeenCalled();
-    });
-
-    it('links the admitted character to the avatar output', async () => {
-      const { brandsService, personas, service, sharedService } =
-        createService();
-      brandsService.findOne.mockResolvedValue({
-        agentConfig: {},
-        id: 'brand-1',
-      });
-      vi.mocked(personas.resolveCharacterReferences).mockResolvedValueOnce({
-        availableAvatarIds: new Set(['avatar-1']),
-        grantedAvatarOwners: new Map(),
-        personaId: 'persona-1',
-        personaIdByAssetId: new Map(),
-      });
-
-      await service.generateAvatarVideo(
-        {
-          heygenVoiceId: 'voice-1',
-          photoIngredientId: 'avatar-1',
-          text: 'Speech',
-        },
-        context,
-      );
-
-      expect(sharedService.createMediaDocumentsInternal).toHaveBeenCalledWith(
-        expect.objectContaining({ personaId: 'persona-1' }),
-      );
+      expectNothingStarted(world);
     });
   });
 
-  it('holds, binds and never deducts for an unguarded platform caller', async () => {
-    const { service, brandsService, creditsUtilsService, sharedService } =
-      createService();
-    brandsService.findOne.mockResolvedValue({ agentConfig: {}, id: 'brand-1' });
+  it('refuses a brand of another organization before anything starts', async () => {
+    const world = createWorld();
 
-    await service.generateAvatarVideo(
-      {
-        heygenVoiceId: 'voice-1',
-        photoUrl: 'https://cdn.example.com/avatar.png',
-        text: 'Speech',
-      },
-      context,
-    );
-
-    expect(creditsUtilsService.reserveCredits).toHaveBeenCalledOnce();
-    expect(creditsUtilsService.reserveCredits).toHaveBeenCalledWith(
-      expect.objectContaining({ amount: AVATAR_PRICE }),
-    );
-    expect(creditsUtilsService.bindReservationOutput).toHaveBeenCalledWith(
-      expect.objectContaining({
-        amount: AVATAR_PRICE,
-        reservationId: 'service-pool-1',
-        workloadId: 'avatar-ingredient-1',
-      }),
-    );
-    expect(
-      creditsUtilsService.deductCreditsFromOrganization,
-    ).not.toHaveBeenCalled();
-    expect(sharedService.createMediaDocumentsInternal).toHaveBeenCalledOnce();
+    await expect(
+      world.generate({}, { organizationId: FOREIGN_ORG }),
+    ).rejects.toMatchObject({ status: HttpStatus.BAD_REQUEST });
+    expectNothingStarted(world);
   });
 
-  it('binds the accepted render to the request hold instead of opening a second one', async () => {
-    const { service, brandsService, creditsUtilsService } = createService();
-    brandsService.findOne.mockResolvedValue({ agentConfig: {}, id: 'brand-1' });
-    const request = {
-      creditsConfig: {
-        amount: AVATAR_PRICE,
-        reservationId: 'pool-request',
-        settlement: 'completion',
-      },
-      user: { id: 'u', organizationId: 'test-object-id', userId: 'u' },
-    };
+  describe('credits', () => {
+    it('are held for the estimated length and bound to the video before HeyGen gets the job', async () => {
+      const world = createWorld();
 
-    await service.generateAvatarVideo(
-      {
-        heygenVoiceId: 'voice-1',
-        photoUrl: 'https://cdn.example.com/avatar.png',
-        text: 'Speech',
-      },
-      { ...context, request: request as never },
-    );
-
-    expect(creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
-    expect(creditsUtilsService.bindReservationOutput).toHaveBeenCalledWith(
-      expect.objectContaining({
-        reservationId: 'pool-request',
-        workloadId: 'avatar-ingredient-1',
-      }),
-    );
-    expect(request.creditsConfig).toMatchObject({ boundOutputCount: 1 });
-  });
-
-  it('leaves billing to a caller that bills the run itself', async () => {
-    const { service, brandsService, creditsUtilsService } = createService();
-    brandsService.findOne.mockResolvedValue({ agentConfig: {}, id: 'brand-1' });
-
-    await service.generateAvatarVideo(
-      {
-        heygenVoiceId: 'voice-1',
-        photoUrl: 'https://cdn.example.com/avatar.png',
-        text: 'Speech',
-      },
-      { ...context, settleCreditsExternally: true },
-    );
-
-    expect(creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
-    expect(creditsUtilsService.bindReservationOutput).not.toHaveBeenCalled();
-  });
-
-  it('hands the frozen per-second quote to a caller that holds the credits itself', async () => {
-    const { service, brandsService, creditsUtilsService } = createService();
-    brandsService.findOne.mockResolvedValue({ agentConfig: {}, id: 'brand-1' });
-    const onCreditsPrepared = vi.fn();
-
-    await service.generateAvatarVideo(
-      {
-        heygenVoiceId: 'voice-1',
-        photoUrl: 'https://cdn.example.com/avatar.png',
-        text: 'Speech',
-      },
-      context,
-      undefined,
-      { groupId: 'scene-group', groupIndex: 0, settleCreditsExternally: true },
-      onCreditsPrepared,
-    );
-
-    expect(creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
-    // The caller stores it on its own hold and settles to the real clip.
-    expect(onCreditsPrepared).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        billingMode: 'platform',
-        durationQuote: expect.objectContaining({
-          estimatedSeconds: 1,
-          snapshot: expect.objectContaining({
-            modelKey: MODEL_KEYS.HEYGEN_AVATAR,
-          }),
-        }),
-      }),
-    );
-  });
-
-  describe('remix-run avatar variants (#6933)', () => {
-    const variantScope = {
-      groupId: 'run-1',
-      groupIndex: 0,
-      isByokBypass: false,
-      settleCreditsExternally: false,
-    };
-
-    it('holds the variant on its own render hold with the frozen quote', async () => {
-      const { service, brandsService, creditsUtilsService } = createService();
-      brandsService.findOne.mockResolvedValue({
-        agentConfig: {},
-        id: 'brand-1',
-      });
-
-      await service.generateAvatarVideo(
-        {
-          heygenVoiceId: 'voice-1',
-          photoUrl: 'https://cdn.example.com/avatar.png',
-          text: 'Speech',
-        },
-        context,
-        undefined,
-        variantScope,
-        async () => undefined,
-      );
-
-      expect(creditsUtilsService.reserveCredits).toHaveBeenCalledOnce();
-      // The webhook settles this hold to the duration HeyGen returns.
-      expect(creditsUtilsService.bindReservationOutput).toHaveBeenCalledWith(
-        expect.objectContaining({
-          metadata: expect.objectContaining({
-            avatarDurationQuote: expect.objectContaining({
-              estimatedSeconds: 1,
-            }),
-          }),
-          reservationId: 'service-pool-1',
-          workloadId: 'avatar-ingredient-1',
-        }),
-      );
-      expect(
-        creditsUtilsService.deductCreditsFromOrganization,
-      ).not.toHaveBeenCalled();
-    });
-
-    it('releases the variant hold when HeyGen fails the render', async () => {
-      const { service, brandsService, creditsUtilsService, heygenService } =
-        createService();
-      brandsService.findOne.mockResolvedValue({
-        agentConfig: {},
-        id: 'brand-1',
-      });
-      heygenService.generatePhotoAvatarVideo.mockRejectedValue(
-        new HeyGenSubmissionRejectedError(),
-      );
-
-      await expect(
-        service.generateAvatarVideo(
-          {
-            heygenVoiceId: 'voice-1',
-            photoUrl: 'https://cdn.example.com/avatar.png',
-            text: 'Speech',
-          },
-          context,
-          undefined,
-          variantScope,
-          async () => undefined,
-        ),
-      ).rejects.toThrow();
-
-      expect(creditsUtilsService.releaseReservation).toHaveBeenCalledWith({
-        organizationId: 'test-object-id',
-        reservationId: 'service-pool-1',
-      });
-      expect(
-        creditsUtilsService.deductCreditsFromOrganization,
-      ).not.toHaveBeenCalled();
-    });
-  });
-
-  it('binds the hold before HeyGen sees the render id', async () => {
-    const { service, brandsService, creditsUtilsService, metadataService } =
-      createService();
-    brandsService.findOne.mockResolvedValue({ agentConfig: {}, id: 'brand-1' });
-
-    await service.generateAvatarVideo(
-      {
-        heygenVoiceId: 'voice-1',
-        photoUrl: 'https://cdn.example.com/avatar.png',
-        text: 'Speech',
-      },
-      context,
-    );
-
-    const externalIdPatch = metadataService.patch.mock.calls.findIndex(
-      ([, patch]) => patch?.externalId === 'heygen-job-1',
-    );
-    expect(
-      creditsUtilsService.bindReservationOutput.mock.invocationCallOrder[0],
-    ).toBeLessThan(
-      metadataService.patch.mock.invocationCallOrder[externalIdPatch],
-    );
-  });
-
-  it.each(['metadata', 'notification'])(
-    'preserves an accepted avatar after a %s outage',
-    async (outage) => {
-      const {
-        service,
-        brandsService,
-        metadataService,
-        websocketService,
-        creditsUtilsService,
-        creditDeductionQueueService,
-        failedGenerationService,
-      } = createService();
-      brandsService.findOne.mockResolvedValue({
-        agentConfig: {},
-        id: 'brand-1',
-      });
-      if (outage === 'metadata')
-        metadataService.patch.mockImplementation(async (_id, metadata) => {
-          if (metadata.externalId) throw new Error('metadata unavailable');
-        });
-      else
-        websocketService.publishVideoProgress.mockRejectedValue(
-          new Error('notification unavailable'),
-        );
-      await expect(
-        service.generateAvatarVideo(
-          {
-            heygenVoiceId: 'voice-1',
-            photoUrl: 'https://cdn.example/avatar.png',
-            text: 'Speech',
-          },
-          context,
-        ),
-      ).resolves.toEqual({
+      await expect(world.generate({ text: TEN_SECONDS })).resolves.toEqual({
         externalId: 'heygen-job-1',
-        ingredientId: 'avatar-ingredient-1',
+        ingredientId: VIDEO,
         status: 'processing',
       });
-      expect(
-        creditsUtilsService.releaseReservation,
-      ).toHaveBeenCalledExactlyOnceWith({
-        organizationId: 'test-object-id',
-        reservationId: 'service-pool-1',
-      });
-      expect(
-        creditsUtilsService.findReservationForWorkload,
-      ).not.toHaveBeenCalled();
-      expect(
-        failedGenerationService.handleFailedVideoGeneration,
-      ).not.toHaveBeenCalled();
-      if (outage === 'metadata')
-        expect(creditDeductionQueueService.queueDeduction).toHaveBeenCalledWith(
-          expect.objectContaining({
-            amount: 0,
-            acceptedGeneration: {
-              ingredientId: 'avatar-ingredient-1',
-              externalId: 'heygen-job-1',
-            },
-          }),
-        );
-    },
-  );
 
-  it('releases the hold and charges nothing when HeyGen rejects the job', async () => {
-    const {
-      service,
-      brandsService,
-      creditsUtilsService,
-      creditDeductionQueueService,
-      heygenService,
-    } = createService();
-    brandsService.findOne.mockResolvedValue({ agentConfig: {}, id: 'brand-1' });
-    heygenService.generatePhotoAvatarVideo.mockRejectedValue(
-      new HeyGenSubmissionRejectedError(),
-    );
-
-    await expect(
-      service.generateAvatarVideo(
-        {
-          heygenVoiceId: 'voice-1',
-          photoUrl: 'https://cdn.example.com/avatar.png',
-          text: 'Speech',
-        },
-        context,
-      ),
-    ).rejects.toThrow();
-
-    expect(creditsUtilsService.bindReservationOutput).toHaveBeenCalled();
-    expect(creditsUtilsService.releaseReservation).toHaveBeenCalledWith({
-      organizationId: 'test-object-id',
-      reservationId: 'service-pool-1',
-    });
-    expect(creditDeductionQueueService.queueDeduction).not.toHaveBeenCalled();
-    expect(
-      creditsUtilsService.deductCreditsFromOrganization,
-    ).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    'response lost after acceptance',
-    'submission returned no operation identity',
-  ])(
-    'retains the actual service output and bound funding when %s',
-    async (message) => {
-      const {
-        service,
-        brandsService,
-        heygenService,
-        failedGenerationService,
-        creditsUtilsService,
-      } = createService();
-      brandsService.findOne.mockResolvedValue({
-        agentConfig: {},
-        id: 'brand-1',
-      });
-      heygenService.generatePhotoAvatarVideo.mockRejectedValue(
-        new Error(message),
-      );
-      await expect(
-        service.generateAvatarVideo(
-          {
-            heygenVoiceId: 'voice-1',
-            photoUrl: 'https://cdn.example/avatar.png',
-            text: 'Speech',
-          },
-          context,
-        ),
-      ).rejects.toMatchObject({
-        response: expect.objectContaining({ detail: message }),
-      });
-      expect(creditsUtilsService.bindReservationOutput).toHaveBeenCalledWith(
+      expect(heldCredits(world)).toEqual([[VIDEO, photoCredits(10)]]);
+      expect(world.renders[0]?.stored.holds).toContainEqual(
         expect.objectContaining({
+          // Settlement re-prices the hold at the length HeyGen returns.
           metadata: {
-            assetId: 'avatar-ingredient-1',
-            // The photo render is held per second, so settlement re-prices it.
-            avatarDurationQuote: expect.objectContaining({
-              estimatedSeconds: 1,
-              snapshot: expect.objectContaining({
-                modelKey: MODEL_KEYS.HEYGEN_AVATAR,
-              }),
-            }),
-            submissionIntent: { version: 1, provider: ByokProvider.HEYGEN },
+            assetId: VIDEO,
+            avatarDurationQuote: {
+              estimatedSeconds: 10,
+              snapshot: photoAnimationSnapshot(10),
+            },
+            submissionIntent: { provider: ByokProvider.HEYGEN, version: 1 },
           },
+          workloadId: VIDEO,
         }),
       );
-      expect(
-        failedGenerationService.handleFailedVideoGeneration,
-      ).not.toHaveBeenCalled();
-      expect(
-        creditsUtilsService.findReservationForWorkload,
-      ).not.toHaveBeenCalled();
-      expect(creditsUtilsService.releaseReservation).not.toHaveBeenCalledWith(
-        expect.objectContaining({ reservationId: 'avatar-output-hold' }),
+      expect(world.videos).toMatchObject([
+        {
+          metadata: {
+            externalId: 'heygen-job-1',
+            externalProvider: ByokProvider.HEYGEN,
+          },
+          model: MODEL_KEYS.HEYGEN_AVATAR,
+          status: IngredientStatus.PROCESSING,
+        },
+      ]);
+    });
+
+    it('come out of the hold the request already has', async () => {
+      const world = createWorld();
+      const amount = photoCredits(1);
+      world.holds.push({ amount, id: 'request-pool', status: 'RESERVED' });
+      const request = {
+        creditsConfig: {
+          amount,
+          reservationId: 'request-pool',
+          settlement: 'completion',
+        },
+        user: { id: 'user-1', organizationId: ORG, userId: 'user-1' },
+      };
+
+      await world.generate({}, { request: request as never });
+
+      expect(world.holds.map(({ id }) => id)).toEqual([
+        'request-pool',
+        `request-pool:${VIDEO}`,
+      ]);
+      expect(heldCredits(world)).toEqual([[VIDEO, amount]]);
+      expect(request.creditsConfig).toMatchObject({ boundOutputCount: 1 });
+    });
+
+    it.each([
+      ['a request', { settleCreditsExternally: true }],
+      ['a run', { scope: RUN_SCOPE }],
+    ])(
+      'are left to %s that pays, which gets the frozen quote',
+      async (_case, payer) => {
+        const world = createWorld();
+        const prices: AvatarGenerationPrice[] = [];
+
+        await world.generate(
+          {},
+          {
+            ...payer,
+            onPriced: async (price) => {
+              prices.push(price);
+            },
+          },
+        );
+
+        expect(world.holds).toEqual([]);
+        expect(world.renders).toHaveLength(1);
+        expect(prices).toEqual([
+          {
+            billingMode: 'platform',
+            credits: photoCredits(1),
+            durationQuote: {
+              estimatedSeconds: 1,
+              snapshot: photoAnimationSnapshot(1),
+            },
+            modelKey: MODEL_KEYS.HEYGEN_AVATAR,
+          },
+        ]);
+      },
+    );
+
+    it('are held for a variant of a run that does not pay for it', async () => {
+      const world = createWorld();
+
+      await world.generate(
+        {},
+        { scope: { ...RUN_SCOPE, settleCreditsExternally: false } },
       );
-    },
-  );
 
-  it('fails closed instead of rendering free when the model row has no price', async () => {
-    const {
-      service,
-      brandsService,
-      modelCreditQuote,
-      sharedService,
-      heygenService,
-    } = createService();
-    brandsService.findOne.mockResolvedValue({ agentConfig: {}, id: 'brand-1' });
-    modelCreditQuote.quoteSnapshotByKey.mockResolvedValue({
-      ...photoAnimationSnapshot(1),
-      allocatedCredits: [0],
-      credits: 0,
+      expect(heldCredits(world)).toEqual([[VIDEO, photoCredits(1)]]);
+      expect(world.videos).toMatchObject([{ groupId: 'run-1', groupIndex: 0 }]);
     });
 
-    await expect(
-      service.generateAvatarVideo(
-        {
-          heygenVoiceId: 'voice-1',
-          photoUrl: 'https://cdn.example.com/avatar.png',
-          text: 'Speech',
-        },
-        context,
-      ),
-    ).rejects.toMatchObject({ errorCode: 'PRICING_NOT_CONFIGURED' });
+    it.each([
+      { isByokBypass: false, renders: 0, status: HttpStatus.PAYMENT_REQUIRED },
+      { isByokBypass: true, renders: 1, status: undefined },
+    ])(
+      'must cover a run that pays, unless it uses its own key: %j',
+      async ({ isByokBypass, renders, status }) => {
+        const world = createWorld();
+        world.balance = photoCredits(1) - 1;
 
-    expect(sharedService.createMediaDocumentsInternal).not.toHaveBeenCalled();
-    expect(heygenService.generatePhotoAvatarVideo).not.toHaveBeenCalled();
-  });
+        const error = await world
+          .generate({}, { scope: { ...RUN_SCOPE, isByokBypass } })
+          .then(
+            () => undefined,
+            (caught) => caught,
+          );
 
-  it('prices the platform charge per second from the heygen/avatar model row', async () => {
-    const { service, brandsService, modelCreditQuote } = createService();
-    brandsService.findOne.mockResolvedValue({ agentConfig: {}, id: 'brand-1' });
-
-    const price = await service.quoteCredits(
-      {
-        heygenVoiceId: 'voice-1',
-        photoUrl: 'https://cdn.example.com/avatar.png',
-        text: 'Speech',
+        expect(error?.getStatus()).toBe(status);
+        expect(world.renders).toHaveLength(renders);
       },
-      context,
     );
 
-    expect(price).toEqual({
-      billingMode: 'platform',
-      credits: AVATAR_PRICE,
-      modelKey: MODEL_KEYS.HEYGEN_AVATAR,
-    });
-    // "Speech" is six characters, a one-second estimate.
-    expect(modelCreditQuote.quoteSnapshotByKey).toHaveBeenCalledWith(
-      MODEL_KEYS.HEYGEN_AVATAR,
-      { duration: 1 },
-    );
-  });
+    it('are never skipped: a render without a price does not start', async () => {
+      const world = createWorld();
+      world.isUnpriced = true;
 
-  it('quotes Studio a photo animation per second with its estimated clip length, holding nothing', async () => {
-    const h = createService();
-    h.brandsService.findOne.mockResolvedValue({
-      agentConfig: {},
-      id: 'brand-1',
-    });
-
-    await expect(
-      h.service.quote(
-        {
-          heygenVoiceId: 'voice-1',
-          photoUrl: 'https://cdn.example.com/avatar.png',
-          text: 'Speech',
-        },
-        context,
-      ),
-    ).resolves.toEqual({
-      billingMode: 'platform',
-      credits: AVATAR_PRICE,
-      // "Speech" is six characters, a one-second estimate.
-      estimatedSeconds: 1,
-      modelKey: MODEL_KEYS.HEYGEN_AVATAR,
-    });
-    expect(h.creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
-    expect(h.sharedService.createMediaDocumentsInternal).not.toHaveBeenCalled();
-    expect(h.heygenService.generatePhotoAvatarVideo).not.toHaveBeenCalled();
-  });
-
-  it('quotes Studio zero platform credits for a HeyGen BYOK render', async () => {
-    const h = createService();
-    h.brandsService.findOne.mockResolvedValue({
-      agentConfig: {},
-      id: 'brand-1',
-    });
-    h.byokService.resolveApiKey.mockResolvedValue({ apiKey: 'org-key' });
-
-    await expect(
-      h.service.quote(
-        {
-          heygenVoiceId: 'voice-1',
-          photoUrl: 'https://cdn.example.com/avatar.png',
-          text: 'Speech',
-        },
-        context,
-      ),
-    ).resolves.toMatchObject({
-      billingMode: 'byok',
-      credits: 0,
-      modelKey: MODEL_KEYS.HEYGEN_AVATAR,
-    });
-    expect(h.creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
-  });
-
-  it('pins both provider keys before reservation, even when org keys change during admission', async () => {
-    const {
-      service,
-      brandsService,
-      byokService,
-      elevenlabsService,
-      heygenService,
-    } = createService();
-    brandsService.findOne.mockResolvedValue({ agentConfig: {}, id: 'brand-1' });
-    byokService.resolveApiKey.mockImplementation(
-      async (_org: string, provider: ByokProvider) => ({
-        apiKey: `pinned-${provider}`,
-      }),
-    );
-    const reserve = vi.fn(async () => {
-      byokService.resolveApiKey.mockResolvedValue(null);
-    });
-    await service.generateAvatarVideo(
-      {
-        text: 'Speech',
-        elevenlabsVoiceId: 'voice-1',
-        photoUrl: 'https://cdn.example.com/avatar.png',
-      },
-      context,
-      undefined,
-      {
-        groupId: 'run-1',
-        groupIndex: 0,
-        isByokBypass: true,
-        settleCreditsExternally: true,
-      },
-      reserve,
-    );
-    expect(reserve).toHaveBeenCalledWith({
-      billingMode: 'byok',
-      credits: 0,
-      modelKey: MODEL_KEYS.HEYGEN_AVATAR,
-    });
-    expect(elevenlabsService.generateAndUploadAudio.mock.calls[0][5]).toBe(
-      `pinned-${ByokProvider.ELEVENLABS}`,
-    );
-    expect(heygenService.generatePhotoAvatarVideo.mock.calls[0][5]).toBe(
-      `pinned-${ByokProvider.HEYGEN}`,
-    );
-    expect(byokService.resolveApiKey).toHaveBeenCalledTimes(2);
-    expect(reserve.mock.invocationCallOrder[0]).toBeLessThan(
-      elevenlabsService.generateAndUploadAudio.mock.invocationCallOrder[0],
-    );
-  });
-
-  it('validates accepted funding before either speech or video runs', async () => {
-    const {
-      service,
-      brandsService,
-      byokService,
-      elevenlabsService,
-      heygenService,
-    } = createService();
-    brandsService.findOne.mockResolvedValue({ agentConfig: {}, id: 'brand-1' });
-    byokService.resolveApiKey.mockImplementation(
-      async (_organizationId: string, provider: ByokProvider) =>
-        provider === ByokProvider.ELEVENLABS
-          ? { apiKey: 'elevenlabs-byok-key' }
-          : null,
-    );
-    const reserve = vi.fn(async () => {
-      throw new HttpException('Funding changed', HttpStatus.CONFLICT);
-    });
-    await expect(
-      service.generateAvatarVideo(
-        {
-          text: 'Speech',
-          elevenlabsVoiceId: 'voice-1',
-          photoUrl: 'https://cdn.example.com/avatar.png',
-        },
-        context,
-        undefined,
-        {
-          groupId: 'run-1',
-          groupIndex: 0,
-          isByokBypass: true,
-          settleCreditsExternally: true,
-        },
-        reserve,
-      ),
-    ).rejects.toThrow('Funding changed');
-    expect(reserve).toHaveBeenCalledWith({
-      billingMode: 'platform',
-      credits: AVATAR_PRICE,
-      durationQuote: expect.objectContaining({ estimatedSeconds: 1 }),
-      modelKey: MODEL_KEYS.HEYGEN_AVATAR,
-    });
-    expect(elevenlabsService.generateAndUploadAudio).not.toHaveBeenCalled();
-    expect(heygenService.generatePhotoAvatarVideo).not.toHaveBeenCalled();
-  });
-
-  it.each([false, true])(
-    'charges platform credits only without HeyGen BYOK (BYOK: %s)',
-    async (isByok) => {
-      const {
-        service,
-        brandsService,
-        byokService,
-        creditsUtilsService,
-        heygenService,
-      } = createService();
-      brandsService.findOne.mockResolvedValue({
-        agentConfig: {},
-        id: 'brand-1',
+      await expect(world.generate()).rejects.toMatchObject({
+        errorCode: 'PRICING_NOT_CONFIGURED',
       });
-      byokService.resolveApiKey.mockResolvedValue(
-        isByok ? { apiKey: 'byok-test-key' } : null,
-      );
-      await service.generateAvatarVideo(
-        {
-          photoUrl: 'https://cdn.example.com/avatar.png',
-          heygenVoiceId: 'voice-1',
-          text: 'Founder update',
-        },
-        context,
-      );
-      expect(heygenService.generatePhotoAvatarVideo).toHaveBeenCalledWith(
-        'avatar-ingredient-1',
-        expect.any(String),
-        expect.any(Object),
-        context.organizationId,
-        context.userId,
-        isByok ? 'byok-test-key' : 'platform-key',
-        '9:16',
-        'avatar_iv',
-        undefined,
-        undefined,
-        undefined,
-      );
-      expect(creditsUtilsService.bindReservationOutput).toHaveBeenCalledTimes(
-        isByok ? 0 : 1,
-      );
-    },
-  );
+      expectNothingStarted(world);
+    });
+  });
 
-  it('refuses an ElevenLabs voice when the organization has no ElevenLabs key', async () => {
-    const { service, brandsService, byokService, creditsUtilsService } =
-      createService();
-    brandsService.findOne.mockResolvedValue({ agentConfig: {}, id: 'brand-1' });
-    byokService.resolveApiKey.mockImplementation(
-      async (_organizationId: string, provider: ByokProvider) =>
-        provider === ByokProvider.HEYGEN
-          ? { apiKey: `${provider}-byok-test-key` }
-          : null,
+  describe('failure', () => {
+    it('gives the credits back when HeyGen rejects the job', async () => {
+      const world = createWorld();
+      world.broken.heygen = new HeyGenSubmissionRejectedError();
+
+      await expect(world.generate()).rejects.toBe(world.broken.heygen);
+
+      expect(world.renders).toHaveLength(1);
+      expect(heldCredits(world)).toEqual([]);
+      expect(world.videos).toMatchObject([
+        {
+          generationError:
+            'HeyGen rejected the submission due to insufficient credit.',
+          status: IngredientStatus.FAILED,
+        },
+      ]);
+    });
+
+    it('keeps the video and its credits when HeyGen may have taken the job', async () => {
+      const world = createWorld();
+      world.broken.heygen = new Error('response lost after acceptance');
+
+      await expect(world.generate()).rejects.toMatchObject({
+        response: { detail: 'response lost after acceptance' },
+        status: HttpStatus.INTERNAL_SERVER_ERROR,
+      });
+
+      expect(heldCredits(world)).toEqual([[VIDEO, photoCredits(1)]]);
+      expect(world.videos).toMatchObject([
+        { status: IngredientStatus.PROCESSING },
+      ]);
+    });
+
+    it('gives the credits back when the video cannot be linked', async () => {
+      const world = createWorld();
+
+      await expect(
+        world.generate(ELEVENLABS_VOICE, {
+          onLinked: async () => {
+            throw new Error('run linkage failed');
+          },
+        }),
+      ).rejects.toMatchObject({ response: { detail: 'run linkage failed' } });
+
+      expect([world.speeches, world.renders]).toEqual([[], []]);
+      expect(heldCredits(world)).toEqual([]);
+      expect(world.videos).toMatchObject([{ status: IngredientStatus.FAILED }]);
+    });
+
+    it.each([
+      ['job', 'Failed to generate audio from saved cloned voice'],
+      ['url', 'Voice generation completed without an audio URL'],
+    ] as const)(
+      'gives the credits back when the saved voice returns no %s',
+      async (voiceJob, detail) => {
+        const world = createWorld();
+        saveManagedVoice(world);
+        world.broken.voiceJob = voiceJob;
+
+        await expect(world.generate(SAVED_VOICE)).rejects.toMatchObject({
+          response: { detail },
+        });
+
+        expect(world.renders).toEqual([]);
+        expect(heldCredits(world)).toEqual([]);
+        expect(world.videos).toMatchObject([
+          { status: IngredientStatus.FAILED },
+        ]);
+      },
     );
 
-    await expect(
-      service.generateAvatarVideo(
-        {
-          elevenlabsVoiceId: 'voice-1',
-          photoUrl: 'https://cdn.example.com/avatar.png',
-          text: 'Founder update',
+    it.each(['metadata', 'notification'] as const)(
+      'keeps an accepted video through a %s outage',
+      async (outage) => {
+        const world = createWorld();
+        world.broken[outage] = new Error(`${outage} unavailable`);
+
+        await expect(world.generate()).resolves.toEqual({
+          externalId: 'heygen-job-1',
+          ingredientId: VIDEO,
+          status: 'processing',
+        });
+
+        expect(heldCredits(world)).toEqual([[VIDEO, photoCredits(1)]]);
+        expect(world.videos).toMatchObject([
+          { status: IngredientStatus.PROCESSING },
+        ]);
+        // A job id that could not be saved is queued, at no charge.
+        expect(world.recoveries).toMatchObject(
+          outage === 'metadata'
+            ? [
+                {
+                  acceptedGeneration: {
+                    externalId: 'heygen-job-1',
+                    ingredientId: VIDEO,
+                  },
+                  amount: 0,
+                },
+              ]
+            : [],
+        );
+      },
+    );
+  });
+
+  describe("the organization's own provider keys", () => {
+    it.each([
+      ['a HeyGen voice', HEYGEN_VOICE],
+      ['an ElevenLabs voice', ELEVENLABS_VOICE],
+      // Genfeed's own voices have no per-character rate (#6932).
+      ['a saved Genfeed voice', SAVED_VOICE],
+    ])('make a render with %s free', async (_case, voice) => {
+      const world = createWorld();
+      saveManagedVoice(world);
+      world.keys.set(ByokProvider.HEYGEN, 'own-heygen-key');
+
+      await expect(world.quoteCredits(voice)).resolves.toEqual({
+        billingMode: 'byok',
+        credits: 0,
+        modelKey: MODEL_KEYS.HEYGEN_AVATAR,
+      });
+      expectNothingStarted(world);
+      await world.generate(voice);
+
+      expect(world.holds).toEqual([]);
+      expect(world.renders).toMatchObject([{ apiKey: 'own-heygen-key' }]);
+    });
+
+    it('leave a usage record on the video of a request that has them', async () => {
+      const world = createWorld();
+      world.keys.set(ByokProvider.HEYGEN, 'own-heygen-key');
+      const request = {
+        creditsConfig: {
+          amount: 0,
+          description: 'Avatar video',
+          isByokBypass: true,
+          settlement: 'completion',
         },
-        context,
-      ),
-    ).rejects.toThrow('Connect your ElevenLabs account');
-    expect(creditsUtilsService.bindReservationOutput).not.toHaveBeenCalled();
+        user: { id: 'user-1', organizationId: ORG, userId: 'user-1' },
+      };
+
+      await world.generate({}, { request: request as never });
+
+      expect(world.holds).toEqual([]);
+      expect(world.renders).toMatchObject([
+        {
+          stored: {
+            videos: [
+              {
+                generationBilling: {
+                  amount: 0,
+                  kind: 'byok',
+                  state: 'pending',
+                  submissionIntentProvider: ByokProvider.HEYGEN,
+                },
+              },
+            ],
+          },
+        },
+      ]);
+    });
+
+    it('are not used for a voice chosen on the platform connection', async () => {
+      const world = createWorld();
+      world.keys.set(ByokProvider.HEYGEN, 'own-heygen-key');
+
+      await world.generate({
+        ...NO_VOICE,
+        voiceRef: {
+          connection: look('any').connection,
+          externalVoiceId: 'public-voice',
+          provider: VoiceProvider.HEYGEN,
+          source: 'catalog',
+        },
+      });
+
+      expect(world.renders).toMatchObject([
+        { apiKey: PLATFORM_KEY, speech: { voiceId: 'public-voice' } },
+      ]);
+      expect(heldCredits(world)).toEqual([[VIDEO, photoCredits(1)]]);
+    });
+
+    it('are fixed before the run pays, even when they change meanwhile', async () => {
+      const world = createWorld();
+      world.keys.set(ByokProvider.HEYGEN, 'own-heygen-key');
+      const seen: unknown[] = [];
+
+      await world.generate(ELEVENLABS_VOICE, {
+        onPriced: async (price) => {
+          seen.push(price, world.speeches.length);
+          world.keys.clear();
+        },
+        scope: { ...RUN_SCOPE, isByokBypass: true },
+      });
+
+      expect(seen).toEqual([
+        { billingMode: 'byok', credits: 0, modelKey: MODEL_KEYS.HEYGEN_AVATAR },
+        0,
+      ]);
+      expect(world.speeches).toMatchObject([{ apiKey: 'own-elevenlabs-key' }]);
+      expect(world.renders).toMatchObject([{ apiKey: 'own-heygen-key' }]);
+    });
+
+    it('are not used when the run refuses the price', async () => {
+      const world = createWorld();
+
+      await expect(
+        world.generate(ELEVENLABS_VOICE, {
+          onPriced: async () => {
+            throw new HttpException('Funding changed', HttpStatus.CONFLICT);
+          },
+          scope: RUN_SCOPE,
+        }),
+      ).rejects.toThrow('Funding changed');
+
+      expect([world.speeches, world.renders]).toEqual([[], []]);
+    });
+
+    it('are required for an ElevenLabs voice', async () => {
+      const world = createWorld();
+      world.keys.clear();
+
+      await expect(world.generate(ELEVENLABS_VOICE)).rejects.toThrow(
+        'Connect your ElevenLabs account',
+      );
+      expectNothingStarted(world);
+    });
+  });
+
+  describe('quote', () => {
+    it.each([
+      {
+        credits: photoCredits(1),
+        estimatedSeconds: 1,
+        modelKey: MODEL_KEYS.HEYGEN_AVATAR,
+        params: {},
+      },
+      {
+        // $0.0805/s digital twin x 10 s is $0.805, sold at 3.33x: $2.68065.
+        credits: 269,
+        estimatedSeconds: 10,
+        modelKey: MODEL_KEYS.HEYGEN_AVATAR_IV,
+        params: { ...NO_PHOTO, avatarRef: look('twin'), text: TEN_SECONDS },
+      },
+    ])(
+      'gives the price and the clip length of $modelKey and holds nothing',
+      async ({ credits, estimatedSeconds, modelKey, params }) => {
+        const world = createWorld();
+        world.train('twin');
+        const price = { billingMode: 'platform', credits, modelKey };
+
+        await expect(world.quote(params)).resolves.toEqual({
+          ...price,
+          estimatedSeconds,
+        });
+        await expect(world.quoteCredits(params)).resolves.toEqual(price);
+        expectNothingStarted(world);
+      },
+    );
+
+    it('refuses a look that is not ready', async () => {
+      const world = createWorld();
+
+      await expect(
+        world.quoteCredits({ ...NO_PHOTO, avatarRef: look('untrained') }),
+      ).rejects.toThrow('Consent is pending');
+      expectNothingStarted(world);
+    });
+  });
+
+  describe('trained look', () => {
+    it('renders on Avatar V for quality and holds that rate', async () => {
+      const world = createWorld();
+      const avatarRef = world.train('twin', ['avatar_iv', 'avatar_v']);
+
+      await world.generate({
+        ...NO_PHOTO,
+        avatarRef,
+        prioritize: RouterPriority.QUALITY,
+        text: TEN_SECONDS,
+      });
+
+      // $0.12/s x 10 s is $1.20, sold at 3.33x: $3.996.
+      expect(heldCredits(world)).toEqual([[VIDEO, 400]]);
+      expect(world.videos).toMatchObject([
+        { model: MODEL_KEYS.HEYGEN_AVATAR_V },
+      ]);
+      expect(world.renders).toMatchObject([
+        {
+          apiKey: PLATFORM_KEY,
+          aspectRatio: '9:16',
+          engine: 'avatar_v',
+          kind: 'native',
+          source: 'twin',
+          speech: { inputText: TEN_SECONDS, voiceId: 'heygen-voice' },
+        },
+      ]);
+    });
+
+    it('renders on Avatar 6 at the 2K rate with its motion', async () => {
+      const world = createWorld();
+      const avatarRef = world.train('twin', ['avatar_iv', 'heygen-avatar-6']);
+      const motion = {
+        expressiveness: 'less' as const,
+        prompt: 'Smile and nod.',
+      };
+
+      await world.generate({
+        ...NO_PHOTO,
+        aspectRatio: '16:9',
+        avatarRef,
+        fit: 'contain',
+        motion,
+        resolution: '2k',
+        text: TEN_SECONDS,
+      });
+
+      expect(heldCredits(world)).toEqual([
+        [
+          VIDEO,
+          avatar6Snapshot('heygen/heygen-avatar-6', 10, 3.33, '2k').credits,
+        ],
+      ]);
+      expect(world.renders).toMatchObject([
+        {
+          aspectRatio: '16:9',
+          engine: 'heygen-avatar-6',
+          fit: 'contain',
+          motion,
+          resolution: '2k',
+        },
+      ]);
+    });
+
+    it('can be chosen by its catalog id', async () => {
+      const world = createWorld();
+      world.train('other');
+      world.train('twin');
+
+      await world.generate({ ...NO_PHOTO, avatarId: 'twin' });
+
+      expect(world.renders).toMatchObject([{ kind: 'native', source: 'twin' }]);
+    });
+
+    it('of the brand goes before the one of the organization, with its connection on record', async () => {
+      const world = createWorld();
+      world.keys.set(ByokProvider.HEYGEN, 'own-heygen-key');
+      world.brandDefaults = { defaultAvatarRef: world.train('brand-look') };
+      world.organizationDefaults = {
+        defaultAvatarRef: world.train('organization-look'),
+      };
+
+      await world.generate({ ...NO_PHOTO, useIdentity: true });
+
+      expect(world.renders).toMatchObject([
+        {
+          apiKey: 'own-heygen-key',
+          kind: 'native',
+          source: 'brand-look',
+          stored: {
+            videos: [
+              {
+                generationProvider: {
+                  connection: {
+                    credentialVersionId: 'current-version',
+                    kind: 'byok',
+                  },
+                },
+              },
+            ],
+          },
+        },
+      ]);
+    });
+  });
+
+  describe('refuses before anything starts', () => {
+    const avatarRef = look('twin');
+    const voiceRef = {
+      connection: { ...avatarRef.connection, organizationId: FOREIGN_ORG },
+      externalVoiceId: 'heygen-voice',
+      provider: VoiceProvider.HEYGEN,
+      source: 'catalog',
+    };
+
+    it.each([
+      ['a look and a photo', { avatarRef }, 'not both'],
+      [
+        'audio and a voice',
+        { audioIngredientId: 'narration' },
+        'Choose audio or a voice',
+      ],
+      [
+        'two different looks',
+        { ...NO_PHOTO, avatarId: 'other', avatarRef },
+        'Conflicting avatar selections',
+      ],
+      [
+        'a look with a loose audio link',
+        { ...NO_PHOTO, ...NO_VOICE, audioUrl: `${CDN}/any.mp3`, avatarRef },
+        'Select a saved narration asset',
+      ],
+      [
+        'a look that is not in the catalog',
+        { ...NO_PHOTO, avatarId: 'missing' },
+        'The selected avatar is unavailable',
+      ],
+      [
+        'Avatar V on a look without it',
+        { ...NO_PHOTO, avatarRef, model: MODEL_KEYS.HEYGEN_AVATAR_V },
+        'Avatar V',
+      ],
+      [
+        'a look that is not ready',
+        { ...NO_PHOTO, avatarRef: look('untrained') },
+        'Consent is pending',
+      ],
+      [
+        'a voice reference next to a voice',
+        { voiceRef },
+        'Choose only one speech source',
+      ],
+      [
+        'a voice of another organization',
+        { ...NO_VOICE, voiceRef },
+        'This voice belongs to another organization',
+      ],
+      [
+        'a private voice without the own HeyGen key',
+        {
+          ...NO_VOICE,
+          voiceRef: {
+            ...voiceRef,
+            connection: avatarRef.connection,
+            ownership: 'private',
+          },
+        },
+        'Choose the personal connection',
+      ],
+      ['no voice at all', NO_VOICE, 'A voice or audio source is required'],
+      [
+        'a narration of another organization',
+        { ...NO_VOICE, audioIngredientId: 'foreign-narration' },
+        'playable audio asset',
+      ],
+      [
+        'a deleted narration',
+        { ...NO_VOICE, audioIngredientId: 'deleted-narration' },
+        'playable audio asset',
+      ],
+      [
+        'a narration of unknown length',
+        { ...NO_VOICE, audioIngredientId: 'unmeasured-narration' },
+        'could not be measured',
+      ],
+    ])('%s', async (_case, params, message) => {
+      const world = createWorld();
+      world.train('twin');
+      saveNarration(world);
+      const audio = {
+        category: IngredientCategory.AUDIO,
+        cdnUrl: `${CDN}/audio.mp3`,
+        status: IngredientStatus.UPLOADED,
+      };
+      world.own('unmeasured-narration', { ...audio, metadata: {} });
+      world.own('foreign-narration', {
+        ...audio,
+        metadata: { duration: 4 },
+        organizationId: FOREIGN_ORG,
+      });
+      world.own('deleted-narration', {
+        ...audio,
+        isDeleted: true,
+        metadata: { duration: 4 },
+      });
+
+      const error = await world
+        .generate(params as Partial<AvatarVideoGenerationParams>)
+        .catch((caught) => caught);
+
+      expect(error).toBeInstanceOf(HttpException);
+      expect(error.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+      expect(JSON.stringify(error.getResponse())).toContain(message);
+      expectNothingStarted(world);
+    });
+  });
+
+  describe('narration', () => {
+    it.each([
+      ['its stored length', { duration: 4.2 }, null, 5],
+      ['its measured length', { duration: null }, 3.4, 4],
+    ])(
+      'is sent to HeyGen and held for %s, not the script',
+      async (_case, metadata, probed, seconds) => {
+        const world = createWorld();
+        saveNarration(world, { metadata });
+        world.narrationProbe = probed;
+
+        await world.generate({ ...NARRATION, text: TEN_SECONDS });
+        await world.generate({ ...NARRATION, text: '' });
+
+        expect(heldCredits(world)).toEqual([
+          [VIDEO, photoCredits(seconds)],
+          ['avatar-video-2', photoCredits(seconds)],
+        ]);
+        const speech = { audioUrl: `${CDN}/narration.mp3` };
+        expect(world.renders.map((render) => render.speech)).toEqual([
+          speech,
+          speech,
+        ]);
+        const made = { sources: { connect: { id: 'narration' } } };
+        expect(world.videos).toMatchObject([made, made]);
+      },
+    );
+  });
+
+  it('shows the start of the render to its user', async () => {
+    const world = createWorld();
+
+    await world.generate();
+
+    expect(world.progress).toEqual([
+      [WebSocketPaths.video(VIDEO), 0, 'user-1', 'user:user-1'],
+    ]);
+  });
+
+  describe('voice', () => {
+    it.each([
+      {
+        saved: {
+          externalVoiceId: 'provider-voice',
+          voiceProvider: VoiceProvider.ELEVENLABS,
+        },
+        speech: {
+          apiKey: 'own-elevenlabs-key',
+          provider: 'elevenlabs',
+          voice: 'provider-voice',
+        },
+        url: `${CDN}/speech.mp3`,
+      },
+      {
+        saved: {
+          sampleAudioUrl: `${CDN}/reference.wav`,
+          voiceProvider: VoiceProvider.GENFEED_AI,
+        },
+        speech: { provider: 'genfeed', voice: `${CDN}/reference.wav` },
+        url: `${CDN}/managed.mp3`,
+      },
+    ])(
+      'saved with $saved.voiceProvider speaks the script after the video is linked',
+      async ({ saved, speech, url }) => {
+        const world = createWorld();
+        world.saveVoice('saved-voice', saved);
+
+        await world.generate(SAVED_VOICE);
+
+        expect(world.speeches).toMatchObject([
+          { ...speech, linked: [VIDEO], text: 'Speech' },
+        ]);
+        expect(world.renders).toMatchObject([
+          { linked: [VIDEO], speech: { audioUrl: url } },
+        ]);
+      },
+    );
+
+    it('saved with HeyGen is spoken by HeyGen', async () => {
+      const world = createWorld();
+      world.saveVoice('saved-voice', {
+        externalVoiceId: 'provider-voice',
+        voiceProvider: VoiceProvider.HEYGEN,
+      });
+
+      await world.generate(SAVED_VOICE);
+
+      expect(world.renders.map(({ speech }) => speech)).toEqual([
+        { inputText: 'Speech', voiceId: 'provider-voice' },
+      ]);
+      expect(world.speeches).toEqual([]);
+    });
+
+    it('saved without a provider uses the one the request names', async () => {
+      const world = createWorld();
+      world.saveVoice('saved-voice', {
+        externalVoiceId: 'imported-voice',
+        voiceProvider: null,
+      });
+
+      await world.generate({
+        ...SAVED_VOICE,
+        voiceProvider: VoiceProvider.ELEVENLABS,
+      });
+
+      expect(world.speeches).toMatchObject([
+        { provider: 'elevenlabs', voice: 'imported-voice' },
+      ]);
+    });
+
+    it.each([
+      ['has no sample', {}],
+      [
+        'belongs to another organization',
+        { organizationId: FOREIGN_ORG, sampleAudioUrl: `${CDN}/reference.wav` },
+      ],
+      [
+        'was deleted',
+        { isDeleted: true, sampleAudioUrl: `${CDN}/reference.wav` },
+      ],
+    ])(
+      'that %s is refused with the same words before anything starts',
+      async (_case, row) => {
+        const world = createWorld();
+        world.saveVoice('saved-voice', {
+          voiceProvider: VoiceProvider.GENFEED_AI,
+          ...row,
+        });
+
+        const error = await world.generate(SAVED_VOICE).catch((e) => e);
+
+        expect(error).toBeInstanceOf(HttpException);
+        expect(error.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+        expect(error.getResponse()).toEqual({
+          detail: 'The selected voice must be a usable saved brand voice.',
+          title: 'Validation failed',
+        });
+        expectNothingStarted(world);
+      },
+    );
+  });
+
+  describe('identity defaults', () => {
+    const elevenLabsVoice = (externalVoiceId: string) => ({
+      externalVoiceId,
+      provider: VoiceProvider.ELEVENLABS,
+      source: 'catalog',
+    });
+    const organizationDefaults = {
+      defaultAvatarPhotoUrl: `${CDN}/organization.png`,
+      defaultVoiceRef: elevenLabsVoice('organization-voice'),
+    };
+    const identity = { ...NO_PHOTO, ...NO_VOICE, useIdentity: true };
+
+    it.each([
+      {
+        brandDefaults: {
+          defaultAvatarPhotoUrl: `${CDN}/brand.png`,
+          defaultVoiceRef: elevenLabsVoice('brand-voice'),
+        },
+        photo: `${CDN}/brand.png`,
+        used: 'the brand first',
+        voice: 'brand-voice',
+      },
+      {
+        brandDefaults: {},
+        photo: `${CDN}/organization.png`,
+        used: 'the organization when the brand has none',
+        voice: 'organization-voice',
+      },
+      {
+        brandDefaults: { defaultVoiceId: 'saved-voice' },
+        photo: `${CDN}/organization.png`,
+        used: 'the organization when the voice of the brand has no sample',
+        voice: 'organization-voice',
+      },
+    ])('come from $used', async ({ brandDefaults, photo, voice }) => {
+      const world = createWorld();
+      world.saveVoice('saved-voice', {
+        voiceProvider: VoiceProvider.GENFEED_AI,
+      });
+      world.brandDefaults = brandDefaults;
+      world.organizationDefaults = organizationDefaults;
+
+      await world.generate(identity);
+
+      expect(world.renders).toMatchObject([{ source: photo }]);
+      expect(world.speeches).toMatchObject([{ voice }]);
+    });
+
+    it('do not replace what the request names', async () => {
+      const world = createWorld();
+      world.brandDefaults = organizationDefaults;
+
+      await world.generate({ useIdentity: true });
+
+      expect(world.renders).toMatchObject([
+        { source: PHOTO.photoUrl, speech: { voiceId: 'heygen-voice' } },
+      ]);
+    });
+
+    it('are ignored unless asked for', async () => {
+      const world = createWorld();
+      world.brandDefaults = organizationDefaults;
+
+      await expect(
+        world.generate({ ...identity, useIdentity: false }),
+      ).rejects.toMatchObject({ status: HttpStatus.BAD_REQUEST });
+      expectNothingStarted(world);
+    });
+
+    it('with a HeyGen voice of unknown connection ask for a new choice', async () => {
+      const world = createWorld();
+      world.brandDefaults = {
+        defaultVoiceRef: {
+          ...elevenLabsVoice('heygen-voice'),
+          provider: VoiceProvider.HEYGEN,
+        },
+      };
+
+      await expect(
+        world.generate({ ...NO_VOICE, useIdentity: true }),
+      ).rejects.toThrow('Reselect this voice');
+      expectNothingStarted(world);
+    });
   });
 
   describe('on a CDN that requires signed links', () => {
@@ -1178,60 +1572,23 @@ describe('AvatarVideoGenerationService', () => {
       privateKeyEncoding: { format: 'pem', type: 'pkcs8' },
       publicKeyEncoding: { format: 'pem', type: 'spki' },
     });
-    const signedCdn: MediaUrlConfig = {
-      cdnUrl: 'https://cdn.example.com',
-      signing: { keyPairId: 'KEYPAIR', privateKey, ttlSeconds: 900 },
-    };
-
     const submittedAudioUrl = async (
       params: Partial<AvatarVideoGenerationParams>,
     ) => {
-      const h = createService(signedCdn);
-      h.byokService.resolveApiKey.mockImplementation(
-        async (_organizationId: string, provider: ByokProvider) =>
-          [ByokProvider.HEYGEN, ByokProvider.ELEVENLABS].includes(provider)
-            ? { apiKey: 'byok-test-key' }
-            : null,
-      );
-      h.managedInferenceRuntimeService.generateManagedVoiceForOrg.mockResolvedValue(
-        { jobId: 'voice-job-1' },
-      );
-      h.managedInferenceRuntimeService.pollManagedJobForOrg.mockResolvedValue({
-        audioUrl: 'https://cdn.example.com/fleet.mp3',
+      const world = createWorld({
+        cdnUrl: CDN,
+        signing: { keyPairId: 'KEYPAIR', privateKey, ttlSeconds: 900 },
       });
-      h.brandsService.findOne.mockResolvedValue({
-        agentConfig: {},
-        id: 'brand-1',
-      });
-      h.voicesService.findOne.mockResolvedValue({
-        externalVoiceId: null,
-        id: 'voice-fleet-1',
-        isCloned: true,
-        organizationId: context.organizationId,
-        sampleAudioUrl: 'https://cdn.example.com/reference.wav',
-        voiceProvider: VoiceProvider.GENFEED_AI,
-      });
-      await h.service.generateAvatarVideo(
-        {
-          photoUrl: 'https://cdn.example.com/avatar.png',
-          text: 'Speech',
-          ...params,
-        },
-        context,
-      );
-      return new URL(
-        h.heygenService.generatePhotoAvatarVideo.mock.calls[0][2].audioUrl,
-      );
+      saveManagedVoice(world);
+      world.keys.set(ByokProvider.HEYGEN, 'own-heygen-key');
+      await world.generate(params);
+      return new URL(world.renders[0]?.speech.audioUrl ?? '');
     };
 
     it.each([
-      ['a cloned voice', { elevenlabsVoiceId: 'voice-1' }, '/speech.mp3'],
-      [
-        'a saved Genfeed voice',
-        { clonedVoiceId: 'voice-fleet-1' },
-        '/fleet.mp3',
-      ],
-    ])('signs the narration generated from %s', async (_, params, pathname) => {
+      ['an ElevenLabs voice', ELEVENLABS_VOICE, '/speech.mp3'],
+      ['a saved Genfeed voice', SAVED_VOICE, '/managed.mp3'],
+    ])('signs the speech of %s', async (_case, params, pathname) => {
       const url = await submittedAudioUrl(params);
 
       expect(url.pathname).toBe(pathname);
@@ -1240,1335 +1597,64 @@ describe('AvatarVideoGenerationService', () => {
     });
 
     it('does not sign a link the caller supplied', async () => {
-      const audioUrl = 'https://cdn.example.com/ingredients/musics/other-org';
+      const audioUrl = `${CDN}/ingredients/musics/other-org`;
 
-      expect((await submittedAudioUrl({ audioUrl })).href).toBe(audioUrl);
-    });
-  });
-
-  it('with HeyGen BYOK, holds nothing for speech from a saved Genfeed voice', async () => {
-    const {
-      brandsService,
-      byokService,
-      creditsUtilsService,
-      managedInferenceRuntimeService,
-      service,
-      voicesService,
-    } = createService();
-    brandsService.findOne.mockResolvedValue({
-      agentConfig: {},
-      id: 'brand-1',
-    });
-    voicesService.findOne.mockResolvedValue({
-      externalVoiceId: null,
-      id: 'voice-fleet-1',
-      isCloned: true,
-      organizationId: context.organizationId,
-      voiceProvider: VoiceProvider.GENFEED_AI,
-      sampleAudioUrl: 'https://cdn.example.com/reference.wav',
-    });
-    byokService.resolveApiKey.mockImplementation(
-      async (_organizationId: string, provider: ByokProvider) =>
-        provider === ByokProvider.HEYGEN
-          ? { apiKey: 'heygen-byok-test-key' }
-          : null,
-    );
-    managedInferenceRuntimeService.generateManagedVoiceForOrg.mockResolvedValue(
-      {
-        jobId: 'voice-job-1',
-      },
-    );
-    managedInferenceRuntimeService.pollManagedJobForOrg.mockResolvedValue({
-      audioUrl: 'https://cdn.example.com/fleet.mp3',
-    });
-
-    await service.generateAvatarVideo(
-      {
-        clonedVoiceId: 'voice-fleet-1',
-        photoIngredientId: 'avatar-1',
-        text: 'Create the founder update',
-      },
-      context,
-    );
-
-    expect(
-      managedInferenceRuntimeService.generateManagedVoiceForOrg,
-    ).toHaveBeenCalledOnce();
-    expect(creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
-    expect(creditsUtilsService.bindReservationOutput).not.toHaveBeenCalled();
-  });
-
-  describe('audio-driven admission (#6932)', () => {
-    it('accepts photo plus audio with no script and holds the measured audio', async () => {
-      const h = createService();
-      h.brandsService.findOne.mockResolvedValue({
-        agentConfig: {},
-        id: 'brand-1',
-      });
-
-      h.ingredientsService.findOne.mockResolvedValue({
-        category: IngredientCategory.AUDIO,
-        cdnUrl: 'https://cdn.example.com/voice.mp3',
-        id: 'narration-1',
-        status: IngredientStatus.UPLOADED,
-      });
-      h.videosService.prisma.ingredient.findFirst.mockResolvedValue({
-        metadata: { duration: null },
-      });
-      await h.service.generateAvatarVideo(
-        {
-          audioIngredientId: 'narration-1',
-          photoUrl: 'https://cdn.example.com/avatar.png',
-          text: '',
-        },
-        context,
-      );
-
-      expect(h.filesClient.probeMediaFromUrl).toHaveBeenCalledWith(
-        'https://cdn.example.com/voice.mp3',
-        'audio',
-      );
-      expect(h.modelCreditQuote.quoteSnapshotByKey).toHaveBeenCalledWith(
-        MODEL_KEYS.HEYGEN_AVATAR,
-        { duration: 4 },
-      );
-      expect(h.heygenService.generatePhotoAvatarVideo).toHaveBeenCalledWith(
-        'avatar-ingredient-1',
-        expect.any(String),
-        { audioUrl: 'https://cdn.example.com/voice.mp3' },
-        context.organizationId,
-        context.userId,
-        'platform-key',
-        '9:16',
-        'avatar_iv',
-        undefined,
-        undefined,
-        undefined,
-      );
-      expect(h.creditsUtilsService.bindReservationOutput).toHaveBeenCalledTimes(
-        1,
+      expect((await submittedAudioUrl({ ...NO_VOICE, audioUrl })).href).toBe(
+        audioUrl,
       );
     });
-
-    it('holds a short script over a long saved narration at the narration length', async () => {
-      const h = createService();
-      h.brandsService.findOne.mockResolvedValue({
-        agentConfig: {},
-        id: 'brand-1',
-      });
-      h.ingredientsService.findOne.mockResolvedValue({
-        category: IngredientCategory.AUDIO,
-        cdnUrl: 'https://cdn.example.com/narration.mp3',
-        id: 'narration-1',
-        status: IngredientStatus.GENERATED,
-      });
-      h.videosService.prisma.ingredient.findFirst.mockResolvedValue({
-        metadata: { duration: 300 },
-      });
-
-      await h.service.generateAvatarVideo(
-        {
-          audioIngredientId: 'narration-1',
-          photoUrl: 'https://cdn.example.com/avatar.png',
-          text: 'hi',
-        },
-        context,
-      );
-
-      expect(h.modelCreditQuote.quoteSnapshotByKey).toHaveBeenCalledWith(
-        MODEL_KEYS.HEYGEN_AVATAR,
-        { duration: 300 },
-      );
-      expect(h.filesClient.probeMediaFromUrl).not.toHaveBeenCalled();
-    });
-
-    it('refuses a platform render whose audio cannot be measured before any output', async () => {
-      const h = createService();
-      h.brandsService.findOne.mockResolvedValue({
-        agentConfig: {},
-        id: 'brand-1',
-      });
-      h.ingredientsService.findOne.mockResolvedValue({
-        category: IngredientCategory.AUDIO,
-        cdnUrl: 'https://cdn.example.com/voice.mp3',
-        id: 'narration-1',
-        status: IngredientStatus.UPLOADED,
-      });
-      h.videosService.prisma.ingredient.findFirst.mockResolvedValue({
-        metadata: { duration: null },
-      });
-      h.filesClient.probeMediaFromUrl.mockResolvedValue({
-        durationSeconds: null,
-      });
-
-      await expect(
-        h.service.generateAvatarVideo(
-          {
-            audioIngredientId: 'narration-1',
-            photoUrl: 'https://cdn.example.com/avatar.png',
-            text: 'A script that must not size this hold',
-          },
-          context,
-        ),
-      ).rejects.toThrow('could not be measured');
-      expect(h.modelCreditQuote.quoteSnapshotByKey).not.toHaveBeenCalled();
-      expect(h.creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
-      expect(
-        h.sharedService.createMediaDocumentsInternal,
-      ).not.toHaveBeenCalled();
-    });
-  });
-
-  it('with HeyGen BYOK, speaks ElevenLabs on the own key and holds nothing for speech', async () => {
-    const h = createService();
-    h.brandsService.findOne.mockResolvedValue({
-      agentConfig: {},
-      id: 'brand-1',
-    });
-    h.byokService.resolveApiKey.mockImplementation(
-      async (_organizationId: string, provider: ByokProvider) =>
-        provider === ByokProvider.HEYGEN
-          ? { apiKey: 'heygen-byok-key' }
-          : { apiKey: 'elevenlabs-byok-key' },
-    );
-
-    await h.service.generateAvatarVideo(
-      {
-        elevenlabsVoiceId: 'voice-1',
-        photoUrl: 'https://cdn.example.com/avatar.png',
-        text: 'Founder update',
-      },
-      context,
-    );
-
-    expect(h.modelCreditQuote.quoteSnapshotByKey).not.toHaveBeenCalled();
-    expect(h.creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
-    expect(h.elevenlabsService.generateAndUploadAudio).toHaveBeenCalledWith(
-      'voice-1',
-      'Founder update',
-      expect.any(String),
-      context.organizationId,
-      context.userId,
-      'elevenlabs-byok-key',
-    );
-    expect(h.heygenService.generatePhotoAvatarVideo).toHaveBeenCalledWith(
-      'avatar-ingredient-1',
-      expect.any(String),
-      expect.any(Object),
-      context.organizationId,
-      context.userId,
-      'heygen-byok-key',
-      '9:16',
-      'avatar_iv',
-      undefined,
-      undefined,
-      undefined,
-    );
-  });
-
-  it('publishes initial progress on the ingredient video path for its user', async () => {
-    const { service, brandsService, websocketService } = createService();
-    brandsService.findOne.mockResolvedValue({ agentConfig: {}, id: 'brand-1' });
-    await service.generateAvatarVideo(
-      {
-        photoUrl: 'https://cdn.example.com/avatar.png',
-        heygenVoiceId: 'voice-1',
-        text: 'Create the founder update',
-      },
-      context,
-    );
-    expect(websocketService.publishVideoProgress).toHaveBeenCalledWith(
-      WebSocketPaths.video('avatar-ingredient-1'),
-      0,
-      context.userId,
-      `user:${context.userId}`,
-    );
-    expect(websocketService.publishFileProcessing).not.toHaveBeenCalled();
-  });
-
-  it('records an avatar failure with the payload shape the failure handler parses', async () => {
-    const { brandsService, failedGenerationService, heygenService, service } =
-      createService();
-    brandsService.findOne.mockResolvedValue({ agentConfig: {}, id: 'brand-1' });
-    heygenService.generatePhotoAvatarVideo.mockRejectedValue(
-      new HeyGenSubmissionRejectedError(),
-    );
-
-    await expect(
-      service.generateAvatarVideo(
-        {
-          photoUrl: 'https://cdn.example.com/avatar.png',
-          heygenVoiceId: 'voice-1',
-          text: 'Create the founder update',
-        },
-        context,
-      ),
-    ).rejects.toBeInstanceOf(HttpException);
-
-    // A bare id here throws in the handler's JSON.parse, which orphans the
-    // VIDEO_PROCESSING row and creates a duplicate activity with no entity.
-    const [, , , , , , activityMetadata] =
-      failedGenerationService.handleFailedVideoGeneration.mock.calls[0];
-    expect(JSON.parse((activityMetadata as { value: string }).value)).toEqual({
-      error: 'HeyGen rejected the submission due to insufficient credit.',
-      ingredientId: 'avatar-ingredient-1',
-    });
-  });
-
-  it('links the placeholder before Fleet voice synthesis and HeyGen dispatch', async () => {
-    const {
-      brandsService,
-      managedInferenceRuntimeService,
-      heygenService,
-      metadataService,
-      service,
-      sharedService,
-      voicesService,
-    } = createService();
-    const order: string[] = [];
-    brandsService.findOne.mockResolvedValue({
-      agentConfig: {},
-      id: 'brand-1',
-    });
-    voicesService.findOne.mockResolvedValue({
-      externalVoiceId: null,
-      id: 'voice-fleet-1',
-      isCloned: true,
-      organizationId: context.organizationId,
-      voiceProvider: VoiceProvider.GENFEED_AI,
-      sampleAudioUrl: 'https://cdn.example.com/reference.wav',
-    });
-    sharedService.createMediaDocumentsInternal.mockImplementation(async () => {
-      order.push('placeholder');
-      return {
-        ingredientData: { id: 'avatar-ingredient-1' },
-        metadataData: { id: 'avatar-metadata-1' },
-      };
-    });
-    metadataService.patch.mockImplementation(async (_id, entity) => {
-      if ((entity as { externalProvider?: string }).externalProvider) {
-        order.push('provider-marked');
-      }
-    });
-    managedInferenceRuntimeService.generateManagedVoiceForOrg.mockImplementation(
-      async () => {
-        order.push('fleet');
-        return { jobId: 'voice-job-1' };
-      },
-    );
-    managedInferenceRuntimeService.pollManagedJobForOrg.mockImplementation(
-      async () => {
-        order.push('fleet-poll');
-        return { audioUrl: 'https://cdn.example.com/fleet.mp3' };
-      },
-    );
-    heygenService.generatePhotoAvatarVideo.mockImplementation(async () => {
-      order.push('heygen');
-      return 'heygen-job-1';
-    });
-
-    await service.generateAvatarVideo(
-      {
-        clonedVoiceId: 'voice-fleet-1',
-        photoIngredientId: 'avatar-1',
-        text: 'Create the founder update',
-      },
-      context,
-      async (ingredientId) => {
-        order.push(`linked:${ingredientId}`);
-      },
-    );
-
-    expect(order).toEqual([
-      'placeholder',
-      'linked:avatar-ingredient-1',
-      'provider-marked',
-      'fleet',
-      'fleet-poll',
-      'heygen',
-    ]);
-  });
-
-  it('links the placeholder before ElevenLabs synthesis and HeyGen dispatch', async () => {
-    const {
-      brandsService,
-      elevenlabsService,
-      heygenService,
-      service,
-      sharedService,
-      voicesService,
-    } = createService();
-    const order: string[] = [];
-    brandsService.findOne.mockResolvedValue({
-      agentConfig: {},
-      id: 'brand-1',
-    });
-    voicesService.findOne.mockResolvedValue({
-      externalVoiceId: 'elevenlabs-voice-1',
-      id: 'voice-elevenlabs-1',
-      isCloned: false,
-      organizationId: context.organizationId,
-      voiceProvider: VoiceProvider.ELEVENLABS,
-      sampleAudioUrl: null,
-    });
-    sharedService.createMediaDocumentsInternal.mockImplementation(async () => {
-      order.push('placeholder');
-      return {
-        ingredientData: { id: 'avatar-ingredient-1' },
-        metadataData: { id: 'avatar-metadata-1' },
-      };
-    });
-    elevenlabsService.generateAndUploadAudio.mockImplementation(async () => {
-      order.push('elevenlabs');
-      return {
-        audioUrl: 'https://cdn.example.com/speech.mp3',
-        duration: 4,
-      };
-    });
-    heygenService.generatePhotoAvatarVideo.mockImplementation(async () => {
-      order.push('heygen');
-      return 'heygen-job-1';
-    });
-
-    await service.generateAvatarVideo(
-      {
-        clonedVoiceId: 'voice-elevenlabs-1',
-        photoIngredientId: 'avatar-1',
-        text: 'Create the founder update',
-      },
-      context,
-      async (ingredientId) => {
-        order.push(`linked:${ingredientId}`);
-      },
-    );
-
-    expect(order).toEqual([
-      'placeholder',
-      'linked:avatar-ingredient-1',
-      'elevenlabs',
-      'heygen',
-    ]);
-  });
-
-  it('prefers brand identity defaults before organization defaults', async () => {
-    const { orgSettingsService, service } = createService();
-    const resolveSavedVoiceRef = vi
-      .spyOn(
-        service as unknown as SavedVoiceRefResolver,
-        'resolveSavedVoiceRef',
-      )
-      .mockResolvedValue({
-        elevenlabsVoiceId: 'brand-elevenlabs-voice',
-      });
-
-    orgSettingsService.findOne.mockResolvedValue({
-      defaultAvatarPhotoUrl: 'https://cdn.example.com/org-avatar.png',
-      defaultVoiceRef: {
-        externalVoiceId: 'org-elevenlabs-voice',
-        provider: VoiceProvider.ELEVENLABS,
-        source: 'catalog',
-      },
-    });
-
-    const resolved = await resolveIdentityInputs(
-      service,
-      {
-        text: 'Write the launch announcement',
-        useIdentity: true,
-      },
-      {
-        agentConfig: {
-          defaultAvatarPhotoUrl: 'https://cdn.example.com/brand-avatar.png',
-          defaultVoiceRef: {
-            externalVoiceId: 'brand-elevenlabs-voice',
-            provider: VoiceProvider.ELEVENLABS,
-            source: 'catalog',
-          },
-        },
-      } as unknown as BrandDocument,
-    );
-
-    expect(resolved.photoUrl).toBe('https://cdn.example.com/brand-avatar.png');
-    expect(resolved.elevenlabsVoiceId).toBe('brand-elevenlabs-voice');
-    expect(resolveSavedVoiceRef).toHaveBeenCalledTimes(1);
-    expect(resolveSavedVoiceRef).toHaveBeenCalledWith(
-      expect.objectContaining({
-        externalVoiceId: 'brand-elevenlabs-voice',
-      }),
-      context.organizationId,
-      'Write the launch announcement',
-    );
-  });
-
-  it('falls back to organization identity defaults when the brand has none', async () => {
-    const { orgSettingsService, service } = createService();
-    const resolveSavedVoiceRef = vi
-      .spyOn(
-        service as unknown as SavedVoiceRefResolver,
-        'resolveSavedVoiceRef',
-      )
-      .mockResolvedValue({
-        heygenVoiceId: 'org-heygen-voice',
-      });
-
-    orgSettingsService.findOne.mockResolvedValue({
-      defaultAvatarPhotoUrl: 'https://cdn.example.com/org-avatar.png',
-      defaultVoiceRef: {
-        externalVoiceId: 'org-heygen-voice',
-        provider: VoiceProvider.HEYGEN,
-        source: 'catalog',
-      },
-    });
-
-    const resolved = await resolveIdentityInputs(
-      service,
-      {
-        text: 'Create the founder update',
-        useIdentity: true,
-      },
-      {
-        agentConfig: {},
-      } as unknown as BrandDocument,
-    );
-
-    expect(resolved.photoUrl).toBe('https://cdn.example.com/org-avatar.png');
-    expect(resolved.heygenVoiceId).toBe('org-heygen-voice');
-    expect(resolveSavedVoiceRef).toHaveBeenCalledWith(
-      expect.objectContaining({
-        externalVoiceId: 'org-heygen-voice',
-      }),
-      context.organizationId,
-      'Create the founder update',
-    );
-  });
-
-  it('preserves an authorized explicit photo ingredient without enabling defaults', async () => {
-    const { service } = createService();
-
-    const resolved = await resolveIdentityInputs(
-      service,
-      {
-        photoIngredientId: 'brand-avatar-1',
-        text: 'Create the founder update',
-      },
-      { agentConfig: {} } as unknown as BrandDocument,
-    );
-
-    expect(resolved.photoIngredientId).toBe('brand-avatar-1');
-  });
-
-  it('resolves an explicit catalog voice Ingredient even when it is not cloned', async () => {
-    const { service, voicesService } = createService();
-    voicesService.findOne.mockResolvedValue({
-      externalVoiceId: 'catalog-elevenlabs-voice',
-      id: 'voice-catalog-1',
-      isCloned: false,
-      organizationId: context.organizationId,
-      voiceProvider: VoiceProvider.ELEVENLABS,
-      sampleAudioUrl: null,
-    });
-
-    const resolved = await resolveIdentityInputs(
-      service,
-      {
-        clonedVoiceId: 'voice-catalog-1',
-        text: 'Create the founder update',
-      },
-      { agentConfig: {} } as unknown as BrandDocument,
-    );
-
-    expect(voicesService.findOne).toHaveBeenCalledWith({
-      id: 'voice-catalog-1',
-      isDeleted: false,
-      organizationId: context.organizationId,
-    });
-    expect(resolved.elevenlabsVoiceId).toBe('catalog-elevenlabs-voice');
-  });
-
-  it('uses the requested voice provider when the saved voice has none', async () => {
-    const { service, voicesService } = createService();
-    voicesService.findOne.mockResolvedValue({
-      externalVoiceId: 'imported-voice',
-      id: 'voice-imported-1',
-      organizationId: context.organizationId,
-      sampleAudioUrl: null,
-      voiceProvider: null,
-    });
-
-    const resolved = await resolveIdentityInputs(
-      service,
-      {
-        clonedVoiceId: 'voice-imported-1',
-        text: 'Create the founder update',
-        voiceProvider: VoiceProvider.ELEVENLABS,
-      },
-      { agentConfig: {} } as unknown as BrandDocument,
-    );
-
-    expect(resolved.elevenlabsVoiceId).toBe('imported-voice');
-  });
-
-  it('admits an authorized provider-backed saved voice', async () => {
-    const {
-      brandsService,
-      elevenlabsService,
-      heygenService,
-      service,
-      voicesService,
-    } = createService();
-    brandsService.findOne.mockResolvedValue({
-      agentConfig: {},
-      id: 'brand-1',
-    });
-    voicesService.findOne.mockResolvedValue({
-      externalVoiceId: 'elevenlabs-voice-1',
-      id: 'voice-elevenlabs-1',
-      isCloned: false,
-      organizationId: context.organizationId,
-      voiceProvider: VoiceProvider.ELEVENLABS,
-      sampleAudioUrl: null,
-    });
-
-    const result = await service.generateAvatarVideo(
-      {
-        clonedVoiceId: 'voice-elevenlabs-1',
-        photoIngredientId: 'avatar-1',
-        text: 'Create the founder update',
-      },
-      context,
-    );
-
-    expect(result).toEqual({
-      externalId: 'heygen-job-1',
-      ingredientId: 'avatar-ingredient-1',
-      status: 'processing',
-    });
-    expect(elevenlabsService.generateAndUploadAudio).toHaveBeenCalledWith(
-      'elevenlabs-voice-1',
-      'Create the founder update',
-      expect.any(String),
-      context.organizationId,
-      context.userId,
-      'default-elevenlabs-key',
-    );
-    expect(heygenService.generatePhotoAvatarVideo).toHaveBeenCalled();
-  });
-
-  it('admits an authorized sample-backed saved voice', async () => {
-    const {
-      brandsService,
-      managedInferenceRuntimeService,
-      heygenService,
-      service,
-      voicesService,
-    } = createService();
-    brandsService.findOne.mockResolvedValue({
-      agentConfig: {},
-      id: 'brand-1',
-    });
-    voicesService.findOne.mockResolvedValue({
-      externalVoiceId: null,
-      id: 'voice-fleet-1',
-      isCloned: true,
-      organizationId: context.organizationId,
-      voiceProvider: VoiceProvider.GENFEED_AI,
-      sampleAudioUrl: 'https://cdn.example.com/reference.wav',
-    });
-
-    const result = await service.generateAvatarVideo(
-      {
-        clonedVoiceId: 'voice-fleet-1',
-        photoIngredientId: 'avatar-1',
-        text: 'Create the founder update',
-      },
-      context,
-    );
-
-    expect(result.status).toBe('processing');
-    expect(
-      managedInferenceRuntimeService.generateManagedVoiceForOrg,
-    ).toHaveBeenCalledWith({
-      organizationId: context.organizationId,
-      referenceAudio: 'https://cdn.example.com/reference.wav',
-      text: 'Create the founder update',
-    });
-    expect(heygenService.generatePhotoAvatarVideo).toHaveBeenCalled();
-  });
-
-  it('rejects an explicit clone-only saved voice before placeholder, credit, or provider work', async () => {
-    const {
-      brandsService,
-      creditsUtilsService,
-      elevenlabsService,
-      failedGenerationService,
-      managedInferenceRuntimeService,
-      heygenService,
-      service,
-      sharedService,
-      voicesService,
-    } = createService();
-    brandsService.findOne.mockResolvedValue({
-      agentConfig: {},
-      id: 'brand-1',
-    });
-    voicesService.findOne.mockResolvedValue({
-      externalVoiceId: null,
-      id: 'voice-clone-only',
-      isCloned: true,
-      organizationId: context.organizationId,
-      voiceProvider: VoiceProvider.GENFEED_AI,
-      sampleAudioUrl: null,
-    });
-
-    try {
-      await service.generateAvatarVideo(
-        {
-          clonedVoiceId: 'voice-clone-only',
-          photoIngredientId: 'avatar-1',
-          text: 'Create the founder update',
-        },
-        context,
-        async () => undefined,
-        {
-          groupId: 'run-1',
-          groupIndex: 0,
-          settleCreditsExternally: true,
-        },
-        async () => undefined,
-      );
-      expect.unreachable('clone-only explicit voices must be rejected');
-    } catch (error) {
-      expect(error).toBeInstanceOf(HttpException);
-      expect((error as HttpException).getStatus()).toBe(HttpStatus.BAD_REQUEST);
-      expect((error as HttpException).getResponse()).toMatchObject({
-        detail: 'The selected voice must be a usable saved brand voice.',
-        title: 'Validation failed',
-      });
-      expect(
-        JSON.stringify((error as HttpException).getResponse()),
-      ).not.toContain('voice-clone-only');
-    }
-
-    expect(sharedService.createMediaDocumentsInternal).not.toHaveBeenCalled();
-    expect(
-      creditsUtilsService.checkOrganizationCreditsAvailable,
-    ).not.toHaveBeenCalled();
-    expect(creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
-    expect(elevenlabsService.generateAndUploadAudio).not.toHaveBeenCalled();
-    expect(
-      managedInferenceRuntimeService.generateManagedVoiceForOrg,
-    ).not.toHaveBeenCalled();
-    expect(heygenService.generatePhotoAvatarVideo).not.toHaveBeenCalled();
-    expect(
-      failedGenerationService.handleFailedVideoGeneration,
-    ).not.toHaveBeenCalled();
-  });
-
-  it('fails closed for a foreign explicit saved voice without disclosing existence', async () => {
-    const {
-      brandsService,
-      creditsUtilsService,
-      heygenService,
-      service,
-      sharedService,
-      voicesService,
-    } = createService();
-    brandsService.findOne.mockResolvedValue({
-      agentConfig: {},
-      id: 'brand-1',
-    });
-    voicesService.findOne.mockResolvedValue(null);
-
-    try {
-      await service.generateAvatarVideo(
-        {
-          clonedVoiceId: 'voice-foreign-1',
-          photoIngredientId: 'avatar-1',
-          text: 'Create the founder update',
-        },
-        context,
-      );
-      expect.unreachable('foreign explicit voices must be rejected');
-    } catch (error) {
-      expect(error).toBeInstanceOf(HttpException);
-      expect((error as HttpException).getResponse()).toMatchObject({
-        detail: 'The selected voice must be a usable saved brand voice.',
-        title: 'Validation failed',
-      });
-      expect(
-        JSON.stringify((error as HttpException).getResponse()),
-      ).not.toContain('voice-foreign-1');
-    }
-
-    expect(voicesService.findOne).toHaveBeenCalledWith({
-      id: 'voice-foreign-1',
-      isDeleted: false,
-      organizationId: context.organizationId,
-    });
-    expect(sharedService.createMediaDocumentsInternal).not.toHaveBeenCalled();
-    expect(creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
-    expect(heygenService.generatePhotoAvatarVideo).not.toHaveBeenCalled();
-  });
-
-  it('bypasses an unusable default saved voice and selects the next authorized candidate', async () => {
-    const { orgSettingsService, service, voicesService } = createService();
-    voicesService.findOne.mockImplementation(({ id }: { id: string }) => {
-      if (id === 'voice-clone-only') {
-        return Promise.resolve({
-          externalVoiceId: null,
-          id: 'voice-clone-only',
-          isCloned: true,
-          organizationId: context.organizationId,
-          voiceProvider: VoiceProvider.GENFEED_AI,
-          sampleAudioUrl: null,
-        });
-      }
-      return Promise.resolve(null);
-    });
-    orgSettingsService.findOne.mockResolvedValue({
-      defaultAvatarPhotoUrl: 'https://cdn.example.com/org-avatar.png',
-      defaultVoiceRef: {
-        externalVoiceId: 'org-elevenlabs-voice',
-        provider: VoiceProvider.ELEVENLABS,
-        source: 'catalog',
-      },
-    });
-
-    const resolved = await resolveIdentityInputs(
-      service,
-      {
-        text: 'Create the founder update',
-        useIdentity: true,
-      },
-      {
-        agentConfig: {
-          defaultVoiceId: 'voice-clone-only',
-        },
-      } as unknown as BrandDocument,
-    );
-
-    expect(voicesService.findOne).toHaveBeenCalledWith({
-      id: 'voice-clone-only',
-      isDeleted: false,
-      organizationId: context.organizationId,
-    });
-    expect(resolved.savedVoice).toBeUndefined();
-    expect(resolved.elevenlabsVoiceId).toBe('org-elevenlabs-voice');
-  });
-
-  it('generates with a usable fallback after bypassing a clone-only default', async () => {
-    const {
-      brandsService,
-      elevenlabsService,
-      managedInferenceRuntimeService,
-      heygenService,
-      orgSettingsService,
-      service,
-      voicesService,
-    } = createService();
-    brandsService.findOne.mockResolvedValue({
-      agentConfig: {
-        defaultVoiceId: 'voice-clone-only',
-      },
-      id: 'brand-1',
-    });
-    voicesService.findOne.mockResolvedValue({
-      externalVoiceId: null,
-      id: 'voice-clone-only',
-      isCloned: true,
-      organizationId: context.organizationId,
-      voiceProvider: VoiceProvider.GENFEED_AI,
-      sampleAudioUrl: null,
-    });
-    orgSettingsService.findOne.mockResolvedValue({
-      defaultVoiceRef: {
-        externalVoiceId: 'org-elevenlabs-voice',
-        provider: VoiceProvider.ELEVENLABS,
-        source: 'catalog',
-      },
-    });
-
-    const result = await service.generateAvatarVideo(
-      {
-        photoIngredientId: 'avatar-1',
-        text: 'Create the founder update',
-        useIdentity: true,
-      },
-      context,
-    );
-
-    expect(result.status).toBe('processing');
-    expect(
-      managedInferenceRuntimeService.generateManagedVoiceForOrg,
-    ).not.toHaveBeenCalled();
-    expect(elevenlabsService.generateAndUploadAudio).toHaveBeenCalledWith(
-      'org-elevenlabs-voice',
-      'Create the founder update',
-      expect.any(String),
-      context.organizationId,
-      context.userId,
-      'default-elevenlabs-key',
-    );
-    expect(heygenService.generatePhotoAvatarVideo).toHaveBeenCalled();
-  });
-  const savedNative = (lookId = 'brand-look') => ({
-    version: 1 as const,
-    source: 'heygen-look' as const,
-    provider: 'heygen' as const,
-    lookId,
-    groupId: null,
-    ownership: 'private' as const,
-    label: 'My trained look',
-    preview: 'https://cdn.example.com/preview.jpg',
-    avatarType: 'digital_twin',
-    supportedEngines: ['avatar_iv'],
-    readiness: {
-      usable: true,
-      reason: null,
-      lookStatus: 'completed',
-      groupStatus: null,
-      consentStatus: null,
-    },
-    connection: {
-      provider: 'heygen' as const,
-      kind: 'byok' as const,
-      organizationId: context.organizationId,
-      credentialVersionId: 'saved-version',
-    },
-  });
-
-  it('uses the brand native look ahead of the organization look and never renders the preview', async () => {
-    const h = createService();
-    const ref = savedNative();
-    h.brandsService.findOne.mockResolvedValue({
-      id: 'brand-1',
-      agentConfig: { defaultAvatarRef: ref },
-    });
-    h.orgSettingsService.findOne.mockResolvedValue({
-      defaultAvatarRef: savedNative('organization-look'),
-    });
-    const connection = {
-      apiKey: 'current-key',
-      binding: { ...ref.connection, credentialVersionId: 'current-version' },
-    };
-    h.heygenService.resolveAvatarSelection.mockResolvedValue({
-      avatarRef: { ...ref, connection: connection.binding },
-      connection,
-    });
-    await h.service.generateAvatarVideo(
-      { text: 'Hello', useIdentity: true, heygenVoiceId: 'voice-1' },
-      context,
-    );
-    expect(h.heygenService.resolveAvatarSelection).toHaveBeenCalledWith(
-      ref,
-      context.organizationId,
-    );
-    expect(h.heygenService.generateNativeAvatarVideo).toHaveBeenCalledWith(
-      'avatar-ingredient-1',
-      expect.objectContaining({ lookId: 'brand-look' }),
-      { inputText: 'Hello', voiceId: 'voice-1' },
-      'current-key',
-      '9:16',
-      'avatar_iv',
-      undefined,
-      undefined,
-      undefined,
-    );
-    expect(h.heygenService.generatePhotoAvatarVideo).not.toHaveBeenCalled();
-    expect(h.videosService.prisma.ingredient.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          generationProvider: expect.objectContaining({
-            connection: connection.binding,
-          }),
-        }),
-      }),
-    );
-    expect(
-      h.videosService.prisma.ingredient.update.mock.invocationCallOrder[0],
-    ).toBeLessThan(
-      h.heygenService.generateNativeAvatarVideo.mock.invocationCallOrder[0],
-    );
-  });
-
-  describe('engine routing and per-second billing', () => {
-    // 120 characters at 12 characters a second is a 10 s estimate.
-    const script = 'a'.repeat(120);
-    const platformTwin = (supportedEngines = ['avatar_iv', 'avatar_v']) => ({
-      ...savedNative('twin-look'),
-      ownership: 'public' as const,
-      supportedEngines,
-      connection: {
-        provider: 'heygen' as const,
-        kind: 'platform' as const,
-        organizationId: context.organizationId,
-      },
-    });
-    const admit = (
-      h: ReturnType<typeof createService>,
-      ref: ReturnType<typeof platformTwin>,
-    ) => {
-      h.brandsService.findOne.mockResolvedValue({
-        id: 'brand-1',
-        agentConfig: {},
-      });
-      const connection = {
-        apiKey: 'platform-key',
-        binding: { ...ref.connection, credentialVersionId: 'version-1' },
-      };
-      h.heygenService.resolveAvatarSelection.mockResolvedValue({
-        avatarRef: { ...ref, connection: connection.binding },
-        connection,
-      });
-    };
-
-    it('routes Auto on quality to Avatar V and holds its per-second estimate', async () => {
-      const h = createService();
-      const ref = platformTwin();
-      admit(h, ref);
-      h.routerService.selectModel.mockResolvedValue({
-        selectedModel: MODEL_KEYS.HEYGEN_AVATAR_V,
-      });
-
-      await h.service.generateAvatarVideo(
-        {
-          avatarRef: ref,
-          heygenVoiceId: 'voice-1',
-          prioritize: RouterPriority.QUALITY,
-          text: script,
-        },
-        context,
-      );
-
-      expect(h.routerService.selectModel).toHaveBeenCalledWith(
-        expect.objectContaining({
-          eligibleModelKeys: [
-            MODEL_KEYS.HEYGEN_AVATAR_IV,
-            MODEL_KEYS.HEYGEN_AVATAR_V,
-          ],
-          prioritize: 'quality',
-        }),
-      );
-      expect(h.modelCreditQuote.quoteSnapshotByKey).toHaveBeenCalledWith(
-        MODEL_KEYS.HEYGEN_AVATAR_V,
-        { duration: 10, selectors: { avatar_type: 'digital_twin' } },
-      );
-      // $0.12/s x 10 s is $1.20, sold at 3.33x: $3.996.
-      expect(h.creditsUtilsService.reserveCredits).toHaveBeenCalledWith(
-        expect.objectContaining({ amount: 400 }),
-      );
-      expect(h.creditsUtilsService.bindReservationOutput).toHaveBeenCalledWith(
-        expect.objectContaining({
-          amount: 400,
-          metadata: expect.objectContaining({
-            avatarDurationQuote: expect.objectContaining({
-              estimatedSeconds: 10,
-            }),
-          }),
-        }),
-      );
-      expect(h.sharedService.createMediaDocumentsInternal).toHaveBeenCalledWith(
-        expect.objectContaining({ model: MODEL_KEYS.HEYGEN_AVATAR_V }),
-      );
-      expect(h.heygenService.generateNativeAvatarVideo).toHaveBeenCalledWith(
-        'avatar-ingredient-1',
-        expect.objectContaining({ lookId: 'twin-look' }),
-        { inputText: script, voiceId: 'voice-1' },
-        'platform-key',
-        '9:16',
-        'avatar_v',
-        undefined,
-        undefined,
-        undefined,
-      );
-    });
-
-    it('holds an Avatar 6 render at its 2K rate and sends 2K and motion to HeyGen', async () => {
-      const h = createService();
-      const ref = platformTwin(['avatar_iv', 'heygen-avatar-6']);
-      admit(h, ref);
-      h.routerService.selectModel.mockResolvedValue({
-        selectedModel: MODEL_KEYS.HEYGEN_AVATAR_6,
-      });
-      const snapshot = avatar6Snapshot(
-        'heygen/heygen-avatar-6',
-        10,
-        3.33,
-        '2k',
-      );
-      h.modelCreditQuote.quoteSnapshotByKey.mockResolvedValue(snapshot);
-
-      await h.service.generateAvatarVideo(
-        {
-          avatarRef: ref,
-          heygenVoiceId: 'voice-1',
-          fit: 'contain',
-          motion: { expressiveness: 'less', prompt: 'Smile and nod.' },
-          resolution: '2k',
-          text: script,
-        },
-        context,
-      );
-
-      expect(h.routerService.selectModel).toHaveBeenCalledWith(
-        expect.objectContaining({
-          eligibleModelKeys: [MODEL_KEYS.HEYGEN_AVATAR_6],
-        }),
-      );
-      expect(h.modelCreditQuote.quoteSnapshotByKey).toHaveBeenCalledWith(
-        MODEL_KEYS.HEYGEN_AVATAR_6,
-        { duration: 10, selectors: { resolution: '2k' } },
-      );
-      expect(h.creditsUtilsService.reserveCredits).toHaveBeenCalledWith(
-        expect.objectContaining({ amount: snapshot.credits }),
-      );
-      expect(h.heygenService.generateNativeAvatarVideo).toHaveBeenCalledWith(
-        'avatar-ingredient-1',
-        expect.objectContaining({ lookId: 'twin-look' }),
-        { inputText: script, voiceId: 'voice-1' },
-        'platform-key',
-        '9:16',
-        'heygen-avatar-6',
-        '2k',
-        { expressiveness: 'less', prompt: 'Smile and nod.' },
-        'contain',
-      );
-    });
-
-    it('holds a saved narration for its measured length, not the script', async () => {
-      const h = createService();
-      const ref = platformTwin(['avatar_iv']);
-      admit(h, ref);
-      h.ingredientsService.findOne.mockResolvedValue({
-        category: IngredientCategory.AUDIO,
-        id: 'narration-1',
-        status: IngredientStatus.GENERATED,
-        cdnUrl: 'https://cdn.example.com/narration.mp3',
-      });
-      h.videosService.prisma.ingredient.findFirst.mockResolvedValue({
-        metadata: { duration: 4.2 },
-      });
-
-      await h.service.generateAvatarVideo(
-        { audioIngredientId: 'narration-1', avatarRef: ref, text: script },
-        context,
-      );
-
-      expect(h.modelCreditQuote.quoteSnapshotByKey).toHaveBeenCalledWith(
-        MODEL_KEYS.HEYGEN_AVATAR_IV,
-        { duration: 5, selectors: { avatar_type: 'digital_twin' } },
-      );
-    });
-
-    it('refuses an explicit Avatar V the look cannot render before any hold or dispatch', async () => {
-      const h = createService();
-      const ref = platformTwin(['avatar_iv']);
-      admit(h, ref);
-
-      await expect(
-        h.service.generateAvatarVideo(
-          {
-            avatarRef: ref,
-            heygenVoiceId: 'voice-1',
-            model: MODEL_KEYS.HEYGEN_AVATAR_V,
-            text: script,
-          },
-          context,
-        ),
-      ).rejects.toThrow('Avatar V');
-      expect(h.creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
-      expect(
-        h.sharedService.createMediaDocumentsInternal,
-      ).not.toHaveBeenCalled();
-      expect(h.heygenService.generateNativeAvatarVideo).not.toHaveBeenCalled();
-    });
-
-    it('quotes a native look by its engine for run-level callers', async () => {
-      const h = createService();
-      const ref = platformTwin(['avatar_iv']);
-      admit(h, ref);
-
-      await expect(
-        h.service.quoteCredits(
-          { avatarRef: ref, heygenVoiceId: 'voice-1', text: script },
-          context,
-        ),
-      ).resolves.toEqual({
-        billingMode: 'platform',
-        // $0.0805/s digital twin x 10 s is $0.805, sold at 3.33x: $2.68065.
-        credits: 269,
-        modelKey: MODEL_KEYS.HEYGEN_AVATAR_IV,
-      });
-    });
-    it('quotes Studio a native look by its engine with the estimated clip length', async () => {
-      const h = createService();
-      const ref = platformTwin(['avatar_iv']);
-      admit(h, ref);
-
-      await expect(
-        h.service.quote(
-          { avatarRef: ref, heygenVoiceId: 'voice-1', text: script },
-          context,
-        ),
-      ).resolves.toEqual({
-        billingMode: 'platform',
-        // $0.0805/s digital twin x 10 s is $0.805, sold at 3.33x: $2.68065.
-        credits: 269,
-        estimatedSeconds: 10,
-        modelKey: MODEL_KEYS.HEYGEN_AVATAR_IV,
-      });
-      expect(h.creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
-      expect(h.heygenService.generateNativeAvatarVideo).not.toHaveBeenCalled();
-    });
-  });
-
-  it('rejects failed native admission before credit holds, placeholders, and dispatch', async () => {
-    const h = createService();
-    h.brandsService.findOne.mockResolvedValue({
-      id: 'brand-1',
-      agentConfig: {},
-    });
-    h.heygenService.resolveAvatarSelection.mockRejectedValue(
-      new HttpException('Consent is pending', HttpStatus.BAD_REQUEST),
-    );
-    await expect(
-      h.service.generateAvatarVideo(
-        { text: 'Hello', avatarRef: savedNative(), heygenVoiceId: 'voice-1' },
-        context,
-      ),
-    ).rejects.toThrow('Consent is pending');
-    expect(h.creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
-    expect(h.sharedService.createMediaDocumentsInternal).not.toHaveBeenCalled();
-    expect(h.heygenService.generateNativeAvatarVideo).not.toHaveBeenCalled();
-  });
-
-  it('rejects cross-tenant narration before reserving credits', async () => {
-    const h = createService();
-    h.brandsService.findOne.mockResolvedValue({
-      id: 'brand-1',
-      agentConfig: {},
-    });
-    h.ingredientsService.findOne.mockResolvedValue(null);
-    await expect(
-      h.service.generateAvatarVideo(
-        {
-          text: '',
-          avatarRef: savedNative(),
-          audioIngredientId: 'foreign-audio',
-        },
-        context,
-      ),
-    ).rejects.toThrow('playable audio asset');
-    expect(h.ingredientsService.findOne).toHaveBeenCalledWith({
-      id: 'foreign-audio',
-      organizationId: context.organizationId,
-      isDeleted: false,
-    });
-    expect(h.creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
-  });
-
-  it('quotes readiness without generating speech or reserving credits', async () => {
-    const h = createService();
-    h.brandsService.findOne.mockResolvedValue({
-      id: 'brand-1',
-      agentConfig: {},
-    });
-    h.heygenService.resolveAvatarSelection.mockRejectedValue(
-      new HttpException('Training is incomplete', HttpStatus.BAD_REQUEST),
-    );
-    await expect(
-      h.service.quoteCredits(
-        { text: 'Hello', avatarRef: savedNative(), heygenVoiceId: 'voice-1' },
-        context,
-      ),
-    ).rejects.toThrow('Training is incomplete');
-    expect(h.creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
-    expect(h.elevenlabsService.generateAndUploadAudio).not.toHaveBeenCalled();
   });
 
   describe('speech kept for captions', () => {
-    const generate = async (
-      h: ReturnType<typeof createService>,
-      speech: Record<string, string>,
+    const wordTimes = [
+      [0, 0.4],
+      [0.5, 1],
+    ];
+    const storedSpeech = async (
+      world: World,
+      params: Partial<AvatarVideoGenerationParams>,
     ) => {
-      h.brandsService.findOne.mockResolvedValue({
-        agentConfig: {},
-        id: 'brand-1',
-      });
-      h.videosService.prisma.ingredient.findFirst.mockResolvedValue({
-        providerData: { generationEntry: 'studio' },
-      });
-      await h.service.generateAvatarVideo(
-        {
-          photoUrl: 'https://cdn.example.com/avatar.png',
-          text: 'Founder update',
-          ...speech,
+      await world.generate(params, {
+        onLinked: async () => {
+          Object.assign(world.videos[0] ?? {}, {
+            providerData: { generationEntry: 'studio' },
+          });
         },
-        context,
-      );
-      return h.videosService.prisma.ingredient.update.mock.calls
-        .map(([input]) => input.data.providerData)
-        .find(Boolean);
+      });
+      return world.videos[0]?.providerData;
     };
 
-    it('stores the script and the ElevenLabs word times', async () => {
-      const h = createService();
-      h.elevenlabsService.generateAndUploadAudio.mockResolvedValue({
-        audioUrl: 'https://cdn.example.com/speech.mp3',
-        duration: 1,
-        wordTimings: [
-          { endSeconds: 0.4, startSeconds: 0 },
-          { endSeconds: 1, startSeconds: 0.5 },
-        ],
-      });
+    it('is the script with the word times of ElevenLabs', async () => {
+      const world = createWorld();
+      world.wordTimings = [
+        { endSeconds: 0.4, startSeconds: 0 },
+        { endSeconds: 1, startSeconds: 0.5 },
+      ];
 
-      await expect(
-        generate(h, { elevenlabsVoiceId: 'voice-1' }),
-      ).resolves.toEqual({
+      await expect(storedSpeech(world, ELEVENLABS_VOICE)).resolves.toEqual({
         generationEntry: 'studio',
-        speechText: 'Founder update',
-        speechWordTimings: [
-          [0, 0.4],
-          [0.5, 1],
-        ],
+        speechText: 'Speech',
+        speechWordTimings: wordTimes,
       });
+      expect(world.videos).toMatchObject([{ metadata: { duration: 4 } }]);
     });
 
     it('keeps the word times of a narration the user approved first', async () => {
-      const h = createService();
-      h.ingredientsService.findOne.mockResolvedValue({
-        category: IngredientCategory.VOICE,
-        cdnUrl: 'https://cdn.example.com/narration.mp3',
-        id: 'narration-1',
-        metadata: { duration: 1 },
-        providerData: {
-          speechWordTimings: [
-            [0, 0.4],
-            [0.5, 1],
-          ],
-        },
-        status: IngredientStatus.GENERATED,
-      });
+      const world = createWorld();
+      saveNarration(world, { providerData: { speechWordTimings: wordTimes } });
 
-      await expect(
-        generate(h, { audioIngredientId: 'narration-1' }),
-      ).resolves.toEqual({
+      await expect(storedSpeech(world, NARRATION)).resolves.toEqual({
         generationEntry: 'studio',
-        speechText: 'Founder update',
-        speechWordTimings: [
-          [0, 0.4],
-          [0.5, 1],
-        ],
+        speechText: 'Speech',
+        speechWordTimings: wordTimes,
       });
-      expect(h.elevenlabsService.generateAndUploadAudio).not.toHaveBeenCalled();
+      expect(world.speeches).toEqual([]);
     });
 
-    it('stores only the script for a HeyGen voice', async () => {
-      await expect(
-        generate(createService(), { heygenVoiceId: 'voice-1' }),
-      ).resolves.toEqual({
+    it('is only the script for a HeyGen voice', async () => {
+      await expect(storedSpeech(createWorld(), {})).resolves.toEqual({
         generationEntry: 'studio',
-        speechText: 'Founder update',
+        speechText: 'Speech',
       });
     });
   });
