@@ -58,7 +58,7 @@ import {
 import type { Request } from 'express';
 
 @AutoSwagger()
-@AssignedBrandsOnly()
+@AssignedBrandsOnly('content')
 @OrganizationModule('publishing')
 @Controller('posts')
 @UseGuards(RolesGuard)
@@ -140,6 +140,7 @@ export class PostsOperationsController {
     return { firstIngredient, ingredientIds: resolvedIds };
   }
 
+  @AssignedBrandsOnly()
   @Patch('batch')
   @RequiredScopes(ApiKeyScope.POSTS_SCHEDULE)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
