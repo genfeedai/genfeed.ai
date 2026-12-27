@@ -252,6 +252,7 @@ export function ThreadListRow({
 }: ThreadListRowProps): ReactElement {
   const hasActions = actions !== undefined && actions.length > 0;
   const hasPicture = Boolean(leading);
+  const hasTime = Boolean(time);
   const isCompact = pictureSize === 'sm';
   const isLarge = hasPicture && pictureSize === 'lg';
   const isChecked = selection?.isSelected === true;
@@ -278,7 +279,7 @@ export function ThreadListRow({
     isCompact && status && statusLabel ? (
       <span
         className={cn(
-          time
+          hasTime
             ? 'sr-only'
             : [
                 'max-w-[50%] shrink-0 truncate text-xs',
@@ -290,7 +291,7 @@ export function ThreadListRow({
         {statusLabel}
       </span>
     ) : null;
-  const timeLabel = time ? (
+  const timeLabel = hasTime ? (
     <span
       className={cn(
         'shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground',
@@ -320,7 +321,7 @@ export function ThreadListRow({
     // The menu always shows on touch and keeps its own space there. With a
     // hover pointer it covers the time, so the title gets that width.
     hasActions && 'pr-10',
-    hasActions && (time || compactStatus) && '[@media(hover:hover)]:pr-2',
+    hasActions && (hasTime || compactStatus) && '[@media(hover:hover)]:pr-2',
   );
   const content = (
     <>
