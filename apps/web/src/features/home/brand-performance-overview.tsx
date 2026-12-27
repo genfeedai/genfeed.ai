@@ -35,9 +35,10 @@ import MetricCard from '@ui/card/metric-card/MetricCard';
 import { DashboardGrid } from '@ui/dashboard/DashboardGrid';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import Table from '@ui/display/table/Table';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
+import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
-import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { Link2 } from 'lucide-react';
 import dynamic from 'next/dynamic';
@@ -324,14 +325,19 @@ export default function BrandPerformanceOverview({
             {translate('coverage')}
           </p>
         </div>
-        <SegmentedControl
-          ariaLabel={translate('period')}
-          onValueChange={(value) => setDays(Number(value))}
-          options={RANGE_DAYS.map((count) => ({
-            label: translate('days', { count }),
-            value: String(count),
-          }))}
-          value={String(days)}
+        <SubbarControls
+          secondaryActions={
+            <ViewMenu
+              activeView={String(days)}
+              onChange={(value) => setDays(Number(value))}
+              options={RANGE_DAYS.map((count) => ({
+                icon: null,
+                label: translate('days', { count }),
+                type: String(count),
+              }))}
+              trigger="label"
+            />
+          }
         />
       </div>
 

@@ -211,7 +211,6 @@
     "noAccounts": "No accounts connected",
     "noAccountsDescription": "Connect an account to see its views, followers and published posts here.",
     "noPosts": "No published posts in this period.",
-    "period": "Period",
     "post": "Post",
     "posts": "Posts",
     "postsError": "Published posts could not be loaded.",

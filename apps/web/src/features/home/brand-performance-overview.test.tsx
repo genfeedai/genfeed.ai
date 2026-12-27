@@ -275,7 +275,10 @@ describe('BrandPerformanceOverview', () => {
     open();
     await waitFor(() => expect(mocks.getTopContent).toHaveBeenCalled());
 
-    await userEvent.click(screen.getByText('7 days'));
+    await userEvent.click(screen.getByRole('button', { name: /30 days$/ }));
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', { name: '7 days' }),
+    );
 
     const spanOf = (read: typeof mocks.getOverview) => {
       const { endDate, startDate } = read.mock.lastCall?.[0] ?? {};

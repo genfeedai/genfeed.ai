@@ -130,7 +130,13 @@ test.describe('Dashboard Analytics', () => {
         url ? new URL(url).searchParams.get('startDate') : null;
       const before = startOf(seen.at(-1));
 
-      await dashboardPage.performanceSection.getByText('7 days').click();
+      await authenticatedPage
+        .getByTestId('page-header')
+        .getByRole('button', { name: /30 days$/ })
+        .click();
+      await authenticatedPage
+        .getByRole('menuitemradio', { name: '7 days' })
+        .click();
 
       await expect
         .poll(() => Date.parse(startOf(seen.at(-1)) ?? ''))
