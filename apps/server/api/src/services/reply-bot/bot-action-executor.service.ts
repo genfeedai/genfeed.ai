@@ -298,18 +298,24 @@ export class BotActionExecutorService {
   ): Promise<string | undefined> {
     const brandId = sender.brandId ?? credential.brandId;
     if (!brandId) return undefined;
+    const platform = credential.platform ?? ReplyBotPlatform.TWITTER;
+    const postExternalId =
+      targetContent.rootContentId ?? targetContent.parentContentId;
     try {
       const comment = await upsertComment(this.prisma, {
         body: replyText,
         brandId,
-        conversationExternalId: targetContent.parentContentId,
+        // On X a thread is named after its post, elsewhere after its first comment.
+        ...(normalizeReplyBotPlatform(platform) === ReplyBotPlatform.TWITTER
+          ? { conversationExternalId: postExternalId }
+          : { postExternalId }),
         credentialId: credential.id,
         direction: SocialMessageDirection.OUTBOUND,
         externalMessageId: reply.contentId,
         externalParentMessageId: targetContent.id,
         organizationId: sender.organizationId,
         origin: SocialMessageOrigin.REPLY_BOT,
-        platform: credential.platform ?? ReplyBotPlatform.TWITTER,
+        platform,
         publishedAt: new Date(),
         sender: {
           externalId: credential.externalId,

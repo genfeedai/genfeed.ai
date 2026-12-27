@@ -222,15 +222,18 @@ export async function ingestInboundSocialMessage(
 
     // This is the first time the observed comment reached the brand, so it
     // counts like a new one. One of two concurrent syncs gets to claim it.
-    const claimed = await ports.prisma.socialMessage.updateMany({
-      data,
-      where: scopedWhere(input.organizationId, {
-        brandId: input.brandId ?? null,
-        direction: SocialMessageDirection.OBSERVED,
-        externalMessageId: input.externalMessageId,
-        platform,
+    // Another brand's sync can claim its own copy first: then that one counts.
+    const claimed = await unlessTaken(
+      ports.prisma.socialMessage.updateMany({
+        data,
+        where: scopedWhere(input.organizationId, {
+          brandId: input.brandId ?? null,
+          direction: SocialMessageDirection.OBSERVED,
+          externalMessageId: input.externalMessageId,
+          platform,
+        }),
       }),
-    });
+    );
     const received = await findStored();
     if (!received) {
       throw error;
@@ -301,6 +304,18 @@ export async function ingestInboundSocialMessage(
   return message;
 }
 
+/** No rows changed when another brand already holds the organization's one key. */
+async function unlessTaken(
+  update: Promise<{ count: number }>,
+): Promise<{ count: number }> {
+  try {
+    return await update;
+  } catch (error) {
+    if ((error as { code?: string })?.code !== 'P2002') throw error;
+    return { count: 0 };
+  }
+}
+
 async function findOrCreateConversation(
   input: InboundSocialMessageInput & {
     availability: SocialConversationAvailability;
@@ -368,15 +383,17 @@ async function findOrCreateConversation(
 
     // A thread that only held observed comments or the brand's own replies had
     // no one to answer: the first message to the brand fills that in.
-    await prisma.socialConversation.updateMany({
-      data,
-      where: scopedWhere(input.organizationId, {
-        brandId: input.brandId ?? null,
-        externalConversationId: input.externalConversationId,
-        isInboxVisible: false,
-        platform: input.platform,
+    await unlessTaken(
+      prisma.socialConversation.updateMany({
+        data,
+        where: scopedWhere(input.organizationId, {
+          brandId: input.brandId ?? null,
+          externalConversationId: input.externalConversationId,
+          isInboxVisible: false,
+          platform: input.platform,
+        }),
       }),
-    });
+    );
     const opened = await findVisible();
     if (!opened) {
       throw error;

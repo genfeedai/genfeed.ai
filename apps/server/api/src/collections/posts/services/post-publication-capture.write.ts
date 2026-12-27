@@ -37,6 +37,19 @@ const DIGITS_ONLY_PATTERN = /^\d+$/;
 const LEADING_AT_SIGN_PATTERN = /^@/;
 /** A thread is a handful of posts; this only bounds a malformed one. */
 const THREAD_POST_LIMIT = 500;
+/** How far up a captured reply is followed; this only bounds a malformed one. */
+const THREAD_DEPTH_LIMIT = 50;
+
+const CAPTURE_PARENT_SELECT = {
+  credentialId: true,
+  id: true,
+  parentId: true,
+  targetSettings: true,
+} satisfies Prisma.PostSelect;
+
+type CaptureParent = Prisma.PostGetPayload<{
+  select: typeof CAPTURE_PARENT_SELECT;
+}>;
 
 export function publicationIdentities(
   platform: ExtensionPublicationCaptureInput['platform'],
@@ -154,7 +167,7 @@ async function recordCapturedComment(
   const parentPost =
     parent || repliedToExternalId
       ? await tx.post.findFirst({
-          select: { id: true, targetSettings: true },
+          select: CAPTURE_PARENT_SELECT,
           where: scopedWhere(scope.organizationId, {
             brandId: scope.brandId,
             OR: repliedToExternalId
@@ -170,7 +183,12 @@ async function recordCapturedComment(
     parentPost && !isCapturedReply(parentPost.targetSettings)
       ? parentPost.id
       : null;
-  if (ownPostId && capture.platform === 'twitter') return;
+  if (
+    parentPost &&
+    capture.platform === 'twitter' &&
+    (await isInOwnThread(tx, scope, parentPost))
+  )
+    return;
 
   const credentialId = await findCaptureCredentialId(tx, capture, scope);
   if (options && !credentialId) return;
@@ -199,11 +217,75 @@ async function recordCapturedComment(
 }
 
 /**
+ * Whether an X post belongs to a thread the brand started. A segment can be
+ * captured as a reply, so this follows what each post answers up to the first
+ * one. A post tracked by its link counts only when a connected account wrote it.
+ */
+async function isInOwnThread(
+  tx: Prisma.TransactionClient,
+  scope: ExtensionPublicationCaptureScope,
+  post: CaptureParent,
+): Promise<boolean> {
+  let current: CaptureParent | null = post;
+  for (let depth = 0; current && depth < THREAD_DEPTH_LIMIT; depth++) {
+    const above = readPostAbove(current);
+    if (!above) {
+      const capture = readStoredCapture(current.targetSettings);
+      return (
+        !isCapturedReply(current.targetSettings) &&
+        (capture?.origin !== 'link' || Boolean(current.credentialId))
+      );
+    }
+    current = await tx.post.findFirst({
+      select: CAPTURE_PARENT_SELECT,
+      where: scopedWhere(scope.organizationId, {
+        ...above,
+        brandId: scope.brandId,
+        platform: 'twitter',
+      }),
+    });
+  }
+  return false;
+}
+
+/** What a stored X post answers, or null when nothing says it answers one. */
+function readPostAbove(post: CaptureParent): Prisma.PostWhereInput | null {
+  if (post.parentId) return { id: post.parentId };
+  const capture = readStoredCapture(post.targetSettings);
+  const thread = capture?.thread;
+  if (isJsonObject(thread) && typeof thread.repliedToExternalId === 'string')
+    return { externalId: thread.repliedToExternalId };
+  if (
+    capture?.publicationKind !== 'reply' ||
+    typeof capture.contextUrl !== 'string'
+  )
+    return null;
+  const parent = readCapturedReplyParent({
+    contextUrl: capture.contextUrl,
+    platform: 'twitter',
+    publicationKind: 'reply',
+  });
+  return parent ? { OR: publicationIdentities('twitter', parent) } : null;
+}
+
+function readStoredCapture(
+  settings: Prisma.JsonValue,
+): Prisma.JsonObject | null {
+  const capture = isJsonObject(settings)
+    ? settings.extensionCapture
+    : undefined;
+  return isJsonObject(capture) ? capture : null;
+}
+
+/**
  * The post a captured reply is under. Off X the reply's own link names it; an X
  * reply link does not, so there the caller must have reported the parent link.
  */
 function readCapturedReplyParent(
-  capture: ExtensionPublicationCaptureInput,
+  capture: Pick<
+    ExtensionPublicationCaptureInput,
+    'contextUrl' | 'platform' | 'publicationKind' | 'url'
+  >,
 ): NormalizedExtensionPublication | null {
   const url =
     capture.contextUrl ??

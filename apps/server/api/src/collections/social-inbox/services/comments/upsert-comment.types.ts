@@ -31,6 +31,8 @@ export interface UpsertCommentInput extends CommentIdentity {
   /** Platform id of the post or comment this one answers. */
   externalParentMessageId?: string | null;
   origin: SocialMessageOrigin;
+  /** Platform id of the post it is under, where that does not name the thread. */
+  postExternalId?: string | null;
   /** The Genfeed post it is under, when the writer already resolved it. */
   postId?: string | null;
   publishedAt?: Date | null;

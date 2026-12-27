@@ -28,8 +28,12 @@ import { traced } from '@libs/tracing/traced';
 const MAX_COMMENT_LENGTH = 10_000;
 
 const EXISTING_COMMENT_SELECT = {
-  conversation: { select: { externalConversationId: true } },
+  body: true,
+  conversation: {
+    select: { externalConversationId: true, isInboxVisible: true },
+  },
   conversationId: true,
+  createdAt: true,
   credentialId: true,
   direction: true,
   externalParentMessageId: true,
@@ -38,6 +42,10 @@ const EXISTING_COMMENT_SELECT = {
   parentMessageId: true,
   postId: true,
   publishedAt: true,
+  senderAvatarUrl: true,
+  senderExternalId: true,
+  senderHandle: true,
+  senderName: true,
   sourcePostId: true,
   sourceUrl: true,
 } satisfies Prisma.SocialMessageSelect;
@@ -122,8 +130,8 @@ export const upsertComment = traced(
 );
 
 /**
- * Frees an external id that a sync stored before the send that produced it was
- * confirmed. The sent row keeps the id; replies to the copy move under it.
+ * Frees an external id that a sync or the extension stored before the send that
+ * produced it was confirmed. The sent row keeps the id; replies to the copy move under it.
  */
 export const releaseSyncedCopy = traced(
   'releaseSyncedCopy',
@@ -139,7 +147,14 @@ export const releaseSyncedCopy = traced(
         externalMessageId: identity.externalMessageId,
         id: { not: keepId },
         idempotencyKey: null,
-        origin: { in: [SocialMessageOrigin.NATIVE, SocialMessageOrigin.SYNC] },
+        // What a sync or the extension saw; every other origin is a send.
+        origin: {
+          in: [
+            SocialMessageOrigin.EXTENSION,
+            SocialMessageOrigin.NATIVE,
+            SocialMessageOrigin.SYNC,
+          ],
+        },
         platform: normalizePlatform(identity.platform),
       }),
     });
@@ -202,25 +217,30 @@ async function mergeComment(
     ...(!existing.sourceUrl && input.sourceUrl
       ? { sourceUrl: clamp(input.sourceUrl, 2048) }
       : {}),
+    ...missingContent(existing, input),
   };
 
+  const known = {
+    ...input,
+    externalParentMessageId:
+      input.externalParentMessageId ?? existing.externalParentMessageId,
+  };
+  if (!existing.externalParentMessageId && known.externalParentMessageId)
+    data.externalParentMessageId = known.externalParentMessageId;
+
   let conversationId = existing.conversationId;
-  const isUnlinked =
-    !existing.postId && !existing.sourcePostId && !existing.parentMessageId;
-  if (isUnlinked && (input.externalParentMessageId || input.postId)) {
-    const links = await resolveCommentLinks(db, input);
-    if (!existing.externalParentMessageId && input.externalParentMessageId)
-      data.externalParentMessageId = input.externalParentMessageId;
+  const isPostLinked = Boolean(existing.postId || existing.sourcePostId);
+  const isProvisional = isInProvisionalThread(existing, known);
+  if (!isPostLinked || !existing.parentMessageId || isProvisional) {
+    const links = await resolveCommentLinks(db, known, isPostLinked);
     if (links.postId) data.postId = links.postId;
     if (links.sourcePostId) data.sourcePostId = links.sourcePostId;
-    if (links.parentMessageId) data.parentMessageId = links.parentMessageId;
-    // Stored before its thread was known, it stood in a thread of its own.
-    if (
-      existing.conversation.externalConversationId === input.externalMessageId
-    ) {
+    if (!existing.parentMessageId && links.parentMessageId)
+      data.parentMessageId = links.parentMessageId;
+    if (isProvisional) {
       const threadId =
         links.parentConversationId ??
-        (await findOrCreateThread(db, input, links, threadKey(input)));
+        (await findOrCreateThread(db, known, links, threadKey(known)));
       if (threadId && threadId !== conversationId) {
         conversationId = threadId;
         data.conversationId = threadId;
@@ -234,7 +254,57 @@ async function mergeComment(
       where: scopedWhere(input.organizationId, { id: existing.id }),
     });
   }
+  const isOutbound =
+    isPromoted || existing.direction === SocialMessageDirection.OUTBOUND;
+  if (isOutbound && (isPromoted || data.conversationId)) {
+    await advanceThreadPreview(db, conversationId, {
+      ...input,
+      body: existing.body || input.body,
+      publishedAt:
+        existing.publishedAt ?? input.publishedAt ?? existing.createdAt,
+    });
+  }
   return { conversationId, id: existing.id, isCreated: false };
+}
+
+/** What the first writer left out; never replaces what is stored. */
+function missingContent(
+  existing: ExistingComment,
+  input: UpsertCommentInput,
+): Prisma.SocialMessageUncheckedUpdateManyInput {
+  const { sender } = input;
+  const body = input.body.trim().slice(0, MAX_COMMENT_LENGTH);
+  return {
+    ...(!existing.body && body ? { body } : {}),
+    ...(!existing.senderAvatarUrl && sender?.avatarUrl
+      ? { senderAvatarUrl: clamp(sender.avatarUrl, 2048) }
+      : {}),
+    ...(!existing.senderExternalId && sender?.externalId
+      ? { senderExternalId: clamp(sender.externalId, 512) }
+      : {}),
+    ...(!existing.senderHandle && sender?.handle
+      ? { senderHandle: clamp(sender.handle, 280) }
+      : {}),
+    ...(!existing.senderName && sender?.name
+      ? { senderName: clamp(sender.name, 280) }
+      : {}),
+  };
+}
+
+/**
+ * Stored before its thread was known, a comment stands in one named after
+ * itself or after what it answers. A thread in the inbox is never provisional.
+ */
+function isInProvisionalThread(
+  existing: ExistingComment,
+  input: UpsertCommentInput,
+): boolean {
+  const { externalConversationId, isInboxVisible } = existing.conversation;
+  return (
+    !isInboxVisible &&
+    (externalConversationId === input.externalMessageId ||
+      externalConversationId === input.externalParentMessageId)
+  );
 }
 
 /** The thread, else what the comment answers, else the comment on its own. */
@@ -249,11 +319,16 @@ function threadKey(input: UpsertCommentInput): string {
 async function resolveCommentLinks(
   db: CommentStore,
   input: UpsertCommentInput,
+  isPostLinked = false,
 ): Promise<CommentLinks> {
-  // What it answers wins over the head of the thread.
+  // What it answers wins over the post and the head of the thread.
   const candidates = [
     ...new Set(
-      [input.externalParentMessageId, input.conversationExternalId].filter(
+      [
+        input.externalParentMessageId,
+        input.postExternalId,
+        input.conversationExternalId,
+      ].filter(
         (id): id is string => Boolean(id) && id !== input.externalMessageId,
       ),
     ),
@@ -279,6 +354,7 @@ async function resolveCommentLinks(
     parentConversationId: parent?.conversationId ?? null,
     parentMessageId: parent?.id ?? null,
   };
+  if (isPostLinked) return { ...parentLinks, postId: null, sourcePostId: null };
   if (input.postId)
     return { ...parentLinks, postId: input.postId, sourcePostId: null };
   if (candidates.length === 0)

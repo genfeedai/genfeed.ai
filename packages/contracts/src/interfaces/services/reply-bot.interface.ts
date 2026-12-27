@@ -30,6 +30,8 @@ export interface IReplyBotCredentialData {
  */
 export interface IReplyBotContentData {
   parentContentId?: string;
+  /** The post it is under; unlike `parentContentId`, never changes how a reply is sent. */
+  rootContentId?: string;
   inReplyToId?: string;
   id: string;
   text: string;
