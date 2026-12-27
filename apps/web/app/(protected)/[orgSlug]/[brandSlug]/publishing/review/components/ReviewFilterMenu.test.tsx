@@ -29,7 +29,6 @@ function renderMenu(
     activeSources: [] as const,
     activeTurboRunId: 'batch-1',
     filterCounts,
-    hasTurboControls: true,
     onFilterChange: vi.fn(),
     onSourceChange: vi.fn(),
     onTurboRunChange: vi.fn(),
@@ -74,8 +73,16 @@ describe('ReviewFilterMenu', () => {
     expect(props.onTurboRunChange).toHaveBeenCalledWith('batch-2');
   });
 
-  it('keeps only Source when the batch queue is hidden', async () => {
-    renderMenu({ hasTurboControls: false });
+  it('goes back to every batch', async () => {
+    const props = renderMenu();
+
+    await selectFilterOption(userEvent.setup(), 'Batch', 'All batches');
+
+    expect(props.onTurboRunChange).toHaveBeenCalledWith(null);
+  });
+
+  it('keeps only Source when the sources leave agent drafts out', async () => {
+    renderMenu({ activeSources: ['workflow'] });
 
     await userEvent
       .setup()

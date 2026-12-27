@@ -3,6 +3,7 @@ import {
   ContentFormat,
   normalizeReviewDecision,
   ReviewDecision,
+  type ReviewRejectionReason,
   TurboRunItemStatus,
   TurboRunStatus,
 } from '@genfeedai/contracts';
@@ -46,10 +47,12 @@ export interface TurboRunItemFull extends TurboRunItem {
   targetPostContent?: string;
   reviewDecision: ReviewDecision;
   reviewFeedback?: string;
+  rejectionReason?: ReviewRejectionReason;
   reviewedAt?: string;
   reviewEvents?: Array<{
     decision: ReviewDecision;
     feedback?: string;
+    rejectionReason?: ReviewRejectionReason;
     reviewedAt: string;
     reviewerId?: string;
     /** Background rewrite job that wrote this event (#5365 settlement marker). */

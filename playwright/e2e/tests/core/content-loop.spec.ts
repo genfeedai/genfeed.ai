@@ -171,7 +171,7 @@ test.describe('Core Content Loop', () => {
     // The review queue is batch-scoped: the Batch facet of the one Filters
     // menu is the surface's stable landmark (the old "Batch <id>" heading was
     // retired in #2572).
-    await filtersTrigger(authenticatedPage).click();
+    await filtersTrigger(authenticatedPage.getByRole('main')).click();
     await expect(
       authenticatedPage.getByRole('menuitem', { name: /^Batch/ }),
     ).toBeVisible();

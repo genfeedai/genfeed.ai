@@ -32,6 +32,8 @@ import {
   type LocalAgentTurnExecutionOutcome,
   StreamJsonCliProviderAdapter,
 } from './acp/local-agent-provider.adapter';
+import type { BrowserApprovalRequest } from './browser/browser.types';
+import { askBrowserApproval } from './browser/browser-approval.util';
 import { removeStaleClaudeMcpConfigs } from './cli-agent-args.util';
 import {
   bindCliAgentGateway,
@@ -52,6 +54,7 @@ import {
   DESKTOP_CLI_AGENT_TURN_TIMEOUT_MS,
   type DesktopCliAgentRuntimeDefinition,
 } from './cli-agent-runtime.constants';
+import type { ActiveCliTurn, PendingCliTurn } from './cli-agent-runtime.types';
 import {
   classifyDesktopCliAgentFailure,
   DesktopCliAgentRequestError,
@@ -170,31 +173,6 @@ export interface DesktopCliAgentRuntimeServiceOptions
   cardsFinalReadBudgetMs?: number;
 }
 
-/** A turn still loading or creating its Genfeed thread (no process yet). */
-interface PendingCliTurn {
-  isCancelled: boolean;
-}
-
-interface ActiveCliTurn {
-  /** Cleans what a tool call says before it leaves the computer. */
-  cleanToolText: (value: string) => string;
-  isCurrent: () => boolean;
-  cancel: (reason: 'cancelled' | 'timeout') => void;
-  cards: CliAgentTurnCards;
-  emit: (event: DesktopCliAgentEvent) => void;
-  /** Structured MCP outputs intercepted inline by the local gateway. */
-  gatewayHandle: CliAgentGateway;
-  hold: CliAgentTurnHold;
-  idleTimer: NodeJS.Timeout | null;
-  liveFeed: CliAgentLiveFeed;
-  isFinished: boolean;
-  request: IDesktopCliAgentTurnRequest;
-  runtime: DesktopCliAgentRuntimeDefinition;
-  startedAt: string;
-  threadId: string;
-  turnTimer: NodeJS.Timeout | null;
-}
-
 /**
  * Runs Genfeed agent turns on the user's own local CLIs (Antigravity, OpenCode,
  * Claude Code, Codex) over a unified ACP / streaming provider adapter layer.
@@ -252,6 +230,18 @@ export class DesktopCliAgentRuntimeService {
 
     void removeStaleClaudeMcpConfigs(this.mcpConfigDir).catch(() => {
       // Best effort; each turn writes a fresh uniquely named file.
+    });
+  }
+
+  /** Asks the user, on the card of a running turn, to allow a browser action. */
+  async requestBrowserApproval(
+    request: BrowserApprovalRequest,
+  ): Promise<boolean> {
+    const turn = this.turns.get(request.turnId);
+    if (!turn || turn.isFinished) return false;
+    return askBrowserApproval(this.permissionBroker, request, {
+      emitRequest: turn.emit,
+      redactSecrets,
     });
   }
 
@@ -633,6 +623,7 @@ export class DesktopCliAgentRuntimeService {
         resumeSessionId: params.resumeSessionId,
         runtime,
         spawnProcess: this.spawnProcess,
+        browserMcpEndpoint: gatewayHandle.browserEndpoint,
         ...(gatewayHandle.studioEndpoint
           ? { studioMcpEndpoint: gatewayHandle.studioEndpoint }
           : {}),
@@ -840,6 +831,7 @@ export class DesktopCliAgentRuntimeService {
     if (turn.turnTimer) clearTimeout(turn.turnTimer);
     if (turn.idleTimer) clearTimeout(turn.idleTimer);
     this.turns.delete(turn.request.turnId);
+    this.permissionBroker.cancelTurnPermissions(turn.request.turnId);
     const liveFeedClosed = turn.liveFeed.close();
     if (!turn.isCurrent()) {
       turn.hold.stop();

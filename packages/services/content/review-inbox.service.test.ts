@@ -1,5 +1,6 @@
 import { REVIEW_INBOX_BATCH_DECISION_MAX_ITEMS } from '@genfeedai/contracts/interfaces';
 import { ReviewInboxService } from '@services/content/review-inbox.service';
+import { logger } from '@services/core/logger.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockGet = vi.fn();
@@ -53,9 +54,33 @@ describe('ReviewInboxService', () => {
     service = ReviewInboxService.getInstance('token');
   });
 
+  it.each([
+    ['a dropped read', { isCancelled: true }, 0],
+    ['a failed read', new Error('down'), 1],
+  ])('handles %s', async (_name, error, reports) => {
+    mockGet.mockRejectedValue(error);
+
+    await expect(service.getPendingItems({})).rejects.toBe(error);
+    await expect(service.getWaitingCount({})).rejects.toBe(error);
+
+    expect(logger.error).toHaveBeenCalledTimes(reports * 2);
+  });
+
   it('targets the review inbox route', () => {
     expect((service as unknown as { baseURL: string }).baseURL).toBe(
       'https://api.genfeed.ai/v1/review-inbox',
+    );
+  });
+
+  it('reads how many pieces wait for a decision in a brand', async () => {
+    mockGet.mockResolvedValue({ data: { waitingCount: 4 } });
+
+    await expect(service.getWaitingCount({ brandId: 'brand-1' })).resolves.toBe(
+      4,
+    );
+    expect(mockGet).toHaveBeenCalledWith(
+      '/count',
+      expect.objectContaining({ params: { brandId: 'brand-1' } }),
     );
   });
 
