@@ -25,6 +25,7 @@ import { CacheInvalidationService } from '@api/common/services/cache-invalidatio
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { uniqueViolationIndex } from '@api/shared/utils/unique-violation.util';
 import { ListeningSourcePlatform } from '@genfeedai/contracts';
 import {
   type IAuthorizedListeningSource,
@@ -535,30 +536,7 @@ function buildTopicFingerprint(
 }
 
 function isFingerprintUniqueViolation(error: unknown): boolean {
-  const candidate = error as {
-    code?: unknown;
-    meta?: { target?: unknown };
-  };
-  if (candidate?.code !== 'P2002') {
-    return false;
-  }
-
-  const target = candidate.meta?.target;
-  if (typeof target === 'string') {
-    return (
-      target === FINGERPRINT_UNIQUE_CONSTRAINT ||
-      (target.includes('fingerprint') &&
-        target.includes('brand') &&
-        target.includes('organization'))
-    );
-  }
-
-  return (
-    Array.isArray(target) &&
-    target.includes('organizationId') &&
-    target.includes('brandId') &&
-    target.includes('fingerprint')
-  );
+  return uniqueViolationIndex(error) === FINGERPRINT_UNIQUE_CONSTRAINT;
 }
 
 function isRecordNotFoundError(error: unknown): boolean {
