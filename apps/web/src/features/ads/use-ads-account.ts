@@ -2,7 +2,7 @@ import { useBrand } from '@contexts/user/brand-context/brand-context';
 import type { AdsPlatform, ICredential } from '@genfeedai/contracts/interfaces';
 import type { AdsAccountScope } from '@services/ads/ads-gateway.types';
 import {
-  getAdsLogins,
+  getAdsConnections,
   getCredentialAdsPlatform,
   pickAdAccount,
   pickAdsLogin,
@@ -27,13 +27,15 @@ export function useAdsLogins(): AdsLogins {
     selectedBrand,
   } = useBrand();
   const areLoginsReady = isReady && isBrandScopeResolved && !credentialsLoading;
+  // The brand context's own `credentials` leaves out ads-only logins.
+  const connections = areLoginsReady
+    ? getAdsConnections(selectedBrand?.credentials ?? [])
+    : NO_LOGINS;
   return {
     areLoginsReady,
+    connections,
     hasCredentialsError: Boolean(credentialsError),
-    // The brand context's own `credentials` leaves out ads-only logins.
-    logins: areLoginsReady
-      ? getAdsLogins(selectedBrand?.credentials ?? [])
-      : NO_LOGINS,
+    logins: connections.filter(({ isConnected }) => isConnected),
     refreshBrands,
   };
 }

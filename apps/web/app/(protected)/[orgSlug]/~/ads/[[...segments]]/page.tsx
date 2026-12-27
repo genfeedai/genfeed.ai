@@ -2,7 +2,13 @@ import { notFound } from 'next/navigation';
 import AdsScope from '@/features/ads/AdsScope';
 import type { OrgRootAppEntryPageProps } from '@/props/layout/org-root-app-page.props';
 
-const PAGES = new Set(['campaigns', 'create', 'creatives', 'overview']);
+const PAGES = new Set([
+  'accounts',
+  'campaigns',
+  'create',
+  'creatives',
+  'overview',
+]);
 
 export default async function AdsOrganizationPage({
   params,

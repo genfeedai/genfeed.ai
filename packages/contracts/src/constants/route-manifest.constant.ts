@@ -956,6 +956,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       '/ads/campaigns',
       '/ads/creatives',
       '/ads/create',
+      '/ads/accounts',
     ],
   },
   {

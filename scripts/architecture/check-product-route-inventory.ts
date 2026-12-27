@@ -95,6 +95,7 @@ export const ORGANIZATION_APP_CATCH_ALL_PAGES = Object.freeze([
 
 export const ORGANIZATION_CATCH_ALL_EXPANSIONS = Object.freeze([
   '/:orgSlug/~/ads',
+  '/:orgSlug/~/ads/accounts',
   '/:orgSlug/~/ads/campaigns',
   '/:orgSlug/~/ads/create',
   '/:orgSlug/~/ads/creatives',

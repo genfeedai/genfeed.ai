@@ -12,7 +12,7 @@ test.describe('All App Pages', () => {
 
   test('protected ads pages render', async ({ authenticatedPage }) => {
     expect(bucketNamed(protectedRouteBuckets, 'protected ads').routes).toEqual(
-      ['', '/campaigns', '/create', '/creatives', '/overview'].map(
+      ['', '/accounts', '/campaigns', '/create', '/creatives', '/overview'].map(
         (suffix) => `/test-org/brand-1/ads${suffix}`,
       ),
     );
