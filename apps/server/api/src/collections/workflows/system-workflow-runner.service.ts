@@ -834,9 +834,9 @@ export class SystemWorkflowRunnerService
   private resolvePinnedChildResult(
     execution: WorkflowExecutionResult,
   ): unknown {
-    const last = execution.nodeResults.findLast(
-      (nodeResult) => nodeResult.output !== undefined,
-    );
+    const last = [...execution.nodeResults]
+      .reverse()
+      .find((nodeResult) => nodeResult.output !== undefined);
     return last ? last.output : {};
   }
 
