@@ -1,3 +1,4 @@
+import { TurboRunItemStatus } from '@genfeedai/contracts';
 /**
  * Turbo run run-lease tuning.
  *
@@ -32,3 +33,9 @@ export const TURBO_RUN_SETTLEMENT_SHORTFALL_SWEEP_LIMIT = 50;
  * createMany skipDuplicates), so this is sequential chunks of upserts.
  */
 export const BATCH_ITEM_UPSERT_CHUNK_SIZE = 50;
+
+/** A finished draft nobody has approved, refused or sent back yet. */
+export const READY_FOR_REVIEW_ITEM_FILTER = {
+  reviewDecision: null,
+  status: TurboRunItemStatus.COMPLETED,
+} as const;

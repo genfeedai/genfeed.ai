@@ -219,7 +219,6 @@
     "notFound": "Agente no encontrado.",
     "partialSample": "Muestra parcial: {postsSampled} de {matchedPosts} publicaciones y {measurementsSampled} de {matchedMeasurements} mediciones.",
     "performanceError": "No se pudo cargar el rendimiento del agente.",
-    "performanceLabel": "Rendimiento del agente",
     "platformNotSet": "Plataforma sin definir",
     "postMeta": "{platform} · {state}",
     "postMetaPending": "{platform} · {state} · Pendiente de revisión",

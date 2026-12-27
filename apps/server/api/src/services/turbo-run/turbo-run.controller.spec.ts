@@ -361,6 +361,7 @@ describe('TurboRunController', () => {
           action: 'reject',
           feedback: 'Not aligned with the brief.',
           itemIds: ['item-1'],
+          rejectionReason: 'weak_idea',
         } as never,
         {
           brandId: 'test-object-id',
@@ -377,6 +378,7 @@ describe('TurboRunController', () => {
         'test-object-id',
         'Not aligned with the brief.',
         'test-object-id',
+        'weak_idea',
       );
     });
   });

@@ -12,6 +12,8 @@ import type { DeferredCreditsRequest } from '@api/helpers/utils/credits/generati
 import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import { ReplicateSubmissionRefusedError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
+import type { LoggerService } from '@libs/logger/logger.service';
+import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { ConflictException } from '@nestjs/common';
 
 type ModelQuote = NonNullable<
@@ -20,6 +22,7 @@ type ModelQuote = NonNullable<
 type RoutedDispatch = NonNullable<ModelQuote['routedDispatch']>;
 
 export interface RoutedDispatchDependencies {
+  loggerService: Pick<LoggerService, 'warn'>;
   metadataService: MetadataService;
   getActiveDocument: (
     context: ImageGenerationContext,
@@ -107,17 +110,12 @@ export function installRoutedFallback(
         !isSubmissionRefusal(routed.provider, error)
       )
         throw error;
-      const registration = await assertProviderOfferAvailable(
-        metadataService.prisma,
-        fallback.offerId,
-        fallback.provider,
-        context.user.organizationId,
+      const registration = await readQuotedFallback(
+        dependencies,
+        context,
+        fallback,
       );
-      if (
-        registration.reviewedProviderContractVersion !== fallback.rateVersion ||
-        registration.endpoint !== fallback.endpoint
-      )
-        throw new ConflictException('Fallback provider contract changed.');
+      if (!registration) throw error;
       const input =
         fallback.executionModelKey === context.model
           ? originalInput
@@ -145,6 +143,42 @@ export function installRoutedFallback(
       return alternate.generate();
     }
   };
+}
+
+/**
+ * The fallback as it was quoted, or null when its offer is gone or changed.
+ * No provider has the job then, so the caller reports the refusal it already
+ * has: a conflict would read as an unknown outcome and keep the credits held.
+ */
+async function readQuotedFallback(
+  dependencies: RoutedDispatchDependencies,
+  context: ImageGenerationContext,
+  fallback: NonNullable<RoutedDispatch['fallback']>,
+) {
+  try {
+    const registration = await assertProviderOfferAvailable(
+      dependencies.metadataService.prisma,
+      fallback.offerId,
+      fallback.provider,
+      context.user.organizationId,
+    );
+    if (
+      registration.reviewedProviderContractVersion !== fallback.rateVersion ||
+      registration.endpoint !== fallback.endpoint
+    )
+      throw new ConflictException('Fallback provider contract changed.');
+    return registration;
+  } catch (error: unknown) {
+    if (!(error instanceof ConflictException)) throw error;
+    const target = dependencies.getActiveDocument(context) ?? context;
+    dependencies.loggerService.warn('Image fallback provider cannot be used', {
+      error: getErrorMessage(error),
+      ingredientId: target.ingredientData.id,
+      offerId: fallback.offerId,
+      provider: fallback.provider,
+    });
+    return null;
+  }
 }
 
 // A failed poll, transport error or missing id is not a refusal.

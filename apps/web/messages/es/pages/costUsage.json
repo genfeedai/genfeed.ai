@@ -24,11 +24,9 @@
   "notifications": {
     "exported": "Informe exportado"
   },
-  "title": "Uso",
-  "tabs": {
+  "titles": {
     "overview": "Resumen",
-    "generations": "Generaciones",
-    "workflows": "Flujos de trabajo"
+    "generations": "Generaciones"
   },
   "notRecorded": "Sin registrar",
   "entryTypes": {

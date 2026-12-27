@@ -17,12 +17,7 @@ import type {
 import type { useTranslations } from 'next-intl';
 import type { TargetPreviewProps } from '@/props/ui/previews.props';
 
-import {
-  isApproved,
-  isChangesRequested,
-  isReadyToReview,
-  isRejected,
-} from './review-state';
+import { isApproved, isChangesRequested, isRejected } from './review-state';
 
 export function formatReviewItemStatus(
   item: ITurboRunItem,
@@ -89,8 +84,23 @@ export function getReviewItemTitle(
   );
 }
 
-export function isReviewItemSelectable(item: ITurboRunItem): boolean {
-  return isReadyToReview(item);
+const FORMAT_KEYS: ReadonlySet<string> = new Set([
+  'article',
+  'carousel',
+  'image',
+  'newsletter',
+  'post',
+  'reel',
+  'story',
+  'video',
+]);
+
+export function getReviewFormatLabel(
+  format: string | undefined,
+  translate: ReturnType<typeof useTranslations>,
+): string | null {
+  const key = String(format ?? '').toLowerCase();
+  return FORMAT_KEYS.has(key) ? translate(`formats.${key}`) : key || null;
 }
 
 function resolveReviewItemMediaKind(item: ITurboRunItem): string {
@@ -123,7 +133,7 @@ function buildReviewItemMedia(item: ITurboRunItem): IReleaseMediaReference[] {
 }
 
 /**
- * One preview contract for every review surface (hover card, Context rail).
+ * The preview of a draft that has no post yet.
  * Prefer the stored platform and never invent one — an unresolvable platform
  * returns `null` so callers can skip rendering a preview entirely.
  *

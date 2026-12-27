@@ -36,6 +36,6 @@ describe('buildDesktopCliAgentSystemPrompt', () => {
     const numbers = [...prompt.matchAll(/^(\d+)\. /gm)].map((match) =>
       Number(match[1]),
     );
-    expect(numbers).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(numbers).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   });
 });

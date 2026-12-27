@@ -11,13 +11,14 @@ import { DEFAULT_LOCALE } from '@genfeedai/contracts/constants';
 import type {
   IPublishApprovalHistoryItem,
   ITurboRunItem,
+  ITurboRunSummary,
 } from '@genfeedai/contracts/interfaces';
 import { render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import PublishApprovalHistorySection from './PublishApprovalHistorySection';
-import ReviewDetailPanelAside from './ReviewDetailPanelAside';
+import ReviewDraftDetails from './ReviewDraftDetails';
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: (path: string) => `/acme/main${path}` }),
@@ -102,7 +103,7 @@ describe('PublishApprovalHistorySection', () => {
   });
 });
 
-describe('ReviewDetailPanelAside publish approval', () => {
+describe('ReviewDraftDetails publish approval', () => {
   it('names how the open post was approved', () => {
     const item: ITurboRunItem = {
       createdAt: '2026-12-15T10:00:00.000Z',
@@ -140,22 +141,16 @@ describe('ReviewDetailPanelAside publish approval', () => {
     };
 
     renderEnglish(
-      <ReviewDetailPanelAside
-        browserTimezone="UTC"
-        formattedCreatedDate="15 Dec"
-        formattedScheduledDate={null}
+      <ReviewDraftDetails
         isActioning={false}
-        isReady={true}
-        isSelected={false}
-        item={item}
-        onApprove={vi.fn()}
         onAssign={vi.fn()}
-        onReject={vi.fn()}
-        onRequestChanges={vi.fn()}
-        onToggleSelect={vi.fn()}
         onUnassign={vi.fn()}
-        reviewEvents={[]}
-        statusLabel="Ready"
+        piece={{
+          id: item.id,
+          item,
+          kind: 'draft',
+          run: { id: 'batch-1' } as ITurboRunSummary,
+        }}
       />,
     );
 

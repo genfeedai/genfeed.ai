@@ -2,6 +2,7 @@ import type {
   ContentFormat,
   ReferenceImageCategory,
   ReviewDecision,
+  ReviewRejectionReason,
   TurboRunItemStatus,
   TurboRunStatus,
 } from '../..';
@@ -72,6 +73,8 @@ export interface ITurboRunItem {
   /** Optional only for legacy payload compatibility; readers normalize absence to `unset`. */
   reviewDecision?: ReviewDecision;
   reviewFeedback?: string;
+  /** The reason picked when the draft was refused. */
+  rejectionReason?: ReviewRejectionReason;
   reviewedAt?: string;
   reviewEvents?: ITurboRunReviewEvent[];
   assigneeId?: string | null;
@@ -121,6 +124,7 @@ export interface ITurboRunReviewEventReviewer {
 export interface ITurboRunReviewEvent {
   decision: ReviewDecision;
   feedback?: string;
+  rejectionReason?: ReviewRejectionReason;
   reviewedAt: string;
   reviewer?: ITurboRunReviewEventReviewer;
   reviewerId?: string;

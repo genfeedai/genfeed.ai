@@ -396,6 +396,7 @@ export class ImageGenerationProviderDispatchService {
     if (!fallbackOffer) return;
     installRoutedFallback(
       {
+        loggerService: this.loggerService,
         metadataService: this.metadataService,
         getActiveDocument: () => this.activeDispatch.getStore()?.document,
         prepareProvider: (current) => {

@@ -22,29 +22,29 @@ type HarnessListChange = (
 
 type HarnessSplitLines = (value: string) => string[];
 
-export interface HarnessIdentityTabProps {
+export interface HarnessIdentitySectionProps {
   draft: ICreateHarnessProfilePayload;
   onDraftChange: HarnessDraftChange;
   splitLines: HarnessSplitLines;
 }
 
-export interface HarnessStructureTabProps {
+export interface HarnessStructureSectionProps {
   draft: ICreateHarnessProfilePayload;
   onListChange: HarnessListChange;
 }
 
-export interface HarnessDeliveryTabProps {
+export interface HarnessDeliverySectionProps {
   voice: IHarnessProfile['voice'] | undefined;
   onVoiceChange: HarnessVoiceChange;
   splitLines: HarnessSplitLines;
 }
 
-export interface HarnessThesisTabProps {
+export interface HarnessThesisSectionProps {
   draft: ICreateHarnessProfilePayload;
   onListChange: HarnessListChange;
 }
 
-export interface HarnessExamplesTabProps {
+export interface HarnessExamplesSectionProps {
   draft: ICreateHarnessProfilePayload;
   onListChange: HarnessListChange;
   onDraftChange: HarnessDraftChange;

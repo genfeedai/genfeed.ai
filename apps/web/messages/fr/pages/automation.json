@@ -219,7 +219,6 @@
     "notFound": "Agent introuvable.",
     "partialSample": "Échantillon partiel : {postsSampled} publications sur {matchedPosts} et {measurementsSampled} mesures sur {matchedMeasurements}.",
     "performanceError": "Impossible de charger les performances de l'agent.",
-    "performanceLabel": "Performances de l'agent",
     "platformNotSet": "Plateforme non définie",
     "postMeta": "{platform} · {state}",
     "postMetaPending": "{platform} · {state} · En attente de relecture",

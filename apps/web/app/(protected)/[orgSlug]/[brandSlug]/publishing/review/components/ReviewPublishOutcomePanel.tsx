@@ -111,7 +111,7 @@ export default function ReviewPublishOutcomePanel({
           rel="noreferrer"
           target="_blank"
         >
-          {translate('table.openPublished')}
+          {translate('outcome.openPublished')}
         </a>
       ) : null}
     </div>

@@ -18,6 +18,7 @@ import {
   TargetAnalyticsFreshness,
   type TargetExecutionState,
   TargetValidationState,
+  TurboRunItemStatus,
 } from '@genfeedai/contracts';
 import { buildReleaseAnalyticsComparison } from '@genfeedai/contracts/api-types/contracts/scheduler-analytics-comparison.contract';
 import type {
@@ -5338,15 +5339,6 @@ export async function mockReviewQueue(
   const postId = options.postId || 'post-review-001';
   const now = new Date().toISOString();
 
-  const turboRunListItem = {
-    approvedCount: 0,
-    failedCount: 0,
-    id: turboRunId,
-    pendingCount: 1,
-    status: 'completed',
-    totalCount: 1,
-  };
-
   const turboRunDetail = {
     id: turboRunId,
     items: [
@@ -5358,7 +5350,7 @@ export async function mockReviewQueue(
         platform: 'twitter',
         postId,
         prompt: 'Turn the winning clip into a reviewable draft.',
-        status: 'completed',
+        status: TurboRunItemStatus.COMPLETED,
         ...options.itemAttributes,
       },
     ],
@@ -5375,7 +5367,7 @@ export async function mockReviewQueue(
         body: JSON.stringify(
           buildJsonApiCollection('turbo-run', [
             {
-              attributes: turboRunListItem,
+              attributes: turboRunDetail,
               id: turboRunId,
             },
           ]),

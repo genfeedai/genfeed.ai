@@ -48,6 +48,7 @@ import {
   buildSettingsMenuItems,
   type SettingsMenuItem,
 } from '@/config/settings-menu-items.config';
+import { UsageFiltersProvider } from '@/features/settings/cost-usage/usage-filters.context';
 import { useDesktopRuntimeContext } from '@/hooks/ui/use-desktop-runtime-context/use-desktop-runtime-context';
 import SettingsModalFrame, {
   ModalPageCrumb,
@@ -224,7 +225,9 @@ export default function SettingsModal(): ReactElement | null {
 
   return (
     <ModalOrganizationScopeProvider>
-      <SettingsModalDialog close={close} pageId={pageId} select={select} />
+      <UsageFiltersProvider>
+        <SettingsModalDialog close={close} pageId={pageId} select={select} />
+      </UsageFiltersProvider>
     </ModalOrganizationScopeProvider>
   );
 }
@@ -278,12 +281,14 @@ function SettingsModalDialog({
     [isAllOrganizations, isSubscriptionAvailable, scope, showCredits],
   );
 
+  // A page inside a page lights its own entry, or its parent's when it has none.
   const requestedItem = requested
-    ? items.find(
+    ? (items.find((item) => item.pageId === pageId) ??
+      items.find(
         (item) =>
           item.pageId ===
           getSettingsModalPageId(requested.scope, requested.page),
-      )
+      ))
     : undefined;
   const activeItem = requestedItem ?? items[0];
   if (!activeItem) {

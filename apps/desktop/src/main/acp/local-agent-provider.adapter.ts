@@ -22,6 +22,7 @@ import {
 import { buildDesktopCliAgentPageContextPrompt } from '../cli-agent-page-context.util';
 import {
   type DesktopCliAgentRuntimeDefinition,
+  GENFEED_BROWSER_MCP_SERVER_NAME,
   GENFEED_MCP_SERVER_NAME,
   GENFEED_MCP_TOKEN_ENV_VAR,
   GENFEED_STUDIO_MCP_SERVER_NAME,
@@ -80,6 +81,7 @@ export interface LocalAgentTurnExecutionContext {
   resumeSessionId: string | null;
   runtime: DesktopCliAgentRuntimeDefinition;
   spawnProcess: LocalAgentSpawnProcess;
+  browserMcpEndpoint?: string | null;
   studioMcpEndpoint?: string | null;
   systemPrompt: string;
   threadId: string;
@@ -579,6 +581,17 @@ export class AcpProviderAdapter implements LocalAgentProviderAdapter {
                 ),
               ]
             : []),
+          ...(context.browserMcpEndpoint
+            ? [
+                buildGenfeedAcpMcpServer(
+                  context.browserMcpEndpoint,
+                  context.token,
+                  context.threadId,
+                  request.turnId,
+                  GENFEED_BROWSER_MCP_SERVER_NAME,
+                ),
+              ]
+            : []),
         ],
         onAbortReady,
         resumeSessionId: context.resumeSessionId,
@@ -698,11 +711,13 @@ async function prepareStreamJsonInvocation(
       ...(context.studioMcpEndpoint
         ? { studioMcpEndpoint: context.studioMcpEndpoint }
         : {}),
+      browserMcpEndpoint: context.browserMcpEndpoint,
       token: context.token,
       turnId: request.turnId,
     });
     const args = buildClaudeCliArgs({
       ...(context.studioMcpEndpoint ? { hasStudioMcp: true } : {}),
+      ...(context.browserMcpEndpoint ? { hasBrowserMcp: true } : {}),
       mcpConfigPath: mcpConfig.path,
       model: request.model,
       resumeSessionId: context.resumeSessionId,
@@ -730,6 +745,7 @@ async function prepareStreamJsonInvocation(
     ...(context.studioMcpEndpoint
       ? { studioMcpEndpoint: context.studioMcpEndpoint }
       : {}),
+    browserMcpEndpoint: context.browserMcpEndpoint,
   });
   const instructions = context.resumeSessionId
     ? pageContextPrompt
