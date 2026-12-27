@@ -12,6 +12,7 @@ import {
 import { getGenfeedDesktopBridge } from '@genfeedai/agent/utils/desktop-bridge.util';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { IDesktopCliAgentPermissionResponse } from '@genfeedai/contracts/desktop';
+import { DESKTOP_BROWSER_PERMISSION_KIND } from '@genfeedai/contracts/desktop';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
 import { useTranslations } from 'next-intl';
@@ -104,16 +105,18 @@ export function AgentAcpPermissionCard({
       >
         {translate('allowOnce')}
       </Button>
-      <Button
-        isDisabled={submittingDecision !== null}
-        isLoading={submittingDecision === 'allow-always-workspace'}
-        onClick={() => handleDecision('allow-always-workspace')}
-        size={ButtonSize.SM}
-        variant={ButtonVariant.SECONDARY}
-        withWrapper={false}
-      >
-        {translate('alwaysInWorkspace')}
-      </Button>
+      {permission.kind === DESKTOP_BROWSER_PERMISSION_KIND ? null : (
+        <Button
+          isDisabled={submittingDecision !== null}
+          isLoading={submittingDecision === 'allow-always-workspace'}
+          onClick={() => handleDecision('allow-always-workspace')}
+          size={ButtonSize.SM}
+          variant={ButtonVariant.SECONDARY}
+          withWrapper={false}
+        >
+          {translate('alwaysInWorkspace')}
+        </Button>
+      )}
       <Button
         isDisabled={submittingDecision !== null}
         isLoading={submittingDecision === 'deny'}

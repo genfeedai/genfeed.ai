@@ -2,6 +2,8 @@ import {
   ContextSidebarPanel,
   useContextSidebar,
 } from '@contexts/ui/context-sidebar-context';
+import { AgentBrowserButton } from '@genfeedai/agent/components/AgentBrowserButton';
+import { AgentBrowserPanel } from '@genfeedai/agent/components/AgentBrowserPanel';
 import { AgentChatContainer } from '@genfeedai/agent/components/AgentChatContainer';
 import { AgentContextCoveragePanel } from '@genfeedai/agent/components/AgentContextCoveragePanel';
 import { AgentCreativeDecisionInbox } from '@genfeedai/agent/components/AgentCreativeDecisionInbox';
@@ -140,6 +142,7 @@ export function AgentFullPage({
                     : viewOnlyNotice
                 }
                 apiService={apiService}
+                composerAction={<AgentBrowserButton threadId={threadId} />}
                 knowledgeSelection={knowledgeSelection}
                 knowledgeSection={knowledgeSection}
                 isLoadingThread={isLoadingThread}
@@ -166,6 +169,7 @@ export function AgentFullPage({
               />
             )}
           </div>
+          <AgentBrowserPanel threadId={threadId} />
         </div>
       </div>
 
