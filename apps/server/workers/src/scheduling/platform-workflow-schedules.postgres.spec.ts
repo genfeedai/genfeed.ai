@@ -379,6 +379,30 @@ describe.skipIf(!connection)('Platform analytics sweeps (PostgreSQL)', () => {
       ]);
     });
 
+    it('finds somebody for every workspace when one has several managers', async () => {
+      await seedWorkspace(false);
+      await seedPerson('first', MemberRole.OWNER, { createdAt: hoursAgo(9) });
+      await seedPerson('second', MemberRole.OWNER, { createdAt: hoursAgo(8) });
+      await seedOrganization({ id: 'org-2', isOwnerActive: false });
+      await seedPost({ id: 'post-2', organizationId: 'org-2' });
+      await seedPerson('other', MemberRole.ADMIN, {}, 'org-2');
+
+      await runsAs('analytics-sync');
+
+      expect(
+        dispatched.map(({ organizationId, userId }) => [
+          organizationId,
+          userId,
+        ]),
+      ).toEqual(
+        expect.arrayContaining([
+          [ORG, 'first'],
+          ['org-2', 'other'],
+        ]),
+      );
+      expect(dispatched).toHaveLength(2);
+    });
+
     it('stops using an admin who lost the role or whose account is gone', async () => {
       await seedWorkspace(false);
       await seedPerson('admin', MemberRole.ADMIN);

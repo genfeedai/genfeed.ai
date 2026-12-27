@@ -62,9 +62,12 @@ export const resolveScheduledRunActors = traced(
     if (organizations.length === 0) return actors;
 
     const activeOwners = await prisma.member.findMany({
+      distinct: ['organizationId'],
       select: { organizationId: true, userId: true },
+      take: organizations.length,
       where: {
         ...activeMember,
+        organizationId: { in: organizations.map(({ id }) => id) },
         OR: organizations.map(({ id, userId }) => ({
           organizationId: id,
           userId,
@@ -82,14 +85,16 @@ export const resolveScheduledRunActors = traced(
     );
     if (ownerOf.size === 0) return actors;
 
-    // `owner` sorts after `admin`, so descending puts owners first.
+    // `owner` sorts after `admin`, so descending puts owners first; `distinct`
+    // keeps the first row of each organization.
     const managers = await prisma.member.findMany({
+      distinct: ['organizationId'],
       orderBy: [{ role: { key: 'desc' } }, { createdAt: 'asc' }, { id: 'asc' }],
       select: { organizationId: true, userId: true },
+      take: ownerOf.size,
       where: { ...activeManager, organizationId: { in: [...ownerOf.keys()] } },
     });
     for (const { organizationId, userId } of managers) {
-      if (actors.has(organizationId)) continue;
       actors.set(organizationId, {
         metadata: { [ACTING_FOR_OWNER_KEY]: ownerOf.get(organizationId) },
         userId,
