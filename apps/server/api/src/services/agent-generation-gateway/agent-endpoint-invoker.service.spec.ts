@@ -18,6 +18,10 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { ActivitySource, MemberRole, PlatformRole } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
+import {
+  getFullBrandLimit,
+  runWithBrandLimit,
+} from '@libs/prisma/brand-limit.context';
 import { ForbiddenException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { IsString } from 'class-validator';
@@ -478,6 +482,34 @@ describe('AgentEndpointInvoker', () => {
 
     expect(vi.mocked(endpoint.handle).mock.calls[0]?.[0].user).toMatchObject({
       allowedBrandIds: ['brand-2'],
+    });
+  });
+
+  it('generates with what is shared with a limited key, not known as a key here', async () => {
+    const endpoint = buildEndpoint({
+      handle: vi.fn(async ({ user }) =>
+        JSON.stringify({
+          isApiKey: user.isApiKey ?? null,
+          limit: getFullBrandLimit()?.brandIds,
+          sharedCharactersIn: getFullBrandLimit()?.sharedCharactersIn,
+        }),
+      ),
+    });
+
+    const seen = await runWithBrandLimit(
+      ['brand-2'],
+      () =>
+        invoker.invoke(endpoint, {
+          ...invocation,
+          principal: { ...invocation.principal, allowedBrandIds: ['brand-2'] },
+        }),
+      ORGANIZATION_ID,
+    );
+
+    expect(JSON.parse(seen)).toEqual({
+      isApiKey: null,
+      limit: ['brand-2'],
+      sharedCharactersIn: ORGANIZATION_ID,
     });
   });
 });

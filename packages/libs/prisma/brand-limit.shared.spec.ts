@@ -9,8 +9,9 @@ import {
 import { planBrandLimit } from './brand-limit.extension';
 import { sharedReferenceImageWhere } from './brand-limit.shared';
 
-const key: BrandLimit = { brandIds: ['brand-b'] };
-const member: BrandLimit = { ...key, sharedCharactersIn: 'org-1' };
+/** Without shared characters, as a limited key saved its work at first. */
+const plain: BrandLimit = { brandIds: ['brand-b'] };
+const member: BrandLimit = { ...plain, sharedCharactersIn: 'org-1' };
 
 const whereOf = (model: string, operation: string, limit: BrandLimit) =>
   JSON.stringify(
@@ -25,16 +26,16 @@ describe('characters shared with a limited caller', () => {
       expect(whereOf(model, 'count', member)).toContain('ALL_BRANDS');
       for (const operation of ['delete', 'update', 'updateMany']) {
         expect(whereOf(model, operation, member)).toBe(
-          whereOf(model, operation, key),
+          whereOf(model, operation, plain),
         );
       }
     },
   );
 
   it.each(['LibraryElement', 'Persona', 'PersonaGrant', 'PersonaReference'])(
-    'adds nothing of a %s for a limited key or a member without brands',
+    'adds nothing of a %s without shared characters or without brands',
     (model) => {
-      expect(whereOf(model, 'findMany', key)).not.toContain('availability');
+      expect(whereOf(model, 'findMany', plain)).not.toContain('availability');
       expect(
         whereOf(model, 'findMany', { ...member, brandIds: [] }),
       ).not.toContain('availability');
@@ -44,7 +45,7 @@ describe('characters shared with a limited caller', () => {
   it('leaves other work of another brand closed to a member', () => {
     for (const model of ['Ingredient', 'Post', 'Workflow']) {
       expect(whereOf(model, 'findMany', member)).toBe(
-        whereOf(model, 'findMany', key),
+        whereOf(model, 'findMany', plain),
       );
     }
   });
@@ -58,8 +59,8 @@ describe('characters shared with a limited caller', () => {
         planBrandLimit('Persona', 'findMany', { select }, limit).args.select,
       );
 
-    // A key's own rule: the picture itself must be in the brand.
-    expect(selected(key)).toContain('{"ingredient":{"is":');
+    // The plain rule: the picture itself must be in the brand.
+    expect(selected(plain)).toContain('{"ingredient":{"is":');
     expect(selected(member)).toContain('ALL_BRANDS');
     expect(selected(member)).not.toContain('{"AND":[{"ingredient":{"is":');
   });
@@ -70,7 +71,7 @@ describe('characters shared with a limited caller', () => {
         ['brand-b'],
         () => {
           admitSharedImages(['picture']);
-          const limit = getFullBrandLimit() ?? key;
+          const limit = getFullBrandLimit() ?? plain;
           return whereOf('Ingredient', 'findMany', limit).includes('picture');
         },
         sharedCharactersIn,
@@ -109,7 +110,7 @@ describe('characters shared with a limited caller', () => {
   });
 
   it('finds usable pictures for a member only', () => {
-    expect(sharedReferenceImageWhere(key)).toBeUndefined();
+    expect(sharedReferenceImageWhere(plain)).toBeUndefined();
     expect(sharedReferenceImageWhere({ ...member, brandIds: [] })).toBe(
       undefined,
     );
@@ -120,7 +121,7 @@ describe('characters shared with a limited caller', () => {
 
   it('are left out when any limit involved leaves them out', () => {
     expect(narrowestLimit([member, undefined])).toEqual(member);
-    expect(narrowestLimit([member, key])).toEqual(key);
+    expect(narrowestLimit([member, plain])).toEqual(plain);
     expect(narrowestLimit([undefined])).toBeUndefined();
   });
 });

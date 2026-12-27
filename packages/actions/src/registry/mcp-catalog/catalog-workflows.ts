@@ -23,8 +23,6 @@ const CODE_OWNED_RUNNABLE_WORKFLOWS: Readonly<Record<string, string>> = {
 };
 
 const SYSTEM_ONLY_INSTALLABLE_WORKFLOWS: Readonly<Record<string, string>> = {
-  'ad-optimization':
-    'Ad Optimization: Daily per-organization ad optimization for enabled optimization configs.',
   'ad-sync-google':
     'Google Ads Sync: Daily Google Ads performance synchronization for connected Google Ads credentials.',
   'ad-sync-meta':

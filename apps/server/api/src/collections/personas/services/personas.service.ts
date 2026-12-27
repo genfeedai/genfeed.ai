@@ -621,7 +621,7 @@ export class PersonasService extends BaseService<
 
   /**
    * Which of the files are pictures of a Library element the brand may use. None
-   * for a key limited to some brands, which works with its brands' own files.
+   * for work a limited key saved before keys could use shared elements.
    */
   private async findSharedElementImageIds(
     organizationId: string,
@@ -816,7 +816,7 @@ export class PersonasService extends BaseService<
    * A handle must stay unique among the characters a brand can see. Rejects
    * when another live character with the same handle is owned by, or shared
    * to, any brand the character will be available to, naming the handle, the
-   * brand and the character or element that holds it. A member with some brands
+   * brand and the character or element that holds it. A caller with some brands
    * is told only that the handle is taken: the holder may be in another brand.
    */
   async assertNoHandleCollision(

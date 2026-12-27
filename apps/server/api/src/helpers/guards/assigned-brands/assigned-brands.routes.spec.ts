@@ -1,8 +1,16 @@
 import { AuthBootstrapController } from '@api/auth/controllers/auth-bootstrap.controller';
+import { AgentMemoriesController } from '@api/collections/agent-memories/controllers/agent-memories.controller';
 import { BrandsController } from '@api/collections/brands/controllers/brands.controller';
 import { BrandsSetupController } from '@api/collections/brands/controllers/brands-setup.controller';
+import { ContextsController } from '@api/collections/contexts/controllers/contexts.controller';
+import { KnowledgeSourceGovernanceController } from '@api/collections/contexts/controllers/knowledge-source-governance.controller';
+import { KnowledgeSourceUploadsController } from '@api/collections/contexts/controllers/knowledge-source-uploads.controller';
+import { KnowledgeSourcesController } from '@api/collections/contexts/controllers/knowledge-sources.controller';
+import { KnowledgeSpacesController } from '@api/collections/contexts/controllers/knowledge-spaces.controller';
+import { HarnessProfilesController } from '@api/collections/harness-profiles/controllers/harness-profiles.controller';
 import { InvitationsController } from '@api/collections/members/controllers/invitations.controller';
 import { MembersController } from '@api/collections/members/controllers/members.controller';
+import { MoodBoardsController } from '@api/collections/mood-boards/controllers/mood-boards.controller';
 import { OrganizationsController } from '@api/collections/organizations/controllers/organizations.controller';
 import { OrganizationsMembersController } from '@api/collections/organizations/controllers/organizations-members.controller';
 import { OrganizationsOperationsController } from '@api/collections/organizations/controllers/organizations-operations.controller';
@@ -10,6 +18,11 @@ import { OrganizationsSettingsController } from '@api/collections/organizations/
 import { SkillLibraryController } from '@api/collections/skills/controllers/skill-library.controller';
 import { SkillPackageImportController } from '@api/collections/skills/controllers/skill-package-import.controller';
 import { SkillsController } from '@api/collections/skills/controllers/skills.controller';
+import { SourcePostsController } from '@api/collections/source-posts/controllers/source-posts.controller';
+import { StudioLooksController } from '@api/collections/studio-looks/controllers/studio-looks.controller';
+import { TrendsController } from '@api/collections/trends/controllers/trends.controller';
+import { TrendsAnalyticsController } from '@api/collections/trends/controllers/trends-analytics.controller';
+import { TrendsDiscoveryController } from '@api/collections/trends/controllers/trends-discovery.controller';
 import { UsersController } from '@api/collections/users/controllers/users.controller';
 import { UsersNotificationInboxController } from '@api/collections/users/controllers/users-notification-inbox.controller';
 import { UsersNotificationPreferencesController } from '@api/collections/users/controllers/users-notification-preferences.controller';
@@ -145,8 +158,6 @@ import { LinkedInAdsController } from '@api/services/integrations/linkedin-ads/c
 import { MastodonController } from '@api/services/integrations/mastodon/controllers/mastodon.controller';
 import { MediumController } from '@api/services/integrations/medium/controllers/medium.controller';
 import { MetaAdsController } from '@api/services/integrations/meta-ads/controllers/meta-ads.controller';
-import { MetaAdsBulkController } from '@api/services/integrations/meta-ads/controllers/meta-ads-bulk.controller';
-import { MetaAdsOptimizationController } from '@api/services/integrations/meta-ads/controllers/meta-ads-optimization.controller';
 import { PinterestController } from '@api/services/integrations/pinterest/controllers/pinterest.controller';
 import { RedditController } from '@api/services/integrations/reddit/controllers/reddit.controller';
 import { RestreamController } from '@api/services/integrations/restream/controllers/restream.controller';
@@ -232,6 +243,61 @@ const ROUTES: ReadonlyArray<[Type, string]> = [
   [CredentialsPublishingController, 'getVideoConversionSetting'],
   [CredentialsPublishingController, 'findNextPostingSlot'],
   [CredentialsPublishingController, 'getQuotaStatus'],
+  [ContextsController, 'create'],
+  [ContextsController, 'findAll'],
+  [ContextsController, 'findOne'],
+  [ContextsController, 'update'],
+  [ContextsController, 'remove'],
+  [ContextsController, 'addEntry'],
+  [ContextsController, 'backfillEmbeddings'],
+  [ContextsController, 'removeEntry'],
+  [ContextsController, 'autoCreateFromAccount'],
+  [ContextsController, 'enhancePrompt'],
+  [ContextsController, 'queryContext'],
+  [ContextsController, 'getStats'],
+  [KnowledgeSpacesController, 'create'],
+  [KnowledgeSpacesController, 'inbox'],
+  [KnowledgeSpacesController, 'list'],
+  [KnowledgeSpacesController, 'find'],
+  [KnowledgeSpacesController, 'update'],
+  [KnowledgeSpacesController, 'remove'],
+  [KnowledgeSpacesController, 'memberships'],
+  [KnowledgeSpacesController, 'add'],
+  [KnowledgeSpacesController, 'removeMembership'],
+  [KnowledgeSourcesController, 'create'],
+  [KnowledgeSourcesController, 'backfill'],
+  [KnowledgeSourcesController, 'list'],
+  [KnowledgeSourcesController, 'eligible'],
+  [KnowledgeSourcesController, 'find'],
+  [KnowledgeSourcesController, 'update'],
+  [KnowledgeSourcesController, 'remove'],
+  [KnowledgeSourcesController, 'version'],
+  [KnowledgeSourcesController, 'refreshPolicy'],
+  [KnowledgeSourcesController, 'refreshNow'],
+  [KnowledgeSourcesController, 'retry'],
+  [KnowledgeSourcesController, 'versions'],
+  [KnowledgeSourcesController, 'receipt'],
+  [KnowledgeSourcesController, 'processing'],
+  [KnowledgeSourcesController, 'eligibility'],
+  [KnowledgeSourcesController, 'verify'],
+  [KnowledgeSourceUploadsController, 'upload'],
+  [KnowledgeSourceGovernanceController, 'schedule'],
+  [KnowledgeSourceGovernanceController, 'purge'],
+  [KnowledgeSourceGovernanceController, 'legalHold'],
+  [KnowledgeSourceGovernanceController, 'erase'],
+  [AgentMemoriesController, 'list'],
+  [AgentMemoriesController, 'listPersonal'],
+  [AgentMemoriesController, 'listBrand'],
+  [AgentMemoriesController, 'archivePersonal'],
+  [AgentMemoriesController, 'listOrganization'],
+  [AgentMemoriesController, 'create'],
+  [AgentMemoriesController, 'correct'],
+  [AgentMemoriesController, 'listRevisions'],
+  [AgentMemoriesController, 'getRevision'],
+  [AgentMemoriesController, 'archive'],
+  [AgentMemoriesController, 'promote'],
+  [AgentMemoriesController, 'reject'],
+  [AgentMemoriesController, 'remove'],
   [CreditsController, 'listTransactions'],
   [DistributionsController, 'list'],
   [DistributionsController, 'findOne'],
@@ -289,11 +355,6 @@ const ROUTES: ReadonlyArray<[Type, string]> = [
   [ContentEngineController, 'getPlanSeeds'],
   [ContentEngineController, 'listPlans'],
   [ContentEngineController, 'getPlan'],
-  [MetaAdsBulkController, 'listJobs'],
-  [MetaAdsBulkController, 'getJobStatus'],
-  [MetaAdsOptimizationController, 'listRecommendations'],
-  [MetaAdsOptimizationController, 'getConfig'],
-  [MetaAdsOptimizationController, 'listAuditLogs'],
 ];
 
 const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
@@ -461,6 +522,49 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [TrainingsOperationsController, 'relaunchTraining'],
   [TrainingsOperationsController, 'getTrainingImages'],
   [TrainingsOperationsController, 'getTrainingSources'],
+  [StudioLooksController, 'findAll'],
+  [StudioLooksController, 'create'],
+  [StudioLooksController, 'update'],
+  [StudioLooksController, 'remove'],
+  [MoodBoardsController, 'findByBrand'],
+  [MoodBoardsController, 'update'],
+  [HarnessProfilesController, 'findForBrand'],
+  [HarnessProfilesController, 'create'],
+  [HarnessProfilesController, 'proposeRules'],
+  [HarnessProfilesController, 'saveRules'],
+  [HarnessProfilesController, 'promoteWinners'],
+  [HarnessProfilesController, 'update'],
+  [HarnessProfilesController, 'listRevisions'],
+  [HarnessProfilesController, 'rollback'],
+  [HarnessProfilesController, 'remove'],
+  [SourcePostsController, 'findAll'],
+  [SourcePostsController, 'findOne'],
+  [SourcePostsController, 'createDraft'],
+  [SourcePostsController, 'saveAsPost'],
+  [TrendsController, 'getTrends'],
+  [TrendsController, 'getTrendIdeas'],
+  [TrendsController, 'refreshTrends'],
+  [TrendsController, 'getPreferences'],
+  [TrendsController, 'savePreferences'],
+  [TrendsController, 'analyzeTrends'],
+  [TrendsController, 'getTrendSources'],
+  [TrendsController, 'getTrendById'],
+  [TrendsDiscoveryController, 'getTrendsDiscovery'],
+  [TrendsDiscoveryController, 'getTrendContent'],
+  [TrendsDiscoveryController, 'getReferenceCorpus'],
+  [TrendsDiscoveryController, 'getPromptReferencePacks'],
+  [TrendsDiscoveryController, 'getTopReferenceAccounts'],
+  [TrendsDiscoveryController, 'getCorpusFreshnessHealth'],
+  [TrendsAnalyticsController, 'getViralVideos'],
+  [TrendsAnalyticsController, 'getVideoPlayback'],
+  [TrendsAnalyticsController, 'getReferencePlayback'],
+  [TrendsAnalyticsController, 'getSourcePostPlayback'],
+  [TrendsAnalyticsController, 'getVideoCover'],
+  [TrendsAnalyticsController, 'getReferenceCover'],
+  [TrendsAnalyticsController, 'getSourcePostCover'],
+  [TrendsAnalyticsController, 'getViralLeaderboard'],
+  [TrendsAnalyticsController, 'getTrendingHashtags'],
+  [TrendsAnalyticsController, 'getTrendingSounds'],
   [CredentialsController, 'findAll'],
   [CredentialsController, 'findOne'],
   [CredentialsController, 'refreshCredentialToken'],

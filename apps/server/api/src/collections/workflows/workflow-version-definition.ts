@@ -179,9 +179,7 @@ export async function createVersionedWorkflow(
   // brands, and its runs are held to them (#9130).
   if (options.brandLimit && !identityData.brandId) {
     throw new BadRequestException(
-      options.brandLimit.sharedCharactersIn
-        ? 'Choose one of your brands for the workflow.'
-        : "Choose one of this API key's brands for the workflow.",
+      'Choose one of your brands for the workflow.',
     );
   }
   const definition = buildWorkflowVersionDefinition(definitionInput);

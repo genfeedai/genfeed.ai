@@ -32,9 +32,6 @@ import { MediaUrlsModule } from '@api/services/media-urls/media-urls.module';
 dependency management, and workflow execution tracking.
  */
 
-import { AdOptimizationAuditLogsModule } from '@api/collections/ad-optimization-audit-logs/ad-optimization-audit-logs.module';
-import { AdOptimizationConfigsModule } from '@api/collections/ad-optimization-configs/ad-optimization-configs.module';
-import { AdOptimizationRecommendationsModule } from '@api/collections/ad-optimization-recommendations/ad-optimization-recommendations.module';
 import { AdPerformanceModule } from '@api/collections/ad-performance/ad-performance.module';
 import { AgentGoalsModule } from '@api/collections/agent-goals/agent-goals.module';
 import { AgentThreadsModule } from '@api/collections/agent-threads/agent-threads.module';
@@ -229,9 +226,6 @@ import { Module } from '@nestjs/common';
     ByokModule,
     FalModule,
     ModelsModule,
-    AdOptimizationAuditLogsModule,
-    AdOptimizationConfigsModule,
-    AdOptimizationRecommendationsModule,
     AdPerformanceModule,
     AgentGoalsModule,
     AgentThreadsModule,

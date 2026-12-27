@@ -87,7 +87,7 @@ describe.skipIf(!connectionString)('Library moves over HTTP', () => {
     allowedBrandIds?: string[],
   ): AuthenticatedUser => ({
     ...session(userId),
-    ...(allowedBrandIds ? { allowedBrandIds } : {}),
+    ...(allowedBrandIds ? { allowedBrandIds, sharedCharactersIn: orgA } : {}),
     apiKeyId,
     isApiKey: true,
     scopes: [ApiKeyScope.IMAGES_UPDATE],
@@ -116,8 +116,11 @@ describe.skipIf(!connectionString)('Library moves over HTTP', () => {
       req.user = user;
       const allowed = user.allowedBrandIds;
       if (allowed) {
-        await assertRequestWithinKeyBrands(req, allowed, (ids) =>
-          findRecordOutsideBrands(guarded, orgA, allowed, ids),
+        await assertRequestWithinKeyBrands(
+          req,
+          { brandIds: allowed, sharedCharactersIn: orgA },
+          (ids, usable) =>
+            findRecordOutsideBrands(guarded, orgA, allowed, ids, usable),
         );
       }
       return true;
