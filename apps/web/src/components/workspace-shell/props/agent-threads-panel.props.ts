@@ -159,6 +159,7 @@ export interface AgentThreadsLoadMoreProps {
 }
 
 export interface AgentThreadPictureProps {
+  isCompact?: boolean;
   brand?: AgentThreadBrand;
   /** Marked on the picture while it runs, needs the person or has failed. */
   status: ThreadListStatus;

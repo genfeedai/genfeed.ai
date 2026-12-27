@@ -1277,13 +1277,15 @@
     "actions": "Acciones para {title}",
     "empty": "No hay hilos activos",
     "filters": {
+      "rowSize": "Tamaño de fila",
+      "large": "Grande",
+      "compact": "Compacto",
       "owner": "Propietario",
       "ownerAll": "Todos",
       "ownerMine": "Míos",
       "ownerShared": "Compartidos conmigo"
     },
     "groups": {
-      "earlier": "Anteriores",
       "needsYou": "Te necesita",
       "readyForReview": "Listo para revisar",
       "resolved": "Resueltos",
@@ -1308,7 +1310,6 @@
     "loadMoreResolved": "Cargar más resueltos",
     "loading": "Cargando hilos",
     "noMatches": "Ningún hilo coincide.",
-    "nothingNeedsYou": "Nada te necesita.",
     "reopen": "Reabrir",
     "resolve": "Resolver",
     "resolved": "Resuelto",

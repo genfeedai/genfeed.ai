@@ -262,6 +262,7 @@
     "queueTitle": "Próximas 24 horas"
   },
   "release": {
+    "openScheduledPost": "Abrir publicación programada",
     "actions": {
       "openDraft": "Abrir borrador",
       "openDraftOnPlatform": "Abrir borrador en {platform}",

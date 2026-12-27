@@ -27,10 +27,19 @@ import { UsersController } from '@api/collections/users/controllers/users.contro
 import { UsersNotificationInboxController } from '@api/collections/users/controllers/users-notification-inbox.controller';
 import { UsersNotificationPreferencesController } from '@api/collections/users/controllers/users-notification-preferences.controller';
 import { UsersRelationshipsController } from '@api/collections/users/controllers/users-relationships.controller';
+import { WorkflowExecutionOutputsController } from '@api/collections/workflow-executions/controllers/workflow-execution-outputs.controller';
+import { WorkflowExecutionsController } from '@api/collections/workflow-executions/controllers/workflow-executions.controller';
+import { WorkflowBatchController } from '@api/collections/workflows/controllers/workflow-batch.controller';
+import { WorkflowBuilderController } from '@api/collections/workflows/controllers/workflow-builder.controller';
+import { WorkflowCrudController } from '@api/collections/workflows/controllers/workflow-crud.controller';
+import { WorkflowExecutionController } from '@api/collections/workflows/controllers/workflow-execution.controller';
+import { WorkflowMarketplaceController } from '@api/collections/workflows/controllers/workflow-marketplace.controller';
+import { WorkflowWebhookManagementController } from '@api/collections/workflows/controllers/workflow-webhook-management.controller';
 import { OnboardingController } from '@api/endpoints/onboarding/onboarding.controller';
 import { AgentBrandContextController } from '@api/services/agent-orchestrator/agent-brand-context.controller';
 import { AgentPublishApprovalController } from '@api/services/agent-orchestrator/agent-publish-approval.controller';
 import { AgentStudioHandoffController } from '@api/services/agent-orchestrator/agent-studio-handoff.controller';
+import { AgentWorkflowsController } from '@api/workflows/agent-workflows.controller';
 /**
  * The controllers that hold a member to their assigned brands (#14151). Each
  * case runs the real guard against the real handler's metadata. Report and
@@ -548,6 +557,48 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [AgentStudioHandoffController, 'create'],
   [AgentStudioHandoffController, 'consume'],
   [AgentBrandContextController, 'getSnapshot'],
+  [WorkflowBatchController, 'startBatchExecution'],
+  [WorkflowBuilderController, 'getNodeRegistry'],
+  [WorkflowBuilderController, 'getNodeDefinition'],
+  [WorkflowBuilderController, 'validateNodeConnection'],
+  [WorkflowBuilderController, 'generateWorkflow'],
+  [WorkflowBuilderController, 'importWorkflow'],
+  [WorkflowBuilderController, 'getWorkflowInterface'],
+  [WorkflowBuilderController, 'validateWorkflowReference'],
+  [WorkflowBuilderController, 'validateWorkflow'],
+  [WorkflowCrudController, 'create'],
+  [WorkflowCrudController, 'findAll'],
+  [WorkflowCrudController, 'exportComfyUI'],
+  [WorkflowCrudController, 'findOne'],
+  [WorkflowCrudController, 'update'],
+  [WorkflowCrudController, 'remove'],
+  [WorkflowExecutionController, 'execute'],
+  [WorkflowExecutionController, 'executePartial'],
+  [WorkflowExecutionController, 'resumeExecution'],
+  [WorkflowExecutionController, 'getCreditsEstimate'],
+  [WorkflowExecutionController, 'getCreditsEstimateForInputs'],
+  [WorkflowExecutionController, 'getVariationsQuote'],
+  [WorkflowExecutionController, 'getRunVariations'],
+  [WorkflowExecutionController, 'getExecutionLogs'],
+  [WorkflowExecutionController, 'submitApproval'],
+  [WorkflowExecutionController, 'patchNodes'],
+  [WorkflowMarketplaceController, 'getMostUsed'],
+  [WorkflowWebhookManagementController, 'generateWebhook'],
+  [WorkflowWebhookManagementController, 'patchWebhook'],
+  [WorkflowWebhookManagementController, 'deleteWebhook'],
+  [WorkflowWebhookManagementController, 'getWebhookInfo'],
+  [WorkflowExecutionsController, 'findAll'],
+  [WorkflowExecutionsController, 'findAdminFailures'],
+  [WorkflowExecutionsController, 'resolveAdminFailure'],
+  [WorkflowExecutionsController, 'getExecutionStats'],
+  [WorkflowExecutionsController, 'getBatchResults'],
+  [WorkflowExecutionsController, 'findOne'],
+  [WorkflowExecutionsController, 'create'],
+  [WorkflowExecutionsController, 'update'],
+  [WorkflowExecutionOutputsController, 'getOutputs'],
+  [AgentWorkflowsController, 'createWorkflow'],
+  [AgentWorkflowsController, 'getWorkflow'],
+  [AgentWorkflowsController, 'applyEvent'],
   [TrendsController, 'getTrends'],
   [TrendsController, 'getTrendIdeas'],
   [TrendsController, 'refreshTrends'],

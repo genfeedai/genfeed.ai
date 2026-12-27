@@ -10,6 +10,7 @@ import {
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CreditTransactionCategory } from '@genfeedai/contracts';
 import { PrismaClient, WorkflowExecutionStatus } from '@genfeedai/prisma';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -221,6 +222,48 @@ describe.skipIf(!connectionString)(
         expect(total).toBe(expected);
       },
     );
+
+    it.each([
+      ['every run, without a limit', undefined, 'user', 31],
+      [
+        'the runs of their brand and their own batches',
+        ['brand-a'],
+        'user',
+        15,
+      ],
+      ["no batch run of somebody else's", ['brand-a'], 'teammate', 11],
+      ['no agent run without a brand of theirs', [], 'teammate', 3],
+    ])('shows and totals %s', async (_name, brands, viewer, expected) => {
+      const db = database();
+      const query = { viewerId: named(viewer) };
+      const read = async () => {
+        const listed = await db.workflowExecution.findMany({
+          select: { id: true },
+          where: buildCustomerExecutionWhere(
+            organizationId,
+            query,
+            workflowIds(),
+          ),
+        });
+        const perRun = await readWorkflowExecutionCharges(
+          db,
+          organizationId,
+          listed.map(({ id }) => id),
+        );
+        return {
+          listed: [...perRun.values()].reduce((sum, value) => sum + value, 0),
+          total: await readTotalWorkflowExecutionCharges(
+            db,
+            organizationId,
+            buildCustomerExecutionSql(organizationId, query, workflowIds()),
+          ),
+        };
+      };
+
+      await expect(
+        brands ? runWithBrandLimit(brands.map(named), read) : read(),
+      ).resolves.toEqual({ listed: expected, total: expected });
+    });
 
     it('nets a refund off the run it belongs to', async () => {
       const db = database();
