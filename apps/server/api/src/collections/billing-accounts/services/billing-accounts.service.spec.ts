@@ -447,6 +447,70 @@ describe('BillingAccountsService', () => {
     });
   });
 
+  describe('requirePurchaser', () => {
+    it.each<[string, (w: World) => void]>([
+      [
+        'a workspace owner',
+        (w) => w.orgRole('org_1', 'buyer', MemberRole.OWNER),
+      ],
+      [
+        'a workspace admin',
+        (w) => w.orgRole('org_1', 'buyer', MemberRole.ADMIN),
+      ],
+      [
+        'a member who administers the billing account',
+        (w) => {
+          w.orgRole('org_1', 'buyer', MemberRole.CREATOR);
+          w.billingRole(
+            'ba_1',
+            'buyer',
+            BillingAccountMemberRole.ADMINISTRATOR,
+          );
+        },
+      ],
+    ])('lets %s spend', async (_name, arrange) => {
+      const w = sharedAccount();
+      arrange(w);
+
+      await expect(
+        w.service.requirePurchaser('org_1', 'buyer'),
+      ).resolves.toBeUndefined();
+    });
+
+    it.each<[string, (w: World) => void]>([
+      ['a plain member', () => undefined],
+      [
+        'a member who may only view billing',
+        (w) => w.billingRole('ba_1', 'buyer', BillingAccountMemberRole.VIEWER),
+      ],
+      [
+        'an owner of another workspace',
+        (w) => w.orgRole('org_2', 'buyer', MemberRole.OWNER),
+      ],
+      [
+        'the owner of another billing account',
+        (w) => w.billingRole('ba_2', 'buyer', BillingAccountMemberRole.OWNER),
+      ],
+    ])('tells %s who can', async (_name, arrange) => {
+      const w = sharedAccount();
+      w.orgRole('org_1', 'buyer', MemberRole.CREATOR);
+      arrange(w);
+
+      await expect(
+        w.service.requirePurchaser('org_1', 'buyer'),
+      ).rejects.toThrow('An owner or admin of this workspace can do this.');
+    });
+
+    it('refuses a member of a workspace without a billing account', async () => {
+      const w = sharedAccount();
+      w.orgRole('org_2', 'buyer', MemberRole.CREATOR);
+
+      await expect(
+        w.service.requirePurchaser('org_2', 'buyer'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+  });
+
   describe('linkOrganization', () => {
     it('merges the organization wallet into the shared wallet and repoints its billing records, under the target organization tenant', async () => {
       const w = sharedAccount();
@@ -727,6 +791,29 @@ describe('BillingAccountsService', () => {
           organizationId: 'org_9',
         }),
       ]);
+    });
+
+    it('lets the person who signed up make the first payment', async () => {
+      const w = newOrganization();
+
+      const account = await w.service.ensureForOrganization({
+        organizationId: 'org_9',
+        planTier: SubscriptionTier.FREE,
+        userId: 'user_9',
+      });
+
+      await expect(
+        w.service.requireRole(
+          account.id,
+          'user_9',
+          BillingAccountMemberRole.ADMINISTRATOR,
+        ),
+      ).resolves.toBe(BillingAccountMemberRole.OWNER);
+      await expect(
+        w.service.requirePurchaser('org_9', 'user_9'),
+      ).resolves.toBeUndefined();
+      const snapshot = await w.service.getSnapshot('org_9', 'user_9');
+      expect(snapshot.capabilities.canCheckout).toBe(true);
     });
 
     it('labels a new account as asked', async () => {

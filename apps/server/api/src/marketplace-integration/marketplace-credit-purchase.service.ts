@@ -1,4 +1,5 @@
 import { BetterAuthService } from '@api/auth/better-auth/better-auth.service';
+import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
 import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
@@ -63,6 +64,7 @@ export class MarketplaceCreditPurchaseService {
     private readonly creditsUtilsService: CreditsUtilsService,
     private readonly creditTransactionsService: CreditTransactionsService,
     private readonly betterAuthService: BetterAuthService,
+    private readonly billingAccountsService: BillingAccountsService,
   ) {}
 
   @HandleErrors('pay for marketplace listing with credits', 'marketplace')
@@ -93,6 +95,16 @@ export class MarketplaceCreditPurchaseService {
       throw new ConflictException(ATTEMPT_ENDED_MESSAGE);
     }
 
+    // An attempt that already took credits may finish, whatever happened to the
+    // buyer's role since: stopping it would leave the credits taken for nothing.
+    const alreadyCharged = await this.chargedCredits(organizationId, callKey);
+    if (alreadyCharged === null) {
+      await this.billingAccountsService.requirePurchaser(
+        organizationId,
+        userId,
+      );
+    }
+
     // Both tokens are signed before any credit moves, so a signing failure
     // cannot leave credits taken with no way to record or undo the purchase.
     const recordToken = await this.serviceToken(
@@ -105,7 +117,6 @@ export class MarketplaceCreditPurchaseService {
     // A retry of an attempt that already took credits keeps the amount it
     // took, whatever the listing costs now: the marketplace then records, or
     // refuses, that same amount, and a refusal returns exactly what was taken.
-    const alreadyCharged = await this.chargedCredits(organizationId, callKey);
     const credits = alreadyCharged ?? (await this.quotePrice(listingId));
 
     await this.takeCredits({

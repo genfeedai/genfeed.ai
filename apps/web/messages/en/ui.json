@@ -921,7 +921,11 @@
       "updatedAt": "Updated At"
     }
   },
+  "buyerOnly": {
+    "askOwner": "An owner or admin can do this."
+  },
   "creditsStatus": {
+    "askOwner": "Ask an owner or admin",
     "buyCredits": "Buy credits",
     "lowLabel": "Usage running low",
     "lowMessage": "Top up so generations and automations do not get blocked.",

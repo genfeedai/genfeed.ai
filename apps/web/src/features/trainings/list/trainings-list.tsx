@@ -11,6 +11,7 @@ import { hasTrainingAccess } from '@genfeedai/pricing';
 import { openModal } from '@helpers/ui/modal/modal.helper';
 import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import type { ContentProps } from '@props/layout/content.props';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import { createSummaryRowSidebar } from '@ui/display/table/summary-row-sidebar';
 import AppTable from '@ui/display/table/Table';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
@@ -206,11 +207,13 @@ export default function TrainingsList({
       <EmptyState
         surface="card"
         actions={
-          <Button asChild variant={ButtonVariant.DEFAULT} withWrapper={false}>
-            <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
-              Get {TRAINING_UPGRADE_TIER_LABEL}
-            </Link>
-          </Button>
+          <BuyerOnly>
+            <Button asChild variant={ButtonVariant.DEFAULT} withWrapper={false}>
+              <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
+                Get {TRAINING_UPGRADE_TIER_LABEL}
+              </Link>
+            </Button>
+          </BuyerOnly>
         }
         icon={Lock}
         title={`Unlock trainings with ${TRAINING_UPGRADE_TIER_LABEL}`}

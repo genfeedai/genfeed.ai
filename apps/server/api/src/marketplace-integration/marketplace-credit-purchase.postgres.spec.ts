@@ -22,6 +22,7 @@ import { MarketplaceCreditPurchaseService } from '@api/marketplace-integration/m
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import {
   ActivitySource,
+  BillingAccountMemberRole,
   CreditTransactionCategory,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
@@ -193,6 +194,13 @@ describe.skipIf(!connectionString)(
           userId,
         },
       });
+      await db.billingAccountMember.create({
+        data: {
+          billingAccountId,
+          role: BillingAccountMemberRole.OWNER,
+          userId,
+        },
+      });
       await db.creditBalance.create({
         data: { balance, billingAccountId, organizationId },
       });
@@ -287,6 +295,7 @@ describe.skipIf(!connectionString)(
         credits,
         transactions,
         { signServiceToken } as unknown as BetterAuthService,
+        new BillingAccountsService(prisma, logger),
       );
     });
 
@@ -297,6 +306,7 @@ describe.skipIf(!connectionString)(
       await db.creditTransaction.deleteMany({ where: scoped });
       await db.creditBalance.deleteMany({ where: scoped });
       await db.organization.deleteMany({ where: { id: organizationId } });
+      await db.billingAccountMember.deleteMany({ where: { billingAccountId } });
       await db.billingAccount.deleteMany({ where: { id: billingAccountId } });
       await db.user.deleteMany({ where: { id: userId } });
     });
@@ -601,6 +611,40 @@ describe.skipIf(!connectionString)(
       expect(await balance()).toBe(5000);
       expect(await ledger()).toEqual([]);
       expect(marketplace.recordCalls).toBe(0);
+    });
+
+    const revokeBillingRole = () =>
+      database().billingAccountMember.updateMany({
+        data: { isDeleted: true },
+        where: { billingAccountId, userId },
+      });
+
+    it('takes nothing from a member who may not spend for the workspace', async () => {
+      await seedWallet(5000);
+      await revokeBillingRole();
+
+      await expect(pay()).rejects.toMatchObject({
+        message: 'An owner or admin of this workspace can do this.',
+        status: 403,
+      });
+
+      expect(await balance()).toBe(5000);
+      expect(await ledger()).toEqual([]);
+      expect(marketplace.recordCalls).toBe(0);
+    });
+
+    it('lets an attempt that took the credits finish after the buyer lost the right', async () => {
+      await seedWallet(5000);
+      marketplace.recordMode = 'down';
+      marketplace.refundMode = 'down';
+      await expect(pay()).rejects.toThrow('could not confirm');
+      await revokeBillingRole();
+
+      marketplace.recordMode = 'ok';
+
+      expect((await pay()).purchaseId).toBe('purchase-1');
+      expect(await balance()).toBe(5000 - GEN_PRICE);
+      await expect(pay('attempt-2')).rejects.toMatchObject({ status: 403 });
     });
 
     it('takes nothing for a listing that cannot be paid in credits', async () => {

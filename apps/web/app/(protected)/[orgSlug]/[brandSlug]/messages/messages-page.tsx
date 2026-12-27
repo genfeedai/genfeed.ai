@@ -34,6 +34,7 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { replaceSearchParams } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import { SocialMessagesService } from '@services/social/messages.service';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
@@ -172,12 +173,13 @@ export default function MessagesPage() {
         : !moduleAccess.isAllowed && moduleAccess.reason === 'unreleased'
           ? translateModules('unreleasedHelp')
           : undefined;
-  const blockedSettingsHref =
-    !moduleAccess.isAllowed && moduleAccess.reason === 'subscription-required'
-      ? settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)
-      : !moduleAccess.isAllowed && moduleAccess.reason === 'disabled'
-        ? orgHref(APP_ROUTES.APPS.ORGANIZATION)
-        : undefined;
+  const isSubscriptionRequired =
+    !moduleAccess.isAllowed && moduleAccess.reason === 'subscription-required';
+  const blockedSettingsHref = isSubscriptionRequired
+    ? settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)
+    : !moduleAccess.isAllowed && moduleAccess.reason === 'disabled'
+      ? orgHref(APP_ROUTES.APPS.ORGANIZATION)
+      : undefined;
   const workspaceNavPanel = useWorkspaceNavPanel();
   const searchParams = useSearchParams();
   const getMessagesService = useAuthedService((token: string) =>
@@ -602,6 +604,15 @@ export default function MessagesPage() {
   const isConversationNavProjected = Boolean(
     workspaceNavPanel?.portalTargets.length,
   );
+  const blockedSettingsLink = blockedSettingsHref ? (
+    <Button asChild size={ButtonSize.SM} variant={ButtonVariant.LINK}>
+      <Link href={blockedSettingsHref}>
+        {translateModules(
+          isSubscriptionRequired ? 'manageSubscription' : 'manageModules',
+        )}
+      </Link>
+    </Button>
+  ) : null;
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
       <h1 className="sr-only">{translate('title')}</h1>
@@ -616,22 +627,13 @@ export default function MessagesPage() {
                 </p>
               ) : null}
             </AlertDescription>
-            {blockedSettingsHref ? (
+            {blockedSettingsLink ? (
               <AlertActions>
-                <Button
-                  asChild
-                  size={ButtonSize.SM}
-                  variant={ButtonVariant.LINK}
-                >
-                  <Link href={blockedSettingsHref}>
-                    {translateModules(
-                      !moduleAccess.isAllowed &&
-                        moduleAccess.reason === 'subscription-required'
-                        ? 'manageSubscription'
-                        : 'manageModules',
-                    )}
-                  </Link>
-                </Button>
+                {isSubscriptionRequired ? (
+                  <BuyerOnly>{blockedSettingsLink}</BuyerOnly>
+                ) : (
+                  blockedSettingsLink
+                )}
               </AlertActions>
             ) : null}
           </Alert>
