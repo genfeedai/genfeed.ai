@@ -343,7 +343,7 @@ describe('MenuShared', () => {
     mockPathname.value = '/acme/moonrise-studio/workspace/overview';
     render(
       <MenuShared
-        backHref="/settings/personal"
+        backHref="/acme/~/library/assets"
         config={{
           logoHref: '/',
           items: [{ href: '/workspace/overview', label: 'Dashboard' }],

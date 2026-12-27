@@ -29,6 +29,8 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
   }),
 }));
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn() }),
 }));
 vi.mock('@/hooks/feature-flags/use-feature-flag', () => ({

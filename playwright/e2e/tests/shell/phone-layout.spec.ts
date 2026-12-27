@@ -18,23 +18,17 @@ test.describe('Shell — phone layout', () => {
   }) => {
     await assertRouteRenders(page, brandPath(APP_ROUTES.SETTINGS.BRAND_USAGE));
 
-    const header = page.getByTestId('page-header');
-    const title = await header.getByTestId('page-header-title').boundingBox();
-    const save = await header
-      .getByRole('button', { name: 'Export Credits' })
-      .boundingBox();
-    const tabs = await header.getByTestId('section-topbar-tabs').boundingBox();
-    const filters = await header
+    const window = page.getByTestId('settings-modal-page');
+    const tabs = await window.getByTestId('section-topbar-tabs').boundingBox();
+    const filters = await window
       .getByRole('button', { name: /^Filters/ })
       .boundingBox();
-    if (!title || !save || !tabs || !filters) {
-      throw new Error('Expected the title, button, tabs and Filters to show');
+    if (!tabs || !filters) {
+      throw new Error('Expected the tabs and Filters to show');
     }
 
     const middle = (box: { height: number; y: number }) =>
       box.y + box.height / 2;
-    expect(Math.abs(middle(save) - middle(title))).toBeLessThan(6);
-    expect(tabs.y).toBeGreaterThanOrEqual(title.y + title.height);
     expect(Math.abs(middle(filters) - middle(tabs))).toBeLessThan(6);
     expect(filters.x + filters.width).toBeLessThanOrEqual(390);
   });

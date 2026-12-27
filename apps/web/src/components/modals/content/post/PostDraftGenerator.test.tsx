@@ -32,7 +32,10 @@ vi.mock('@genfeedai/services/core/notifications.service', () => ({
   NotificationsService: { getInstance: () => ({ error: mocks.error }) },
 }));
 vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ href: (path: string) => `/acme/main${path}` }),
+  useOrgUrl: () => ({
+    brandSlug: 'brand',
+    href: (path: string) => `/acme/main${path}`,
+  }),
 }));
 vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({ brandId: 'brand-workspace' }),

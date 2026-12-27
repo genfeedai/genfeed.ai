@@ -1,8 +1,10 @@
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { ISetting } from '@genfeedai/contracts/interfaces';
 import type { Page, Route } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { SettingsPage } from '../../pages/settings.page';
+import { brandPath } from '../../utils/app-chrome';
 import { selectVisibleRadixOption } from '../../utils/radix-select';
 
 /**
@@ -123,7 +125,7 @@ test.describe('Personal Settings', () => {
         }),
       );
 
-      await settingsPage.goto();
+      await settingsPage.open(brandPath(APP_ROUTES.WORKSPACE.OVERVIEW));
 
       await expect(settingsPage.accountMenuAvatar).toBeVisible();
       await expect(settingsPage.accountMenuAvatar).toHaveAccessibleName(
@@ -137,14 +139,11 @@ test.describe('Personal Settings', () => {
       const settingsPage = new SettingsPage(authenticatedPage);
       await authenticatedPage.route(USER_AVATAR_URL, (route) => route.abort());
 
-      await settingsPage.goto();
+      await settingsPage.open(brandPath(APP_ROUTES.WORKSPACE.OVERVIEW));
 
       await expect(settingsPage.accountMenuAvatar).toHaveCount(0);
       await expect(
-        authenticatedPage
-          .getByTestId('app-rail-account')
-          .getByRole('button', { name: 'Open account menu' })
-          .getByText('TU', { exact: true }),
+        settingsPage.accountMenuTrigger.getByText('TU', { exact: true }),
       ).toBeVisible();
     });
   });

@@ -203,11 +203,16 @@ describe('SettingsModal', () => {
     expect(screen.queryByTestId('settings-modal')).not.toBeInTheDocument();
   });
 
-  it.each(['agents', 'credits'])('insets the bare %s page', async (page) => {
-    modal.pageId = `organization/${page}`;
+  it.each([
+    'organization/agents',
+    'organization/credits',
+    'personal/personal',
+    'personal/notifications',
+  ])('insets the bare %s page', async (pageId) => {
+    modal.pageId = pageId;
     render(<SettingsModal />);
     const stub = await screen.findByTestId('page-stub');
-    expect(stub).toHaveTextContent(`organization:${page}`);
+    expect(stub).toHaveTextContent(pageId.replace('/', ':'));
     expect(stub.parentElement).toHaveClass('p-5', 'sm:p-6');
   });
 

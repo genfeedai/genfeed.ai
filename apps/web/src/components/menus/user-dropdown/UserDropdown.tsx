@@ -64,6 +64,50 @@ interface UserDropdownProps {
   side?: 'top' | 'bottom' | 'right';
 }
 
+/**
+ * Each entry opens the Settings window on that scope. Only rendered in the open
+ * menu: its links read the page's query, and reading that while a page renders
+ * ahead of a request would leave the whole menu out of the HTML.
+ */
+function SettingsItems({ scope }: { scope: 'all' | 'user' }) {
+  const settingsHref = useSettingsHref();
+  const items: DropdownItem[] = [
+    {
+      href: settingsHref(APP_ROUTES.SETTINGS.PERSONAL),
+      icon: User,
+      label: 'Personal',
+    },
+    ...(scope === 'user'
+      ? []
+      : [
+          {
+            href: settingsHref(APP_ROUTES.SETTINGS.GENERAL),
+            icon: Building2,
+            label: 'Organization',
+          },
+          {
+            href: settingsHref(APP_ROUTES.SETTINGS.BRANDS),
+            icon: Tag,
+            label: 'Brands',
+          },
+        ]),
+    {
+      href: settingsHref(APP_ROUTES.SETTINGS.HELP),
+      icon: CircleQuestionMark,
+      label: 'Help',
+    },
+  ];
+
+  return items.map((item) => (
+    <DropdownMenuItem key={item.href} asChild>
+      <Link href={item.href} className="cursor-pointer">
+        <item.icon className="size-4" />
+        {item.label}
+      </Link>
+    </DropdownMenuItem>
+  ));
+}
+
 export default function UserDropdown({
   admin,
   credits,
@@ -75,7 +119,6 @@ export default function UserDropdown({
   side = 'top',
   userName,
 }: UserDropdownProps) {
-  const settingsHref = useSettingsHref();
   const translateStart = useTranslations('common.signedOutStart');
   const isDesktopClient = useIsDesktopClient();
   const isMacBrowser = useIsMacBrowser();
@@ -83,37 +126,7 @@ export default function UserDropdown({
   // on a phone.
   const offersMacApp =
     !isDesktopClient && !isOnboarding && (isMacBrowser || Boolean(signedOut));
-  // Each entry opens the Settings window on that scope.
-  const allDropdownItems: DropdownItem[] = [
-    {
-      href: settingsHref(APP_ROUTES.SETTINGS.PERSONAL),
-      icon: User,
-      label: 'Personal',
-    },
-    {
-      href: settingsHref(APP_ROUTES.SETTINGS.GENERAL),
-      icon: Building2,
-      label: 'Organization',
-    },
-    {
-      href: settingsHref(APP_ROUTES.SETTINGS.BRANDS),
-      icon: Tag,
-      label: 'Brands',
-    },
-    {
-      href: settingsHref(APP_ROUTES.SETTINGS.HELP),
-      icon: CircleQuestionMark,
-      label: 'Help',
-    },
-  ];
   const hasAccountPages = !isOnboarding && !signedOut;
-  const dropdownItems = !hasAccountPages
-    ? []
-    : settingsScope === 'user'
-      ? allDropdownItems.filter((item) =>
-          ['Personal', 'Help'].includes(item.label),
-        )
-      : allDropdownItems;
 
   return (
     <DropdownMenu modal={false}>
@@ -180,14 +193,7 @@ export default function UserDropdown({
             </Link>
           </DropdownMenuItem>
         ) : null}
-        {dropdownItems.map((item) => (
-          <DropdownMenuItem key={item.href} asChild>
-            <Link href={item.href} className="cursor-pointer">
-              <item.icon className="size-4" />
-              {item.label}
-            </Link>
-          </DropdownMenuItem>
-        ))}
+        {hasAccountPages ? <SettingsItems scope={settingsScope} /> : null}
         {offersMacApp ? (
           <DropdownMenuItem asChild>
             <a
@@ -213,7 +219,7 @@ export default function UserDropdown({
             </Link>
           </DropdownMenuItem>
         ) : null}
-        {dropdownItems.length > 0 ? <DropdownMenuSeparator /> : null}
+        {hasAccountPages ? <DropdownMenuSeparator /> : null}
         {signedOut ? null : (
           <DropdownMenuItem asChild>
             <Link href={APP_ROUTES.LOGOUT} className="cursor-pointer">

@@ -49,6 +49,7 @@ const pushMock = vi.fn();
 const replaceMock = vi.fn();
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/',
   useRouter: () => ({
     push: pushMock,

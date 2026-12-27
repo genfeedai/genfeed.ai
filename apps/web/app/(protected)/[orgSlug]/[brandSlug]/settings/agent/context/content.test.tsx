@@ -29,7 +29,10 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ href: (path: string) => `/acme/brand${path}` }),
+  useOrgUrl: () => ({
+    brandSlug: 'brand',
+    href: (path: string) => `/acme/brand${path}`,
+  }),
 }));
 
 vi.mock('@ui/layout/container/Container', () => ({

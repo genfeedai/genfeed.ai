@@ -218,7 +218,7 @@ describe('TikTok and Instagram playback in the app', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View plans' })).toHaveAttribute(
       'href',
-      expect.stringMatching(/^\/acme\//),
+      expect.stringContaining('settings=organization%2Fsubscription'),
     );
   });
 

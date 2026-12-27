@@ -1,4 +1,3 @@
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { testId } from '@genfeedai/helpers/testing/test-id.helper';
 import type { Task } from '@services/management/tasks.service';
 import { describe, expect, it } from 'vitest';
@@ -126,14 +125,7 @@ describe('operator-shell helpers', () => {
     expect(resolveBrandSwitchSurfacePath('/storyboard')).toBe('/storyboard');
   });
 
-  it('maps brand-only settings to the org brands hub when leaving brand scope', () => {
-    expect(resolveOrganizationScopePath(APP_ROUTES.SETTINGS.PUBLISHING)).toBe(
-      APP_ROUTES.SETTINGS.BRANDS,
-    );
-    expect(
-      resolveOrganizationScopePath(APP_ROUTES.SETTINGS.BRAND_KIT_VOICE),
-    ).toBe(APP_ROUTES.SETTINGS.BRANDS);
-    // Shared surfaces keep their path under org scope.
+  it('keeps shared surfaces when leaving brand scope', () => {
     expect(resolveOrganizationScopePath('/library/references')).toBe(
       '/library/references',
     );

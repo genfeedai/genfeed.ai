@@ -45,7 +45,8 @@ interface BuildScopeCommandsOptions {
 
 /**
  * `href` opens the Settings window over the agent conversation. When the page
- * on screen already has that organization and brand, it opens there instead.
+ * on screen has that organization and brand, or the settings are the person's
+ * own, it opens there instead.
  */
 function openOverCurrentPage(href: string): string {
   const target = new URL(href, window.location.origin);
@@ -56,7 +57,7 @@ function openOverCurrentPage(href: string): string {
     !wanted.orgSlug || wanted.orgSlug === current.orgSlug;
   const isSameBrand =
     !wanted.brandSlug || wanted.brandSlug === current.brandSlug;
-  if (!pageId || !current.orgSlug || !isSameOrganization || !isSameBrand) {
+  if (!pageId || !isSameOrganization || !isSameBrand) {
     return href;
   }
 

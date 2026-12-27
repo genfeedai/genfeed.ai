@@ -64,8 +64,9 @@ test.describe('Brand Skills settings', () => {
 
     for (const facet of ['Runs on', 'Source', 'Modality', 'Stage']) {
       await openFilterFacet(authenticatedPage, facet, field);
+      // One Escape closes the whole menu; a second would close the window.
       await authenticatedPage.keyboard.press('Escape');
-      await authenticatedPage.keyboard.press('Escape');
+      await expect(authenticatedPage.getByRole('menu')).toHaveCount(0);
     }
   });
 

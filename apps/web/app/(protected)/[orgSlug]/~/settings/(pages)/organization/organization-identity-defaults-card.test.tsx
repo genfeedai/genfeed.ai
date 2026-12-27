@@ -49,6 +49,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsHref: () => (path: string) => path.slice(path.indexOf('?')),
   useSettingsModalHref: () => (pageId: string) =>
     `?settings=${encodeURIComponent(pageId)}`,
 }));
@@ -224,6 +225,7 @@ vi.mock('@utils/media/ingredient-type.util', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/',
   useRouter: () => ({
     push: mocks.push,

@@ -94,6 +94,8 @@ const ORGANIZATION_PAGES_WITH_CONTAINER: readonly string[] = [
   'usage',
 ];
 
+const PAGE_INSET_CLASS = 'p-5 sm:p-6';
+
 /** The pages of one scope, in menu order. */
 function buildItems({
   hasModules,
@@ -159,7 +161,7 @@ function ScopePage({
       ) : (
         <div
           className={cn(
-            'p-5 sm:p-6',
+            PAGE_INSET_CLASS,
             parsed.page === 'general' && 'mx-auto max-w-4xl',
           )}
         >
@@ -168,7 +170,12 @@ function ScopePage({
       );
     }
     case 'personal':
-      return <PersonalSettingsPages page={parsed.page} />;
+      // No personal page brings its own Container.
+      return (
+        <div className={PAGE_INSET_CLASS}>
+          <PersonalSettingsPages page={parsed.page} />
+        </div>
+      );
   }
 }
 

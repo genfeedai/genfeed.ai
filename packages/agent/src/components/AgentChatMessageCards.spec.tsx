@@ -20,6 +20,13 @@ vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
   }),
 }));
 
+vi.mock('@hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({
+    brandSlug: 'brand',
+    href: (path: string) => `/acme/brand${path}`,
+  }),
+}));
+
 const IMAGE_ID = testId('image');
 
 const action = {

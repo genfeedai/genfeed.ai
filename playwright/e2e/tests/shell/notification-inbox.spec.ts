@@ -6,6 +6,7 @@ import {
   expect,
   test,
 } from '../../fixtures/auth.fixture';
+import { orgPath } from '../../utils/app-chrome';
 
 // Browser UI proof uses mocked HTTP. Recipient isolation is proven separately with real Postgres.
 async function mockInbox(page: Page, label: string, slug: string) {
@@ -193,7 +194,7 @@ for (const fixture of [
         userId: fixture.userId,
         organizationId: fixture.orgId,
       },
-      `/${fixture.slug}/~${APP_ROUTES.APPS.ROOT}`,
+      orgPath(APP_ROUTES.APPS.ROOT),
     );
     await page.route('**/v1/organizations**', async (route) => {
       if (

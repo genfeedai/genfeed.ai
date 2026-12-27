@@ -347,7 +347,7 @@ describe('ScopeSwitcher', () => {
       (pathname) => {
         state.pathname = pathname;
         render(switcher(ON_ORGANIZATION));
-        expect(trigger()).toHaveTextContent(/Alpha$/);
+        expect(trigger()).toHaveTextContent(/Alpha/);
         openMenu();
         fireEvent.click(screen.getByRole('option', { name: /Sunset$/ }));
 

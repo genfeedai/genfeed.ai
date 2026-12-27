@@ -86,7 +86,7 @@ test.describe('Knowledge context sidebar', () => {
   }) => {
     await page.setViewportSize({ height: 900, width: 1440 });
     await mockKnowledge(page);
-    await page.goto(`${ROUTE}?sourceId=source-a`);
+    await page.goto(`${ROUTE}&sourceId=source-a`);
 
     const sidebar = page.getByTestId('context-sidebar');
     const detail = page.getByTestId('knowledge-source-detail');

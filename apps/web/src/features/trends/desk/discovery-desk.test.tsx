@@ -63,6 +63,7 @@ const ITEM_ONE = buildItem({ key: 'trend:one', title: 'First signal' });
 const ITEM_TWO = buildItem({ key: 'trend:two', title: 'Second signal' });
 
 vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsHref: () => (path: string) => path.slice(path.indexOf('?')),
   useSettingsModalHref: () => (pageId: string) =>
     `?settings=${encodeURIComponent(pageId)}`,
 }));

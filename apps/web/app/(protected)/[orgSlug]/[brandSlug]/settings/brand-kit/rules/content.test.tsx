@@ -55,6 +55,7 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({
+    brandSlug: 'brand',
     href: (path: string) => `/acme/moonrise${path}`,
   }),
 }));

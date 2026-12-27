@@ -9,12 +9,12 @@ const MESSAGE = 'Knowledge could not be loaded.';
 
 /**
  * Measured on this page: the Retry action fits beside the message down to a
- * 390px-wide viewport and wraps under it from 375px. The shared Alert wraps
+ * 430px-wide viewport and wraps under it from 390px. The shared Alert wraps
  * once its body is narrower than the 12rem message basis, the gap and the
  * action together.
  */
-const BESIDE_VIEWPORT_WIDTHS = [1440, 390] as const;
-const WRAPPED_VIEWPORT_WIDTH = 375;
+const BESIDE_VIEWPORT_WIDTHS = [1440, 430] as const;
+const WRAPPED_VIEWPORT_WIDTH = 390;
 
 async function openFailedKnowledgeSources(
   page: Page,

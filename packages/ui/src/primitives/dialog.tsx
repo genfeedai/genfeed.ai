@@ -12,7 +12,10 @@ import {
   type HTMLAttributes,
   type ReactNode,
   use,
+  useEffect,
+  useEffectEvent,
   useId,
+  useState,
 } from 'react';
 import { useModalContentGlobalSideEffectCleanup } from '../utils/modal-global-side-effects';
 import { Button } from './button';
@@ -32,6 +35,12 @@ const InlineDialogContext = createContext<{
   close: () => void;
   titleId: string;
 } | null>(null);
+
+/**
+ * The inline dialogs open inside a modal, the newest last. Escape in the modal
+ * closes that one, and the modal itself only once none is open.
+ */
+const InlineDialogStackContext = createContext<Array<() => void> | null>(null);
 
 function DialogInlineProvider({
   children,
@@ -54,7 +63,6 @@ function DialogInlineProvider({
 
 function Dialog(props: ComponentProps<typeof DialogPrimitive.Root>) {
   const isInline = use(DialogInlineContext);
-  const titleId = useId();
 
   if (!isInline) {
     return <DialogPrimitive.Root {...props} />;
@@ -63,10 +71,36 @@ function Dialog(props: ComponentProps<typeof DialogPrimitive.Root>) {
     return null;
   }
   return (
-    <InlineDialogContext
-      value={{ close: () => props.onOpenChange?.(false), titleId }}
-    >
+    <InlineDialog onClose={() => props.onOpenChange?.(false)}>
       {props.children}
+    </InlineDialog>
+  );
+}
+
+function InlineDialog({
+  children,
+  onClose,
+}: {
+  children: ReactNode;
+  onClose: () => void;
+}) {
+  const stack = use(InlineDialogStackContext);
+  const titleId = useId();
+  const close = useEffectEvent(onClose);
+
+  // use-effect-audit: ignore registers the open dialog with the modal around it
+  useEffect(() => {
+    if (!stack) return;
+    const entry = () => close();
+    stack.push(entry);
+    return () => {
+      stack.splice(stack.indexOf(entry), 1);
+    };
+  }, [stack]);
+
+  return (
+    <InlineDialogContext value={{ close: onClose, titleId }}>
+      {children}
     </InlineDialogContext>
   );
 }
@@ -243,6 +277,7 @@ function ModalDialogContent({
   ...props
 }: DialogContentProps) {
   useModalContentGlobalSideEffectCleanup();
+  const [inlineDialogs] = useState<Array<() => void>>(() => []);
 
   return (
     <DialogPortal>
@@ -260,8 +295,18 @@ function ModalDialogContent({
             className,
           )}
           {...props}
+          onEscapeKeyDown={(event) => {
+            props.onEscapeKeyDown?.(event);
+            const closeInline = inlineDialogs.at(-1);
+            if (closeInline && !event.defaultPrevented) {
+              event.preventDefault();
+              closeInline();
+            }
+          }}
         >
-          {children}
+          <InlineDialogStackContext value={inlineDialogs}>
+            {children}
+          </InlineDialogStackContext>
           {showCloseButton ? (
             <DialogPrimitive.Close
               className={cn(CLOSE_BUTTON_CLASS_NAME, 'right-4 top-4')}

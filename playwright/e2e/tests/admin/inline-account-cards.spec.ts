@@ -282,7 +282,9 @@ test.describe('Inline account cards', () => {
     await expect(page.getByText('Inactive', { exact: true })).toHaveCount(2);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
-    await expect(page.getByText('Inactive', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('Inactive', { exact: true }).first(),
+    ).toBeVisible();
     await expect(
       page
         .getByTestId('settings-modal-page')

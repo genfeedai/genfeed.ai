@@ -416,14 +416,12 @@ describe('AgentRouteRewriteService', () => {
       'members',
       'models',
       'provider_keys',
+      'settings',
     ]);
     expect(scoped.data?.destinations).toEqual(
       destinations.map(([key, value]) => ({
         key,
-        href:
-          key === 'settings'
-            ? value.href
-            : `/genfeed-ai/${organizationKeys.has(key) ? '~' : 'launch-brand'}${value.href}`,
+        href: `/genfeed-ai/${organizationKeys.has(key) ? '~' : 'launch-brand'}${value.href}`,
       })),
     );
   });

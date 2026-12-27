@@ -34,6 +34,7 @@ export class SettingsPage {
   readonly localeTrigger: Locator;
   readonly appearanceTrigger: Locator;
   readonly agentModeTrigger: Locator;
+  readonly accountMenuTrigger: Locator;
   readonly accountMenuAvatar: Locator;
 
   // API keys (connectors/api-keys/content.tsx)
@@ -59,12 +60,11 @@ export class SettingsPage {
     this.localeTrigger = page.getByTestId('personal-locale-trigger');
     this.appearanceTrigger = page.getByTestId('personal-appearance-trigger');
     this.agentModeTrigger = page.getByTestId('personal-agent-mode-trigger');
-    // The user's account menu lives in the app rail, outside the settings
-    // navigation sidebar. Scope to its owner to avoid the mobile drawer copy.
-    this.accountMenuAvatar = page
-      .getByTestId('app-rail-account')
-      .getByRole('button', { name: 'Open account menu' })
-      .locator('img');
+    // In the sidebar, behind the window: only reachable while it is closed.
+    this.accountMenuTrigger = page
+      .getByRole('button', { name: /Open account menu$/ })
+      .first();
+    this.accountMenuAvatar = this.accountMenuTrigger.locator('img');
 
     // The empty list repeats the action, so take the first.
     this.generateApiKeyButton = this.modalPage

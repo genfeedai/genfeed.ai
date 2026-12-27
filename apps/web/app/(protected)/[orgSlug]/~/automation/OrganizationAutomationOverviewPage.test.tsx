@@ -64,6 +64,7 @@ vi.mock('next/link', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/acme/~/automation',
   useRouter: () => ({ push: mocks.push }),
 }));

@@ -81,6 +81,7 @@ vi.mock('next-intl', async () => {
 });
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/',
   useRouter: () => ({
     replace: mocks.replace,

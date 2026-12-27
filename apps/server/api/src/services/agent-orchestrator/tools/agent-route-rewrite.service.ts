@@ -214,7 +214,9 @@ export class AgentRouteRewriteService {
     }
 
     if (isAlreadyScoped) {
-      return `${existingScope.brandSlug ? createBrandAppRoute(slugs.orgSlug, existingScope.brandSlug, path) : createOrganizationAppRoute(slugs.orgSlug, path)}${suffix}`;
+      return existingScope.brandSlug
+        ? `${createBrandAppRoute(slugs.orgSlug, existingScope.brandSlug, path)}${suffix}`
+        : createOrganizationAppRoute(slugs.orgSlug, `${path}${suffix}`);
     }
 
     // Socials is one brand's accounts; the Settings modal lists it only
@@ -224,14 +226,14 @@ export class AgentRouteRewriteService {
     }
 
     if (ORG_LEVEL_ROUTE_PREFIXES.has(firstSegment)) {
-      return `${createOrganizationAppRoute(slugs.orgSlug, path)}${suffix}`;
+      return createOrganizationAppRoute(slugs.orgSlug, `${path}${suffix}`);
     }
 
     if (slugs.brandSlug) {
       return `${createBrandAppRoute(slugs.orgSlug, slugs.brandSlug, path)}${suffix}`;
     }
 
-    return `${createOrganizationAppRoute(slugs.orgSlug, path)}${suffix}`;
+    return createOrganizationAppRoute(slugs.orgSlug, `${path}${suffix}`);
   }
 
   private isScopeableInternalHref(href: string): boolean {

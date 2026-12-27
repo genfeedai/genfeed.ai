@@ -7,7 +7,10 @@ import ui from '../../../../../../apps/web/messages/en/ui.json';
 import BrandCompletenessCard from './BrandCompletenessCard';
 
 vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ href: (path: string) => `/acme/brand${path}` }),
+  useOrgUrl: () => ({
+    brandSlug: 'brand',
+    href: (path: string) => `/acme/brand${path}`,
+  }),
 }));
 
 function renderCard(brand: BrandForCompleteness) {

@@ -56,6 +56,8 @@ vi.mock('@/features/workflows/hooks/use-turbo-brand-ideas', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/',
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: mocks.push }),
 }));
 

@@ -135,7 +135,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         colorScheme,
       );
       const { reads, writes } = await mockKnowledge(page);
-      await page.goto(`${ROUTE}?page=3&view=all&sourceId=${SOURCE_ID}`);
+      await page.goto(`${ROUTE}&page=3&view=all&sourceId=${SOURCE_ID}`);
       const detail = page.getByTestId('knowledge-source-detail');
       await expect(detail).toBeVisible();
       await expect(detail).toContainText('Authorized recovery evidence.');
@@ -219,7 +219,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(new URL(page.url()).searchParams.get('page')).toBe('3');
       expect(new URL(page.url()).searchParams.get('view')).toBe('all');
       // Navigating to the same source after close opens the current panel again.
-      await page.goto(`${ROUTE}?page=3&view=all&sourceId=${SOURCE_ID}`);
+      await page.goto(`${ROUTE}&page=3&view=all&sourceId=${SOURCE_ID}`);
       await expect(page.getByTestId('knowledge-source-detail')).toBeVisible();
     });
   }
@@ -229,13 +229,13 @@ test('denied and unknown Knowledge deep links expose no source evidence', async 
   authenticatedPage: page,
 }) => {
   const { writes } = await mockKnowledge(page, true);
-  await page.goto(`${ROUTE}?sourceId=${SOURCE_ID}`);
+  await page.goto(`${ROUTE}&sourceId=${SOURCE_ID}`);
   await expect(page.getByText('Knowledge could not be loaded.')).toBeVisible();
   await expect(page.getByTestId('knowledge-source-detail')).toHaveCount(0);
   // Next development diagnostics retain console text in a hidden overlay; it must never be presented as source evidence.
   await expect(page.getByText('PRIVATE_DENIED_SOURCE')).not.toBeVisible();
   await expect(page.getByText('Authorized recovery evidence.')).toHaveCount(0);
-  await page.goto(`${ROUTE}?sourceId=unknown-source`);
+  await page.goto(`${ROUTE}&sourceId=unknown-source`);
   await expect(page.getByText('Knowledge could not be loaded.')).toBeVisible();
   await expect(page.getByTestId('knowledge-source-detail')).toHaveCount(0);
   expect(writes).toHaveLength(0);

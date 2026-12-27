@@ -62,6 +62,7 @@ vi.mock(
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({
+    brandSlug: 'brand',
     href: (path: string) => `/org-1/brand-1${path}`,
     orgHref: (path: string) => `/org-1${path}`,
   }),
