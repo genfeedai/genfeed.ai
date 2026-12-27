@@ -9,6 +9,7 @@ import type {
   UsageShare,
   UsageStatus,
 } from '@genfeedai/props/ui/feedback/usage-bar.props';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import UsageBar from '@ui/feedback/usage-bar/UsageBar';
 import { Button } from '@ui/primitives/button';
 import { DropdownMenuSeparator } from '@ui/primitives/dropdown-menu';
@@ -113,21 +114,23 @@ export default function CreditsMenuSection({
             {notice.message}
           </p>
         ) : null}
-        <Button
-          asChild
-          withWrapper={false}
-          variant={
-            isCritical ? ButtonVariant.DESTRUCTIVE : ButtonVariant.DEFAULT
-          }
-          textTransform="none"
-          className="w-full justify-center"
-          data-testid="account-credits-buy"
-        >
-          <Link href={href}>
-            <Plus className="size-4" aria-hidden />
-            {translateStatus('buyCredits')}
-          </Link>
-        </Button>
+        <BuyerOnly>
+          <Button
+            asChild
+            withWrapper={false}
+            variant={
+              isCritical ? ButtonVariant.DESTRUCTIVE : ButtonVariant.DEFAULT
+            }
+            textTransform="none"
+            className="w-full justify-center"
+            data-testid="account-credits-buy"
+          >
+            <Link href={href}>
+              <Plus className="size-4" aria-hidden />
+              {translateStatus('buyCredits')}
+            </Link>
+          </Button>
+        </BuyerOnly>
       </div>
     </div>
   );

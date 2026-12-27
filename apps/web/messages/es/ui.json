@@ -392,6 +392,7 @@
     "on": "Activado",
     "organization": "Organización",
     "organizationHint": "Se aplica a todas las marcas, salvo que una marca lo sustituya.",
+    "organizationManagersOnly": "Solo los propietarios y administradores pueden cambiar esto para todo el espacio de trabajo.",
     "organizationLabel": "Mejora de prompts de la organización",
     "palette": {
       "absent": "No encontrado",
@@ -921,7 +922,11 @@
       "updatedAt": "Actualizado el"
     }
   },
+  "buyerOnly": {
+    "askOwner": "Un propietario o administrador puede hacerlo."
+  },
   "creditsStatus": {
+    "askOwner": "Pídeselo a un propietario o administrador",
     "buyCredits": "Comprar créditos",
     "lowLabel": "Queda poco uso",
     "lowMessage": "Recarga para que las generaciones y las automatizaciones no se bloqueen.",

@@ -325,6 +325,28 @@ describe('ActivityRecorderService', () => {
     expect(logger.warn).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['the person and the owner', 'user-1', ['user-1', 'owner-1']],
+    ['the owner once when it is their own', 'owner-1', ['owner-1']],
+  ])(
+    'tells %s about a failed run the owner can fix',
+    async (_who, userId, told) => {
+      const { deliveries, recorder } = makeRecorder();
+
+      await recorder.record({
+        ...base,
+        alert: { isOwnerAlerted: true },
+        key: ActivityKey.WORKFLOW_EXECUTION_FAILED,
+        source: ActivitySource.WORKFLOW_EXECUTION,
+        userId,
+      });
+
+      expect(
+        deliveries.map(({ channel, userId }) => ({ channel, userId })),
+      ).toEqual(told.map((userId) => ({ channel: 'in_app', userId })));
+    },
+  );
+
   it('skips an operator channel that has no rendered message', async () => {
     const { deliveries, logger, recorder } = makeRecorder();
 

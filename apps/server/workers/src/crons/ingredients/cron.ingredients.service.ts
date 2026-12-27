@@ -144,6 +144,10 @@ export class CronIngredientsService {
       failed: ActivityKey.VIDEO_FAILED,
       processing: ActivityKey.VIDEO_PROCESSING,
     },
+    [IngredientCategory.VOICE]: {
+      failed: ActivityKey.VOICE_FAILED,
+      processing: ActivityKey.VOICE_PROCESSING,
+    },
   };
 
   constructor(

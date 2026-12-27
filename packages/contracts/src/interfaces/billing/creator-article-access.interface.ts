@@ -18,6 +18,11 @@ export interface ICreatorArticleAccess {
   content: string | null;
   handle: string;
   hasAccess: boolean;
+  /**
+   * The reader belongs to the creator's workspace but not to this brand: an
+   * owner or admin has to give them the brand, there is nothing to buy.
+   */
+  isBrandAccessRequired: boolean;
   label: string;
   reason: CreatorArticleAccessReason | null;
   /** The article's public address is `/@<handle>/articles/<slug>`. */

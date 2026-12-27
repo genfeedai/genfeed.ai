@@ -2760,11 +2760,12 @@ export async function setupApiMocks(
   const fallbackCollectionHandler = async (r: Route): Promise<void> => {
     const request = r.request();
     const { pathname } = new URL(request.url());
-    // Unmocked preview tokens and visual project ids do not exist. Their
-    // controllers return 404, rather than a successful collection document.
+    // Unmocked preview tokens, visual project ids and turbo runs do not exist.
+    // Their controllers return 404, rather than a successful collection document.
     if (
       request.method() === 'GET' &&
       (/\/public\/previews\/[^/]+\/?$/.test(pathname) ||
+        /\/turbo-runs\/[^/]+\/?$/.test(pathname) ||
         /\/visual-projects\/(?!catalog\/?$|projects\/?$)[^/]+\/?$/.test(
           pathname,
         ))

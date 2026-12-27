@@ -28,6 +28,7 @@ export const BaseCredential = createModelClass();
 export const BaseCredentialInstagram = createModelClass();
 export const BaseCredentialOAuth = createModelClass();
 export const BaseEntity = createModelClass();
+export const BillingAccount = createModelClass();
 export const Blacklist = createModelClass();
 export const Bot = createModelClass();
 export const BotActivity = createModelClass();

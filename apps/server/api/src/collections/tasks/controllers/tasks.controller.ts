@@ -94,7 +94,17 @@ export class TasksController extends BaseCRUDController<
     @Body() createDto: CreateTaskDto,
   ): Promise<JsonApiSingleResponse> {
     const organizationId = user.organizationId;
-    const brandId = createDto.brandId ?? user.brandId;
+    // Inside the caller's own brands: a parent of another brand is not found.
+    const parent = createDto.parentId
+      ? await this.tasksService.findOneSelect(
+          scopedWhere(organizationId, { id: createDto.parentId }),
+          { brandId: true },
+        )
+      : null;
+    if (createDto.parentId && !parent) {
+      throw new NotFoundException('Task', createDto.parentId);
+    }
+    const brandId = createDto.brandId ?? parent?.brandId ?? user.brandId;
     if (createDto.brandId) {
       await assertOrganizationBrand(
         this.prisma,

@@ -10,6 +10,7 @@ import {
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useSelectedIdParam } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import { NotificationsService } from '@services/core/notifications.service';
+import { normalizeOperationError } from '@services/core/operation-error';
 import {
   type TurboRunActionRequest,
   TurboRunsService,
@@ -125,8 +126,19 @@ export function useReviewQueueContent(
   );
   const linkedRunQuery = useQuery({
     enabled: linkedRunId !== null && !runsQuery.isPending && !isLinkedRunListed,
-    queryFn: async () =>
-      (await getTurboRunsService()).getTurboRun(linkedRunId ?? ''),
+    queryFn: async () => {
+      const service = await getTurboRunsService();
+      try {
+        return await service.getTurboRun(linkedRunId ?? '');
+      } catch (error) {
+        // An old or mistyped link names a batch that is not there, which says
+        // nothing about the rest of the queue.
+        if (normalizeOperationError('review-batch', error).status === 404) {
+          return null;
+        }
+        throw error;
+      }
+    },
     queryKey: [REVIEW_RUN_QUERY_KEY, linkedRunId],
   });
   const linkedRun =
@@ -452,9 +464,9 @@ export function useReviewQueueContent(
     // The address follows a moment after a decision; the piece it still names
     // was just decided, so it is not missing.
     isLinkedPieceMissing:
-      address.piece !== null &&
-      linkedPiece === null &&
-      !decidedKeys.has(getPieceKey(address.piece)) &&
+      (address.piece
+        ? linkedPiece === null && !decidedKeys.has(getPieceKey(address.piece))
+        : turboRunId !== null && !batch) &&
       !isLoading &&
       linkedRunQuery.error === null &&
       approvals.error === null,

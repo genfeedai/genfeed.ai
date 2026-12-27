@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { withStoredBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import { AGENT_CONVERSATION_WORKFLOW_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
 import type {
   DelayResumeJobData,
@@ -35,6 +36,7 @@ import {
   WORKFLOW_EXECUTION_QUEUE,
 } from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
+import { getFullBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
@@ -445,26 +447,31 @@ export class WorkflowExecutionQueueService {
     }
     const job = await targetQueue.add(
       'system-run',
-      {
-        actionContext: sanitizeActionOriginContext(getActionOriginContext()),
-        systemRun: {
-          ...(options.expireAfterMs !== undefined
-            ? { expiresAt: Date.now() + options.expireAfterMs }
+      // The worker starts outside the request, so the job keeps its brands.
+      withStoredBrandLimit<WorkflowExecutionJobData>(
+        {
+          actionContext: sanitizeActionOriginContext(getActionOriginContext()),
+          systemRun: {
+            ...(options.expireAfterMs !== undefined
+              ? { expiresAt: Date.now() + options.expireAfterMs }
+              : {}),
+            ...(options.failureWorkflow
+              ? { failureWorkflow: options.failureWorkflow }
+              : {}),
+            input,
+            ...(options.priorExecution
+              ? { priorExecution: options.priorExecution }
+              : {}),
+          },
+          type: 'system-run',
+          ...(options.publishProvider
+            ? { publishProvider: options.publishProvider }
             : {}),
-          ...(options.failureWorkflow
-            ? { failureWorkflow: options.failureWorkflow }
-            : {}),
-          input,
-          ...(options.priorExecution
-            ? { priorExecution: options.priorExecution }
-            : {}),
+          ...moduleContext,
         },
-        type: 'system-run',
-        ...(options.publishProvider
-          ? { publishProvider: options.publishProvider }
-          : {}),
-        ...moduleContext,
-      },
+        // Upkeep that an owner's stand-in may run covers every brand.
+        input.canStandInForOwner ? undefined : getFullBrandLimit(),
+      ),
       {
         attempts: options.attempts ?? 3,
         backoff: { delay: 5000, type: 'exponential' },

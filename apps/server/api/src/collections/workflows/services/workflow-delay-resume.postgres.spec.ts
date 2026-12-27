@@ -293,6 +293,7 @@ describe.skipIf(!connectionString)(
           queue,
           moduleAccess as never,
           {} as never,
+          executions,
         ),
         staleRuns: new WorkflowExecutionPurgeService(db, logger),
         webhooks: new WorkflowWebhookService(

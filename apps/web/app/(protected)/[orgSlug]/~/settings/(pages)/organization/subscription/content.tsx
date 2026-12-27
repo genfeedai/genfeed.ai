@@ -10,11 +10,13 @@ import {
   SubscriptionStatus,
   SubscriptionTier,
 } from '@genfeedai/contracts';
+import { useBillingAccount } from '@genfeedai/hooks/data/use-billing-account/use-billing-account';
 import {
   getPlanEntitlementForTier,
   getPlanLabel,
   type PlanTier,
 } from '@genfeedai/pricing';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import Card from '@ui/card/Card';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import UsageBar from '@ui/feedback/usage-bar/UsageBar';
@@ -27,7 +29,6 @@ import { ExternalLink } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { getAccountUsage } from '@/components/topbars/credits-bar/account-usage';
 import { coerceFiniteBalance } from '@/components/topbars/credits-bar/coerce-finite-balance';
-import { useBillingAccount } from '@/features/settings/hooks/use-billing-account/use-billing-account';
 import type { SubscriptionStatCellProps } from '@/features/settings/props/subscription-page.props';
 import { useSubscription } from '@/hooks/data/subscription/use-subscription/use-subscription';
 import { useDesktopRuntimeContext } from '@/hooks/ui/use-desktop-runtime-context/use-desktop-runtime-context';
@@ -272,7 +273,9 @@ function SettingsSubscriptionContent() {
         </div>
 
         {upgradeTiers.length > 0 && !isPlanLoading ? (
-          <UpgradePlan tiers={upgradeTiers} />
+          <BuyerOnly>
+            <UpgradePlan tiers={upgradeTiers} />
+          </BuyerOnly>
         ) : null}
 
         {billingAccount?.kind === 'account' ? (

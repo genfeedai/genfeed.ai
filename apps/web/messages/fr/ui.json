@@ -392,6 +392,7 @@
     "on": "Activé",
     "organization": "Organisation",
     "organizationHint": "S’applique à toutes les marques, sauf si une marque le remplace.",
+    "organizationManagersOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ce réglage pour tout l’espace de travail.",
     "organizationLabel": "Amélioration des prompts de l’organisation",
     "palette": {
       "absent": "Introuvable",
@@ -921,7 +922,11 @@
       "updatedAt": "Mis à jour le"
     }
   },
+  "buyerOnly": {
+    "askOwner": "Un propriétaire ou un administrateur peut le faire."
+  },
   "creditsStatus": {
+    "askOwner": "Demandez à un propriétaire ou à un administrateur",
     "buyCredits": "Acheter des crédits",
     "lowLabel": "Utilisation bientôt épuisée",
     "lowMessage": "Rechargez pour que vos générations et automatisations ne soient pas bloquées.",

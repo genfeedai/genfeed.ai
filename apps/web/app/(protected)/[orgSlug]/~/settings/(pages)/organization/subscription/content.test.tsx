@@ -45,7 +45,7 @@ vi.mock(
 
 const useBillingAccountMock = vi.fn();
 vi.mock(
-  '@/features/settings/hooks/use-billing-account/use-billing-account',
+  '@genfeedai/hooks/data/use-billing-account/use-billing-account',
   () => ({
     useBillingAccount: () => useBillingAccountMock(),
   }),

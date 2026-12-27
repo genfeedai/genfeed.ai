@@ -1,6 +1,7 @@
 import { EnvironmentService } from '@services/core/environment.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import { useState } from 'react';
 import {
   getCheckoutReturnUrl,
@@ -51,9 +52,11 @@ export default function AddCreditsCard() {
   };
 
   return (
-    <CreditTopUpPanel
-      isStartingCheckout={isStartingCheckout}
-      onSubmit={handleAddCredits}
-    />
+    <BuyerOnly>
+      <CreditTopUpPanel
+        isStartingCheckout={isStartingCheckout}
+        onSubmit={handleAddCredits}
+      />
+    </BuyerOnly>
   );
 }
