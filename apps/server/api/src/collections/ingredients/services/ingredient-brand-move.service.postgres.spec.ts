@@ -109,12 +109,8 @@ describe.skipIf(!connectionString)(
       isApiKey: true,
       scopes: [ApiKeyScope.IMAGES_UPDATE],
     };
-    const moveWithKey = async (
-      ids: string[],
-      targetBrandId: string,
-      allowedBrandIds?: string[],
-    ) => {
-      const user = { ...keyUser, allowedBrandIds };
+    const moveWithKey = async (ids: string[], targetBrandId: string) => {
+      const user = keyUser;
       const reflector = new Reflector();
       const controller = new IngredientsMovesController(service, logger, {
         get: () => ({ invalidateByTags: async () => 0 }),
@@ -390,16 +386,6 @@ describe.skipIf(!connectionString)(
       });
     });
 
-    it('does not expose owned assets outside the key’s source brand grant', async () => {
-      const owned = await asset('key-outside-grant', { brandId: brandA2 });
-      const result = await moveWithKey([owned], brandA1, [brandA1]);
-      expect(result.refused).toEqual([{ id: owned, reason: 'not_found' }]);
-      await expect(readAsset(owned)).resolves.toMatchObject({
-        organizationId: orgA,
-        brandId: brandA2,
-      });
-    });
-
     it('keeps ordinary source members out even when they own the asset', async () => {
       const db = database();
       const basic = await db.role.upsert({
@@ -586,7 +572,10 @@ describe.skipIf(!connectionString)(
     });
 
     it('lists the brands of every organization the caller belongs to, and none of another', async () => {
-      const targets = await service.listTargets({ userId });
+      const targets = await service.listTargets({
+        organizationId: orgA,
+        userId,
+      });
 
       const byOrganization = Object.fromEntries(
         targets.organizations.map((organization) => [

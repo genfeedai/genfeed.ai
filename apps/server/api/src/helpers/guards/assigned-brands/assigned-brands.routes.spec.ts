@@ -20,6 +20,7 @@ import { CredentialsPublishingController } from '@api/collections/credentials/co
 import { CreditsController } from '@api/collections/credits/controllers/credits.controller';
 import { DistributionsController } from '@api/collections/distributions/controllers/distributions.controller';
 import { EvaluationsController } from '@api/collections/evaluations/controllers/evaluations.controller';
+import { IngredientsMovesController } from '@api/collections/ingredients/controllers/ingredients-moves.controller';
 import { InsightsController } from '@api/collections/insights/controllers/insights.controller';
 import { ArticleDeliveriesController } from '@api/collections/long-form-deliveries/controllers/article-deliveries.controller';
 import { NewsletterDeliveriesController } from '@api/collections/long-form-deliveries/controllers/newsletter-deliveries.controller';
@@ -199,6 +200,8 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [PostsRemovalController, 'deletePost'],
   [PostsThreadDraftController, 'draftThread'],
   [PostsTranslationController, 'translatePost'],
+  [IngredientsMovesController, 'listTargets'],
+  [IngredientsMovesController, 'move'],
 ];
 
 describe('content routes', () => {
