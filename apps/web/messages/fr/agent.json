@@ -552,7 +552,27 @@
     "reviewAria": "Relire cette publication {platform} dans la file d’approbation",
     "rework": "Retravailler",
     "reworkAria": "Demander à l’agent de retravailler cette publication {platform}",
-    "reworkRequested": "Retouche demandée"
+    "reworkRequested": "Retouche demandée",
+    "approve": "Approuver",
+    "approveAria": "Approuver cette publication {platform}",
+    "refuse": "Refuser",
+    "refuseAria": "Refuser cette publication {platform}",
+    "approved": "Approuvée",
+    "approvedNoDate": "Approuvée. Il lui manque encore une date.",
+    "changesRequested": "Modifications demandées",
+    "refused": "Refusée",
+    "refusedBecause": "Refusée : {reason}",
+    "decisionFailed": "Impossible d’enregistrer votre décision. Réessayez.",
+    "why": "Pourquoi ?",
+    "cancel": "Annuler",
+    "refuseNote": "Qu’est-ce qui ne va pas ?",
+    "reasons": {
+      "off_voice": "Pas ma voix",
+      "weak_idea": "Idée faible",
+      "wrong_facts": "Faits erronés",
+      "weak_visual": "Mauvais visuel",
+      "other": "Autre chose"
+    }
   },
   "reviewGateCard": {
     "approve": "Approuver ({count})",

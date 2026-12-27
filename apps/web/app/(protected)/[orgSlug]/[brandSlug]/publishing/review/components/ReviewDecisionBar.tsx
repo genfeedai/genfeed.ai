@@ -1,6 +1,7 @@
 import {
   ButtonSize,
   ButtonVariant,
+  REVIEW_REFUSAL_REASONS,
   ReviewRejectionReason,
 } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
@@ -11,13 +12,6 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import BrandRuleProposals from '@/components/brand-rules/BrandRuleProposals';
 import type { ReviewDecisionBarProps } from '@/props/publishing/review-queue.props';
-
-const REFUSAL_REASONS = [
-  ReviewRejectionReason.OFF_VOICE,
-  ReviewRejectionReason.WEAK_IDEA,
-  ReviewRejectionReason.WRONG_FACTS,
-  ReviewRejectionReason.WEAK_VISUAL,
-] as const;
 
 /** A thumb needs 44px on a phone; a pointer does not. */
 const TOUCH_CLASS = 'h-11 sm:h-9';
@@ -136,7 +130,7 @@ export default function ReviewDecisionBar({
           <legend className="float-left mr-2 w-full text-sm font-medium text-foreground sm:w-auto">
             {translate('decision.why')}
           </legend>
-          {REFUSAL_REASONS.map((reason) => (
+          {REVIEW_REFUSAL_REASONS.map((reason) => (
             <Button
               className={TOUCH_CLASS}
               isDisabled={isDisabled}
