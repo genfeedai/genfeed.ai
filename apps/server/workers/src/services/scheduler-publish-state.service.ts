@@ -34,6 +34,7 @@ import type { Post, Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { PrismaService } from '@libs/prisma/prisma.service';
 import { ConflictException } from '@nestjs/common';
+import { SCHEDULED_POST_RELEASE_UNAVAILABLE_MESSAGE } from '@workers/services/scheduled-post.constants';
 import { PROVIDER_PUBLISH_ATTEMPT_LEASE_MS } from '@workers/services/scheduled-post-provider-receipt.util';
 
 const MAX_SERIALIZABLE_ATTEMPTS = 3;
@@ -585,6 +586,28 @@ export class SchedulerPublishStateService {
   }
 
   /**
+   * Posts can share a group id that was never a release: those have nothing to
+   * roll up. A release that was deleted, or that another organization owns,
+   * still stops a delivery from starting. What a delivery ended in is always
+   * stored, or a post that is live would look unsent and could go out again.
+   */
+  private async assertMissingReleaseAllows(
+    input: SchedulerPublishStateInput & { groupId: string },
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    const isStarting =
+      input.update.executionState === TargetExecutionState.PUBLISHING &&
+      !input.update.externalId;
+    if (!isStarting) return;
+    // tenant-scope-ignore: only asks whether any release has this id, so one of another organization is refused; nothing of it is returned.
+    const release = await tx.postGroup.findUnique({
+      select: { id: true },
+      where: { id: input.groupId },
+    });
+    if (release) throw new Error(SCHEDULED_POST_RELEASE_UNAVAILABLE_MESSAGE);
+  }
+
+  /**
    * Stores what the target's change did to the whole release: when it first
    * published, and the status change with its reason on the release history.
    */
@@ -609,9 +632,8 @@ export class SchedulerPublishStateService {
       this.readReleaseTargets(input, tx),
     ]);
     if (!group) {
-      throw new Error(
-        `Scheduler release ${input.groupId} is no longer available.`,
-      );
+      await this.assertMissingReleaseAllows(input, tx);
+      return;
     }
 
     const projection = deriveReleaseStatusProjectionFromTargets(

@@ -161,13 +161,20 @@ describe.skipIf(!connectionString)(
       );
     };
 
+    const roleIds = new Map<MemberRole, string>();
+    const roleId = (role: MemberRole): string => {
+      const id = roleIds.get(role);
+      if (!id) throw new Error(`Role ${role} is not seeded`);
+      return id;
+    };
+
     const seedMember = (userId: string, role: MemberRole, isActive = true) =>
       database().member.create({
         data: {
           currentBrandId: `${organizationId}-brand`,
           isActive,
           organizationId,
-          roleId: `role-${role}`,
+          roleId: roleId(role),
           userId,
         },
       });
@@ -184,7 +191,7 @@ describe.skipIf(!connectionString)(
     });
     const demoteAdmin = () =>
       database().member.updateMany({
-        data: { roleId: `role-${MemberRole.CREATOR}` },
+        data: { roleId: roleId(MemberRole.CREATOR) },
         where: { organizationId, userId: adminId },
       });
 
@@ -226,14 +233,16 @@ describe.skipIf(!connectionString)(
 
     beforeAll(async () => {
       boot();
-      await database().role.createMany({
-        data: Object.values(MemberRole).map((key) => ({
-          id: `role-${key}`,
-          key,
-          label: key,
-        })),
-        skipDuplicates: true,
-      });
+      // Role keys are unique and other suites share this database, so a role may
+      // already exist under another id.
+      for (const key of Object.values(MemberRole)) {
+        const role = await database().role.upsert({
+          create: { key, label: key },
+          update: {},
+          where: { key },
+        });
+        roleIds.set(key, role.id);
+      }
     });
 
     beforeEach(async () => {
@@ -297,7 +306,7 @@ describe.skipIf(!connectionString)(
 
     it('lets an active owner without a manager role run their own job', async () => {
       await database().member.updateMany({
-        data: { isActive: true, roleId: `role-${MemberRole.CREATOR}` },
+        data: { isActive: true, roleId: roleId(MemberRole.CREATOR) },
         where: { organizationId, userId: ownerId },
       });
 

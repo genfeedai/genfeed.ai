@@ -13,6 +13,7 @@ import {
   ReleaseStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { SCHEDULED_POST_RELEASE_UNAVAILABLE_MESSAGE } from '@workers/services/scheduled-post.constants';
 import {
   queueLearningPublicationRefreshV1,
   SchedulerPublishStateService,
@@ -771,7 +772,6 @@ describe('SchedulerPublishStateService', () => {
   describe('release roll-up failures', () => {
     const buildPrisma = (
       overrides: {
-        groupRow?: unknown;
         groupUpdateCount?: number;
         targets?: { targetExecutionState: string }[];
       } = {},
@@ -787,16 +787,12 @@ describe('SchedulerPublishStateService', () => {
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       };
       const postGroup = {
-        findFirst: vi.fn().mockResolvedValue(
-          overrides.groupRow === undefined
-            ? {
-                id: 'group-1',
-                publishedAt: null,
-                status: ReleaseStatus.PUBLISHING,
-                statusTransitions: [],
-              }
-            : overrides.groupRow,
-        ),
+        findFirst: vi.fn().mockResolvedValue({
+          id: 'group-1',
+          publishedAt: null,
+          status: ReleaseStatus.PUBLISHING,
+          statusTransitions: [],
+        }),
         updateMany: vi
           .fn()
           .mockResolvedValue({ count: overrides.groupUpdateCount ?? 1 }),
@@ -822,21 +818,6 @@ describe('SchedulerPublishStateService', () => {
       },
     };
 
-    it('fails loudly when the release row disappeared mid-flight', async () => {
-      const { prisma } = buildPrisma({ groupRow: null });
-      const service = new SchedulerPublishStateService(
-        prisma as never,
-        {
-          warn: vi.fn(),
-        } as never,
-        createLifecycleService() as never,
-      );
-
-      await expect(service.transition(transitionInput)).rejects.toThrow(
-        'Scheduler release group-1 is no longer available.',
-      );
-    });
-
     it('fails loudly when the release roll-up matched no row', async () => {
       const { prisma } = buildPrisma({ groupUpdateCount: 0 });
       const service = new SchedulerPublishStateService(
@@ -851,6 +832,61 @@ describe('SchedulerPublishStateService', () => {
         'Scheduler release group-1 is no longer available.',
       );
     });
+  });
+
+  describe('a group id without a live release', () => {
+    // `findFirst` sees live releases of the organization, `findUnique` any row.
+    function transition(
+      anyRelease: { id: string } | null,
+      update: { executionState: TargetExecutionState; externalId?: string },
+    ) {
+      const tx = transactionFixture({
+        post: { findMany: vi.fn().mockResolvedValue([]) },
+        postGroup: {
+          findFirst: vi.fn().mockResolvedValue(null),
+          findUnique: vi.fn().mockResolvedValue(anyRelease),
+        },
+      });
+      const service = new SchedulerPublishStateService(
+        {
+          $transaction: async (run: (client: unknown) => unknown) => run(tx),
+        } as never,
+        { warn: vi.fn() } as never,
+        createLifecycleService() as never,
+      );
+      return service.transition({
+        groupId: 'group-1',
+        organizationId: 'org-1',
+        postId: 'target-1',
+        update,
+      });
+    }
+
+    it('starts a delivery when the id never was a release', async () => {
+      await expect(
+        transition(null, { executionState: TargetExecutionState.PUBLISHING }),
+      ).resolves.toBe(true);
+    });
+
+    it('refuses to start one when the release is deleted or belongs to another organization', async () => {
+      await expect(
+        transition(
+          { id: 'group-1' },
+          { executionState: TargetExecutionState.PUBLISHING },
+        ),
+      ).rejects.toThrow(SCHEDULED_POST_RELEASE_UNAVAILABLE_MESSAGE);
+    });
+
+    it.each([
+      { executionState: TargetExecutionState.PUBLISHED },
+      { executionState: TargetExecutionState.FAILED },
+      { executionState: TargetExecutionState.PUBLISHING, externalId: 'tt-1' },
+    ])(
+      'still stores what a delivery ended in: $executionState',
+      async (update) => {
+        await expect(transition({ id: 'group-1' }, update)).resolves.toBe(true);
+      },
+    );
   });
 
   describe('serialization retry budget', () => {

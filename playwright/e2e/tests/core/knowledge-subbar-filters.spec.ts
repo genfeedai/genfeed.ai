@@ -142,7 +142,13 @@ test.describe('Knowledge sub bar', () => {
   }) => {
     await page.goto(ROUTE);
 
-    await chooseFilterOption(page, 'Type', /^Document$/);
+    // The agent page behind the Settings window has its own thread Filters.
+    await chooseFilterOption(
+      page,
+      'Type',
+      /^Document$/,
+      page.getByTestId('settings-modal-page'),
+    );
 
     await expect.poll(() => currentRoute(page)).toContain('type=document');
     const table = page.getByRole('table');

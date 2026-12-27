@@ -19,6 +19,7 @@ export type BootstrapResponse = {
   access?: {
     brandId?: string;
     isOnboardingCompleted?: boolean;
+    memberRole?: string | null;
   };
   brands?: BootstrapBrandSummary[];
   currentUser?: {

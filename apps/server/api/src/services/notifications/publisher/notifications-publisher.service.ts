@@ -16,10 +16,15 @@ import { Injectable } from '@nestjs/common';
 /**
  * Who receives a generic event. Always taken from server-side records. An
  * organization's event names the brand it is about, or none: members who do
- * not see that brand are left out.
+ * not see that brand are left out, except the one who started the job the
+ * event reports on.
  */
 export type NotificationTarget =
-  | { brandId: string | null | undefined; organizationId: string }
+  | {
+      brandId: string | null | undefined;
+      organizationId: string;
+      startedBy?: string | null;
+    }
   | { userId: string };
 
 @Traced()
@@ -324,9 +329,11 @@ export class NotificationsPublisherService {
       return;
     }
 
-    const { brandId, organizationId } = target;
+    const { brandId, organizationId, startedBy } = target;
     const hiddenFrom = brandId
-      ? await this.brandAccess.membersOutsideBrand(organizationId, brandId)
+      ? (
+          await this.brandAccess.membersOutsideBrand(organizationId, brandId)
+        ).filter((userId) => userId !== startedBy)
       : [];
     await this.redisService.publish('scoped-events', {
       data,

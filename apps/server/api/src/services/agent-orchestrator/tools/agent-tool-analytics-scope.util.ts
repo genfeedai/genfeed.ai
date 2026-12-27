@@ -1,40 +1,19 @@
-import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import {
+  type BrandAccessService,
+  NO_ASSIGNED_BRAND_MESSAGE,
+} from '@api/authorization/brand-access/brand-access.service';
 import type { ToolBrandAccessContext } from '@api/services/agent-orchestrator/tools/agent-tool-brand-scope.util';
 import { apiKeyContextFromPrincipal } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
 import type { CuratedActionName } from '@genfeedai/actions';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
 import {
+  type BrandLimit,
   getFullBrandLimit,
   narrowestLimit,
   runWithBrandLimit,
 } from '@libs/prisma/brand-limit.context';
 import { traced } from '@libs/tracing/traced';
 import { ForbiddenException } from '@nestjs/common';
-
-/**
- * Tools that answer with how the organization's posts and accounts performed,
- * or with the content of its brands.
- */
-const ANALYTICS_TOOLS: ReadonlySet<CuratedActionName> = new Set([
-  'analyze_performance',
-  'build_prep_brief',
-  'check_goal_progress',
-  'create_ad_remix_workflow',
-  'create_goal',
-  'generate_ad_pack',
-  'get_ad_research_detail',
-  'get_ads_research',
-  'get_analytics',
-  'get_newsletter_results',
-  'get_newsletter_subscribers',
-  'get_outlier_posts',
-  'get_outreach_sequence_analytics',
-  'get_stalled_items',
-  'get_top_ingredients',
-  'get_what_worked',
-  'prepare_ad_launch_review',
-  'update_goal',
-]);
 
 /**
  * Tools that set up the organization's brands. They have to see every brand,
@@ -48,10 +27,50 @@ const BRAND_SETUP_TOOLS: ReadonlySet<CuratedActionName> = new Set([
 ]);
 
 /**
+ * Tools about the person or the conversation. They answer somebody without a
+ * brand too, held to no brand at all.
+ */
+const ACCOUNT_TOOLS: ReadonlySet<CuratedActionName> = new Set([
+  'get_account',
+  'get_brands',
+  'get_genfeed_tools',
+  'request_input',
+  'update_task_list',
+]);
+
+/**
+ * The brands to hold a tool to, undefined for no limit. Somebody with no brand
+ * is refused by name, before any other check of the call answers for it.
+ */
+export const readToolBrandLimit = traced(
+  'readToolBrandLimit',
+  async (
+    brandAccess: BrandAccessService,
+    toolName: CuratedActionName,
+    context: ToolBrandAccessContext,
+  ): Promise<BrandLimit | undefined> => {
+    if (BRAND_SETUP_TOOLS.has(toolName)) return undefined;
+    const allowed = await brandAccess.memberBrandLimit({
+      userId: context.userId,
+      organizationId: context.organizationId,
+      ...(context.apiKeyContext ??
+        apiKeyContextFromPrincipal(context.initiatingPrincipal)),
+    });
+    if (!allowed) return undefined;
+    // A limit already on the request is never widened.
+    const limit = narrowestLimit([allowed, getFullBrandLimit()]) ?? allowed;
+    if (limit.brandIds.length === 0 && !ACCOUNT_TOOLS.has(toolName)) {
+      throw new ForbiddenException(NO_ASSIGNED_BRAND_MESSAGE);
+    }
+    return limit;
+  },
+);
+
+/**
  * Runs a tool for the brands of the person it acts for, the same limit
  * `@AssignedBrandsOnly()` puts on an HTTP route: every query is filtered, named
  * brand or not, and caches other people read are left alone. People who see
- * every brand run unchanged. Somebody with no brand is refused analytics only.
+ * every brand run unchanged.
  */
 export const runWithinMemberBrands = traced(
   'runWithinMemberBrands',
@@ -61,23 +80,9 @@ export const runWithinMemberBrands = traced(
     context: ToolBrandAccessContext,
     work: () => Promise<AgentToolResult>,
   ): Promise<AgentToolResult> => {
-    if (BRAND_SETUP_TOOLS.has(toolName)) return work();
-    const surface = ANALYTICS_TOOLS.has(toolName) ? 'analytics' : 'content';
-    const allowed = await brandAccess.assignedBrandLimit(
-      {
-        userId: context.userId,
-        organizationId: context.organizationId,
-        ...(context.apiKeyContext ??
-          apiKeyContextFromPrincipal(context.initiatingPrincipal)),
-      },
-      surface,
-    );
-    if (!allowed) return work();
-    // A limit already on the request is never widened.
-    const limit = narrowestLimit([allowed, getFullBrandLimit()]) ?? allowed;
-    if (limit.brandIds.length === 0 && surface === 'analytics') {
-      throw new ForbiddenException('No brand is assigned to you');
-    }
-    return runWithBrandLimit(limit.brandIds, work, limit.sharedCharactersIn);
+    const limit = await readToolBrandLimit(brandAccess, toolName, context);
+    return limit
+      ? runWithBrandLimit(limit.brandIds, work, limit.sharedCharactersIn)
+      : work();
   },
 );

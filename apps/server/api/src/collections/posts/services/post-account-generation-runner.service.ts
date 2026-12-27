@@ -109,6 +109,7 @@ export class PostAccountGenerationRunnerService {
           {
             brandId: data.run.scope.brandId,
             organizationId: data.run.scope.organizationId,
+            startedBy: data.run.identity.userId,
           },
         )
         .catch((error: unknown) =>

@@ -40,6 +40,10 @@ import { publishRecovery } from '@helpers/publisher/publish-recovery.helper';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { ForbiddenException } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
+import {
+  SCHEDULED_POST_MISSED_CODE,
+  SCHEDULED_POST_MISSED_MESSAGE,
+} from '@workers/services/scheduled-post.constants';
 import { ScheduledPostChannelRecoveryService } from '@workers/services/scheduled-post-channel-recovery.service';
 import { ScheduledPostDeliveryService } from '@workers/services/scheduled-post-delivery.service';
 import { ScheduledPostFailureService } from '@workers/services/scheduled-post-failure.service';
@@ -158,6 +162,10 @@ function createDeliveryMocks() {
         findFirst: vi.fn(),
         findMany: vi.fn().mockResolvedValue([]),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      // Every group id is a release unless a test says otherwise.
+      postGroup: {
+        findUnique: vi.fn(async ({ where }) => ({ id: where.id })),
       },
       postProviderPublishReceipt: {
         create: vi.fn().mockResolvedValue({ id: 'receipt-1' }),
@@ -365,6 +373,131 @@ describe('ScheduledPostDeliveryService', () => {
     ).toBeLessThan(
       mocks.credentialsService.findOne.mock.invocationCallOrder[0],
     );
+  });
+
+  describe('a long overdue post whose group never was a release', () => {
+    const overdue = { groupId: 'never-a-release' };
+    beforeEach(() => {
+      mocks.prisma.postGroup.findUnique.mockResolvedValue(null as never);
+    });
+    const writes = () =>
+      mocks.schedulerPublishStateService.transitionPost.mock.calls.map(
+        ([, update]) => update,
+      );
+    const missed = {
+      error: expect.objectContaining({
+        code: SCHEDULED_POST_MISSED_CODE,
+        message: SCHEDULED_POST_MISSED_MESSAGE,
+      }),
+      executionState: TargetExecutionState.FAILED,
+    };
+
+    it('is failed with its own code and an in-app alert, and never dated as tried', async () => {
+      const publish = mockSuccessfulPublisher(mocks);
+
+      await executeDelivery(
+        mocks,
+        createScheduledPost(overdue),
+        'scheduled_sweep',
+      );
+
+      expect(publish).not.toHaveBeenCalled();
+      expect(writes()).toEqual([
+        {
+          error: null,
+          executionState: TargetExecutionState.PUBLISHING,
+          lastAttemptAt: undefined,
+        },
+        missed,
+      ]);
+      const [activity] = mocks.activitiesService.record.mock.calls[0] ?? [];
+      expect(activity.alert.channels).toEqual(['in_app']);
+    });
+
+    const OLD = new Date('2026-07-07T09:55:00.000Z');
+    const unconfirmedSend = (attemptStartedAt: Date) =>
+      mocks.prisma.postProviderPublishReceipt.findFirst.mockResolvedValue({
+        attemptStartedAt,
+        attemptToken: 'token-1',
+        id: 'receipt-1',
+        leaseRenewedAt: OLD,
+        result: null,
+        status: 'uncertain',
+      });
+
+    it.each([
+      ['an old send that was checked just now', OLD, new Date()],
+      ['a fresh receipt of a run that never sent it', new Date(), OLD],
+      ['a fresh receipt, with no try on the post', new Date(), null],
+    ])(
+      'is failed once the platform says it has no post, after %s',
+      async (_name, startedAt, lastAttemptAt) => {
+        const publish = vi.fn();
+        const verifyPublished = vi.fn().mockResolvedValue(null);
+        mocks.publisherFactory.getPublisher.mockReturnValue({
+          publish,
+          supportsThreads: false,
+          verifyPublished,
+        });
+        unconfirmedSend(startedAt);
+
+        await executeDelivery(
+          mocks,
+          createScheduledPost({ ...overdue, lastAttemptAt }),
+          'scheduled_sweep',
+        );
+
+        expect(verifyPublished).toHaveBeenCalledOnce();
+        expect(publish).not.toHaveBeenCalled();
+        expect(writes().at(-1)).toEqual(missed);
+      },
+    );
+
+    it('stays unconfirmed when the platform cannot say whether it has the post', async () => {
+      const publish = mockSuccessfulPublisher(mocks);
+      unconfirmedSend(OLD);
+
+      await executeDelivery(
+        mocks,
+        createScheduledPost({ ...overdue, lastAttemptAt: new Date() }),
+        'scheduled_sweep',
+      );
+
+      expect(publish).not.toHaveBeenCalled();
+      expect(writes().at(-1)).toMatchObject({
+        error: { code: 'publish_outcome_unverified' },
+        executionState: TargetExecutionState.PUBLISHING,
+      });
+    });
+
+    it('is sent when it came due within the limit and passes it during the run', async () => {
+      const publish = mockSuccessfulPublisher(mocks);
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(OLD.getTime() + 59 * 60_000);
+      mocks.schedulerPublishStateService.transitionPost.mockImplementationOnce(
+        async () => {
+          vi.setSystemTime(OLD.getTime() + 61 * 60_000);
+          return true;
+        },
+      );
+
+      await executeDelivery(
+        mocks,
+        createScheduledPost(overdue),
+        'scheduled_sweep',
+      ).finally(() => vi.useRealTimers());
+
+      expect(publish).toHaveBeenCalledOnce();
+    });
+
+    it('says it missed its time when something unrelated stopped it', async () => {
+      await service.failTerminalValidation(
+        createScheduledPost(overdue) as never,
+        new Error('Approval is already executing.'),
+      );
+
+      expect(writes()).toEqual([expect.objectContaining(missed)]);
+    });
   });
 
   it('blocks an off-spec asset before any provider call', async () => {
