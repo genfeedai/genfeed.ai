@@ -161,7 +161,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/endpoints/admin/warmup-accounts/warmup-preparation.service.spec.ts',
   'apps/server/api/src/endpoints/admin/warmup-accounts/warmup-workspace.spec.ts',
   'apps/server/api/src/helpers/decorators/log/log-method.decorator.spec.ts',
-  'apps/server/api/src/helpers/filters/http-exception/http-exception.filter.spec.ts',
   'apps/server/api/src/helpers/utils/reference/reference.util.spec.ts',
   'apps/server/api/src/seeds/self-hosted-seed.service.spec.ts',
   'apps/server/api/src/services/ads-gateway/ads-gateway.controller.spec.ts',
