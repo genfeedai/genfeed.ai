@@ -1,5 +1,8 @@
 import type { CredentialPlatform } from '@genfeedai/contracts';
-import type { AccountHealthSummary } from '@genfeedai/contracts/interfaces';
+import type {
+  AccountHealthSummary,
+  AccountPublishingContext,
+} from '@genfeedai/contracts/interfaces';
 import type { IconComponent } from '@genfeedai/contracts/types/icon';
 import type { BrandDetailSocialConnection } from '@genfeedai/props/pages/brand-detail.props';
 
@@ -20,7 +23,57 @@ export interface AccountStatusBadgeProps {
   health?: AccountHealthSummary;
 }
 
-export type AccountStatusIconsProps = AccountStatusBadgeProps;
+/** Whether each connected account can publish, by credential. */
+export interface AccountsReadiness {
+  contexts: Readonly<Record<string, AccountPublishingContext>>;
+  /** Connected accounts whose readiness could not be read. */
+  failedCredentialIds: readonly string[];
+}
+
+type ReadinessCheckName =
+  | 'appReview'
+  | 'callback'
+  | 'permissions'
+  | 'quota'
+  | 'token';
+
+/** An account's status in its row: a message key and how it reads. */
+export interface AccountRowStatus {
+  label:
+    | 'dmReconnectBadge'
+    | `readiness.status.${
+        | ReadinessCheckName
+        | 'blocked'
+        | 'checking'
+        | 'ready'
+        | 'reconnect'
+        | 'setup'
+        | 'unavailable'}`;
+  /** `attention` sorts first and counts as needing attention. */
+  tone: 'attention' | 'neutral' | 'ready';
+}
+
+export interface AccountRowStatusInput {
+  connection: BrandDetailSocialConnection;
+  hasReadinessFailed: boolean;
+  readiness?: AccountPublishingContext['readiness'];
+}
+
+/** One account in the Accounts table. */
+export interface AccountRow {
+  connection: BrandDetailSocialConnection;
+  context: AccountPublishingContext | undefined;
+  hasReadinessFailed: boolean;
+  status: AccountRowStatus;
+}
+
+export interface AccountRowDetailProps extends Omit<AccountRow, 'status'> {
+  isReconnectDisabled: boolean;
+  isReconnecting: boolean;
+  onGoLive: (connection: BrandDetailSocialConnection) => void;
+  onOpenSettings: (connection: BrandDetailSocialConnection) => void;
+  onReconnect: (connection: BrandDetailSocialConnection) => void;
+}
 
 export type AccountSettingsSection = 'health' | 'import' | 'postingTimes';
 
@@ -52,11 +105,10 @@ export interface AccountsTableProps {
   accountHealth: AccountHealthSummary[];
   connections: BrandDetailSocialConnection[];
   onConnectAccount: () => void;
-  /** Omitted for roles that may not disconnect, which hides the action. */
-  onDisconnect?: (connection: BrandDetailSocialConnection) => void;
   onGoLive: (connection: BrandDetailSocialConnection) => void;
   onOpenSettings: (connection: BrandDetailSocialConnection) => void;
   onReconnect: (connection: BrandDetailSocialConnection) => void;
+  readiness: AccountsReadiness;
   /** Which specific credential's Reconnect flow is in flight — disables only that row, not every account on the same platform. */
   reconnectingCredentialId: string | null;
   /** Platforms whose OAuth connect route is not currently available (e.g. Threads readiness). */
@@ -152,7 +204,7 @@ export interface ApiKeyConnectFormFields {
 
 export interface ApiKeyConnectDialogProps {
   brandId: string;
-  /** A page in place (inside the Connectors modal) instead of a dialog. */
+  /** A page in place (inside the Settings modal) instead of a dialog. */
   inline?: boolean;
   /** Runs after the credential is stored, to reload the brand's accounts. */
   onConnected: () => void | Promise<void>;

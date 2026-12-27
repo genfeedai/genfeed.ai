@@ -12,7 +12,7 @@ export interface ConnectAccountDialogState {
 /**
  * The Connect account dialog opened alone, over the page the person is on,
  * from a card that asks for exactly that (`?connect-account=1`). It is not the
- * Connectors modal: no menu, no other section.
+ * Settings modal: no menu, no other section.
  */
 export function useConnectAccountDialog(): ConnectAccountDialogState {
   const pathname = usePathname();

@@ -37,7 +37,6 @@ import { InlineMessage } from '@ui/primitives/inline-message';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import ReleaseBoard from '@/features/posts/board/release-board';
 import AccountGrid from '@/features/posts/grid/account-grid';
 import { usePublishingPostsViewPreference } from '@/features/posts/hooks/use-publishing-posts-view-preference/use-publishing-posts-view-preference';
@@ -63,6 +62,7 @@ import {
 import ReleaseDetailDrawer from '@/features/posts/release/release-detail-drawer';
 import { createReleaseMutationRunner } from '@/features/posts/release/release-mutation-runner';
 import { useReleasePendingActions } from '@/features/posts/release/use-release-pending-actions';
+import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import CapturedPostsList from './captured-posts-list';
 import {
   CAPTURED_POSTS_SORT_OPTIONS,
@@ -129,7 +129,7 @@ export default function ReleasePostsList({
   const translateTotal = useTranslations('ui.listTotals');
   const { brandId, isReady, organizationId } = useCollectionScope();
   const { href } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -679,7 +679,7 @@ export default function ReleasePostsList({
           browserTimezone={browserTimezone}
           isLoading={isLoading}
           onSelectRelease={selectRelease}
-          reconnectHref={connectorsHref('socials')}
+          reconnectHref={settingsModalHref('brand/accounts')}
           releases={data.releases}
           selectedCredentialIds={credentialIds ?? []}
         />
@@ -800,7 +800,7 @@ export default function ReleasePostsList({
         onRetryTarget={handleRetryTarget}
         onSkipManualPost={handleSkipManualPost}
         pendingAction={pendingAction}
-        reconnectHref={connectorsHref('socials')}
+        reconnectHref={settingsModalHref('brand/accounts')}
         release={selectedRelease}
       />
     </div>

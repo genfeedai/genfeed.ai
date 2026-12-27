@@ -5,43 +5,25 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { redactSensitiveString } from '@genfeedai/helpers';
 
-/** The checks every account shows, in the order of the table's columns. */
+/** The checks behind an account's readiness, and their message keys. */
 export const READINESS_CHECKS = [
-  ['tokenFreshness', 'Token'],
-  ['callbackUrlStatus', 'Callback'],
-  ['permissionScopeStatus', 'Permissions'],
-  ['appReviewStatus', 'App review'],
-  ['quotaStatus', 'Quota'],
+  ['tokenFreshness', 'token'],
+  ['callbackUrlStatus', 'callback'],
+  ['permissionScopeStatus', 'permissions'],
+  ['appReviewStatus', 'appReview'],
+  ['quotaStatus', 'quota'],
 ] as const;
 
 const MAX_EXPORTED_DIAGNOSTICS = 5;
 
-export function getReadinessBadgeVariant(
-  state: PublishingReadinessState,
-): 'destructive' | 'outline' | 'success' | 'warning' {
-  if (state === 'publish_capable') {
-    return 'success';
-  }
-
-  if (state === 'degraded') {
-    return 'warning';
-  }
-
-  if (state === 'blocked') {
-    return 'destructive';
-  }
-
-  return 'outline';
-}
-
-export function formatReadinessState(state: PublishingReadinessState): string {
+function formatReadinessState(state: PublishingReadinessState): string {
   return state
     .split('_')
     .map((word) => `${word.charAt(0).toUpperCase()}${word.slice(1)}`)
     .join(' ');
 }
 
-export function formatCheckStatus(status: PublishingSetupCheckStatus): string {
+function formatCheckStatus(status: PublishingSetupCheckStatus): string {
   return `${status.charAt(0).toUpperCase()}${status.slice(1)}`;
 }
 

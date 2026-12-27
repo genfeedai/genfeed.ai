@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { APP_ROUTES } from './routes.constant';
 import {
   carryModalParams,
+  getConnectAccountLandingPath,
+  getSettingsLandingPath,
   getSettingsModalPageId,
+  isBrandSettingsModalHref,
   parseSettingsModalPageId,
   withModalParam,
 } from './settings-modal.constant';
@@ -40,8 +44,8 @@ describe('withModalParam', () => {
     expect(
       withModalParam('/acme/~/workspace/overview', 'settings', 'brand/profile'),
     ).toBe('/acme/~/workspace/overview?settings=brand%2Fprofile');
-    expect(withModalParam('/a?x=1', 'connectors', 'agents')).toBe(
-      '/a?x=1&connectors=agents',
+    expect(withModalParam('/a?x=1', 'connect-account', '1')).toBe(
+      '/a?x=1&connect-account=1',
     );
   });
 });
@@ -51,9 +55,34 @@ describe('carryModalParams', () => {
     expect(carryModalParams('/b/~/x', 'settings=brand%2Fprofile&q=1')).toBe(
       '/b/~/x?settings=brand%2Fprofile',
     );
-    expect(carryModalParams('/b/~/x', 'connectors=agents')).toBe(
-      '/b/~/x?connectors=agents',
-    );
     expect(carryModalParams('/b/~/x', 'q=1')).toBe('/b/~/x');
+  });
+});
+
+describe('settings landing paths', () => {
+  it('lands on the agent conversation with Settings open on the page', () => {
+    expect(getSettingsLandingPath('organization/api-keys')).toBe(
+      `${APP_ROUTES.AGENT.ROOT}?settings=organization%2Fapi-keys`,
+    );
+  });
+
+  it('lands the Connect account dialog alone, without Settings', () => {
+    expect(getConnectAccountLandingPath()).toBe('/agent?connect-account=1');
+  });
+
+  it('knows which links need a brand scope', () => {
+    expect(
+      isBrandSettingsModalHref(getSettingsLandingPath('brand/accounts')),
+    ).toBe(true);
+    expect(isBrandSettingsModalHref('/agent?settings=brand/accounts#top')).toBe(
+      true,
+    );
+    expect(
+      isBrandSettingsModalHref(
+        getSettingsLandingPath('organization/integrations'),
+      ),
+    ).toBe(false);
+    expect(isBrandSettingsModalHref('/agent')).toBe(false);
+    expect(isBrandSettingsModalHref('/settings/brand/accounts')).toBe(false);
   });
 });

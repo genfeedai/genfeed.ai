@@ -62,8 +62,9 @@ function buildItem(
 const ITEM_ONE = buildItem({ key: 'trend:one', title: 'First signal' });
 const ITEM_TWO = buildItem({ key: 'trend:two', title: 'Second signal' });
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
@@ -387,8 +388,8 @@ describe('DiscoveryDesk', () => {
   });
 
   it.each([
-    ['acme-studio', '?connectors=socials'],
-    ['north-star', '?connectors=socials'],
+    ['acme-studio', '?settings=brand%2Faccounts'],
+    ['north-star', '?settings=brand%2Faccounts'],
   ])(
     'points the connection setup action at the active brand %s',
     (brandSlug, expectedHref) => {

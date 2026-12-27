@@ -1,4 +1,4 @@
-import { getConnectorsLandingPath } from '@genfeedai/contracts/constants';
+import { getSettingsLandingPath } from '@genfeedai/contracts/constants';
 import type { Page, Route } from '@playwright/test';
 import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
@@ -8,14 +8,16 @@ import { brandPath } from '../../utils/app-chrome';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
 /**
- * E2E tests for Connect account in the Socials section of the Connectors
+ * E2E tests for Connect account on the Accounts page of the Settings
  * modal. It opens as a page in place of the accounts table, never as a
  * dialog over the modal.
  *
  * CRITICAL: All tests use mocked API responses.
  * No real backend calls occur during tests.
  */
-const CONNECTED_ACCOUNTS_ROUTE = brandPath(getConnectorsLandingPath('socials'));
+const CONNECTED_ACCOUNTS_ROUTE = brandPath(
+  getSettingsLandingPath('brand/accounts'),
+);
 
 /** Brand with one live X account, so its tile shows the connected state. */
 async function mockBrandWithXAccount(page: Page): Promise<void> {
@@ -60,7 +62,7 @@ async function mockBrandWithXAccount(page: Page): Promise<void> {
   );
 }
 
-/** The Connect account page inside the Connectors modal. */
+/** The Connect account page inside the Settings modal. */
 function connectAccountPage(page: Page) {
   return page.getByTestId('connect-account-page');
 }
@@ -86,20 +88,20 @@ test.describe('Connect account page', () => {
       .click();
   });
 
-  test('replaces the accounts table inside the Connectors modal, never a dialog on top', async ({
+  test('replaces the accounts table inside the Settings modal, never a dialog on top', async ({
     authenticatedPage,
   }) => {
     await expect(connectAccountPage(authenticatedPage)).toBeVisible();
     await expect(authenticatedPage.getByRole('dialog')).toHaveCount(1);
     await expect(
       authenticatedPage
-        .getByTestId('connectors-modal-trail')
+        .getByTestId('settings-modal-trail')
         .getByText('Connect account'),
     ).toBeVisible();
 
     await authenticatedPage
-      .getByTestId('connectors-modal-trail')
-      .getByRole('button', { name: 'Socials' })
+      .getByTestId('settings-modal-trail')
+      .getByRole('button', { name: 'Accounts' })
       .click();
     await expect(connectAccountPage(authenticatedPage)).toHaveCount(0);
     await expect(
@@ -161,7 +163,7 @@ test.describe('Connect account page', () => {
     await expect(
       authenticatedPage.getByText('Import existing posts?'),
     ).toBeVisible();
-    // The Connectors modal stays open on the accounts table; the Connect
+    // The Settings modal stays open on the accounts table; the Connect
     // account page is closed.
     await expect(connectAccountPage(authenticatedPage)).toHaveCount(0);
     await expect(
@@ -197,7 +199,7 @@ test.describe('Connect account page', () => {
     const connectRequests: string[] = [];
     for (const service of ['discord', 'slack']) {
       await authenticatedPage.route(
-        `**/api.genfeed.ai/**/services/${service}/connect`,
+        createPlaywrightMockApiRoutePattern(`services/${service}/connect$`),
         async (route) => {
           connectRequests.push(service);
           await route.fulfill({
@@ -230,7 +232,7 @@ test.describe('Connect account page', () => {
   }) => {
     const connectRequests: string[] = [];
     await authenticatedPage.route(
-      '**/api.genfeed.ai/**/services/telegram/connect',
+      createPlaywrightMockApiRoutePattern('services/telegram/connect$'),
       async (route) => {
         connectRequests.push(route.request().url());
         await route.fulfill({
@@ -264,7 +266,7 @@ test.describe('Connect account page', () => {
   }) => {
     let connectBody: Record<string, string> | null = null;
     await authenticatedPage.route(
-      '**/api.genfeed.ai/**/services/ghost/connect',
+      createPlaywrightMockApiRoutePattern('services/ghost/connect$'),
       async (route) => {
         connectBody = route.request().postDataJSON();
         await route.fulfill({
@@ -328,13 +330,13 @@ test('keeps the import offer clear of the accounts table', async ({
     waitUntil: 'domcontentloaded',
   });
 
-  const page = authenticatedPage.getByTestId('connectors-modal-page');
+  const page = authenticatedPage.getByTestId('settings-modal-page');
   const offer = page.getByRole('status').filter({ hasText: 'Import' });
   const table = page.getByRole('table');
   await expect(offer).toBeVisible();
   await expect(table).toBeVisible();
   await authenticatedPage.screenshot({
-    path: testInfo.outputPath('socials-import-offer.png'),
+    path: testInfo.outputPath('accounts-import-offer.png'),
   });
 
   const offerBox = await offer.boundingBox();

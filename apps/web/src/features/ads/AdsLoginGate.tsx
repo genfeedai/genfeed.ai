@@ -6,7 +6,7 @@ import { Megaphone } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { AdsLoginGateProps } from '@/features/ads/props/ads-manager.props';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
+import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 
 /** The page once the brand has an ad login, else how to connect one. */
 export default function AdsLoginGate({
@@ -15,7 +15,7 @@ export default function AdsLoginGate({
 }: AdsLoginGateProps) {
   const translate = useTranslations('pages.adsManager');
   const router = useRouter();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
 
   if (hasCredentialsError)
     return (
@@ -36,7 +36,7 @@ export default function AdsLoginGate({
       <EmptyState
         action={{
           label: translate('connect.action'),
-          onClick: () => router.push(connectorsHref('socials')),
+          onClick: () => router.push(settingsModalHref('brand/accounts')),
         }}
         description={translate('connect.description')}
         icon={Megaphone}

@@ -18,7 +18,7 @@ import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail'
  * of the table, so the modal never stacks a dialog on itself; the modal hides
  * the button while one of them is open.
  */
-export default function BrandSocials() {
+export default function BrandAccounts() {
   const t = useTranslations('pages.brandSocialMedia');
   const [isConnectOpen, setIsConnectOpen] = useState(false);
   const {
@@ -33,7 +33,7 @@ export default function BrandSocials() {
 
   if (!hasBrandId) {
     return (
-      <Container icon={Share2} label={t('socialsTitle')}>
+      <Container icon={Share2} label={t('accountsTitle')}>
         <Alert variant="destructive">{t('invalidBrandId')}</Alert>
       </Container>
     );
@@ -42,7 +42,7 @@ export default function BrandSocials() {
   return (
     <Container
       icon={Share2}
-      label={t('socialsTitle')}
+      label={t('accountsTitle')}
       right={
         <SubbarControls
           primaryAction={

@@ -1,6 +1,9 @@
 'use client';
 
-import { ContextSidebarProvider } from '@contexts/ui/context-sidebar-context';
+import {
+  ContextSidebarProvider,
+  useContextSidebar,
+} from '@contexts/ui/context-sidebar-context';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { isDesktopClient } from '@genfeedai/config/deployment';
 import { hasOrganizationBillingHint } from '@genfeedai/config/license';
@@ -15,6 +18,7 @@ import {
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useAuthUser } from '@genfeedai/hooks/auth/use-auth-user/use-auth-user';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
+import { Breadcrumb, BreadcrumbList } from '@ui/primitives/breadcrumb';
 import { DialogInlineProvider } from '@ui/primitives/dialog';
 import { EmptyState } from '@ui/primitives/empty-state';
 import dynamic from 'next/dynamic';
@@ -33,6 +37,7 @@ import {
   useModalOrganizationScope,
 } from '@/components/shell/modal-organization-scope.context';
 import { useHasAppsBeyondDashboard } from '@/components/shell/use-available-rail-apps';
+import { WorkspaceContextSidebarRail } from '@/components/workspace-shell/WorkspaceContextSidebar';
 import { translateMenuLabel } from '@/config/menu-labels';
 import { buildSettingsMenuItems } from '@/config/settings-menu-items.config';
 import SettingsModalFrame, {
@@ -44,11 +49,16 @@ import {
   SETTINGS_MODAL_PAGE_IDS,
   SETTINGS_MODAL_SUBPAGE_IDS,
 } from './settings-modal-page-ids';
+import { SettingsModalTrailProvider } from './settings-modal-trail.context';
 import { useSettingsModal } from './use-settings-modal';
 
 const BrandSettingsPages = dynamic(() => import('./BrandSettingsPages'), {
   loading: () => null,
 });
+const ConnectionSettingsPages = dynamic(
+  () => import('./ConnectionSettingsPages'),
+  { loading: () => null },
+);
 const OrganizationSettingsPages = dynamic(
   () => import('./OrganizationSettingsPages'),
   { loading: () => null },
@@ -64,6 +74,14 @@ const SURFACE_BY_SCOPE: Record<SettingsModalScope, SettingsSurface> = {
   organization: SettingsSurface.ORGANIZATION,
   personal: SettingsSurface.PERSONAL,
 };
+
+/** What the organization connects: pages of the modal with no route. */
+const CONNECTION_PAGES: readonly string[] = [
+  'agent-connections',
+  'api-keys',
+  'integrations',
+  'webhooks',
+];
 
 const ORGANIZATION_PAGES_WITH_CONTAINER: readonly string[] = [
   'brands',
@@ -99,12 +117,12 @@ function buildItems({
     isEnterprise: hasOrganizationBillingHint(),
     scope: SURFACE_BY_SCOPE[scope],
   })
-    .filter((item) => Boolean(item.href))
     .map((item) => ({
       group: item.group ?? '',
       label: item.label,
       outline: item.outline,
-      page: (item.href ?? '').replace(SETTINGS_PATH_PREFIX, ''),
+      page:
+        item.modalPage ?? (item.href ?? '').replace(SETTINGS_PATH_PREFIX, ''),
       scope,
     }))
     .filter(
@@ -148,6 +166,9 @@ function ScopePage({
     case 'brand':
       return <BrandSettingsPages page={parsed.page} subpage={subpage} />;
     case 'organization': {
+      if (CONNECTION_PAGES.includes(parsed.page)) {
+        return <ConnectionSettingsPages page={parsed.page} />;
+      }
       const content = (
         <OrganizationSettingsPages page={parsed.page} params={params} />
       );
@@ -169,6 +190,32 @@ function ScopePage({
     case 'personal':
       return <PersonalSettingsPages page={parsed.page} />;
   }
+}
+
+/**
+ * The detail panel of a selected row (a skill, a source, a key). The app's own
+ * panel sits behind the dialog, so the modal carries its own, to the right of
+ * the page area. It stays mounted so a row can portal into it, and shows from
+ * `md` up once a row is selected.
+ */
+function SettingsModalSidebar(): ReactElement | null {
+  const contextSidebar = useContextSidebar();
+
+  if (!contextSidebar) {
+    return null;
+  }
+
+  return (
+    <aside
+      className={cn(
+        'hidden w-80 shrink-0 flex-col overflow-hidden border-l border-border',
+        contextSidebar.isOpen && 'md:flex',
+      )}
+      data-testid="settings-modal-sidebar"
+    >
+      <WorkspaceContextSidebarRail contextSidebar={contextSidebar} />
+    </aside>
+  );
 }
 
 /**
@@ -208,6 +255,7 @@ function SettingsModalDialog({
   const hasModules = useHasAppsBeyondDashboard();
   const { refs, slot } = useModalHeaderSlot();
   const [query, setQuery] = useState('');
+  const [trailElement, setTrailElement] = useState<HTMLElement | null>(null);
   const { selectedBrand } = useBrand();
   const { user } = useAuthUser();
   const { confirmedOrganizationId, organizations, pendingOrganizationId } =
@@ -288,80 +336,97 @@ function SettingsModalDialog({
             label: user?.fullName?.trim() || translate('account'),
           };
 
-  return (
-    <SettingsModalFrame
-      context={context}
-      headerContent={
-        <ModalPageCrumb
-          label={translateMenuLabel(activeItem.label, translateMenu)}
-          refs={refs}
-          testId="settings-modal"
-        />
-      }
-      menu={
-        visibleItems.length === 0 ? (
-          <EmptyState
-            size={CardEmptySize.SM}
-            title={translate('noSettingsMatch', { query })}
-          />
-        ) : (
-          <ul className="flex flex-col gap-px">
-            {visibleItems.map((item, index) => {
-              const startsGroup =
-                hasSeveralGroups &&
-                !needle &&
-                (index === 0 || visibleItems[index - 1]?.group !== item.group);
+  const pageLabel = translateMenuLabel(activeItem.label, translateMenu);
 
-              return (
-                <Fragment key={item.id}>
-                  {startsGroup ? (
-                    <li
-                      aria-hidden="true"
-                      className="px-2 pb-1 pt-3 text-xs font-medium text-muted-foreground first:pt-1"
-                    >
-                      {translateMenuLabel(item.group, translateMenu)}
-                    </li>
-                  ) : null}
-                  <MenuItem
-                    isActive={item.id === activeItem.id}
-                    label={translateMenuLabel(item.label, translateMenu)}
-                    onClick={() => select(item.id)}
-                    outline={item.outline}
-                    solid={item.outline}
-                    variant="icon"
+  return (
+    <ContextSidebarProvider>
+      <SettingsModalTrailProvider
+        element={trailElement}
+        sectionLabel={pageLabel}
+      >
+        <SettingsModalFrame
+          aside={<SettingsModalSidebar />}
+          context={context}
+          headerContent={
+            <ModalPageCrumb
+              label={pageLabel}
+              refs={refs}
+              trail={
+                <Breadcrumb className="min-w-0 flex-1 has-[>ol:empty]:hidden">
+                  <BreadcrumbList
+                    className="flex-nowrap gap-3 empty:hidden sm:gap-3"
+                    data-modal-trail=""
+                    data-testid="settings-modal-trail"
+                    ref={setTrailElement}
                   />
-                </Fragment>
-              );
-            })}
-          </ul>
-        )
-      }
-      onClose={close}
-      onQueryChange={setQuery}
-      query={query}
-      slot={slot}
-      testId="settings-modal"
-      title={translate('settings')}
-    >
-      <ContextSidebarProvider>
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          <div className="mx-auto w-full max-w-[1280px]">
-            <ModalPageToolbar refs={refs} testId="settings-modal" />
-            <MultiOrgScopeBanner />
-            <DialogInlineProvider>
-              <Suspense fallback={null}>
-                <ScopePage
-                  id={activeItem.id}
-                  key={`${activeItem.id}@${scopeEntity ?? ''}`}
-                  orgSlug={orgSlug ?? ''}
-                  scope={activeItem.scope}
-                  subpage={subpage}
-                />
-              </Suspense>
-            </DialogInlineProvider>
+                </Breadcrumb>
+              }
+            />
+          }
+          menu={
+            visibleItems.length === 0 ? (
+              <EmptyState
+                size={CardEmptySize.SM}
+                title={translate('noSettingsMatch', { query })}
+              />
+            ) : (
+              <ul className="flex flex-col gap-px">
+                {visibleItems.map((item, index) => {
+                  const startsGroup =
+                    hasSeveralGroups &&
+                    !needle &&
+                    (index === 0 ||
+                      visibleItems[index - 1]?.group !== item.group);
+
+                  return (
+                    <Fragment key={item.id}>
+                      {startsGroup ? (
+                        <li
+                          aria-hidden="true"
+                          className="px-2 pb-1 pt-3 text-xs font-medium text-muted-foreground first:pt-1"
+                        >
+                          {translateMenuLabel(item.group, translateMenu)}
+                        </li>
+                      ) : null}
+                      <MenuItem
+                        isActive={item.id === activeItem.id}
+                        label={translateMenuLabel(item.label, translateMenu)}
+                        onClick={() => select(item.id)}
+                        outline={item.outline}
+                        solid={item.outline}
+                        variant="icon"
+                      />
+                    </Fragment>
+                  );
+                })}
+              </ul>
+            )
+          }
+          onClose={close}
+          onQueryChange={setQuery}
+          query={query}
+          slot={slot}
+          title={translate('settings')}
+        >
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            <div className="mx-auto w-full max-w-[1280px]">
+              <ModalPageToolbar refs={refs} />
+              <MultiOrgScopeBanner />
+              <DialogInlineProvider>
+                <Suspense fallback={null}>
+                  <ScopePage
+                    id={activeItem.id}
+                    key={`${activeItem.id}@${scopeEntity ?? ''}`}
+                    orgSlug={orgSlug ?? ''}
+                    scope={activeItem.scope}
+                    subpage={subpage}
+                  />
+                </Suspense>
+              </DialogInlineProvider>
+            </div>
           </div>
-        </div>
-      </ContextSidebarProvider>
-    </SettingsModalFrame>
+        </SettingsModalFrame>
+      </SettingsModalTrailProvider>
+    </ContextSidebarProvider>
   );
 }

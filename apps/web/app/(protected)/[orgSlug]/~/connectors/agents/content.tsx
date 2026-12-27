@@ -1,7 +1,7 @@
 'use client';
 
 import { CardPadding } from '@genfeedai/contracts';
-import { getConnectorsLandingPath } from '@genfeedai/contracts/constants';
+import { getSettingsLandingPath } from '@genfeedai/contracts/constants';
 import {
   CONNECT_CLIENTS,
   type ConnectClientTabId,
@@ -11,7 +11,7 @@ import { EnvironmentService } from '@services/core/environment.service';
 import Card from '@ui/card/Card';
 import ConnectSetupGuide from '@ui/feedback/connect-setup-guide/ConnectSetupGuide';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ConnectorsModalTrail } from '@/features/connectors/modal/connectors-modal-trail.context';
+import { SettingsModalTrail } from '@/features/settings/modal/settings-modal-trail.context';
 import ConnectorsAgentList from './agent-list';
 import { CONNECTORS_AGENT_PARAM } from './connectors-agent.constants';
 
@@ -45,13 +45,13 @@ export default function ConnectorsAgentsContent() {
   }
 
   const guide = buildConnectSetupGuide(client.id, {
-    connectUrl: `${EnvironmentService.apps.app}${getConnectorsLandingPath('agents')}`,
+    connectUrl: `${EnvironmentService.apps.app}${getSettingsLandingPath('organization/agent-connections')}`,
     mcpUrl: EnvironmentService.mcpEndpoint,
   });
 
   return (
     <>
-      <ConnectorsModalTrail
+      <SettingsModalTrail
         onBack={() => setClient(null)}
         trail={[{ label: client.label }]}
       />

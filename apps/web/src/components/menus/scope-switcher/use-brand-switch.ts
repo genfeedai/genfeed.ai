@@ -41,7 +41,7 @@ export function useBrandSwitch({
 }: Pick<ScopeSwitcherProps, 'brandSlug' | 'orgSlug'>) {
   const pathname = usePathname() ?? '';
   const { push } = useRouter();
-  // An open Settings or Connectors modal stays open across the switch.
+  // An open Settings modal stays open across the switch.
   const searchString = useSearchParams()?.toString() ?? '';
   const getUsersService = useAuthedService((token: string) =>
     UsersService.getInstance(token),

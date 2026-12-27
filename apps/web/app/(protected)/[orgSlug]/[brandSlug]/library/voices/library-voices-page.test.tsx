@@ -43,8 +43,9 @@ const mockRouterReplace = vi.fn();
 const mockSearchParamsGet = vi.fn((_key: string): string | null => null);
 const mockSearchParamsToString = vi.fn(() => '');
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock('next-intl', async () => {
@@ -758,7 +759,7 @@ describe('LibraryVoicesPage', () => {
 
     expect(screen.getByTestId('account-voices-dialog')).toHaveAttribute(
       'data-connect-href',
-      '?connectors=providers',
+      '?settings=organization%2Fintegrations',
     );
   });
   it('renders the server total rather than the number of voices on this page', () => {

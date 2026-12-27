@@ -32,7 +32,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LazyModalArticle } from '@/components/lazy/modal/LazyModal';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import ContentCalendar from '@/features/posts/components/calendar/content-calendar/ContentCalendar';
 import type { ContentCalendarPageProps } from '@/features/posts/props/content-calendar-controller.props';
 import type { ContentCalendarItem } from '@/features/posts/props/content-calendar-page.props';
@@ -41,6 +40,7 @@ import CalendarRepublishDialog, {
   CALENDAR_REPUBLISH_ACTION,
 } from '@/features/posts/shared/calendar-republish-dialog';
 import { releaseTargets } from '@/features/posts/shared/release-status.helpers';
+import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import { useIsDesktopNavigation } from '@/hooks/ui/use-is-desktop-navigation/use-is-desktop-navigation';
 import { useCalendarWeekRange } from '@/hooks/utils/use-calendar-week-range/use-calendar-week-range';
 import type {
@@ -74,7 +74,7 @@ export default function ContentCalendarPage({
   const { brandId, credentials, selectedBrand } = useBrand();
   const { push } = useRouter();
   const { href } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const getIntentProps = usePrefetchOnIntent();
   const translate = useTranslations('pages.publishing.calendar');
   const { openConfirm } = useConfirmModal();
@@ -550,7 +550,7 @@ export default function ContentCalendarPage({
         onResumeRelease={handleResumeRelease}
         onRetryTarget={handleRetryTarget}
         pendingAction={pendingAction}
-        reconnectHref={connectorsHref('socials')}
+        reconnectHref={settingsModalHref('brand/accounts')}
         release={selectedRelease}
         seriesControls={
           selectedRelease?.recurrence ? (

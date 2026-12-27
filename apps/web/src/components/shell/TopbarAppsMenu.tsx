@@ -20,7 +20,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import AppsMenuCliRow from '@/components/shell/apps-menu/AppsMenuCliRow';
 import AppsMenuConnectorRow from '@/components/shell/apps-menu/AppsMenuConnectorRow';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
+import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
 import { useIsMacBrowser } from '@/hooks/ui/use-is-mac-browser/use-is-mac-browser';
 import { getDesktopBridge } from '@/lib/desktop/runtime';
@@ -37,7 +37,7 @@ import type { TopbarAppsMenuProps } from '@/props/ui/app-rail.props';
 export default function TopbarAppsMenu({ orgSlug }: TopbarAppsMenuProps) {
   const translate = useTranslations('common.appsMenu');
   const { orgSlug: resolvedOrgSlug } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const isMacBrowser = useIsMacBrowser();
   const isDesktopClient = useIsDesktopClient();
   const [isOpen, setIsOpen] = useState(false);
@@ -62,7 +62,9 @@ export default function TopbarAppsMenu({ orgSlug }: TopbarAppsMenuProps) {
     return null;
   }
 
-  const connectHref = effectiveOrgSlug ? connectorsHref('agents') : null;
+  const connectHref = effectiveOrgSlug
+    ? settingsModalHref('organization/agent-connections')
+    : null;
   const close = () => setIsOpen(false);
   const variant = isOpen ? ButtonVariant.SECONDARY : ButtonVariant.GHOST;
 

@@ -95,21 +95,5 @@
     "updateFailed": "Die RSS-Quelle konnte nicht aktualisiert werden.",
     "searchSources": "Quellen durchsuchen",
     "noMatchingSources": "Keine Quellen passen zu deiner Suche."
-  },
-  "readiness": {
-    "title": "Bereitschaft",
-    "accountColumn": "Konto",
-    "stateColumn": "Status",
-    "nextStepColumn": "Nächster Schritt",
-    "unavailable": "Nicht verfügbar",
-    "checking": "Wird geprüft",
-    "unknown": "Unbekannt",
-    "couldNotBeLoaded": "Die Bereitschaft konnte nicht geladen werden. Lade die Seite neu, um es erneut zu versuchen.",
-    "readyToPublish": "Bereit zum Veröffentlichen.",
-    "copyDiagnostics": "Diagnose kopieren",
-    "invalidBrandId": "Ungültige Marken-ID.",
-    "brandNotFound": "Marke nicht gefunden.",
-    "noConnectedAccounts": "Keine verbundenen Konten",
-    "noConnectedAccountsDescription": "Verbinde ein Konto unter Socials, um zu sehen, ob es veröffentlichen kann."
   }
 }

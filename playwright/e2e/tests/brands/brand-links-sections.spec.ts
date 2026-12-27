@@ -1,4 +1,4 @@
-import { getConnectorsLandingPath } from '@genfeedai/contracts/constants';
+import { getSettingsLandingPath } from '@genfeedai/contracts/constants';
 import {
   mockActiveSubscription,
   mockBrandWithMedia,
@@ -8,9 +8,9 @@ import { brandPath } from '../../utils/app-chrome';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
 // Brand settings are plain pages. Profile is one list of settings rows; Links
-// (website links) is its own Brand menu item. Socials (connected accounts) is a
-// Connectors section. Both are tables with their main button in the page header.
-test.describe('Brand profile, socials and links', () => {
+// (website links) is its own Brand menu item. Accounts (connected
+// channels) is a page of the Settings modal. Both are tables with their main button in the page header.
+test.describe('Brand profile, accounts and links', () => {
   test.beforeEach(async ({ authenticatedPage }) => {
     await mockActiveSubscription(authenticatedPage, {
       credits: 1000,
@@ -19,10 +19,10 @@ test.describe('Brand profile, socials and links', () => {
     await mockBrandWithMedia(authenticatedPage);
   });
 
-  test('connects accounts from the Socials page header', async ({
+  test('connects accounts from the Accounts page header', async ({
     authenticatedPage,
   }) => {
-    const route = brandPath(getConnectorsLandingPath('socials'));
+    const route = brandPath(getSettingsLandingPath('brand/accounts'));
     await authenticatedPage.goto(route, {
       timeout: 60000,
       waitUntil: 'domcontentloaded',
@@ -36,47 +36,38 @@ test.describe('Brand profile, socials and links', () => {
     ).toBeVisible({ timeout: 30000 });
     await expect(
       authenticatedPage
-        .getByTestId('connectors-modal')
-        .getByRole('button', { name: 'Socials' }),
+        .getByTestId('settings-modal')
+        .getByRole('button', { name: 'Accounts' }),
     ).toBeVisible();
   });
 
-  test('opens Socials in a modal from Connectors in the account menu, and not from brand settings', async ({
+  test('reaches the accounts from the open settings window, with no Connectors door', async ({
     authenticatedPage,
   }) => {
-    const route = brandPath('/settings/profile');
+    const route = brandPath('/settings/profile?settings=brand%2Fprofile');
     await authenticatedPage.goto(route, {
       timeout: 60000,
       waitUntil: 'domcontentloaded',
     });
     await assertNoErrorBoundaryFallback(authenticatedPage, route);
 
-    const account = authenticatedPage
-      .getByTestId('app-rail-account')
-      .getByRole('button', { name: /Open account menu/ });
-    await expect(account).toBeVisible({ timeout: 30000 });
-    await expect(
-      authenticatedPage.getByRole('link', { name: 'Socials' }),
-    ).toHaveCount(0);
-
-    await account.click();
-    await authenticatedPage
-      .getByRole('menuitem', { name: 'Connectors' })
-      .click();
-
-    // The modal opens over brand settings: the page and its place stay.
-    const modal = authenticatedPage.getByTestId('connectors-modal');
+    const modal = authenticatedPage.getByTestId('settings-modal');
     await expect(modal).toBeVisible({ timeout: 30000 });
+    await modal.getByRole('button', { exact: true, name: 'Accounts' }).click();
+
     await expect(authenticatedPage).toHaveURL(
-      /\/settings\/profile\?connectors=socials$/,
+      /\/settings\/profile\?settings=brand%2Faccounts$/,
     );
     await expect(
-      modal.getByRole('button', { name: 'Socials' }),
-    ).toHaveAttribute('aria-current', 'page');
+      modal.getByRole('button', { name: 'Connect account' }).first(),
+    ).toBeVisible();
 
     await authenticatedPage.keyboard.press('Escape');
     await expect(modal).toBeHidden();
     await expect(authenticatedPage).toHaveURL(/\/settings\/profile$/);
+    await expect(
+      authenticatedPage.getByRole('button', { name: 'Connectors' }),
+    ).toHaveCount(0);
   });
 
   test('adds website links from the Links page header, in a table', async ({

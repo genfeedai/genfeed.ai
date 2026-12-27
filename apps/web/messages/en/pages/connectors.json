@@ -1,7 +1,7 @@
 {
-  "title": "Connectors",
+  "title": "Connections",
   "sectionErrorTitle": "This section could not load",
-  "sectionErrorDescription": "Your other Connectors sections still work.",
+  "sectionErrorDescription": "The other settings pages still work.",
   "apiKeys": {
     "connected": "Connected",
     "replaceKey": "Replace key",

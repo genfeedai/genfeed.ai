@@ -324,7 +324,9 @@ describe('OAuthPlatformForm', () => {
       });
     });
 
-    expect(mocks.navigate).toHaveBeenCalledWith('/agent?connectors=api-keys');
+    expect(mocks.navigate).toHaveBeenCalledWith(
+      '/agent?settings=organization%2Fapi-keys',
+    );
     expect(mocks.navigate).not.toHaveBeenCalledWith(
       expect.stringContaining('evil.com'),
     );
@@ -346,7 +348,9 @@ describe('OAuthPlatformForm', () => {
       });
     });
 
-    expect(mocks.navigate).toHaveBeenCalledWith('/agent?connectors=api-keys');
+    expect(mocks.navigate).toHaveBeenCalledWith(
+      '/agent?settings=organization%2Fapi-keys',
+    );
     expect(mocks.navigate).not.toHaveBeenCalledWith(
       expect.stringContaining('evil.com'),
     );
@@ -482,7 +486,7 @@ describe('OAuthPlatformForm', () => {
     ).toBeVisible();
     expect(screen.getByText('Go back')).toHaveAttribute(
       'href',
-      '/agent?connectors=api-keys',
+      '/agent?settings=organization%2Fapi-keys',
     );
     expect(
       screen.queryByRole('button', { name: 'Try again' }),
@@ -495,7 +499,9 @@ describe('OAuthPlatformForm', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Restart authorization' }),
     );
-    expect(mocks.navigate).toHaveBeenCalledWith('/agent?connectors=api-keys');
+    expect(mocks.navigate).toHaveBeenCalledWith(
+      '/agent?settings=organization%2Fapi-keys',
+    );
     expect(mocks.postVerify).toHaveBeenCalledTimes(1);
   });
 

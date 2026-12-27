@@ -451,15 +451,19 @@ describe('OperationalHomeContent', () => {
     ).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Add a brand' })).toHaveAttribute(
       'href',
-      '/acme/~/settings/brands',
+      '/acme/~/workspace/overview?settings=organization%2Fbrands',
     );
 
-    for (const name of ['Attention queue', 'Publishing', 'Accounts']) {
+    for (const name of ['Attention queue', 'Publishing']) {
       expect(screen.getByRole('link', { name })).toHaveAttribute(
         'href',
         '/acme/~/settings/brands',
       );
     }
+    expect(screen.getByRole('link', { name: 'Accounts' })).toHaveAttribute(
+      'href',
+      '/acme/~/workspace/overview?settings=organization%2Fbrands',
+    );
   });
 
   it('wires the surface retry actions to their refresh handlers', () => {
@@ -529,7 +533,7 @@ describe('OperationalHomeContent', () => {
       within(accounts).getByRole('link', { name: 'Connect account' }),
     ).toHaveAttribute(
       'href',
-      '/acme/moonrise/workspace/overview?connectors=socials',
+      '/acme/moonrise/workspace/overview?settings=brand%2Faccounts',
     );
   });
 
@@ -984,7 +988,7 @@ describe('OperationalHomeContent', () => {
     );
     expect(queue.getByRole('link', { name: 'Reconnect' })).toHaveAttribute(
       'href',
-      '/acme/moonrise/workspace/overview?connectors=socials',
+      '/acme/moonrise/workspace/overview?settings=brand%2Faccounts',
     );
   });
 

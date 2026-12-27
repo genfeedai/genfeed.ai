@@ -6,7 +6,7 @@ import {
   createBrandAppRoute,
   createOrganizationAppRoute,
   createPublishingPostsFilterRoute,
-  isBrandOnlyConnectorsHref,
+  isBrandSettingsModalHref,
   isPersonalSettingsPath,
   parseScopedAppPath,
 } from '@genfeedai/contracts/constants';
@@ -233,9 +233,9 @@ export class AgentRouteRewriteService {
       return `${existingScope.brandSlug ? createBrandAppRoute(slugs.orgSlug, existingScope.brandSlug, path) : createOrganizationAppRoute(slugs.orgSlug, path)}${suffix}`;
     }
 
-    // Socials is one brand's accounts; the Connectors modal lists it only
+    // Socials is one brand's accounts; the Settings modal lists it only
     // under a brand, so its link carries the brand scope.
-    if (isBrandOnlyConnectorsHref(`${path}${suffix}`) && slugs.brandSlug) {
+    if (isBrandSettingsModalHref(`${path}${suffix}`) && slugs.brandSlug) {
       return `${createBrandAppRoute(slugs.orgSlug, slugs.brandSlug, path)}${suffix}`;
     }
 
