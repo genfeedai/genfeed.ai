@@ -299,6 +299,7 @@ describe.skipIf(!connectionString)(
       workflowExecutionId: string,
       amount: number,
       category = 'deduct',
+      workflowNodeId?: string,
     ) =>
       db.creditTransaction.create({
         data: {
@@ -306,6 +307,7 @@ describe.skipIf(!connectionString)(
           category,
           organizationId: owner.organizationId,
           workflowExecutionId,
+          workflowNodeId,
         },
       });
 
@@ -1587,6 +1589,45 @@ describe.skipIf(!connectionString)(
             [refunded, 0],
           ]),
         );
+      });
+
+      it('shows what a step was charged, not its catalog price', async () => {
+        const id = await seedRun({ creditsUsed: 10 });
+        await db.workflowExecutionNodeResult.createMany({
+          data: ['clip', 'title'].map((nodeId) => ({
+            creditsUsed: 10,
+            executionId: id,
+            nodeId,
+            nodeType: 'videoGen',
+            organizationId: owner.organizationId,
+            status: ApiStatus.COMPLETED,
+          })),
+        });
+        await charge(id, 225, 'deduct', 'clip');
+
+        const page = await service.findCustomerPage(
+          owner.organizationId,
+          { where: { id, organizationId: owner.organizationId } },
+          {},
+        );
+        const opened = await service.findOneWithAccounting({
+          id,
+          organizationId: owner.organizationId,
+        });
+
+        for (const run of [page.docs[0], opened]) {
+          expect(run?.creditsUsed).toBe(225);
+          expect(
+            new Map(
+              run?.nodeResults.map((step) => [step.nodeId, step.creditsUsed]),
+            ),
+          ).toEqual(
+            new Map([
+              ['clip', 225],
+              ['title', 0],
+            ]),
+          );
+        }
       });
 
       it('averages only the runs that took time', async () => {

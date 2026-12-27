@@ -78,4 +78,41 @@ describe('withChargedStepCredits', () => {
     });
     expect(opened?.accounting).toBe(ledger);
   });
+
+  it('is what a member reads for each run in the list', async () => {
+    const charge = (nodeId: string | null, credits: number) => ({
+      credits,
+      executionId: 'paid',
+      nodeId,
+    });
+    const service = Object.assign(
+      Object.create(WorkflowExecutionsService.prototype),
+      {
+        // The settlement of the second run is worked out, not yet charged.
+        findAll: async () => ({
+          docs: ['paid', 'settling'].map((id) => ({ ...run, id })),
+        }),
+        prisma: {
+          $queryRaw: async () => [
+            charge(null, 6),
+            charge('lip-sync', 25),
+            charge('voice', 5),
+          ],
+        },
+      },
+    ) as WorkflowExecutionsService;
+
+    const page = await service.findCustomerPage('org-a', {}, {});
+
+    expect(page.docs.map(({ creditsUsed }) => creditsUsed)).toEqual([36, 0]);
+    expect(page.docs.map(credits)).toEqual([
+      { image: 1, 'lip-sync': 25, video: 5, voice: 5 },
+      { image: 0, 'lip-sync': 0, video: 0, voice: 0 },
+    ]);
+    // One run on its own reads the same.
+    const [opened] = await service.withCharges('org-a', [
+      { ...run, id: 'paid' },
+    ]);
+    expect(opened).toEqual(page.docs[0]);
+  });
 });
