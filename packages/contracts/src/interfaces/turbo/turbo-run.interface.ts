@@ -134,12 +134,13 @@ export interface ITurboRunReviewEvent {
 /**
  * What the brand's harness already held when a batch was generated and that
  * generation reads, so the reviewer sees only signals that shaped the batch.
- * Rejections are not counted: they are stored for audit and reach generation
- * only when the reviewer saves a suggested brand rule.
+ * Runs generated before refusals were read have no `refusalCount`.
  */
 export interface ITurboRunLearningSignals {
   /** Approved drafts that are positive examples in the brand's harness profile. */
   approvalCount: number;
+  /** Recent refusals that shaped the batch's directives. */
+  refusalCount?: number;
 }
 
 /**

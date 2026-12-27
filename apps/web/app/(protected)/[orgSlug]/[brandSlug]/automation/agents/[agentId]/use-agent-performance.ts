@@ -8,6 +8,8 @@ import { AgentStrategiesService } from '@services/automation/agent-strategies.se
 import { useQuery } from '@tanstack/react-query';
 import type { UseAgentPerformanceResult } from '@/features/automation/props/use-agent-performance.props';
 
+export const REPORT_LIMIT = 20;
+
 /**
  * The agent's performance snapshot and reports — shared by the Activity
  * timeline's Reports filter and (previously) `AgentPerformanceSection`.
@@ -36,7 +38,7 @@ export function useAgentPerformance(
     queryKey: ['agent-reports', scope.organizationId, scope.brandId, agentId],
     enabled,
     queryFn: async () =>
-      (await getService()).listReports(agentId, { limit: 20 }),
+      (await getService()).listReports(agentId, { limit: REPORT_LIMIT }),
   });
 
   useVisiblePolling(

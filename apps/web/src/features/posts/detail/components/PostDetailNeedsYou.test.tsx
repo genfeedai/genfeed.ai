@@ -90,6 +90,29 @@ function buildPost(overrides: Partial<IPost> = {}): IPost {
 }
 
 describe('PostDetailNeedsYou', () => {
+  it('explains a system pause and never retries it as a failed delivery', () => {
+    render(
+      <PostDetailNeedsYou
+        isPublished={false}
+        onReviewHref="/review"
+        onRetryPublish={vi.fn()}
+        post={buildPost({
+          platform: CredentialPlatform.TWITTER,
+          targetExecutionState: TargetExecutionState.PAUSED,
+          targetError: {
+            code: 'schedule_approval_refused',
+            message: 'Needs approval.',
+            isRetryable: false,
+          },
+        })}
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Needs approval.');
+    expect(
+      screen.queryByRole('button', { name: 'Retry publish' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('renders nothing when the post needs nothing from the viewer', () => {
     const { container } = render(
       <PostDetailNeedsYou

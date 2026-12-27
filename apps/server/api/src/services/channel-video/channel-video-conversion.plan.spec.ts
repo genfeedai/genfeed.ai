@@ -194,13 +194,40 @@ describe('planChannelVideoConversion', () => {
     expect(target).toBeNull();
   });
 
-  it('converts nothing for a channel that is not enabled yet', () => {
-    const { blockers, target } = plan(
-      { videoCodec: 'vp9' },
-      CredentialPlatform.TWITTER,
-    );
+  it('passes portrait and landscape X video and converts larger originals without changing orientation', () => {
+    const x = CredentialPlatform.TWITTER;
+    expect(
+      plan({ width: 720, height: 1280, durationSeconds: 1200 }, x),
+    ).toEqual({ blockers: [], target: null });
+    expect(plan({ width: 1280, height: 720 }, x)).toEqual({
+      blockers: [],
+      target: null,
+    });
+    expect(
+      plan({ durationSeconds: 0.5 }, x).target?.maxVideoBitrate,
+    ).toBeLessThan(2 ** 31);
+    expect(plan({}, x).target).toMatchObject({
+      maxHeight: 1280,
+      maxWidth: 1024,
+    });
+    expect(plan({ width: 1920, height: 1080 }, x).target).toMatchObject({
+      maxHeight: 1024,
+      maxWidth: 1280,
+    });
+  });
 
-    expect(blockers.length).toBeGreaterThan(0);
-    expect(target).toBeNull();
+  it('refuses X video beyond the shape and duration boundaries without trimming or cropping', () => {
+    const x = CredentialPlatform.TWITTER;
+    for (const overrides of [
+      { width: 300, height: 901 },
+      { width: 901, height: 300 },
+      { durationSeconds: 1201 },
+      { durationSeconds: 0.4 },
+    ]) {
+      const result = plan(overrides, x);
+      expect(result.blockers.length).toBeGreaterThan(0);
+      expect(result.target).toBeNull();
+    }
+    expect(plan({ width: 300, height: 900 }, x).blockers).toEqual([]);
   });
 });

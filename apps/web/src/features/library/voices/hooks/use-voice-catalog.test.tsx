@@ -174,6 +174,33 @@ describe('useVoiceCatalog', () => {
     expect(result.current.voices).toEqual([{ id: 'voice-1' }]);
   });
 
+  it('separates cached pages by brand and creation order for a limited member', async () => {
+    mockFindAllPage.mockImplementation(async ({ brandId, sort }) => ({
+      items: [{ id: brandId + sort }],
+      total: 1,
+      totalPages: 1,
+    }));
+    const { result, rerender } = renderHook(
+      ({ brandId, sort }) =>
+        useVoiceCatalog({ brandId, sort, isPaginated: true }),
+      {
+        initialProps: { brandId: 'brand-1', sort: 'createdAt: 1' },
+        wrapper: queryClientWrapper(),
+      },
+    );
+    await waitFor(() =>
+      expect(result.current.voices[0]?.id).toBe('brand-1createdAt: 1'),
+    );
+    rerender({ brandId: 'brand-1', sort: 'createdAt: -1' });
+    await waitFor(() =>
+      expect(result.current.voices[0]?.id).toBe('brand-1createdAt: -1'),
+    );
+    rerender({ brandId: 'brand-2', sort: 'createdAt: -1' });
+    expect(result.current.voices).toEqual([]);
+    await waitFor(() =>
+      expect(result.current.voices[0]?.id).toBe('brand-2createdAt: -1'),
+    );
+  });
   it('allows manual refresh to replace previously loaded voices', async () => {
     mockFindAllPages
       .mockResolvedValueOnce([{ id: 'voice-1' }])

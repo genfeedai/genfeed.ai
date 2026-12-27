@@ -11,6 +11,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const useQueryMock = vi.fn();
 const searchState = vi.hoisted(() => ({ page: null as string | null }));
 const listOpportunities = vi.hoisted(() => vi.fn());
+const findAllPage = vi.hoisted(() =>
+  vi.fn(async (params: Record<string, unknown>) => ({
+    items: [{ id: 'sample' }],
+    total:
+      params.agentStrategyId === 'strategy-1' &&
+      params.brandId === 'brand-1' &&
+      params.reviewState === 'pending'
+        ? 72
+        : 0,
+  })),
+);
+vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
+  useAuthIdentity: () => ({ orgId: 'org-1', userId: 'member' }),
+}));
 
 vi.mock('next/dynamic', () => ({
   default: () => () => <div>Agent Run Content Grid</div>,
@@ -54,7 +68,7 @@ vi.mock(
 );
 
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
-  useAuthedService: () => async () => ({ listOpportunities }),
+  useAuthedService: () => async () => ({ listOpportunities, findAllPage }),
 }));
 
 vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
@@ -92,6 +106,7 @@ vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
 vi.mock('@/hooks/data/workflow-executions/use-workflow-executions', () => ({
   useWorkflowExecutions: () => ({
     cancelExecution: vi.fn(),
+    pageTotals: { totalDocs: 42, totalPages: 3 },
     executions: [
       {
         completedAt: '2026-03-26T10:15:00.000Z',
@@ -183,7 +198,20 @@ vi.mock('@ui/layout/container/Container', () => ({
 }));
 
 vi.mock('@ui/kpi/kpi-section/KPISection', () => ({
-  default: ({ title }: { title: string }) => <div>{title}</div>,
+  default: ({
+    title,
+    items,
+  }: {
+    title: string;
+    items: { label: string; value: ReactNode }[];
+  }) => (
+    <div>
+      {title}
+      {items.map((item) => (
+        <span key={item.label}>{item.value}</span>
+      ))}
+    </div>
+  ),
 }));
 
 vi.mock('@ui/primitives/button', () => ({
@@ -248,7 +276,7 @@ const baseStrategy = {
 function mockQueries(overrides: {
   strategy?: Partial<typeof baseStrategy> &
     Pick<Partial<AgentStrategy>, 'minCreditThreshold' | 'pauseReason'>;
-  posts?: Array<Record<string, unknown>>;
+  pending?: number;
 }) {
   useQueryMock.mockImplementation(({ queryKey }: { queryKey: string[] }) => ({
     data:
@@ -269,8 +297,8 @@ function mockQueries(overrides: {
               ],
               { totalDocs: 61, totalPages: 5 },
             )
-          : queryKey[0] === 'agent-posts'
-            ? (overrides.posts ?? [])
+          : queryKey[0] === 'agent-pending-review'
+            ? (overrides.pending ?? 0)
             : queryKey[0] === 'agent-performance'
               ? undefined
               : [],
@@ -287,14 +315,11 @@ describe('AgentDetailPage', () => {
   });
 
   it('keys every agent query by organization, brand, and agent', () => {
-    // `agent-reports`/`agent-performance` now fire only inside the merged
-    // Activity section, mocked away here; their query keys stay covered by
-    // AgentWorkSections.test.tsx, which renders the real components.
     render(<AgentDetailPage agentId="strategy-1" />);
     for (const resource of [
       'agent-strategy',
       'agent-opportunities',
-      'agent-posts',
+      'agent-pending-review',
     ]) {
       expect(useQueryMock).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -492,34 +517,29 @@ describe('AgentDetailPage', () => {
     );
   });
 
-  it('surfaces posts with review lineage awaiting a decision in Needs you', () => {
-    mockQueries({
-      posts: [
-        {
-          id: 'draft-1',
-          reviewTurboRunId: 'batch-1',
-          reviewDecision: 'unset',
-          targetExecutionState: 'draft',
-        },
-      ],
-    });
+  it('reads the complete pending total for the member’s selected brand from the server', async () => {
+    render(<AgentDetailPage agentId="strategy-1" />);
+    const request = useQueryMock.mock.calls.find(
+      ([query]) => query.queryKey[0] === 'agent-pending-review',
+    )?.[0];
+    expect(request).toBeDefined();
+    expect(
+      await request.queryFn({ signal: new AbortController().signal }),
+    ).toBe(72);
+  });
+  it('shows the server review count beyond the first page and total executions', () => {
+    mockQueries({ pending: 72 });
     render(<AgentDetailPage agentId="strategy-1" />);
 
+    expect(screen.getByText(/72/)).toBeVisible();
+    expect(screen.getByText('42')).toBeVisible();
     expect(
       screen.getByRole('link', { name: 'Review content' }),
     ).toHaveAttribute('href', '/org-one/brand-one/publishing/approvals');
   });
 
-  it('does not count an ordinary draft with no review lineage as awaiting review', () => {
-    mockQueries({
-      posts: [
-        {
-          id: 'draft-1',
-          reviewDecision: 'unset',
-          targetExecutionState: 'draft',
-        },
-      ],
-    });
+  it('does not show a review link when the authorized total is zero', () => {
+    mockQueries({ pending: 0 });
     render(<AgentDetailPage agentId="strategy-1" />);
 
     expect(

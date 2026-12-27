@@ -133,7 +133,7 @@ test.describe('Settings modal', () => {
     await expect(authenticatedPage).not.toHaveURL(/settings=/);
   });
 
-  test('names its scope in the menu and has no brand and organization switcher', async ({
+  test('names its scope in the menu, as a label when there is no other to go to', async ({
     authenticatedPage,
   }) => {
     const settingsPage = new SettingsPage(authenticatedPage);
@@ -147,7 +147,7 @@ test.describe('Settings modal', () => {
     await expect(
       authenticatedPage
         .getByTestId('settings-modal')
-        .getByTestId('scope-switcher-trigger'),
+        .getByTestId('settings-scope-switcher'),
     ).toHaveCount(0);
   });
 

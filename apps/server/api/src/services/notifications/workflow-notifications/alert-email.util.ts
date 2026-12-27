@@ -30,6 +30,17 @@ export function readAlertEmailPayload(
     return null;
   }
   return {
+    ...(typeof payload.headline === 'string' &&
+    payload.headline &&
+    payload.event === 'post_failed'
+      ? { headline: payload.headline.slice(0, 200) }
+      : {}),
+    ...(typeof payload.postId === 'string' && payload.postId
+      ? { postId: payload.postId }
+      : {}),
+    ...(typeof payload.brandId === 'string' && payload.brandId
+      ? { brandId: payload.brandId }
+      : {}),
     event: payload.event as AlertEmailEvent,
     kind: 'alert_email',
     label: payload.label.slice(0, 300),
@@ -45,20 +56,28 @@ export function readAlertEmailPayload(
 export function buildAlertEmail(
   payload: AlertEmailNotificationPayload,
   account: AlertEmailAccount | null,
-  reconnectHref: string | null,
+  actionHref: string | null,
 ): { html: string; subject: string; text: string } {
   const isDisconnected = payload.event === 'channel_disconnected';
   const platformLabel = formatPlatformLabel(account?.platform);
   const headline =
     isDisconnected && platformLabel
       ? `${platformLabel} account disconnected`
-      : ALERT_EMAIL_HEADLINES[payload.event];
+      : (payload.headline ?? ALERT_EMAIL_HEADLINES[payload.event]);
   const subject = `${headline}: ${payload.label}`;
-  const href = isDisconnected ? reconnectHref : null;
+  const href =
+    isDisconnected || (payload.event === 'post_failed' && payload.postId)
+      ? actionHref
+      : null;
   return {
     html: buildSystemEmailHtml({
       action: href
-        ? { label: `Reconnect ${platformLabel ?? 'account'}`, url: href }
+        ? {
+            label: !isDisconnected
+              ? 'Open post'
+              : `Reconnect ${platformLabel ?? 'account'}`,
+            url: href,
+          }
         : undefined,
       bodyHtml: buildSocialAccountAlertEmailBody({
         account:

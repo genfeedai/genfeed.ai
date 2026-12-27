@@ -5,6 +5,7 @@ import type {
 
 export interface AgentActivitySectionProps {
   agentId: string;
+  hasOlderExecutions?: boolean;
   runHistory: IAgentStrategyRunHistoryItem[];
   executions: IWorkflowExecution[];
   isExecutionsLoading: boolean;

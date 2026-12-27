@@ -3,6 +3,7 @@ import { PostGroupContractService } from '@api/collections/post-groups/services/
 import { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
 import { PostGroupReadinessService } from '@api/collections/post-groups/services/post-group-readiness.service';
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
+import { readReleaseOutcome } from '@api/collections/posts/services/post-schedule-refusal.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { ApiKeyPublishingContext } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
@@ -385,10 +386,22 @@ export class PostGroupBatchService {
           result.created.push({ index, releaseId: created.id });
         }
       } catch (error) {
-        for (const { index } of group) {
+        const outcome = readReleaseOutcome(error);
+        for (const { index, release } of group) {
+          const account = readString(
+            readRecords(release.targets)[0]?.credentialId,
+          );
+          if (
+            outcome?.approved.some((target) => target.credentialId === account)
+          ) {
+            result.created.push({ index, releaseId: outcome.releaseId });
+            continue;
+          }
           result.errors.push({
             index,
-            message: this.failureMessage(error, `creating release ${index}`),
+            message:
+              outcome?.message ??
+              this.failureMessage(error, `creating release ${index}`),
           });
         }
       }

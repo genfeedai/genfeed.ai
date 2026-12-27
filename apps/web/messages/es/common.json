@@ -50,6 +50,7 @@
     "revoke": "Revocar"
   },
   "organicSearch": {
+    "period": "Periodo del informe de búsqueda",
     "aiSearch": "Vistas creadas con IA y Modo IA de Google",
     "archive": "Descargar historial diario (CSV)",
     "noArchive": "El historial aparecerá tras la primera sincronización con datos.",
@@ -331,6 +332,18 @@
       "manageSubscription": "Gestionar suscripción",
       "unreleasedTitle": "{module} aún no se ha lanzado",
       "unreleasedHelp": "Los proyectos existentes siguen siendo legibles y exportables. El trabajo nuevo se abre cuando se lance el módulo."
+    },
+    "leave": {
+      "title": "¿Salir sin guardar?",
+      "message": "Los cambios de esta página no se han guardado. Se perderán.",
+      "stay": "Seguir editando",
+      "discard": "Salir sin guardar"
+    },
+    "scope": {
+      "switchOrganization": "Cambiar de organización, {name}",
+      "switchBrand": "Cambiar de marca, {name}",
+      "searchOrganizations": "Buscar organizaciones",
+      "searchBrands": "Buscar marcas"
     },
     "multiOrg": {
       "allOrganizationsLabel": "Todas las organizaciones ({count})",

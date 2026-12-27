@@ -104,6 +104,15 @@ describe('AgentProactiveToolHandler.listStalledItems', () => {
         reviewDecision: 'REQUEST_CHANGES',
         reviewedAt: daysAgo(20),
       }),
+      row('refused', {
+        scheduledDate: daysAgo(20),
+        targetError: { code: 'schedule_approval_refused' },
+        targetExecutionState: TargetExecutionState.PAUSED,
+      }),
+      row('manual', {
+        scheduledDate: daysAgo(20),
+        targetExecutionState: TargetExecutionState.PAUSED,
+      }),
       row('overdue', {
         scheduledDate: daysAgo(16),
         targetExecutionState: TargetExecutionState.SCHEDULED,
@@ -123,6 +132,7 @@ describe('AgentProactiveToolHandler.listStalledItems', () => {
       draft: 'draft_unreviewed',
       failed: 'publish_failed',
       overdue: 'schedule_overdue',
+      refused: 'publish_failed',
       'sent-back': 'changes_not_actioned',
     });
     expect(data).toMatchObject({ isScanLimited: false, windowDays: 14 });

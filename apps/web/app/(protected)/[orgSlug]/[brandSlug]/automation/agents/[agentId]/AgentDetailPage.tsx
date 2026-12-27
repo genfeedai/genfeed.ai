@@ -13,7 +13,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { IPaginatedResponse } from '@genfeedai/contracts/interfaces';
 import type { CollectionOverflowAction } from '@genfeedai/props/ui/collection/collection.props';
-import { isPostAwaitingReview } from '@helpers/content/post-review.helper';
+
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import {
   isCollectionFetchReady,
@@ -65,9 +65,10 @@ import AgentOpportunityPanel from './AgentOpportunityPanel';
 import AgentStrategyPublishToggles from './AgentStrategyPublishToggles';
 import AgentWorkflowBindCard from './AgentWorkflowBindCard';
 import { buildAgentDetailFacts } from './agent-detail-facts.helper';
-import { useAgentDetailPosts } from './use-agent-detail-posts';
+import { useAgentPendingReview } from './use-agent-detail-posts';
 
-const AGENT_EXECUTION_PAGE_SIZE = 20;
+import { EXECUTION_LIMIT } from './use-older-agent-activity';
+
 const EMPTY_OPPORTUNITIES: AgentStrategyOpportunity[] = [];
 
 function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
@@ -86,27 +87,22 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
   const currentOpportunityPage = Number(searchParams.get('page')) || 1;
   const {
     executions,
+    pageTotals: executionTotals,
     isLoading: areExecutionsLoading,
     isError: isExecutionsError,
     refresh: refreshExecutions,
   } = useWorkflowExecutions(
     {
       ...brandParams,
-      limit: AGENT_EXECUTION_PAGE_SIZE,
+      limit: EXECUTION_LIMIT,
       sort: '-createdAt',
       strategyId: agentId,
     },
     { enabled: isReady, organizationId: collectionScope.organizationId },
   );
 
-  // Same query key as `AgentWorkSection`'s Content filter, so react-query
-  // serves the pending-review count from the same cache entry instead of a
-  // second request (#5483).
-  const { posts: agentPosts } = useAgentDetailPosts(agentId);
-  const pendingReviewCount = useMemo(
-    () => agentPosts.filter(isPostAwaitingReview).length,
-    [agentPosts],
-  );
+  const pendingReview = useAgentPendingReview(agentId);
+  const pendingReviewCount = pendingReview.data ?? 0;
 
   const getService = useAuthedService((token: string) =>
     AgentStrategiesService.getInstance(token),
@@ -419,6 +415,9 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
           maxVisible={7}
         />
 
+        {pendingReview.isError && (
+          <InlineMessage tone="error">{detail('contentError')}</InlineMessage>
+        )}
         <AgentDetailNeedsYou
           failureCount={strategy.consecutiveFailures}
           failuresDescription={detail('needsYouFailures', {
@@ -508,8 +507,11 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
               value: `${getLimitPercentUsed(strategy.creditsUsedThisWeek, strategy.weeklyCreditBudget)}%`,
             },
             {
-              label: detail('recentExecutions'),
-              value: executions.length,
+              label: detail('executions'),
+              value:
+                areExecutionsLoading || isExecutionsError
+                  ? detail('unavailable')
+                  : executionTotals.totalDocs,
             },
             {
               label: detail('failures'),
@@ -544,6 +546,7 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
 
         <AgentActivitySection
           agentId={agentId}
+          hasOlderExecutions={executionTotals.totalPages > 1}
           executions={executions}
           isExecutionsError={isExecutionsError}
           isExecutionsLoading={areExecutionsLoading}

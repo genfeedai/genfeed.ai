@@ -106,6 +106,9 @@ export type AlertEmailNotificationPayload = {
   version: 1;
   kind: 'alert_email';
   event: AlertEmailEvent;
+  brandId?: string;
+  postId?: string;
+  headline?: string;
   /** The post or channel, for display. */
   label: string;
   /** What happened and what it means, in a sentence or two. */

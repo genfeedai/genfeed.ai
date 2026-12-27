@@ -11,6 +11,7 @@ import {
   readStringArrayRecord,
   readStringRecord,
 } from '@api/collections/harness-profiles/utils/harness-profile-readers.util';
+import { resolveRefusalLessons } from '@api/collections/harness-profiles/utils/refusal-lessons.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { ExpertHarnessDraft } from '@api/services/expert-path/utils/expert-harness-draft.util';
 import {
@@ -851,6 +852,7 @@ export class HarnessProfilesService {
     const structure = profile.structure ?? {};
     const examples = profile.examples ?? {};
     const rules = profile.rules ?? {};
+    const lessons = resolveRefusalLessons(profile.avoidFeedback);
     const styleDirectives = [
       `Harness profile: ${profile.label} (${profile.scope}).`,
       profile.audience.length
@@ -871,6 +873,7 @@ export class HarnessProfilesService {
         ? `Transitions: ${structure.transitions.join(' | ')}.`
         : undefined,
       ...(rules.styleDirectives ?? []),
+      ...lessons.styleDirectives,
     ].filter((item): item is string => Boolean(item));
 
     const systemDirectives = [
@@ -946,6 +949,7 @@ export class HarnessProfilesService {
       sources: [...goodSources, ...avoidSources],
       styleDirectives,
       systemDirectives,
+      visualDirections: lessons.visualDirections,
     };
   }
 }

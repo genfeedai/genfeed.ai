@@ -650,6 +650,7 @@
     "stopAndRetry": "Stoppen und erneut versuchen"
   },
   "threadView": {
+    "quote": "Zitieren",
     "scrollToLatest": "Zur neuesten Nachricht scrollen"
   },
   "referenceMentions": {

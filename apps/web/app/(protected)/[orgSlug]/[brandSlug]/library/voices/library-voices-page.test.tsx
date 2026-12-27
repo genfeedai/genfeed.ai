@@ -18,6 +18,8 @@ const mockFilters = {
   type: '',
 };
 const mockQuery = {
+  brand: undefined as string | undefined,
+  sort: undefined as string | undefined,
   provider: undefined as string | undefined,
   search: undefined as string | undefined,
   status: undefined as string | string[] | undefined,
@@ -269,6 +271,8 @@ describe('LibraryVoicesPage', () => {
     mockFilters.sort = '';
     mockFilters.status = [];
     mockFilters.type = '';
+    mockQuery.brand = undefined;
+    mockQuery.sort = undefined;
     mockQuery.provider = undefined;
     mockQuery.search = undefined;
     mockQuery.status = undefined;
@@ -316,7 +320,12 @@ describe('LibraryVoicesPage', () => {
       voices: [],
     });
 
+    mockQuery.brand = 'brand-2';
+    mockQuery.sort = 'createdAt: 1';
     render(<LibraryVoicesPage scope={PageScope.ORGANIZATION} />);
+    expect(mockUseVoiceCatalog).toHaveBeenLastCalledWith(
+      expect.objectContaining({ brandId: 'brand-2', sort: 'createdAt: 1' }),
+    );
 
     expect(screen.getByTestId('ingredients-layout')).toHaveAttribute(
       'data-scope',
@@ -393,7 +402,7 @@ describe('LibraryVoicesPage', () => {
     mockFilters.status = ['generated'];
     mockFilters.type = 'voices';
     mockSearchParamsToString.mockReturnValue(
-      'provider=elevenlabs&search=rachel&sort=recent&status=generated&type=voices&page=3&keep=1',
+      'brand=brand-1&provider=elevenlabs&search=rachel&sort=recent&status=generated&type=voices&page=3&keep=1',
     );
     mockUseVoiceCatalog.mockReturnValue({
       pageTotals: EMPTY_PAGE_TOTALS,
@@ -442,6 +451,14 @@ describe('LibraryVoicesPage', () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it('ignores a manually supplied organization facet on a brand page', () => {
+    mockQuery.brand = 'other-brand';
+    mockQuery.sort = 'createdAt: -1';
+    render(<LibraryVoicesPage scope={PageScope.BRAND} />);
+    expect(mockUseVoiceCatalog).toHaveBeenLastCalledWith(
+      expect.objectContaining({ brandId: undefined, sort: 'createdAt: -1' }),
+    );
+  });
   it('maps route query filters to the voice catalog request and registers refresh', async () => {
     const refresh = vi.fn().mockRejectedValueOnce(new Error('refresh failed'));
     mockQuery.provider = 'elevenlabs';
