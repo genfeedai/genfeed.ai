@@ -18,6 +18,9 @@ import type { Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 
+/** What a request returns: how a brand performed or gets published, or content. */
+export type AssignedBrandsSurface = 'analytics' | 'content';
+
 export interface BrandAccessActor {
   userId: string;
   organizationId: string;
@@ -178,6 +181,7 @@ export class BrandAccessService {
       // Membership decides here, not the role a key's scopes are capped to.
       distributionBrandIds:
         !isCloudDeployment() || isMembershipPrivileged ? keyBrandIds : brandIds,
+      hasNoAssignedBrand: !isMembershipPrivileged && member.brands.length === 0,
     };
   }
 
@@ -192,6 +196,27 @@ export class BrandAccessService {
     tx: Prisma.TransactionClient = this.prisma,
   ): Promise<string[] | undefined> {
     return (await this.resolve(actor, tx)).distributionBrandIds;
+  }
+
+  /**
+   * The brands to hold an actor's request to, undefined for no limit. The one
+   * place that decides what somebody without a brand gets: analytics and
+   * publishing refuse them, content holds them only to their key's own limit. A
+   * member who has brands is refused with a key that shares none of them.
+   */
+  async assignedBrandIds(
+    actor: BrandAccessActor,
+    surface: AssignedBrandsSurface,
+  ): Promise<string[] | undefined> {
+    const { distributionBrandIds, hasNoAssignedBrand } =
+      await this.resolve(actor);
+    if (distributionBrandIds?.length !== 0) {
+      return distributionBrandIds;
+    }
+    if (surface === 'content' && hasNoAssignedBrand) {
+      return undefined;
+    }
+    throw new ForbiddenException('No brand is assigned to you');
   }
 
   /** Refuses publishing to a brand outside {@link distributionBrandIds}. */
