@@ -10,6 +10,7 @@ import { AdOptimizationRecommendationsService } from '@api/collections/ad-optimi
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -35,6 +36,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Param,
   Patch,
@@ -58,6 +60,7 @@ export class MetaAdsOptimizationController {
     private readonly credentialsService: CredentialsService,
   ) {}
 
+  @AssignedBrandsOnly()
   @TenantReadPolicy('selected')
   @Get('recommendations')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
@@ -69,6 +72,7 @@ export class MetaAdsOptimizationController {
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
   ) {
+    this.assertWholeOrganization(user);
     const readScope = resolveTenantReadScope(user);
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(`${url} started`);
@@ -204,11 +208,13 @@ export class MetaAdsOptimizationController {
 
   // Config
 
+  @AssignedBrandsOnly()
   @TenantReadPolicy('selected')
   @Get('config')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
   @RequiredScopes(ApiKeyScope.ANALYTICS_READ, ApiKeyScope.ADMIN)
   async getConfig(@CurrentUser() user: User) {
+    this.assertWholeOrganization(user);
     const readScope = resolveTenantReadScope(user);
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(`${url} started`);
@@ -242,6 +248,7 @@ export class MetaAdsOptimizationController {
 
   // Audit Logs
 
+  @AssignedBrandsOnly()
   @TenantReadPolicy('selected')
   @Get('audit-logs')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
@@ -251,6 +258,7 @@ export class MetaAdsOptimizationController {
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
   ) {
+    this.assertWholeOrganization(user);
     const readScope = resolveTenantReadScope(user);
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(`${url} started`);
@@ -268,6 +276,18 @@ export class MetaAdsOptimizationController {
   }
 
   // Private Helpers
+
+  /**
+   * These records belong to the organization and name no brand, so a caller
+   * limited to some brands (a member or an API key) cannot be shown a part.
+   */
+  private assertWholeOrganization(user: User): void {
+    if (user.allowedBrandIds) {
+      throw new ForbiddenException(
+        'Ad optimization covers the whole organization. It is not available with access to certain brands only.',
+      );
+    }
+  }
 
   private async getAccessTokenFromCredential(user: User): Promise<string> {
     const organizationId = user.organizationId as string;
