@@ -1,6 +1,9 @@
 import { resolvePlatformOverride } from '@api/collections/brands/utils/brand-agent-config-resolution.util';
 import { PersonalDefaultModelService } from '@api/collections/models/services/personal-default-model.service';
-import { findNonWritingModelKeys } from '@api/collections/models/utils/non-writing-models.util';
+import {
+  findNonWritingModelKeys,
+  findWritingModelKey,
+} from '@api/collections/models/utils/non-writing-models.util';
 import { resolveGenerationDefaultModel } from '@api/helpers/utils/generation-defaults/generation-defaults.util';
 import { scopedWhere } from '@api/index';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
@@ -82,8 +85,7 @@ export class TextTaskModelService {
   async writingModelKey(
     key: string | null | undefined,
   ): Promise<string | undefined> {
-    const nonWriting = await findNonWritingModelKeys(this.prisma, [key]);
-    return key && !nonWriting.has(key) ? key : undefined;
+    return findWritingModelKey(this.prisma, key);
   }
 
   async resolve(task: TextTask, scope: TextTaskModelScope): Promise<string> {
