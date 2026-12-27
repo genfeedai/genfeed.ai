@@ -17,7 +17,7 @@ function roundTrip(href: string) {
 describe('review address', () => {
   it('opens on the drafts to decide, one by one', () => {
     expect(read(BASE)).toEqual({
-      batchId: null,
+      turboRunId: null,
       filters: ['ready'],
       piece: null,
       view: 'one',
@@ -26,14 +26,14 @@ describe('review address', () => {
 
   it('reads a draft link without limiting the queue to its batch', () => {
     expect(read(`${BASE}/run-1/item-1`)).toMatchObject({
-      batchId: null,
+      turboRunId: null,
       piece: { id: 'item-1', kind: 'draft', turboRunId: 'run-1' },
     });
   });
 
   it('reads an address that names only a batch as a batch filter', () => {
     expect(read(`${BASE}/run-1`)).toMatchObject({
-      batchId: 'run-1',
+      turboRunId: 'run-1',
       piece: null,
     });
   });

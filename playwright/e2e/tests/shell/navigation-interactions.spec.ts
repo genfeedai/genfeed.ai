@@ -318,6 +318,7 @@ test.describe('Shell — navigation interactions', () => {
         ),
       )
       .toEqual([
+        'app-sidebar-page-approvals',
         'app-sidebar-page-library',
         'app-sidebar-page-publishing',
         'app-sidebar-page-analytics',

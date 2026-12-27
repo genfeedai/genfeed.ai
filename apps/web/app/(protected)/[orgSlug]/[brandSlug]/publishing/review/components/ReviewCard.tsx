@@ -122,13 +122,13 @@ export default function ReviewCard({
           ) : null}
         </div>
         <Button
-          className="line-clamp-2 block h-auto w-full whitespace-normal p-0 text-left text-sm font-semibold text-foreground after:absolute after:inset-0"
+          className="line-clamp-2 block h-auto w-full whitespace-normal p-0 text-left text-sm font-semibold after:absolute after:inset-0"
           onClick={onOpen}
           type="button"
           variant={ButtonVariant.UNSTYLED}
           withWrapper={false}
         >
-          {title}
+          <span className="text-foreground">{title}</span>
         </Button>
         {isRewriting ? (
           <InlineMessage size="xs" tone="muted">

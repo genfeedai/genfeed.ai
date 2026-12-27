@@ -18,7 +18,7 @@ type ReviewViewMode = 'one' | 'all';
 /** What the address says about the page: the only record of what is open. */
 export interface ReviewAddress {
   /** Limits the page to one batch. */
-  batchId: string | null;
+  turboRunId: string | null;
   filters: ReviewStatusFilter[];
   /** The piece the address opens, when it names one. */
   piece: ReviewPieceRef | null;
@@ -56,7 +56,7 @@ interface ReviewRefusal {
 export interface ReviewQueueState {
   activePiece: ReviewPiece | null;
   approvals: ReviewInboxApprovalsState;
-  batchId: string | null;
+  turboRunId: string | null;
   batches: ITurboRunSummary[];
   canDiscardBatch: boolean;
   /** Set when drafts or requests could not be loaded. */
@@ -72,7 +72,7 @@ export interface ReviewQueueState {
   isRewriteStarting: boolean;
   onApprove: (piece: ReviewDraftPiece) => Promise<void>;
   onAssign: (piece: ReviewDraftPiece, assigneeId: string) => Promise<void>;
-  onBatchChange: (batchId: string | null) => void;
+  onBatchChange: (turboRunId: string | null) => void;
   onBulkDecide: (decision: ReviewInboxDecision) => void;
   onBulkRewrite: () => Promise<void>;
   onClearSelection: () => void;

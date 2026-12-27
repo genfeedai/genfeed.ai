@@ -24,7 +24,7 @@ export function readReviewAddress(
   const requestId = params.get('approval');
 
   return {
-    batchId: params.get('batch') ?? (itemId ? null : path.run),
+    turboRunId: params.get('batch') ?? (itemId ? null : path.run),
     filters: parseReviewFilters(params.get('filter')) ?? DEFAULT_REVIEW_FILTERS,
     piece: requestId
       ? { id: requestId, kind: 'request', turboRunId: null }
@@ -39,7 +39,7 @@ export function readReviewAddress(
 export function buildReviewHref(
   pathname: string,
   currentParams: URLSearchParams,
-  { batchId, filters, piece, view }: ReviewAddress,
+  { turboRunId, filters, piece, view }: ReviewAddress,
 ): string {
   const params = new URLSearchParams(currentParams);
   const setParam = (key: string, value: string | null) => {
@@ -53,7 +53,7 @@ export function buildReviewHref(
   }
   setParam('item', draft && !draft.turboRunId ? draft.id : null);
   setParam('approval', piece?.kind === 'request' ? piece.id : null);
-  setParam('batch', batchId);
+  setParam('batch', turboRunId);
   setParam('view', view === 'all' ? 'all' : null);
   setParam(
     'filter',

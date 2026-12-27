@@ -72,7 +72,7 @@ export function useReviewQueueContent(
     TurboRunsService.getInstance(token),
   );
   const { address, changeAddress } = useReviewAddress();
-  const { batchId, filters, view } = address;
+  const { turboRunId, filters, view } = address;
   const [selectedPostId, setSelectedPostId] = useSelectedIdParam();
   const { assignDraft, confirmDiscard, decideDrafts, isActioning } =
     useReviewDraftActions();
@@ -109,7 +109,7 @@ export function useReviewQueueContent(
   const listedRuns = runsQuery.data;
 
   // A link or a batch filter can name a batch the list does not hold.
-  const linkedRunId = batchId ?? address.piece?.turboRunId ?? null;
+  const linkedRunId = turboRunId ?? address.piece?.turboRunId ?? null;
   const isLinkedRunListed = Boolean(
     listedRuns?.some((run) => run.id === linkedRunId),
   );
@@ -126,12 +126,14 @@ export function useReviewQueueContent(
     () => [...(listedRuns ?? []), ...(linkedRun ? [linkedRun] : [])],
     [linkedRun, listedRuns],
   );
-  const batch = runs.find((run) => run.id === batchId) ?? null;
+  const batch = runs.find((run) => run.id === turboRunId) ?? null;
   const drafts = useMemo(() => toDraftPieces(runs), [runs]);
   const scopedDrafts = useMemo(
     () =>
-      batchId ? drafts.filter((draft) => draft.run.id === batchId) : drafts,
-    [batchId, drafts],
+      turboRunId
+        ? drafts.filter((draft) => draft.run.id === turboRunId)
+        : drafts,
+    [turboRunId, drafts],
   );
   const filterCounts = useMemo(
     () =>
@@ -144,7 +146,7 @@ export function useReviewQueueContent(
   const hasDrafts = isAgentSourceVisible(approvals.sourceFilters);
   // A request always waits, and it belongs to no batch.
   const hasRequests =
-    !batchId && (filters.length === 0 || filters.includes('ready'));
+    !turboRunId && (filters.length === 0 || filters.includes('ready'));
   const pieces = useMemo<ReviewPiece[]>(() => {
     const visibleItems = new Set(
       hasDrafts
@@ -223,7 +225,7 @@ export function useReviewQueueContent(
       turboRunId:
         selectedRunId ??
         startedRewriteRunId ??
-        batchId ??
+        turboRunId ??
         activeRunId ??
         scopedDrafts[0]?.run.id ??
         null,
@@ -344,7 +346,7 @@ export function useReviewQueueContent(
   return {
     activePiece,
     approvals,
-    batchId,
+    turboRunId,
     batches: runs,
     canDiscardBatch,
     canRewriteSelection: selectedRunId !== null,
@@ -364,8 +366,8 @@ export function useReviewQueueContent(
     onApprove,
     onAssign: (piece, assigneeId) =>
       assignDraft(piece.run.id, piece.id, assigneeId),
-    onBatchChange: (nextBatchId) =>
-      changeAddress({ batchId: nextBatchId, piece: null }),
+    onBatchChange: (nextRunId) =>
+      changeAddress({ turboRunId: nextRunId, piece: null }),
     onBulkDecide,
     onBulkRewrite,
     onClearSelection: () => setPickedKeys(new Set()),
@@ -374,7 +376,7 @@ export function useReviewQueueContent(
     onDiscardBatch: () => {
       if (batch && canDiscardBatch && !isActioning) {
         confirmDiscard(batch, () =>
-          changeAddress({ batchId: null, piece: null }),
+          changeAddress({ turboRunId: null, piece: null }),
         );
       }
     },

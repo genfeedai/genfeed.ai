@@ -1,5 +1,6 @@
 import { REVIEW_INBOX_BATCH_DECISION_MAX_ITEMS } from '@genfeedai/contracts/interfaces';
 import { ReviewInboxService } from '@services/content/review-inbox.service';
+import { logger } from '@services/core/logger.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockGet = vi.fn();
@@ -51,6 +52,18 @@ describe('ReviewInboxService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     service = ReviewInboxService.getInstance('token');
+  });
+
+  it.each([
+    ['a dropped read', { isCancelled: true }, 0],
+    ['a failed read', new Error('down'), 1],
+  ])('handles %s', async (_name, error, reports) => {
+    mockGet.mockRejectedValue(error);
+
+    await expect(service.getPendingItems({})).rejects.toBe(error);
+    await expect(service.getWaitingCount({})).rejects.toBe(error);
+
+    expect(logger.error).toHaveBeenCalledTimes(reports * 2);
   });
 
   it('targets the review inbox route', () => {

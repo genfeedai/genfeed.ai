@@ -65,7 +65,7 @@ export default function ReviewQueueView({
     setViewToggleNode,
   } = usePostsLayout();
   const translate = useTranslations('pages.publishing.review');
-  const { activePiece, approvals, batches, batchId, filters, pieces, view } =
+  const { activePiece, approvals, batches, turboRunId, filters, pieces, view } =
     queue;
   useReviewAgentContext(
     activePiece?.kind === 'draft' ? activePiece.item : null,
@@ -115,7 +115,7 @@ export default function ReviewQueueView({
         <ReviewFilterMenu
           activeFilters={filters}
           activeSources={sourceFilters}
-          activeTurboRunId={batchId}
+          activeTurboRunId={turboRunId}
           filterCounts={filterCounts}
           isAttached
           onFilterChange={(next) => handleFilterChange(next)}
@@ -127,7 +127,7 @@ export default function ReviewQueueView({
     );
     return () => setLeadingNode(null);
   }, [
-    batchId,
+    turboRunId,
     batchOptions,
     filterCounts,
     filters,

@@ -214,7 +214,6 @@ export class TurboRunReviewService {
     query?: {
       brandId?: string;
       brandIds?: string[];
-      /** Only runs that still hold a finished draft nobody decided on. */
       needsReview?: boolean;
       status?: TurboRunStatus;
       limit?: number;

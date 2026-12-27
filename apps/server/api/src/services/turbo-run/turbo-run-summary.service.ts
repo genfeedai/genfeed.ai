@@ -64,6 +64,14 @@ interface ReviewerMemberRecord {
   };
 }
 
+function isPublished(status: PostStatus | undefined): boolean {
+  return (
+    status === PostStatus.PUBLIC ||
+    status === PostStatus.PRIVATE ||
+    status === PostStatus.UNLISTED
+  );
+}
+
 @Traced()
 @Injectable()
 export class TurboRunSummaryService {
@@ -141,10 +149,6 @@ export class TurboRunSummaryService {
           const status = linkedPost
             ? projectPostState(linkedPost).status
             : undefined;
-          const publishedStatus =
-            status === PostStatus.PUBLIC ||
-            status === PostStatus.PRIVATE ||
-            status === PostStatus.UNLISTED;
           const analytics = item.postId
             ? analyticsMap.get(item.postId)
             : undefined;
@@ -183,7 +187,7 @@ export class TurboRunSummaryService {
             postPromptUsed: linkedPost?.promptUsed ?? undefined,
             postPublishedAt: receipt?.publishedAt?.toISOString(),
             postRetryCount: linkedPost?.retryCount,
-            postStatus: receipt || !publishedStatus ? status : undefined,
+            postStatus: receipt || !isPublished(status) ? status : undefined,
             postTotalComments: analytics?.totalComments,
             postTotalLikes: analytics?.totalLikes,
             postTotalSaves: analytics?.totalSaves,

@@ -1,3 +1,4 @@
+import { TurboRunItemStatus } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
@@ -39,7 +40,7 @@ function buildItem(id: string, overrides: Record<string, unknown>) {
     id,
     platform: 'twitter',
     scheduledDate: '2026-12-29T09:00:00.000Z',
-    status: 'completed',
+    status: TurboRunItemStatus.COMPLETED,
     ...overrides,
   };
 }

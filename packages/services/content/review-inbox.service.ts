@@ -19,6 +19,7 @@ import {
   type JsonApiResponseDocument,
 } from '@services/core/json-api';
 import { logger } from '@services/core/logger.service';
+import { isCancelledRequest } from '@services/core/operation-error';
 
 /**
  * The batch page reads `posts` straight off the response, so a body that is
@@ -36,6 +37,11 @@ function isScheduledReleaseBatchReview(
     'posts' in value &&
     Array.isArray(value.posts)
   );
+}
+
+/** A read the page dropped for a newer one is not a failure. */
+function reportFailedRead(message: string, error: unknown): void {
+  if (!isCancelledRequest(error)) logger.error(message, error);
 }
 
 /**
@@ -69,7 +75,7 @@ export class ReviewInboxService extends HTTPBaseService {
       });
       return deserializeCollection<IReviewInboxItem>(response.data);
     } catch (error) {
-      logger.error('GET /review-inbox failed', error);
+      reportFailedRead('GET /review-inbox failed', error);
       throw error;
     }
   }
@@ -86,7 +92,7 @@ export class ReviewInboxService extends HTTPBaseService {
       });
       return response.data.waitingCount;
     } catch (error) {
-      logger.error('GET /review-inbox/count failed', error);
+      reportFailedRead('GET /review-inbox/count failed', error);
       throw error;
     }
   }
@@ -103,7 +109,7 @@ export class ReviewInboxService extends HTTPBaseService {
       );
       return deserializeCollection<IPublishApprovalHistoryItem>(response.data);
     } catch (error) {
-      logger.error('GET /review-inbox/history failed', error);
+      reportFailedRead('GET /review-inbox/history failed', error);
       throw error;
     }
   }
@@ -123,7 +129,7 @@ export class ReviewInboxService extends HTTPBaseService {
       }
       return response.data;
     } catch (error) {
-      logger.error('GET /review-inbox/batches failed', error);
+      reportFailedRead('GET /review-inbox/batches failed', error);
       throw error;
     }
   }
