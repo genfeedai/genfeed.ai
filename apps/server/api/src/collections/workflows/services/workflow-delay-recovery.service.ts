@@ -2,8 +2,8 @@ import { WorkflowExecutionsService } from '@api/collections/workflow-executions/
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import {
+  addDelayRefusal,
   DELAY_RECOVERY_WINDOW_MS,
-  type DelayPause,
   readDelayPause,
 } from '@api/collections/workflows/utils/workflow-delay-pause.util';
 import { readStoredTriggerEvent } from '@api/collections/workflows/utils/workflow-persisted-run-options.util';
@@ -13,7 +13,10 @@ import { runWithOrganizationModule } from '@api/common/organization-modules/orga
 import { runWithActionOrigin } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
-import { ORGANIZATION_MODULES } from '@genfeedai/contracts/constants';
+import {
+  ORGANIZATION_MODULES,
+  type OrganizationModuleId,
+} from '@genfeedai/contracts/constants';
 import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -47,7 +50,7 @@ const pausedDelay = (
  * resumed once the module is back (#14819). Any other job that exists, in any
  * state, is left alone, so a run is never resumed twice.
  *
- * A run that is not resumed within `DELAY_RECOVERY_WINDOW_MS` is ended.
+ * A run whose module is refused for `DELAY_RECOVERY_WINDOW_MS` is ended.
  */
 @Traced()
 @Injectable()
@@ -70,13 +73,13 @@ export class WorkflowDelayRecoveryService {
     await this.sweep(
       pausedDelay({ gte: windowStart }, { lte: dueBefore }),
       undefined,
-      (run, nodeId) => this.queueResume(run, nodeId),
+      (run, nodeId) => this.resumeRun(run, nodeId, now),
     );
     // A run that also waits at a later delay still goes on from there.
     await this.sweep(
       pausedDelay({ lt: windowStart }),
       pausedDelay({ gte: windowStart }),
-      (run, nodeId) => this.endRun(run, nodeId),
+      (run, nodeId) => this.endRefusedRun(run, nodeId, now),
     );
   }
 
@@ -119,67 +122,117 @@ export class WorkflowDelayRecoveryService {
     settle: () => Promise<void>,
     nodeId: string,
   ): Promise<void> {
-    const context = {
-      executionId: run.id,
-      nodeId,
-      organizationId: run.organizationId,
-    };
     try {
       await settle();
     } catch (error: unknown) {
-      const denial = readModuleAccessDenial(error);
-      if (denial) {
-        this.logger.debug('A delayed workflow run waits for its module', {
-          ...context,
-          moduleId: denial.moduleId,
-        });
-        return;
-      }
-      this.logger.error(
-        'Failed to recover a delayed workflow run',
-        error,
-        context,
-      );
+      this.logger.error('Failed to recover a delayed workflow run', error, {
+        executionId: run.id,
+        nodeId,
+        organizationId: run.organizationId,
+      });
     }
   }
 
-  private async endRun(run: OverdueRun, nodeId: string): Promise<void> {
+  private async resumeRun(
+    run: OverdueRun,
+    nodeId: string,
+    now: Date,
+  ): Promise<void> {
+    try {
+      await this.queueResume(run, nodeId);
+    } catch (error: unknown) {
+      const denial = readModuleAccessDenial(error);
+      if (!denial) throw error;
+      const { pause, stored } = await this.readPausedStep(run, nodeId);
+      if (!pause || pause.refusal?.moduleId === denial.moduleId) return;
+      await this.recordRefusal(run, nodeId, stored, denial.moduleId, now);
+    }
+  }
+
+  /**
+   * Ends a run whose module has been refused for the whole window. The time
+   * counts from the first refusal seen here, so a run that was stuck before is
+   * not ended at once. Any other overdue run is left to the stale-run sweep.
+   */
+  private async endRefusedRun(
+    run: OverdueRun,
+    nodeId: string,
+    now: Date,
+  ): Promise<void> {
     const { id: executionId, organizationId } = run;
+    const { execution, pause, stored } = await this.readPausedStep(run, nodeId);
+    const moduleId = pause?.refusal?.moduleId ?? pause?.moduleId;
+    if (!execution || !pause || !moduleId) return;
+    const reason = await this.readRefusalReason(organizationId, moduleId);
+    if (!reason) return;
+    if (!pause.refusal) {
+      await this.recordRefusal(run, nodeId, stored, moduleId, now);
+      return;
+    }
+    const refusedForMs = now.getTime() - pause.refusal.since.getTime();
+    if (refusedForMs < DELAY_RECOVERY_WINDOW_MS) return;
     // Late, but it will still resume the run.
     if (await this.queue.hasLiveDelayedResume(executionId, nodeId)) return;
-    const execution = await this.executions.findOne({
-      id: executionId,
-      organizationId,
-    });
-    const pause = readDelayPause(
-      execution?.nodeResults.find((step) => step.nodeId === nodeId)?.output,
-    );
-    if (!execution || !pause) return;
     await this.executor.failUnresumableExecution({
-      errorMessage: `This run waited at a delay and could not continue within 24 hours of the delay ending${await this.readRefusal(organizationId, pause)}.`,
+      errorMessage: `This run waited at a delay and could not continue within 24 hours of the delay ending, because ${reason}.`,
       executionId,
       organizationId,
-      startedAt: execution.startedAt ?? new Date(),
+      startedAt: execution.startedAt ?? now,
       userId: execution.userId,
       workflowId: String(execution.workflowId),
     });
   }
 
-  private async readRefusal(
+  private async readPausedStep(run: OverdueRun, nodeId: string) {
+    const execution = await this.executions.findOne({
+      id: run.id,
+      organizationId: run.organizationId,
+    });
+    const stored = execution?.nodeResults.find(
+      (step) => step.nodeId === nodeId,
+    )?.output;
+    return { execution, pause: readDelayPause(stored), stored };
+  }
+
+  /** Only while the step is paused: a run that just went on stays resumed. */
+  private async recordRefusal(
+    run: OverdueRun,
+    nodeId: string,
+    stored: unknown,
+    moduleId: string,
+    since: Date,
+  ): Promise<void> {
+    await this.prisma.workflowExecutionNodeResult.updateMany({
+      data: {
+        output: addDelayRefusal(stored as Record<string, unknown>, {
+          moduleId,
+          since,
+        }) as Prisma.InputJsonObject,
+      },
+      where: {
+        executionId: run.id,
+        nodeId,
+        organizationId: run.organizationId,
+        output: { equals: true, path: ['paused'] },
+      },
+    });
+  }
+
+  /** Why the module is refused now, or null while it may be used. */
+  private async readRefusalReason(
     organizationId: string,
-    { moduleId }: DelayPause,
-  ): Promise<string> {
-    if (!moduleId) return '';
+    moduleId: OrganizationModuleId,
+  ): Promise<string | null> {
     try {
       await this.moduleAccess.assertAccess(organizationId, moduleId);
-      return '';
+      return null;
     } catch (error: unknown) {
       const denial = readModuleAccessDenial(error);
       if (!denial) throw error;
       const { label } = ORGANIZATION_MODULES[moduleId];
       return denial.code === 'ORGANIZATION_MODULE_SWITCHED_OFF'
-        ? `, because ${label} is switched off`
-        : `, because ${label} needs an active subscription`;
+        ? `${label} is switched off`
+        : `${label} needs an active subscription`;
     }
   }
 

@@ -72,6 +72,9 @@ function matchesStep(step: Step, filter: StepFilter): boolean {
 function createWorld(pausedModule: 'automation' | 'publishing' = 'automation') {
   const jobs = new Map<string, StoredJob>();
   const failedJobs: string[] = [];
+  /** What owners are told when their run is ended. */
+  const notices: string[] = [];
+  let changeStep = () => {};
   const resumed: DelayResumeJobData[] = [];
   const platform = { areFlagsReadable: true, flags: {} as object };
   const run = {
@@ -168,6 +171,23 @@ function createWorld(pausedModule: 'automation' | 'publishing' = 'automation') {
         ];
       },
     },
+    workflowExecutionNodeResult: {
+      updateMany: async ({
+        data,
+        where,
+      }: {
+        data: { output: Record<string, unknown> };
+        where: { nodeId: string; output: JsonCondition };
+      }) => {
+        changeStep();
+        for (const step of run.nodeResults) {
+          if (step.nodeId !== where.nodeId) continue;
+          if (matchesStep(step, { AND: [{ output: where.output }] })) {
+            step.output = data.output;
+          }
+        }
+      },
+    },
     workflowNodeClaim: { findFirst: async () => null },
   });
   const logger = createMockLogger();
@@ -196,6 +216,7 @@ function createWorld(pausedModule: 'automation' | 'publishing' = 'automation') {
   );
   const executor = {
     failUnresumableExecution: async (input: { errorMessage: string }) => {
+      notices.push(input.errorMessage);
       run.status = 'FAILED';
       run.error = input.errorMessage;
     },
@@ -235,8 +256,13 @@ function createWorld(pausedModule: 'automation' | 'publishing' = 'automation') {
   );
 
   return {
+    /** Something that happens just before the sweep writes to a step. */
+    beforeStepUpdate: (change: () => void) => {
+      changeStep = change;
+    },
     failedJobs,
     jobs,
+    notices,
     /** What the graph runner does when the run reaches its delay. */
     pause: () =>
       runWithOrganizationModule(
@@ -407,49 +433,86 @@ describe('a delay that ends while its module is switched off (#14819)', () => {
   describe('once the run can no longer be recovered', () => {
     const DAY_MINUTES = 24 * 60;
 
-    it('ends it and names the module that stayed off', async () => {
-      const world = createWorld();
+    async function strand(world: ReturnType<typeof createWorld>) {
       await world.pause();
       world.platform.flags = OFF;
       await world.work();
+    }
 
-      await world.sweepAt(DAY_MINUTES - 1);
-      expect(world.run.status).toBe('RUNNING');
-      await world.sweepAt(DAY_MINUTES + 1);
+    it.each(['automation', 'publishing'] as const)(
+      'ends a run started from %s and names the module that stayed off',
+      async (startedFrom) => {
+        const world = createWorld(startedFrom);
+        await strand(world);
+        await world.sweepAt(1);
 
-      expect(world.run).toMatchObject({
-        error:
+        await world.sweepAt(DAY_MINUTES);
+        expect(world.run.status).toBe('RUNNING');
+        await world.sweepAt(DAY_MINUTES + 1);
+        await world.sweepAt(DAY_MINUTES + 2);
+
+        expect(world.notices).toEqual([
           'This run waited at a delay and could not continue within 24 hours of the delay ending, because Workflows is switched off.',
-        status: 'FAILED',
-      });
+        ]);
+        expect(world.run.status).toBe('FAILED');
+        world.platform.flags = {};
+        await world.sweepAt(DAY_MINUTES + 3);
+        await world.work();
+        expect(world.resumed).toEqual([]);
+      },
+    );
+
+    it('leaves an overdue run alone while its module is allowed', async () => {
+      const world = createWorld();
+      await strand(world);
+      await world.sweepAt(1);
       world.platform.flags = {};
-      await world.sweepAt(DAY_MINUTES + 2);
-      await world.work();
+
+      for (const days of [1, 3, 6]) {
+        await world.sweepAt(days * DAY_MINUTES + 5);
+        await world.work();
+      }
+
+      expect(world.run).toMatchObject({ error: null, status: 'RUNNING' });
+      expect(world.notices).toEqual([]);
       expect(world.resumed).toEqual([]);
     });
 
-    it('ends it without naming a module that is back', async () => {
+    it('sends no notice at the first sweep for a run refused for days', async () => {
       const world = createWorld();
-      await world.pause();
-      world.platform.flags = OFF;
-      await world.work();
-      world.platform.flags = {};
+      await strand(world);
 
-      await world.sweepAt(DAY_MINUTES + 1);
+      await world.sweepAt(3 * DAY_MINUTES);
+      await world.sweepAt(4 * DAY_MINUTES - 1);
+      expect(world.notices).toEqual([]);
+      expect(world.run).toMatchObject({ error: null, status: 'RUNNING' });
 
-      expect(world.run).toMatchObject({
-        error:
-          'This run waited at a delay and could not continue within 24 hours of the delay ending.',
-        status: 'FAILED',
+      await world.sweepAt(4 * DAY_MINUTES);
+      expect(world.notices).toHaveLength(1);
+    });
+
+    it('does not pause a run again that went on while its refusal was stored', async () => {
+      const world = createWorld();
+      await strand(world);
+      const [step] = world.run.nodeResults;
+      world.beforeStepUpdate(() => {
+        if (step) step.output = { data: 'brief' };
       });
+
+      await world.sweepAt(1);
+
+      expect(step?.output).toEqual({ data: 'brief' });
     });
 
     it('leaves a run whose resume job is still queued to that job', async () => {
       const world = createWorld();
       await world.pause();
-
+      world.platform.flags = OFF;
       await world.sweepAt(DAY_MINUTES + 1);
+      await world.sweepAt(3 * DAY_MINUTES);
       expect(world.run.status).toBe('RUNNING');
+
+      world.platform.flags = {};
       await world.work();
 
       expect(world.resumed).toHaveLength(1);
@@ -458,9 +521,8 @@ describe('a delay that ends while its module is switched off (#14819)', () => {
 
     it('leaves a run that also waits at a later delay', async () => {
       const world = createWorld();
-      await world.pause();
-      world.platform.flags = OFF;
-      await world.work();
+      await strand(world);
+      await world.sweepAt(1);
       world.run.nodeResults.push({
         nodeId: 'wait-longer',
         nodeType: 'delay',
@@ -478,9 +540,8 @@ describe('a delay that ends while its module is switched off (#14819)', () => {
 
     it('waits while access to the module cannot be verified', async () => {
       const world = createWorld();
-      await world.pause();
-      world.platform.flags = OFF;
-      await world.work();
+      await strand(world);
+      await world.sweepAt(1);
       world.platform.areFlagsReadable = false;
 
       await world.sweepAt(DAY_MINUTES + 1);

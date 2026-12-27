@@ -15,6 +15,8 @@ import { WorkflowSchedulerService } from '@api/collections/workflows/services/wo
 import { WorkflowWebhookService } from '@api/collections/workflows/services/workflow-webhook.service';
 import type { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
 import { runOnWorkflowQueue } from '@api/collections/workflows/utils/workflow-delay-pause.util';
+import { ModuleSwitchedOffException } from '@api/common/organization-modules/module-access-denial.util';
+import { runWithOrganizationModule } from '@api/common/organization-modules/organization-module-execution.context';
 import {
   MemberRole,
   WorkflowExecutionTrigger,
@@ -172,6 +174,7 @@ describe.skipIf(!connectionString)(
     /** Steps that ran, in order, with what they were given. */
     let ran: Array<{ id: string; inputs: unknown[] }>;
     let failing: Set<string>;
+    let isModuleOff: boolean;
 
     /** A workflow whose steps run one after another, as published. */
     async function createWorkflow(
@@ -213,7 +216,11 @@ describe.skipIf(!connectionString)(
     ) {
       const db = asPrismaService(database());
       const logger = createMockLogger();
-      const moduleAccess = { assertAccess: async () => undefined };
+      const moduleAccess = {
+        assertAccess: async () => {
+          if (isModuleOff) throw new ModuleSwitchedOffException('automation');
+        },
+      };
       const executions = new WorkflowExecutionsService(
         db,
         logger,
@@ -361,6 +368,7 @@ describe.skipIf(!connectionString)(
       store = new QueueStore();
       ran = [];
       failing = new Set();
+      isModuleOff = false;
       await db.user.create({ data: { handle: userId, id: userId } });
       await db.organization.create({
         data: {
@@ -714,25 +722,44 @@ describe.skipIf(!connectionString)(
       });
 
       it.each([
-        [23, 1, 'RUNNING', null],
-        [
-          25,
-          0,
-          'FAILED',
-          'This run waited at a delay and could not continue within 24 hours of the delay ending.',
-        ],
+        [23, 1],
+        [25, 0],
       ])(
-        '%i hours after its delay ended gets %i resume jobs and is %s',
-        async (hours, expected, status, error) => {
+        '%i hours after its delay ended gets %i resume jobs',
+        async (hours, expected) => {
           const { executionId, process } = await strandRun();
           await endDelayAt(executionId, new Date(Date.now() - hours * HOUR_MS));
 
           await process.recovery.recoverOverdueDelays();
 
           expect(store.waiting(organizationId)).toHaveLength(expected);
-          expect(await readRun(executionId)).toMatchObject({ error, status });
+          expect((await readRun(executionId)).status).toBe('RUNNING');
         },
       );
+
+      it('ends 24 hours after its module was first seen refused (#14819)', async () => {
+        const { executionId, process } = await runWithOrganizationModule(
+          { moduleId: 'automation', organizationId },
+          () => strandRun(),
+        );
+        const start = Date.now();
+        await endDelayAt(executionId, new Date(start - 3 * DAY_MS));
+        const sweepAfter = (hours: number) =>
+          process.recovery.recoverOverdueDelays(
+            new Date(start + hours * HOUR_MS),
+          );
+        isModuleOff = true;
+
+        await sweepAfter(0);
+        await sweepAfter(23);
+        expect((await readRun(executionId)).status).toBe('RUNNING');
+
+        await sweepAfter(24);
+        expect(await readRun(executionId)).toMatchObject({
+          error: expect.stringContaining('because Workflows is switched off'),
+          status: 'FAILED',
+        });
+      });
     });
 
     it('does not fail a run in a long delay as stale, and fails it once the delay is long over', async () => {
