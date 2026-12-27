@@ -332,6 +332,18 @@
       "unreleasedTitle": "{module} ist noch nicht veröffentlicht",
       "unreleasedHelp": "Bestehende Projekte bleiben les- und exportierbar. Neue Arbeit wird freigeschaltet, sobald das Modul veröffentlicht ist."
     },
+    "leave": {
+      "title": "Ohne Speichern verlassen?",
+      "message": "Ihre Änderungen auf dieser Seite sind nicht gespeichert. Sie gehen verloren.",
+      "stay": "Weiter bearbeiten",
+      "discard": "Ohne Speichern verlassen"
+    },
+    "scope": {
+      "switchOrganization": "Organisation wechseln, {name}",
+      "switchBrand": "Marke wechseln, {name}",
+      "searchOrganizations": "Organisationen suchen",
+      "searchBrands": "Marken suchen"
+    },
     "multiOrg": {
       "allOrganizationsLabel": "Alle Organisationen ({count})",
       "appliedAll": "Auf {count} Organisationen angewendet",

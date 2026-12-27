@@ -332,6 +332,18 @@
       "unreleasedTitle": "{module} n'est pas encore disponible",
       "unreleasedHelp": "Les projets existants restent consultables et exportables. Les nouveaux travaux s'ouvrent à la sortie du module."
     },
+    "leave": {
+      "title": "Quitter sans enregistrer ?",
+      "message": "Vos modifications sur cette page ne sont pas enregistrées. Elles seront perdues.",
+      "stay": "Continuer la modification",
+      "discard": "Quitter sans enregistrer"
+    },
+    "scope": {
+      "switchOrganization": "Changer d’organisation, {name}",
+      "switchBrand": "Changer de marque, {name}",
+      "searchOrganizations": "Rechercher des organisations",
+      "searchBrands": "Rechercher des marques"
+    },
     "multiOrg": {
       "allOrganizationsLabel": "Toutes les organisations ({count})",
       "appliedAll": "Appliqué à {count} organisations",
