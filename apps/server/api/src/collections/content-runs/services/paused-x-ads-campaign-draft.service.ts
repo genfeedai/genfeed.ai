@@ -307,7 +307,7 @@ export class PausedXAdsCampaignDraftService implements OnModuleInit {
     const promotedTweets = await this.xAdsService.listPromotedTweets(
       credentials,
       adAccountId,
-      lineItemId,
+      { lineItemId },
     );
     const existing = promotedTweets.find(
       (promotedTweet) => promotedTweet.tweetId === state.input.sourceTweetId,

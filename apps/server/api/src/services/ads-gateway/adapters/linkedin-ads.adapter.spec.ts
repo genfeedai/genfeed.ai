@@ -308,4 +308,44 @@ describe('LinkedInAdsAdapter', () => {
       adapter.listEntityResults(other, { level: 'campaign' }),
     ).rejects.toThrow('forbidden');
   });
+
+  it('shows only the ads named by id', async () => {
+    const { adapter } = createAdapter({ creatives });
+
+    const ads = await adapter.listAdsByIds(ctx, ['103', '101', '999']);
+
+    expect(ads.map(({ id, creative }) => [id, creative?.title])).toEqual([
+      ['103', 'Headline 103'],
+      ['101', 'Headline 101'],
+    ]);
+  });
+
+  it('reports the account by day, in order, without idle days', async () => {
+    const { adapter, reports } = createAdapter({
+      rows: {
+        ACCOUNT: [
+          row('7', { date: '2026-11-03', impressions: 300, spend: 6 }),
+          row('7', { date: '2026-11-02' }),
+          row('7', { clicks: 2, date: '2026-11-01', impressions: 100 }),
+        ],
+      },
+    });
+
+    const days = await adapter.listDailyResults(ctx, {
+      timeRange: { since: '2026-11-01', until: '2026-11-30' },
+    });
+
+    expect(
+      days.map(({ dateStart, dateStop, impressions, spend }) => [
+        dateStart,
+        dateStop,
+        impressions,
+        spend,
+      ]),
+    ).toEqual([
+      ['2026-11-01', '2026-11-01', 100, 0],
+      ['2026-11-03', '2026-11-03', 300, 6],
+    ]);
+    expect(reports).toHaveLength(1);
+  });
 });

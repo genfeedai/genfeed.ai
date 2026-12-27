@@ -119,6 +119,16 @@ export class LinkedInAdsAdapter implements IAdsAdapter {
     );
   }
 
+  async listAdsByIds(
+    ctx: AdsAdapterContext,
+    adIds: string[],
+  ): Promise<UnifiedAd[]> {
+    const creatives = await this.readCreatives(ctx, adIds);
+    return [...creatives.values()].map((creative) =>
+      this.toUnifiedAd(creative, creative),
+    );
+  }
+
   async listEntityResults(
     ctx: AdsAdapterContext,
     { level, parentId, ...params }: AdsEntityResultsParams,
@@ -138,6 +148,31 @@ export class LinkedInAdsAdapter implements IAdsAdapter {
         entityId: row.entityId,
         insights: this.toUnifiedInsights(row, range),
       }));
+  }
+
+  async listDailyResults(
+    ctx: AdsAdapterContext,
+    params: AdsInsightsParams,
+  ): Promise<UnifiedInsights[]> {
+    const rows = await this.linkedInAdsService.getReport(ctx.accessToken, {
+      ...resolveAdsInsightsDateRange(params, { defaultPreset: 'last_30d' }),
+      accountId: ctx.adAccountId,
+      isDaily: true,
+      pivot: 'ACCOUNT',
+    });
+
+    return rows
+      .flatMap((row) =>
+        row.date && (row.impressions > 0 || row.spend > 0)
+          ? [
+              this.toUnifiedInsights(row, {
+                endDate: row.date,
+                startDate: row.date,
+              }),
+            ]
+          : [],
+      )
+      .sort((a, b) => a.dateStart.localeCompare(b.dateStart));
   }
 
   async getCampaignInsights(

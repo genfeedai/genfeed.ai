@@ -154,6 +154,7 @@ export interface TikTokMediaRow {
 export interface TikTokReportRow {
   dimensions: {
     stat_time_day?: string;
+    advertiser_id?: string;
     campaign_id?: string;
     adgroup_id?: string;
     ad_id?: string;

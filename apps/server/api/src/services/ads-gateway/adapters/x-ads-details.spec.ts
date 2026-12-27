@@ -32,8 +32,11 @@ class FakeXAdsApi {
         }
 
         const tweetIds = query.tweet_ids?.split(',');
+        const adIds = query.promoted_tweet_ids?.split(',');
         const rows = (this.rows.get(path) ?? []).filter(
-          (row) => !tweetIds || tweetIds.includes(String(row.id_str)),
+          (row) =>
+            (!tweetIds || tweetIds.includes(String(row.id_str))) &&
+            (!adIds || adIds.includes(String(row.id))),
         );
         const start = Number(query.cursor ?? 0);
         const end = start + PAGE_SIZE;
@@ -314,6 +317,13 @@ describe('X Ads reads', () => {
 
       expect(ads.map(({ id }) => id)).toEqual(['ad-1', 'ad-2', 'ad-3']);
       expect(ads.every(({ creative }) => creative === undefined)).toBe(true);
+    });
+
+    it('previews only the ads named by id', async () => {
+      const ads = await adapter.listAdsByIds(ctx, ['ad-2', 'ad-3']);
+
+      expect(ads.map(({ id }) => id)).toEqual(['ad-2', 'ad-3']);
+      expect(ads[0]?.creative?.body).toBe('Watch it');
     });
 
     it('asks for no posts when the ad group has no ads', async () => {

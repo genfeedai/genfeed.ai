@@ -10,6 +10,7 @@ import type {
   MetaAdVideo,
   MetaCampaign,
   MetaCampaignComparison,
+  MetaGraphAd,
   MetaGraphAdCreative,
   MetaGraphAdSet,
   MetaImageUploadResponse,
@@ -24,6 +25,7 @@ import { buildMetaAdCreative } from '@api/services/integrations/meta-ads/utils/m
 import {
   META_AD_CREATIVE_EXPANSION,
   META_AD_CREATIVE_FIELDS,
+  readMetaAd,
   readMetaAdCreative,
 } from '@api/services/integrations/meta-ads/utils/meta-ad-creative-read.util';
 import { readMetaAdImageBytes } from '@api/services/integrations/meta-ads/utils/meta-ad-image.util';
@@ -43,6 +45,7 @@ import {
   type MetaGraphCampaign,
   readMetaCampaign,
 } from '@api/services/integrations/meta-ads/utils/meta-campaign.util';
+import { toMetaGraphParams } from '@api/services/integrations/meta-ads/utils/meta-graph-params.util';
 import {
   deliveredMetaResults,
   extractMetaMetricValue,
@@ -113,38 +116,13 @@ export class MetaAdsService {
     return `${this.BASE_URL}/${this.API_VERSION}/${path}`;
   }
 
-  private toHttpServiceParams(
-    searchParams: URLSearchParams,
-  ): Record<string, string | number> {
-    return Object.fromEntries(
-      [...searchParams.entries()].map(([key, value]) => {
-        // Meta object IDs (id, campaign_id, adset_id, account_id, …) are opaque
-        // string handles that frequently exceed Number.MAX_SAFE_INTEGER.
-        // Coercing them to numbers silently corrupts large IDs and breaks the
-        // Graph API, so ID-typed keys must always stay strings. Genuinely
-        // numeric fields (budgets, ages, etc.) are still coerced for axios.
-        if (key === 'id' || key.endsWith('_id')) {
-          return [key, value];
-        }
-
-        const numericValue = Number(value);
-        return [
-          key,
-          value.trim() !== '' && Number.isFinite(numericValue)
-            ? numericValue
-            : value,
-        ];
-      }),
-    );
-  }
-
   private async fetchViaHttpService(
     input: RequestInfo | URL,
     init?: RequestInit,
   ): Promise<Response> {
     const parsedUrl = new URL(String(input));
     const url = `${parsedUrl.origin}${parsedUrl.pathname}`;
-    const params = this.toHttpServiceParams(parsedUrl.searchParams);
+    const params = toMetaGraphParams(parsedUrl.searchParams);
     const options = {
       headers: init?.headers as Record<string, string> | undefined,
       params,
@@ -430,13 +408,7 @@ export class MetaAdsService {
   ): Promise<MetaAd[]> {
     const hasCreatives = Boolean(adSetId) && !options?.name;
     const pageSize = hasCreatives ? 50 : 200;
-    const items = await this.listGraphPages<{
-      adset_id?: string;
-      creative?: MetaGraphAdCreative;
-      id: string;
-      name: string;
-      status: string;
-    }>(
+    const items = await this.listGraphPages<MetaGraphAd>(
       accessToken,
       adSetId ? `${adSetId}/ads` : `${adAccountId}/ads`,
       {
@@ -454,13 +426,26 @@ export class MetaAdsService {
     );
     return items
       .filter((item) => !adSetId || item.adset_id === adSetId)
-      .map(({ adset_id, creative, id, name, status }) => ({
-        adSetId: adset_id,
-        creative: creative && readMetaAdCreative(creative),
-        id,
-        name,
-        status,
-      }));
+      .map(readMetaAd);
+  }
+
+  /** Reading by id also finds archived ads, which the ads list leaves out. */
+  async listAdsByIds(
+    accessToken: string,
+    adAccountId: string,
+    adIds: string[],
+  ): Promise<MetaAd[]> {
+    const ads = await this.makeRequest<Record<string, MetaGraphAd>>(
+      accessToken,
+      '',
+      {
+        fields: `id,name,status,adset_id,account_id,${META_AD_CREATIVE_EXPANSION}`,
+        ids: adIds.join(','),
+      },
+    );
+    return Object.values(ads)
+      .filter((ad) => `act_${ad.account_id}` === adAccountId)
+      .map(readMetaAd);
   }
 
   async listAdVideos(
@@ -559,6 +544,21 @@ export class MetaAdsService {
       parentField,
       parentId,
     );
+  }
+
+  /** The whole account, one row per day it delivered. */
+  async listDailyInsights(
+    accessToken: string,
+    adAccountId: string,
+    params: MetaInsightsParams,
+  ): Promise<MetaInsightsData[]> {
+    const rows = await this.listGraphPages<Record<string, unknown>>(
+      accessToken,
+      `${adAccountId}/insights`,
+      { ...metaInsightsQuery(params), limit: 200, time_increment: 1 },
+      true,
+    );
+    return rows.map(normalizeMetaInsights);
   }
 
   private async getInsights(

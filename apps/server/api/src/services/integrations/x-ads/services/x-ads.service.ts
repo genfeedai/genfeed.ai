@@ -291,7 +291,7 @@ export class XAdsService {
   async listPromotedTweets(
     credentials: XAdsRequestCredentials,
     accountId: string,
-    lineItemId?: string,
+    scope: { lineItemId?: string; promotedTweetIds?: string[] } = {},
   ): Promise<XAdsPromotedTweet[]> {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -300,7 +300,10 @@ export class XAdsService {
         await this.makePaginatedRequest<XAdsPromotedTweetWireShape>(
           credentials,
           `/accounts/${accountId}/promoted_tweets`,
-          { line_item_ids: lineItemId },
+          {
+            line_item_ids: scope.lineItemId,
+            promoted_tweet_ids: scope.promotedTweetIds,
+          },
         );
 
       return response.map(mapWirePromotedTweet);

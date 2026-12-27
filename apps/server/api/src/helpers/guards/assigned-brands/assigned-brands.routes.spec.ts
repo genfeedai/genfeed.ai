@@ -85,6 +85,7 @@ const ROUTES: ReadonlyArray<[Type, string]> = [
   [PostFollowUpsController, 'approve'],
   [AdsGatewayController, 'comparePlatforms'],
   [AdsGatewayController, 'listEntityResults'],
+  [AdsGatewayController, 'listDailyResults'],
   [AdsGatewayController, 'getTopPerformers'],
   [ContentOptimizationController, 'getAnalysis'],
   [GoogleAdsController, 'getCampaignMetrics'],

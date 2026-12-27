@@ -84,6 +84,7 @@ export interface UnifiedEntityResults {
 
 export interface AdsEntityResultsParams extends AdsInsightsParams {
   level: 'campaign' | 'adset' | 'ad';
+  /** Ads without a parent are every ad of the account that delivered. */
   parentId?: string;
 }
 
@@ -196,6 +197,14 @@ export interface IAdsAdapter {
     ctx: AdsAdapterContext,
     params: AdsEntityResultsParams,
   ): Promise<UnifiedEntityResults[]>;
+  /**
+   * Results of the whole ad account, one row per day. A day without delivery
+   * is absent. A platform that can't report by day leaves this out.
+   */
+  listDailyResults?(
+    ctx: AdsAdapterContext,
+    params: AdsInsightsParams,
+  ): Promise<UnifiedInsights[]>;
   getCampaignInsights(
     ctx: AdsAdapterContext,
     campaignId: string,
@@ -249,6 +258,8 @@ export interface IAdsAdapter {
     input: CreateAdSetInput,
   ): Promise<UnifiedAdSet>;
   listAds(ctx: AdsAdapterContext, adSetId?: string): Promise<UnifiedAd[]>;
+  /** Named ads with their creatives. An ad the platform no longer has is absent. */
+  listAdsByIds(ctx: AdsAdapterContext, adIds: string[]): Promise<UnifiedAd[]>;
   createAd(ctx: AdsAdapterContext, input: CreateAdInput): Promise<UnifiedAd>;
   getTopPerformers(
     ctx: AdsAdapterContext,

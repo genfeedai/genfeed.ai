@@ -221,3 +221,12 @@ export interface MetaImageUploadResponse {
 export interface MetaVideoUploadResponse {
   videoId: string;
 }
+
+export interface MetaGraphAd {
+  account_id?: string;
+  adset_id?: string;
+  creative?: MetaGraphAdCreative;
+  id: string;
+  name: string;
+  status: string;
+}
