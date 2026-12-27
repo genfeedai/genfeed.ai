@@ -392,6 +392,7 @@
     "on": "On",
     "organization": "Organization",
     "organizationHint": "Applies to every brand unless a brand overrides it.",
+    "organizationManagersOnly": "Only owners and admins can change this for the whole workspace.",
     "organizationLabel": "Organization prompt enhancement",
     "palette": {
       "absent": "Not found",
