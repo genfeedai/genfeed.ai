@@ -233,9 +233,8 @@ describe('UsagePages', () => {
     const user = userEvent.setup();
     const { rerender } = render(<UsagePages />);
     await user.click(screen.getByRole('button', { name: /^Filters/ }));
-    await user.click(
-      await screen.findByRole('menuitem', { name: /^Date range/ }),
-    );
+    screen.getByRole('menuitem', { name: /^Date range/ }).focus();
+    await user.keyboard('{ArrowRight}');
     await user.click(
       await screen.findByRole('menuitemradio', { name: 'Last 7 days' }),
     );
