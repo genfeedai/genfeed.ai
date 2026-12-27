@@ -1379,6 +1379,9 @@
     "title": "Threads"
   },
   "contextSidebar": {
+    "copyStepId": "Schritt-ID für {name} kopieren",
+    "removedStep": "Nicht mehr in diesem Workflow",
+    "stepNumber": "Schritt {number}",
     "close": "Details schließen",
     "collapse": "Details einklappen",
     "drawerDescription": "Details zum ausgewählten Element.",

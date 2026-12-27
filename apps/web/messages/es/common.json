@@ -1379,6 +1379,9 @@
     "title": "Hilos"
   },
   "contextSidebar": {
+    "copyStepId": "Copiar ID del paso {name}",
+    "removedStep": "Ya no está en este flujo de trabajo",
+    "stepNumber": "Paso {number}",
     "close": "Cerrar detalles",
     "collapse": "Contraer detalles",
     "drawerDescription": "Detalles del elemento seleccionado.",

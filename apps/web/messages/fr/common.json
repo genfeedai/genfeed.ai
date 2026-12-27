@@ -1379,6 +1379,9 @@
     "title": "Fils"
   },
   "contextSidebar": {
+    "copyStepId": "Copier l’identifiant de l’étape {name}",
+    "removedStep": "Cette étape ne fait plus partie du workflow",
+    "stepNumber": "Étape {number}",
     "close": "Fermer les détails",
     "collapse": "Réduire les détails",
     "drawerDescription": "Détails de l'élément sélectionné.",
