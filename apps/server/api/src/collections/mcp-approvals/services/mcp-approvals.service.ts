@@ -311,12 +311,59 @@ export class McpApprovalsService extends BaseService<
     })) as McpApproval;
   }
 
-  async findByOrganization(
+  /**
+   * Which approvals somebody may read. They hold what was asked and what came
+   * out of it, so a member reads the ones they made. Owners and admins read
+   * them all, as they decide on them; their keys do too, unless a key is held
+   * to certain brands.
+   */
+  private async readableBy(
     organizationId: string,
+    user: AuthenticatedUser,
+  ): Promise<{ userId?: string }> {
+    const userId = user.userId || user.id;
+    if (!userId) throw new ForbiddenException();
+    if (getIsSuperAdmin(user)) return {};
+    if (user.allowedBrandIds) return { userId };
+    const reviewer = await this.prisma.member.findFirst({
+      select: { id: true },
+      where: scopedWhere(organizationId, {
+        isActive: true,
+        role: {
+          is: {
+            isDeleted: false,
+            key: { in: [MemberRole.OWNER, MemberRole.ADMIN] },
+          },
+        },
+        userId,
+      }),
+    });
+    return reviewer ? {} : { userId };
+  }
+
+  async findReadable(
+    id: string,
+    organizationId: string,
+    user: AuthenticatedUser,
+  ): Promise<McpApproval> {
+    const approval = await this.findOne(
+      scopedWhere(organizationId, {
+        ...(await this.readableBy(organizationId, user)),
+        id,
+      }),
+    );
+    if (!approval) throw new NotFoundException('MCP approval');
+    return approval;
+  }
+
+  async findPageReadable(
+    organizationId: string,
+    user: AuthenticatedUser,
     options: { limit: number; page: number; status?: McpApprovalStatus },
   ): Promise<PaginatedResult<McpApproval>> {
     const { limit, page, status } = options;
     const where = scopedWhere(organizationId, {
+      ...(await this.readableBy(organizationId, user)),
       ...(status ? { status } : {}),
     });
     const [docs, totalDocs] = await Promise.all([

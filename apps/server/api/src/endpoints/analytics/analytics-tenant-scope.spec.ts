@@ -378,6 +378,8 @@ describe('frozen top-content cache identity', () => {
     'platform',
     'source',
     'credentialId',
+    'search',
+    'page',
     'postId',
   ])('isolates %s while preserving the other ordered dimensions', (key) => {
     expect(

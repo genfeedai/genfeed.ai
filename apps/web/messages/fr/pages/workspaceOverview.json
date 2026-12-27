@@ -197,6 +197,7 @@
     }
   },
   "performance": {
+    "accountPreview": "Comptes · {count} sur {total} par nombre de vues",
     "account": "Compte",
     "accounts": "Comptes",
     "accountsError": "Impossible de charger les résultats des comptes.",

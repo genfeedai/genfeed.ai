@@ -197,6 +197,7 @@
     }
   },
   "performance": {
+    "accountPreview": "Konten · Top {count} von {total} nach Aufrufen",
     "account": "Konto",
     "accounts": "Konten",
     "accountsError": "Die Kontoergebnisse konnten nicht geladen werden.",
