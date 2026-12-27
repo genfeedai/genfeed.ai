@@ -7,6 +7,7 @@ import {
 } from '@genfeedai/agent/components/agent-thread-list.helpers';
 import type { AgentThread } from '@genfeedai/agent/models/agent-chat.model';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
+import { threadListDate } from '@genfeedai/agent/utils/sort-agent-threads.util';
 import {
   AgentThreadOwnerFilter,
   AgentThreadShareScope,
@@ -26,11 +27,16 @@ import {
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Avatar } from '@ui/primitives/avatar';
 import { Button } from '@ui/primitives/button';
+import { Checkbox } from '@ui/primitives/checkbox';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Search } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import {
+  setThreadRowSize,
+  useThreadRowSize,
+} from '@/components/shell/app-sidebar/sidebar-pages.store';
 import { NO_THREAD_SELECTION } from '@/components/workspace-shell/agent-thread-selection.constant';
 import { isThreadSharedWithViewer } from '@/components/workspace-shell/is-thread-shared-with-viewer.util';
 import type { AgentThreadsPanelViewProps } from '@/components/workspace-shell/props/agent-threads-panel.props';
@@ -45,11 +51,12 @@ import AgentThreadTime from './AgentThreadTime';
 import AssistantPicture from './AssistantPicture';
 import NewThreadButton from './NewThreadButton';
 
-/** What needs the operator, what runs, what just finished. */
-const OPEN_GROUPS = ['needsYou', 'working', 'readyForReview'] as const;
-
-/** What scrolls: those groups, then idle threads under Earlier, all open. */
-const LIST_GROUPS = [...OPEN_GROUPS, 'recent'] as const;
+const LIST_GROUPS = [
+  'needsYou',
+  'working',
+  'readyForReview',
+  'recent',
+] as const;
 
 /**
  * Rows held at the foot of the panel, closed by default: what the operator put
@@ -57,22 +64,11 @@ const LIST_GROUPS = [...OPEN_GROUPS, 'recent'] as const;
  */
 const FOOT_GROUPS = ['snoozed', 'resolved'] as const;
 
-/** Thread ids in the order the panel lists them, for a Shift-click range. */
-function listedThreadIds(groups: ChildThreadGroups): string[] {
-  return [...LIST_GROUPS, ...FOOT_GROUPS].flatMap((key) =>
-    groups[key].map((thread) => thread.id),
-  );
-}
-
-function countThreads(groups: ChildThreadGroups): number {
-  return listedThreadIds(groups).length;
-}
-
 /**
  * The one list of conversations, in the left column: the assistant pinned on
  * top, then every thread it (or the operator) started. What needs the operator,
- * what is running and what is ready for review comes first, then idle threads
- * under Earlier. Snoozed and Resolved stay folded at the foot of the panel while
+ * what is running and what is ready for review comes first, then idle threads by date.
+ * Snoozed and Resolved stay folded at the foot of the panel while
  * the list scrolls, and a search reaches them too. The brand is the topbar's, so
  * the list takes it as `brandId` and has no filter of its own. Picking a row
  * opens that conversation in the page, so what a thread offers besides its
@@ -113,6 +109,9 @@ export default function AgentThreadsPanelView({
   threads,
 }: AgentThreadsPanelViewProps) {
   const translate = useTranslations('common.agentThreads');
+  const rowSize = useThreadRowSize();
+  const isCompact = rowSize === 'compact';
+  const pictureSize = isCompact ? 'sm' : 'lg';
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -167,19 +166,22 @@ export default function AgentThreadsPanelView({
 
   const isSelecting = selectedIds.size > 0;
 
-  const visibleCount = countThreads(groups);
-  const orderedIds = listedThreadIds(groups);
-  const isOpenThreadIn = (keys: readonly (keyof ChildThreadGroups)[]) =>
-    openThreadId !== null &&
-    keys.some((key) => groups[key].some(({ id }) => id === openThreadId));
+  // The range selection traverses the same rows in the same order as the list.
+  const mainThreads = LIST_GROUPS.flatMap((key) => groups[key]);
+  const footThreads = FOOT_GROUPS.flatMap((key) => groups[key]);
+  const orderedIds = [...mainThreads, ...footThreads].map(({ id }) => id);
+  const visibleCount = orderedIds.length;
   const listRef = useScrollToOpenThread(
     openThreadId,
-    isOpenThreadIn(LIST_GROUPS),
+    mainThreads.some(({ id }) => id === openThreadId),
   );
   const footRef = useScrollToOpenThread(
     openThreadId,
-    isOpenThreadIn(FOOT_GROUPS),
+    footThreads.some(({ id }) => id === openThreadId),
   );
+  // The server cannot know this device's size. Mount the rows (and scroll
+  // to the current one) only once their actual heights are known.
+  if (rowSize === null) return null;
   const threadsById = new Map(allThreads.map((thread) => [thread.id, thread]));
   const selectedThreads = [...selectedIds]
     .map((id) => threadsById.get(id))
@@ -231,6 +233,10 @@ export default function AgentThreadsPanelView({
       onToggle: () => toggleGroup(threads),
     };
   };
+  const mainSelection =
+    isSelecting && mainThreads.length > 0
+      ? groupSelection(translate('title'), mainThreads)
+      : null;
   const runBulk = async () => {
     const handler = areAllSelectedResolved ? onReopenThread : onResolveThread;
     if (!handler) {
@@ -297,11 +303,9 @@ export default function AgentThreadsPanelView({
     ) : null,
   };
   const foldTitles = {
-    recent: translate('groups.earlier'),
     resolved: translate('groups.resolved'),
     snoozed: translate('groups.snoozed'),
   };
-  const isQueueClear = OPEN_GROUPS.every((key) => groups[key].length === 0);
 
   const describeStatus = (
     thread: AgentThread,
@@ -314,11 +318,13 @@ export default function AgentThreadsPanelView({
     });
     if (meta?.tone === 'warning') {
       return {
-        label: translate(
-          thread.runtimeState === 'awaiting_confirmation'
-            ? 'statusNeedsApproval'
-            : 'statusNeedsInput',
-        ),
+        label: isCompact
+          ? translate('groups.needsYou')
+          : translate(
+              thread.runtimeState === 'awaiting_confirmation'
+                ? 'statusNeedsApproval'
+                : 'statusNeedsInput',
+            ),
         status: 'attention',
       };
     }
@@ -339,8 +345,14 @@ export default function AgentThreadsPanelView({
   const renderRow = (thread: AgentThread) => {
     const { label, status } = describeStatus(thread);
     const title = thread.title?.trim() || translate('untitled');
-    const movedAt = thread.lastActivityAt ?? thread.updatedAt;
-    const hasMovedAt = !Number.isNaN(Date.parse(movedAt));
+    // Match the date the server paged on, even if the last reply is older.
+    const movedAt = threadListDate(thread);
+    const showStatus =
+      isCompact &&
+      (status === 'running' ||
+        status === 'attention' ||
+        (status === 'done' && thread.attentionState === 'updated'));
+    const showTime = !showStatus && !Number.isNaN(Date.parse(movedAt));
     const isResolved = thread.status === AgentThreadStatus.ARCHIVED;
     const onToggleResolved = isResolved ? onReopenThread : onResolveThread;
     const actions: CollectionOverflowAction[] = [];
@@ -407,13 +419,14 @@ export default function AgentThreadsPanelView({
         isCurrent={thread.id === openThreadId}
         leading={
           <AgentThreadPicture
+            isCompact={isCompact}
             brand={brands.find(({ id }) => id === thread.brandId)}
             status={status}
             thread={thread}
             title={title}
           />
         }
-        pictureSize="lg"
+        pictureSize={pictureSize}
         onSelect={onOpenThread ? () => onOpenThread(thread.id) : undefined}
         selection={{
           isSelected: selectedIds.has(thread.id),
@@ -428,7 +441,7 @@ export default function AgentThreadsPanelView({
             <ThreadListSubtitle parts={subtitleParts} />
           ) : undefined
         }
-        time={hasMovedAt ? <AgentThreadTime value={movedAt} /> : undefined}
+        time={showTime ? <AgentThreadTime value={movedAt} /> : undefined}
         title={title}
       />
     );
@@ -438,10 +451,7 @@ export default function AgentThreadsPanelView({
   // puts the groups back the way they start.
   const sectionKey = (key: string) => `${key}:${isSearching}`;
 
-  const renderFoldedGroup = (
-    key: 'recent' | (typeof FOOT_GROUPS)[number],
-    hasTrailingCount = false,
-  ) => {
+  const renderFoldedGroup = (key: (typeof FOOT_GROUPS)[number]) => {
     const loadMoreRow = loadMoreRows[key];
     const openThread = groups[key].find((thread) => thread.id === openThreadId);
     return (
@@ -449,8 +459,8 @@ export default function AgentThreadsPanelView({
         currentRow={openThread ? renderRow(openThread) : undefined}
         data-testid={`agent-threads-panel-group-${key}`}
         hasMore={Boolean(loadMoreRow)}
-        hasTrailingCount={hasTrailingCount}
-        isDefaultCollapsed={key !== 'recent' && !isSearching && !openThread}
+        hasTrailingCount
+        isDefaultCollapsed={!isSearching && !openThread}
         itemCount={groups[key].length}
         // Remounts when the open thread enters or leaves the group, so opening
         // a thread unfolds it and the user can still fold.
@@ -482,6 +492,20 @@ export default function AgentThreadsPanelView({
             data-testid="agent-threads-panel-bulk-bar"
             role="toolbar"
           >
+            {mainSelection ? (
+              <Checkbox
+                aria-label={mainSelection.label}
+                checked={
+                  mainSelection.isAllSelected
+                    ? true
+                    : mainSelection.isSomeSelected
+                      ? 'indeterminate'
+                      : false
+                }
+                className="border-muted-foreground"
+                onClick={mainSelection.onToggle}
+              />
+            ) : null}
             <span className="min-w-0 flex-1 truncate text-sm text-foreground">
               {translate('selection.count', { count: selectedIds.size })}
             </span>
@@ -575,6 +599,19 @@ export default function AgentThreadsPanelView({
                   selection: 'single',
                   value: ownerFilter,
                 },
+                {
+                  isCounted: false,
+                  key: 'rowSize',
+                  label: translate('filters.rowSize'),
+                  onChange: (value) =>
+                    setThreadRowSize(value === 'compact' ? 'compact' : 'large'),
+                  options: [
+                    { label: translate('filters.large'), value: 'large' },
+                    { label: translate('filters.compact'), value: 'compact' },
+                  ],
+                  selection: 'single',
+                  value: rowSize,
+                },
               ]}
               isIconOnly
               onClear={() => onOwnerFilterChange(AgentThreadOwnerFilter.ALL)}
@@ -590,25 +627,25 @@ export default function AgentThreadsPanelView({
         ) : null}
       </div>
 
+      {assistantHref ? (
+        <ul className="shrink-0 px-1.5 pt-1 pb-1">
+          <ThreadListRow
+            data-testid="agent-threads-panel-assistant"
+            href={assistantHref}
+            isCurrent={isAssistantOpen}
+            leading={<AssistantPicture isCompact={isCompact} />}
+            pictureSize={pictureSize}
+            status={null}
+            subtitle={translate('assistantHint')}
+            title={translate('assistant')}
+          />
+        </ul>
+      ) : null}
       <div
         className="scroll-fade-y min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1.5 pt-1"
         data-testid="agent-threads-panel-list"
         ref={listRef}
       >
-        {assistantHref ? (
-          <ul className="pb-1">
-            <ThreadListRow
-              data-testid="agent-threads-panel-assistant"
-              href={assistantHref}
-              isCurrent={isAssistantOpen}
-              leading={<AssistantPicture />}
-              pictureSize="lg"
-              status={null}
-              subtitle={translate('assistantHint')}
-              title={translate('assistant')}
-            />
-          </ul>
-        ) : null}
         {hasLoadFailed && !isLoadMoreFailed ? (
           <AgentThreadsLoadFailed onRetry={onRetryLoad} />
         ) : null}
@@ -633,29 +670,10 @@ export default function AgentThreadsPanelView({
             </p>
           )
         ) : (
-          <>
-            {isQueueClear && !isSearching ? (
-              <p className="px-2 pt-2 text-sm text-muted-foreground">
-                {translate('nothingNeedsYou')}
-              </p>
-            ) : null}
-            {OPEN_GROUPS.map((key) => (
-              <ThreadListSection
-                data-testid={`agent-threads-panel-group-${key}`}
-                itemCount={groups[key].length}
-                key={sectionKey(key)}
-                selection={
-                  isSelecting
-                    ? groupSelection(translate(`groups.${key}`), groups[key])
-                    : undefined
-                }
-                title={translate(`groups.${key}`)}
-              >
-                {groups[key].map(renderRow)}
-              </ThreadListSection>
-            ))}
-            {renderFoldedGroup('recent')}
-          </>
+          <ul>
+            {mainThreads.map(renderRow)}
+            {loadMoreRows.recent}
+          </ul>
         )}
       </div>
       {hasFoot ? (
@@ -666,7 +684,7 @@ export default function AgentThreadsPanelView({
           data-testid="agent-threads-panel-foot"
           ref={footRef}
         >
-          {FOOT_GROUPS.map((key) => renderFoldedGroup(key, true))}
+          {FOOT_GROUPS.map(renderFoldedGroup)}
         </div>
       ) : null}
     </div>

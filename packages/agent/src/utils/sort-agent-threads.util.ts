@@ -8,9 +8,17 @@ export function sortThreads(threads: AgentThread[]): AgentThread[] {
       return pinnedDelta;
     }
 
-    return (
-      new Date(right.updatedAt ?? right.createdAt).getTime() -
-      new Date(left.updatedAt ?? left.createdAt).getTime()
-    );
+    return compareThreadDates(left, right);
   });
+}
+
+export function threadListDate(thread: AgentThread): string {
+  return thread.updatedAt ?? thread.createdAt;
+}
+
+export function compareThreadDates(
+  left: AgentThread,
+  right: AgentThread,
+): number {
+  return Date.parse(threadListDate(right)) - Date.parse(threadListDate(left));
 }

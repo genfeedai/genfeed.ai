@@ -1277,13 +1277,15 @@
     "actions": "Aktionen für {title}",
     "empty": "Keine aktiven Threads",
     "filters": {
+      "rowSize": "Zeilengröße",
+      "large": "Groß",
+      "compact": "Kompakt",
       "owner": "Inhaber",
       "ownerAll": "Alle",
       "ownerMine": "Meine",
       "ownerShared": "Mit mir geteilt"
     },
     "groups": {
-      "earlier": "Früher",
       "needsYou": "Braucht Sie",
       "readyForReview": "Bereit zur Prüfung",
       "resolved": "Erledigt",
@@ -1308,7 +1310,6 @@
     "loadMoreResolved": "Weitere erledigte laden",
     "loading": "Threads werden geladen",
     "noMatches": "Keine passenden Threads.",
-    "nothingNeedsYou": "Nichts braucht Sie.",
     "reopen": "Wieder öffnen",
     "resolve": "Erledigen",
     "resolved": "Erledigt",
