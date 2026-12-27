@@ -683,8 +683,11 @@ describe('TurboRunProcessingService resume', () => {
       'org-1',
       'brand-1',
     );
-    // The two rejections are audit-only, so the receipt counts the approval alone.
-    expect(config.learningSignals).toEqual({ approvalCount: 1 });
+    // Neither rejection has a picked reason, so the receipt counts the approval alone.
+    expect(config.learningSignals).toEqual({
+      approvalCount: 1,
+      refusalCount: 0,
+    });
   });
 
   it('still generates when the profile read fails', async () => {
