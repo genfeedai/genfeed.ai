@@ -213,8 +213,8 @@ export class BrandReachService {
     isPublic: boolean;
     organizationId: string;
   }): Promise<IPublicBrandReach> {
+    // Every caller passes a brand it checked, and the SQL reads only that one.
     const [rows, followersRows] = await runHandledRawSql(
-      // Every caller passes a brand it checked, and the SQL reads only that one.
       'checked-records',
       () =>
         Promise.all([
