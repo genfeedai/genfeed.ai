@@ -2,9 +2,14 @@ import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { findRecordOutsideBrands } from '@api/collections/api-keys/utils/find-record-outside-brands.util';
+import { IngredientBrandMoveService } from '@api/collections/ingredients/services/ingredient-brand-move.service';
+import { IngredientTagsService } from '@api/collections/ingredients/services/ingredient-tags.service';
+import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { LibraryAutoSortService } from '@api/collections/library-auto-sort/services/library-auto-sort.service';
 import { LibraryElementsService } from '@api/collections/library-elements/services/library-elements.service';
 import { PersonaGrantReadService } from '@api/collections/personas/services/persona-grant-read.service';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
+import { PostsService } from '@api/collections/posts/services/posts.service';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import type { SystemWorkflowActionExecutor } from '@api/collections/workflows/system-workflow-runner.service';
 import { resolveWorkflowMediaReference } from '@api/collections/workflows/utils/workflow-media-plan-values.util';
@@ -17,11 +22,14 @@ import { ContentOrchestrationService } from '@api/services/content-orchestration
 import { PersonaContentPlanService } from '@api/services/persona-content/persona-content-plan.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  CredentialPlatform,
   ImageTaskModel,
   IngredientCategory,
   IngredientStatus,
   MemberRole,
   PersonaAvailabilityMode,
+  TagBulkAction,
+  TargetExecutionState,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
 import { asConfigService } from '@libs/config/config.mock';
@@ -580,6 +588,8 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
     await raw.post.deleteMany({ where: { organizationId } });
     await raw.persona.deleteMany({ where: { organizationId } });
     await raw.ingredient.deleteMany({ where: { organizationId } });
+    await raw.folder.deleteMany({ where: { organizationId } });
+    await raw.tag.deleteMany({ where: { organizationId } });
     await raw.apiKey.deleteMany({ where: { organizationId } });
     await raw.member.deleteMany({ where: { organizationId } });
     await raw.brand.deleteMany({ where: { organizationId } });
@@ -905,6 +915,189 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
           }),
         ]);
         expect(result).toEqual(Array.from({ length: 4 }, () => ({ count: 0 })));
+      });
+
+      // The request may name a shared picture on every POST route, so these
+      // actions have only the limit on the queries to stop them.
+      describe('a POST that names a shared picture', () => {
+        const shared = ['everyone', 'el-everyone'];
+        const names = () => shared.map((name) => image[name]);
+        const editor = () => ({
+          brandId: brandB,
+          userIds: [actors[caller].userId],
+        });
+        const state = async () =>
+          await raw.ingredient.findMany({
+            orderBy: { id: 'asc' },
+            select: {
+              brandId: true,
+              folderId: true,
+              id: true,
+              isDeleted: true,
+              postLinks: { select: { postId: true } },
+              tags: { select: { id: true } },
+              updatedAt: true,
+            },
+            where: { id: { in: names() } },
+          });
+        /** Runs the action on a file of brand B and on both shared pictures. */
+        const change = async <T>(
+          work: (ids: string[], own: string) => Promise<T>,
+        ) => {
+          const own = await createImage(`changed-by-${caller}`, brandB);
+          await raw.ingredient.update({
+            data: { userId: actors[caller].userId },
+            where: { id: own },
+          });
+          const before = await state();
+          const ids = [own, ...names()];
+          const response = await as(caller, () => work(ids, own), ids);
+          expect(await state()).toEqual(before);
+          const file = await raw.ingredient.findUniqueOrThrow({
+            include: { tags: true },
+            where: { id: own },
+          });
+          return { ...response, file, own };
+        };
+
+        it('puts only its own file in the trash and brings only that back', async () => {
+          const files = new IngredientsService(db, createMockLogger(), {
+            get: () => {
+              throw new Error('not provided');
+            },
+          } as never);
+          const params = (ids: string[]) => ({
+            editor: { brandId: brandB, userId: actors[caller].userId },
+            ids,
+            organizationId: org,
+          });
+
+          const { own, result } = await change(async (ids) => ({
+            deleted: await files.bulkSoftDeleteScoped(params(ids)),
+            restored: await files.bulkRestoreScoped(params(ids)),
+          }));
+
+          expect(result).toEqual({
+            deleted: { deleted: [own], failed: names() },
+            restored: { failed: names(), restored: [own] },
+          });
+        });
+
+        it('moves only its own file', async () => {
+          const target = randomUUID();
+          await raw.brand.create({
+            data: {
+              id: target,
+              label: 'Target',
+              organizationId: org,
+              slug: target,
+              userId: owner,
+            },
+          });
+          const moves = new IngredientBrandMoveService(
+            db,
+            // Who may move files where is not what this checks.
+            { assert: async () => undefined } as never,
+            { findMembershipRoleKey: async () => MemberRole.CREATOR } as never,
+            createMockLogger(),
+          );
+
+          const { file, own, result } = await change((ids) =>
+            moves.moveToBrand({
+              actor: actors[caller],
+              editor: editor(),
+              ids,
+              organizationId: org,
+              targetBrandId: target,
+            }),
+          );
+
+          expect(result.moved.map(({ id }) => id)).toEqual([own]);
+          expect(result.refused).toEqual(
+            names().map((id) => ({ id, reason: 'not_found' })),
+          );
+          expect(file.brandId).toBe(target);
+        });
+
+        it('tags only its own file', async () => {
+          const { id: tagId } = await raw.tag.create({
+            data: { label: 'Tag', organizationId: org, userId: owner },
+          });
+          const tags = new IngredientTagsService(db, createMockLogger());
+
+          const { file } = await change((ids) =>
+            tags.bulkSetTag({
+              action: TagBulkAction.ADD,
+              editor: editor(),
+              ids,
+              organizationId: org,
+              tagId,
+            }),
+          );
+
+          expect(file.tags.map(({ id }) => id)).toEqual([tagId]);
+        });
+
+        it('files only its own file in a folder', async () => {
+          const { id: folderId } = await raw.folder.create({
+            data: {
+              brandId: brandB,
+              label: `Folder ${caller}`,
+              organizationId: org,
+              userId: owner,
+            },
+          });
+          const sorting = new LibraryAutoSortService(
+            db,
+            { invalidateByTags: async () => 0 } as never,
+            {} as never,
+            {} as never,
+            {} as never,
+            createMockLogger(),
+          );
+
+          const { file, own, result } = await change((ids) =>
+            sorting.apply(
+              {
+                brandId: brandB,
+                editor: editor(),
+                organizationId: org,
+                userId: actors[caller].userId,
+              },
+              [{ folderId, ingredientIds: ids }],
+            ),
+          );
+
+          expect(result.moves).toEqual([{ folderId, ingredientIds: [own] }]);
+          expect(result.skippedIds).toEqual(names());
+          expect(file.folderId).toBe(folderId);
+        });
+
+        it('attaches and publishes only its own file', async () => {
+          const posts = new PostsService(db, createMockLogger(), {
+            completeMissions: async () => [],
+          } as never);
+          const draft = (ingredients: string[]) =>
+            posts.create({
+              brandId: brandB,
+              description: 'A post',
+              ingredients,
+              label: 'A post',
+              organizationId: org,
+              platform: CredentialPlatform.INSTAGRAM,
+              targetExecutionState: TargetExecutionState.DRAFT,
+              userId: actors[caller].userId,
+            } as Parameters<PostsService['create']>[0]);
+
+          expect((await change((_ids, own) => draft([own]))).status).toBe(200);
+          for (const id of names()) {
+            const { failure, status } = await change((_ids, own) =>
+              draft([own, id]),
+            );
+            expect(status).toBe(400);
+            expect(refusal(failure)).toContain(`Ingredient ${id}`);
+          }
+        });
       });
 
       it('plans content with a shared character and drafts its posts', async () => {
