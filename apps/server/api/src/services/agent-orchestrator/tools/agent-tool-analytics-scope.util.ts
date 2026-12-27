@@ -52,8 +52,8 @@ const BRAND_SETUP_TOOLS: ReadonlySet<CuratedActionName> = new Set([
  * brand or not, and caches other people read are left alone. People who see
  * every brand run unchanged. Somebody with no brand is refused analytics only.
  */
-export const runWithinAnalyticsBrands = traced(
-  'runWithinAnalyticsBrands',
+export const runWithinMemberBrands = traced(
+  'runWithinMemberBrands',
   async (
     brandAccess: BrandAccessService,
     toolName: CuratedActionName,
@@ -61,22 +61,25 @@ export const runWithinAnalyticsBrands = traced(
     work: () => Promise<AgentToolResult>,
   ): Promise<AgentToolResult> => {
     if (BRAND_SETUP_TOOLS.has(toolName)) return work();
-    const allowed = await brandAccess.distributionBrandIds({
-      userId: context.userId,
-      organizationId: context.organizationId,
-      ...(context.apiKeyContext ??
-        apiKeyContextFromPrincipal(context.initiatingPrincipal)),
-    });
+    const surface = ANALYTICS_TOOLS.has(toolName) ? 'analytics' : 'content';
+    const allowed = await brandAccess.assignedBrandIds(
+      {
+        userId: context.userId,
+        organizationId: context.organizationId,
+        ...(context.apiKeyContext ??
+          apiKeyContextFromPrincipal(context.initiatingPrincipal)),
+      },
+      surface,
+    );
     if (!allowed) return work();
     // A limit already on the request is never widened.
     const bound = getBrandLimit();
     const brandIds = bound
       ? allowed.filter((brandId) => bound.includes(brandId))
       : allowed;
-    if (brandIds.length === 0 && ANALYTICS_TOOLS.has(toolName)) {
+    if (brandIds.length === 0 && surface === 'analytics') {
       throw new ForbiddenException('No brand is assigned to you');
     }
-    if (allowed.length === 0) return work();
     return runWithBrandLimit(brandIds, work);
   },
 );

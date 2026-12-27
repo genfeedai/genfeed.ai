@@ -1,3 +1,4 @@
+import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
 /**
  * Articles Module
  * SEO-optimized long-form content: AI generation, conversational editing, version control,
@@ -75,6 +76,7 @@ import { Module } from '@nestjs/common';
     ActivitiesModule,
     AgentChatModelRegistryModule,
     ApiKeysModule,
+    BrandAccessModule,
     BrandsCoreModule,
     ByokModule,
     ConfigModule,

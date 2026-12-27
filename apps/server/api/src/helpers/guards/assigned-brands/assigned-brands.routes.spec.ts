@@ -1,13 +1,17 @@
 /**
- * The controllers whose report and publish routes hold a member to their
- * assigned brands (#14151). Each case runs the real guard against the real
- * handler's metadata, for a member with no brand assigned.
+ * The controllers that hold a member to their assigned brands (#14151). Each
+ * case runs the real guard against the real handler's metadata. Report and
+ * publish routes refuse a member with no brand assigned.
  */
 
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { AdWatchedAdvertisersController } from '@api/collections/ad-watched-advertisers/controllers/ad-watched-advertisers.controller';
 import { AgentPublishAuditsController } from '@api/collections/agent-publish-audits/controllers/agent-publish-audits.controller';
 import { AgentStrategiesController } from '@api/collections/agent-strategies/controllers/agent-strategies.controller';
+import { ArticlesController } from '@api/collections/articles/controllers/articles.controller';
+import { ArticlesTrafficController } from '@api/collections/articles/controllers/articles-traffic.controller';
+import { ArticlesOperationsController } from '@api/collections/articles/controllers/operations/articles-operations.controller';
+import { ArticlesTransformationsController } from '@api/collections/articles/controllers/transformations/articles-transformations.controller';
 import { BrandMemoryController } from '@api/collections/brand-memory/controllers/brand-memory.controller';
 import { CampaignsController } from '@api/collections/campaigns/controllers/campaigns.controller';
 import { ContentLearningController } from '@api/collections/content-learning/controllers/content-learning.controller';
@@ -17,6 +21,7 @@ import { CreditsController } from '@api/collections/credits/controllers/credits.
 import { DistributionsController } from '@api/collections/distributions/controllers/distributions.controller';
 import { EvaluationsController } from '@api/collections/evaluations/controllers/evaluations.controller';
 import { InsightsController } from '@api/collections/insights/controllers/insights.controller';
+import { ArticleDeliveriesController } from '@api/collections/long-form-deliveries/controllers/article-deliveries.controller';
 import { NewsletterDeliveriesController } from '@api/collections/long-form-deliveries/controllers/newsletter-deliveries.controller';
 import { NewslettersController } from '@api/collections/newsletters/controllers/newsletters.controller';
 import { OutliersController } from '@api/collections/outliers/controllers/outliers.controller';
@@ -28,6 +33,13 @@ import { PostingSetsController } from '@api/collections/posting-sets/controllers
 import { PostingSignaturesController } from '@api/collections/posting-sets/controllers/posting-signatures.controller';
 import { ContentMentionsController } from '@api/collections/posts/controllers/content-mentions.controller';
 import { DraftFeedbackController } from '@api/collections/posts/controllers/operations/draft-feedback.controller';
+import { PostsAccountGenerationRetryController } from '@api/collections/posts/controllers/operations/posts-account-generation-retry.controller';
+import { PostsGenerationController } from '@api/collections/posts/controllers/operations/posts-generation.controller';
+import { PostsOperationsController } from '@api/collections/posts/controllers/operations/posts-operations.controller';
+import { PostsRemovalController } from '@api/collections/posts/controllers/operations/posts-removal.controller';
+import { PostsRetryController } from '@api/collections/posts/controllers/operations/posts-retry.controller';
+import { PostsThreadDraftController } from '@api/collections/posts/controllers/operations/posts-thread-draft.controller';
+import { PostsTranslationController } from '@api/collections/posts/controllers/operations/posts-translation.controller';
 import { PostsController } from '@api/collections/posts/controllers/posts.controller';
 import { SavedAdsController } from '@api/collections/saved-ads/controllers/saved-ads.controller';
 import { SocialReplyCampaignController } from '@api/collections/social-inbox/controllers/social-reply-campaign.controller';
@@ -70,6 +82,11 @@ const guard = new AssignedBrandsGuard(
 );
 
 const ROUTES: ReadonlyArray<[Type, string]> = [
+  [ArticlesTrafficController, 'getTraffic'],
+  [ArticleDeliveriesController, 'findAll'],
+  [ArticleDeliveriesController, 'create'],
+  [PostsOperationsController, 'batchUpdate'],
+  [PostsRetryController, 'retryPost'],
   [AgentStrategiesController, 'listReports'],
   [AgentStrategiesController, 'reportNow'],
   [BrandMemoryController, 'getMemory'],
@@ -150,6 +167,74 @@ const ROUTES: ReadonlyArray<[Type, string]> = [
   [MetaAdsBulkController, 'listJobs'],
   [MetaAdsBulkController, 'getJobStatus'],
 ];
+
+const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
+  [ArticlesController, 'findAll'],
+  [ArticlesController, 'create'],
+  [ArticlesController, 'remove'],
+  [ArticlesController, 'findOne'],
+  [ArticlesController, 'createPreviewLink'],
+  [ArticlesController, 'patch'],
+  [ArticlesController, 'getVersions'],
+  [ArticlesOperationsController, 'generateArticles'],
+  [ArticlesOperationsController, 'reviewArticle'],
+  [ArticlesTransformationsController, 'convertToThread'],
+  [ArticlesTransformationsController, 'analyzeVirality'],
+  [ArticlesTransformationsController, 'scoreSeo'],
+  [ArticlesTransformationsController, 'createRemix'],
+  [ArticlesTransformationsController, 'generatePrompt'],
+  [ArticlesTransformationsController, 'generateImageFromArticle'],
+  [ArticlesTransformationsController, 'generateVideoFromArticle'],
+  [PostsAccountGenerationRetryController, 'retryAccountGeneration'],
+  [PostsGenerationController, 'generateSourceVariations'],
+  [PostsGenerationController, 'repurposePost'],
+  [PostsGenerationController, 'generateDraftText'],
+  [PostsGenerationController, 'generateAccountContent'],
+  [PostsGenerationController, 'expandToThread'],
+  [PostsGenerationController, 'enhancePost'],
+  [PostsGenerationController, 'scoreSeo'],
+  [PostsGenerationController, 'generateHookVariations'],
+  [PostsOperationsController, 'addThreadReply'],
+  [PostsOperationsController, 'createRemixPost'],
+  [PostsRemovalController, 'deletePost'],
+  [PostsThreadDraftController, 'draftThread'],
+  [PostsTranslationController, 'translatePost'],
+];
+
+describe('content routes', () => {
+  const enter = async (
+    controller: Type,
+    method: string,
+    brands: { id: string }[],
+  ) => {
+    vi.mocked(prisma.member.findFirst).mockResolvedValueOnce({
+      brands,
+      role: { key: MemberRole.USER },
+    } as never);
+    const handler = controller.prototype[method];
+    expect(handler).toBeTypeOf('function');
+    const request: { params: object; user: Record<string, unknown> } = {
+      params: {},
+      user: { brandId: 'b-2', organizationId: 'org-1', userId: 'user-1' },
+    };
+    await guard.canActivate(
+      new ExecutionContextHost([request, {}], controller, handler),
+    );
+    return request.user;
+  };
+
+  it.each(
+    CONTENT_ROUTES.map(
+      ([controller, method]) => [controller.name, method, controller] as const,
+    ),
+  )('%s.%s is held to assigned brands', async (_name, method, controller) => {
+    const limited = await enter(controller, method, [{ id: 'b-1' }]);
+    expect(limited).toMatchObject({ allowedBrandIds: ['b-1'], brandId: 'b-1' });
+
+    const unassigned = await enter(controller, method, []);
+    expect(unassigned).not.toHaveProperty('allowedBrandIds');
+  });
+});
 
 describe('report and publish routes', () => {
   it.each(

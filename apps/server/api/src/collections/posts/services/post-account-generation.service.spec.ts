@@ -372,7 +372,7 @@ describe('PostAccountGenerationService', () => {
       expect(websocket.emit).toHaveBeenCalledWith(
         '/brands/brand-1',
         expect.objectContaining({ event: 'account-generation-progress' }),
-        { organizationId },
+        { brandId, organizationId },
       );
     });
 
@@ -670,7 +670,7 @@ describe('PostAccountGenerationService', () => {
           }),
           status: Status.COMPLETED,
         }),
-        { organizationId },
+        { brandId, organizationId },
       );
     });
 
@@ -774,7 +774,7 @@ describe('PostAccountGenerationService', () => {
           reasonCode: 'channel_limit_exceeded',
           status: Status.FAILED,
         }),
-        { organizationId },
+        { brandId, organizationId },
       );
       expect(activityRecorder.update).toHaveBeenCalledWith(
         expect.anything(),

@@ -17,6 +17,7 @@ vi.mock('@/features/models/hooks/useEnabledTextModelOptions', () => ({
   useEnabledTextModelOptions: () => [
     { label: 'Grok 4.3', value: 'x-ai/grok-4.3' },
   ],
+  useWritingModelValue: () => (savedKey: string) => savedKey,
 }));
 
 vi.mock('@/hooks/data/organization/use-organization/use-organization', () => ({

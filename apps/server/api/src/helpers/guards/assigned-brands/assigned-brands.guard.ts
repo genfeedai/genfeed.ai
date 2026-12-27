@@ -1,5 +1,8 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
-import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import {
+  type AssignedBrandsSurface,
+  BrandAccessService,
+} from '@api/authorization/brand-access/brand-access.service';
 import { findRecordOutsideBrands } from '@api/collections/api-keys/utils/find-record-outside-brands.util';
 import { toWorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import type { IRequestContext } from '@api/common/interfaces/request-context.interface';
@@ -10,7 +13,6 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   type CanActivate,
   type ExecutionContext,
-  ForbiddenException,
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -41,11 +43,10 @@ export class AssignedBrandsGuard implements CanActivate {
       return true;
     }
 
-    const isMarked = this.reflector.getAllAndOverride<boolean | undefined>(
-      ASSIGNED_BRANDS_ONLY_KEY,
-      [context.getHandler(), context.getClass()],
-    );
-    if (isMarked !== true) {
+    const surface = this.reflector.getAllAndOverride<
+      AssignedBrandsSurface | undefined
+    >(ASSIGNED_BRANDS_ONLY_KEY, [context.getHandler(), context.getClass()]);
+    if (!surface) {
       return true;
     }
 
@@ -59,15 +60,12 @@ export class AssignedBrandsGuard implements CanActivate {
       typeof request.params?.organizationId === 'string'
         ? request.params.organizationId
         : user.organizationId;
-    const brandIds = await this.brandAccess.distributionBrandIds({
-      ...toWorkflowSchedulePrincipal(user),
-      organizationId,
-    });
+    const brandIds = await this.brandAccess.assignedBrandIds(
+      { ...toWorkflowSchedulePrincipal(user), organizationId },
+      surface,
+    );
     if (!brandIds) {
       return true;
-    }
-    if (brandIds.length === 0) {
-      throw new ForbiddenException('No brand is assigned to you');
     }
 
     await assertRequestWithinKeyBrands(request, brandIds, (ids) =>

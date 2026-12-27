@@ -3,6 +3,7 @@ import { BrandsAgentConfigController } from '@api/collections/brands/controllers
 import { BrandVoiceGenerationException } from '@api/collections/brands/exceptions/brand-voice-generation.exception';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { DefaultModelFieldsService } from '@api/collections/models/services/default-model-fields.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { SkillsService } from '@api/collections/skills/services/skills.service';
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
@@ -70,6 +71,10 @@ describe('PATCH /brands/:id/agent-config (HTTP pipeline)', () => {
         {
           provide: OrganizationSettingsService,
           useValue: { findOne: vi.fn().mockResolvedValue(null) },
+        },
+        {
+          provide: DefaultModelFieldsService,
+          useValue: { assertCanWriteText: vi.fn() },
         },
         {
           provide: SkillsService,

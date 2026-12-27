@@ -219,7 +219,7 @@ export class SocialInboxSyncWorkflowService implements OnModuleInit {
         await executor(scope, options),
         input,
       );
-      await this.realtime?.emitSyncResult(input.organizationId, {
+      await this.realtime?.emitSyncResult(scope, {
         ...surface,
         commentsSeen: result.commentsSeen,
         conversationsCreated: result.conversationsCreated,
@@ -230,7 +230,7 @@ export class SocialInboxSyncWorkflowService implements OnModuleInit {
       });
       return result;
     } catch (error: unknown) {
-      await this.realtime?.emitSyncResult(input.organizationId, {
+      await this.realtime?.emitSyncResult(scope, {
         ...surface,
         kind: 'sync-failed',
         message: extractProviderErrorMessage(error).slice(0, 200),
