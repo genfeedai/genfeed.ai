@@ -27,6 +27,7 @@ import {
 } from '@api/collections/prompts/utils/prompt-slots.util';
 import { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
 import type { RequestWithSelectedModel } from '@api/helpers/guards/models/request-with-selected-model.interface';
+import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { RouterService } from '@api/services/router/router.service';
@@ -520,7 +521,7 @@ export class MusicGenerationService {
           params.brandId,
           ingredientId,
           WebSocketPaths.music(ingredientId),
-          (error as Error)?.message || 'Generation failed',
+          readHttpExceptionDetail(error) || 'Generation failed',
         );
       }
       if (metadataId) {
@@ -613,7 +614,7 @@ export class MusicGenerationService {
         params.brandId,
         params.ingredientId,
         WebSocketPaths.music(params.ingredientId),
-        (error as Error)?.message || 'Generation failed',
+        readHttpExceptionDetail(error) || 'Generation failed',
       );
       return null;
     }
@@ -628,9 +629,19 @@ export class MusicGenerationService {
     request: RequestWithSelectedModel;
   }): Promise<JsonApiSingleResponse> {
     if (params.createMusicDto.waitForCompletion !== true) {
+      // Submission may have failed or completed inline. Read the persisted
+      // outcome once, including a concurrent cancellation or fast webhook.
+      const current =
+        await this.ingredientCompletionService.readCurrentIngredient(
+          params.ingredientData.id.toString(),
+          MUSIC_COMPLETION_POPULATE,
+        );
       return serializeSingle(params.request, MusicSerializer, {
-        ...params.ingredientData,
-        pendingIngredientIds: params.pendingIngredientIds,
+        ...current,
+        pendingIngredientIds:
+          current.status === IngredientStatus.FAILED
+            ? params.pendingIngredientIds.slice(1)
+            : params.pendingIngredientIds,
       });
     }
     try {
