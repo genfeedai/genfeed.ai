@@ -313,7 +313,7 @@ for (const appId of ['library', 'publishing'] as const) {
           createOrganizationAppRoute(ORG, APP_ROUTES.APPS.ROOT),
         );
 
-        await openMainMenu(page);
+        // The Apps page shows the main menu itself, with no page menu over it.
         const target = page.getByTestId(`app-sidebar-page-${appId}`);
         await expect(target).toBeVisible();
         const href = await target.getAttribute('href');

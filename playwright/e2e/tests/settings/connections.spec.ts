@@ -216,12 +216,15 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await expect(
         authenticatedPage.getByText('Failed to load API keys'),
       ).toBeAttached();
+      // Only development builds open the error details over the page.
       const errorDetails = authenticatedPage.getByRole('dialog', {
         name: 'Request failed',
       });
-      await errorDetails
-        .getByRole('button', { exact: true, name: 'Close' })
-        .click();
+      if (await errorDetails.isVisible()) {
+        await errorDetails
+          .getByRole('button', { exact: true, name: 'Close' })
+          .click();
+      }
       await expect(errorDetails).toHaveCount(0);
 
       // Creating a key stays available after a failed load.

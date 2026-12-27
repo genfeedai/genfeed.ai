@@ -354,7 +354,7 @@
     "apps/web/src/hooks/media/use-video-trim/use-video-trim.ts": 3,
     "apps/web/src/hooks/navigation/use-keep-routes-prefetched/use-keep-routes-prefetched.ts": 1,
     "apps/web/src/hooks/pages/use-article-detail/use-article-detail.ts": 2,
-    "apps/web/src/hooks/pages/use-brand-detail/use-brand-detail.ts": 3,
+    "apps/web/src/hooks/pages/use-brand-detail/use-brand-detail.ts": 2,
     "apps/web/src/hooks/prompt-bar/use-crun-generation-quote/use-crun-generation-quote.ts": 2,
     "apps/web/src/hooks/prompt-bar/use-prompt-bar-sync/use-prompt-bar-sync.ts": 10,
     "apps/web/src/hooks/ui/evaluation/use-evaluation/evaluation-read-cache.ts": 1,

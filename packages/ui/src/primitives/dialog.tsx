@@ -12,8 +12,6 @@ import {
   type HTMLAttributes,
   type ReactNode,
   use,
-  useEffect,
-  useEffectEvent,
   useId,
   useState,
 } from 'react';
@@ -37,10 +35,14 @@ const InlineDialogContext = createContext<{
 } | null>(null);
 
 /**
- * The inline dialogs open inside a modal, the newest last. Escape in the modal
- * closes that one, and the modal itself only once none is open.
+ * The inline dialogs open inside a modal, each with its close handler. Escape
+ * in the modal closes the last one on the page, and the modal itself only once
+ * none is open.
  */
-const InlineDialogStackContext = createContext<Array<() => void> | null>(null);
+const OpenInlineDialogsContext = createContext<Map<
+  HTMLElement,
+  () => void
+> | null>(null);
 
 function DialogInlineProvider({
   children,
@@ -63,6 +65,7 @@ function DialogInlineProvider({
 
 function Dialog(props: ComponentProps<typeof DialogPrimitive.Root>) {
   const isInline = use(DialogInlineContext);
+  const titleId = useId();
 
   if (!isInline) {
     return <DialogPrimitive.Root {...props} />;
@@ -71,36 +74,10 @@ function Dialog(props: ComponentProps<typeof DialogPrimitive.Root>) {
     return null;
   }
   return (
-    <InlineDialog onClose={() => props.onOpenChange?.(false)}>
+    <InlineDialogContext
+      value={{ close: () => props.onOpenChange?.(false), titleId }}
+    >
       {props.children}
-    </InlineDialog>
-  );
-}
-
-function InlineDialog({
-  children,
-  onClose,
-}: {
-  children: ReactNode;
-  onClose: () => void;
-}) {
-  const stack = use(InlineDialogStackContext);
-  const titleId = useId();
-  const close = useEffectEvent(onClose);
-
-  // use-effect-audit: ignore registers the open dialog with the modal around it
-  useEffect(() => {
-    if (!stack) return;
-    const entry = () => close();
-    stack.push(entry);
-    return () => {
-      stack.splice(stack.indexOf(entry), 1);
-    };
-  }, [stack]);
-
-  return (
-    <InlineDialogContext value={{ close: onClose, titleId }}>
-      {children}
     </InlineDialogContext>
   );
 }
@@ -213,6 +190,7 @@ function DialogContent({
         aria-labelledby={inline.titleId}
         className={className}
         data-testid={(props as { 'data-testid'?: string })['data-testid']}
+        onClose={inline.close}
       >
         {children}
         {showCloseButton ? (
@@ -254,11 +232,24 @@ function CloseButtonLabel() {
 
 function InlineDialogContent({
   children,
+  onClose,
   ...props
-}: HTMLAttributes<HTMLElement> & { 'data-testid'?: string }) {
+}: HTMLAttributes<HTMLElement> & {
+  'data-testid'?: string;
+  onClose: () => void;
+}) {
+  const openDialogs = use(OpenInlineDialogsContext);
+
   return (
     <section
       {...props}
+      ref={(element) => {
+        if (!element || !openDialogs) return;
+        openDialogs.set(element, onClose);
+        return () => {
+          openDialogs.delete(element);
+        };
+      }}
       className="relative flex flex-col gap-4"
       data-dialog-inline=""
     >
@@ -277,7 +268,7 @@ function ModalDialogContent({
   ...props
 }: DialogContentProps) {
   useModalContentGlobalSideEffectCleanup();
-  const [inlineDialogs] = useState<Array<() => void>>(() => []);
+  const [inlineDialogs] = useState(() => new Map<HTMLElement, () => void>());
 
   return (
     <DialogPortal>
@@ -297,16 +288,23 @@ function ModalDialogContent({
           {...props}
           onEscapeKeyDown={(event) => {
             props.onEscapeKeyDown?.(event);
-            const closeInline = inlineDialogs.at(-1);
-            if (closeInline && !event.defaultPrevented) {
+            // A dialog opened from another one comes later in the document.
+            const last = [...inlineDialogs.keys()]
+              .sort((a, b) =>
+                a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+                  ? -1
+                  : 1,
+              )
+              .at(-1);
+            if (last && !event.defaultPrevented) {
               event.preventDefault();
-              closeInline();
+              inlineDialogs.get(last)?.();
             }
           }}
         >
-          <InlineDialogStackContext value={inlineDialogs}>
+          <OpenInlineDialogsContext value={inlineDialogs}>
             {children}
-          </InlineDialogStackContext>
+          </OpenInlineDialogsContext>
           {showCloseButton ? (
             <DialogPrimitive.Close
               className={cn(CLOSE_BUTTON_CLASS_NAME, 'right-4 top-4')}
