@@ -4,6 +4,8 @@ import { CreditsModule } from '@api/collections/credits/credits.module';
 import { MarketplaceCreditPurchaseService } from '@api/marketplace-integration/marketplace-credit-purchase.service';
 import { MarketplaceIntegrationModule } from '@api/marketplace-integration/marketplace-integration.module';
 import { MarketplacePurchaseController } from '@api/marketplace-integration/marketplace-purchase.controller';
+import { MarketplacePurchaseRequestsService } from '@api/marketplace-integration/marketplace-purchase-requests.service';
+import { NotificationsPublisherModule } from '@api/services/notifications/publisher/notifications-publisher.module';
 import { ConfigModule } from '@libs/config/config.module';
 import { LoggerModule } from '@libs/logger/logger.module';
 import { Module } from '@nestjs/common';
@@ -23,7 +25,11 @@ import { Module } from '@nestjs/common';
     CreditsModule,
     LoggerModule,
     MarketplaceIntegrationModule,
+    NotificationsPublisherModule,
   ],
-  providers: [MarketplaceCreditPurchaseService],
+  providers: [
+    MarketplaceCreditPurchaseService,
+    MarketplacePurchaseRequestsService,
+  ],
 })
 export class MarketplaceCreditPurchaseModule {}

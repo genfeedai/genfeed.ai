@@ -94,6 +94,9 @@
   },
   "settings": {
     "creditsBalance": {
+      "marketplaceLabel": "Mitglieder können auf dem Marktplatz einkaufen",
+      "marketplaceDescription": "Mitglieder geben Credits dieses Arbeitsbereichs ohne Rückfrage aus. Andernfalls senden sie dir eine Anfrage.",
+      "marketplaceFailed": "Speichern fehlgeschlagen. Versuche es erneut.",
       "unavailableTitle": "Nutzung nicht verfügbar",
       "unavailableDescription": "Die Nutzung ist für die aktuelle Laufzeitumgebung nicht verfügbar.",
       "usage": "Nutzung",
@@ -2100,6 +2103,25 @@
     "mediaAlt": "Beitragsmedien"
   },
   "notificationInbox": {
+    "marketplace": {
+      "asked": "{name} möchte „{title}“ kaufen",
+      "cost": "Der Kauf kostet diesen Arbeitsbereich {credits} Credits. {name} wird über die Entscheidung informiert.",
+      "buy": "Für {credits} Credits kaufen",
+      "decline": "Ablehnen",
+      "check": "Zahlung prüfen",
+      "bought": "Kauf abgeschlossen",
+      "declined": "Anfrage abgelehnt",
+      "refunded": "Credits erstattet",
+      "changed": "Angebot oder Preis geändert. Eine neue Anfrage ist nötig.",
+      "pending": "Keine Abbuchung. Versuche es erneut.",
+      "install": "Öffne „{title}“, um es ohne weitere Kosten zu diesem Arbeitsbereich hinzuzufügen.",
+      "noCharge": "Für „{title}“ wurden keine Credits ausgegeben.",
+      "short": "Zu wenige Credits in diesem Arbeitsbereich. Nichts wurde abgebucht.",
+      "access": "Dir oder der anfragenden Person fehlt der Zugriff auf diesen Kauf.",
+      "direct": "Dieses Mitglied kann jetzt direkt einkaufen.",
+      "handled": "Eine andere Person bearbeitet die Anfrage oder hat bereits geantwortet.",
+      "retry": "Entscheidung nicht bestätigt. Prüfe den Status in einer Minute erneut."
+    },
     "descriptions": {
       "generation": "Bereit in Ihrer Bibliothek.",
       "completed": "Der Lauf ist beendet und die Ergebnisse sind bereit zur Prüfung.",

@@ -39,6 +39,7 @@ const item: INotificationInboxItem = {
 };
 function state() {
   return {
+    decision: { isPending: false, mutate: vi.fn() },
     organizationId: 'acme',
     count: { data: { unreadCount: 1 }, isError: false, refetch: vi.fn() },
     history: {
@@ -70,6 +71,85 @@ function open() {
   return user;
 }
 describe('NotificationInboxPanel', () => {
+  it('explains a changed price even after the stale request leaves the inbox', () => {
+    hook.mockReturnValue({
+      ...current,
+      decision: { isError: true, error: { status: 412 } },
+      history: { ...current.history, data: { pages: [{ items: [] }] } },
+    });
+    open();
+    expect(
+      screen.getByText(
+        'The listing or price changed. A new request is needed.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Buy for/ })).toBeNull();
+  });
+
+  it('links an approved member to the listing without offering another charge', () => {
+    current.history.data.pages[0].items = [
+      {
+        ...item,
+        sourceHref: null,
+        topic: 'marketplace.purchase',
+        marketplaceRequest: {
+          id: 'request-1',
+          credits: 450,
+          title: 'Product launch reel',
+          slug: 'studio/launch-reel',
+          requester: '',
+          status: 'bought',
+        },
+      },
+    ];
+    open();
+    expect(
+      screen
+        .getByRole('link', { name: /Purchase complete/ })
+        .getAttribute('href'),
+    ).toMatch(/\/studio\/launch-reel$/);
+    expect(
+      screen.getByText(
+        'Open “Product launch reel” to add it to this workspace at no extra charge.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Buy for/ })).toBeNull();
+  });
+
+  it('lets an admin decide at the price in the request', async () => {
+    current.history.data.pages[0].items = [
+      {
+        ...item,
+        sourceHref: null,
+        topic: 'marketplace.purchase',
+        marketplaceRequest: {
+          id: 'request-1',
+          credits: 450,
+          title: 'Product launch reel',
+          slug: 'shop/reel',
+          requester: 'Sam',
+          status: 'pending',
+        },
+      },
+    ];
+    const user = open();
+    expect(
+      screen.getByText('Sam wants to buy “Product launch reel”'),
+    ).toBeVisible();
+    await user.click(
+      screen.getByRole('button', { name: 'Buy for 450 credits' }),
+    );
+    expect(current.decision.mutate).toHaveBeenCalledWith({
+      id: 'request-1',
+      action: 'buy',
+    });
+    await user.click(screen.getByRole('button', { name: 'Decline' }));
+    expect(current.decision.mutate).toHaveBeenCalledWith({
+      id: 'request-1',
+      action: 'decline',
+    });
+  });
+
   it('shows alerts only, with no activity tab or live activity', async () => {
     open();
     expect(
@@ -424,7 +504,7 @@ describe('NotificationInboxPanel', () => {
         outcome: 'completed',
         severity: 'info',
         sourceHref: '/acme/brand/analytics/posts?remixPostId=post-1',
-        sourceLabel: 'Launch reel',
+        sourceLabel: 'Product launch reel',
         action: {
           href: '/acme/brand/analytics/outliers?repurposePostId=post-1&repurposeFrom=instagram&repurposeTo=linkedin',
           kind: 'repurpose',
@@ -441,7 +521,7 @@ describe('NotificationInboxPanel', () => {
       '/acme/brand/analytics/outliers?repurposePostId=post-1&repurposeFrom=instagram&repurposeTo=linkedin',
     );
     // The row link still opens the source, and no link holds the other.
-    const row = screen.getByRole('link', { name: /Launch reel/ });
+    const row = screen.getByRole('link', { name: /Product launch reel/ });
     expect(row).toHaveAttribute(
       'href',
       '/acme/brand/analytics/posts?remixPostId=post-1',

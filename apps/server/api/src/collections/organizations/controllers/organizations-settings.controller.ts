@@ -41,6 +41,7 @@ import {
   returnNotFound,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
+import { marketplaceAccess } from '@api/marketplace-integration/marketplace-access';
 import { ByokService } from '@api/services/byok/byok.service';
 import { WebhookDispatchService } from '@api/services/webhook-client/webhook-client.module';
 import { ApiKeyScope, ByokProvider, MemberRole } from '@genfeedai/contracts';
@@ -63,6 +64,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -209,6 +211,17 @@ export class OrganizationsSettingsController {
     const data = await runForOrganization(
       resolvedOrganizationId,
       async (orgId) => {
+        // The general settings guard also admits platform administrators.
+        // Spending permission always needs a live role in this workspace.
+        if (settingsDto.isMarketplaceMemberPurchaseEnabled !== undefined) {
+          const access = await marketplaceAccess(
+            this.organizationSettingsService.prisma,
+            orgId,
+            req.user?.userId || req.user?.id || '',
+          );
+          if (!access.canManage)
+            throw new ForbiddenException('Workspace owner or admin required');
+        }
         if (patchesPublishingQuota(settingsDto)) {
           assertPublishingQuotaPatchAllowed(
             settingsDto,

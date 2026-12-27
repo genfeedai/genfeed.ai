@@ -1,5 +1,6 @@
 import { isHeldToAssignedBrands } from '@api/authorization/brand-access/held-to-assigned-brands.util';
 import { summarizeMcpApproval } from '@api/collections/mcp-approvals/utils/mcp-approval-summary.util';
+import { managesMarketplace } from '@api/marketplace-integration/marketplace-access';
 import {
   readInboxActivity,
   readInboxFailure,
@@ -16,6 +17,10 @@ import {
 } from '@api/services/notifications/inbox/inbox-collaboration.util';
 import { readDraftsReadyPayload } from '@api/services/notifications/inbox/inbox-drafts-ready.util';
 import { withoutHiddenYoutubeAlerts } from '@api/services/notifications/inbox/inbox-hidden-youtube.util';
+import {
+  loadMarketplaceRequests,
+  marketplaceInboxItem,
+} from '@api/services/notifications/inbox/inbox-marketplace.util';
 import { readAlertEmailPayload } from '@api/services/notifications/workflow-notifications/alert-email.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -575,7 +580,7 @@ export class NotificationInboxService {
   }
 
   async count(organizationId: string, userId: string) {
-    await this.member(organizationId, userId);
+    const member = await this.member(organizationId, userId);
     await this.settleResolvedApprovalAlerts(organizationId, userId);
     // member() above already proved the recipient and organization are active,
     // so the count skips the user, organization and membership joins that
@@ -586,7 +591,13 @@ export class NotificationInboxService {
         userId,
         isDeleted: false,
         readAt: null,
-        event: { organizationId, isDeleted: false },
+        event: {
+          organizationId,
+          isDeleted: false,
+          ...(managesMarketplace(member.role.key)
+            ? {}
+            : { sourceType: { not: 'marketplace_request' } }),
+        },
       }),
     });
     return { id: organizationId, unreadCount };
@@ -618,6 +629,15 @@ export class NotificationInboxService {
     const rows = await this.prisma.notificationInboxItem.findMany({
       where: scopedWhere(organizationId, {
         ...this.scope(organizationId, userId),
+        ...(managesMarketplace(member.role.key)
+          ? {}
+          : {
+              event: {
+                organizationId,
+                isDeleted: false,
+                sourceType: { not: 'marketplace_request' },
+              },
+            }),
         ...parseInboxCursor(cursor),
       }),
       orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
@@ -644,7 +664,7 @@ export class NotificationInboxService {
       organizationId,
       rows.slice(0, PAGE_LIMIT),
     );
-    // The three loaders only read, and each needs just the page and the member:
+    // The loaders only read, and each needs just the page and the member:
     // none consumes another's result, so they run together instead of one
     // round trip after another.
     const [
@@ -656,6 +676,7 @@ export class NotificationInboxService {
       },
       inboxBrandSlugs,
       mcpApprovals,
+      marketplaceRequests,
     ] = await Promise.all([
       loadInboxAssociations({
         member,
@@ -677,9 +698,24 @@ export class NotificationInboxService {
         prisma: this.prisma,
         userId,
       }),
+      loadMarketplaceRequests(
+        this.prisma,
+        organizationId,
+        userId,
+        member.role.key,
+        page,
+      ),
     ]);
 
     const docs = page.map((row) => {
+      if (row.topic === 'marketplace.purchase') {
+        return marketplaceInboxItem(
+          row,
+          marketplaceRequests.get(row.event.sourceId),
+          userId,
+          member.role.key,
+        );
+      }
       if (row.event.sourceType === MCP_APPROVAL_SOURCE_TYPE) {
         return mcpApprovalInboxItem({
           activity: readInboxActivity(organizationId, row.activity),
@@ -747,7 +783,7 @@ export class NotificationInboxService {
     const last = rows.slice(0, PAGE_LIMIT).at(-1);
     const hasMore = rows.length > PAGE_LIMIT;
     return {
-      docs,
+      docs: docs.filter((doc) => doc !== null),
       hasMore,
       limit: PAGE_LIMIT,
       nextCursor:

@@ -10,9 +10,12 @@ import {
   parseActivityKey,
 } from '@genfeedai/contracts';
 import type { INotificationInboxItem } from '@genfeedai/contracts/interfaces';
+import { EnvironmentService } from '@genfeedai/services/core/environment.service';
+import { normalizeOperationError } from '@genfeedai/services/core/operation-error';
 import { classifyGenerationFailure } from '@genfeedai/utils/media/generation-failure.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import DateText from '@ui/time/DateText';
 import { SHELL_PANEL_HEADER_CLASS } from '@ui-constants/shell-chrome.constant';
 import {
@@ -31,6 +34,8 @@ import { getLibraryAssetsHref } from '@/components/shell/generation-activity.uti
 import { useInboxGenerationPreviews } from '@/components/shell/use-inbox-generation-previews';
 import { useNotificationInbox } from '@/components/shell/use-notification-inbox';
 import { useActivityMessageFormatter } from '@/hooks/i18n/useActivityMessageFormatter';
+
+const LISTING_SLUG = /^[a-z0-9-]+\/[a-z0-9-]+$/;
 
 function alertIcon(item: INotificationInboxItem): ReactNode {
   if (item.socialReply) {
@@ -87,7 +92,23 @@ export default function NotificationInboxPanel({
   const formatActivity = useActivityMessageFormatter();
   const { brands } = useBrand();
   const { orgSlug } = useOrgUrl();
-  const { count, history, read } = useNotificationInbox(isActive);
+  const { count, history, read, decision } = useNotificationInbox(isActive);
+  const marketplace = useTranslations('common.notificationInbox.marketplace');
+  const errorStatus = decision?.error
+    ? normalizeOperationError('marketplace decision', decision.error).status
+    : null;
+  const decisionError =
+    errorStatus === 402
+      ? 'short'
+      : errorStatus === 412
+        ? 'changed'
+        : errorStatus === 403
+          ? 'access'
+          : errorStatus === 400
+            ? 'direct'
+            : errorStatus === 409
+              ? 'handled'
+              : 'retry';
   const [showRead, setShowRead] = useState(false);
   const historyLabel = translate(showRead ? 'hideRead' : 'showRead');
   const items =
@@ -132,6 +153,15 @@ export default function NotificationInboxPanel({
         className="scroll-fade-y min-h-0 flex-1 overflow-y-auto text-xs"
         aria-busy={history.isFetching || read.isPending}
       >
+        {decision?.isError ? (
+          <InlineMessage tone="error">
+            {marketplace(decisionError)}
+          </InlineMessage>
+        ) : decision?.isSuccess ? (
+          <InlineMessage tone="muted">
+            {marketplace(decision.data)}
+          </InlineMessage>
+        ) : null}
         {count.isError ? (
           <div role="alert" className="p-3">
             <p>{translate('countError')}</p>
@@ -184,24 +214,37 @@ export default function NotificationInboxPanel({
         <ol className="divide-y divide-border">
           {items.map((item) => {
             const socialReply = item.socialReply ?? null;
-            const title =
-              item.failure?.title ??
-              (socialReply
-                ? socialReply.accountHandle
-                  ? translate('socialReply.titleWithHandle', {
-                      count: socialReply.replyCount,
-                      handle: socialReply.accountHandle,
-                    })
-                  : translate('socialReply.title', {
-                      count: socialReply.replyCount,
-                    })
-                : item.activity
-                  ? formatActivity(
-                      getActivityMessageDescriptor(item.activity.key),
-                    )
-                  : translate(
-                      item.outcome === 'completed' ? 'completed' : 'failed',
-                    ));
+            const request = item.marketplaceRequest;
+            const canDecide =
+              request?.status === 'pending' || request?.status === 'processing';
+            const title = request
+              ? marketplace(
+                  request.status === 'pending' ||
+                    request.status === 'processing'
+                    ? 'asked'
+                    : request.status,
+                  {
+                    name: request.requester,
+                    title: request.title,
+                  },
+                )
+              : (item.failure?.title ??
+                (socialReply
+                  ? socialReply.accountHandle
+                    ? translate('socialReply.titleWithHandle', {
+                        count: socialReply.replyCount,
+                        handle: socialReply.accountHandle,
+                      })
+                    : translate('socialReply.title', {
+                        count: socialReply.replyCount,
+                      })
+                  : item.activity
+                    ? formatActivity(
+                        getActivityMessageDescriptor(item.activity.key),
+                      )
+                    : translate(
+                        item.outcome === 'completed' ? 'completed' : 'failed',
+                      )));
             const activityValue = item.activity?.value?.trim();
             const readableActivityValue =
               activityValue &&
@@ -225,33 +268,48 @@ export default function NotificationInboxPanel({
                 ? previews[item.activity.entityId]
                 : undefined;
             const href =
-              (thumbnail
-                ? getLibraryAssetsHref({
-                    brandId: item.activity?.brandId,
-                    brands,
-                    orgSlug,
-                  })
-                : null) ?? item.sourceHref;
-            const description = thumbnail
-              ? translate('descriptions.generation')
-              : item.failure
-                ? [item.failure.summary, item.failure.recovery]
-                    .filter(Boolean)
-                    .join(' ')
-                : generationFailureDescription ||
-                  readableActivityValue ||
-                  item.sourceLabel?.trim() ||
-                  translate(
-                    socialReply
-                      ? 'descriptions.socialReply'
-                      : item.topic === 'billing.credits'
-                        ? 'descriptions.credits'
-                        : item.topic.startsWith('publishing.')
-                          ? 'descriptions.publishing'
-                          : item.outcome === 'completed'
-                            ? 'descriptions.completed'
-                            : 'descriptions.failed',
-                  );
+              request?.status === 'bought' && LISTING_SLUG.test(request.slug)
+                ? `${EnvironmentService.apps.marketplace}/${request.slug}`
+                : ((thumbnail
+                    ? getLibraryAssetsHref({
+                        brandId: item.activity?.brandId,
+                        brands,
+                        orgSlug,
+                      })
+                    : null) ?? item.sourceHref);
+            const description = request
+              ? marketplace(
+                  canDecide
+                    ? 'cost'
+                    : request.status === 'bought'
+                      ? 'install'
+                      : 'noCharge',
+                  {
+                    credits: request.credits,
+                    name: request.requester,
+                    title: request.title,
+                  },
+                )
+              : thumbnail
+                ? translate('descriptions.generation')
+                : item.failure
+                  ? [item.failure.summary, item.failure.recovery]
+                      .filter(Boolean)
+                      .join(' ')
+                  : generationFailureDescription ||
+                    readableActivityValue ||
+                    item.sourceLabel?.trim() ||
+                    translate(
+                      socialReply
+                        ? 'descriptions.socialReply'
+                        : item.topic === 'billing.credits'
+                          ? 'descriptions.credits'
+                          : item.topic.startsWith('publishing.')
+                            ? 'descriptions.publishing'
+                            : item.outcome === 'completed'
+                              ? 'descriptions.completed'
+                              : 'descriptions.failed',
+                    );
             const body = (
               <>
                 {thumbnail ? (
@@ -270,7 +328,13 @@ export default function NotificationInboxPanel({
                 )}
                 <span className="min-w-0 flex-1 space-y-1">
                   <span className="flex items-baseline justify-between gap-3">
-                    <span className="min-w-0 truncate font-medium leading-5 text-foreground">
+                    <span
+                      className={
+                        request
+                          ? 'min-w-0 break-words font-medium leading-5 text-foreground'
+                          : 'min-w-0 truncate font-medium leading-5 text-foreground'
+                      }
+                    >
                       {title}
                     </span>
                     <DateText
@@ -281,7 +345,7 @@ export default function NotificationInboxPanel({
                   <span className="line-clamp-2 text-xs leading-4 text-muted-foreground">
                     {description}
                   </span>
-                  {!href ? (
+                  {!href && !request ? (
                     <span className="sr-only">{translate('unavailable')}</span>
                   ) : null}
                 </span>
@@ -328,6 +392,36 @@ export default function NotificationInboxPanel({
                       {body}
                     </div>
                   )}
+                  {request && canDecide ? (
+                    <div className="mb-3 flex flex-wrap gap-2 pr-3">
+                      {request.status === 'pending' ? (
+                        <Button
+                          variant={ButtonVariant.SECONDARY}
+                          size={ButtonSize.SM}
+                          disabled={decision.isPending}
+                          onClick={() =>
+                            decision.mutate({
+                              id: request.id,
+                              action: 'decline',
+                            })
+                          }
+                        >
+                          {marketplace('decline')}
+                        </Button>
+                      ) : null}
+                      <Button
+                        size={ButtonSize.SM}
+                        disabled={decision.isPending}
+                        onClick={() =>
+                          decision.mutate({ id: request.id, action: 'buy' })
+                        }
+                      >
+                        {request.status === 'processing'
+                          ? marketplace('check')
+                          : marketplace('buy', { credits: request.credits })}
+                      </Button>
+                    </div>
+                  ) : null}
                   {item.action ? (
                     // A sibling of the row link: links never nest.
                     <Link
