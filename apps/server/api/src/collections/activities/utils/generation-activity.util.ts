@@ -17,12 +17,13 @@ export function hydrateGenerationActivity(
   ingredient: GenerationIngredient,
 ): ActivityDocument {
   const { operation, lifecycle } = parseActivityKey(activity.key ?? '');
-  const routing = getActivityRouting({
+  const routingInput = {
     category: ingredient.category,
     isReframe: operation === 'reframe',
     isUpscale: operation === 'upscale',
     metadataExtension: ingredient.metadata?.extension,
-  });
+  };
+  const routing = getActivityRouting(routingInput);
   if (!routing) return activity;
   const existingValue = parseActivityValue(activity.value ?? undefined);
   const value = {
@@ -52,11 +53,8 @@ export function hydrateGenerationActivity(
       }),
     };
   }
-  if (
-    ingredient.status === IngredientStatus.FAILED &&
-    operation === 'generate'
-  ) {
-    const failure = getFailureActivityRouting(ingredient.category);
+  if (ingredient.status === IngredientStatus.FAILED) {
+    const failure = getFailureActivityRouting(routingInput);
     if (failure)
       return {
         ...activity,
