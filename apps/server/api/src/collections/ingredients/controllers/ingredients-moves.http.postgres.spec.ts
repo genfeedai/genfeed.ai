@@ -68,6 +68,7 @@ describe.skipIf(!connectionString)('Library moves over HTTP', () => {
   const users = [editor, owner, viewer, unassigned];
   const ownerKey = randomUUID();
   const editorKey = randomUUID();
+  const editorLimitedKey = randomUUID();
   const postId = randomUUID();
   const tagA2 = randomUUID();
   const promptA2 = randomUUID();
@@ -93,6 +94,7 @@ describe.skipIf(!connectionString)('Library moves over HTTP', () => {
   const actors: Record<string, AuthenticatedUser> = {
     editor: session(editor),
     editorKey: keySession(editor, editorKey),
+    editorLimitedKey: keySession(editor, editorLimitedKey, [brandA1]),
     owner: session(owner),
     ownerKey: keySession(owner, ownerKey, [brandA1]),
     unassigned: session(unassigned),
@@ -268,6 +270,11 @@ describe.skipIf(!connectionString)('Library moves over HTTP', () => {
           userId: owner,
         },
         { id: editorKey, metadata: switchable, userId: editor },
+        {
+          id: editorLimitedKey,
+          metadata: { ...switchable, allowedBrandIds: [brandA1] },
+          userId: editor,
+        },
       ].map((key) => ({
         ...key,
         key: key.id,
@@ -376,6 +383,21 @@ describe.skipIf(!connectionString)('Library moves over HTTP', () => {
     });
   });
 
+  it.each(['ownerKey', 'editorLimitedKey'] as const)(
+    'keeps an item that has no brand out of reach of %s',
+    async (actor) => {
+      const id = await asset(null);
+
+      const response = await move(actor, [id], brandA1).expect(200);
+
+      expect(response.body).toMatchObject({
+        moved: [],
+        refused: [{ id, reason: 'not_found' }],
+      });
+      await expect(read(id)).resolves.toMatchObject({ brandId: null });
+    },
+  );
+
   // An unlimited key of a limited member follows the member.
   describe.each(['editor', 'editorKey'] as const)('a limited %s', (actor) => {
     it('moves an item out of their brand, also to another organization', async () => {
@@ -441,32 +463,29 @@ describe.skipIf(!connectionString)('Library moves over HTTP', () => {
     });
   });
 
-  it.each(['editor', 'ownerKey'] as const)(
-    'tells %s an item is in use by a post of a brand they do not have',
-    async (actor) => {
-      const id = await asset(null);
-      await raw.post.create({
-        data: {
-          brandId: brandA2,
-          description: 'Padel highlights',
-          id: postId,
-          organizationId: orgA,
-          userId: owner,
-        },
-      });
-      await raw.postIngredient.create({
-        data: { ingredientId: id, organizationId: orgA, position: 0, postId },
-      });
+  it('tells a limited member an item is in use by a post of a brand they do not have', async () => {
+    const id = await asset(null);
+    await raw.post.create({
+      data: {
+        brandId: brandA2,
+        description: 'Padel highlights',
+        id: postId,
+        organizationId: orgA,
+        userId: owner,
+      },
+    });
+    await raw.postIngredient.create({
+      data: { ingredientId: id, organizationId: orgA, position: 0, postId },
+    });
 
-      const response = await move(actor, [id], brandA1).expect(200);
+    const response = await move('editor', [id], brandA1).expect(200);
 
-      expect(response.body).toMatchObject({
-        moved: [],
-        refused: [{ id, reason: 'used_by_post' }],
-      });
-      await expect(read(id)).resolves.toMatchObject({ brandId: null });
-    },
-  );
+    expect(response.body).toMatchObject({
+      moved: [],
+      refused: [{ id, reason: 'used_by_post' }],
+    });
+    await expect(read(id)).resolves.toMatchObject({ brandId: null });
+  });
 
   it('takes the prompt along and drops the tag when both are of another brand', async () => {
     const id = await asset(brandA1, { promptId: promptA2, tagId: tagA2 });

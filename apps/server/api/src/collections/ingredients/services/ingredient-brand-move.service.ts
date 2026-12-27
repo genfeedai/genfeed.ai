@@ -1,3 +1,4 @@
+import { findActorApiKey } from '@api/authorization/brand-access/actor-api-key.util';
 import {
   type BrandAccessActor,
   BrandAccessService,
@@ -23,6 +24,7 @@ import {
   MemberRole,
   WORKFLOW_NODE_CONTINUATION_ACTIVE_STATUSES,
 } from '@genfeedai/contracts';
+import { readApiKeyAllowedBrandIds } from '@genfeedai/contracts/constants';
 import type {
   ILibraryAssetMoved,
   ILibraryAssetMoveRefusal,
@@ -218,6 +220,7 @@ export class IngredientBrandMoveService {
       params.editor,
       target,
       refused,
+      await this.isKeyLimitedToBrands(params),
     );
 
     const candidateIds = candidates.map((candidate) => candidate.id);
@@ -319,12 +322,34 @@ export class IngredientBrandMoveService {
     return target;
   }
 
+  /**
+   * Whether the caller is a key with a brand limit of its own. Such a key does
+   * not reach assets that have no brand here: a move would take a shared asset
+   * from every other brand. Read from the key, as the request's brands may be
+   * those of the member behind an unlimited one.
+   */
+  private async isKeyLimitedToBrands({
+    actor,
+    organizationId,
+  }: MoveIngredientsToBrandParams): Promise<boolean> {
+    if (!actor.isApiKey) {
+      return false;
+    }
+    const key = await findActorApiKey(this.prisma, {
+      apiKeyId: actor.apiKeyId,
+      organizationId,
+      userId: actor.userId,
+    });
+    return !key || readApiKeyAllowedBrandIds(key.metadata) !== undefined;
+  }
+
   private async readCandidates(
     sourceOrganizationId: string,
     ids: string[],
     editor: MoveIngredientsToBrandParams['editor'],
     target: MoveTarget,
     refused: ILibraryAssetMoveRefusal[],
+    isBrandRequired: boolean,
   ): Promise<MoveCandidate[]> {
     const rows = await this.prisma.ingredient.findMany({
       select: {
@@ -342,6 +367,7 @@ export class IngredientBrandMoveService {
       },
       where: scopedWhere(sourceOrganizationId, {
         id: { in: ids },
+        ...(isBrandRequired ? { brandId: { not: null } } : {}),
       }),
     });
     const rowById = new Map(rows.map((row) => [row.id, row]));
