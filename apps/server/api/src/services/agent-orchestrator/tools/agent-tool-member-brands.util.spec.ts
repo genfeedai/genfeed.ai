@@ -1,5 +1,5 @@
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
-import { runWithinAnalyticsBrands } from '@api/services/agent-orchestrator/tools/agent-tool-analytics-scope.util';
+import { runWithinMemberBrands } from '@api/services/agent-orchestrator/tools/agent-tool-member-brands.util';
 import type { CuratedActionName } from '@genfeedai/actions';
 import { MemberRole } from '@genfeedai/contracts';
 import {
@@ -35,7 +35,7 @@ async function seenBy(
   brandAccess: BrandAccessService,
   toolName: CuratedActionName,
 ) {
-  const result = await runWithinAnalyticsBrands(
+  const result = await runWithinMemberBrands(
     brandAccess,
     toolName,
     context,
@@ -52,7 +52,7 @@ async function seenBy(
   return result.data;
 }
 
-describe('runWithinAnalyticsBrands', () => {
+describe('runWithinMemberBrands', () => {
   beforeEach(() => {
     runtime.cloud = true;
   });
