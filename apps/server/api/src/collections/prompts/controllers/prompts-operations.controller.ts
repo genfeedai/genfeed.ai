@@ -1,3 +1,4 @@
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 /**
  * Prompts Operations Controller
  * Handles voice transcription and tweet reply generation.
@@ -63,6 +64,7 @@ interface UploadedBinaryFile {
 }
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('prompts')
 @UseInterceptors(CreditsInterceptor)
 @UseGuards(RolesGuard)

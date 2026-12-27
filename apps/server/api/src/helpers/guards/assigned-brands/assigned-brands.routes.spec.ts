@@ -22,6 +22,7 @@ import { CredentialsPublishingController } from '@api/collections/credentials/co
 import { CreditsController } from '@api/collections/credits/controllers/credits.controller';
 import { DistributionsController } from '@api/collections/distributions/controllers/distributions.controller';
 import { EvaluationsController } from '@api/collections/evaluations/controllers/evaluations.controller';
+import { FoldersController } from '@api/collections/folders/controllers/folders.controller';
 import { GifsController } from '@api/collections/gifs/controllers/gifs.controller';
 import { CrunImageQuoteController } from '@api/collections/images/controllers/crun-image-quote.controller';
 import { ImagesController } from '@api/collections/images/controllers/images.controller';
@@ -64,10 +65,17 @@ import { PostsRetryController } from '@api/collections/posts/controllers/operati
 import { PostsThreadDraftController } from '@api/collections/posts/controllers/operations/posts-thread-draft.controller';
 import { PostsTranslationController } from '@api/collections/posts/controllers/operations/posts-translation.controller';
 import { PostsController } from '@api/collections/posts/controllers/posts.controller';
+import { PresetsController } from '@api/collections/presets/controllers/presets.controller';
+import { PromptsController } from '@api/collections/prompts/controllers/prompts.controller';
+import { PromptsOperationsController } from '@api/collections/prompts/controllers/prompts-operations.controller';
+import { PromptsTransformationsController } from '@api/collections/prompts/controllers/prompts-transformations.controller';
 import { SavedAdsController } from '@api/collections/saved-ads/controllers/saved-ads.controller';
 import { SocialReplyCampaignController } from '@api/collections/social-inbox/controllers/social-reply-campaign.controller';
 import { SocialWarmupEnrollmentsController } from '@api/collections/social-warmup-enrollments/controllers/social-warmup-enrollments.controller';
+import { TagsController } from '@api/collections/tags/controllers/tags.controller';
 import { TrackedLinksController } from '@api/collections/tracked-links/controllers/tracked-links.controller';
+import { TrainingsOperationsController } from '@api/collections/trainings/controllers/operations/trainings-operations.controller';
+import { TrainingsController } from '@api/collections/trainings/controllers/trainings.controller';
 import { AvatarVideoController } from '@api/collections/videos/controllers/avatar-video.controller';
 import { BatchInterpolationController } from '@api/collections/videos/controllers/batch-interpolation.controller';
 import { VideosCaptionsController } from '@api/collections/videos/controllers/captions/videos-captions.controller';
@@ -338,6 +346,33 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [MusicsController, 'remove'],
   [MusicsOperationsController, 'create'],
   [MusicsUploadController, 'createUpload'],
+  [PresetsController, 'findAll'],
+  [PresetsController, 'create'],
+  [PresetsController, 'update'],
+  [PresetsController, 'remove'],
+  [PromptsController, 'create'],
+  [PromptsController, 'findAll'],
+  [PromptsController, 'findOne'],
+  [PromptsController, 'update'],
+  [PromptsController, 'publishToMarketplace'],
+  [PromptsOperationsController, 'voiceToSpeech'],
+  [PromptsOperationsController, 'generateTweetReply'],
+  [PromptsTransformationsController, 'parse'],
+  [PromptsTransformationsController, 'createRemix'],
+  [PromptsTransformationsController, 'enhanceExisting'],
+  [FoldersController, 'findOne'],
+  [FoldersController, 'create'],
+  [FoldersController, 'update'],
+  [FoldersController, 'remove'],
+  [TagsController, 'findLibrary'],
+  [TagsController, 'create'],
+  [TagsController, 'remove'],
+  [TrainingsController, 'findOne'],
+  [TrainingsController, 'findAll'],
+  [TrainingsController, 'create'],
+  [TrainingsOperationsController, 'relaunchTraining'],
+  [TrainingsOperationsController, 'getTrainingImages'],
+  [TrainingsOperationsController, 'getTrainingSources'],
 ];
 
 describe('content routes', () => {
