@@ -18,10 +18,15 @@ vi.mock('next-intl', async () => {
 vi.mock('@/hooks/data/organization/use-organization/use-organization', () => ({
   useOrganization: () => ({ settings: {} }),
 }));
-vi.mock('@/features/models/hooks/useEnabledTextModelOptions', () => ({
-  useEnabledTextModelOptions: () => mocks.textOptions,
-  useWritingModelValue: () => (savedKey: string) => savedKey,
-}));
+vi.mock(
+  '@/features/models/hooks/useEnabledTextModelOptions',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@/features/models/hooks/useEnabledTextModelOptions')
+    >()),
+    useEnabledTextModelOptions: () => mocks.textOptions,
+  }),
+);
 vi.mock('@/features/models/hooks/useRetiredModels', () => ({
   useRetiredModels: () => ({
     getRetiredModel: (key: string) =>
@@ -52,6 +57,7 @@ vi.mock('@/features/workflows/hooks/useWorkflowModelCatalog', () => ({
         qualityTier: 'high',
       },
       { category: 'image-edit', key: 'new-edit', label: 'New Edit' },
+      { capabilities: ['brand-ocr'], category: 'text', key: 'vendor/ocr' },
       { category: 'voice', key: 'elevenlabs/eleven_v4', label: 'Speech' },
       { category: 'voice', key: 'heygen/avatar', label: 'Avatar' },
     ],
@@ -167,6 +173,14 @@ describe('SettingsDefaultModelsCard', () => {
 
     await pick('Rewriting and edits', 'Use the brand or organization default');
     expect(onChange).toHaveBeenCalledWith({ defaultRewritingModel: null });
+  });
+
+  it('shows a saved image-reading model as unset', () => {
+    renderCard({ defaultCopywritingModel: 'vendor/ocr' });
+
+    expect(
+      screen.getByRole('combobox', { name: 'Copywriting' }),
+    ).not.toHaveTextContent('vendor/ocr');
   });
 
   it('offers speech models only for voice', () => {

@@ -16,7 +16,11 @@ vi.mock('next-intl', async () => {
 });
 
 vi.mock('@/features/workflows/hooks/useWorkflowModelCatalog', () => ({
-  useWorkflowModelCatalog: () => ({ models: [] }),
+  useWorkflowModelCatalog: () => ({
+    models: [
+      { capabilities: ['brand-ocr'], category: 'text', key: 'vendor/ocr' },
+    ],
+  }),
 }));
 
 const TEXT_MODELS = [
@@ -130,6 +134,20 @@ describe('generation default model logos', () => {
       screen.getByRole('combobox', { name: /^default video model/i }),
       'kling',
     );
+  });
+
+  it('shows a saved image-reading model as unset', () => {
+    render(
+      <OrganizationGenerationDefaultsTextSection
+        onChange={vi.fn()}
+        textModelOptions={TEXT_OPTIONS}
+        values={{ ...NO_TEXT_DEFAULTS, defaultModel: 'vendor/ocr' }}
+      />,
+    );
+
+    expect(
+      screen.getByRole('combobox', { name: /agent text model/i }),
+    ).not.toHaveTextContent('vendor/ocr');
   });
 
   it('shows no logo for the system default', async () => {

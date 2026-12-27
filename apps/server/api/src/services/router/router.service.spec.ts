@@ -124,6 +124,33 @@ describe('RouterService', () => {
   });
 
   describe('selectModel', () => {
+    it('never routes writing to an image-reading model', async () => {
+      modelsService.findAllActive.mockResolvedValue([
+        createMockModel({
+          capabilities: ['brand-ocr'],
+          category: ModelCategory.TEXT,
+          key: 'fal-ai/florence-2-large',
+          qualityTier: 'ultra',
+        }),
+        createMockModel({
+          category: ModelCategory.TEXT,
+          key: 'writer',
+          qualityTier: 'basic',
+        }),
+      ]);
+
+      const result = await service.selectModel({
+        category: ModelCategory.TEXT,
+        prioritize: 'quality',
+        prompt: 'Write a post',
+      });
+
+      expect(result.selectedModel).toBe('writer');
+      expect(result.alternatives.map((row) => row.model)).not.toContain(
+        'fal-ai/florence-2-large',
+      );
+    });
+
     describe('video requests', () => {
       const shortOnly = {
         category: ModelCategory.VIDEO,
