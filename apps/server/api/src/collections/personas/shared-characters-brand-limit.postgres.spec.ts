@@ -753,6 +753,12 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
 
     it('gets 404 for a picture taken off the character or put in the trash', async () => {
       await createCharacter('changing', { availabilityMode: ALL_BRANDS });
+      onTestFinished(async () => {
+        await raw.persona.update({
+          data: { isDeleted: true },
+          where: { id: persona.changing },
+        });
+      });
       const id = image.changing;
       expect((await as('member', generate(id), [id])).status).toBe(200);
 
@@ -773,10 +779,6 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
         where: { id: persona.changing },
       });
       expect((await as('member', generate(id), [id])).status).toBe(404);
-      await raw.persona.update({
-        data: { isDeleted: true },
-        where: { id: persona.changing },
-      });
     });
 
     it('sees shared pictures in no list and by no id before the check', async () => {

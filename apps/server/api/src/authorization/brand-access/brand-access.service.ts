@@ -126,20 +126,7 @@ export class BrandAccessService {
         }
       }
     }
-    const member = await tx.member.findFirst({
-      where: {
-        userId: actor.userId,
-        organizationId: actor.organizationId,
-        isActive: true,
-        isDeleted: false,
-        organization: { is: { isDeleted: false } },
-        role: { is: { isDeleted: false } },
-      },
-      select: {
-        role: { select: { key: true } },
-        brands: { where: base, select: { id: true } },
-      },
-    });
+    const member = await this.readMembership(actor, base, tx);
     const membershipRole = Object.values(MemberRole).find(
       (role) => role === member?.role?.key,
     );
@@ -190,6 +177,28 @@ export class BrandAccessService {
       // A key limited to some brands sees those brands only.
       reachesSharedCharacters: keyBrandIds === undefined,
     };
+  }
+
+  /** The live membership behind an actor, with the brands assigned to it. */
+  private readMembership(
+    actor: BrandAccessActor,
+    liveBrands: Prisma.BrandWhereInput,
+    tx: Prisma.TransactionClient,
+  ) {
+    return tx.member.findFirst({
+      where: {
+        userId: actor.userId,
+        organizationId: actor.organizationId,
+        isActive: true,
+        isDeleted: false,
+        organization: { is: { isDeleted: false } },
+        role: { is: { isDeleted: false } },
+      },
+      select: {
+        role: { select: { key: true } },
+        brands: { where: liveBrands, select: { id: true } },
+      },
+    });
   }
 
   /**
