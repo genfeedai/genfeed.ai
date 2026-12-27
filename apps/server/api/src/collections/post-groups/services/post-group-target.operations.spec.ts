@@ -1076,6 +1076,7 @@ function makeTarget(
     publicationDate: null,
     publishedAt: null,
     publishApprovalId: null,
+    analyticsFailureCount: 0,
     removedFromPlatformAt: null,
     retryCount: 0,
     scheduledDate: null,

@@ -56,6 +56,28 @@ describe('getAccountConnectionStatus', () => {
     ).toBe('needsReconnect');
   });
 
+  it('reads a Facebook login without a Page as ads only until it lapses', () => {
+    const adsOnly = buildConnection({
+      externalId: null,
+      name: 'Person',
+      platform: CredentialPlatform.FACEBOOK,
+    });
+    const lapsed = { ...adsOnly, isConnected: false };
+    const withoutPublishingScopes = {
+      ...adsOnly,
+      accountHealth: {
+        reconnect: { reason: 'partial_scopes', isAvailable: true },
+      },
+    } as BrandDetailSocialConnection;
+
+    expect(getAccountConnectionStatus(adsOnly)).toBe('adsOnly');
+    expect(getReconnectReason(adsOnly)).toBeUndefined();
+    expect(getAccountConnectionStatus(withoutPublishingScopes)).toBe('adsOnly');
+    expect(getReconnectReason(withoutPublishingScopes)).toBeUndefined();
+    expect(getAccountConnectionStatus(lapsed)).toBe('needsReconnect');
+    expect(getReconnectReason(lapsed)).toBe('disconnected');
+  });
+
   it('treats a missing accessTokenExpiry as not expired', () => {
     expect(
       isAccessTokenExpired(

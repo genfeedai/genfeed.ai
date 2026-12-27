@@ -68,6 +68,8 @@ export interface PostDetailSidebarProps {
   channelOptions?: ICredential[];
   /** Points the post at one of the `channelOptions`. */
   onSelectChannel?: (credentialId: string) => void | Promise<void>;
+  /** Stores whether a post Genfeed cannot read still exists. */
+  onAnswerLiveCheck?: (isLive: boolean) => Promise<boolean>;
   isSavingSchedule: boolean;
   isScheduleDirty: boolean;
   isScoringSeo?: boolean;
@@ -117,6 +119,8 @@ export interface PostSidebarDestinationProps {
   /** Connected accounts to choose from while the post has no channel. */
   channelOptions?: ICredential[];
   onSelectChannel?: (credentialId: string) => void | Promise<void>;
+  /** Stores whether a post Genfeed cannot read still exists. */
+  onAnswerLiveCheck?: (isLive: boolean) => Promise<boolean>;
 }
 
 export interface PostSidebarWhenDockProps {

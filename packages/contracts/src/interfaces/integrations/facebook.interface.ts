@@ -151,3 +151,19 @@ export interface IFacebookGraphLiveVideo {
   secure_stream_url?: string;
   status?: string;
 }
+
+/** The person who signed in to Facebook. */
+export interface FacebookSignInProfile {
+  id: string;
+  name: string;
+}
+
+/** What one Facebook sign-in writes to its credential. */
+export interface FacebookSignInConnection {
+  accessToken: string;
+  accessTokenExpiry?: Date;
+  grantedScopes?: string[];
+  grantedScopesCapturedAt?: Date;
+  isDeleted: boolean;
+  oauthState: string;
+}

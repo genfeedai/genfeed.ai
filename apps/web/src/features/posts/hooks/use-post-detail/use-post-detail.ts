@@ -100,6 +100,7 @@ export interface UsePostDetailReturn {
     tone?: 'professional' | 'casual' | 'viral' | 'educational' | 'humorous',
   ) => Promise<string[] | null>;
   handleDeletePost: () => void;
+  handleAnswerLiveCheck: UsePostDetailActionsReturn['handleAnswerLiveCheck'];
   handleEditOnPlatform: UsePostDetailActionsReturn['handleEditOnPlatform'];
   handleDeleteChild: (childId: string) => void;
   handleChangeMedia: (
@@ -277,6 +278,7 @@ export function usePostDetail({
     handleContentSave: actions.handleContentSave,
     handleDeleteChild: thread.handleDeleteChild,
     handleDeletePost: actions.handleDeletePost,
+    handleAnswerLiveCheck: actions.handleAnswerLiveCheck,
     handleEditOnPlatform: actions.handleEditOnPlatform,
     handleDragEnd: thread.handleDragEnd,
     handleDragStart: thread.handleDragStart,

@@ -1159,6 +1159,14 @@
       "label": "Deleted",
       "description": "This post was gone from {platform} on {date}. It is off your public Genfeed pages, and its views still count in your totals. If the post returns on {platform}, it returns here too."
     },
+    "unreachable": {
+      "label": "Can't check",
+      "description": "Genfeed has not been able to read this post on {platform} for several days. Is it still there?",
+      "open": "Open on {platform}",
+      "deleted": "It's deleted",
+      "live": "It's still live",
+      "unknownPlatform": "the network"
+    },
     "tabsLabel": "Post sections",
     "tabs": {
       "publish": "Publish",

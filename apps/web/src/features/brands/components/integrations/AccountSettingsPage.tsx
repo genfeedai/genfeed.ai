@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { isAdsOnlyConnection } from '@genfeedai/helpers/oauth/ads-only-connection.helper';
 import type {
   AccountSettingsPageProps,
   AccountSettingsSection,
@@ -110,8 +111,14 @@ export default function AccountSettingsPage({
   ...sectionProps
 }: AccountSettingsPageProps) {
   const translate = useTranslations('pages.brandSocialMedia');
-  const needsReconnect =
-    getAccountConnectionStatus(connection) === 'needsReconnect';
+  const status = getAccountConnectionStatus(connection);
+  const needsReconnect = status === 'needsReconnect';
+  // Also true once the login has lapsed: it still has no Page to post to.
+  const isAdsOnly = isAdsOnlyConnection({
+    externalId: connection.externalId,
+    externalName: connection.name,
+    platform: connection.platform,
+  });
   // The open confirmation owns the next step, so the header actions wait.
   const isReconnectBlocked = isReconnectDisabled || isConfirmingDisconnect;
   const overflow: CollectionOverflowAction[] = [
@@ -204,12 +211,18 @@ export default function AccountSettingsPage({
         />
       ) : null}
 
-      <AccountSettingsSections
-        key={connection.credentialId}
-        connection={connection}
-        health={health}
-        {...sectionProps}
-      />
+      {isAdsOnly ? (
+        <p className="text-sm text-muted-foreground">
+          {translate('adsOnlyDescription')}
+        </p>
+      ) : (
+        <AccountSettingsSections
+          key={connection.credentialId}
+          connection={connection}
+          health={health}
+          {...sectionProps}
+        />
+      )}
     </div>
   );
 }

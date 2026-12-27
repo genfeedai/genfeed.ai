@@ -796,6 +796,7 @@ describe('CredentialsService', () => {
         where: {
           brandId,
           externalId: null,
+          externalName: null,
           isConnected: false,
           isDeleted: false,
           organizationId: orgId,
@@ -1418,6 +1419,50 @@ describe('CredentialsService', () => {
       expect(data.accessToken).toMatch(CIPHERTEXT_PATTERN);
       expect(data.externalId).toBe('account-1');
     });
+
+    it.each([null, 'person-1'])(
+      'keeps a login without an account bound to none (stored externalId=%s)',
+      async (externalId) => {
+        const row = { ...pendingCredential, externalId, isDeleted: false };
+        useStoredRows([row]);
+
+        await service.connectWithoutAccount(
+          row.id,
+          orgId,
+          { id: 'person-1', name: 'Person' },
+          { accessToken: 'incoming-token' },
+        );
+
+        expect(row).toMatchObject({
+          externalId: null,
+          externalName: 'Person',
+          isConnected: true,
+        });
+        expect(crypto.decrypt(row.accessToken as string)).toBe(
+          'incoming-token',
+        );
+      },
+    );
+
+    it.each([{ externalId: 'held-account' }, { organizationId: 'other-org' }])(
+      'never clears the account of another connection (%o)',
+      async (stored) => {
+        const row = { ...pendingCredential, isDeleted: false, ...stored };
+        useStoredRows([row]);
+        const before = { ...row };
+
+        await expect(
+          service.connectWithoutAccount(
+            row.id,
+            orgId,
+            { id: 'person-1', name: 'Person' },
+            { accessToken: 'incoming-token' },
+          ),
+        ).rejects.toThrow();
+
+        expect(row).toEqual(before);
+      },
+    );
 
     it('rejects a connection the provider never identified', async () => {
       loadPendingCredential();

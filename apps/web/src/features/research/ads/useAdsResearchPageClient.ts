@@ -206,7 +206,6 @@ export function useAdsResearchPageClient() {
   const updateSearchParams = surface?.updateSearchParams;
   const {
     brandId,
-    credentials,
     credentialsError,
     credentialsLoading,
     isBrandScopeResolved,
@@ -313,59 +312,62 @@ export function useAdsResearchPageClient() {
 
   const credentialOptions = useMemo(
     () =>
-      credentials.reduce<ICredential[]>((options, credential) => {
-        if (!credential.isConnected || credential.isDeleted) return options;
+      (selectedBrand?.credentials ?? []).reduce<ICredential[]>(
+        (options, credential) => {
+          if (!credential.isConnected || credential.isDeleted) return options;
 
-        const value = String(credential.platform || '').toLowerCase();
+          const value = String(credential.platform || '').toLowerCase();
 
-        if (effectivePlatform === AdsPlatform.META) {
-          if (value === 'facebook' || value === AdsPlatform.META) {
-            options.push(credential);
+          if (effectivePlatform === AdsPlatform.META) {
+            if (value === 'facebook' || value === AdsPlatform.META) {
+              options.push(credential);
+            }
+            return options;
           }
-          return options;
-        }
 
-        if (effectivePlatform === AdsPlatform.GOOGLE) {
+          if (effectivePlatform === AdsPlatform.GOOGLE) {
+            if (
+              value === 'google_ads' ||
+              value === 'google-ads' ||
+              value === AdsPlatform.GOOGLE
+            ) {
+              options.push(credential);
+            }
+            return options;
+          }
+
+          if (effectivePlatform === AdsPlatform.TIKTOK) {
+            if (value === AdsPlatform.TIKTOK || value === 'tiktok_ads') {
+              options.push(credential);
+            }
+            return options;
+          }
+
+          if (effectivePlatform === AdsPlatform.X) {
+            if (value === AdsPlatform.X || value === 'x_ads') {
+              options.push(credential);
+            }
+            return options;
+          }
+
           if (
+            value === 'facebook' ||
+            value === AdsPlatform.META ||
             value === 'google_ads' ||
             value === 'google-ads' ||
-            value === AdsPlatform.GOOGLE
+            value === AdsPlatform.GOOGLE ||
+            value === AdsPlatform.TIKTOK ||
+            value === 'tiktok_ads' ||
+            value === AdsPlatform.X ||
+            value === 'x_ads'
           ) {
             options.push(credential);
           }
           return options;
-        }
-
-        if (effectivePlatform === AdsPlatform.TIKTOK) {
-          if (value === AdsPlatform.TIKTOK || value === 'tiktok_ads') {
-            options.push(credential);
-          }
-          return options;
-        }
-
-        if (effectivePlatform === AdsPlatform.X) {
-          if (value === AdsPlatform.X || value === 'x_ads') {
-            options.push(credential);
-          }
-          return options;
-        }
-
-        if (
-          value === 'facebook' ||
-          value === AdsPlatform.META ||
-          value === 'google_ads' ||
-          value === 'google-ads' ||
-          value === AdsPlatform.GOOGLE ||
-          value === AdsPlatform.TIKTOK ||
-          value === 'tiktok_ads' ||
-          value === AdsPlatform.X ||
-          value === 'x_ads'
-        ) {
-          options.push(credential);
-        }
-        return options;
-      }, []),
-    [credentials, effectivePlatform],
+        },
+        [],
+      ),
+    [selectedBrand?.credentials, effectivePlatform],
   );
 
   const isConnectionStateReady =

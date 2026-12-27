@@ -12,6 +12,7 @@ import { Button } from '@ui/primitives/button';
 import { Copy, Radio, RefreshCw, Settings } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
+  getAccountConnectionStatus,
   getReconnectReason,
   needsDirectMessageReconnect,
   RECONNECT_REASON_MESSAGE_KEYS,
@@ -38,16 +39,19 @@ export default function AccountRowDetail({
 }: AccountRowDetailProps) {
   const translate = useTranslations('pages.brandSocialMedia');
   const reconnectReason = getReconnectReason(connection);
+  const isAdsOnly = getAccountConnectionStatus(connection) === 'adsOnly';
   const needsMessages = needsDirectMessageReconnect(connection);
   const nextStep = reconnectReason
     ? translate(RECONNECT_REASON_MESSAGE_KEYS[reconnectReason])
-    : context
-      ? describeNextStep(context) || translate('readiness.readyToPublish')
-      : translate(
-          hasReadinessFailed
-            ? 'readiness.couldNotBeLoaded'
-            : 'readiness.status.checking',
-        );
+    : isAdsOnly
+      ? translate('adsOnlyDescription')
+      : context
+        ? describeNextStep(context) || translate('readiness.readyToPublish')
+        : translate(
+            hasReadinessFailed
+              ? 'readiness.couldNotBeLoaded'
+              : 'readiness.status.checking',
+          );
 
   return (
     <div className="flex flex-col gap-3 py-1 text-sm">
@@ -92,6 +96,7 @@ export default function AccountRowDetail({
             connection requests. The dialog explains a refused grant. */}
         {IS_FACEBOOK_LIVE_OFFERED &&
         connection.platform === CredentialPlatform.FACEBOOK &&
+        !isAdsOnly &&
         !reconnectReason ? (
           <Button
             icon={<Radio aria-hidden="true" className="size-3.5" />}

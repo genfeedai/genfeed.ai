@@ -111,10 +111,11 @@ describe('mapBootstrapCredentials', () => {
 });
 
 describe('BOOTSTRAP_CREDENTIAL_VISIBLE', () => {
-  it('embeds credentials that are connected or identified, never bare pending OAuth starts', () => {
+  it('embeds credentials that are connected, identified or a lapsed ads-only login, never bare pending OAuth starts', () => {
     expect(BOOTSTRAP_CREDENTIAL_VISIBLE).toEqual([
       { isConnected: true },
       { externalId: { not: null } },
+      { externalName: { not: null }, platform: 'FACEBOOK' },
     ]);
   });
 });

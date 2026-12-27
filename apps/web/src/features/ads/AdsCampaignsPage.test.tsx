@@ -17,7 +17,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AdsCampaignsPage from '@/features/ads/AdsCampaignsPage';
 
 const state = vi.hoisted(() => ({
-  brand: {} as Record<string, unknown>,
+  brand: {} as Record<string, unknown> & {
+    selectedBrand: { credentials: unknown[] };
+  },
   connect: vi.fn(),
   gateway: {
     listAccounts: vi.fn(),
@@ -167,12 +169,12 @@ describe('AdsCampaignsPage', () => {
     state.role = 'admin';
     state.connect.mockResolvedValue(undefined);
     state.brand = {
-      credentials: [login],
       credentialsError: null,
       credentialsLoading: false,
       isBrandScopeResolved: true,
       isReady: true,
       refreshBrands: vi.fn(),
+      selectedBrand: { credentials: [login] },
     };
     state.gateway.listAccounts.mockResolvedValue([
       {
@@ -213,6 +215,21 @@ describe('AdsCampaignsPage', () => {
     const winter = await rowNamed('Winter');
     expect(winter.getByText('Set on ad sets')).toBeInTheDocument();
     expect(winter.getAllByText('—').length).toBeGreaterThan(0);
+  });
+
+  it('offers a Facebook login that has no Page and only reads ads', async () => {
+    // The brand context keeps such a login out of its list of channels.
+    state.brand.credentials = [];
+    state.brand.selectedBrand.credentials = [
+      {
+        ...login,
+        externalId: null,
+        externalName: 'Sample Person',
+        id: 'login-ads-only',
+      },
+    ];
+    show();
+    expect(await rowNamed('Summer')).toBeDefined();
   });
 
   it('shows the reach Meta sent per campaign, never a zero or a total', async () => {
@@ -267,7 +284,7 @@ describe('AdsCampaignsPage', () => {
   });
 
   it('offers to connect an ad platform when there is no login', async () => {
-    state.brand.credentials = [{ ...login, platform: 'twitter' }];
+    state.brand.selectedBrand.credentials = [{ ...login, platform: 'twitter' }];
     show();
     fireEvent.click(
       await screen.findByRole('button', { name: 'Connect an ad account' }),
@@ -276,7 +293,9 @@ describe('AdsCampaignsPage', () => {
   });
 
   it('reads nothing from a login without ads access and reconnects that login', async () => {
-    state.brand.credentials = [{ ...login, adsCapability: 'reconnect' }];
+    state.brand.selectedBrand.credentials = [
+      { ...login, adsCapability: 'reconnect' },
+    ];
     show();
     expect(
       await screen.findByText('Facebook is connected, but without ads access'),
@@ -289,7 +308,7 @@ describe('AdsCampaignsPage', () => {
   });
 
   it('still shows ads when the login is too old to say what it may do', async () => {
-    state.brand.credentials = [
+    state.brand.selectedBrand.credentials = [
       { ...login, adsCapability: 'unknown', adsEditCapability: 'unknown' },
     ];
     show();
@@ -388,7 +407,9 @@ describe('AdsCampaignsPage', () => {
   });
 
   it('explains a login that may read ads but not change them', async () => {
-    state.brand.credentials = [{ ...login, adsEditCapability: 'reconnect' }];
+    state.brand.selectedBrand.credentials = [
+      { ...login, adsEditCapability: 'reconnect' },
+    ];
     show();
     expect(
       await screen.findByText('Facebook is connected, but can’t change ads'),
@@ -506,7 +527,7 @@ describe('AdsCampaignsPage', () => {
   });
 
   it('edits and pauses a Google Ads campaign with loginCustomerId and keeps ad groups read-only', async () => {
-    state.brand.credentials = [
+    state.brand.selectedBrand.credentials = [
       {
         id: 'cred-google',
         isConnected: true,
@@ -631,7 +652,7 @@ describe('AdsCampaignsPage', () => {
       gatewayPlatform,
       statusText,
     }) => {
-      state.brand.credentials = [
+      state.brand.selectedBrand.credentials = [
         {
           id: `cred-${gatewayPlatform}`,
           isConnected: true,
@@ -678,7 +699,7 @@ describe('AdsCampaignsPage', () => {
   );
 
   it('allows editing a LinkedIn draft without offering Pause', async () => {
-    state.brand.credentials = [
+    state.brand.selectedBrand.credentials = [
       {
         id: 'cred-linkedin',
         isConnected: true,
