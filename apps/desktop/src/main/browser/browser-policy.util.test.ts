@@ -110,7 +110,10 @@ describe('browser addresses', () => {
     'http://localhost./',
     'http://printer.local/',
     'http://intranet/',
-    'https://user:secret@x.com/',
+    Object.assign(new URL('https://x.com/'), {
+      password: 'fixture',
+      username: 'user',
+    }).href,
     'file:///etc/passwd',
     'javascript:alert(1)',
     'chrome://settings',

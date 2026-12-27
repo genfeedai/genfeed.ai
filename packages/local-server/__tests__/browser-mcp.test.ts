@@ -71,17 +71,18 @@ describe('/mcp/browser', () => {
   });
 
   it('withdraws an action when the agent stops waiting for it', async () => {
-    const withdrawn = Promise.withResolvers<void>();
     const connection = new AbortController();
-    waitFor = (signal) => {
-      signal.addEventListener('abort', () => withdrawn.resolve());
-      connection.abort();
-      return withdrawn.promise;
-    };
+    const withdrawn = new Promise<void>((resolve) => {
+      waitFor = (signal) => {
+        signal.addEventListener('abort', () => resolve());
+        connection.abort();
+        return withdrawn;
+      };
+    });
     await expect(
       call(bind(), 'browser_click', { ref: 1 }, connection.signal),
     ).rejects.toThrow();
-    await withdrawn.promise;
+    await withdrawn;
   });
 
   it('tells the agent why an action was refused', async () => {
