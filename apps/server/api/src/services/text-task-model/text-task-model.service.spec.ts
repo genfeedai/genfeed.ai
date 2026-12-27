@@ -15,13 +15,14 @@ function setup({
 }: SavedRows = {}) {
   const prisma = {
     brand: { findFirst: vi.fn().mockResolvedValue(brand) },
+    model: {
+      findMany: vi.fn(async ({ where }: { where: { key: { in: string[] } } }) =>
+        where.key.in.filter((key) => key === 'x/ocr').map((key) => ({ key })),
+      ),
+    },
     organizationSetting: { findFirst: vi.fn().mockResolvedValue(organization) },
   };
   const registry = {
-    findNonWritingModelKeys: vi.fn(
-      async (keys: ReadonlyArray<string | undefined>) =>
-        new Set(keys.filter((key) => key === 'x/ocr')),
-    ),
     resolveModelKey: vi.fn(async (key?: string) => key),
   };
   const personalDefaultModel = {

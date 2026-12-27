@@ -12,6 +12,7 @@ import { KnowledgeContextCoverageService } from '@api/collections/contexts/servi
 import { describeContextCoverage } from '@api/collections/contexts/utils/context-coverage.util';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { MembersService } from '@api/collections/members/services/members.service';
+import { findNonWritingModelKeys } from '@api/collections/models/utils/non-writing-models.util';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { SCOPED_CACHE_TAGS } from '@api/common/constants/cache-patterns.constants';
 import { scopedWhere } from '@api/index';
@@ -251,6 +252,13 @@ export class AgentContextAssemblyService {
       layers.brandGuidance,
     );
     await hideVoiceSamples(this.prisma, organizationId, brandId, context);
+    // A saved agent model that only reads images runs as unset.
+    const nonWriting = await findNonWritingModelKeys(this.prisma, [
+      context.defaultModel,
+    ]);
+    if (context.defaultModel && nonWriting.has(context.defaultModel)) {
+      context.defaultModel = undefined;
+    }
     // Brand-owned like saved memory: only for an explicit brand scope, never
     // for the member's cosmetic fallback brand.
     if (layers.missingBrandContext && params.brandId) {

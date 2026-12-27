@@ -1,5 +1,6 @@
 import { resolvePlatformOverride } from '@api/collections/brands/utils/brand-agent-config-resolution.util';
 import { PersonalDefaultModelService } from '@api/collections/models/services/personal-default-model.service';
+import { findNonWritingModelKeys } from '@api/collections/models/utils/non-writing-models.util';
 import { resolveGenerationDefaultModel } from '@api/helpers/utils/generation-defaults/generation-defaults.util';
 import { scopedWhere } from '@api/index';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
@@ -81,8 +82,7 @@ export class TextTaskModelService {
   async writingModelKey(
     key: string | null | undefined,
   ): Promise<string | undefined> {
-    const nonWriting =
-      await this.agentChatModelRegistry.findNonWritingModelKeys([key]);
+    const nonWriting = await findNonWritingModelKeys(this.prisma, [key]);
     return key && !nonWriting.has(key) ? key : undefined;
   }
 
@@ -124,12 +124,11 @@ export class TextTaskModelService {
         : undefined;
     const brandKey = toModelKey(brand?.[field]);
     const organizationKey = toModelKey(organization?.[field]);
-    const nonWriting =
-      await this.agentChatModelRegistry.findNonWritingModelKeys([
-        platformDefault,
-        brandKey,
-        organizationKey,
-      ]);
+    const nonWriting = await findNonWritingModelKeys(this.prisma, [
+      platformDefault,
+      brandKey,
+      organizationKey,
+    ]);
     const writing = (key: string | undefined) =>
       key && !nonWriting.has(key) ? key : undefined;
 
