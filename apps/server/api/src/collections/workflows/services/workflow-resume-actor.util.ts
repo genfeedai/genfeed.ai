@@ -31,7 +31,7 @@ const REVOKED_WORKFLOW_ACTOR_REASON =
   'its recorded actor is no longer an active member of the organization.';
 
 const LOST_WORKFLOW_BRAND_REASON =
-  'its recorded actor no longer has access to a brand this run works in.';
+  'the person it runs for no longer has access to a brand this run works in.';
 
 const buildResumeRefusal = (executionId: string, reason: string): string =>
   `Workflow execution ${executionId} was not resumed: ${reason}`;
