@@ -5,10 +5,9 @@ import {
   ButtonVariant,
   CardPadding,
   LivestreamTranscriptSource,
+  Platform,
 } from '@genfeedai/contracts';
-import type { ConnectedAccountStackItem } from '@genfeedai/props/ui/display/connected-account.props';
 import Card from '@ui/card/Card';
-import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import { Input } from '@ui/primitives/input';
@@ -22,29 +21,8 @@ import {
 } from '@ui/primitives/select';
 import { Textarea } from '@ui/primitives/textarea';
 import { useTranslations } from 'next-intl';
-
-type LivestreamFormState = {
-  contextTemplate: string;
-  description: string;
-  hostPromptTemplate: string;
-  label: string;
-  linkLabel: string;
-  linkUrl: string;
-  maxAutoPostsPerHour: number;
-  minimumMessageGapSeconds: number;
-  restreamCredentialId: string;
-  scheduledCadenceMinutes: number;
-  transcriptEnabled: boolean;
-  transcriptSource: string;
-  twitchChannelId: string;
-  twitchCredentialId: string;
-  twitchSenderId: string;
-  youtubeChannelId: string;
-  youtubeCredentialId: string;
-  youtubeLiveChatId: string;
-};
-
-type RestreamCredentialOption = ConnectedAccountStackItem;
+import LivestreamAccountField from './LivestreamAccountField';
+import type { LivestreamFormState } from './useLivestreamChatBotPage';
 
 type Props = {
   form: LivestreamFormState;
@@ -53,10 +31,8 @@ type Props = {
   onConnectRestream?: () => void;
   onFormChange: (patch: Partial<LivestreamFormState>) => void;
   onSave: () => void;
-  restreamCredentials?: RestreamCredentialOption[];
+  allowManual?: boolean;
 };
-
-const NONE_RESTREAM = '__none__';
 
 export default function LivestreamBotConfigCard({
   form,
@@ -65,7 +41,7 @@ export default function LivestreamBotConfigCard({
   onConnectRestream,
   onFormChange,
   onSave,
-  restreamCredentials = [],
+  allowManual,
 }: Props) {
   const translateText = useTranslations('pages.livestreamBots.configCard');
 
@@ -158,74 +134,21 @@ export default function LivestreamBotConfigCard({
           </p>
         </div>
         <div className="space-y-1.5">
-          <span className="text-sm font-medium text-foreground">
-            {translate('restreamAccount.label')}
-          </span>
-          {restreamCredentials.length > 0 ? (
-            <Select
-              value={form.restreamCredentialId || NONE_RESTREAM}
-              onValueChange={(value) =>
-                onFormChange({
-                  restreamCredentialId: value === NONE_RESTREAM ? '' : value,
-                })
-              }
-            >
-              <SelectTrigger
-                aria-label={translateText('restreamOauthCredential')}
-              >
-                <SelectValue
-                  placeholder={translateText('selectConnectedRestreamAccount')}
-                />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NONE_RESTREAM}>
-                  {translate('restreamAccount.autoDetect')}
-                </SelectItem>
-                {restreamCredentials.map((credential) => (
-                  <SelectItem
-                    className="normal-case"
-                    key={credential.id}
-                    value={credential.id}
-                  >
-                    <ConnectedAccount account={credential} size="xs" />
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : (
-            <div className="space-y-2">
-              <Input
-                label={translateText('restreamCredentialId')}
-                value={form.restreamCredentialId}
-                onChange={(event) =>
-                  onFormChange({ restreamCredentialId: event.target.value })
-                }
-                placeholder={translateText('connectRestreamForThisBrand')}
-              />
-              {onConnectRestream ? (
-                <Button
-                  label={
-                    isConnectingRestream
-                      ? 'Connecting…'
-                      : 'Connect Restream account'
-                  }
-                  size={ButtonSize.SM}
-                  variant={ButtonVariant.SECONDARY}
-                  disabled={isConnectingRestream}
-                  onClick={onConnectRestream}
-                />
-              ) : null}
-            </div>
-          )}
+          <LivestreamAccountField
+            platform={Platform.RESTREAM}
+            allowManual={allowManual}
+            value={form.restreamCredentialId}
+            onChange={(value) => onFormChange({ restreamCredentialId: value })}
+          />
           <p className="text-xs text-foreground/50">
             {translate('restreamAccount.description')}
           </p>
-          {restreamCredentials.length > 0 && onConnectRestream ? (
+          {onConnectRestream ? (
             <Button
               label={
                 isConnectingRestream
                   ? 'Connecting…'
-                  : 'Connect another Restream'
+                  : 'Connect Restream account'
               }
               size={ButtonSize.SM}
               variant={ButtonVariant.SECONDARY}

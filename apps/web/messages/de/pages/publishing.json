@@ -262,6 +262,7 @@
     "queueTitle": "Nächste 24 Stunden"
   },
   "release": {
+    "openScheduledPost": "Geplanten Beitrag öffnen",
     "actions": {
       "openDraft": "Entwurf öffnen",
       "openDraftOnPlatform": "Entwurf auf {platform} öffnen",
