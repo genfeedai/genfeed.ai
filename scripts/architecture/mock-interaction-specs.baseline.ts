@@ -145,7 +145,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/workflows/services/workflow-review-gate.service.spec.ts',
   // keep: The call is the behaviour: it registers and removes BullMQ job schedulers and binds the schedule to its principal; no returned value shows either.
   'apps/server/api/src/collections/workflows/services/workflow-template-seeder.service.spec.ts',
-  'apps/server/api/src/collections/workflows/system-workflow-runner.service.spec.ts',
   'apps/server/api/src/endpoints/admin/warmup-accounts/warmup-preparation.service.spec.ts',
   'apps/server/api/src/endpoints/admin/warmup-accounts/warmup-workspace.spec.ts',
   'apps/server/api/src/helpers/decorators/log/log-method.decorator.spec.ts',
