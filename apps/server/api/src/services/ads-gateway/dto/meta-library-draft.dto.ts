@@ -1,25 +1,65 @@
 import { FORBID_NON_WHITELISTED } from '@api/helpers/pipes/validation.pipe';
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import {
+  META_AD_AGE,
+  META_AD_MAX_COUNTRIES,
   META_SPECIAL_AD_CATEGORIES,
   type MetaSpecialAdCategory,
 } from '@genfeedai/contracts/constants/meta-special-ad-category.constant';
+import type {
+  MetaDraftDelivery,
+  MetaLibraryDraftInput,
+} from '@genfeedai/contracts/interfaces';
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
   IsArray,
   IsIn,
+  IsInt,
+  IsISO31661Alpha2,
+  IsNumber,
+  IsOptional,
+  IsPositive,
   IsString,
   IsUrl,
   IsUUID,
   Matches,
+  Max,
   MaxLength,
+  Min,
+  ValidateNested,
 } from 'class-validator';
 
 const ACCOUNT = /^act_[0-9]+$/;
 const TEXT = /\S/;
-export class MetaLibraryDraftDto {
+
+/** All of it or none of it: a person reviews budget and audience together. */
+export class MetaDraftDeliveryDto implements MetaDraftDelivery {
+  @IsNumber({ allowInfinity: false, allowNaN: false, maxDecimalPlaces: 2 })
+  @IsPositive()
+  readonly dailyBudget!: number;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(META_AD_MAX_COUNTRIES)
+  @ArrayUnique()
+  @IsISO31661Alpha2({ each: true })
+  readonly countries!: string[];
+
+  @IsInt()
+  @Min(META_AD_AGE.MIN)
+  @Max(META_AD_AGE.MAX)
+  readonly ageMin!: number;
+
+  @IsInt()
+  @Min(META_AD_AGE.MIN)
+  @Max(META_AD_AGE.MAX)
+  readonly ageMax!: number;
+}
+
+export class MetaLibraryDraftDto implements MetaLibraryDraftInput {
   static readonly [FORBID_NON_WHITELISTED] = true;
 
   @IsUUID()
@@ -64,4 +104,9 @@ export class MetaLibraryDraftDto {
   @IsUrl({ protocols: ['https'], require_protocol: true, disallow_auth: true })
   @MaxLength(2048)
   readonly linkUrl!: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => MetaDraftDeliveryDto)
+  readonly delivery?: MetaDraftDeliveryDto;
 }

@@ -6,12 +6,14 @@ import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.d
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import {
   INVALID_CAMPAIGN_STATUS_MESSAGE,
   isAcceptedCampaignStatus,
 } from '@api/services/ads-gateway/ads-campaign-status.util';
 import { AdsGatewayService } from '@api/services/ads-gateway/ads-gateway.service';
 import { AdsGatewayRequestContextService } from '@api/services/ads-gateway/ads-gateway-request-context.service';
+import { assertAdAccount } from '@api/services/ads-gateway/ads-read-query.util';
 import { isReviewedEditSaved } from '@api/services/ads-gateway/ads-reviewed-edit.util';
 import {
   AdsGatewayCreateAdDto,
@@ -30,10 +32,12 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   NotImplementedException,
   Param,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
@@ -55,8 +59,6 @@ function savedUpdate<TEntity, TChanges>(
 @Controller('ads')
 @UseGuards(RolesGuard)
 export class AdsGatewayWriteController {
-  private readonly constructorName = 'AdsGatewayController';
-
   constructor(
     private readonly adsGatewayService: AdsGatewayService,
     private readonly requestContextService: AdsGatewayRequestContextService,
@@ -76,9 +78,7 @@ export class AdsGatewayWriteController {
     @Param('platform') platform: string,
     @Body() body: AdsGatewayCreateCampaignDto,
   ) {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.logger.log(`${caller} started for ${platform}`);
-
+    this.logStart(platform);
     const validPlatform = this.requestContextService.validatePlatform(platform);
     this.assertPausedOnlyStatus(body.status);
     const adapter = this.adsGatewayService.getAdapter(validPlatform);
@@ -106,9 +106,7 @@ export class AdsGatewayWriteController {
     @Param('campaignId') campaignId: string,
     @Body() body: AdsGatewayUpdateCampaignDto,
   ) {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.logger.log(`${caller} started for ${platform}`);
-
+    this.logStart(platform);
     const validPlatform = this.requestContextService.validatePlatform(platform);
     this.assertPausedOnlyStatus(body.status);
     const adapter = this.adsGatewayService.getAdapter(validPlatform);
@@ -144,9 +142,7 @@ export class AdsGatewayWriteController {
     @Param('platform') platform: string,
     @Body() body: AdsGatewayCreateAdSetDto,
   ) {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.logger.log(`${caller} started for ${platform}`);
-
+    this.logStart(platform);
     const validPlatform = this.requestContextService.validatePlatform(platform);
     const adapter = this.adsGatewayService.getAdapter(validPlatform);
     const { credentialId, adAccountId, loginCustomerId, ...input } = body;
@@ -172,9 +168,7 @@ export class AdsGatewayWriteController {
     @Param('platform') platform: string,
     @Body() body: AdsGatewayCreateAdDto,
   ) {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.logger.log(`${caller} started for ${platform}`);
-
+    this.logStart(platform);
     const validPlatform = this.requestContextService.validatePlatform(platform);
     const adapter = this.adsGatewayService.getAdapter(validPlatform);
     const { credentialId, adAccountId, loginCustomerId, ...input } = body;
@@ -252,6 +246,28 @@ export class AdsGatewayWriteController {
     return savedUpdate(adId, applied, record);
   }
 
+  /** Needs the write roles: only someone who can create an ad starts one. */
+  @TenantReadPolicy('owner')
+  @Get('meta/library-drafts/defaults')
+  @RolesDecorator(...ADS_WRITE_ROLES)
+  @RequiredScopes(...ADS_WRITE_SCOPES)
+  @ApiOperation({
+    operationId: 'AdsGatewayController.getMetaDraftDefaults',
+    summary: 'getMetaDraftDefaults',
+  })
+  async getMetaDraftDefaults(
+    @CurrentUser() user: User,
+    @Query('credentialId') credentialId: string,
+    @Query('adAccountId') adAccountId: string,
+  ) {
+    assertAdAccount(credentialId, adAccountId);
+    const ctx = await this.requestContextService.metaDraftContext(
+      user,
+      credentialId,
+    );
+    return this.drafts.defaults(ctx, adAccountId);
+  }
+
   @Post('meta/library-drafts')
   @RolesDecorator(...ADS_WRITE_ROLES)
   @RequiredScopes(...ADS_WRITE_SCOPES)
@@ -268,6 +284,11 @@ export class AdsGatewayWriteController {
       body.credentialId,
     );
     return this.drafts.create(ctx, body);
+  }
+
+  private logStart(platform: string): void {
+    const handler = CallerUtil.getCallerName(1);
+    this.logger.log(`AdsGatewayController ${handler} started for ${platform}`);
   }
 
   private assertPausedOnlyStatus(status: unknown): void {
