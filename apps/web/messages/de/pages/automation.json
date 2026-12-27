@@ -156,6 +156,7 @@
     }
   },
   "agentDetail": {
+    "loadOlder": "Ältere Aktivitäten laden",
     "dailyVideos": {
       "budget": "Tagesbudget",
       "count": "Videos pro Tag",
@@ -223,7 +224,7 @@
     "platformNotSet": "Plattform nicht festgelegt",
     "postMeta": "{platform} · {state}",
     "postMetaPending": "{platform} · {state} · Prüfung ausstehend",
-    "recentExecutions": "Letzte Ausführungen",
+    "executions": "Ausführungen",
     "recommendations": "Empfehlungen",
     "reportError": "Der Tagesbericht konnte nicht geladen werden.",
     "reviewContent": "Inhalt prüfen",
@@ -422,6 +423,11 @@
     }
   },
   "workflowBinding": {
+    "current": "Aktueller Workflow",
+    "next": "Nächste Workflow-Seite",
+    "previous": "Vorherige Workflow-Seite",
+    "retry": "Workflows erneut laden",
+    "untitled": "Unbenannter Workflow {number}",
     "description": "Der deterministische Workflow-Lauf verwendet diesen Graphen. Einstell-Presets legen eine Vorlage an, wenn er leer ist; wählen Sie einen Workflow, um einen dauerhaft festzulegen.",
     "errors": {
       "load": "Workflows konnten nicht geladen werden",
@@ -474,6 +480,9 @@
     "bindingPreview": "Die Zuordnungsvorschau listet noch: {slots} – Formularwerte füllen sie beim Absenden.",
     "defaultWorkflow": "Standard-Content-Workflow",
     "fields": {
+      "image": "Bild",
+      "loading": "Bibliothek wird geladen…",
+      "retry": "Bilder erneut laden",
       "additionalSlots": "Zusätzliche Workflow-Slots",
       "cta": "CTA (optional)",
       "noImages": "Keine Bibliotheksbilder gefunden – fügen Sie unten eine URL ein oder laden Sie zuerst in der Bibliothek hoch.",

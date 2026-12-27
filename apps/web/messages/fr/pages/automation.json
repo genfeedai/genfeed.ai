@@ -156,6 +156,7 @@
     }
   },
   "agentDetail": {
+    "loadOlder": "Charger les activités précédentes",
     "dailyVideos": {
       "budget": "Budget quotidien",
       "count": "Vidéos par jour",
@@ -223,7 +224,7 @@
     "platformNotSet": "Plateforme non définie",
     "postMeta": "{platform} · {state}",
     "postMetaPending": "{platform} · {state} · En attente de relecture",
-    "recentExecutions": "Exécutions récentes",
+    "executions": "Exécutions",
     "recommendations": "Recommandations",
     "reportError": "Impossible de charger le rapport quotidien.",
     "reviewContent": "Relire le contenu",
@@ -422,6 +423,11 @@
     }
   },
   "workflowBinding": {
+    "current": "Workflow actuel",
+    "next": "Page de workflows suivante",
+    "previous": "Page de workflows précédente",
+    "retry": "Réessayer de charger les workflows",
+    "untitled": "Workflow sans titre {number}",
     "description": "Le workflow Exécuter déterministe utilise ce graphe. Les préréglages de recrutement alimentent un modèle quand il est vide ; choisissez un workflow pour en épingler un de façon permanente.",
     "errors": {
       "load": "Impossible de charger les workflows",
@@ -474,6 +480,9 @@
     "bindingPreview": "L'aperçu de la liaison liste encore : {slots} — les valeurs du formulaire les rempliront à l'envoi.",
     "defaultWorkflow": "Workflow de contenu par défaut",
     "fields": {
+      "image": "Image",
+      "loading": "Chargement de la bibliothèque…",
+      "retry": "Réessayer de charger les images",
       "additionalSlots": "Emplacements de workflow supplémentaires",
       "cta": "CTA (facultatif)",
       "noImages": "Aucune image trouvée dans la bibliothèque — collez une URL ci-dessous ou importez d'abord dans la Bibliothèque.",
