@@ -100,6 +100,7 @@ export const ORGANIZATION_CATCH_ALL_EXPANSIONS = Object.freeze([
   '/:orgSlug/~/ads/create',
   '/:orgSlug/~/ads/creatives',
   '/:orgSlug/~/ads/overview',
+  '/:orgSlug/~/ads/recommendations',
   '/:orgSlug/~/newsletter',
   '/:orgSlug/~/newsletter/issues',
   '/:orgSlug/~/newsletter/issues/:id',

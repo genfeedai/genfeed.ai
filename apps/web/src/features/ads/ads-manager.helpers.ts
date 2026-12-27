@@ -192,7 +192,7 @@ export function pickAdAccount(
   );
 }
 
-function isActiveStatus(status: string): boolean {
+export function isActiveStatus(status: string): boolean {
   return ACTIVE_STATUSES.has(status.toUpperCase());
 }
 

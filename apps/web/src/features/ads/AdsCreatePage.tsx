@@ -14,10 +14,7 @@ import { useState } from 'react';
 import AdsAccountGate from '@/features/ads/AdsAccountGate';
 import AdsConnectionNotice from '@/features/ads/AdsConnectionNotice';
 import AdsCreateForm from '@/features/ads/AdsCreateForm';
-import {
-  canEditAdsLogin,
-  getAdsDatePreset,
-} from '@/features/ads/ads-manager.helpers';
+import { canEditAdsLogin } from '@/features/ads/ads-manager.helpers';
 import { useAdsAccount } from '@/features/ads/use-ads-account';
 import { useAdsAccountFacets } from '@/features/ads/use-ads-account-facets';
 import { useAdDraftDefaults } from '@/features/ads/use-ads-create';
@@ -38,11 +35,7 @@ export default function AdsCreatePage() {
   );
   const defaults = useAdDraftDefaults(canCreate ? scope : undefined);
   const [formNumber, setFormNumber] = useState(0);
-  const facets = useAdsAccountFacets(
-    selection,
-    getAdsDatePreset(undefined),
-    choose,
-  ).filter(({ key }) => key !== 'range');
+  const facets = useAdsAccountFacets(selection, undefined, choose);
 
   function renderBody() {
     if (!account || !scope || !login) return null;

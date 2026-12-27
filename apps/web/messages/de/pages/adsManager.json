@@ -358,5 +358,39 @@
       "closed": "Geschlossen"
     },
     "connect": "Verbinden"
+  },
+  "recommendations": {
+    "title": "Empfehlungen",
+    "error": "Empfehlungen konnten nicht ermittelt werden",
+    "basis": "Grundlage sind die letzten 7 vollen Tage. Anzeigen mit weniger als {minimum} Impressionen fehlen hier. Ohne deine Bestätigung ändert sich nichts.",
+    "conflict": "Das Budget von {name} wurde auf der Werbeplattform geändert, daher wurde nichts gespeichert. Prüfe die neue Empfehlung.",
+    "empty": {
+      "title": "Im Moment gibt es nichts zu ändern",
+      "description": "In den letzten 7 vollen Tagen ist keine laufende Anzeige und kein Budget aufgefallen. Anzeigen mit weniger als {minimum} Impressionen fehlen hier."
+    },
+    "columns": {
+      "action": "Was zu tun ist",
+      "reason": "Warum"
+    },
+    "levels": {
+      "ad": "{hasParent, select, true {Anzeige · {parent}} other {Anzeige}}",
+      "adset": "{hasParent, select, true {Anzeigengruppe · {parent}} other {Anzeigengruppe}}",
+      "campaign": "Kampagne"
+    },
+    "lower": {
+      "action": "Auf {amount} pro Tag senken",
+      "title": "Budget von {name} senken?",
+      "confirm": "Budget senken"
+    },
+    "reasons": {
+      "clicks": "Wenige klicken darauf: {ctr}, weniger als die Hälfte der {account} aller Anzeigen in diesem Konto.",
+      "loss": "Sie bringt weniger ein, als sie kostet. Der ROAS liegt bei {roas}.",
+      "strong": "Das Budget wird voll genutzt und der Ertrag ist gut. Der ROAS liegt bei {roas}."
+    },
+    "raise": {
+      "action": "Auf {amount} pro Tag erhöhen",
+      "title": "Budget von {name} erhöhen?",
+      "confirm": "Budget erhöhen"
+    }
   }
 }

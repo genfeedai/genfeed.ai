@@ -285,14 +285,14 @@ describe('runCheckProductRouteInventory', () => {
     // Login gained its signed-out start page (/login/start, #13757).
     // A chat app's private link opens its own consent page (/oauth/chat, #8198).
     // The start page gained Library, Calendar and Analytics examples (#14428).
-    // Ads gained Accounts, Creatives, Overview and its form for a new ad, per brand and per organization (#13403).
+    // Ads gained Accounts, Creatives, Overview, Recommendations and its form for a new ad, per brand and per organization (#13403).
     // The brand readiness page left: Accounts in the settings window replaced it.
     // The settings pages left: they only open in the Settings window.
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 31,
       issues: [],
-      protectedPageCount: 216,
-      protectedRouteCount: 247,
+      protectedPageCount: 217,
+      protectedRouteCount: 249,
       publicRouteCount: 165,
       websitePublicRouteCount: 134,
     });

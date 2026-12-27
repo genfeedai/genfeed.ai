@@ -358,5 +358,39 @@
       "closed": "Closed"
     },
     "connect": "Connect"
+  },
+  "recommendations": {
+    "title": "Recommendations",
+    "error": "Could not work out recommendations",
+    "basis": "Based on the last 7 full days. Ads with fewer than {minimum} impressions are left out. Nothing changes until you confirm it.",
+    "conflict": "The budget of {name} changed on the ad platform, so nothing was saved. Check the new recommendation.",
+    "empty": {
+      "title": "Nothing to change right now",
+      "description": "In the last 7 full days, no running ad or budget stood out. Ads with fewer than {minimum} impressions are left out."
+    },
+    "columns": {
+      "action": "What to do",
+      "reason": "Why"
+    },
+    "levels": {
+      "ad": "{hasParent, select, true {Ad · {parent}} other {Ad}}",
+      "adset": "{hasParent, select, true {Ad set · {parent}} other {Ad set}}",
+      "campaign": "Campaign"
+    },
+    "lower": {
+      "action": "Lower to {amount} a day",
+      "title": "Lower the budget of {name}?",
+      "confirm": "Lower budget"
+    },
+    "reasons": {
+      "clicks": "Few people click it: {ctr}, less than half of the {account} for all ads in this account.",
+      "loss": "It brings in less than it costs. ROAS is {roas}.",
+      "strong": "It uses its whole budget and earns well. ROAS is {roas}."
+    },
+    "raise": {
+      "action": "Raise to {amount} a day",
+      "title": "Raise the budget of {name}?",
+      "confirm": "Raise budget"
+    }
   }
 }
