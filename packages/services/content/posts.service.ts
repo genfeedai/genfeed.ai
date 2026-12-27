@@ -452,6 +452,11 @@ export class PostsService extends BaseService<
     return response.data;
   }
 
+  /** The owner says whether a post Genfeed can no longer read still exists. */
+  public async answerLiveCheck(id: string, isLive: boolean): Promise<void> {
+    await this.instance.post(`/${id}/live-checks`, { isLive });
+  }
+
   async requestFeedback(id: string, hours: number) {
     return (
       await this.instance.post<{ token: string; expiresAt: string }>(

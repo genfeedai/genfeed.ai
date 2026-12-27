@@ -1,6 +1,6 @@
+import { ANALYTICS_FAILURE_LIMIT } from '@genfeedai/contracts/constants';
 import {
   ANALYTICS_DAY_MS,
-  ANALYTICS_FAILURE_LIMIT,
   ANALYTICS_HOUR_MS,
   ANALYTICS_SIX_HOURS_MS,
   ANALYTICS_WEEK_MS,

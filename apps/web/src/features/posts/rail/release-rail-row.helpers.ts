@@ -2,6 +2,7 @@ import {
   TargetExecutionState,
   TargetValidationState,
 } from '@genfeedai/contracts';
+import { needsLiveCheck } from '@genfeedai/contracts/constants';
 import type {
   IChannelTarget,
   IReleaseGroup,
@@ -78,7 +79,7 @@ export function targetTone(target: IChannelTarget): ReleaseRailTargetTone {
     return 'info';
   }
 
-  if (target.removedFromPlatformAt) {
+  if (target.removedFromPlatformAt || needsLiveCheck(target)) {
     return 'warning';
   }
 
