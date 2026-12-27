@@ -6,12 +6,14 @@ import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.d
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import {
   INVALID_CAMPAIGN_STATUS_MESSAGE,
   isAcceptedCampaignStatus,
 } from '@api/services/ads-gateway/ads-campaign-status.util';
 import { AdsGatewayService } from '@api/services/ads-gateway/ads-gateway.service';
 import { AdsGatewayRequestContextService } from '@api/services/ads-gateway/ads-gateway-request-context.service';
+import { assertAdAccount } from '@api/services/ads-gateway/ads-read-query.util';
 import { isReviewedEditSaved } from '@api/services/ads-gateway/ads-reviewed-edit.util';
 import {
   AdsGatewayCreateAdDto,
@@ -30,10 +32,12 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   NotImplementedException,
   Param,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
@@ -250,6 +254,28 @@ export class AdsGatewayWriteController {
     const record = await adapter.updateAd(ctx, adId, input);
     const { expected: _reviewed, ...applied } = input;
     return savedUpdate(adId, applied, record);
+  }
+
+  /** Needs the write roles: only someone who can create an ad starts one. */
+  @TenantReadPolicy('owner')
+  @Get('meta/library-drafts/defaults')
+  @RolesDecorator(...ADS_WRITE_ROLES)
+  @RequiredScopes(...ADS_WRITE_SCOPES)
+  @ApiOperation({
+    operationId: 'AdsGatewayController.getMetaDraftDefaults',
+    summary: 'getMetaDraftDefaults',
+  })
+  async getMetaDraftDefaults(
+    @CurrentUser() user: User,
+    @Query('credentialId') credentialId: string,
+    @Query('adAccountId') adAccountId: string,
+  ) {
+    assertAdAccount(credentialId, adAccountId);
+    const ctx = await this.requestContextService.metaDraftContext(
+      user,
+      credentialId,
+    );
+    return this.drafts.defaults(ctx, adAccountId);
   }
 
   @Post('meta/library-drafts')

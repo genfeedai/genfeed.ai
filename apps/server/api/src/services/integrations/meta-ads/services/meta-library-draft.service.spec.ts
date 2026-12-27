@@ -278,6 +278,73 @@ describe('Meta Library drafts', () => {
     ).rejects.toThrow('NONE cannot be combined');
     expect(created).toEqual([]);
   });
+  describe('with a chosen budget and audience', () => {
+    const delivery = {
+      ageMax: 45,
+      ageMin: 25,
+      countries: ['MT', 'IT'],
+      dailyBudget: 12.5,
+    };
+
+    it('creates the ad set with exactly what was chosen, still paused', async () => {
+      const { run, payloads } = setup();
+      await run({ ...input, delivery });
+      expect(payloads[1]).toMatchObject({
+        daily_budget: 1250,
+        status: 'PAUSED',
+      });
+      expect(JSON.parse(payloads[1].targeting)).toEqual({
+        age_max: 45,
+        age_min: 25,
+        geo_locations: { countries: ['MT', 'IT'] },
+        targeting_automation: { advantage_audience: 0 },
+      });
+    });
+    it('works for an account without a business country', async () => {
+      const { run } = setup('missing');
+      expect(await run({ ...input, delivery })).toMatchObject({
+        adSetId: '2',
+      });
+    });
+    it('names the chosen countries for a special ad category', async () => {
+      const { run, payloads } = setup();
+      await run({
+        ...input,
+        delivery: { ...delivery, ageMax: 65, ageMin: 18 },
+        specialAdCategories: ['HOUSING'],
+      });
+      expect(JSON.parse(payloads[0].special_ad_category_country)).toEqual([
+        'MT',
+        'IT',
+      ]);
+    });
+    it.each([
+      ['a budget below what Meta accepts', { dailyBudget: 1 }, 'at least 1.25'],
+      ['ages the wrong way round', { ageMin: 50 }, 'youngest age'],
+    ])('refuses %s before creating anything', async (_name, patch, message) => {
+      const { run, created } = setup();
+      await expect(
+        run({ ...input, delivery: { ...delivery, ...patch } }),
+      ).rejects.toThrow(message);
+      expect(created).toEqual([]);
+    });
+    it('refuses an age choice for housing, employment and financial ads', async () => {
+      const { run, created } = setup();
+      await expect(
+        run({ ...input, delivery, specialAdCategories: ['HOUSING'] }),
+      ).rejects.toThrow('18 to 65+');
+      expect(created).toEqual([]);
+    });
+    it('refuses a retry with another budget', async () => {
+      const { run, created } = setup('reject');
+      await run({ ...input, delivery });
+      const before = [...created];
+      await expect(
+        run({ ...input, delivery: { ...delivery, dailyBudget: 500 } }),
+      ).rejects.toThrow('original approved input');
+      expect(created).toEqual(before);
+    });
+  });
   it('refuses missing assets and private links before creating anything', async () => {
     const { run, created } = setup();
     await expect(run({ ...input, assetIds: ['unavailable'] })).rejects.toThrow(

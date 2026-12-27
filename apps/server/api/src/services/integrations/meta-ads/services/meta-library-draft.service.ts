@@ -4,6 +4,11 @@ import type { AdsGatewayRequestContextService } from '@api/services/ads-gateway/
 import type { MetaLibraryDraftDto } from '@api/services/ads-gateway/dto/meta-library-draft.dto';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
+import type {
+  MetaDraftDefaults,
+  MetaDraftDelivery,
+  MetaLibraryDraftResult,
+} from '@genfeedai/contracts/interfaces';
 import {
   AssetScope,
   IngredientCategory,
@@ -18,6 +23,7 @@ import {
 } from '@nestjs/common';
 import { isAxiosError } from 'axios';
 import { declaredSpecialAdCategories } from '../utils/meta-campaign.util';
+import { assertMetaDraftAges } from '../utils/meta-draft-delivery.util';
 import { MetaAdsService } from './meta-ads.service';
 
 type Context = Awaited<
@@ -31,6 +37,7 @@ type Progress = {
   adIds: string[];
   media: ({ imageHash: string } | { videoId: string })[];
 };
+const ACCOUNT = /^act_[0-9]+$/;
 const COUNTRY = /^[A-Z]{2}$/;
 
 function digest(values: unknown[]) {
@@ -48,9 +55,9 @@ function checkUrl(url: string) {
 
 function draftResult(progress: Progress, requestId: string, account: string) {
   return (
-    outcome: 'complete' | 'partial' | 'review_required',
+    outcome: MetaLibraryDraftResult['outcome'],
     step?: string,
-  ) => ({
+  ): MetaLibraryDraftResult => ({
     outcome,
     step,
     requestId,
@@ -69,7 +76,19 @@ export class MetaLibraryDraftService {
     private readonly meta: MetaAdsService,
   ) {}
 
-  async create(ctx: Context, input: MetaLibraryDraftDto) {
+  defaults(
+    { accessToken }: Pick<Context, 'accessToken'>,
+    adAccountId: string,
+  ): Promise<MetaDraftDefaults> {
+    if (!ACCOUNT.test(adAccountId))
+      throw new BadRequestException('A Meta ad account is required.');
+    return this.meta.draftDefaults(accessToken, adAccountId);
+  }
+
+  async create(
+    ctx: Context,
+    input: MetaLibraryDraftDto,
+  ): Promise<MetaLibraryDraftResult> {
     const { accessToken: token } = ctx;
     const {
       adAccountId: account,
@@ -82,6 +101,8 @@ export class MetaLibraryDraftService {
     const specialAdCategories = declaredSpecialAdCategories(
       input.specialAdCategories,
     );
+    if (input.delivery)
+      assertMetaDraftAges(input.delivery, input.specialAdCategories);
     checkUrl(linkUrl);
     const assets = await this.readAssets(ctx, assetIds);
     const { progress, save } = await this.open(ctx, input);
@@ -121,14 +142,10 @@ export class MetaLibraryDraftService {
       }
     };
     try {
-      const { country, dailyBudget } = await this.meta.draftDefaults(
+      const { countries, dailyBudget, ageMin, ageMax } = await this.delivery(
         token,
-        account,
+        input,
       );
-      if (!country || !COUNTRY.test(country) || !dailyBudget)
-        throw new BadRequestException(
-          'Missing Meta business country or minimum budget.',
-        );
       if (!progress.campaignId) {
         await perform(
           'campaign',
@@ -137,7 +154,7 @@ export class MetaLibraryDraftService {
               name,
               objective: 'OUTCOME_TRAFFIC',
               specialAdCategories,
-              specialAdCategoryCountries: [country],
+              specialAdCategoryCountries: countries,
               status: 'PAUSED',
             }),
           (id) => {
@@ -156,7 +173,7 @@ export class MetaLibraryDraftService {
               billingEvent: 'IMPRESSIONS',
               optimizationGoal: 'LINK_CLICKS',
               dailyBudget,
-              targeting: { geoLocations: { countries: [country] } },
+              targeting: { ageMax, ageMin, geoLocations: { countries } },
             }),
           (id) => {
             progress.adSetId = this.id(id);
@@ -219,6 +236,29 @@ export class MetaLibraryDraftService {
     }
   }
 
+  /** What the person chose, else the ad account's country and lowest budget. */
+  private async delivery(
+    token: string,
+    { adAccountId, delivery }: MetaLibraryDraftDto,
+  ): Promise<Partial<MetaDraftDelivery> & { countries: string[] }> {
+    const { country, currency, minDailyBudget } = await this.meta.draftDefaults(
+      token,
+      adAccountId,
+    );
+    if (delivery) {
+      if (minDailyBudget && delivery.dailyBudget < minDailyBudget)
+        throw new BadRequestException(
+          `Meta needs a daily budget of at least ${minDailyBudget} ${currency}.`,
+        );
+      return delivery;
+    }
+    if (!country || !COUNTRY.test(country) || !minDailyBudget)
+      throw new BadRequestException(
+        'Missing Meta business country or minimum budget.',
+      );
+    return { countries: [country], dailyBudget: minDailyBudget };
+  }
+
   private id(value: string | undefined) {
     if (!value) throw new Error('Missing Meta reference.');
     return value;
@@ -269,6 +309,7 @@ export class MetaLibraryDraftService {
       body,
       linkUrl,
       specialAdCategories,
+      delivery,
     } = input;
     const id = digest([
       'meta-library-draft',
@@ -286,6 +327,14 @@ export class MetaLibraryDraftService {
       body,
       linkUrl,
       [...specialAdCategories].sort(),
+      ...(delivery
+        ? [
+            delivery.dailyBudget,
+            [...delivery.countries].sort(),
+            delivery.ageMin,
+            delivery.ageMax,
+          ]
+        : []),
     ]);
     const where = scopedWhere(organizationId, { id, brandId, credentialId });
     const jobs = this.prisma.adBulkUploadJob;

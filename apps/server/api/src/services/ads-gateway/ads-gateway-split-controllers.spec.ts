@@ -20,6 +20,12 @@ import {
 
 const WRITE_ROUTES = [
   [
+    'getMetaDraftDefaults',
+    'meta/library-drafts/defaults',
+    RequestMethod.GET,
+    'AdsGatewayController.getMetaDraftDefaults',
+  ],
+  [
     'createMetaDraft',
     'meta/library-drafts',
     RequestMethod.POST,
