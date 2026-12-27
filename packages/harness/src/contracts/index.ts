@@ -19,6 +19,7 @@ export {
 } from '../canonical-structured-prompt';
 export {
   buildMediaPromptFromHarness,
+  buildMusicBrandSound,
   isVisualContentKind,
   selectMediaKnowledgeSources,
 } from '../media-prompt';

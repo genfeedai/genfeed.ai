@@ -256,10 +256,10 @@ export const GENERATION_TYPES: readonly GenerationTypeEntry[] = [
     enumRefs: { IngredientCategory: ['MUSIC'] },
     id: 'music',
     marker: 'resolveBrief',
-    note: 'Approved brand guidance and voice are advisory music context resolved on the media harness surface; deterministic fixtures cover propagation without live audio generation.',
+    note: 'MusicPromptService hands the request to the media enhancement service, which resolves the harness brief on the media surface and adds a short description of how the brand sounds; deterministic fixtures cover propagation without live audio generation.',
     path: 'harness',
     smoke: null,
-    source: `${API}/collections/musics/services/music-prompt.service.ts`,
+    source: `${API}/services/harness/media-prompt-enhancement.service.ts`,
   },
   {
     enumRefs: { IngredientCategory: ['AVATAR'] },
