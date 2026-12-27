@@ -1588,7 +1588,7 @@ describe('PostsService batchSchedule', () => {
       const { post, service } = makeService();
       post.findFirst.mockResolvedValue(placeholder);
       post.update.mockImplementation(
-        ({ data }: { data: Record<string, unknown> }) =>
+        ({ data }: { data?: Record<string, unknown> }) =>
           ({ ...placeholder, ...data }) as never,
       );
 
