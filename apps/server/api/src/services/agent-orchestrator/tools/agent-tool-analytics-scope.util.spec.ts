@@ -95,9 +95,50 @@ describe('runWithinAnalyticsBrands', () => {
     ).resolves.toEqual({ limit: undefined, sharesCache: true });
   });
 
-  it('leaves every other tool unchanged', async () => {
+  it.each<CuratedActionName>([
+    'get_approval_summary',
+    'get_assets',
+    'get_clipper_projects',
+    'get_editor_project',
+    'get_editor_projects',
+    'get_review_queue',
+    'get_workflow_inputs',
+    'get_workflow_runs',
+    'inspect_workflow',
+  ])('holds a member using %s to their assigned brands', async (toolName) => {
     await expect(
-      seenBy(brandAccessFor(MemberRole.CREATOR, ['brand-a']), 'get_assets'),
+      seenBy(brandAccessFor(MemberRole.CREATOR, ['brand-a']), toolName),
+    ).resolves.toEqual({ limit: ['brand-a'], sharesCache: false });
+  });
+
+  it('refuses a member with no assigned brand analytics only', async () => {
+    await expect(
+      seenBy(brandAccessFor(MemberRole.CREATOR, []), 'get_review_queue'),
+    ).resolves.toEqual({ limit: undefined, sharesCache: true });
+  });
+
+  it('shows no brand when the request and the member share none', async () => {
+    const seenByKey = (toolName: CuratedActionName) =>
+      runWithBrandLimit(['brand-b'], () =>
+        seenBy(brandAccessFor(MemberRole.CREATOR, ['brand-a']), toolName),
+      );
+
+    await expect(seenByKey('get_review_queue')).resolves.toMatchObject({
+      limit: [],
+    });
+    await expect(seenByKey('get_analytics')).rejects.toThrow(
+      'No brand is assigned to you',
+    );
+  });
+
+  it.each<CuratedActionName>([
+    'check_onboarding_status',
+    'create_brand',
+    'create_brand_from_url',
+    'get_brand_scan_status',
+  ])('lets %s see every brand', async (toolName) => {
+    await expect(
+      seenBy(brandAccessFor(MemberRole.CREATOR, ['brand-a']), toolName),
     ).resolves.toEqual({ limit: undefined, sharesCache: true });
   });
 

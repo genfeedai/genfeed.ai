@@ -1,11 +1,14 @@
 import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import {
+  POST_STATUS_SELECT,
+  projectPostState,
+} from '@api/collections/posts/services/post-document-projection.util';
 import { PostPlatformDeletionService } from '@api/collections/posts/services/post-platform-deletion.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { CacheService } from '@api/services/cache/cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
-import { PostStatus } from '@genfeedai/contracts';
 import { isProviderDraftDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type { PostPlatformDeletionStatus } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -95,7 +98,7 @@ export class PostRemovalService {
         brandId: true,
         credentialId: true,
         entityIngredientId: true,
-        externalId: true,
+        ...POST_STATUS_SELECT,
         groupId: true,
         id: true,
         ingredientLinks: {
@@ -103,10 +106,6 @@ export class PostRemovalService {
           where: { ingredient: { isDeleted: false } },
         },
         platform: true,
-        publicationDate: true,
-        publishedAt: true,
-        status: true,
-        targetExecutionState: true,
         url: true,
       },
       where: scopedWhere(organizationId, {
@@ -200,7 +199,7 @@ export class PostRemovalService {
       platform: post.platform,
       platformDeletion,
       postId: post.id,
-      previousStatus: isProviderDraft ? PostStatus.DRAFT : post.status,
+      previousStatus: projectPostState(post).status,
       publishedUrl: isProviderDraft ? null : post.url,
       verified,
     };

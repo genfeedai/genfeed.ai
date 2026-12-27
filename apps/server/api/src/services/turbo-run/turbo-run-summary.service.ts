@@ -2,6 +2,10 @@ import {
   hiddenYoutubeWhere,
   withoutHiddenYoutube,
 } from '@api/action-origin/youtube-app-only.policy';
+import {
+  POST_STATUS_SELECT,
+  projectPostState,
+} from '@api/collections/posts/services/post-document-projection.util';
 import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import {
   resolveTurboRunItems,
@@ -134,7 +138,9 @@ export class TurboRunSummaryService {
             publishApproval =
               this.publishApprovalsService.toPublicInterface(approval);
           }
-          const status = linkedPost?.status?.toLowerCase();
+          const status = linkedPost
+            ? projectPostState(linkedPost).status
+            : undefined;
           const publishedStatus =
             status === PostStatus.PUBLIC ||
             status === PostStatus.PRIVATE ||
@@ -177,8 +183,7 @@ export class TurboRunSummaryService {
             postPromptUsed: linkedPost?.promptUsed ?? undefined,
             postPublishedAt: receipt?.publishedAt?.toISOString(),
             postRetryCount: linkedPost?.retryCount,
-            postStatus:
-              receipt || !publishedStatus ? linkedPost?.status : undefined,
+            postStatus: receipt || !publishedStatus ? status : undefined,
             postTotalComments: analytics?.totalComments,
             postTotalLikes: analytics?.totalLikes,
             postTotalSaves: analytics?.totalSaves,
@@ -238,20 +243,18 @@ export class TurboRunSummaryService {
       postIds.length > 0
         ? await this.prisma.post.findMany({
             select: {
-              externalId: true,
+              ...POST_STATUS_SELECT,
               generationId: true,
               id: true,
               lastAttemptAt: true,
               platform: true,
               promptUsed: true,
-              publishedAt: true,
               retryCount: true,
               reviewDecision: true,
               reviewedAt: true,
               reviewFeedback: true,
               reviewVersionPinId: true,
               publishApproval: true,
-              status: true,
               url: true,
             },
             where: {

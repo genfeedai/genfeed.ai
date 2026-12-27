@@ -34,7 +34,9 @@ function matchAt(pattern, sql, index) {
   return pattern.exec(sql)?.[0];
 }
 
-export function sqlTokens(sql) {
+// `isBodyOpaque` keeps a dollar-quoted body as one literal, for callers that read
+// top-level statements: a PL/pgSQL BEGIN opens a block, not a transaction.
+export function sqlTokens(sql, { isBodyOpaque = false } = {}) {
   const tokens = [];
   const comments = [];
   for (let i = 0; i < sql.length; ) {
@@ -68,9 +70,10 @@ export function sqlTokens(sql) {
     if (dollar) {
       const end = sql.indexOf(dollar, i + dollar.length);
       if (end < 0) throw new Error('Unterminated dollar-quoted SQL');
+      const body = sql.slice(i + dollar.length, end);
+      if (isBodyOpaque) tokens.push({ value: body, kind: 'literal' });
       // PL/pgSQL can execute static DDL in a DO body.
-      const body = sqlTokens(sql.slice(i + dollar.length, end));
-      tokens.push(...body.tokens);
+      else tokens.push(...sqlTokens(body).tokens);
       i = end + dollar.length;
       continue;
     }
@@ -326,6 +329,70 @@ export function validateValidation(sql, releaseNotValid) {
     }
   }
   return markers[0];
+}
+
+const SET_LOCAL_HELP = `Prisma runs each statement on its own, and PostgreSQL ignores SET LOCAL outside a transaction. Put it in one with the statements it covers:
+
+  BEGIN;
+  SET LOCAL lock_timeout = '5s';
+  ALTER TABLE "examples" ADD COLUMN "note" TEXT;
+  COMMIT;
+`;
+
+const CONCURRENT_INDEX_HELP = `PostgreSQL cannot run it inside a transaction. Move it to its own migration, without BEGIN and COMMIT:
+
+  CREATE INDEX CONCURRENTLY IF NOT EXISTS "examples_note_idx" ON "examples" ("note");
+`;
+
+// SET LOCAL needs a transaction that commits in the same file; CREATE INDEX
+// CONCURRENTLY must stay out of one.
+export function validateTransactions(sql) {
+  const { tokens } = sqlTokens(sql, { isBodyOpaque: true });
+  const statements = [[]];
+  for (const { kind, value } of tokens) {
+    if (kind === 'symbol' && value === ';') statements.push([]);
+    // Quoted text can never read as a keyword.
+    else statements.at(-1).push(kind === 'word' ? value.toUpperCase() : '');
+  }
+  const refuseSetLocal = (setting) => {
+    throw new Error(
+      `SET LOCAL ${setting} is outside BEGIN … COMMIT. ${SET_LOCAL_HELP}`,
+    );
+  };
+  let isOpen = false;
+  // First SET LOCAL of the open transaction, until its COMMIT is found.
+  let pendingSetting = null;
+  for (const words of statements) {
+    const [first, second, third] = words;
+    if (first === 'BEGIN' || (first === 'START' && second === 'TRANSACTION')) {
+      isOpen = true;
+    } else if (first === 'COMMIT' || first === 'END') {
+      isOpen = words.some(
+        (word, i) => word === 'CHAIN' && words[i - 1] === 'AND',
+      );
+      pendingSetting = null;
+    } else if (
+      first === 'ABORT' ||
+      (first === 'ROLLBACK' && !words.includes('TO'))
+    ) {
+      if (pendingSetting !== null) refuseSetLocal(pendingSetting);
+      isOpen = false;
+    } else if (first === 'SET' && second === 'LOCAL') {
+      const setting = (third ?? '').toLowerCase();
+      if (!isOpen) refuseSetLocal(setting);
+      pendingSetting ??= setting;
+    } else if (
+      isOpen &&
+      first === 'CREATE' &&
+      words[second === 'UNIQUE' ? 2 : 1] === 'INDEX' &&
+      words[second === 'UNIQUE' ? 3 : 2] === 'CONCURRENTLY'
+    ) {
+      throw new Error(
+        `CREATE INDEX CONCURRENTLY is inside BEGIN … COMMIT. ${CONCURRENT_INDEX_HELP}`,
+      );
+    }
+  }
+  if (pendingSetting !== null) refuseSetLocal(pendingSetting);
 }
 
 export function prismaTables(schema) {

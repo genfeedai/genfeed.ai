@@ -7,16 +7,28 @@ import {
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo } from 'react';
 
+/** The parameters a settings page keeps its own selection in. */
+const PAGE_SELECTION_PARAMS = ['receiptId', 'revision'];
+
 /**
  * The page the URL points at: the same page and query, with `?settings=` set
- * to `pageId`, or removed. One modal at a time, so Connectors closes.
+ * to `pageId`, or removed. One modal at a time, so Connectors closes. A page's
+ * selection belongs to that page, so the previous one's is dropped and
+ * `selection` is what the next page opens with.
  */
-function buildSettingsModalHref(
+export function buildSettingsModalHref(
   pathname: string,
   searchString: string,
   pageId: string | null,
+  selection?: URLSearchParams,
 ): string {
   const params = new URLSearchParams(searchString);
+  for (const param of PAGE_SELECTION_PARAMS) {
+    params.delete(param);
+  }
+  for (const [key, value] of selection ?? []) {
+    params.set(key, value);
+  }
   if (pageId) {
     params.delete(CONNECTORS_MODAL_PARAM);
     params.set(SETTINGS_MODAL_PARAM, pageId);

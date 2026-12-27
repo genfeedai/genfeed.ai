@@ -2,7 +2,7 @@ import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.pol
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { PostStatus } from '@genfeedai/contracts';
+import { TargetExecutionState } from '@genfeedai/contracts';
 import {
   type ClockTime,
   clockTimeMinutes,
@@ -15,16 +15,6 @@ import {
 import type { Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
-
-const OCCUPYING_POST_STATUSES: string[] = [
-  PostStatus.DRAFT,
-  PostStatus.PENDING,
-  PostStatus.PRIVATE,
-  PostStatus.PROCESSING,
-  PostStatus.PUBLIC,
-  PostStatus.SCHEDULED,
-  PostStatus.UNLISTED,
-];
 
 type CredentialRow = {
   brandId: string | null;
@@ -234,7 +224,14 @@ export class CredentialPostingTimesService {
       where: scopedWhere(input.organizationId, {
         credentialId: input.credentialId,
         ...(input.brandId ? { brandId: input.brandId } : {}),
-        status: { in: OCCUPYING_POST_STATUSES },
+        // Paused posts and dated drafts still reserve their time.
+        targetExecutionState: {
+          notIn: [
+            TargetExecutionState.FAILED,
+            TargetExecutionState.CANCELLED,
+            TargetExecutionState.SKIPPED,
+          ],
+        },
         OR: [
           { scheduledDate: { gte: windowStart, lte: windowEnd } },
           { publishedAt: { gte: windowStart, lte: windowEnd } },

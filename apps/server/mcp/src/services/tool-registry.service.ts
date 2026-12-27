@@ -11,7 +11,7 @@ import {
 import { formatAgentError } from '@genfeedai/agent/server';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { type AgentToolResult } from '@genfeedai/contracts/interfaces';
-import { serializeMediaArtifact } from '@genfeedai/helpers';
+import { CDN_BASE_URL, serializeMediaArtifact } from '@genfeedai/helpers';
 import {
   filterToolsByRole,
   type McpAccessMode,
@@ -837,8 +837,9 @@ export class ToolRegistryService implements OnModuleInit {
             {
               ...cardResource(
                 [
-                  this.configService?.get('GENFEEDAI_CDN_URL') ||
-                    'https://cdn.genfeed.ai',
+                  // Model covers are shared assets with one address everywhere.
+                  CDN_BASE_URL,
+                  this.configService?.get('GENFEEDAI_CDN_URL') || '',
                   this.configService?.get(
                     'GENFEEDAI_MICROSERVICES_FILES_URL',
                   ) || '',

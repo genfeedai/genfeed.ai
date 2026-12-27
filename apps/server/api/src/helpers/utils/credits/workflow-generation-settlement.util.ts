@@ -1,7 +1,10 @@
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { settleReportedUsage } from '@api/helpers/utils/credits/usage-settlement.util';
 import { assertWorkflowFundingIdentity } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
-import type { WorkflowExecutionGenerationBilling } from '@genfeedai/contracts/interfaces/billing';
+import type {
+  WorkflowExecutionGenerationBilling,
+  WorkflowGenerationNodeAllocation,
+} from '@genfeedai/contracts/interfaces/billing';
 import { Prisma } from '@genfeedai/prisma';
 
 interface WorkflowGenerationSettlementOperation {
@@ -25,7 +28,14 @@ export interface WorkflowGenerationSettlement {
 export function workflowGenerationHoldAmount(
   plan: WorkflowExecutionGenerationBilling,
 ): Prisma.Decimal {
-  return plan.manifest.allocations.reduce(
+  return allocationHoldAmount(plan.manifest.allocations);
+}
+
+/** What the media steps of a run hold together. A customer key holds nothing. */
+export function allocationHoldAmount(
+  allocations: readonly WorkflowGenerationNodeAllocation[],
+): Prisma.Decimal {
+  return allocations.reduce(
     (amount, allocation) =>
       amount.plus(
         allocation.billingMode === 'credits'
@@ -33,6 +43,22 @@ export function workflowGenerationHoldAmount(
           : 0,
       ),
     new Prisma.Decimal(0),
+  );
+}
+
+/** Refuses a run whose balance covers its media but not the lip-sync after it. */
+export function assertWorkflowRunAffordable(
+  allocations: readonly WorkflowGenerationNodeAllocation[],
+  lipSyncCredits: number,
+  availableCredits: number,
+): void {
+  const mediaCredits = allocationHoldAmount(allocations);
+  const required = mediaCredits.plus(lipSyncCredits);
+  if (required.lessThanOrEqualTo(availableCredits)) return;
+  throw new BusinessLogicException(
+    `Insufficient credits. This run needs about ${required} credits: ${mediaCredits} for images and video, and about ${lipSyncCredits} for lip-sync. You have ${new Prisma.Decimal(availableCredits).toDecimalPlaces(2)}. Nothing was generated or charged.`,
+    { available: availableCredits, required: required.toNumber() },
+    'INSUFFICIENT_CREDITS',
   );
 }
 

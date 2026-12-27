@@ -22,7 +22,6 @@ export interface PostForPlatformDeletion {
   externalId: string | null;
   id: string;
   platform: string | null;
-  status: string;
 }
 
 const PLATFORM_LABELS: Record<string, string> = {

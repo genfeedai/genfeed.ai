@@ -126,8 +126,14 @@ const mockIntegration = {
 
 describe('Discord agent report reviews', () => {
   const token = 'b'.repeat(32);
+  // Records every answer Discord would show, in order.
   function interaction(customId: string) {
+    const answers: [method: string, payload: unknown][] = [];
+    const record = (method: string) => async (payload: unknown) => {
+      answers.push([method, payload]);
+    };
     return {
+      answers,
       customId,
       channelId: 'channel-42',
       user: { id: 'remote-42' },
@@ -136,10 +142,10 @@ describe('Discord agent report reviews', () => {
       isButton: () => true,
       isChatInputCommand: () => false,
       isRepliable: () => true,
-      deferReply: vi.fn().mockResolvedValue(undefined),
-      editReply: vi.fn().mockResolvedValue(undefined),
-      reply: vi.fn().mockResolvedValue(undefined),
-      update: vi.fn().mockResolvedValue(undefined),
+      deferReply: record('deferReply'),
+      editReply: record('editReply'),
+      reply: record('reply'),
+      update: record('update'),
     };
   }
 
@@ -168,8 +174,6 @@ describe('Discord agent report reviews', () => {
       const callback = await handler();
       const event = interaction(`agent-review:${token}:${decision}`);
       await callback(event);
-      expect(event.deferReply).toHaveBeenCalledOnce();
-      expect(event.deferReply).toHaveBeenCalledWith({ ephemeral: true });
       expect(resolveReview).toHaveBeenCalledWith({
         organizationId: 'org-1',
         remoteUserId: 'remote-42',
@@ -177,10 +181,10 @@ describe('Discord agent report reviews', () => {
         token,
         decision,
       });
-      expect(event.editReply).toHaveBeenCalledWith({
-        content: 'Review recorded',
-      });
-      expect(event.update).not.toHaveBeenCalled();
+      expect(event.answers).toEqual([
+        ['deferReply', { ephemeral: true }],
+        ['editReply', { content: 'Review recorded' }],
+      ]);
     },
   );
 
@@ -192,11 +196,15 @@ describe('Discord agent report reviews', () => {
     };
     await callback(event);
     expect(resolveReview).not.toHaveBeenCalled();
-    expect(event.deferReply).not.toHaveBeenCalled();
-    expect(event.reply).toHaveBeenCalledWith({
-      content: 'You are not authorized to use this bot.',
-      ephemeral: true,
-    });
+    expect(event.answers).toEqual([
+      [
+        'reply',
+        {
+          content: 'You are not authorized to use this bot.',
+          ephemeral: true,
+        },
+      ],
+    ]);
   });
 
   it('does not resolve a review without its actual channel', async () => {
@@ -207,9 +215,10 @@ describe('Discord agent report reviews', () => {
     };
     await callback(event);
     expect(resolveReview).not.toHaveBeenCalled();
-    expect(event.editReply).toHaveBeenCalledWith({
-      content: expect.stringContaining('may have expired'),
-    });
+    expect(event.answers).toEqual([
+      ['deferReply', { ephemeral: true }],
+      ['editReply', { content: expect.stringContaining('may have expired') }],
+    ]);
   });
 
   it('shows a generic ephemeral error without exposing API details', async () => {
@@ -219,13 +228,11 @@ describe('Discord agent report reviews', () => {
     const callback = await handler();
     const event = interaction(`agent-review:${token}:reject`);
     await callback(event);
-    expect(event.deferReply).toHaveBeenCalledWith({ ephemeral: true });
-    expect(event.editReply).toHaveBeenCalledWith({
-      content: expect.stringContaining('may have expired'),
-    });
-    expect(JSON.stringify(event.editReply.mock.calls)).not.toContain(
-      'secret-token',
-    );
+    expect(event.answers).toEqual([
+      ['deferReply', { ephemeral: true }],
+      ['editReply', { content: expect.stringContaining('may have expired') }],
+    ]);
+    expect(JSON.stringify(event.answers)).not.toContain('secret-token');
   });
 
   it.each([
@@ -238,8 +245,7 @@ describe('Discord agent report reviews', () => {
     const event = interaction(customId);
     await callback(event);
     expect(resolveReview).not.toHaveBeenCalled();
-    expect(event.deferReply).not.toHaveBeenCalled();
-    expect(event.reply).not.toHaveBeenCalled();
+    expect(event.answers).toEqual([]);
   });
 
   it('preserves workflow cancellation callbacks', async () => {
@@ -247,9 +253,14 @@ describe('Discord agent report reviews', () => {
     const event = interaction('confirm:cancel');
     await callback(event);
     expect(resolveReview).not.toHaveBeenCalled();
-    expect(event.update).toHaveBeenCalledWith({
-      components: [],
-      content: 'Cancelled. Use /workflows to start again.',
-    });
+    expect(event.answers).toEqual([
+      [
+        'update',
+        {
+          components: [],
+          content: 'Cancelled. Use /workflows to start again.',
+        },
+      ],
+    ]);
   });
 });

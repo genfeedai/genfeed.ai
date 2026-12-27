@@ -369,4 +369,24 @@ describe('ClipperResultCard', () => {
       screen.getByText('This clip did not pass media readiness checks.'),
     ).toBeInTheDocument();
   });
+
+  it('says the clip has expired instead of offering a dead player and actions', () => {
+    render(
+      <ClipperResultCard
+        clip={makeClip({
+          ingredientId: 'library-clip',
+          libraryLinkStatus: 'linked',
+          status: 'completed',
+          storageExpiredAt: '2026-12-27T00:00:00.000Z',
+          videoUrl: 'https://cdn.example.com/video.mp4',
+        })}
+        clipsService={clipsService as never}
+        projectId="project-1"
+      />,
+    );
+
+    expect(screen.getByTestId('video-expired-library-clip')).toBeVisible();
+    expect(screen.queryByTestId('video-player')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
 });

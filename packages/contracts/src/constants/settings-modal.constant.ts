@@ -1,6 +1,7 @@
 /**
  * The query parameter that holds the open Settings page, `<scope>/<page>`
- * (`organization/general`, `brand/profile`, `personal/notifications`).
+ * (`organization/general`, `brand/profile`, `personal/notifications`). A page
+ * with pages of its own adds one more segment (`brand/agent/context`).
  */
 export const SETTINGS_MODAL_PARAM = 'settings';
 
@@ -22,31 +23,37 @@ export const SETTINGS_MODAL_SCOPES = [
 
 export type SettingsModalScope = (typeof SETTINGS_MODAL_SCOPES)[number];
 
-/** The id of a Settings page: its scope and the last segment of its path. */
+/** The id of a Settings page: its scope and its path below `/settings`. */
 export function getSettingsModalPageId(
   scope: SettingsModalScope,
   page: string,
+  subpage?: string,
 ): string {
-  return `${scope}/${page}`;
+  return subpage ? `${scope}/${page}/${subpage}` : `${scope}/${page}`;
 }
 
-/** Splits `organization/general`; `null` when it is not shaped like one. */
+/** Splits `brand/agent/context`; `null` when it is not shaped like one. */
 export function parseSettingsModalPageId(
   value: string | null | undefined,
-): { page: string; scope: SettingsModalScope } | null {
+): { page: string; scope: SettingsModalScope; subpage?: string } | null {
   if (typeof value !== 'string') {
     return null;
   }
-  const [scope, page, ...rest] = value.split('/');
+  const [scope, page, subpage, ...rest] = value.split('/');
   if (
     !page ||
+    subpage === '' ||
     rest.length > 0 ||
     !(SETTINGS_MODAL_SCOPES as readonly string[]).includes(scope)
   ) {
     return null;
   }
 
-  return { page, scope: scope as SettingsModalScope };
+  return {
+    page,
+    scope: scope as SettingsModalScope,
+    ...(subpage ? { subpage } : {}),
+  };
 }
 
 /**

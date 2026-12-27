@@ -27,6 +27,8 @@ const otherOrgId = testId('org', 2);
 const callerUserId = testId('user');
 // A member of the caller's own organization.
 const memberId = testId('member');
+const colleagueId = testId('member', 3);
+const removedMemberId = testId('member', 4);
 // A real, well-formed member id that belongs to `otherOrgId`.
 const foreignMemberId = testId('member', 2);
 
@@ -43,198 +45,182 @@ const makeUser = (overrides: Record<string, unknown> = {}): User =>
 const makeRequest = (): Request =>
   ({ originalUrl: `/members/${memberId}` }) as unknown as Request;
 
-const mockMembersService = {
-  findAll: vi.fn(),
-  findOne: vi.fn(),
-} as unknown as MembersService;
+const person = (firstName: string) => ({
+  email: `${firstName.toLowerCase()}@example.com`,
+  firstName,
+  handle: firstName.toLowerCase(),
+  lastName: 'Example',
+});
 
-const mockInvitationService = {
-  listInvitations: vi.fn(),
-  resendInvitation: vi.fn(),
-  revokeInvitation: vi.fn(),
-} as unknown as InvitationService;
+const roster = [
+  {
+    id: memberId,
+    isDeleted: false,
+    organizationId: callerOrgId,
+    user: person('Dana'),
+    userId: callerUserId,
+  },
+  {
+    id: colleagueId,
+    isDeleted: false,
+    organizationId: callerOrgId,
+    user: person('Robin'),
+    userId: testId('user', 2),
+  },
+  {
+    id: removedMemberId,
+    isDeleted: true,
+    organizationId: callerOrgId,
+    user: person('Dana'),
+    userId: testId('user', 3),
+  },
+  {
+    id: foreignMemberId,
+    isDeleted: false,
+    organizationId: otherOrgId,
+    user: person('Dana'),
+    userId: testId('user', 4),
+  },
+];
 
-const mockLoggerService = createMockLogger();
+type Where = Record<string, unknown>;
 
-function buildController() {
-  return new MembersController(
-    mockMembersService,
-    mockInvitationService,
-    mockLoggerService,
+/** Applies the Prisma filters this controller sends to an in-memory row. */
+function matches(row: Where, where: Where): boolean {
+  return Object.entries(where).every(([key, expected]) => {
+    if (key === 'AND') {
+      return (expected as Where[]).every((part) => matches(row, part));
+    }
+    if (key === 'OR') {
+      return (expected as Where[]).some((part) => matches(row, part));
+    }
+    if (typeof expected !== 'object' || expected === null) {
+      return row[key] === expected;
+    }
+    if ('contains' in expected) {
+      const filter = expected as { contains: string; mode?: string };
+      const fold = (text: string) =>
+        filter.mode === 'insensitive' ? text.toLowerCase() : text;
+      return fold(String(row[key])).includes(fold(filter.contains));
+    }
+    return matches(row[key] as Where, expected as Where);
+  });
+}
+
+function setup() {
+  const reads: Where[] = [];
+  const membersService = {
+    findAll: async (query: { where: Where }) => {
+      reads.push(query);
+      return { docs: roster.filter((row) => matches(row, query.where)) };
+    },
+    findOne: async (where: Where) => {
+      reads.push(where);
+      return roster.find((row) => matches(row, where)) ?? null;
+    },
+  } as unknown as MembersService;
+  const controller = new MembersController(
+    membersService,
+    {} as InvitationService,
+    createMockLogger(),
     brandAccessFixture(),
   );
+  const list = async (query: Record<string, unknown> = {}) => {
+    const page = (await controller.findAll(
+      query as never,
+      makeRequest(),
+      makeUser(),
+    )) as unknown as { docs: { id: string }[] };
+    return page.docs.map((member) => member.id);
+  };
+  return { controller, list, reads };
 }
 
 async function expectNotFound(promise: Promise<unknown>): Promise<void> {
-  await expect(promise).rejects.toThrow(HttpException);
-  await promise.catch((error: HttpException) => {
-    expect(error.getStatus()).toBe(HttpStatus.NOT_FOUND);
-  });
+  const error = await promise.then(
+    () => undefined,
+    (reason: unknown) => reason,
+  );
+  expect(error).toBeInstanceOf(HttpException);
+  expect((error as HttpException).getStatus()).toBe(HttpStatus.NOT_FOUND);
 }
 
 describe('MembersController.findOne — cross-tenant scoping', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+  it('returns a member of the caller organization', async () => {
+    const { controller } = setup();
+
+    await expect(
+      controller.findOne(makeRequest(), makeUser(), memberId),
+    ).resolves.toMatchObject({ id: memberId, organizationId: callerOrgId });
   });
 
-  it('scopes the lookup to the caller organization and excludes soft-deleted rows', async () => {
-    const controller = buildController();
-    vi.mocked(mockMembersService.findOne).mockResolvedValue({
-      id: memberId,
-      isActive: true,
-      isDeleted: false,
-      organizationId: callerOrgId,
-      userId: callerUserId,
-    } as never);
+  // 404, never 403: a 403 would confirm the id exists in another organization.
+  it.each([
+    ['belongs to another organization', foreignMemberId],
+    ['was removed', removedMemberId],
+  ])('returns 404 for a member that %s', async (_case, id) => {
+    const { controller } = setup();
 
-    await controller.findOne(makeRequest(), makeUser(), memberId);
-
-    expect(mockMembersService.findOne).toHaveBeenCalledWith({
-      id: memberId,
-      isDeleted: false,
-      organizationId: callerOrgId,
-    });
+    await expectNotFound(controller.findOne(makeRequest(), makeUser(), id));
   });
 
-  it('returns 404 for a member id belonging to another organization', async () => {
-    const controller = buildController();
-    // `foreignMemberId` exists, but in `otherOrgId`. The caller's org-scoped
-    // filter matches nothing, so the service resolves null and the controller
-    // must 404 — never leak the foreign roster row, and never report 403,
-    // which would confirm the id exists elsewhere.
-    vi.mocked(mockMembersService.findOne).mockResolvedValue(null);
+  it.each([
+    ['the session has no organization', { organizationId: '' }, memberId],
+    ['the member id is malformed', {}, 'not-an-entity-id'],
+  ])('returns 404 without reading when %s', async (_case, session, id) => {
+    const { controller, reads } = setup();
 
     await expectNotFound(
-      controller.findOne(makeRequest(), makeUser(), foreignMemberId),
+      controller.findOne(makeRequest(), makeUser(session), id),
     );
-
-    expect(mockMembersService.findOne).toHaveBeenCalledWith({
-      id: foreignMemberId,
-      isDeleted: false,
-      organizationId: callerOrgId,
-    });
-    expect(mockMembersService.findOne).not.toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: otherOrgId }),
-    );
-  });
-
-  it('never issues an unscoped read when the session carries no organization', async () => {
-    const controller = buildController();
-
-    await expectNotFound(
-      controller.findOne(
-        makeRequest(),
-        makeUser({ organizationId: '' }),
-        memberId,
-      ),
-    );
-
-    expect(mockMembersService.findOne).not.toHaveBeenCalled();
-  });
-
-  it('returns 404 for a malformed member id without querying', async () => {
-    const controller = buildController();
-
-    await expectNotFound(
-      controller.findOne(makeRequest(), makeUser(), 'not-an-entity-id'),
-    );
-
-    expect(mockMembersService.findOne).not.toHaveBeenCalled();
+    expect(reads).toEqual([]);
   });
 });
 
 describe('MembersController.findAll — organization roster', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
   it('lists the caller organization roster, not the caller own memberships', async () => {
-    const controller = buildController();
-    vi.mocked(mockMembersService.findAll).mockResolvedValue({
-      docs: [],
-    } as never);
+    const { list } = setup();
 
-    await controller.findAll({} as never, makeRequest(), makeUser());
-
-    // Exactly the org scope — no `userId` filter.
-    expect(mockMembersService.findAll).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { isDeleted: false, organizationId: callerOrgId },
-      }),
-      expect.anything(),
-    );
+    expect(await list()).toEqual([memberId, colleagueId]);
   });
 
-  it('narrows the roster to members whose name, handle or email match the search', async () => {
-    const controller = buildController();
-    vi.mocked(mockMembersService.findAll).mockResolvedValue({
-      docs: [],
-    } as never);
+  it.each([
+    ['first name', ' dana ', [memberId]],
+    ['email', 'ROBIN@example', [colleagueId]],
+    ['last name', 'example', [memberId, colleagueId]],
+    ['nothing', 'nobody', []],
+  ])('narrows the roster to a search on %s', async (_case, search, ids) => {
+    const { list } = setup();
 
-    await controller.findAll(
-      { search: ' dana ' } as never,
-      makeRequest(),
-      makeUser(),
-    );
-
-    const insensitive = (column: string) => ({
-      user: { [column]: { contains: 'dana', mode: 'insensitive' } },
-    });
-    expect(mockMembersService.findAll).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          AND: [
-            {
-              OR: [
-                insensitive('email'),
-                insensitive('firstName'),
-                insensitive('handle'),
-                insensitive('lastName'),
-              ],
-            },
-          ],
-          isDeleted: false,
-          organizationId: callerOrgId,
-        },
-      }),
-      expect.anything(),
-    );
+    expect(await list({ search })).toEqual(ids);
   });
 
   it('loads identity-only user fields, the role and active brand assignments', async () => {
-    const controller = buildController();
-    vi.mocked(mockMembersService.findAll).mockResolvedValue({
-      docs: [],
-    } as never);
+    const { list, reads } = setup();
 
-    await controller.findAll({} as never, makeRequest(), makeUser());
+    await list();
 
-    expect(mockMembersService.findAll).toHaveBeenCalledWith(
-      expect.objectContaining({
-        include: {
-          brands: {
-            select: { id: true, label: true, slug: true },
-            where: { isDeleted: false, organizationId: callerOrgId },
-          },
-          role: true,
-          user: {
-            select: {
-              avatar: true,
-              email: true,
-              firstName: true,
-              handle: true,
-              id: true,
-              lastName: true,
-            },
-          },
+    expect(reads[0]?.include).toEqual({
+      brands: {
+        select: { id: true, label: true, slug: true },
+        where: { isDeleted: false, organizationId: callerOrgId },
+      },
+      role: true,
+      user: {
+        select: {
+          avatar: true,
+          email: true,
+          firstName: true,
+          handle: true,
+          id: true,
+          lastName: true,
         },
-      }),
-      expect.anything(),
-    );
+      },
+    });
   });
 
   it('fails closed with 404 when the session has no organization', async () => {
-    const controller = buildController();
+    const { controller, reads } = setup();
 
     await expectNotFound(
       controller.findAll(
@@ -243,6 +229,6 @@ describe('MembersController.findAll — organization roster', () => {
         makeUser({ organizationId: undefined }),
       ),
     );
-    expect(mockMembersService.findAll).not.toHaveBeenCalled();
+    expect(reads).toEqual([]);
   });
 });

@@ -330,6 +330,20 @@ export const videoModelResolutions: VideoModelResolution[] = [
   },
 ];
 
+/**
+ * Models that always render one size and have no resolution input. They offer
+ * no choice, so they stay out of the table above and nothing is dispatched.
+ */
+const FIXED_VIDEO_RESOLUTIONS: Readonly<Record<string, string>> = {
+  [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH]: '720p',
+  [MODEL_KEYS.REPLICATE_MINIMAX_H3_HIGHSPEED]: '768P',
+};
+
+/** The only size a model without a resolution input renders, when known. */
+export function getFixedVideoResolution(model: string): string | undefined {
+  return FIXED_VIDEO_RESOLUTIONS[model];
+}
+
 function findModelConfig(model: string): VideoModelResolution | undefined {
   return videoModelResolutions.find((config) => config.model === model);
 }

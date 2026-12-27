@@ -33,7 +33,6 @@ import { EntityLeaderboardService } from '@api/endpoints/analytics/entity-leader
 import { XGrowthReportService } from '@api/endpoints/analytics/x-growth-report/x-growth-report.service';
 import { CacheModule } from '@api/services/cache/cache.module';
 import { InstagramModule } from '@api/services/integrations/instagram/instagram.module';
-import { PinterestModule } from '@api/services/integrations/pinterest/pinterest.module';
 import { StripeCoreModule } from '@api/services/integrations/stripe/stripe-core.module';
 import { TiktokModule } from '@api/services/integrations/tiktok/tiktok.module';
 import { TwitterModule } from '@api/services/integrations/twitter/twitter.module';
@@ -71,7 +70,6 @@ import { Module } from '@nestjs/common';
 
     // Platform integration modules (needed for external API analytics)
     InstagramModule,
-    PinterestModule,
     // Stripe is read-only here: BusinessAnalyticsService prefers real charge
     // data for revenue when a Stripe client is configured. Use the leaf
     // client module so analytics does not close a StripeModule ring.
