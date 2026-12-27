@@ -664,7 +664,7 @@
         "CANCELLED": "abgebrochen"
       },
       "discardBatch": "Batch verwerfen",
-      "learningSignals": "Geschrieben mit {approvals, plural, one {# genehmigten Entwurf} other {# genehmigten Entwürfen}} aus früheren Prüfungen.",
+      "learningSignals": "Geschrieben mit {approvals, plural, =0 {} one {# genehmigten Entwurf} other {# genehmigten Entwürfen}}{refusals, plural, =0 {} other {{approvals, plural, =0 {} other { und }}}}{refusals, plural, =0 {} one {# Ablehnung} other {# Ablehnungen}} aus früheren Prüfungen.",
       "loadFailed": "Die Prüfwarteschlange konnte nicht geladen werden",
       "emptyTitle": "Alles erledigt",
       "emptyDescription": "Neue Entwürfe und Anfragen erscheinen hier, sobald sie ein Ja oder Nein brauchen.",

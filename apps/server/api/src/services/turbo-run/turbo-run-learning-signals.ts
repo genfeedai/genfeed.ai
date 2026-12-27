@@ -1,14 +1,14 @@
 import type { HarnessProfilesService } from '@api/collections/harness-profiles/services/harness-profiles.service';
+import { resolveRefusalLessons } from '@api/collections/harness-profiles/utils/refusal-lessons.util';
 import type { ITurboRunLearningSignals } from '@genfeedai/contracts/interfaces';
 
 /**
- * Counts the earlier approvals the brand's active harness profile holds as
- * positive examples at generation time: an approved draft is kept in
- * `examples.good`, which generation reads, and tracked in `goodFeedback`.
+ * Counts the earlier reviews that shape a batch at generation time: approved
+ * drafts kept in `examples.good` and tracked in `goodFeedback`, and refusals
+ * that `resolveRefusalLessons` turns into directives.
  *
- * Rejections are not counted. They are written only to the `avoidFeedback`
- * audit trail, which generation never reads; telling the reviewer a batch
- * "used" them would be untrue.
+ * A refusal that is too old, too rare or has no picked reason is not counted;
+ * telling the reviewer a batch "used" it would be untrue.
  *
  * Returns undefined without a brand, a profile or any signal: the receipt only
  * exists when there is something to say.
@@ -31,5 +31,9 @@ export async function resolveTurboRunLearningSignals(
     positiveExamples.has(entry.content),
   ).length;
 
-  return approvalCount > 0 ? { approvalCount } : undefined;
+  const { refusalCount } = resolveRefusalLessons(profile?.avoidFeedback);
+
+  return approvalCount > 0 || refusalCount > 0
+    ? { approvalCount, refusalCount }
+    : undefined;
 }
