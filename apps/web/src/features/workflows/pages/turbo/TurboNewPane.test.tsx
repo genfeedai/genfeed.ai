@@ -426,6 +426,20 @@ describe('TurboNewPane', () => {
     await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(1));
   });
 
+  it('links a workflow project to the organization apps while Automation is off', () => {
+    mocks.isIdeasEnabled = false;
+    mocks.settings = {
+      hasOrganizationBilling: true,
+      isReleasePreviewEnabled: true,
+      moduleOverrides: { automation: false },
+    };
+    renderPane();
+
+    expect(
+      screen.getByRole('link', { name: 'Organization apps' }),
+    ).toHaveAttribute('href', '/acme/~/apps/organization');
+  });
+
   it('keeps ideas available while Automation is off', async () => {
     mocks.settings = {
       hasOrganizationBilling: true,

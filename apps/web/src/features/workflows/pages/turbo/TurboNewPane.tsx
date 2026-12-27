@@ -344,7 +344,10 @@ export default function TurboNewPane() {
           href: settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION),
           label: t('manageSubscription'),
         }
-      : { href: APP_ROUTES.APPS.ORGANIZATION, label: t('manageModules') };
+      : {
+          href: orgHref(APP_ROUTES.APPS.ORGANIZATION),
+          label: t('manageModules'),
+        };
   const hasNoWorkflows =
     !isIdeas && isWorkflowEnabled && !loading && workflows.length === 0;
 
@@ -494,7 +497,7 @@ export default function TurboNewPane() {
           <p className="text-center text-sm text-muted-foreground">
             {workflowNotice}{' '}
             <Link
-              href={orgHref(workflowNoticeLink.href)}
+              href={workflowNoticeLink.href}
               className="underline underline-offset-4"
             >
               {workflowNoticeLink.label}

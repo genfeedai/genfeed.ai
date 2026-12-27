@@ -5,6 +5,7 @@ import {
   APP_ROUTES,
   resolveOrganizationModulePresentationAccess,
 } from '@genfeedai/contracts/constants';
+import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useMountedRef } from '@hooks/utils/use-mounted-ref/use-mounted-ref';
 import { Button } from '@ui/primitives/button';
@@ -28,6 +29,7 @@ function OrganizationModulePreferenceBody({
 }: OrganizationModulePreferenceGateProps) {
   const { organizationId, settings, settingsLoading, refreshSettings } =
     useBrand();
+  const { orgHref } = useOrgUrl();
   const settingsHref = useSettingsHref();
   const t = useTranslations('common.settings.organizationModules');
   const { flags: platformFlags } = useFeatureFlagContext();
@@ -104,11 +106,11 @@ function OrganizationModulePreferenceBody({
       ) : isUnreleased ? null : (
         <Button asChild>
           <Link
-            href={settingsHref(
+            href={
               isSubscriptionRequired
-                ? APP_ROUTES.SETTINGS.SUBSCRIPTION
-                : APP_ROUTES.APPS.ORGANIZATION,
-            )}
+                ? settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)
+                : orgHref(APP_ROUTES.APPS.ORGANIZATION)
+            }
           >
             {t(isSubscriptionRequired ? 'manageSubscription' : 'manageModules')}
           </Link>
