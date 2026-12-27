@@ -1,5 +1,4 @@
 import { useAgentApiService } from '@genfeedai/agent/components/AgentApiServiceContext';
-import { AgentErrorMessage } from '@genfeedai/agent/components/AgentErrorMessage';
 import type { TurboRunDraftDecisionProps } from '@genfeedai/agent/models/turbo-run-decision.model';
 import type { TurboRunItemDecision } from '@genfeedai/agent/services/agent-api.types';
 import {
@@ -13,6 +12,7 @@ import {
 } from '@genfeedai/contracts';
 import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Textarea } from '@ui/primitives/textarea';
 import { Check, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -71,7 +71,7 @@ export function TurboRunDraftDecision({
   if (decision !== ReviewDecision.UNSET) {
     return (
       <div className="flex flex-wrap items-center gap-1.5">
-        <p className="mr-1 text-xs text-muted-foreground" role="status">
+        <InlineMessage className="mr-1" size="xs" tone="muted">
           {decision === ReviewDecision.APPROVED
             ? translate(item.scheduledDate ? 'approved' : 'approvedNoDate')
             : decision === ReviewDecision.REQUEST_CHANGES
@@ -82,7 +82,7 @@ export function TurboRunDraftDecision({
                     reason: translate(`reasons.${item.rejectionReason}`),
                   })
                 : translate('refused')}
-        </p>
+        </InlineMessage>
         {children}
       </div>
     );
@@ -199,7 +199,11 @@ export function TurboRunDraftDecision({
         </div>
       ) : null}
 
-      {error ? <AgentErrorMessage message={error} /> : null}
+      {error ? (
+        <InlineMessage size="xs" tone="error">
+          {error}
+        </InlineMessage>
+      ) : null}
     </div>
   );
 }
