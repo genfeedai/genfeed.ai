@@ -137,6 +137,8 @@ export interface StoredPublicYoutubeHighlight {
 
 export interface StoredPublicYoutubePreview
   extends IPublicYoutubeClipperPreview {
+  /** Set while `jobId` is the vertical conversion that follows the cut. */
+  readonly isVerticalJob?: boolean;
   readonly jobId?: string;
   readonly s3Key?: string;
 }
@@ -526,6 +528,7 @@ export class PublicClipperToolStoreService {
   private readPreview(value: unknown): StoredPublicYoutubePreview {
     const preview = this.readRecord(value);
     return {
+      ...(preview.isVerticalJob === true ? { isVerticalJob: true } : {}),
       ...(preview.jobId === undefined
         ? {}
         : { jobId: this.readNonEmptyString(preview.jobId) }),
