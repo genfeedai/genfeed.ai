@@ -187,7 +187,7 @@ export default function ProviderBalances({
             variant={tones[row.status]}
             className={
               row.lastRefusalAt
-                ? 'h-auto min-h-5 whitespace-normal py-0.5 text-left'
+                ? 'h-auto min-h-5 whitespace-normal py-0.5 text-left sm:whitespace-nowrap'
                 : undefined
             }
           >
