@@ -1447,22 +1447,6 @@
     "updateFailed": "Échec de la mise à jour. Veuillez réessayer."
   },
   "home": {
-    "activity": {
-      "empty": "Aucune activité récente pour l'instant.",
-      "open": "Voir l'activité",
-      "title": "Activité récente",
-      "unavailable": "L'activité récente est temporairement indisponible. Les résumés des approbations, de la publication et des identifiants restent disponibles.",
-      "modulesLabel": "Modules d’activité",
-      "fullHistory": "Historique complet",
-      "openObject": "Ouvrir {title}",
-      "modules": {
-        "all": "Toute l’activité",
-        "library": "Bibliothèque",
-        "publishing": "Publication",
-        "automation": "Automatisation",
-        "discovery": "Découverte"
-      }
-    },
     "approvals": {
       "empty": "Rien n'attend d'être relu.",
       "open": "Ouvrir la file",
@@ -1495,36 +1479,7 @@
       "accountNeedsReconnect": "{account} doit être reconnecté"
     },
     "credentials": {
-      "addBrand": "Ajouter une marque",
-      "empty": "Aucun compte n'est encore connecté.",
-      "loading": "Chargement de l'état des identifiants…",
-      "manage": "Gérer les comptes",
-      "reconnect": "Reconnecter",
-      "title": "Comptes",
-      "unavailable": "L'état des identifiants est temporairement indisponible. Les résumés des approbations, de la publication et de l'activité restent disponibles.",
-      "attentionAbove": "Les problèmes de compte figurent dans la file ci-dessus."
-    },
-    "publishing": {
-      "empty": "Aucune publication pour l'instant. Créez une publication pour commencer à publier.",
-      "open": "Ouvrir la publication",
-      "title": "Publication",
-      "unavailable": "Impossible de charger l'état de la publication. L'état des identifiants et l'activité restent disponibles.",
-      "addBrand": "Ajoutez une marque avant d'ouvrir la publication propre à une marque."
-    },
-    "schedule": {
-      "empty": "Rien n'est planifié pour les 7 prochains jours.",
-      "open": "Ouvrir le calendrier",
-      "title": "7 prochains jours",
-      "unavailable": "Le planning à venir est temporairement indisponible. Les résumés des approbations, de la publication et des identifiants restent disponibles.",
-      "retry": "Réessayer le planning à venir",
-      "scheduled": "planifié"
-    },
-    "metrics": {
-      "readyToReview": "Prêt à relire",
-      "pendingPosts": "Publications en attente",
-      "active": "Actifs",
-      "failedToday": "Échecs aujourd'hui",
-      "needAttention": "À examiner"
+      "reconnect": "Reconnecter"
     },
     "timeUnavailable": "Heure indisponible"
   },

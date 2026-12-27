@@ -24,7 +24,8 @@ const ORGANIZATION_WORKSPACE_OVERVIEW_ADAPTER = Object.freeze({
 
 const BRAND_WORKSPACE_OVERVIEW_ADAPTER = Object.freeze({
   canonicalFallback: 'same-route',
-  description: 'Tasks, activity, inbox, and trends for this brand.',
+  description:
+    'Results from every connected account, and what needs attention.',
   key: 'brand-workspace-overview',
   managementMode: 'canonical-route',
   scope: 'brand',

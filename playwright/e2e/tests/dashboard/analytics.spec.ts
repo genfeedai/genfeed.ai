@@ -5,18 +5,20 @@ import { createPlaywrightApiRoutePattern } from '../../config/environment';
 import {
   mockActiveSubscription,
   mockAnalyticsData,
+  mockBrandWithAccount,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { DashboardPage } from '../../pages/dashboard.page';
 import { brandPath } from '../../utils/app-chrome';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
-/** Workspace attention, activity, error isolation and cached reads. API calls are mocked. */
+/** Workspace attention, brand results, error isolation and cached reads. API calls are mocked. */
 
 const BOOTSTRAP_OVERVIEW = createPlaywrightApiRoutePattern(
   'auth/bootstrap/overview',
 );
-const ACTIVITIES = createPlaywrightApiRoutePattern('activities\\?');
+const ACCOUNTS = createPlaywrightApiRoutePattern('analytics/accounts\\?');
+const TOP_POSTS = createPlaywrightApiRoutePattern('analytics/top\\?');
 
 async function expectSeededAttention(
   dashboardPage: DashboardPage,
@@ -73,6 +75,7 @@ test.describe('Dashboard Analytics', () => {
       plan: 'pro',
     });
     await mockAnalyticsData(authenticatedPage);
+    await mockBrandWithAccount(authenticatedPage);
   });
 
   test.describe('Attention queue', () => {
@@ -89,20 +92,8 @@ test.describe('Dashboard Analytics', () => {
     });
   });
 
-  test.describe('Activity Feed', () => {
-    test('should display activity section', async ({ authenticatedPage }) => {
-      const dashboardPage = new DashboardPage(authenticatedPage);
-
-      await dashboardPage.goto();
-      await assertNoErrorBoundaryFallback(authenticatedPage, dashboardPage.url);
-
-      await expect(dashboardPage.activitySection).toBeVisible();
-      await expect(dashboardPage.activitySection).toContainText(
-        'Recent activity',
-      );
-    });
-
-    test('should display activity items', async ({
+  test.describe('Brand results', () => {
+    test('shows the totals, the accounts and the published posts', async ({
       authenticatedPage,
     }, testInfo) => {
       const dashboardPage = new DashboardPage(authenticatedPage);
@@ -110,67 +101,41 @@ test.describe('Dashboard Analytics', () => {
       await dashboardPage.goto();
       await assertNoErrorBoundaryFallback(authenticatedPage, dashboardPage.url);
 
-      await expect(dashboardPage.activityItem).toHaveCount(3);
-      await expect(dashboardPage.activityItem.nth(0)).toContainText(
-        'Generated a video',
+      await expect(
+        dashboardPage.performanceSection.getByRole('region', {
+          name: 'Totals',
+        }),
+      ).toBeVisible();
+      await expect(dashboardPage.accountRow).toHaveCount(1);
+      await expect(dashboardPage.accountRow).toContainText('Mock account');
+      await expect(dashboardPage.publishedRow).toHaveCount(2);
+      await expect(dashboardPage.publishedRow.nth(0)).toContainText(
+        'Launch day recap',
       );
-      await expect(dashboardPage.activityItem.nth(1)).toContainText(
-        'Generated an image',
-      );
-      await expect(dashboardPage.activityItem.nth(2)).toContainText(
-        'Subscription credits',
-      );
-      await captureEvidence(authenticatedPage, testInfo, 'workspace-activity');
+      await expect(dashboardPage.publishedRow.nth(0)).toContainText('12K');
+      await captureEvidence(authenticatedPage, testInfo, 'brand-results');
     });
 
-    test('should show activity timestamps', async ({ authenticatedPage }) => {
-      const dashboardPage = new DashboardPage(authenticatedPage);
-
-      await dashboardPage.goto();
-      await assertNoErrorBoundaryFallback(authenticatedPage, dashboardPage.url);
-
-      // Every seeded activity has a fixed past `createdAt`, rendered by
-      // `DateText` as the short date ("Nov 23, 8:27 AM", or "Nov 23, 2025"
-      // for another year) — not its "Time unavailable" fallback.
-      await expect(dashboardPage.activityItem).toHaveCount(3);
-      for (const row of await dashboardPage.activityItem.all()) {
-        await expect(row.locator('time')).toHaveText(
-          /^[A-Z][a-z]{2} \d{1,2}, (\d{1,2}:\d{2} [AP]M|\d{4})$/,
-        );
-      }
-      await expect(dashboardPage.activitySection).not.toContainText(
-        'Time unavailable',
-      );
-    });
-
-    test('should handle empty activity state', async ({
+    test('reads the results again for another period', async ({
       authenticatedPage,
     }) => {
       const dashboardPage = new DashboardPage(authenticatedPage);
-
-      const seen = await interceptApi(
-        authenticatedPage,
-        ACTIVITIES,
-        async (route) => {
-          await route.fulfill({
-            body: JSON.stringify({
-              data: [],
-              meta: { page: 1, pageSize: 5, totalCount: 0 },
-            }),
-            contentType: 'application/json',
-            status: 200,
-          });
-        },
+      const seen = await interceptApi(authenticatedPage, TOP_POSTS, (route) =>
+        route.fallback(),
       );
 
       await dashboardPage.goto();
-      await assertNoErrorBoundaryFallback(authenticatedPage, dashboardPage.url);
+      await expect(dashboardPage.publishedRow).toHaveCount(2);
+      const startOf = (url?: string) =>
+        url ? new URL(url).searchParams.get('startDate') : null;
+      const before = startOf(seen.at(-1));
 
-      await expect(
-        dashboardPage.activitySection.getByTestId('workspace-empty-state'),
-      ).toHaveText('No recent activity yet.');
-      await expect(dashboardPage.activityItem).toHaveCount(0);
-      expect(seen.length).toBeGreaterThan(0);
+      await dashboardPage.performanceSection.getByText('7 days').click();
+
+      await expect
+        .poll(() => Date.parse(startOf(seen.at(-1)) ?? ''))
+        .toBeGreaterThan(Date.parse(before ?? ''));
+      await expect(dashboardPage.publishedRow).toHaveCount(2);
     });
   });
 
@@ -229,7 +194,7 @@ test.describe('Dashboard Analytics', () => {
       await assertNoErrorBoundaryFallback(authenticatedPage, dashboardPage.url);
 
       await expectSeededAttention(dashboardPage);
-      await expect(dashboardPage.activityItem).toHaveCount(3);
+      await expect(dashboardPage.publishedRow).toHaveCount(2);
       expect(seen.some((url) => BOOTSTRAP_OVERVIEW.test(url))).toBe(true);
     });
   });
@@ -274,7 +239,7 @@ test.describe('Dashboard Analytics', () => {
           .click();
       }
       await expect(inlineError).toBeVisible();
-      await expect(dashboardPage.activityItem).toHaveCount(3);
+      await expect(dashboardPage.publishedRow).toHaveCount(2);
       expect(seen.length).toBeGreaterThan(0);
       await captureEvidence(
         authenticatedPage,
@@ -283,18 +248,18 @@ test.describe('Dashboard Analytics', () => {
       );
     });
 
-    test('should handle activities API error', async ({
+    test('should handle an accounts API error', async ({
       authenticatedPage,
     }, testInfo) => {
       const dashboardPage = new DashboardPage(authenticatedPage);
 
       const seen = await interceptApi(
         authenticatedPage,
-        ACTIVITIES,
+        ACCOUNTS,
         async (route) => {
           await route.fulfill({
             body: JSON.stringify({
-              errors: [{ title: 'Failed to fetch activities' }],
+              errors: [{ title: 'Failed to fetch accounts' }],
             }),
             contentType: 'application/json',
             status: 500,
@@ -305,12 +270,10 @@ test.describe('Dashboard Analytics', () => {
       await dashboardPage.goto();
       await assertNoErrorBoundaryFallback(authenticatedPage, dashboardPage.url);
 
-      const inlineError = dashboardPage.activitySection.getByRole('alert', {
-        includeHidden: true,
-      });
-      await expect(inlineError).toContainText(
-        'Recent activity is temporarily unavailable.',
+      const inlineError = dashboardPage.performanceSection.getByText(
+        'Account results could not be loaded.',
       );
+      await expect(inlineError).toHaveCount(1);
       const debugDialog = authenticatedPage.getByRole('dialog', {
         name: 'Request failed',
       });
@@ -320,13 +283,13 @@ test.describe('Dashboard Analytics', () => {
           .click();
       }
       await expect(inlineError).toBeVisible();
-      await expect(dashboardPage.activityItem).toHaveCount(0);
+      await expect(dashboardPage.publishedRow).toHaveCount(2);
       await expectSeededAttention(dashboardPage);
       expect(seen.length).toBeGreaterThan(0);
       await captureEvidence(
         authenticatedPage,
         testInfo,
-        'workspace-activity-error',
+        'brand-accounts-error',
       );
     });
   });
@@ -372,7 +335,7 @@ test.describe('Dashboard Analytics', () => {
       await assertNoErrorBoundaryFallback(authenticatedPage, dashboardPage.url);
 
       await expectSeededAttention(dashboardPage);
-      await expect(dashboardPage.activitySection).toBeVisible();
+      await expect(dashboardPage.performanceSection).toBeVisible();
       await captureEvidence(authenticatedPage, testInfo, 'workspace-mobile');
     });
 
@@ -387,7 +350,7 @@ test.describe('Dashboard Analytics', () => {
       await assertNoErrorBoundaryFallback(authenticatedPage, dashboardPage.url);
 
       await expectSeededAttention(dashboardPage);
-      await expect(dashboardPage.activitySection).toBeVisible();
+      await expect(dashboardPage.performanceSection).toBeVisible();
     });
   });
 });
