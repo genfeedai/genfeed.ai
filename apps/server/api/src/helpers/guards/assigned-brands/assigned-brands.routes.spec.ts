@@ -137,7 +137,6 @@ import { HeyGenController } from '@api/services/integrations/heygen/controllers/
 import { OpusProController } from '@api/services/integrations/opuspro/controllers/opuspro.controller';
 import { MediaDeliveryController } from '@api/services/media-urls/media-delivery.controller';
 import { RouterController } from '@api/services/router/router.controller';
-import { SyncController } from '@api/services/sync/sync.controller';
 import { TurboContentController } from '@api/services/turbo-content/turbo-content.controller';
 import { TurboRunController } from '@api/services/turbo-run/turbo-run.controller';
 import { PresignedUploadController } from '@api/services/uploads/presigned-upload.controller';
@@ -1151,9 +1150,6 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [ExpertPathController, 'reviewFirstSystemItem'],
   [GenerationHarnessController, 'get'],
   [GenerationHarnessController, 'set'],
-  [SyncController, 'getStatus'],
-  [SyncController, 'pushWorkflow'],
-  [SyncController, 'pullWorkflow'],
   [TurboContentController, 'createTurboRun'],
   [TurboRunController, 'createTurboRun'],
   [TurboRunController, 'createManualReviewTurboRun'],

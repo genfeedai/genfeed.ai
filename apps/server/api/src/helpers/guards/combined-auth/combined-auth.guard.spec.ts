@@ -761,21 +761,6 @@ describe('CombinedAuthGuard', () => {
     expect(apiKeyAuthGuard.canActivate).not.toHaveBeenCalled();
   });
 
-  it('rejects cloud-required routes in local mode', async () => {
-    guard = await instantiateGuard('local');
-    reflector.getAllAndOverride.mockImplementation(
-      (key: string) => key === 'requiresCloudAuth',
-    );
-    const mockRequest = { headers: {}, ip: '127.0.0.1' };
-    (mockExecutionContext.switchToHttp().getRequest as vi.Mock).mockReturnValue(
-      mockRequest,
-    );
-
-    await expect(guard.canActivate(mockExecutionContext)).rejects.toThrow(
-      UnauthorizedException,
-    );
-  });
-
   describe('with Better Auth enabled on self-host', () => {
     it.each([
       ['loopback', '127.0.0.1'],
@@ -831,21 +816,6 @@ describe('CombinedAuthGuard', () => {
         expect.objectContaining({ id: 'user_auth' }),
       );
       expect(prisma.user.findFirst).not.toHaveBeenCalled();
-    });
-
-    it('rejects a cloud-required route without a token', async () => {
-      guard = await instantiateGuard('hybrid');
-      reflector.getAllAndOverride.mockImplementation(
-        (key: string) => key === 'requiresCloudAuth',
-      );
-      const mockRequest = { headers: {}, ip: '127.0.0.1' };
-      (
-        mockExecutionContext.switchToHttp().getRequest as vi.Mock
-      ).mockReturnValue(mockRequest);
-
-      await expect(guard.canActivate(mockExecutionContext)).rejects.toThrow(
-        'This endpoint requires a cloud connection',
-      );
     });
 
     it.each([
