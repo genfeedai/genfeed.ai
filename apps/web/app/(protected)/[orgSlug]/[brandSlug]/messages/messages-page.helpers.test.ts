@@ -1,13 +1,32 @@
-import { SocialConversationType } from '@genfeedai/contracts';
+import {
+  Platform,
+  SocialConversationType,
+  SocialInboxPlatform,
+} from '@genfeedai/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import {
   getDirectMessageReconnectAccounts,
   getMessagesSyncFeedback,
   getMessagesSyncResultFeedback,
+  MESSAGE_CREDENTIAL_PLATFORMS,
   parseMessagesInboxView,
   parseMessagesSurface,
+  SYNCABLE_MESSAGE_CREDENTIAL_PLATFORMS,
   settleMessagesSyncJobs,
 } from './messages-page.helpers';
+
+it('offers every inbox platform in the account filter and keeps TikTok read-only', () => {
+  expect(MESSAGE_CREDENTIAL_PLATFORMS).toEqual(
+    new Set(Object.values(SocialInboxPlatform)),
+  );
+  expect(SYNCABLE_MESSAGE_CREDENTIAL_PLATFORMS).toEqual(
+    new Set(
+      [...MESSAGE_CREDENTIAL_PLATFORMS].filter(
+        (platform) => platform !== Platform.TIKTOK,
+      ),
+    ),
+  );
+});
 
 describe('parseMessagesInboxView', () => {
   it('accepts every status view and falls back to Inbox', () => {

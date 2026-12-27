@@ -4,6 +4,7 @@ import { UpdateNewsletterSettingsDto } from '@api/collections/newsletter-sends/d
 import { NewsletterSettingsService } from '@api/collections/newsletter-sends/services/newsletter-settings.service';
 import { NewsletterUsageService } from '@api/collections/newsletter-sends/services/newsletter-usage.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -28,6 +29,7 @@ import type { Request } from 'express';
 /** The Newsletter Settings page: sender, footer, welcome email, plan usage (#9723). */
 @AutoSwagger()
 @ApiTags('Newsletters')
+@AssignedBrandsOnly('content')
 @Controller('brands/:brandId/newsletter')
 @UseGuards(RolesGuard)
 @OrganizationModule('publishing')

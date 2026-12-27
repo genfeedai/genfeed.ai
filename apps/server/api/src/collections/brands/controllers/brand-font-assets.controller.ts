@@ -8,6 +8,7 @@ import {
 } from '@api/collections/brands/services/brand-font-assets.service';
 import { FONT_UPLOAD_MAX_BYTES } from '@api/collections/brands/utils/brand-font-upload.util';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -42,6 +43,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiConsumes } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('brands/:brandId/font-assets')
 @UseGuards(RolesGuard)
 @BrandReadScopes()

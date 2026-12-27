@@ -337,7 +337,6 @@ export const MESSAGE_CREDENTIAL_PLATFORMS = new Set([
   Platform.THREADS,
   Platform.TIKTOK,
   Platform.TWITTER,
-  Platform.UNIPILE,
   Platform.YOUTUBE,
 ]);
 /** Platforms Messages can sync. */

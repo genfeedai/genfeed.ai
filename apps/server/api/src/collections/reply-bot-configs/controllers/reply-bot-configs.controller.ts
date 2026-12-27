@@ -21,6 +21,7 @@ import type { ReplyBotConfigDocument } from '@api/collections/reply-bot-configs/
 import { ReplyBotConfigsService } from '@api/collections/reply-bot-configs/services/reply-bot-configs.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -59,6 +60,7 @@ import type { Request } from 'express';
 @AutoSwagger()
 @FeatureFlag(REPLY_BOT_FEATURE_FLAG)
 @OrganizationModule('messages')
+@AssignedBrandsOnly('content')
 @Controller('reply-bot-configs')
 export class ReplyBotConfigsController extends BaseCRUDController<
   ReplyBotConfigDocument,

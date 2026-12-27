@@ -26,6 +26,7 @@ import { StoryboardSlideshowPostService } from '@api/collections/content-runs/se
 import { StoryboardStillsService } from '@api/collections/content-runs/services/storyboard-stills.service';
 import type { RequestWithContext as Request } from '@api/common/middleware/request-context.middleware';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -54,6 +55,7 @@ import {
   Req,
 } from '@nestjs/common';
 
+@AssignedBrandsOnly('content')
 @Controller('brands/:brandId/storyboard-runs')
 @OrganizationModule('storyboard')
 export class StoryboardRunsController {
@@ -407,11 +409,8 @@ export class StoryboardRunsController {
     @Param('runId') runId: string,
     @CurrentUser() user: User,
   ) {
-    return this.capabilities.get(
-      resolveTenantReadScope(user).organizationId,
-      brandId,
-      runId,
-    );
+    const { organizationId } = resolveTenantReadScope(user);
+    return this.capabilities.get(organizationId, brandId, runId);
   }
 
   @Patch(':runId/plan')

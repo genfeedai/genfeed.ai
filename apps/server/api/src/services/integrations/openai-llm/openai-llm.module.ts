@@ -1,3 +1,4 @@
+import { MembersModule } from '@api/collections/members/members.module';
 import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { ByokModule } from '@api/services/byok/byok.module';
 import { OpenAiOAuthController } from '@api/services/integrations/openai-llm/controllers/openai-oauth.controller';
@@ -12,6 +13,7 @@ const BaseModule = createServiceModule(OpenAiLlmService, {
   additionalImports: [
     HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS }),
     ByokModule,
+    MembersModule,
   ],
   additionalProviders: [OpenAiOAuthService],
 });

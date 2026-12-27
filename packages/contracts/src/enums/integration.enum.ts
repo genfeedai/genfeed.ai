@@ -6,7 +6,6 @@ export enum IntegrationPlatform {
   TELEGRAM = 'TELEGRAM',
   SLACK = 'SLACK',
   DISCORD = 'DISCORD',
-  UNIPILE = 'UNIPILE',
   RESTREAM = 'RESTREAM',
 }
 
