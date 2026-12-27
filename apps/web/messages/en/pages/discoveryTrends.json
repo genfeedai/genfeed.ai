@@ -209,6 +209,31 @@
     "views": "Views"
   },
   "outliers": {
+    "match": {
+      "creator": "Creator only",
+      "post": "Post match"
+    },
+    "rankedIntro": "Posts that mention the niche come first. Within each group, counts read in the last week lead. Click a row to open it.",
+    "openings": {
+      "browseTopics": "Browse topics and videos",
+      "noPosts": "No outlier posts match {niche} with these filters. Try another niche or clear the filters.",
+      "choose": "Choose one niche to compare caption openings.",
+      "creators": "Creators",
+      "examples": "Examples",
+      "intro": "First words of captions from the last 45 days. Only posts with a caption or hashtag related to {niche} count.",
+      "median": "Median",
+      "opening": "Opening and formula",
+      "sparse": "Not enough data. No opening type appears across {count} different creators with these filters.",
+      "title": "Caption openings",
+      "types": {
+        "pov": "POV",
+        "question": "Question",
+        "list": "List",
+        "number": "Number",
+        "command": "Command",
+        "versus": "Comparison"
+      }
+    },
     "empty": "No outliers match these filters",
     "filters": {
       "group": "Group by",
@@ -239,6 +264,7 @@
       "textTerms": "{platform} posts open on {platform}, under the creator's name. Genfeed keeps the link, the start of the text and the numbers. Numbers read on {date}."
     },
     "columns": {
+      "countsReadAt": "Counts read",
       "multiple": "Multiple",
       "niche": "Niche",
       "platform": "Platform",

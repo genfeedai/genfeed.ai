@@ -1,11 +1,15 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { Platform } from '@genfeedai/contracts';
-import type { OutlierLibraryPostResponse } from '@genfeedai/contracts/interfaces';
+import type {
+  NicheCaptionOpenings,
+  OutlierLibraryPostResponse,
+} from '@genfeedai/contracts/interfaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   brandNiche: null as string | null,
+  openings: null as NicheCaptionOpenings | null,
   listPosts: vi.fn(),
   openRemix: vi.fn().mockResolvedValue(undefined),
   params: {} as Record<string, string>,
@@ -23,6 +27,10 @@ vi.mock('next-intl', async () => {
     useTranslations: translateFromCatalog,
   };
 });
+
+vi.mock('@hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({ href: (path: string) => `/acme/demo${path}` }),
+}));
 
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({ brandId: 'brand-1' }),
@@ -48,6 +56,7 @@ vi.mock('@hooks/auth/use-authed-query/use-authed-query', () => ({
     );
     return {
       data: {
+        captionOpenings: mocks.openings,
         docs: mocks.posts,
         limit: 100,
         page: 1,
@@ -84,6 +93,15 @@ vi.mock('@/components/analytics/trends/social-media-player', () => ({
 
 import TrendsOutliers from '@/features/trends/outliers/trends-outliers';
 
+const sourceFacet = {
+  key: 'source',
+  label: 'Source',
+  onChange: vi.fn(),
+  options: [{ label: 'Outliers', value: 'outliers' }],
+  selection: 'single',
+  value: 'outliers',
+} as const;
+
 function post(
   id: string,
   overrides: Partial<OutlierLibraryPostResponse> = {},
@@ -107,7 +125,9 @@ function post(
     hashtags: [],
     id,
     likes: null,
+    matchedNiche: null,
     medianViews: 1_000,
+    nicheMatch: null,
     outlierRatio: 12,
     outlierTier: 'breakout',
     platform: Platform.TIKTOK,
@@ -127,6 +147,7 @@ describe('TrendsOutliers', () => {
     vi.clearAllMocks();
     mocks.params = {};
     mocks.brandNiche = null;
+    mocks.openings = null;
     mocks.posts = [
       post('a'),
       post('b', {
@@ -140,7 +161,7 @@ describe('TrendsOutliers', () => {
   });
 
   it('lists each outlier with its multiple, typical post and sample size', () => {
-    render(<TrendsOutliers onSourceChange={vi.fn()} />);
+    render(<TrendsOutliers sourceFacet={sourceFacet} title="Trends" />);
 
     const row = screen.getByRole('row', { name: /Caption a/ });
     expect(within(row).getByText('12x')).toBeInTheDocument();
@@ -151,15 +172,111 @@ describe('TrendsOutliers', () => {
     ).toBeInTheDocument();
   });
 
+  it('distinguishes no niche from too few independent creators', () => {
+    const { unmount } = render(
+      <TrendsOutliers sourceFacet={sourceFacet} title="Trends" />,
+    );
+    expect(screen.getByText(/Choose one niche/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Browse topics and videos' }),
+    ).toHaveAttribute('href', '/acme/demo/discovery/trends?source=trends');
+    unmount();
+    mocks.brandNiche = 'ai';
+    mocks.openings = { groups: [], niche: 'ai' };
+    render(<TrendsOutliers sourceFacet={sourceFacet} title="Trends" />);
+    expect(
+      screen.getByText(/No opening type appears across 3/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('table', { name: 'Caption openings' }),
+    ).toBeNull();
+  });
+
+  it('offers topics and videos when the brand niche has no matching posts', () => {
+    mocks.brandNiche = 'ai';
+    mocks.posts = [];
+    mocks.openings = { groups: [], niche: 'ai' };
+    render(<TrendsOutliers sourceFacet={sourceFacet} title="Trends" />);
+    expect(
+      screen.getByText(/No outlier posts match AI with these filters/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Browse topics and videos' }),
+    ).toHaveAttribute('href', '/acme/demo/discovery/trends?source=trends');
+  });
+
+  it('shows dated examples and tier colours, guarding external links', () => {
+    mocks.params = { niche: 'ai' };
+    mocks.posts = [
+      post('a', { matchedNiche: 'ai', nicheMatch: 'post', views: 1_000_000 }),
+      post('b', { matchedNiche: 'ai', nicheMatch: 'creator', views: 100_000 }),
+    ];
+    const example = {
+      caption: '3 AI tools',
+      countsReadAt: '2026-12-26T00:00:00Z',
+      creator: 'pixel',
+      id: 'one',
+      multiple: 11,
+      url: 'https://example.test/one',
+    };
+    mocks.openings = {
+      niche: 'ai',
+      groups: [
+        {
+          creatorCount: 3,
+          examples: [
+            example,
+            {
+              ...example,
+              creator: 'bad',
+              id: 'two',
+              url: 'javascript:alert(1)',
+            },
+          ],
+          formula: '[Number] ways to [result]',
+          medianMultiple: 8.4,
+          newestCountsReadAt: example.countsReadAt,
+          oldestCountsReadAt: '2026-12-09T00:00:00Z',
+          type: 'list',
+        },
+      ],
+    };
+    render(<TrendsOutliers sourceFacet={sourceFacet} title="Trends" />);
+    const table = within(
+      screen.getByRole('table', { name: 'Caption openings' }),
+    );
+    expect(table.getByText('[Number] ways to [result]')).toBeInTheDocument();
+    expect(table.getByRole('link', { name: '@pixel' })).toHaveAttribute(
+      'href',
+      example.url,
+    );
+    expect(table.queryByRole('link', { name: '@bad' })).toBeNull();
+    expect(table.getByText('8.4x').closest('[data-slot="badge"]')).toHaveClass(
+      'text-info',
+    );
+    expect(screen.getByText('Post match')).toBeInTheDocument();
+    expect(screen.getByText('Creator only')).toBeInTheDocument();
+    expect(screen.getByText('1.0M').closest('[data-slot="badge"]')).toHaveClass(
+      'text-success',
+    );
+    expect(
+      screen.getByText('100.0k').closest('[data-slot="badge"]'),
+    ).toHaveClass('text-info');
+    const row = screen.getByRole('row', { name: /Caption a/ });
+    expect(
+      row.querySelector('time[datetime="2026-11-27T06:00:00.000Z"]'),
+    ).toBeInTheDocument();
+  });
+
   it('counts one outlier in the singular', () => {
     mocks.posts = [post('a')];
-    render(<TrendsOutliers onSourceChange={vi.fn()} />);
+    render(<TrendsOutliers sourceFacet={sourceFacet} title="Trends" />);
 
     expect(screen.getByText('1 outlier')).toBeInTheDocument();
   });
 
   it('reloads the outliers from the Refresh button', () => {
-    render(<TrendsOutliers onSourceChange={vi.fn()} />);
+    render(<TrendsOutliers sourceFacet={sourceFacet} title="Trends" />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
 
@@ -167,7 +284,7 @@ describe('TrendsOutliers', () => {
   });
 
   it('opens a row in its platform player with the read date, and remixes it from the library post', () => {
-    render(<TrendsOutliers onSourceChange={vi.fn()} />);
+    render(<TrendsOutliers sourceFacet={sourceFacet} title="Trends" />);
 
     fireEvent.click(screen.getByRole('row', { name: /Caption a/ }));
 
@@ -197,7 +314,7 @@ describe('TrendsOutliers', () => {
         url: 'https://x.com/creator-x/status/1990000000000000000',
       }),
     ];
-    render(<TrendsOutliers onSourceChange={vi.fn()} />);
+    render(<TrendsOutliers sourceFacet={sourceFacet} title="Trends" />);
 
     fireEvent.click(screen.getByRole('row', { name: /We deleted half/ }));
 
@@ -216,7 +333,7 @@ describe('TrendsOutliers', () => {
 
   it('asks the server for one platform only when exactly one is chosen', () => {
     mocks.params = { platform: 'instagram', tier: 'outlier,breakout' };
-    render(<TrendsOutliers onSourceChange={vi.fn()} />);
+    render(<TrendsOutliers sourceFacet={sourceFacet} title="Trends" />);
 
     expect(mocks.listPosts).toHaveBeenCalledWith(
       { limit: 100, page: 1, platform: 'instagram' },
@@ -226,7 +343,7 @@ describe('TrendsOutliers', () => {
 
   it('never sends a platform the library does not list to the server', () => {
     mocks.params = { platform: 'youtube' };
-    render(<TrendsOutliers onSourceChange={vi.fn()} />);
+    render(<TrendsOutliers sourceFacet={sourceFacet} title="Trends" />);
 
     expect(mocks.listPosts).toHaveBeenCalledWith(
       { limit: 100, page: 1 },
@@ -240,7 +357,7 @@ describe('TrendsOutliers', () => {
       size: 'micro',
       type: 'reel,post',
     };
-    render(<TrendsOutliers onSourceChange={vi.fn()} />);
+    render(<TrendsOutliers sourceFacet={sourceFacet} title="Trends" />);
 
     expect(mocks.listPosts).toHaveBeenCalledWith(
       {
@@ -256,7 +373,9 @@ describe('TrendsOutliers', () => {
 
   it('asks for brands or creators only when exactly one is chosen', () => {
     mocks.params = { postedBy: 'brand' };
-    const { unmount } = render(<TrendsOutliers onSourceChange={vi.fn()} />);
+    const { unmount } = render(
+      <TrendsOutliers sourceFacet={sourceFacet} title="Trends" />,
+    );
     expect(mocks.listPosts).toHaveBeenLastCalledWith(
       { limit: 100, page: 1, postedBy: 'brand' },
       expect.any(AbortSignal),
@@ -264,7 +383,7 @@ describe('TrendsOutliers', () => {
     unmount();
 
     mocks.params = { postedBy: 'creator,brand' };
-    render(<TrendsOutliers onSourceChange={vi.fn()} />);
+    render(<TrendsOutliers sourceFacet={sourceFacet} title="Trends" />);
     expect(mocks.listPosts).toHaveBeenLastCalledWith(
       { limit: 100, page: 1 },
       expect.any(AbortSignal),
@@ -273,7 +392,9 @@ describe('TrendsOutliers', () => {
 
   it('starts on the brand’s own niche, and a cleared niche stays cleared', () => {
     mocks.brandNiche = 'beauty';
-    const { unmount } = render(<TrendsOutliers onSourceChange={vi.fn()} />);
+    const { unmount } = render(
+      <TrendsOutliers sourceFacet={sourceFacet} title="Trends" />,
+    );
     expect(mocks.listPosts).toHaveBeenLastCalledWith(
       { limit: 100, niche: ['beauty'], page: 1 },
       expect.any(AbortSignal),
@@ -281,7 +402,7 @@ describe('TrendsOutliers', () => {
     unmount();
 
     mocks.params = { niche: 'all' };
-    render(<TrendsOutliers onSourceChange={vi.fn()} />);
+    render(<TrendsOutliers sourceFacet={sourceFacet} title="Trends" />);
     expect(mocks.listPosts).toHaveBeenLastCalledWith(
       { limit: 100, page: 1 },
       expect.any(AbortSignal),
@@ -303,7 +424,7 @@ describe('TrendsOutliers', () => {
       }),
       post('plain'),
     ];
-    render(<TrendsOutliers onSourceChange={vi.fn()} />);
+    render(<TrendsOutliers sourceFacet={sourceFacet} title="Trends" />);
 
     expect(
       within(screen.getByRole('row', { name: /Caption niched/ })).getByText(
@@ -317,7 +438,7 @@ describe('TrendsOutliers', () => {
 
   it('shows what the server returned and hides the original link when the stored link is not a web page', () => {
     mocks.posts = [post('bad', { url: 'javascript:alert(1)' })];
-    render(<TrendsOutliers onSourceChange={vi.fn()} />);
+    render(<TrendsOutliers sourceFacet={sourceFacet} title="Trends" />);
 
     fireEvent.click(screen.getByRole('row', { name: /Caption bad/ }));
 

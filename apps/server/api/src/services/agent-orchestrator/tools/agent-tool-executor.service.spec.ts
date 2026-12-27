@@ -1028,9 +1028,13 @@ describe('AgentToolExecutorService', () => {
       trendsService as never,
       { listChoices: vi.fn().mockResolvedValue([]) } as never,
       {
-        listOutlierPage: vi
-          .fn()
-          .mockResolvedValue({ docs: [], limit: 10, page: 1, totalDocs: 0 }),
+        listOutlierPage: vi.fn().mockResolvedValue({
+          captionOpenings: null,
+          docs: [],
+          limit: 10,
+          page: 1,
+          totalDocs: 0,
+        }),
       } as never,
     );
     const generationGateway = {
@@ -5422,7 +5426,12 @@ describe('AgentToolExecutorService', () => {
     expect(result.data).toEqual({
       count: 2,
       newestUpdatedAt: updatedAt.toISOString(),
+      captionOpenings: null,
+      topicScope:
+        'Cached market topics refreshed within the window, including last-good results.',
       note: 'The organization has no brand, so this is the shared market feed, not a niche.',
+      captionOpeningsNote:
+        'Select one outlierNiche to compare caption openings.',
       outlierPaging: { niche: null, page: 1, pageSize: 10, total: 0 },
       outliers: [],
       relevance: 'market',
@@ -5452,12 +5461,11 @@ describe('AgentToolExecutorService', () => {
           'Behind-the-scenes product build · score 78',
         ],
         primaryCta: {
-          href: '/discovery/trends',
+          href: '/discovery/trends?source=trends&relevance=market',
           label: 'Open trends',
         },
         status: 'completed',
-        summaryText:
-          'Loaded 2 TikTok trends from the cached corpus. Open Discovery trends to review the strongest hooks and decide what to remix.',
+        summaryText: 'Found 2 cached TikTok topics.',
         title: 'TikTok trends loaded',
         type: 'completion_summary_card',
       }),
@@ -5496,7 +5504,11 @@ describe('AgentToolExecutorService', () => {
     expect(result.data).toEqual({
       count: 0,
       newestUpdatedAt: null,
+      captionOpenings: null,
+      topicScope:
+        'Cached market topics refreshed within the window, including last-good results.',
       note: 'The organization has no brand, so this is the shared market feed, not a niche.',
+      captionOpeningsNote: 'The outlier library does not cover this platform.',
       outliers: [],
       relevance: 'market',
       timeframe: '24h',
@@ -5510,7 +5522,7 @@ describe('AgentToolExecutorService', () => {
           'Live fetch fallback is disabled for this tool',
         ],
         summaryText:
-          'No YouTube trends are available in the cached corpus right now. Open Discovery trends to confirm source coverage before retrying this task.',
+          'No cached topics matched. Open Trends to review filters and source coverage.',
         title: 'YouTube trends unavailable',
         type: 'completion_summary_card',
       }),
@@ -5542,7 +5554,12 @@ describe('AgentToolExecutorService', () => {
     expect(result.data).toEqual({
       count: 0,
       newestUpdatedAt: null,
+      captionOpenings: null,
+      topicScope:
+        'Cached market topics refreshed within the window, including last-good results.',
       note: 'The organization has no brand, so this is the shared market feed, not a niche.',
+      captionOpeningsNote:
+        'Select one outlierNiche to compare caption openings.',
       outlierPaging: { niche: null, page: 1, pageSize: 10, total: 0 },
       outliers: [],
       relevance: 'market',
@@ -5557,12 +5574,12 @@ describe('AgentToolExecutorService', () => {
           'Live fetch fallback is disabled for this tool',
         ],
         primaryCta: {
-          href: '/discovery/trends',
+          href: '/discovery/trends?source=trends&relevance=market',
           label: 'Open trends',
         },
         status: 'completed',
         summaryText:
-          'No TikTok trends are available in the cached corpus right now. Open Discovery trends to confirm source coverage before retrying this task.',
+          'No cached topics matched. Open Trends to review filters and source coverage.',
         title: 'TikTok trends unavailable',
         type: 'completion_summary_card',
       }),
@@ -6835,9 +6852,13 @@ describe('AgentToolExecutorService', () => {
         } as never,
         { listChoices: vi.fn().mockResolvedValue([]) } as never,
         {
-          listOutlierPage: vi
-            .fn()
-            .mockResolvedValue({ docs: [], limit: 10, page: 1, totalDocs: 0 }),
+          listOutlierPage: vi.fn().mockResolvedValue({
+            captionOpenings: null,
+            docs: [],
+            limit: 10,
+            page: 1,
+            totalDocs: 0,
+          }),
         } as never,
       ),
       new AgentProactiveToolHandler(

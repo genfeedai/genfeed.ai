@@ -103,6 +103,8 @@ describe('outlier library serializer', () => {
       id: 'p',
       likes: 10,
       medianViews: 1000,
+      matchedNiche: 'ai',
+      nicheMatch: 'post',
       outlierRatio: 12,
       outlierTier: 'breakout',
       platform: 'tiktok',
@@ -115,6 +117,8 @@ describe('outlier library serializer', () => {
     }) as Document;
     expect(result.data.attributes).toMatchObject({
       creator: { handle: 'creator' },
+      matchedNiche: 'ai',
+      nicheMatch: 'post',
       outlierRatio: 12,
       outlierTier: 'breakout',
       views: 12000,

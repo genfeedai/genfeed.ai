@@ -27,11 +27,16 @@ export class OutlierLibraryController {
   @ApiKeyReadAccess()
   @Get()
   async list(@Req() request: Request, @Query() query: OutlierLibraryQueryDto) {
-    return serializeCollection(
+    const page = await this.library.listOutlierPage(query);
+    const response = serializeCollection(
       request,
       OutlierLibraryPostSerializer,
-      await this.library.listOutlierPage(query),
+      page,
     );
+    return {
+      ...response,
+      meta: { ...response.meta, captionOpenings: page.captionOpenings },
+    };
   }
 
   /**

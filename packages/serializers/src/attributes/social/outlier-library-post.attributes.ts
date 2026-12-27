@@ -13,6 +13,8 @@ export const outlierLibraryPostAttributes = createEntityAttributes([
   'saves',
   'coverUrl',
   'countsReadAt',
+  'matchedNiche',
+  'nicheMatch',
   'medianViews',
   'sampleSize',
   'outlierRatio',

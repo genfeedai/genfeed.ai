@@ -95,7 +95,7 @@ test.describe('Analytics — Trends (deep interactions)', () => {
       }),
     );
 
-    await authenticatedPage.goto(`${BRAND}/discovery/trends`);
+    await authenticatedPage.goto(`${BRAND}/discovery/trends?source=trends`);
     await expect(
       authenticatedPage.getByText('INSTAGRAM · AVAILABLE'),
     ).toHaveCount(0);
@@ -118,7 +118,10 @@ test.describe('Analytics — Trends (deep interactions)', () => {
   test('trends list filters by platform and opens a trend', async ({
     authenticatedPage,
   }) => {
-    await assertRouteRenders(authenticatedPage, `${BRAND}/discovery/trends`);
+    await assertRouteRenders(
+      authenticatedPage,
+      `${BRAND}/discovery/trends?source=trends`,
+    );
 
     await tryClick(authenticatedPage, '[role="radio"]');
     await tryClick(authenticatedPage, '[role="combobox"]');

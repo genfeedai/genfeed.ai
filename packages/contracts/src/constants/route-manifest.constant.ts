@@ -5,6 +5,7 @@ import type {
   RouteManifestApp,
   RouteManifestGroup,
 } from '../interfaces/ui/route-manifest.interface';
+import { DISCOVERY_TOPICS_HREF } from './routes.constant';
 
 /**
  * The route manifest: the one place a product route is declared. The workspace
@@ -882,7 +883,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
         path: '/discovery/trends/:id',
         scopes: ['brand'],
         title: 'Trend',
-        parent: { label: 'Trends', href: '/discovery/trends' },
+        parent: { label: 'Trends', href: DISCOVERY_TOPICS_HREF },
       },
     ],
   },
