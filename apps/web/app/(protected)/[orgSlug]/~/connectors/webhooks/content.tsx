@@ -31,6 +31,7 @@ import { Pencil, Send } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
+import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 import MixedBadge from '@/features/settings/modal/MixedBadge';
 import {
   areStringSetsEqual,
@@ -41,7 +42,6 @@ import type {
   WebhookFormState,
   WebhookRow,
 } from '@/features/settings/props/webhooks-content.props';
-import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 
 /** The edit page groups the events by what they are about. */
 const WEBHOOK_EVENT_GROUPS: {

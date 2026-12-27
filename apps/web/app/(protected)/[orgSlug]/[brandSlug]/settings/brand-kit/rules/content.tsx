@@ -22,6 +22,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 import type { SavedProfileRef } from '@/features/settings/props/content-rules.props';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
 import ContentRulesDeliverySection from './content-rules-delivery-section';
@@ -30,7 +31,6 @@ import ContentRulesIdentitySection from './content-rules-identity-section';
 import ContentRulesPositioningScorecard from './content-rules-positioning-scorecard';
 import ContentRulesStructureSection from './content-rules-structure-section';
 import ContentRulesThesisSection from './content-rules-thesis-section';
-import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 
 const DEFAULT_PLATFORMS = ['x', 'linkedin', 'instagram', 'tiktok'];
 const DEFAULT_SHORT_FORM = [

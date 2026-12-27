@@ -49,11 +49,11 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import NoAssignedBrandState from '@/components/states/NoAssignedBrandState';
 import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
+import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 import { useAvatarImages } from '@/hooks/data/ingredients/use-avatar-images/use-avatar-images';
 import { useHeyGenCatalog } from '@/hooks/data/integrations/use-heygen-catalog';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 import { useHasNoAssignedBrand } from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
-import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 
 /**
  * Avatars and voices belong to brands, so a member without one gets the notice
