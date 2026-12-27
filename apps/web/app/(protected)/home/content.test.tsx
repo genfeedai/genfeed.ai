@@ -451,7 +451,7 @@ describe('OperationalHomeContent', () => {
     ).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Add a brand' })).toHaveAttribute(
       'href',
-      '/acme/~/settings/brands',
+      '/acme/~/workspace/overview?settings=organization%2Fbrands',
     );
 
     for (const name of ['Attention queue', 'Publishing', 'Accounts']) {

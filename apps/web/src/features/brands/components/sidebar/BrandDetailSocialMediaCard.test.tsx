@@ -34,7 +34,10 @@ vi.mock('next/navigation', async (importOriginal) => ({
 }));
 
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
-  useAuthedService: () => async () => ({ scheduleHistoryImport }),
+  useAuthedService: () => async () => ({
+    getPublishingContext: () => new Promise(() => {}),
+    scheduleHistoryImport,
+  }),
 }));
 
 vi.mock(
@@ -122,7 +125,6 @@ vi.mock('@services/organization/credentials.service', () => ({
   CredentialsService: {
     getInstance: () => ({
       delete: deleteCredential,
-      getPublishingContext: vi.fn(() => new Promise(() => {})),
       listBrandAccountHealth,
       listPostingTimes: vi.fn(async () => []),
     }),

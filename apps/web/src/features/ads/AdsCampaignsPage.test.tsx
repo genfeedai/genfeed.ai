@@ -67,7 +67,7 @@ vi.mock(
 );
 
 vi.mock('@/features/settings/modal/use-settings-modal', () => ({
-  useSettingsModalHref: () => (tab: string) => `/connectors/${tab}`,
+  useSettingsModalHref: () => (tab: string) => `/settings-modal/${tab}`,
 }));
 
 vi.mock('@/hooks/auth/use-user-role/use-user-role', () => ({
@@ -245,7 +245,7 @@ describe('AdsCampaignsPage', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Connect an ad account' }),
     );
-    expect(state.push).toHaveBeenCalledWith('/connectors/socials');
+    expect(state.push).toHaveBeenCalledWith('/settings-modal/brand/accounts');
   });
 
   it('reads nothing from a login without ads access and reconnects that login', async () => {

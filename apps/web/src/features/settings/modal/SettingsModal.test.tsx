@@ -346,11 +346,8 @@ describe('SettingsModal', () => {
     fireEvent.click(close);
     expect(modal.close).toHaveBeenCalled();
     expect(screen.queryByTestId('modal-scope-switchers')).toBeNull();
-    expect(
-      within(screen.getByTestId('settings-modal')).queryByRole('navigation', {
-        name: /breadcrumb/i,
-      }),
-    ).toBeNull();
+    // No crumbs until a page opens a page of its own.
+    expect(screen.getByTestId('settings-modal-trail')).toBeEmptyDOMElement();
   });
 
   it.each(['agent-connections', 'api-keys', 'integrations', 'webhooks'])(

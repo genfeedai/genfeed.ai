@@ -153,7 +153,7 @@ function Report({
             setWeekly(false);
           }}
         />
-        <Link className="underline" href={connectors('socials')}>
+        <Link className="underline" href={connectors('brand/accounts')}>
           {t('connect')}
         </Link>
       </div>

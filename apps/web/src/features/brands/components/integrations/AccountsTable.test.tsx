@@ -103,7 +103,11 @@ function renderTable(props: Partial<AccountsTableProps> = {}) {
 }
 
 const rowOf = (name: string) =>
-  within(screen.getByText(name).closest('tr') as HTMLElement);
+  within(
+    screen
+      .getByRole('button', { name: `Details for ${name}` })
+      .closest('tr') as HTMLElement,
+  );
 
 const openRow = (name: string) =>
   fireEvent.click(screen.getByRole('button', { name: `Details for ${name}` }));
@@ -263,7 +267,7 @@ describe('AccountsTable', () => {
     expect(
       screen.queryByText('Reconnect the LinkedIn account.'),
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText('Account'));
+    fireEvent.click(rowOf('Account').getByText('Account'));
     expect(screen.getByText('Reconnect the LinkedIn account.')).toBeVisible();
     expect(screen.getByText('Permissions: failed')).toBeVisible();
     expect(screen.getByText('Token: pass')).toBeVisible();

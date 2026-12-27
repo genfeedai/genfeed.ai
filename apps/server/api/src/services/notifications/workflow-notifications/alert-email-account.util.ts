@@ -7,6 +7,8 @@ import { fromPrismaCredentialPlatform } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   createBrandAppRoute,
+  SETTINGS_MODAL_PARAM,
+  withModalParam,
 } from '@genfeedai/contracts/constants';
 import { formatAccountHandle } from '@helpers/publisher/connected-account.helper';
 import { traced } from '@libs/tracing/traced';

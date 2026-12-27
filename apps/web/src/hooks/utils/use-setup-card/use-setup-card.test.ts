@@ -166,7 +166,9 @@ describe('useSetupCard', () => {
       (step) => step.key === 'platforms',
     );
 
-    expect(platforms?.href).toBe('/acme/~/settings/brands');
+    expect(platforms?.href).toBe(
+      '/acme/coffee/settings/profile?settings=organization%2Fbrands',
+    );
   });
 
   it('keeps the preferences href following the selected scope', () => {
@@ -183,13 +185,17 @@ describe('useSetupCard', () => {
     mockScope.brandSlug = '';
     rerender();
 
-    expect(hrefFor('platforms')).toBe('/acme/~/settings/brands');
+    expect(hrefFor('platforms')).toBe(
+      '/acme/coffee/settings/profile?settings=organization%2Fbrands',
+    );
     expect(hrefFor('preferences')).toBe('/acme/~/settings/brands');
 
     mockScope.orgSlug = 'bravo';
     rerender();
 
-    expect(hrefFor('platforms')).toBe('/bravo/~/settings/brands');
+    expect(hrefFor('platforms')).toBe(
+      '/acme/coffee/settings/profile?settings=organization%2Fbrands',
+    );
     expect(hrefFor('preferences')).toBe('/bravo/~/settings/brands');
   });
 
