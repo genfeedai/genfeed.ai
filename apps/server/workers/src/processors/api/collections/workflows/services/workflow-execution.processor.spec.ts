@@ -1,3 +1,4 @@
+import { withStoredBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import type { WorkflowExecutionJobData } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import {
   buildLostWorkflowBrandMessage,
@@ -13,6 +14,7 @@ import {
   WORKFLOW_EXECUTION_QUEUE,
 } from '@genfeedai/contracts/queue';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { getFullBrandLimit } from '@libs/prisma/brand-limit.context';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { WorkflowExecutionProcessor } from '@workers/processors/api/collections/workflows/services/workflow-execution.processor';
 import { DelayedError, UnrecoverableError } from 'bullmq';
@@ -378,6 +380,55 @@ describe('WorkflowExecutionProcessor', () => {
   });
 
   describe('process - system workflow jobs', () => {
+    describe('the brands of whoever queued the run', () => {
+      const limitWhileRunning = async (
+        limit: Parameters<typeof withStoredBrandLimit>[1],
+      ) => {
+        let seen: ReturnType<typeof getFullBrandLimit>;
+        mockSystemWorkflowRunner.runWithRegisteredWorkflowModule.mockImplementationOnce(
+          async (_input: unknown, work: () => Promise<unknown>) => {
+            seen = getFullBrandLimit();
+            return work();
+          },
+        );
+        await processor.process(
+          createMockJob(
+            withStoredBrandLimit<WorkflowExecutionJobData>(
+              {
+                systemRun: {
+                  input: {
+                    actionType: 'test',
+                    canonicalId: 'test',
+                    organizationId: 'org-1',
+                    source: 'web',
+                  },
+                },
+                type: 'system-run',
+              },
+              limit,
+            ),
+          ) as never,
+        );
+        return seen;
+      };
+
+      it('hold the run in the worker', async () => {
+        expect(
+          await limitWhileRunning({
+            brandIds: ['brand-1'],
+            sharedCharactersIn: 'org-1',
+          }),
+        ).toMatchObject({
+          brandIds: ['brand-1'],
+          sharedCharactersIn: 'org-1',
+        });
+      });
+
+      it('do not limit a run queued by someone with every brand', async () => {
+        expect(await limitWhileRunning(undefined)).toBeUndefined();
+      });
+    });
+
     describe('expiry before pickup (#5634)', () => {
       const input = {
         actionType: 'agent.autopilot.proactive',

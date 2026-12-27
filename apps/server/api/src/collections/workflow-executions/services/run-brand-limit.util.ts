@@ -90,6 +90,14 @@ export function withStoredBrandLimit<T extends object>(
   } as T;
 }
 
+/** Runs a queued job under the brands of the request or run that queued it. */
+export function runUnderQueuedBrandLimit<T>(job: object, work: () => T): T {
+  const limit = readStoredBrandLimit(job);
+  return limit
+    ? runWithBrandLimit(limit.brandIds, work, limit.sharedCharactersIn)
+    : work();
+}
+
 /** The brands of the API key a saved actor or principal stands for. */
 const readActorBrandLimit = traced(
   'readActorBrandLimit',

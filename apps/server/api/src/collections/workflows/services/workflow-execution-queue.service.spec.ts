@@ -1,3 +1,4 @@
+import { readStoredBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import {
   WorkflowExecutionQueueService,
   workflowSchedulerId,
@@ -25,6 +26,7 @@ import {
   WORKFLOW_BACKGROUND_QUEUE,
 } from '@genfeedai/contracts/queue';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { HttpException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -102,6 +104,37 @@ describe('WorkflowExecutionQueueService', () => {
       mockLogger,
       mockModuleAccess,
     );
+  });
+
+  describe('the brands of whoever queues a system run', () => {
+    const queueRun = () =>
+      service.queueSystemWorkflow(
+        {
+          actionType: 'test',
+          canonicalId: 'test',
+          organizationId: 'org-1',
+          source: 'web',
+        },
+        'brand-job',
+        { dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE },
+      );
+
+    it('travel with the job', async () => {
+      await runWithBrandLimit(['brand-1'], queueRun, 'org-1');
+
+      expect(readStoredBrandLimit(mockQueue.add.mock.calls[0]?.[1])).toEqual({
+        brandIds: ['brand-1'],
+        sharedCharactersIn: 'org-1',
+      });
+    });
+
+    it('are left out when the caller has every brand', async () => {
+      await queueRun();
+
+      expect(
+        readStoredBrandLimit(mockQueue.add.mock.calls[0]?.[1]),
+      ).toBeUndefined();
+    });
   });
 
   describe('trusted module queue admission', () => {

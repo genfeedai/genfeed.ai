@@ -1,4 +1,5 @@
 import { ScheduledConversationRunnerService } from '@api/collections/scheduled-conversations/services/scheduled-conversation-runner.service';
+import { runUnderQueuedBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import {
   WorkflowExecutionJobData,
@@ -185,7 +186,9 @@ export class WorkflowExecutionProcessor extends WorkerHost {
           return await this.processScheduledConversationFire(job);
 
         case 'system-run':
-          return await this.processSystemRun(job);
+          return await runUnderQueuedBrandLimit(data, () =>
+            this.processSystemRun(job),
+          );
 
         default:
           throw new Error(`Unknown workflow execution job type: ${data.type}`);
