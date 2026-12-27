@@ -581,27 +581,26 @@ describe('AgentArtifactReferenceService', () => {
       'post-kept': brandId,
       'post-lost': lostBrandId,
     };
+    // The database client hides rows outside the limit in force.
+    const findRecord = async ({ where }: { where: { id: string } }) => {
+      const recordBrandId = recordBrands[where.id];
+      const limit = getBrandLimit();
+      if (!recordBrandId || (limit && !limit.includes(recordBrandId))) {
+        return null;
+      }
+      return {
+        brandId: recordBrandId,
+        description: `Text of ${where.id}`,
+        id: where.id,
+        ingredients: [],
+        organizationId: orgId,
+      };
+    };
     let messageLimits: Array<readonly string[] | undefined>;
 
     beforeEach(() => {
       messageLimits = [];
-      // The database client hides rows outside the limit in force.
-      prisma.post.findFirst.mockImplementation(
-        async ({ where }: { where: { id: string } }) => {
-          const recordBrandId = recordBrands[where.id];
-          const limit = getBrandLimit();
-          if (!recordBrandId || (limit && !limit.includes(recordBrandId))) {
-            return null;
-          }
-          return {
-            brandId: recordBrandId,
-            description: `Text of ${where.id}`,
-            id: where.id,
-            ingredients: [],
-            organizationId: orgId,
-          };
-        },
-      );
+      prisma.post.findFirst.mockImplementation(findRecord);
       prisma.agentMessage.updateMany.mockImplementation(async () => {
         messageLimits.push(getBrandLimit());
         return { count: 1 };
@@ -653,9 +652,7 @@ describe('AgentArtifactReferenceService', () => {
     ])('leaves out records of a brand they lost: %s', async (kind, message) => {
       if (kind === 'legacy references') {
         // A legacy id is looked up as an ingredient.
-        prisma.ingredient.findFirst.mockImplementation(
-          prisma.post.findFirst.getMockImplementation(),
-        );
+        prisma.ingredient.findFirst.mockImplementation(findRecord);
       }
       storeMessage(message);
 
