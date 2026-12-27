@@ -29,7 +29,6 @@
   "apps/web/src/features/brands/components/brand-kit/BrandKitReviewCard.tsx": 1,
   "apps/web/src/features/brands/components/brand-kit/BrandOsGenerationRulesReview.tsx": 1,
   "apps/web/src/features/brands/components/brand-kit/writing-voice/AgentProfilePromptingFields.tsx": 2,
-  "apps/web/src/features/brands/components/integrations/AccountHistoryImportPanel.tsx": 1,
   "apps/web/src/features/brands/components/sidebar/social-warmup/SocialWarmupCheckItem.tsx": 1,
   "apps/web/src/features/models/components/models/ModelSystemUse.tsx": 1,
   "apps/web/src/features/newsletter/analytics/NewsletterAnalyticsPage.tsx": 1,
