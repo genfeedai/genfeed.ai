@@ -12,14 +12,17 @@ import { ArticlesController } from '@api/collections/articles/controllers/articl
 import { ArticlesTrafficController } from '@api/collections/articles/controllers/articles-traffic.controller';
 import { ArticlesOperationsController } from '@api/collections/articles/controllers/operations/articles-operations.controller';
 import { ArticlesTransformationsController } from '@api/collections/articles/controllers/transformations/articles-transformations.controller';
+import { AvatarsController } from '@api/collections/avatars/controllers/avatars.controller';
 import { BrandMemoryController } from '@api/collections/brand-memory/controllers/brand-memory.controller';
 import { CampaignsController } from '@api/collections/campaigns/controllers/campaigns.controller';
+import { CaptionsController } from '@api/collections/captions/controllers/captions.controller';
 import { ContentLearningController } from '@api/collections/content-learning/controllers/content-learning.controller';
 import { CreativePatternsController } from '@api/collections/creative-patterns/controllers/creative-patterns.controller';
 import { CredentialsPublishingController } from '@api/collections/credentials/controllers/credentials-publishing.controller';
 import { CreditsController } from '@api/collections/credits/controllers/credits.controller';
 import { DistributionsController } from '@api/collections/distributions/controllers/distributions.controller';
 import { EvaluationsController } from '@api/collections/evaluations/controllers/evaluations.controller';
+import { GifsController } from '@api/collections/gifs/controllers/gifs.controller';
 import { CrunImageQuoteController } from '@api/collections/images/controllers/crun-image-quote.controller';
 import { ImagesController } from '@api/collections/images/controllers/images.controller';
 import { ImagesOperationsController } from '@api/collections/images/controllers/operations/images-operations.controller';
@@ -32,6 +35,7 @@ import { IngredientExportsController } from '@api/collections/ingredients/contro
 import { IngredientGenerationCostController } from '@api/collections/ingredients/controllers/ingredient-generation-cost.controller';
 import { IngredientPerceptionController } from '@api/collections/ingredients/controllers/ingredient-perception.controller';
 import { IngredientsController } from '@api/collections/ingredients/controllers/ingredients.controller';
+import { IngredientsMovesController } from '@api/collections/ingredients/controllers/ingredients-moves.controller';
 import { IngredientsOperationsController } from '@api/collections/ingredients/controllers/ingredients-operations.controller';
 import { IngredientsRelationshipsController } from '@api/collections/ingredients/controllers/ingredients-relationships.controller';
 import { IngredientsRestoreController } from '@api/collections/ingredients/controllers/ingredients-restore.controller';
@@ -39,6 +43,9 @@ import { IngredientsTagsController } from '@api/collections/ingredients/controll
 import { InsightsController } from '@api/collections/insights/controllers/insights.controller';
 import { ArticleDeliveriesController } from '@api/collections/long-form-deliveries/controllers/article-deliveries.controller';
 import { NewsletterDeliveriesController } from '@api/collections/long-form-deliveries/controllers/newsletter-deliveries.controller';
+import { MusicsController } from '@api/collections/musics/controllers/musics.controller';
+import { MusicsOperationsController } from '@api/collections/musics/controllers/musics-operations.controller';
+import { MusicsUploadController } from '@api/collections/musics/controllers/musics-upload.controller';
 import { NewslettersController } from '@api/collections/newsletters/controllers/newsletters.controller';
 import { OutliersController } from '@api/collections/outliers/controllers/outliers.controller';
 import { PersonasContentController } from '@api/collections/personas/controllers/personas-content.controller';
@@ -220,6 +227,8 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [PostsRemovalController, 'deletePost'],
   [PostsThreadDraftController, 'draftThread'],
   [PostsTranslationController, 'translatePost'],
+  [IngredientsMovesController, 'listTargets'],
+  [IngredientsMovesController, 'move'],
   [CrunImageQuoteController, 'quote'],
   [ImagesController, 'findAll'],
   [ImagesController, 'findOne'],
@@ -271,6 +280,25 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [VoicesOperationsController, 'generate'],
   [VoicesOperationsController, 'quoteSpeech'],
   [VoicesOperationsController, 'cloneVoice'],
+  [AvatarsController, 'getHeygenVoices'],
+  [AvatarsController, 'getHedraVoices'],
+  [AvatarsController, 'getElevenlabsVoices'],
+  [AvatarsController, 'getHedraAvatars'],
+  [AvatarsController, 'findAll'],
+  [CaptionsController, 'findAll'],
+  [CaptionsController, 'findOne'],
+  [CaptionsController, 'create'],
+  [CaptionsController, 'update'],
+  [CaptionsController, 'remove'],
+  [GifsController, 'findAll'],
+  [GifsController, 'findOne'],
+  [GifsController, 'remove'],
+  [MusicsController, 'findAll'],
+  [MusicsController, 'findOne'],
+  [MusicsController, 'patch'],
+  [MusicsController, 'remove'],
+  [MusicsOperationsController, 'create'],
+  [MusicsUploadController, 'createUpload'],
 ];
 
 describe('content routes', () => {
