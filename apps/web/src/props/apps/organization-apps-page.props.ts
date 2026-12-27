@@ -27,36 +27,16 @@ export interface AppCatalogEntry {
 /** Categories an app is filed under. */
 export type AppCatalogCategoryId = 'create' | 'publish' | 'automate';
 
-/** Abstract mini-illustration drawn on an app's thumbnail. */
-export type PluginThumbnailArt =
-  | 'flow'
-  | 'frames'
-  | 'inbox'
-  | 'layers'
-  | 'motion'
-  | 'prompt'
-  | 'schedule'
-  | 'stats'
-  | 'timeline'
-  | 'trend'
-  | 'trim';
+export type PluginThumbnailSize = 'card' | 'preview';
 
-export type PluginThumbnailTone = 'info' | 'primary' | 'success' | 'warning';
-
-export type PluginThumbnailSize = 'card' | 'standard' | 'preview';
-
-/** Apps-only presentation data for one native app, keyed by app id. */
+/** Apps-only presentation data for one app or module, keyed by its id. */
 export interface AppCatalogPresentation {
-  art: PluginThumbnailArt;
   category: AppCatalogCategoryId;
-  /** Real artwork; replaces the designed tile once an image exists. */
-  thumbnailSrc?: string;
-  tone: PluginThumbnailTone;
+  thumbnailSrc: string;
 }
 
 export interface AppCatalogThumbnailProps {
   appId: OrganizationModuleId | NativeSecondaryAppId;
-  icon: IconComponent;
   label: string;
   size: PluginThumbnailSize;
 }
@@ -73,7 +53,8 @@ export interface AppCatalogActionsProps {
 export type AppCatalogStateProps = Pick<AppCatalogActionsProps, 'app'>;
 
 export interface AppCatalogAccessNoteProps {
-  manageModulesHref: string;
+  /** The Organization tab; absent for members who cannot open it. */
+  manageModulesHref?: string;
   subscriptionHref: string;
   state: AppCatalogEntry['state'];
 }

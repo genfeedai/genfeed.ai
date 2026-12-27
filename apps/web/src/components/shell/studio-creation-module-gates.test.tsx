@@ -70,11 +70,8 @@ describe('Studio creation routes', () => {
         screen.queryByRole('button', { name: 'Create project' }),
       ).not.toBeInTheDocument();
       expect(
-        screen.getByRole('link', { name: 'Organization modules' }),
-      ).toHaveAttribute(
-        'href',
-        expect.stringContaining('settings=organization%2Fgeneral'),
-      );
+        screen.getByRole('link', { name: 'Organization apps' }),
+      ).toHaveAttribute('href', '/acme/~/apps/organization');
       state.settings = {
         hasOrganizationBilling: true,
         isReleasePreviewEnabled: true,

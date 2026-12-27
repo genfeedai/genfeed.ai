@@ -120,6 +120,17 @@ function buildPersonalMenuItems(isDesktop: boolean): SettingsMenuItem[] {
   ];
 }
 
+/**
+ * The Settings modal's Apps page. Only its "All organizations" view lists it:
+ * one organization manages its apps on the Apps page.
+ */
+export const ALL_ORGANIZATIONS_APPS_MENU_ITEM: SettingsMenuItem = {
+  group: 'Organization',
+  label: 'Apps',
+  outline: Grip,
+  pageId: 'organization/modules',
+};
+
 function buildOrganizationMenuItems(
   isEnterprise: boolean,
   showCredits: boolean,
@@ -130,12 +141,6 @@ function buildOrganizationMenuItems(
       pageId: 'organization/general',
       label: 'General',
       outline: Settings,
-    },
-    {
-      group: 'Organization',
-      pageId: 'organization/modules',
-      label: 'Modules',
-      outline: Grip,
     },
     {
       group: 'Organization',

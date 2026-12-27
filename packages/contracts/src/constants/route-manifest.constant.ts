@@ -716,7 +716,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
     productClass: 'control-plane',
     telemetryClass: 'product',
     fallback: '/apps',
-    pages: ['/apps'],
+    pages: ['/apps', { path: '/apps/organization', title: 'Apps' }],
   },
   {
     scopes: ['organization', 'brand'],

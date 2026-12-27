@@ -76,7 +76,7 @@ const ModelsPage = dynamic(
     loading: LOADING,
   },
 );
-const ModulesPage = dynamic(
+const ModulesCard = dynamic(
   () =>
     import(
       '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/organization-modules-card'
@@ -155,7 +155,7 @@ function renderPage(page: string, subpage?: string): ReactElement | null {
     case 'models':
       return <ModelsPage view={subpage} />;
     case 'modules':
-      return <ModulesPage />;
+      return <ModulesCard />;
     case 'referrals':
       return <ReferralsPage />;
     case 'subscription':

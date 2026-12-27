@@ -104,7 +104,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/listening-topics/services/listening-topic-collector.service.spec.ts',
   'apps/server/api/src/collections/listening-topics/services/listening-topics.service.spec.ts',
   'apps/server/api/src/collections/long-form-deliveries/services/long-form-deliveries.service.spec.ts',
-  // convert: The member lookup scoped to the caller's organization that excludes soft-deleted rows is tenancy, so it needs a real-database test; target: members.controller.postgres.spec.ts.
   'apps/server/api/src/collections/musics/services/music-generation.service.spec.ts',
   'apps/server/api/src/collections/optimizers/services/optimizers-cadence-budget.spec.ts',
   'apps/server/api/src/collections/organizations/controllers/organizations-members.controller.authorization.spec.ts',
@@ -163,8 +162,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/workflows/system-workflow-runner.service.spec.ts',
   'apps/server/api/src/endpoints/admin/warmup-accounts/warmup-preparation.service.spec.ts',
   'apps/server/api/src/endpoints/admin/warmup-accounts/warmup-workspace.spec.ts',
-  // convert: Credit hold, release and settlement against late, cancelled and expired generations is a claim protocol, so it needs an interleaving model; target: webhooks.service.model.spec.ts.
-  'apps/server/api/src/endpoints/webhooks/webhooks.service.spec.ts',
   'apps/server/api/src/helpers/decorators/log/log-method.decorator.spec.ts',
   'apps/server/api/src/helpers/filters/http-exception/http-exception.filter.spec.ts',
   'apps/server/api/src/helpers/utils/reference/reference.util.spec.ts',

@@ -13,7 +13,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsModalTrail } from './settings-modal-trail.context';
 
 const modal = vi.hoisted(() => ({
-  hasModules: false,
   hasSelectedRow: false,
   hasSubPage: false,
   runtimeStatus: 'web',
@@ -79,10 +78,6 @@ vi.mock('@/components/shell/modal-organization-scope.context', () => {
     useOptionalModalOrganizationScope: value,
   };
 });
-
-vi.mock('@/components/shell/use-available-rail-apps', () => ({
-  useHasAppsBeyondDashboard: () => modal.hasModules,
-}));
 
 vi.mock(
   '@/hooks/ui/use-desktop-runtime-context/use-desktop-runtime-context',
@@ -180,7 +175,6 @@ import SettingsModal from './SettingsModal';
 
 describe('SettingsModal', () => {
   beforeEach(() => {
-    modal.hasModules = false;
     modal.hasSelectedRow = false;
     modal.hasSubPage = false;
     modal.runtimeStatus = 'web';
@@ -276,10 +270,11 @@ describe('SettingsModal', () => {
     expect(menu().getAllByText('Brand')).toHaveLength(1);
   });
 
-  it('aligns the bare Modules grid with the modal heading', async () => {
-    modal.hasModules = true;
+  it('lists Apps only while changing all organizations at once', async () => {
+    scope.isAllOrganizations = true;
     modal.pageId = 'organization/modules';
     render(<SettingsModal />);
+    expect(menu().getByRole('button', { name: 'Apps' })).toBeInTheDocument();
     const page = await screen.findByTestId('page-stub');
     expect(page).toHaveTextContent('organization:modules');
     expect(page.parentElement).toHaveClass('p-5', 'sm:p-6');
@@ -291,8 +286,8 @@ describe('SettingsModal', () => {
     for (const name of ['General', 'Members']) {
       expect(menu().getByRole('button', { name })).toBeInTheDocument();
     }
-    // Brand and account pages belong to their own gear; Modules needs apps to switch.
-    for (const name of ['Profile', 'Help', 'Modules']) {
+    // Brand and account pages belong to their own gear; one organization manages its apps on Apps.
+    for (const name of ['Profile', 'Help', 'Apps']) {
       expect(menu().queryByRole('button', { name })).toBeNull();
     }
     expect(screen.getByTestId('modal-context-label')).toHaveTextContent(

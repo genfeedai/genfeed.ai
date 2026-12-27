@@ -694,13 +694,12 @@
       }
     },
     "organizationModules": {
-      "adminOnly": "Only owners and admins can change module settings.",
-      "manageApps": "Manage apps",
       "paidPlan": "Paid plan",
       "subscriptionRequired": "Needs a monthly subscription. It stays out of the sidebar until you subscribe.",
       "subscriptionAction": "Subscribe",
-      "shown": "Shown",
-      "hidden": "Hidden",
+      "availableToMembers": "Available to members",
+      "hiddenFromMembers": "Hidden from members",
+      "availabilityToggle": "{app} available to members",
       "loading": "Loading module settings…",
       "saving": "Saving module settings…",
       "saveFailed": "Could not save module settings. Try again.",
@@ -759,8 +758,8 @@
         }
       },
       "disabledTitle": "{module} is hidden for your organization",
-      "disabledHelp": "An owner or admin can show it again in organization settings. Existing projects remain readable and exportable.",
-      "manageModules": "Organization modules",
+      "disabledHelp": "An owner or admin can show it again on the Apps page. Existing projects remain readable and exportable.",
+      "manageModules": "Organization apps",
       "subscriptionTitle": "{module} requires an active paid subscription",
       "subscriptionHelp": "Existing data remains readable and exportable. A paid plan is required to start new work.",
       "manageSubscription": "Manage subscription",
@@ -1738,10 +1737,17 @@
     "loadFailed": "Couldn't load your apps. Reload the page to try again.",
     "loadingApp": "Loading app",
     "organizationDisabled": "Hidden by your organization.",
-    "manageModules": "Organization settings",
+    "manageModules": "Organization apps",
     "subscriptionRequired": "Needs a paid plan.",
     "viewPlans": "View plans",
-    "unavailable": "Unavailable right now."
+    "unavailable": "Unavailable right now.",
+    "tabs": {
+      "label": "Apps sections",
+      "mine": "My apps",
+      "organization": "Organization"
+    },
+    "mineHint": "Choose which apps show in your own sidebar.",
+    "organizationHint": "Turning an app off hides it for everyone in {organization}."
   },
   "appsMenu": {
     "trigger": "CLI and MCP connector",
@@ -2108,7 +2114,7 @@
     "members": "Members",
     "memory": "Memory",
     "models": "Models",
-    "modules": "Modules",
+    "apps": "Apps",
     "postingSets": "Posting sets",
     "profile": "Profile",
     "publishing": "Publishing",

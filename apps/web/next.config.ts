@@ -282,6 +282,15 @@ const config = createAppNextConfig({
         APP_ROUTES.DISCOVERY.ROOT,
       ),
     },
+    // Settings → Modules became the Organization tab of Apps.
+    {
+      destination: createOrganizationAppRoute(
+        ':orgSlug',
+        APP_ROUTES.APPS.ORGANIZATION,
+      ),
+      permanent: true,
+      source: createOrganizationAppRoute(':orgSlug', '/settings/modules'),
+    },
     // Complete-path homes: bare `/[app]` → the `bareRootRedirect` of its route
     // manifest entry. The former Studio apps have no parent: each is its own
     // app (#5502).

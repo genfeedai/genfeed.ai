@@ -46,7 +46,7 @@ vi.mock('next-intl', async () => {
             disabledTitle: '{module} is disabled',
             disabledHelp:
               'An owner or admin can enable this module. Existing projects remain readable and exportable.',
-            manageModules: 'Organization modules',
+            manageModules: 'Organization apps',
             subscriptionTitle: '{module} requires an active paid subscription',
             subscriptionHelp:
               'Existing data remains readable and exportable. A paid plan is required to start new work.',
@@ -107,11 +107,8 @@ describe('credit-based module creation gate', () => {
     expect(state.created).not.toHaveBeenCalled();
     expect(screen.queryByText('Create a project')).not.toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'Organization modules' }),
-    ).toHaveAttribute(
-      'href',
-      expect.stringContaining('settings=organization%2Fgeneral'),
-    );
+      screen.getByRole('link', { name: 'Organization apps' }),
+    ).toHaveAttribute('href', '/acme/~/apps/organization');
   });
   it.each(['clipper', 'editor', 'motion'] as const)(
     'shows %s as not released on cloud without release preview',
@@ -149,7 +146,7 @@ describe('credit-based module creation gate', () => {
     const { rerender } = render(view('playground'));
     expect(state.created).not.toHaveBeenCalled();
     expect(
-      screen.getByRole('link', { name: 'Organization modules' }),
+      screen.getByRole('link', { name: 'Organization apps' }),
     ).toBeInTheDocument();
     state.settings = {
       hasOrganizationBilling: true,

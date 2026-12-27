@@ -391,6 +391,8 @@ export const APP_ROUTES = {
   /** #5502 native app catalog; installation is per organization membership. */
   APPS: {
     ROOT: '/apps',
+    /** Owner/admin tab: which apps the organization offers its members. */
+    ORGANIZATION: '/apps/organization',
   },
   /**
    * The former Studio apps. Each is its own top-level product root

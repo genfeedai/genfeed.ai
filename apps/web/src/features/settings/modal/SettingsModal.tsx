@@ -17,7 +17,6 @@ import {
   getSettingsModalSubpages,
   MULTI_ORG_SETTINGS_PAGE_IDS,
   parseSettingsModalPageId,
-  type SettingsModalPageId,
   type SettingsModalScope,
 } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
@@ -42,10 +41,10 @@ import {
   MultiOrgScopeBanner,
   useModalOrganizationScope,
 } from '@/components/shell/modal-organization-scope.context';
-import { useHasAppsBeyondDashboard } from '@/components/shell/use-available-rail-apps';
 import { WorkspaceContextSidebarRail } from '@/components/workspace-shell/WorkspaceContextSidebar';
 import { translateMenuLabel } from '@/config/menu-labels';
 import {
+  ALL_ORGANIZATIONS_APPS_MENU_ITEM,
   buildSettingsMenuItems,
   type SettingsMenuItem,
 } from '@/config/settings-menu-items.config';
@@ -98,37 +97,38 @@ const PAGE_INSET_CLASS = 'p-5 sm:p-6';
 
 /** The pages of one scope, in menu order. */
 function buildItems({
-  hasModules,
   isAllOrganizations,
   isSubscriptionAvailable,
   scope,
   showCredits,
 }: {
-  hasModules: boolean;
   isAllOrganizations: boolean;
   isSubscriptionAvailable: boolean;
   scope: SettingsModalScope;
   showCredits: boolean;
 }): SettingsMenuItem[] {
-  const isHidden: Partial<Record<SettingsModalPageId, boolean>> = {
-    'organization/modules': !hasModules,
-    'organization/subscription': !isSubscriptionAvailable,
-  };
-
-  return buildSettingsMenuItems({
+  const isAllOrganizationsMenu = scope === 'organization' && isAllOrganizations;
+  const items = buildSettingsMenuItems({
     isDesktop: isDesktopClient(),
     isEnterprise: hasOrganizationBillingHint(),
     scope: SURFACE_BY_SCOPE[scope],
     showCredits,
   }).filter(
     ({ pageId }) =>
-      !isHidden[pageId] &&
-      (!isAllOrganizations ||
-        scope !== 'organization' ||
+      (isSubscriptionAvailable || pageId !== 'organization/subscription') &&
+      (!isAllOrganizationsMenu ||
         MULTI_ORG_SETTINGS_PAGE_IDS.includes(
           parseSettingsModalPageId(pageId)?.page ?? '',
         )),
   );
+
+  // One organization manages its apps on the Apps page. Changing several at
+  // once only exists here, so the modal lists them for "All organizations".
+  if (isAllOrganizationsMenu) {
+    items.splice(1, 0, ALL_ORGANIZATIONS_APPS_MENU_ITEM);
+  }
+
+  return items;
 }
 
 function ScopePage({
@@ -242,7 +242,6 @@ function SettingsModalDialog({
   const translateMenu = useTranslations('common.menu');
   const { brandSlug, orgSlug } = useOrgUrl();
   const { isAllOrganizations } = useModalOrganizationScope();
-  const hasModules = useHasAppsBeyondDashboard();
   const runtime = useDesktopRuntimeContext();
   const isSubscriptionAvailable =
     runtime.status === 'web' || runtime.status === 'ready';
@@ -271,19 +270,12 @@ function SettingsModalDialog({
   const items = useMemo(
     () =>
       buildItems({
-        hasModules,
         isAllOrganizations,
         isSubscriptionAvailable,
         scope,
         showCredits,
       }),
-    [
-      hasModules,
-      isAllOrganizations,
-      isSubscriptionAvailable,
-      scope,
-      showCredits,
-    ],
+    [isAllOrganizations, isSubscriptionAvailable, scope, showCredits],
   );
 
   const requestedItem = requested

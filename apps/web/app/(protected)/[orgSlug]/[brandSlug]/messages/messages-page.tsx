@@ -175,7 +175,7 @@ export default function MessagesPage() {
     !moduleAccess.isAllowed && moduleAccess.reason === 'subscription-required'
       ? settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)
       : !moduleAccess.isAllowed && moduleAccess.reason === 'disabled'
-        ? settingsHref(APP_ROUTES.SETTINGS.MODULES)
+        ? orgHref(APP_ROUTES.APPS.ORGANIZATION)
         : undefined;
   const workspaceNavPanel = useWorkspaceNavPanel();
   const searchParams = useSearchParams();

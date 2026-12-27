@@ -243,13 +243,12 @@
       }
     },
     "organizationModules": {
-      "adminOnly": "Nur Inhaber und Admins können Moduleinstellungen ändern.",
-      "manageApps": "Apps verwalten",
       "paidPlan": "Bezahlter Tarif",
       "subscriptionRequired": "Erfordert ein Monatsabo. Erscheint erst nach dem Abonnieren in der Seitenleiste.",
       "subscriptionAction": "Abonnieren",
-      "shown": "Angezeigt",
-      "hidden": "Ausgeblendet",
+      "availableToMembers": "Für Mitglieder verfügbar",
+      "hiddenFromMembers": "Für Mitglieder ausgeblendet",
+      "availabilityToggle": "{app} für Mitglieder verfügbar",
       "loading": "Moduleinstellungen werden geladen…",
       "saving": "Moduleinstellungen werden gespeichert…",
       "saveFailed": "Die Moduleinstellungen konnten nicht gespeichert werden. Versuchen Sie es erneut.",
@@ -308,8 +307,8 @@
         }
       },
       "disabledTitle": "{module} ist für Ihre Organisation ausgeblendet",
-      "disabledHelp": "Ein Inhaber oder Admin kann es in den Organisationseinstellungen wieder einblenden. Bestehende Projekte bleiben les- und exportierbar.",
-      "manageModules": "Organisationsmodule",
+      "disabledHelp": "Ein Inhaber oder Administrator kann sie auf der Seite „Apps“ wieder einblenden. Vorhandene Projekte bleiben lesbar und exportierbar.",
+      "manageModules": "Apps der Organisation",
       "subscriptionTitle": "{module} erfordert ein aktives bezahltes Abonnement",
       "subscriptionHelp": "Bestehende Daten bleiben les- und exportierbar. Für neue Arbeit ist ein bezahlter Tarif nötig.",
       "manageSubscription": "Abonnement verwalten",
@@ -394,7 +393,7 @@
     "members": "Mitglieder",
     "memory": "Gedächtnis",
     "models": "Modelle",
-    "modules": "Module",
+    "apps": "Apps",
     "postingSets": "Posting-Sets",
     "profile": "Profil",
     "publishing": "Veröffentlichung",
@@ -693,10 +692,17 @@
     "loadFailed": "Ihre Apps konnten nicht geladen werden. Laden Sie die Seite neu, um es erneut zu versuchen.",
     "loadingApp": "App wird geladen",
     "organizationDisabled": "Von Ihrer Organisation ausgeblendet.",
-    "manageModules": "Organisationseinstellungen",
+    "manageModules": "Apps der Organisation",
     "subscriptionRequired": "Erfordert einen bezahlten Tarif.",
     "viewPlans": "Tarife ansehen",
-    "unavailable": "Derzeit nicht verfügbar."
+    "unavailable": "Derzeit nicht verfügbar.",
+    "tabs": {
+      "label": "App-Bereiche",
+      "mine": "Meine Apps",
+      "organization": "Organisation"
+    },
+    "mineHint": "Wählen Sie, welche Apps in Ihrer Seitenleiste erscheinen.",
+    "organizationHint": "Wenn Sie eine App ausschalten, wird sie für alle in {organization} ausgeblendet."
   },
   "appsMenu": {
     "trigger": "CLI und MCP-Konnektor",

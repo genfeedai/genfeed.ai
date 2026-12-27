@@ -344,10 +344,7 @@ export default function TurboNewPane() {
           href: settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION),
           label: t('manageSubscription'),
         }
-      : {
-          href: settingsHref(APP_ROUTES.SETTINGS.GENERAL),
-          label: t('manageModules'),
-        };
+      : { href: APP_ROUTES.APPS.ORGANIZATION, label: t('manageModules') };
   const hasNoWorkflows =
     !isIdeas && isWorkflowEnabled && !loading && workflows.length === 0;
 

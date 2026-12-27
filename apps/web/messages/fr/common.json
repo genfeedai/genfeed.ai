@@ -243,13 +243,12 @@
       }
     },
     "organizationModules": {
-      "adminOnly": "Seuls les propriétaires et les administrateurs peuvent modifier les paramètres des modules.",
-      "manageApps": "Gérer les applications",
       "paidPlan": "Forfait payant",
       "subscriptionRequired": "Nécessite un abonnement mensuel. N’apparaît pas dans la barre latérale tant que vous ne vous abonnez pas.",
       "subscriptionAction": "S'abonner",
-      "shown": "Affiché",
-      "hidden": "Masqué",
+      "availableToMembers": "Disponible pour les membres",
+      "hiddenFromMembers": "Masquée pour les membres",
+      "availabilityToggle": "{app} disponible pour les membres",
       "loading": "Chargement des paramètres des modules…",
       "saving": "Enregistrement des paramètres des modules…",
       "saveFailed": "Impossible d'enregistrer les paramètres des modules. Réessayez.",
@@ -308,8 +307,8 @@
         }
       },
       "disabledTitle": "{module} est masqué pour votre organisation",
-      "disabledHelp": "Un propriétaire ou un administrateur peut le réafficher dans les paramètres de l'organisation. Les projets existants restent consultables et exportables.",
-      "manageModules": "Modules de l'organisation",
+      "disabledHelp": "Un propriétaire ou un administrateur peut la réafficher sur la page Applications. Les projets existants restent lisibles et exportables.",
+      "manageModules": "Applications de l'organisation",
       "subscriptionTitle": "{module} nécessite un abonnement payant actif",
       "subscriptionHelp": "Les données existantes restent consultables et exportables. Un forfait payant est requis pour démarrer de nouveaux travaux.",
       "manageSubscription": "Gérer l'abonnement",
@@ -394,7 +393,7 @@
     "members": "Membres",
     "memory": "Mémoire",
     "models": "Modèles",
-    "modules": "Modules",
+    "apps": "Applications",
     "postingSets": "Groupes de publication",
     "profile": "Profil",
     "publishing": "Publication",
@@ -693,10 +692,17 @@
     "loadFailed": "Impossible de charger vos applications. Rechargez la page pour réessayer.",
     "loadingApp": "Chargement de l’application",
     "organizationDisabled": "Masquée par votre organisation.",
-    "manageModules": "Paramètres de l’organisation",
+    "manageModules": "Applications de l'organisation",
     "subscriptionRequired": "Nécessite une offre payante.",
     "viewPlans": "Voir les offres",
-    "unavailable": "Indisponible pour le moment."
+    "unavailable": "Indisponible pour le moment.",
+    "tabs": {
+      "label": "Sections des applications",
+      "mine": "Mes applications",
+      "organization": "Organisation"
+    },
+    "mineHint": "Choisissez les applications affichées dans votre barre latérale.",
+    "organizationHint": "Désactiver une application la masque pour tout le monde dans {organization}."
   },
   "appsMenu": {
     "trigger": "CLI et connecteur MCP",

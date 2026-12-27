@@ -42,6 +42,17 @@ describe('app next.config', () => {
     );
   });
 
+  it('sends the retired Modules page to the Organization tab of Apps', async () => {
+    const response = await unstable_getResponseFromNextConfig({
+      url: 'https://example.com/acme/~/settings/modules',
+      nextConfig: { redirects: config.redirects },
+    });
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe(
+      'https://example.com/acme/~/apps/organization',
+    );
+  });
+
   it.each([
     '/acme/brand/publishing/newsletter',
     '/acme/brand/publishing/newsletter/settings',

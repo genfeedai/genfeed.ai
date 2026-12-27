@@ -513,7 +513,6 @@ function getSourceSelect() {
 
 // Every app is on offer unless a test turns the agent off.
 vi.mock('@/components/shell/use-available-rail-apps', () => ({
-  useHasAppsBeyondDashboard: () => true,
   useIsAppAvailable: (appId: string) =>
     appId !== 'agent' || agentApp.isAvailable,
   useIsHrefAvailable: () => () => true,

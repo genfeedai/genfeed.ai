@@ -18,7 +18,6 @@ import {
   parseOrganizationModuleOverrides,
 } from '@genfeedai/contracts/constants';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { useMountedRef } from '@hooks/utils/use-mounted-ref/use-mounted-ref';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
@@ -39,7 +38,6 @@ import {
   APP_CATALOG,
   APP_CATALOG_CATEGORY_IDS,
 } from '@/components/app-catalog/app-catalog';
-import { APP_RAIL_REGISTRY } from '@/components/shell/app-rail/app-rail.registry';
 import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
 import MixedBadge from '@/features/settings/modal/MixedBadge';
 import { resolveMultiOrgField } from '@/features/settings/modal/multi-org-settings.util';
@@ -49,9 +47,10 @@ import { useOrganization } from '@/hooks/data/organization/use-organization/use-
 import { useFeatureFlagContext } from '@/hooks/feature-flags/provider';
 
 /**
- * Settings → Modules: which apps the organization shows its members, laid
- * out on Apps' shelves. A switch only hides an app; work through the
- * API and MCP keeps running. Modules switched off for the platform or not
+ * Which apps the organization shows its members, laid out on category shelves:
+ * the Organization tab of Apps, and the Settings modal for "All
+ * organizations". A switch only hides an app; work through the API and MCP
+ * keeps running. Modules switched off for the platform or not
  * released to the organization are not listed (Admin → Flags owns both).
  */
 export default function OrganizationModulesCard() {
@@ -67,7 +66,6 @@ export default function OrganizationModulesCard() {
     : isSingleLoading;
   const { flags } = useFeatureFlagContext();
   const role = useUserRole();
-  const { orgHref } = useOrgUrl();
   const settingsHref = useSettingsHref();
   const getService = useAuthedService(
     useCallback((token: string) => OrganizationsService.getInstance(token), []),
@@ -236,27 +234,6 @@ export default function OrganizationModulesCard() {
 
   return (
     <div className="flex flex-col gap-8" aria-busy={Boolean(pending)}>
-      {!canManage ? (
-        <Text as="p" color="muted" size="xs">
-          {translate('adminOnly')}
-        </Text>
-      ) : null}
-
-      {/* Members install and pin their own apps on the Apps page. */}
-      {!isAllOrganizations ? (
-        <Button
-          asChild
-          className="self-start"
-          size={ButtonSize.SM}
-          variant={ButtonVariant.SECONDARY}
-          withWrapper={false}
-        >
-          <Link href={orgHref(APP_ROUTES.APPS.ROOT)}>
-            {translate('manageApps')}
-          </Link>
-        </Button>
-      ) : null}
-
       {isLoading ? (
         <Text as="p" color="muted" role="status" size="xs">
           {translate('loading')}
@@ -290,42 +267,35 @@ export default function OrganizationModulesCard() {
               title={translateApps(`categories.${categoryId}`)}
             >
               <CollectionGrid>
-                {moduleIds.map((moduleId) => {
-                  const railApp = APP_RAIL_REGISTRY.find(
-                    (app) => app.id === moduleId,
-                  );
-                  if (!railApp) return null;
-                  return (
-                    <OrganizationModuleTile
-                      key={moduleId}
-                      description={translate(`modules.${moduleId}.description`)}
-                      icon={railApp.icon}
-                      isDisabled={!canManage || Boolean(pending)}
-                      isMixed={isModuleMixed(moduleId)}
-                      isPaid={
-                        isBillingEnabled === true &&
-                        ORGANIZATION_MODULES[moduleId].requiresSubscription
-                      }
-                      isShown={isModuleShown(moduleId)}
-                      isSubscriptionRequired={
-                        !isAllOrganizations &&
-                        isBillingEnabled === true &&
-                        ORGANIZATION_MODULES[moduleId].requiresSubscription &&
-                        settings?.hasPaidModuleSubscription === false
-                      }
-                      label={translate(`modules.${moduleId}.label`)}
-                      moduleId={moduleId}
-                      onShownChange={(isShown) => {
-                        void changeModule(moduleId, isShown);
-                      }}
-                      subscriptionHref={
-                        canManage
-                          ? settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)
-                          : undefined
-                      }
-                    />
-                  );
-                })}
+                {moduleIds.map((moduleId) => (
+                  <OrganizationModuleTile
+                    key={moduleId}
+                    description={translate(`modules.${moduleId}.description`)}
+                    isDisabled={!canManage || Boolean(pending)}
+                    isMixed={isModuleMixed(moduleId)}
+                    isPaid={
+                      isBillingEnabled === true &&
+                      ORGANIZATION_MODULES[moduleId].requiresSubscription
+                    }
+                    isShown={isModuleShown(moduleId)}
+                    isSubscriptionRequired={
+                      !isAllOrganizations &&
+                      isBillingEnabled === true &&
+                      ORGANIZATION_MODULES[moduleId].requiresSubscription &&
+                      settings?.hasPaidModuleSubscription === false
+                    }
+                    label={translate(`modules.${moduleId}.label`)}
+                    moduleId={moduleId}
+                    onShownChange={(isShown) => {
+                      void changeModule(moduleId, isShown);
+                    }}
+                    subscriptionHref={
+                      canManage
+                        ? settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)
+                        : undefined
+                    }
+                  />
+                ))}
               </CollectionGrid>
             </CollectionSection>
           );
@@ -348,7 +318,6 @@ export default function OrganizationModulesCard() {
 
 function OrganizationModuleTile({
   description,
-  icon,
   isDisabled,
   isMixed = false,
   isPaid,
@@ -370,12 +339,7 @@ function OrganizationModuleTile({
       data-shown={isShown && !isSubscriptionRequired}
       data-testid={`module-card-${moduleId}`}
     >
-      <AppCatalogThumbnail
-        appId={moduleId}
-        icon={icon}
-        label={label}
-        size="standard"
-      />
+      <AppCatalogThumbnail appId={moduleId} label={label} size="card" />
       <div className="flex flex-1 flex-col justify-between gap-4 p-4">
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-2">
@@ -414,10 +378,12 @@ function OrganizationModuleTile({
           </div>
         ) : (
           <Switch
-            aria-label={label}
+            aria-label={translate('availabilityToggle', { app: label })}
             isChecked={isShown}
             isDisabled={isDisabled}
-            label={translate(isShown ? 'shown' : 'hidden')}
+            label={translate(
+              isShown ? 'availableToMembers' : 'hiddenFromMembers',
+            )}
             onCheckedChange={onShownChange}
           />
         )}
