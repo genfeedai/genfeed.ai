@@ -272,15 +272,10 @@ const observedTemplates = [
   '/v1/services/meta-ads/accounts',
   '/v1/services/meta-ads/ads/{id}/insights',
   '/v1/services/meta-ads/adsets/{id}/insights',
-  '/v1/services/meta-ads/bulk/jobs',
-  '/v1/services/meta-ads/bulk/jobs/{id}',
   '/v1/services/meta-ads/campaigns',
   '/v1/services/meta-ads/campaigns/compare',
   '/v1/services/meta-ads/campaigns/{id}/insights',
   '/v1/services/meta-ads/creatives',
-  '/v1/services/meta-ads/optimization/audit-logs',
-  '/v1/services/meta-ads/optimization/config',
-  '/v1/services/meta-ads/optimization/recommendations',
   '/v1/services/meta-ads/top-performers',
   '/v1/services/unipile/accounts',
   '/v1/services/unipile/calendar/events',
@@ -334,22 +329,22 @@ const observedTemplates = [
 ] as const;
 
 describe('combined tenant read policy registry', () => {
-  it('conserves exactly247 original canonical routes,73 prefixes and122 distinct owned controllers', () => {
-    expect(routes).toHaveLength(247);
-    expect(new Set(routes.map((entry) => entry.route)).size).toBe(247);
+  it('conserves exactly242 original canonical routes,73 prefixes and120 distinct owned controllers', () => {
+    expect(routes).toHaveLength(242);
+    expect(new Set(routes.map((entry) => entry.route)).size).toBe(242);
     expect(new Set(routes.map((entry) => entry.route.split('/')[2])).size).toBe(
       73,
     );
-    expect(new Set(routes.map((entry) => entry.controller)).size).toBe(122);
+    expect(new Set(routes.map((entry) => entry.controller)).size).toBe(120);
     expect(routes.map((entry) => entry.route).sort()).toEqual(
       [...observedTemplates].sort(),
     );
-    expect(cohorts.map((cohort) => cohort.length)).toEqual([55, 62, 130]);
+    expect(cohorts.map((cohort) => cohort.length)).toEqual([55, 62, 125]);
     expect(
       cohorts.map(
         (cohort) => new Set(cohort.map((entry) => entry.controller)).size,
       ),
-    ).toEqual([25, 32, 65]);
+    ).toEqual([25, 32, 63]);
     const owners = new Map<object, number>();
     cohorts.forEach((cohort, index) => {
       cohort.forEach((entry) => {

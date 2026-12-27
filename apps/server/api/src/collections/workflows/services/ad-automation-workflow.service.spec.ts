@@ -56,9 +56,6 @@ function createService(overrides?: {
     findAll: vi.fn().mockResolvedValue({ docs: [] }),
     findOne: vi.fn(),
   };
-  const optimizationConfigs = {
-    findByOrganization: vi.fn().mockResolvedValue(null),
-  };
   const googleAdsService =
     overrides?.googleAdsService ?? createGoogleAdsService();
   const googleAdsAccountsService = new GoogleAdsAccountsService(
@@ -69,23 +66,15 @@ function createService(overrides?: {
   const service = new AdAutomationWorkflowService(
     credentials as never,
     {
-      findByOrganization: vi.fn(),
       upsertBatch: vi.fn(),
     } as never,
-    optimizationConfigs as never,
-    {
-      createBatch: vi.fn(),
-      expireStale: vi.fn(),
-      findExistingPending: vi.fn(),
-    } as never,
-    { create: vi.fn() } as never,
     {} as never,
     googleAdsService,
     googleAdsAccountsService,
     (overrides?.tikTokAdsService ?? {}) as never,
     (overrides?.tikTokAdsOAuthService ?? {}) as never,
   );
-  return { credentials, optimizationConfigs, service };
+  return { credentials, service };
 }
 
 describe('AdAutomationWorkflowService', () => {
@@ -332,16 +321,8 @@ describe('AdAutomationWorkflowService', () => {
     });
   });
 
-  it('fails closed when optimization is not enabled', async () => {
-    const { service } = createService();
-
-    await expect(service.loadOptimizationConfig('org-1')).rejects.toThrow(
-      'Ad optimization is not enabled',
-    );
-  });
-
   it('uses bounded workflow fan-out and action-backed child workflows', () => {
-    for (const template of AD_AUTOMATION_WORKFLOW_TEMPLATES.slice(1)) {
+    for (const template of AD_AUTOMATION_WORKFLOW_TEMPLATES) {
       const forEach = template.nodes?.find(
         (node) => node.data.config.actionId === 'workflow.for-each',
       );

@@ -78,9 +78,7 @@ describe('SystemWorkflowCatalogService', () => {
     const digest = items.find(
       (item) => item.canonicalId === 'daily-trends-digest',
     );
-    const missing = items.find(
-      (item) => item.canonicalId === 'ad-optimization',
-    );
+    const missing = items.find((item) => item.canonicalId === 'ad-sync-meta');
 
     expect(digest).toMatchObject({
       installed: true,
