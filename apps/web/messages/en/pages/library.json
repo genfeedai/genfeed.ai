@@ -136,6 +136,7 @@
     "moveSelected": "{count, plural, one {Move # selected asset to another brand} other {Move # selected assets to another brand}}",
     "moved": "{count, plural, one {Moved # asset} other {Moved # assets}} to {destination}",
     "noMatch": "No matching brand.",
+    "noTargets": "There is no brand you can move assets to.",
     "overLimit": "Select up to {limit} assets to move them to another brand together",
     "partial": "Moved {moved} to {destination}. {refused} stayed where they were: a post uses them, they are still in progress, or you cannot edit them.",
     "searchLabel": "Search brands",
