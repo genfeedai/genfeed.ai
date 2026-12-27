@@ -1343,7 +1343,7 @@ describe('AppProtectedLayout', () => {
       );
     };
 
-    it.each([
+    it.each<[string, string?]>([
       ['/'],
       ['/org-123'],
       ['/org-123/~/library/assets'],
