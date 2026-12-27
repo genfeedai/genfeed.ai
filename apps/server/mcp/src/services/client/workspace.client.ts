@@ -26,6 +26,7 @@ export class WorkspaceClient {
     private readonly base: BaseApiClient,
     /** Shared across requests: concurrent calls on one connection ask once. */
     private readonly organizationLists?: SharedLookup<OrganizationOption[]>,
+    private readonly threadOrganizations?: SharedLookup<string>,
   ) {}
 
   /**
@@ -251,6 +252,34 @@ export class WorkspaceClient {
       'creating chat',
       async (http) => this.base.unwrapObject(await http.post('/agent/threads')),
       this.base.failWith('Failed to create chat'),
+    );
+  }
+
+  getThreadOrganizationId(threadId: string): Promise<string> {
+    const load = () => this.loadThreadOrganizationId(threadId);
+    return this.threadOrganizations
+      ? this.threadOrganizations.get(
+          `${this.base.lookupKey()}:${threadId}`,
+          load,
+        )
+      : load();
+  }
+
+  private loadThreadOrganizationId(threadId: string): Promise<string> {
+    return this.base.request(
+      'reading the thread of a local turn',
+      async (http) => {
+        const { organizationId } = this.base.unwrapAttributes(
+          await http.get(`/agent/threads/${encodeURIComponent(threadId)}`),
+        );
+        if (typeof organizationId !== 'string' || !organizationId) {
+          throw new Error('The thread names no organization');
+        }
+        return organizationId;
+      },
+      this.base.failWith(
+        'This conversation could not be opened in its organization, so nothing ran.',
+      ),
     );
   }
 

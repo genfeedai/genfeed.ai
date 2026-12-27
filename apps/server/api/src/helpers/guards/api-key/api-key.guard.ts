@@ -1,7 +1,12 @@
+import type { DesktopKeyTarget } from '@api/collections/api-keys/interfaces/desktop-key-target.interface';
 import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.schema';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { MCP_OPERATOR_ACCESS_KEY } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
 import { RateLimitError } from '@api/helpers/exceptions/api/api-error.exception';
+import {
+  DESKTOP_KEY_ORGANIZATION_KEY,
+  type DesktopKeyOrganization,
+} from '@api/helpers/guards/api-key/desktop-key-organization.decorator';
 import { LOCAL_TURN_BUDGET_KEY } from '@api/helpers/guards/api-key/local-turn-budget.decorator';
 import { MCP_IDENTITY_KEY } from '@api/helpers/guards/api-key/mcp-identity.decorator';
 import { MEMBER_REVIEW_ANSWER_KEY } from '@api/helpers/guards/api-key/member-review-answer.decorator';
@@ -101,9 +106,10 @@ export class ApiKeyAuthGuard implements CanActivate {
       throw new UnauthorizedException('IP address not allowed');
     }
 
-    // A switchable MCP session may be acting in another of its user's
-    // organizations. The key row keeps its issued organization (the action
-    // origin proof is signed against it); only the request identity moves.
+    // A switchable MCP session or a Desktop sign-in may be acting in another
+    // of its user's organizations. The key row keeps its issued organization
+    // (the action origin proof is signed against it); only the request
+    // identity moves.
     const requestedOrganization = request.headers[MCP_ORGANIZATION_HEADER];
     const organizationId =
       await this.apiKeysService.resolveEffectiveOrganizationId(
@@ -111,6 +117,7 @@ export class ApiKeyAuthGuard implements CanActivate {
         typeof requestedOrganization === 'string' && requestedOrganization
           ? requestedOrganization
           : undefined,
+        this.readDesktopTarget(request, context),
       );
 
     if (
@@ -186,6 +193,23 @@ export class ApiKeyAuthGuard implements CanActivate {
     ).catch(() => undefined);
 
     return true;
+  }
+
+  /** Where a Desktop key acts on a route marked `@DesktopKeyActsIn()`. */
+  private readDesktopTarget(
+    request: Request,
+    context: ExecutionContext,
+  ): DesktopKeyTarget | undefined {
+    const organization = this.reflector.getAllAndOverride<
+      DesktopKeyOrganization | undefined
+    >(DESKTOP_KEY_ORGANIZATION_KEY, [context.getHandler(), context.getClass()]);
+    if (organization === 'current') {
+      return { organization };
+    }
+    const threadId = request.params?.threadId;
+    return organization === 'thread' && typeof threadId === 'string'
+      ? { organization, threadId }
+      : undefined;
   }
 
   /** Read only on the `@MemberReviewAnswer()` route, for the review it names. */

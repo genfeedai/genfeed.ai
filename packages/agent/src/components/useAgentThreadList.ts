@@ -3,6 +3,10 @@ import { useAgentThreadUpdate } from '@genfeedai/agent/hooks/use-agent-thread-up
 import type { AgentThread } from '@genfeedai/agent/models/agent-chat.model';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
+import {
+  forkAgentThread,
+  readForkError,
+} from '@genfeedai/agent/utils/fork-agent-thread.util';
 import { AgentThreadStatus } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { logger } from '@genfeedai/services/core/logger.service';
@@ -75,6 +79,7 @@ export function useAgentThreadList({
   );
 
   const { failure: updateFailure, runUpdate } = useAgentThreadUpdate();
+  const [forkError, setForkError] = useState<string | null>(null);
   // A first visit with nothing cached is loading from the first paint, so the
   // "no threads" empty state never flashes before the first fetch.
   const [isLoading, setIsLoading] = useState(
@@ -573,10 +578,13 @@ export function useAgentThreadList({
     [apiService, runUpdate, setThreads],
   );
 
+  const clearForkError = useCallback(() => setForkError(null), []);
+
   const handleForkThread = useCallback(
     async (thread: AgentThread) => {
+      setForkError(null);
       try {
-        const branchedThread = await apiService.branchThread(thread.id);
+        const branchedThread = await forkAgentThread(apiService, thread);
         const currentThreads = useAgentChatStore.getState().threads;
         setThreads(
           sortThreads([
@@ -598,6 +606,7 @@ export function useAgentThreadList({
         setActiveThread(branchedThread.id);
       } catch (error) {
         logger.error('Failed to branch thread', { error, threadId: thread.id });
+        setForkError(readForkError(error));
       } finally {
         setOpenMenuThreadId(null);
       }
@@ -813,6 +822,8 @@ export function useAgentThreadList({
     authError,
     loadError,
     updateFailure,
+    forkError,
+    clearForkError,
     viewStatus,
     openMenuThreadId,
     renamingThreadId,

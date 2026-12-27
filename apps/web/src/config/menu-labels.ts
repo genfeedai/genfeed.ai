@@ -71,7 +71,6 @@ const MENU_LABEL_KEYS: Readonly<Record<string, string>> = {
   'Posting sets': 'postingSets',
   Profile: 'profile',
   Publishing: 'publishing',
-  'RSS sources': 'rssSources',
   Skills: 'skills',
   Subscription: 'subscription',
   Usage: 'usage',

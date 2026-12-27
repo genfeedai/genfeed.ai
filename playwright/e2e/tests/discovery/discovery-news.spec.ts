@@ -86,3 +86,60 @@ test('Discovery news drafts a post from a story and links to its approval', asyn
     }),
   ]);
 });
+
+test('Manage RSS feeds shows which feeds publish without a review', async ({
+  authenticatedPage: page,
+}) => {
+  const feed = {
+    failedCount: 0,
+    importedCount: 12,
+    isEnabled: true,
+    lastError: null,
+    lastPolledAt: '2026-12-20T09:00:00.000Z',
+    skippedCount: 0,
+    targetChannels: [],
+  };
+  await page.route('**/v1/news?**', (route) => route.fulfill({ json: RADAR }));
+  await page.route('**/v1/rss-sources?**', (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            attributes: {
+              ...feed,
+              approvalMode: 'AUTO',
+              feedUrl: 'https://roasters.example/feed.xml',
+              importPolicy: 'PUBLISH_NOW',
+              label: 'Roasters Weekly',
+            },
+            id: 'feed-auto',
+            type: 'rss-source',
+          },
+          {
+            attributes: {
+              ...feed,
+              approvalMode: 'APPROVAL',
+              feedUrl: 'https://harvest.example/rss',
+              importPolicy: 'DRAFT',
+              label: 'Harvest Report',
+            },
+            id: 'feed-draft',
+            type: 'rss-source',
+          },
+        ],
+      },
+    }),
+  );
+
+  await page.goto(brandPath('/discovery/news'));
+  await page.getByRole('link', { name: 'Manage RSS feeds' }).click();
+
+  await expect(page).toHaveURL(/\/discovery\/news\/feeds$/);
+  const table = page.getByRole('table', { name: 'RSS feeds' });
+  await expect(
+    table.getByRole('row', { name: /Roasters Weekly/ }),
+  ).toContainText('Publish automatically');
+  await expect(
+    table.getByRole('row', { name: /Harvest Report/ }),
+  ).toContainText('Saved as drafts');
+});

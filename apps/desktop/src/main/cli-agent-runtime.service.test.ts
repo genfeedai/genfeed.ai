@@ -1540,6 +1540,91 @@ describe('DesktopCliAgentRuntimeService', () => {
     }
   });
 
+  it.each([
+    [
+      'the thread cannot be found',
+      new DesktopCloudResponseError(404, 'Not Found'),
+      'Genfeed could not find this conversation.',
+      '404 Not Found',
+    ],
+    [
+      'the sign-in ended',
+      new DesktopCloudResponseError(401, 'Unauthorized'),
+      'Sign out, sign in again',
+      '401 Unauthorized',
+    ],
+    [
+      'there is no connection',
+      new TypeError('fetch failed'),
+      'Check your internet connection',
+      'fetch failed',
+    ],
+  ])(
+    'logs a turn that never started and says why when %s',
+    async (_name, failure, shown, logged) => {
+      cloud.getAgentThread = async () => {
+        throw failure;
+      };
+      await expect(
+        createService().startTurn(
+          {
+            prompt: 'who are you?',
+            runtimeKey: 'local/antigravity-cli',
+            threadId: 'thread-elsewhere',
+            turnId: 'turn-elsewhere',
+          },
+          (event) => events.push(event),
+        ),
+      ).rejects.toThrow(shown);
+
+      expect(spawnCalls).toEqual([]);
+      expect(logs).toHaveLength(1);
+      expect(logs[0]).toStartWith(
+        'cli agent turn not started runtime=local/antigravity-cli thread=thread-elsewhere turn=turn-elsewhere:',
+      );
+      expect(logs[0]).toContain(logged);
+      expect(logs[0]).not.toContain('who are you?');
+    },
+  );
+
+  it('keeps credentials out of the line for a turn that never started', async () => {
+    cloud.getAgentThread = async () => {
+      throw new Error(`refused ${TOKEN}\nAuthorization: Bearer ${TOKEN}`);
+    };
+    await expect(
+      createService().startTurn(
+        {
+          prompt: 'Hi',
+          runtimeKey: 'local/claude-cli',
+          threadId: 'thread-1',
+          turnId: 'turn-secret-1',
+        },
+        (event) => events.push(event),
+      ),
+    ).rejects.toThrow();
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain('[redacted]');
+    expect(logs[0]).not.toContain(TOKEN);
+    expect(logs[0]).not.toContain('\n');
+  });
+
+  it('creates the thread of a delegated turn in the organization of its parent', async () => {
+    cloud.getAgentThread = async (threadId) =>
+      thread({ id: threadId, organizationId: 'org-of-parent' });
+    await createService().startTurn(
+      {
+        parentThreadId: 'thread-lead',
+        prompt: 'Draft a hook',
+        runtimeKey: 'local/claude-cli',
+        turnId: 'turn-delegated',
+      },
+      (event) => events.push(event),
+    );
+    expect(cloud.created).toMatchObject([{ organizationId: 'org-of-parent' }]);
+    child.close(0);
+    await waitForTerminalEvent();
+  });
+
   it('requires a Genfeed desktop session', async () => {
     session = null;
     const service = createService();
