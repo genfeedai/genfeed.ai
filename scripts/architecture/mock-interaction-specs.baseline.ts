@@ -136,7 +136,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/videos/services/crun-video-generation.service.spec.ts',
   // keep: Funding and dispatch: what is charged, retained or sent to the provider for a generation is the behaviour.
   'apps/server/api/src/collections/videos/services/video-generation-provider-dispatch.service.spec.ts',
-  'apps/server/api/src/collections/videos/services/video-generation.service.spec.ts',
   'apps/server/api/src/collections/videos/services/video-reference-mentions.integration.spec.ts',
   'apps/server/api/src/collections/visual-projects/services/visual-project-dispatch.service.spec.ts',
   // keep: Billing and dispatch: what is held, charged and sent to the provider (platform key, BYOK key, own account) is the behaviour.
