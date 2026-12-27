@@ -63,12 +63,10 @@ import {
   CredentialPlatform,
   PostCategory,
   PostRepurposeMode,
+  parsePlatform,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import {
-  GENERATION_PLACEHOLDER_TEXT,
-  TURBO_RUN_CAPTION_BASE_CREDITS,
-} from '@genfeedai/contracts/constants';
+import { TURBO_RUN_CAPTION_BASE_CREDITS } from '@genfeedai/contracts/constants';
 import type {
   JsonApiCollectionResponse,
   JsonApiSingleResponse,
@@ -316,19 +314,21 @@ export class PostsGenerationController {
     }
 
     const createdPosts: PostDocument[] = [originalPost];
+    const additionalCount = dto.count - 1;
 
-    for (let i = 1; i < dto.count; i++) {
+    for (let i = 0; i < additionalCount; i++) {
       const childPost = await this.postsService.create({
         brandId: user.brandId,
         category: PostCategory.TEXT,
         credentialId: originalPost.credentialId ?? undefined,
-        description: GENERATION_PLACEHOLDER_TEXT,
+        description: 'Generating...',
         ingredients: [],
         label: '',
-        order: i,
+        order: i + 1,
         organizationId: user.organizationId,
         parentId: postId,
-        platform: CredentialPlatform.TWITTER,
+        platform:
+          parsePlatform(originalPost.platform) ?? CredentialPlatform.TWITTER,
         targetExecutionState: TargetExecutionState.PUBLISHING,
         userId: user.userId ?? user.id,
       });

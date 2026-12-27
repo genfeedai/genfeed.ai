@@ -1,5 +1,6 @@
 import type { PostDocument } from '@api/collections/posts/post.schema';
 import { PostThreadGenerationService } from '@api/collections/posts/services/post-thread-generation.service';
+import { TargetExecutionState } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -141,4 +142,78 @@ describe('drafting thread replies', () => {
       expect(modelCalls[0]?.apiKey).toBe(key);
     },
   );
+});
+
+describe('expanding a thread', () => {
+  const { DRAFT, FAILED, PUBLISHING } = TargetExecutionState;
+
+  /** Replies in memory. As in the posts service, only the placeholder method leaves PUBLISHING. */
+  async function expand(replies: Record<string, { state: string }>) {
+    const texts: Record<string, string> = {};
+    const announced: string[] = [];
+    const service = new PostThreadGenerationService(
+      {
+        record: async () => ({ id: 'activity' }),
+        update: async () => null,
+      } as never,
+      {
+        formatBrief: () => BRIEF,
+        resolveTextBrief: async () => ({ id: 'brief' }),
+      } as never,
+      { error: () => undefined, warn: () => undefined } as never,
+      {
+        finishGenerationPlaceholder: async (
+          id: string,
+          _organizationId: string,
+          dto: { description?: string; targetExecutionState: string },
+        ) => {
+          if (replies[id].state !== PUBLISHING) return null;
+          replies[id].state = dto.targetExecutionState;
+          if (dto.description) texts[id] = dto.description;
+          return { id, ...dto };
+        },
+        patch: async () => {
+          throw new Error('publishing cannot move to draft');
+        },
+      } as never,
+      { buildPrompt: async () => ({ input: {} }) } as never,
+      {
+        generateTextCompletionSync: async () =>
+          JSON.stringify(['Reply one', 'Reply two']),
+      } as never,
+      { getRenderedPrompt: async () => 'prompt' } as never,
+      {
+        emit: async (path: string) => {
+          announced.push(path);
+        },
+      } as never,
+    );
+    await service.expandThread(
+      { description: 'Original', id: 'root' } as PostDocument,
+      Object.keys(replies).map((id) => ({ id }) as PostDocument),
+      { count: 3 },
+      identity,
+      { modelKey: 'openai/saved' } as never,
+    );
+    return { announced, texts };
+  }
+
+  it('saves every reply as a draft', async () => {
+    const replies = { one: { state: PUBLISHING }, two: { state: PUBLISHING } };
+
+    const { texts } = await expand(replies);
+
+    expect(texts).toEqual({ one: 'Reply one', two: 'Reply two' });
+    expect(replies).toEqual({ one: { state: DRAFT }, two: { state: DRAFT } });
+  });
+
+  it('leaves a reply alone that is no longer its placeholder', async () => {
+    const replies = { one: { state: PUBLISHING }, two: { state: FAILED } };
+
+    const { announced, texts } = await expand(replies);
+
+    expect(texts).toEqual({ one: 'Reply one' });
+    expect(replies.two.state).toBe(FAILED);
+    expect(announced).toHaveLength(1);
+  });
 });
