@@ -30,9 +30,13 @@ export default function BuyerOnly({ children, fallback }: BuyerOnlyProps) {
 /** Only a member without an owner or admin role needs the billing account. */
 function BillingRoleOnly({ children, fallback }: BuyerOnlyProps) {
   const translate = useTranslations('ui.buyerOnly');
-  const { account } = useBillingAccount();
+  const { account, error, isLoading } = useBillingAccount();
 
-  if (account?.capabilities.canCheckout) {
+  if (isLoading) {
+    return null;
+  }
+  // A failed lookup refuses nobody: the API decides when they pay.
+  if (account?.capabilities.canCheckout || (error && !account)) {
     return children;
   }
 

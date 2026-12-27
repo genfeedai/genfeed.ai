@@ -18,8 +18,8 @@ type CheckoutCustomerInput = {
 };
 
 type CheckoutCustomer = {
-  /** Only a billing administrator may take a saved card off the account. */
-  canRemoveCards: boolean;
+  /** Only a billing administrator changes the saved cards, name and tax IDs. */
+  canManageBilling: boolean;
   stripeCustomerId: string;
 };
 
@@ -69,6 +69,14 @@ export class CheckoutCustomerService {
     });
     const account =
       await this.billingAccountsService.resolveForOrganization(organizationId);
+    if (account.id !== organization.billingAccountId) {
+      // New, or replaced while this request ran: the first check was for another one.
+      await this.billingPayer.requirePayer({
+        billingAccountId: account.id,
+        organizationId,
+        userId,
+      });
+    }
 
     const { customerId, stripeCustomerId } =
       await this.billingAccountService.resolveOrProvision({
@@ -92,7 +100,10 @@ export class CheckoutCustomerService {
     }
 
     return {
-      canRemoveCards: await this.billingPayer.canAdminister(account.id, userId),
+      canManageBilling: await this.billingPayer.canAdminister(
+        account.id,
+        userId,
+      ),
       stripeCustomerId,
     };
   }

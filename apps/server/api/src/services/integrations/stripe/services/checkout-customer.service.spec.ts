@@ -87,7 +87,7 @@ describe('CheckoutCustomerService', () => {
         userId: 'user-1',
       }),
     ).resolves.toEqual({
-      canRemoveCards: true,
+      canManageBilling: true,
       stripeCustomerId: 'cus_1',
     });
 
@@ -134,7 +134,7 @@ describe('CheckoutCustomerService', () => {
 
     await expect(
       service.resolveCustomer({ organizationId: 'org-1', userId: 'admin-1' }),
-    ).resolves.toMatchObject({ canRemoveCards: false });
+    ).resolves.toMatchObject({ canManageBilling: false });
   });
 
   it('creates nothing for a person who may not pay for the organization', async () => {

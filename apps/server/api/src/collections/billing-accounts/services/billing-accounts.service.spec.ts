@@ -561,7 +561,11 @@ describe('BillingAccountsService', () => {
 
   describe('the first plan of a workspace', () => {
     /** The real checkout setup; only Stripe and the plan record are stand-ins. */
-    async function payFirstPlan(w: World, userId: string) {
+    async function payFirstPlan(
+      w: World,
+      userId: string,
+      whileLoading: () => void = () => undefined,
+    ) {
       const checkout = new CheckoutCustomerService(
         {
           createForOrganization: async () => ({
@@ -571,8 +575,11 @@ describe('BillingAccountsService', () => {
           findByOrganizationId: async () => null,
         } as unknown as ISubscriptionsService,
         {
-          findOne: async ({ id }: { id: string }) =>
-            w.rows('organization').find((row) => row.id === id) ?? null,
+          findOne: async ({ id }: { id: string }) => {
+            const row = w.rows('organization').find((org) => org.id === id);
+            whileLoading();
+            return row ?? null;
+          },
         } as unknown as OrganizationsService,
         {
           resolveOrProvision: async () => ({
@@ -598,7 +605,7 @@ describe('BillingAccountsService', () => {
       w.orgRole('org_new', 'creator', MemberRole.OWNER);
 
       await expect(payFirstPlan(w, 'creator')).resolves.toEqual({
-        canRemoveCards: true,
+        canManageBilling: true,
         stripeCustomerId: 'cus_1',
       });
       expect(organizationAccount(w, 'org_new')).toEqual(expect.any(String));
@@ -635,6 +642,24 @@ describe('BillingAccountsService', () => {
       return w;
     }
 
+    it('refuses a billing administrator whose account was replaced meanwhile', async () => {
+      const w = world();
+      for (const id of ['ba_old', 'ba_new']) w.account(id);
+      w.organization('org_new', 'ba_old');
+      w.orgRole('org_new', 'bookkeeper', MemberRole.CREATOR);
+      w.billingRole(
+        'ba_old',
+        'bookkeeper',
+        BillingAccountMemberRole.ADMINISTRATOR,
+      );
+
+      await expect(
+        payFirstPlan(w, 'bookkeeper', () =>
+          w.patch('organization', 'org_new', { billingAccountId: 'ba_new' }),
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
     it.each([
       ['with', 'ba_agent'],
       ['without', null],
@@ -644,7 +669,7 @@ describe('BillingAccountsService', () => {
         const w = claimedWorkspace(billingAccountId);
 
         await expect(payFirstPlan(w, 'claimer')).resolves.toEqual({
-          canRemoveCards: true,
+          canManageBilling: true,
           stripeCustomerId: 'cus_1',
         });
         expect(billingOwners(w)).toEqual(['claimer OWNER']);

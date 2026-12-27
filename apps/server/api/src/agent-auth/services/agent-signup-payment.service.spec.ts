@@ -100,7 +100,7 @@ function buildService({
     {
       resolveCustomer: async (input: unknown) => {
         customers.push(input);
-        return { canRemoveCards: true, stripeCustomerId: 'cus_1' };
+        return { canManageBilling: true, stripeCustomerId: 'cus_1' };
       },
     } as unknown as CheckoutCustomerService,
     asConfigService({

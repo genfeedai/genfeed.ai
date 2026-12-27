@@ -343,7 +343,7 @@ describe('StripeController', () => {
       expect(checkouts).toEqual([
         {
           customer: 'cus_test123',
-          metadata: { canRemoveCards: true, organizationId: orgId },
+          metadata: { canManageBilling: true, organizationId: orgId },
           origin: 'https://app.genfeed.ai',
           price: 'price_abc123',
           quantity: 1,
@@ -359,7 +359,7 @@ describe('StripeController', () => {
         mockRequest,
       );
       expect(checkouts.map(({ metadata }) => metadata)).toEqual([
-        { canRemoveCards: true, organizationId: orgId },
+        { canManageBilling: true, organizationId: orgId },
       ]);
     });
 
@@ -369,7 +369,7 @@ describe('StripeController', () => {
       await controller.createCheckoutSession(mockUser, dto, mockRequest);
 
       expect(checkouts.map(({ metadata }) => metadata)).toEqual([
-        { canRemoveCards: false, organizationId: orgId },
+        { canManageBilling: false, organizationId: orgId },
       ]);
     });
 
@@ -398,7 +398,7 @@ describe('StripeController', () => {
         'https://app.genfeed.ai',
         undefined,
         undefined,
-        { canRemoveCards: true, organizationId: orgId },
+        { canManageBilling: true, organizationId: orgId },
         'onboarding-starter',
       );
     });
@@ -593,7 +593,7 @@ describe('StripeController', () => {
       expect(checkouts).toEqual([
         {
           customer: 'cus_test123',
-          metadata: { canRemoveCards: true, organizationId: orgId },
+          metadata: { canManageBilling: true, organizationId: orgId },
           origin: 'https://app.genfeed.ai',
           price: 'price_payg',
           quantity: 5_000,

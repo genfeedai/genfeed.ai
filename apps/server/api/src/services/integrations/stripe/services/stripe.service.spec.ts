@@ -143,11 +143,11 @@ describe('StripeService', () => {
     });
 
     it.each([
-      [true, 'enabled'],
-      [false, 'disabled'],
+      ['lets', true, 'enabled', 'auto'],
+      ['does not let', false, 'disabled', 'never'],
     ])(
-      'when the payer may remove saved cards is %s, removal is %s',
-      async (canRemoveCards, removal) => {
+      '%s a payer change the saved cards, name and tax IDs when managing billing is %s',
+      async (_label, canManageBilling, removal, name) => {
         const createSpy = vi
           .spyOn(service.stripe.checkout.sessions, 'create')
           .mockResolvedValue(checkoutSessionResponse('sess'));
@@ -158,7 +158,7 @@ describe('StripeService', () => {
           'http://origin',
           2_000,
           undefined,
-          { canRemoveCards, organizationId: 'org_1' },
+          { canManageBilling, organizationId: 'org_1' },
         );
 
         expect(createSpy.mock.calls[0]?.[0]).toMatchObject({
@@ -166,6 +166,9 @@ describe('StripeService', () => {
             payment_method_remove: removal,
             payment_method_save: 'enabled',
           },
+          tax_id_collection: { enabled: canManageBilling },
+          // Automatic tax needs the address whoever pays.
+          customer_update: { address: 'auto', name },
         });
       },
     );

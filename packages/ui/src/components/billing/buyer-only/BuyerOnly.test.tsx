@@ -8,6 +8,8 @@ import ui from '../../../../../../apps/web/messages/en/ui.json';
 
 const state = vi.hoisted(() => ({
   account: null as { capabilities: { canCheckout: boolean } } | null,
+  error: null as Error | null,
+  isLoading: false,
   memberRole: undefined as string | null | undefined,
 }));
 
@@ -16,7 +18,13 @@ vi.mock('@genfeedai/contexts/user/user-context/user-context', () => ({
 }));
 vi.mock(
   '@genfeedai/hooks/data/use-billing-account/use-billing-account',
-  () => ({ useBillingAccount: () => ({ account: state.account }) }),
+  () => ({
+    useBillingAccount: () => ({
+      account: state.account,
+      error: state.error,
+      isLoading: state.isLoading,
+    }),
+  }),
 );
 
 const renderTranslated = (content: ReactElement) =>
@@ -38,6 +46,8 @@ const show = () => {
 describe('BuyerOnly', () => {
   beforeEach(() => {
     state.account = null;
+    state.error = null;
+    state.isLoading = false;
     state.memberRole = undefined;
   });
 
@@ -61,19 +71,28 @@ describe('BuyerOnly', () => {
     expect(show()).toBeInTheDocument();
   });
 
-  it.each([
-    ['is still loading', null],
-    ['gives no right to pay', { capabilities: { canCheckout: false } }],
-  ])(
-    'tells another member who can do it when the billing account %s',
-    (_name, account) => {
-      state.memberRole = MemberRole.CREATOR;
-      state.account = account;
+  it('tells another member who can do it', () => {
+    state.memberRole = MemberRole.CREATOR;
+    state.account = { capabilities: { canCheckout: false } };
 
-      expect(show()).toBeNull();
-      expect(screen.getByText(ui.buyerOnly.askOwner)).toBeInTheDocument();
-    },
-  );
+    expect(show()).toBeNull();
+    expect(screen.getByText(ui.buyerOnly.askOwner)).toBeInTheDocument();
+  });
+
+  it('refuses nobody while the billing account loads', () => {
+    state.memberRole = MemberRole.CREATOR;
+    state.isLoading = true;
+
+    expect(show()).toBeNull();
+    expect(screen.queryByText(ui.buyerOnly.askOwner)).toBeNull();
+  });
+
+  it('keeps the button when the billing account cannot be read', () => {
+    state.memberRole = MemberRole.CREATOR;
+    state.error = new Error('Unavailable');
+
+    expect(show()).toBeInTheDocument();
+  });
 
   it('shows the given text instead of the sentence', () => {
     state.memberRole = MemberRole.CREATOR;

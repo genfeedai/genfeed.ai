@@ -757,7 +757,7 @@ export class StripeService {
     origin: string,
     quantity: number = 1000,
     redirectUrls?: { success: string; cancel: string },
-    billingContext?: { canRemoveCards?: boolean; organizationId: string },
+    billingContext?: { canManageBilling?: boolean; organizationId: string },
     offer?: CheckoutOffer,
     expiresAt?: Date,
   ): Promise<StripeCheckoutSession> {
@@ -774,24 +774,26 @@ export class StripeService {
         );
       }
 
+      const canManageBilling = billingContext?.canManageBilling ?? false;
       const checkoutDefaults: StripeCheckoutSessionCreateParams = {
         automatic_tax: {
           enabled: true,
         },
         customer: customerId,
+        // Paying is not managing: without a billing role the saved cards, the
+        // name and the tax IDs on the account stay as they are. The address is
+        // taken from the payment, automatic tax needs it.
         customer_update: {
           address: 'auto',
-          name: 'auto',
+          name: canManageBilling ? 'auto' : 'never',
         },
         allowed_payment_method_types: ['card'],
         saved_payment_method_options: {
-          payment_method_remove: billingContext?.canRemoveCards
-            ? 'enabled'
-            : 'disabled',
+          payment_method_remove: canManageBilling ? 'enabled' : 'disabled',
           payment_method_save: 'enabled',
         },
         tax_id_collection: {
-          enabled: true,
+          enabled: canManageBilling,
         },
       };
       let sessionConfig: StripeCheckoutSessionCreateParams;
