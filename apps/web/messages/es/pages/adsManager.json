@@ -316,5 +316,47 @@
       "open": "Abrir en el administrador de anuncios de Meta",
       "another": "Crear otro anuncio"
     }
+  },
+  "accounts": {
+    "title": "Cuentas publicitarias",
+    "reconnect": "Volver a conectar",
+    "currency": "Moneda",
+    "timezone": "Zona horaria",
+    "table": "Cuentas publicitarias de esta conexión con {platform}",
+    "states": {
+      "checking": {
+        "label": "Comprobando",
+        "description": "Pidiendo a {platform} sus cuentas publicitarias…"
+      },
+      "disconnected": {
+        "label": "Desconectada",
+        "description": "Esta conexión con {platform} ha terminado. Vuelve a conectarla para ver sus cuentas publicitarias."
+      },
+      "failed": {
+        "label": "No funciona",
+        "description": "{platform} no devolvió las cuentas publicitarias. Actualiza para intentarlo de nuevo. Si sigue fallando, vuelve a conectar."
+      },
+      "noAccess": {
+        "label": "Sin acceso a anuncios",
+        "description": "Esta conexión no puede leer anuncios. Vuelve a conectarla y permite el acceso a los anuncios."
+      },
+      "viewOnly": {
+        "label": "Solo lectura",
+        "description": "Puedes ver estos anuncios. Vuelve a conectar y permite gestionarlos para editarlos o pausarlos aquí."
+      },
+      "working": {
+        "label": "Funciona"
+      }
+    },
+    "metaStates": {
+      "disabled": "Inhabilitada",
+      "unsettled": "Pago adeudado",
+      "riskReview": "En revisión",
+      "settlement": "Pago pendiente",
+      "gracePeriod": "Pago atrasado",
+      "closing": "Cerrándose",
+      "closed": "Cerrada"
+    },
+    "connect": "Conectar"
   }
 }

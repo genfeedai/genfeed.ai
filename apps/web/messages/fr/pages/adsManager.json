@@ -316,5 +316,47 @@
       "open": "Ouvrir dans le Gestionnaire de publicités Meta",
       "another": "Créer une autre publicité"
     }
+  },
+  "accounts": {
+    "title": "Comptes publicitaires",
+    "reconnect": "Reconnecter",
+    "currency": "Devise",
+    "timezone": "Fuseau horaire",
+    "table": "Comptes publicitaires de cette connexion {platform}",
+    "states": {
+      "checking": {
+        "label": "Vérification",
+        "description": "Demande des comptes publicitaires à {platform}…"
+      },
+      "disconnected": {
+        "label": "Déconnecté",
+        "description": "Cette connexion {platform} a pris fin. Reconnectez-la pour voir ses comptes publicitaires."
+      },
+      "failed": {
+        "label": "Ne fonctionne pas",
+        "description": "{platform} n’a pas renvoyé les comptes publicitaires. Actualisez pour réessayer. Si le problème persiste, reconnectez."
+      },
+      "noAccess": {
+        "label": "Aucun accès aux publicités",
+        "description": "Cette connexion ne peut pas lire les publicités. Reconnectez-la et autorisez l’accès aux publicités."
+      },
+      "viewOnly": {
+        "label": "Lecture seule",
+        "description": "Vous pouvez voir ces publicités. Reconnectez et autorisez leur gestion pour les modifier ou les mettre en pause ici."
+      },
+      "working": {
+        "label": "Fonctionne"
+      }
+    },
+    "metaStates": {
+      "disabled": "Désactivé",
+      "unsettled": "Paiement dû",
+      "riskReview": "En cours d’examen",
+      "settlement": "Paiement en attente",
+      "gracePeriod": "Paiement en retard",
+      "closing": "En cours de fermeture",
+      "closed": "Fermé"
+    },
+    "connect": "Connecter"
   }
 }

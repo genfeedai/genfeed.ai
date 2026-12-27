@@ -745,4 +745,16 @@ describe('AdsCampaignsPage', () => {
     await screen.findByText('Summer');
     expect(screen.queryByRole('link', { name: 'New ad' })).toBeNull();
   });
+
+  it('reads no ads through a login that has lapsed', async () => {
+    state.brand = {
+      ...state.brand,
+      selectedBrand: { credentials: [{ ...login, isConnected: false }] },
+    };
+    show();
+    expect(
+      await screen.findByRole('button', { name: 'Connect an ad account' }),
+    ).toBeInTheDocument();
+    expect(state.gateway.listAccounts).not.toHaveBeenCalled();
+  });
 });

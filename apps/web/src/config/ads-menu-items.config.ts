@@ -1,6 +1,6 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { MenuItemConfig } from '@genfeedai/contracts/interfaces/ui/menu-config.interface';
-import { ChartColumn, Images, Megaphone } from 'lucide-react';
+import { ChartColumn, Images, Megaphone, Plug } from 'lucide-react';
 
 export const ADS_MENU_ITEMS: MenuItemConfig[] = [
   {
@@ -22,5 +22,11 @@ export const ADS_MENU_ITEMS: MenuItemConfig[] = [
     href: APP_ROUTES.ADS.CREATIVES,
     outline: Images,
     solid: Images,
+  },
+  {
+    label: 'Accounts',
+    href: APP_ROUTES.ADS.ACCOUNTS,
+    outline: Plug,
+    solid: Plug,
   },
 ].map((item) => ({ matchPaths: [item.href], ...item, group: '' }));

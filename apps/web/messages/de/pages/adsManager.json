@@ -316,5 +316,47 @@
       "open": "Im Meta Werbeanzeigenmanager öffnen",
       "another": "Weitere Anzeige erstellen"
     }
+  },
+  "accounts": {
+    "title": "Werbekonten",
+    "reconnect": "Neu verbinden",
+    "currency": "Währung",
+    "timezone": "Zeitzone",
+    "table": "Werbekonten dieser Verbindung mit {platform}",
+    "states": {
+      "checking": {
+        "label": "Wird geprüft",
+        "description": "Die Werbekonten werden bei {platform} abgefragt…"
+      },
+      "disconnected": {
+        "label": "Getrennt",
+        "description": "Diese Verbindung mit {platform} ist beendet. Verbinde sie neu, um ihre Werbekonten zu sehen."
+      },
+      "failed": {
+        "label": "Funktioniert nicht",
+        "description": "{platform} hat die Werbekonten nicht geliefert. Aktualisiere, um es erneut zu versuchen. Wenn es weiter fehlschlägt, verbinde neu."
+      },
+      "noAccess": {
+        "label": "Kein Anzeigenzugriff",
+        "description": "Diese Verbindung darf keine Anzeigen lesen. Verbinde sie neu und erlaube den Zugriff auf Anzeigen."
+      },
+      "viewOnly": {
+        "label": "Nur ansehen",
+        "description": "Du kannst diese Anzeigen ansehen. Verbinde neu und erlaube die Verwaltung, um sie hier zu bearbeiten oder zu pausieren."
+      },
+      "working": {
+        "label": "Funktioniert"
+      }
+    },
+    "metaStates": {
+      "disabled": "Deaktiviert",
+      "unsettled": "Zahlung fällig",
+      "riskReview": "In Prüfung",
+      "settlement": "Zahlung ausstehend",
+      "gracePeriod": "Zahlung überfällig",
+      "closing": "Wird geschlossen",
+      "closed": "Geschlossen"
+    },
+    "connect": "Verbinden"
   }
 }

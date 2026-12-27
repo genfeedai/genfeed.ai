@@ -316,5 +316,47 @@
       "open": "Open in Meta Ads Manager",
       "another": "Create another ad"
     }
+  },
+  "accounts": {
+    "title": "Ad accounts",
+    "reconnect": "Reconnect",
+    "currency": "Currency",
+    "timezone": "Time zone",
+    "table": "Ad accounts on this {platform} connection",
+    "states": {
+      "checking": {
+        "label": "Checking",
+        "description": "Asking {platform} for its ad accounts…"
+      },
+      "disconnected": {
+        "label": "Disconnected",
+        "description": "This {platform} connection has ended. Reconnect it to see its ad accounts."
+      },
+      "failed": {
+        "label": "Not working",
+        "description": "{platform} did not return the ad accounts. Refresh to try again. If it keeps failing, reconnect."
+      },
+      "noAccess": {
+        "label": "No ads access",
+        "description": "This connection may not read ads. Reconnect and allow ads access."
+      },
+      "viewOnly": {
+        "label": "View only",
+        "description": "You can view these ads. Reconnect and allow managing ads to edit or pause them here."
+      },
+      "working": {
+        "label": "Working"
+      }
+    },
+    "metaStates": {
+      "disabled": "Disabled",
+      "unsettled": "Payment due",
+      "riskReview": "In review",
+      "settlement": "Payment pending",
+      "gracePeriod": "Payment overdue",
+      "closing": "Closing",
+      "closed": "Closed"
+    },
+    "connect": "Connect"
   }
 }

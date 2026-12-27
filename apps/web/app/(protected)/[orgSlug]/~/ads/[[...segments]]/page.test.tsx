@@ -21,6 +21,7 @@ const open = (segments: string[]) =>
 describe('Organization ads entry', () => {
   it.each([
     { segments: [] },
+    { segments: ['accounts'] },
     { segments: ['campaigns'] },
     { segments: ['create'] },
     { segments: ['creatives'] },
