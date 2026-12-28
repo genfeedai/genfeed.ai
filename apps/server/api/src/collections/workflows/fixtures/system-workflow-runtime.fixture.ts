@@ -184,6 +184,8 @@ export function createSystemWorkflowRuntime(
   runner.onModuleInit();
 
   return {
+    /** Where a registrar adds the steps its graphs run. */
+    adapter,
     /** Answers the one SQL statement of a run: it stores a step's result. */
     answerSql: ({ values = [] }: { values?: unknown[] }): Row[] => {
       const [, nodeId, nodeType, status, , output, error] = values;

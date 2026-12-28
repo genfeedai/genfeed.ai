@@ -165,6 +165,9 @@ export function createStepChargeLedger(
     /** Credits held for outputs whose provider has not called back yet. */
     outputHolds: () => Object.fromEntries(outputs),
     stepCharge: new WorkflowStepChargeService(billing, workCharge, logger),
+    topUp: (amount: number) => {
+      balance += amount;
+    },
     workCharge,
   };
 }
