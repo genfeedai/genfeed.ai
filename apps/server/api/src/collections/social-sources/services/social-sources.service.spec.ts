@@ -498,7 +498,7 @@ describe('YouTube outside the Genfeed app', () => {
       const world = createYoutube();
       const before = structuredClone(world.table('socialSource'));
       const youtube = { platform: SocialSourcePlatform.YOUTUBE };
-      for (const work of [
+      const calls: (() => Promise<unknown>)[] = [
         () => world.sources.createScoped({ handle: 'new', ...youtube }, MEMBER),
         () => world.sources.findOneScoped('yt', SCOPE),
         () => world.sources.updateScoped('yt', { isActive: false }, SCOPE),
@@ -506,7 +506,8 @@ describe('YouTube outside the Genfeed app', () => {
         () => world.sources.removeScoped('yt', SCOPE),
         () => world.sources.syncSource('yt', SCOPE),
         async () => world.sources.findAllScoped(SCOPE, query(youtube)),
-      ])
+      ];
+      for (const work of calls)
         await expect(runWithActionOrigin(caller, work)).rejects.toMatchObject(
           refusal,
         );
