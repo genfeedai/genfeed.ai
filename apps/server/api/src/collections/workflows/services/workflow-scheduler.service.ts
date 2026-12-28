@@ -16,7 +16,10 @@ import {
 } from '@api/collections/workflows/utils/cron-schedule.util';
 import { retryAbortedTransaction } from '@api/collections/workflows/utils/serializable-retry.util';
 import { hasStoredWorkflowGenerationBrandSource } from '@api/collections/workflows/utils/workflow-generation-actor-admission.util';
-import { isCanonicalPlatformSeed } from '@api/collections/workflows/utils/workflow-platform-seed.util';
+import {
+  isCanonicalPlatformSeed,
+  isPlatformRunCopy,
+} from '@api/collections/workflows/utils/workflow-platform-seed.util';
 import {
   resolveScheduleInitiatingActor,
   toScheduleInitiatingActorWrite,
@@ -356,6 +359,10 @@ export class WorkflowSchedulerService implements OnModuleInit {
     }
 
     await this.markCanonicalSeedBeforeRun(workflow);
+    if (isPlatformRunCopy(workflow)) {
+      await this.unscheduleWorkflow(workflowId);
+      return null;
+    }
     const authority = await this.resolveScheduledRunAuthority(workflow);
     if (authority.isHeld) {
       await this.holdScheduledWorkflow(

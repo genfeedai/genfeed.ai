@@ -72,6 +72,15 @@ const PUBLISHED_POST_GATED_TEMPLATE_IDS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Measurement the platform always runs itself. An installed copy, even a
+ * paused or deleted one, never replaces it (#14875).
+ */
+const PLATFORM_OWNED_TEMPLATE_IDS: ReadonlySet<string> = new Set([
+  'analytics-sync',
+  'content-loop-autopilot',
+]);
+
+/**
  * Jobs that only measure and learn, so an active owner or admin may run them
  * while the recorded owner is not an active member, as in a workspace prepared
  * for a customer (#14652). `proactive-agent-strategies` can spend credits and
@@ -260,12 +269,15 @@ export class PlatformWorkflowSchedulesService {
         }
         return true;
       });
-      const installedOrganizationIds =
-        await this.findInstalledWorkflowOrganizationIds(
-          eligibleOrganizations.map((organization) => organization.id),
-          templateId,
-          canonicalId,
-        );
+      const installedOrganizationIds = PLATFORM_OWNED_TEMPLATE_IDS.has(
+        templateId,
+      )
+        ? new Set<string>()
+        : await this.findInstalledWorkflowOrganizationIds(
+            eligibleOrganizations.map((organization) => organization.id),
+            templateId,
+            canonicalId,
+          );
       const dispatchCandidates = eligibleOrganizations.filter(
         (organization) => !installedOrganizationIds.has(organization.id),
       );
