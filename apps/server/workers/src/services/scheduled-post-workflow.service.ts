@@ -580,8 +580,9 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
     if (!post) {
       return { reason: 'not_eligible', skipped: true };
     }
-    // A run whose approval was superseded (e.g. by Publish Now) or already
-    // published must not fail the post another run owns.
+    // A run whose approval was superseded (e.g. by Publish Now), approved again
+    // for a new operation or already published must not fail the post another
+    // run owns.
     // Refusing a disconnected account clears the approval, so that run finds a
     // post without one and is the only place that still knows the reason.
     const reason = toWorkflowFailureReason(workflowError);
@@ -591,6 +592,7 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
     if (
       !isClearedByDisconnect &&
       (post.publishApproval?.id !== request.approvalId ||
+        post.publishApproval?.operationId !== request.operationId ||
         post.publishApproval?.status === PublishApprovalStatus.PUBLISHED)
     ) {
       this.logger.warn('Skipped failing a post owned by another approval', {
