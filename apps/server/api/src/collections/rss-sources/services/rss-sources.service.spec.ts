@@ -335,6 +335,52 @@ describe('RssSourcesService', () => {
   });
 
   describe('importing a feed', () => {
+    describe('that has more entries than one poll takes', () => {
+      const guids = (count: number) =>
+        Array.from({ length: count }, (_, index) => `entry-${index}`);
+
+      it('takes the first 500 and gets to the rest with the next poll', async () => {
+        const source = await world.follow();
+        const feed = guids(501);
+        publish(rss(...feed.map((guid) => entry(guid))));
+
+        await poll(source);
+
+        expect(statuses()).toEqual(
+          feed.slice(0, 500).map((guid) => [guid, IMPORTED]),
+        );
+        expect(source).toMatchObject({
+          failedCount: 0,
+          importedCount: 500,
+          lastError: null,
+          lastPolledAt: NOW,
+        });
+
+        await poll(source);
+
+        expect(statuses()).toEqual(feed.map((guid) => [guid, IMPORTED]));
+        expect(source).toMatchObject({ failedCount: 0, importedCount: 501 });
+      });
+
+      it('finds what is new behind everything it imported before', async () => {
+        const source = await world.follow();
+        const known = guids(1_000);
+        for (const guid of known)
+          world.seed('rssFeedItem', {
+            guid,
+            organizationId: ORG,
+            rssSourceId: source.id,
+            status: IMPORTED,
+          });
+        publish(rss(...[...known, 'late'].map((guid) => entry(guid))));
+
+        await poll(source);
+
+        expect(titles()).toEqual(['Title late']);
+        expect(source).toMatchObject({ failedCount: 0, importedCount: 1 });
+      });
+    });
+
     it('makes one draft per entry, for a person to approve', async () => {
       const source = await world.follow();
       publish(

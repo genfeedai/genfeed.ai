@@ -18,6 +18,7 @@ import {
   toCredentialPlatform,
 } from '@api/collections/rss-sources/services/rss-source-persistence.helpers';
 import { fetchFeedXml } from '@api/collections/rss-sources/utils/fetch-feed-xml.util';
+import { MAX_FOR_EACH_ITEMS } from '@api/collections/workflows/system-workflow-for-each.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -218,7 +219,7 @@ export class RssSourcesService {
     const source = await this.requireRow(request.sourceId, request);
     const channels = parseStoredTargetChannels(source.targetChannels);
     const xml = await fetchFeedXml(source.feedUrl);
-    const items = parseRssFeed(xml);
+    const items = await this.withinOnePoll(source, parseRssFeed(xml));
     const signatures = await this.loadSignatures(
       channels,
       request.organizationId,
@@ -236,6 +237,36 @@ export class RssSourcesService {
         source,
       })),
     };
+  }
+
+  /**
+   * One poll takes a limited number of entries. From a longer feed it takes the
+   * first ones that are not imported yet, so the next polls get to the rest.
+   */
+  private async withinOnePoll(
+    source: StoredRssSourceRow,
+    items: ParsedRssFeedItem[],
+  ): Promise<ParsedRssFeedItem[]> {
+    if (items.length <= MAX_FOR_EACH_ITEMS) return items;
+    const due: ParsedRssFeedItem[] = [];
+    for (
+      let start = 0;
+      start < items.length && due.length < MAX_FOR_EACH_ITEMS;
+      start += MAX_FOR_EACH_ITEMS
+    ) {
+      const page = items.slice(start, start + MAX_FOR_EACH_ITEMS);
+      const imported = await this.prisma.rssFeedItem.findMany({
+        select: { guid: true },
+        where: scopedWhere(source.organizationId, {
+          guid: { in: page.map(({ guid }) => guid) },
+          rssSourceId: source.id,
+          status: RssFeedItemStatus.IMPORTED,
+        }),
+      });
+      const guids = new Set(imported.map(({ guid }) => guid));
+      due.push(...page.filter(({ guid }) => !guids.has(guid)));
+    }
+    return due.slice(0, MAX_FOR_EACH_ITEMS);
   }
 
   async claimWorkflowItem(
