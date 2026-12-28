@@ -673,6 +673,7 @@ export default function AppTable<T>({
           selection={
             sidebarItem
               ? {
+                  hasOwnTitle: rowSidebar.hasOwnTitle,
                   id: rowSidebar.getId(sidebarItem),
                   kind: rowSidebar.kind,
                   origin: sidebarOrigin,

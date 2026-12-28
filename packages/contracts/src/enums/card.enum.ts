@@ -4,6 +4,8 @@ export enum CardVariant {
   BORDERED = 'bordered',
   /** Borderless recessed panel for a block that sits on a card or page. */
   INSET = 'inset',
+  /** One step brighter than the panel it sits on, in both themes. */
+  RAISED = 'raised',
 }
 
 /** Body padding of a `Card`. */

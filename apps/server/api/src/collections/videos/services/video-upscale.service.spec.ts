@@ -1,4 +1,6 @@
 import { GenerationBillingService } from '@api/collections/credits/services/generation-billing.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 
 vi.mock('@api/helpers/utils/response/response.util', () => ({
   returnBadRequest: vi.fn((response) => {
@@ -163,6 +165,10 @@ describe('VideoUpscaleService', () => {
     mockServices.configService.isAuthorizedMediaDeliveryEnabled = false;
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        {
+          provide: GenerationKindAccessService,
+          useValue: generationKindsWithOff(),
+        },
         VideoUpscaleService,
         {
           provide: GenerationBillingService,

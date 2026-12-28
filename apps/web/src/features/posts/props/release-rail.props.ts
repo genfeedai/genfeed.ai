@@ -5,21 +5,9 @@ export interface ReleaseRailAccountsProps {
   selectedCredentialIds: string[];
 }
 
-export interface ReleaseRailRowProps {
-  browserTimezone: string;
-  index?: number;
-  isActive: boolean;
-  onActivate: () => void;
+export interface ReleaseRailActionsProps {
   release: IReleaseGroup;
-  registerRow?: (element: HTMLElement | null) => void;
 }
-
-export type ReleaseRailTargetTone =
-  | 'destructive'
-  | 'info'
-  | 'secondary'
-  | 'success'
-  | 'warning';
 
 export interface ReleaseRailOutcomeSummary {
   failed: number;

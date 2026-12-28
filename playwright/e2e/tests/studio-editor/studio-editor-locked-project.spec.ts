@@ -30,11 +30,11 @@ import {
 
 const LOCKED_ID = 'composition-project-1';
 const COPY_ID = 'composition-project-1-copy';
-/** The inspector (Add text, effects, properties) lives in the Context view the topbar icon opens. */
+/** The inspector (Add text, effects, properties) is the Details tab of the side panel. */
 async function openInspector(page: Page) {
   const addText = page.getByRole('button', { exact: true, name: '+ Add Text' });
   if (!(await addText.isVisible())) {
-    await page.getByTestId('topbar-context-toggle').click();
+    await page.getByTestId('topbar-side-panel-toggle').click();
   }
   return addText;
 }

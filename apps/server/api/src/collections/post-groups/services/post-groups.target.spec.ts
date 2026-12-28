@@ -337,7 +337,9 @@ describe('PostGroupsService reading and editing the posts of a release', () => {
       const { statusTransitions } = world.row('postGroup', created.id);
       expect((statusTransitions as Row[]).at(-1)).toMatchObject({
         actorId: MEMBER,
-        reason: 'Re-approval of the edited channel target failed',
+        reason:
+          'Re-approval of the edited channel target failed: Needs approval.',
+        targetId: created.posts[0].id,
         to: ReleaseStatus.PAUSED,
       });
     });

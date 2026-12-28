@@ -106,10 +106,9 @@ export class CalendarPage {
     this.postSidebarTitle = page.locator(
       '[data-testid="context-sidebar-title"]',
     );
-    // The topbar's Context toggle and the panel header's own toggle both close
-    // it; the topbar one is used here because it is on every page.
+    // The top bar's side panel toggle closes it on every page.
     this.modalCloseButton = page.locator(
-      '[data-testid="topbar-context-toggle"]',
+      '[data-testid="topbar-side-panel-toggle"]',
     );
     const postHeaderActions = page.getByTestId(
       'context-sidebar-header-actions',

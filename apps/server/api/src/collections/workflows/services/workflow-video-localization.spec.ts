@@ -1,5 +1,6 @@
 import { WorkflowMediaGenerationExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-generation-executor-registrar.service';
 import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import type {
   INodeExecutor,
@@ -75,16 +76,17 @@ describe('Text-to-speech workflow input ports', () => {
           (await executor.execute({ node, inputs, context: ctx })).data,
     };
     new WorkflowMediaGenerationExecutorRegistrarService(
-      helper as unknown as Arguments[0],
-      { log: vi.fn() } as unknown as Arguments[1],
+      generationKindsWithOff(),
+      helper as unknown as Arguments[1],
+      { log: vi.fn() } as unknown as Arguments[2],
       new WorkflowMediaProviderPlanService(
-        helper as unknown as Arguments[0],
-        { log: vi.fn() } as unknown as Arguments[1],
+        helper as unknown as Arguments[1],
+        { log: vi.fn() } as unknown as Arguments[2],
         personasServiceStub(),
         undefined,
         undefined,
       ),
-      { generateAndUploadAudio } as unknown as Arguments[3],
+      { generateAndUploadAudio } as unknown as Arguments[4],
       undefined,
       undefined,
       undefined,

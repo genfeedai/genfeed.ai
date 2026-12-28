@@ -73,7 +73,7 @@ test.describe('Workflow Execution Runs', () => {
         .first()
         .click({ position: { x: 4, y: 4 } });
       const sidebar = authenticatedPage.getByRole('complementary', {
-        name: 'Side panel',
+        name: 'Side Panel',
       });
       await expect(
         sidebar.getByRole('heading', { name: execution.label }),

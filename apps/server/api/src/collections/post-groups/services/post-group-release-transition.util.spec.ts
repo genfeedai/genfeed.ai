@@ -19,6 +19,7 @@ describe('approvalFailureReason', () => {
 
     expect(reason).toContain('Approval of the release failed');
     expect(reason).toContain('policy_violation');
+    expect(reason).toContain('brand_policy_held');
     expect(reason).toContain('guardrail');
     expect(reason).toContain('generic AI SaaS landing page copy');
     expect(reason).not.toBe(
@@ -36,7 +37,21 @@ describe('approvalFailureReason', () => {
     );
 
     expect(reason).toContain('needs_review');
+    expect(reason).toContain('branded_receipt_held');
     expect(reason).toContain('A member must approve it in the app');
+  });
+
+  it('tells a check that could not run from a rule the post broke', () => {
+    const reason = approvalFailureReason(
+      new BrandedPublishHoldException({
+        brandId: 'brand-1',
+        reason: 'policy_violation',
+        violations: [{ detail: 'Timed out', rule: 'policy_judge_unavailable' }],
+      }),
+    );
+
+    expect(reason).toContain('brand_policy_check_unavailable');
+    expect(reason).not.toContain('brand_policy_held');
   });
 
   it('keeps the message of any other error', () => {

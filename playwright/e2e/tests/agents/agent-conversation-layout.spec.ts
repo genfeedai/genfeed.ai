@@ -3,11 +3,11 @@ import { expect, test } from '../../fixtures/auth.fixture';
 import { mockAgentSocketHandshake } from '../../utils/agent-socket';
 import { holdRequests } from '../../utils/block-skeleton-helpers';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
+import { sidePanelToggle } from '../../utils/side-panel';
 
 const ORG = '/test-org/~';
 const MASTER_ID = 'master-layout-e2e';
 const CHILD_ID = 'child-layout-e2e';
-const SPLIT_STORAGE_KEY = 'genfeed:agent-output-split';
 const now = '2026-11-06T14:00:00.000Z';
 
 const LONG_REPLY = [
@@ -349,7 +349,7 @@ test.describe('Agent master conversation layout', () => {
     authenticatedPage: page,
   }) => {
     await openMaster(page);
-    const pane = page.getByTestId('agent-output-agent-pane');
+    const pane = page.getByTestId('agent-conversation-page');
     const composer = pane.getByTestId('agent-column-composer');
     // The transcript scroll is the composer's sibling, never its parent.
     const scroll = composer.locator('xpath=preceding-sibling::div[1]');
@@ -396,7 +396,7 @@ test.describe('Agent master conversation layout', () => {
     await page.goto(`${ORG}/agent`);
     await held.whenHeld;
 
-    const pane = page.getByTestId('agent-output-agent-pane');
+    const pane = page.getByTestId('agent-conversation-page');
     const skeleton = pane.getByTestId('conversation-skeleton');
     await expect(skeleton).toBeVisible();
     const loadingBar = await skeleton
@@ -444,7 +444,7 @@ test.describe('Agent master conversation layout', () => {
     authenticatedPage: page,
   }) => {
     await openMaster(page);
-    const pane = page.getByTestId('agent-output-agent-pane');
+    const pane = page.getByTestId('agent-conversation-page');
     const bubble = pane
       .locator('[data-message-role="user"]')
       .filter({ hasText: 'take 8' });
@@ -469,68 +469,27 @@ test.describe('Agent master conversation layout', () => {
     ).toBeLessThanOrEqual(4);
   });
 
-  test('resizes the conversation and outputs panes from the divider and remembers it', async ({
+  test('gives way to the side panel as it is resized', async ({
     authenticatedPage: page,
   }) => {
     await openMaster(page);
-    await page
-      .getByRole('button', { name: 'Show outputs', exact: true })
-      .click();
-    const agent = page.getByTestId('agent-output-agent-pane');
-    const divider = page.getByRole('separator', { name: 'Resize panes' });
-    await expect(divider).toBeVisible();
-    const before = await agent.boundingBox();
+    await sidePanelToggle(page).click();
+    const conversation = page.getByTestId('agent-conversation-page');
+    const divider = page.getByRole('separator', { name: 'Resize Side Panel' });
+    await expect(divider).toHaveAttribute('aria-valuenow', '400');
+    const widthOf = async () => (await conversation.boundingBox())?.width ?? 0;
+    const before = await widthOf();
     const handle = await divider.boundingBox();
+    const x = (handle?.x ?? 0) + (handle?.width ?? 0) / 2;
 
-    await page.mouse.move(
-      (handle?.x ?? 0) + (handle?.width ?? 0) / 2,
-      (handle?.y ?? 0) + 200,
-    );
+    await page.mouse.move(x, 300);
     await page.mouse.down();
-    await page.mouse.move((handle?.x ?? 0) + 200, (handle?.y ?? 0) + 200, {
-      steps: 8,
-    });
+    await page.mouse.move(x - 100, 300, { steps: 8 });
     await page.mouse.up();
 
-    // The divider reports the agent's share; the pane follows it.
-    const share = Number(await divider.getAttribute('aria-valuenow'));
-    expect(share).toBeGreaterThan(55);
-    const paneWidthAt = async (): Promise<number> =>
-      (await agent.boundingBox())?.width ?? 0;
-    // Half and half at the start, so the two panes are twice the agent's.
-    const expectedWidth = ((before?.width ?? 0) * 2 * share) / 100;
-    expect(expectedWidth - (before?.width ?? 0)).toBeGreaterThan(150);
+    await expect(divider).toHaveAttribute('aria-valuenow', '500');
     await expect
-      .poll(async () => Math.abs((await paneWidthAt()) - expectedWidth))
-      .toBeLessThanOrEqual(8);
-    const stored = await page.evaluate(
-      (key) => window.localStorage.getItem(key),
-      SPLIT_STORAGE_KEY,
-    );
-    expect(Math.round(Number(stored) * 100)).toBe(share);
-
-    // Outputs start closed on a fresh load; opened again, they keep the split.
-    await page.reload();
-    await expect(
-      page.getByText('Schedule my posts for the week, take 8'),
-    ).toBeVisible();
-    await page
-      .getByRole('button', { name: 'Show outputs', exact: true })
-      .click();
-    await expect(
-      page.getByRole('button', { name: 'Hide outputs', exact: true }),
-    ).toHaveAttribute('aria-expanded', 'true');
-    await expect(divider).toBeVisible();
-    await expect(divider).toHaveAttribute('aria-valuenow', String(share));
-    await expect
-      .poll(async () => Math.abs((await paneWidthAt()) - expectedWidth))
-      .toBeLessThanOrEqual(8);
-
-    // Double-click goes back to half and half.
-    await divider.dblclick();
-    await expect(divider).toHaveAttribute('aria-valuenow', '50');
-    await expect
-      .poll(async () => Math.abs((await paneWidthAt()) - (before?.width ?? 0)))
+      .poll(async () => Math.abs(before - (await widthOf()) - 100))
       .toBeLessThanOrEqual(2);
   });
 });

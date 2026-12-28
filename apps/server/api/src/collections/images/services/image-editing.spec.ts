@@ -2,6 +2,7 @@ import { EditImageDto } from '@api/collections/images/dto/edit-image.dto';
 import { ImageGenerationAdmissionService } from '@api/collections/images/services/image-generation-admission.service';
 import { imageDispatchClaimsFixture } from '@api/collections/images/services/image-generation-dispatch-claim.fixture';
 import { buildIdeogramImageEditInput } from '@api/services/prompt-builder/builders/replicate/ideogram-image-edit.builder';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import {
   IngredientCategory,
   IngredientStatus,
@@ -36,6 +37,7 @@ const ready = (id: string, width = 1024, height = 768) => ({
 const findOne = vi.fn();
 const resolveCharacterReferences = vi.fn();
 const service = new ImageGenerationAdmissionService(
+  generationKindsWithOff(),
   {} as never,
   { ingredientsEndpoint: 'https://cdn.example.com/ingredients' } as never,
   {} as never,
@@ -558,6 +560,7 @@ describe('Image editing source URLs under authorized media delivery (#4895)', ()
       new Map(ids.map((id) => [id, `https://signed.test/${owner}/${id}`])),
   );
   const authorized = new ImageGenerationAdmissionService(
+    generationKindsWithOff(),
     {} as never,
     {
       ingredientsEndpoint: 'https://cdn.example.com/ingredients',
@@ -624,6 +627,7 @@ describe('Image editing source URLs under authorized media delivery (#4895)', ()
 
   it('fails closed without an issuer instead of falling back to the id path', async () => {
     const withoutIssuer = new ImageGenerationAdmissionService(
+      generationKindsWithOff(),
       {} as never,
       {
         ingredientsEndpoint: 'https://cdn.example.com/ingredients',

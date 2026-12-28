@@ -10,6 +10,7 @@ import {
 } from '@api/collections/posts/services/post-ingredient-links.util';
 import { assertPublishIntentAdmission } from '@api/collections/posts/services/post-publishing-payment-admission.util';
 import { moveChildPosts } from '@api/post-lifecycle/child-posts.util';
+import { recordReleasePause } from '@api/post-lifecycle/release-pause.util';
 import {
   SERVER_TOKENS,
   type ServerLogger,
@@ -432,6 +433,8 @@ export class PostLifecycleService {
     // A delivery that is tried again already holds its comments.
     if (currentState !== TargetExecutionState.PUBLISHING)
       await moveChildPosts(transaction, persisted);
+    if (input.nextState === TargetExecutionState.PAUSED)
+      await recordReleasePause(transaction, persisted, input);
     return {
       kind: 'transitioned',
       target: persisted,

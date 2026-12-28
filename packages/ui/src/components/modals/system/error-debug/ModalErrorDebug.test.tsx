@@ -6,6 +6,12 @@ import {
   setErrorDebugInfo,
 } from '@genfeedai/services/core/error-debug-store';
 import ModalErrorDebug from '@ui/modals/system/error-debug/ModalErrorDebug';
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogWindow,
+} from '@ui/primitives/dialog';
 import '@testing-library/jest-dom/vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -97,6 +103,33 @@ describe('ModalErrorDebug', () => {
 
     expect(screen.getByText('Request failed')).toBeInTheDocument();
     expect(screen.getByText('Test error message')).toBeInTheDocument();
+  });
+
+  it('shows inside the open window modal, not over it', () => {
+    setErrorDebugInfo({
+      message: 'Connect failed',
+      timestamp: '2024-01-01T00:00:00Z',
+    });
+    render(
+      <>
+        <Dialog defaultOpen>
+          <DialogContent>
+            <DialogTitle>Settings</DialogTitle>
+            <DialogWindow backLabel="Back">
+              <p>Settings page</p>
+            </DialogWindow>
+          </DialogContent>
+        </Dialog>
+        <ModalErrorDebug />
+      </>,
+    );
+    triggerOpenModal(ModalEnum.ERROR_DEBUG);
+
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toContainElement(
+      screen.getByText('Connect failed'),
+    );
+    expect(screen.getByText('Settings page').closest('[inert]')).not.toBeNull();
   });
 
   it('should display all error details', () => {

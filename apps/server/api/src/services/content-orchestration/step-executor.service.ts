@@ -24,6 +24,7 @@ import { runFalWithReplicateBackup } from '@api/services/media-generation/replic
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { authorizeProviderMediaInput } from '@api/services/media-urls/provider-media-input.util';
 import { buildFlux2KleinInput } from '@api/services/prompt-builder/builders/replicate/flux-2-klein.builder';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import {
   ActivitySource,
   ByokProvider,
@@ -66,6 +67,7 @@ interface ReplicatePredictionOutput {
 @Injectable()
 export class StepExecutorService {
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly logger: LoggerService,
     private readonly byokService: ByokService,
     private readonly falService: FalService,
@@ -137,6 +139,10 @@ export class StepExecutorService {
     step: TextToImageStep,
     context: StepExecutionContext,
   ): Promise<StepResult> {
+    await this.generationKinds.assertGenerationKindAllowed(
+      context.organizationId,
+      'image',
+    );
     const prompt = step.prompt ?? context.globalPrompt ?? '';
 
     switch (step.model) {
@@ -216,6 +222,10 @@ export class StepExecutorService {
     step: ImageToVideoStep,
     context: StepExecutionContext,
   ): Promise<StepResult> {
+    await this.generationKinds.assertGenerationKindAllowed(
+      context.organizationId,
+      'video',
+    );
     const sourceUrl = step.imageUrl ?? context.previousResult?.url;
     const prompt = step.prompt ?? context.globalPrompt ?? '';
 
@@ -356,6 +366,10 @@ export class StepExecutorService {
     if (!prompt) {
       throw new Error('Text-to-music step requires prompt');
     }
+    await this.generationKinds.assertGenerationKindAllowed(
+      context.organizationId,
+      'music',
+    );
 
     const { model, modelDocument } =
       await this.musicGenerationService.resolveMusicModel({

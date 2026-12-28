@@ -11,6 +11,7 @@ import { MurekaMusicGenerationProviderAdapter } from '@api/collections/musics/se
 import { ReplicateMusicGenerationProviderAdapter } from '@api/collections/musics/services/providers/replicate-music-generation-provider.adapter';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { MediaPromptEnhancementService } from '@api/services/harness/media-prompt-enhancement.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { PollTimeoutException } from '@api/shared/services/poll-until/poll-until.exception';
 import {
   ActivityKey,
@@ -284,6 +285,7 @@ function createStudio() {
   };
 
   const service = new MusicGenerationService(
+    generationKindsWithOff(),
     {
       findOne: async (where: { id: string; organizationId: string }) =>
         where.id === 'brand-1' && where.organizationId === 'org-1'

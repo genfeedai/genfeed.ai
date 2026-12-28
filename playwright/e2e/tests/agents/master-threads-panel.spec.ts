@@ -3,6 +3,7 @@ import { expect, test } from '../../fixtures/auth.fixture';
 import { mockAgentSocketHandshake } from '../../utils/agent-socket';
 import { chooseFilterOption } from '../../utils/filter-menu';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
+import { sidePanelToggle } from '../../utils/side-panel';
 
 const ORG = '/test-org/~';
 const MASTER_ID = 'master-thread-e2e';
@@ -471,7 +472,7 @@ function threadList(page: Page): Locator {
 
 /** The open conversation: the assistant, or the picked thread. */
 function conversationPane(page: Page): Locator {
-  return page.getByTestId('agent-output-agent-pane');
+  return page.getByTestId('agent-conversation-page');
 }
 
 test.describe('Agent assistant and thread list', () => {
@@ -654,7 +655,7 @@ test.describe('Agent assistant and thread list', () => {
     expect(mock.statusPatches).toEqual([]);
   });
 
-  test('controls the right column with icons only: no view menu, expand and close from the top bar', async ({
+  test('opens the side panel beside the conversation, at full width and closed again', async ({
     authenticatedPage: page,
   }) => {
     const pageErrors: string[] = [];
@@ -670,33 +671,39 @@ test.describe('Agent assistant and thread list', () => {
       page.getByRole('button', { name: /^(Studio|Board|Focus)$/ }),
     ).toHaveCount(0);
 
-    // The right column is closed first: one panel icon, nothing to expand.
-    const toggle = page.getByTestId('topbar-panel-toggle');
-    const topbarExpand = page.getByTestId('topbar-panel-expand');
+    const toggle = sidePanelToggle(page);
+    const fullWidth = page.getByTestId('topbar-side-panel-full-width');
+    const panel = page.locator('#workspace-context-inspector');
+    const conversation = conversationPane(page);
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(topbarExpand).toHaveCount(0);
+    await expect(fullWidth).toHaveCount(0);
 
     await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(toggle).toHaveAccessibleName('Hide outputs');
-    const agent = page.getByTestId('agent-output-agent-pane');
-    await expect(topbarExpand).toBeVisible();
-    // One expand icon: the top bar's. The column draws none of its own.
-    await expect(page.getByTestId('agent-output-expand-output')).toHaveCount(0);
+    await expect(panel).toHaveAttribute('data-full-width', 'false');
+    const [conversationBox, panelBox] = await Promise.all([
+      conversation.boundingBox(),
+      panel.boundingBox(),
+    ]);
+    expect(panelBox?.x ?? 0).toBeGreaterThanOrEqual(
+      (conversationBox?.x ?? 0) + (conversationBox?.width ?? 0) - 1,
+    );
+    // The conversation is this page, so the panel does not offer a second one.
+    await page.getByRole('button', { exact: true, name: 'Open a Tab' }).click();
+    await expect(
+      page
+        .getByTestId('side-panel-list')
+        .getByRole('button', { name: /^Chat/ }),
+    ).toHaveAttribute('aria-disabled', 'true');
 
-    // The top bar's icon takes the column to the full page and gives it back.
-    await topbarExpand.click();
-    await expect(agent).toBeHidden();
-    await expect(topbarExpand).toHaveAccessibleName('Show agent');
-    await topbarExpand.click();
-    await expect(agent).toBeVisible();
+    await fullWidth.click();
+    await expect(panel).toHaveAttribute('data-full-width', 'true');
+    await expect(fullWidth).toHaveAccessibleName('Exit Full Width');
+    await fullWidth.click();
+    await expect(panel).toHaveAttribute('data-full-width', 'false');
 
-    // The panel icon closes the column, and the conversation takes the page.
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByTestId('agent-right-column-closed')).toBeAttached();
-    await expect(page.getByTestId('agent-output-output-pane')).toBeHidden();
-    await expect(topbarExpand).toHaveCount(0);
+    await expect(fullWidth).toHaveCount(0);
     expect(pageErrors).toEqual([]);
   });
 

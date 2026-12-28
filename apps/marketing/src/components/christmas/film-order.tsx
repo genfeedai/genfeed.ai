@@ -310,7 +310,7 @@ function Review({
             className="rounded-lg"
             src={s.url}
             alt={String(i + 1)}
-            width={180}
+            width={320}
             height={320}
           />
           <div className="grid gap-3">

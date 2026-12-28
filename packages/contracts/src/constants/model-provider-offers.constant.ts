@@ -96,6 +96,14 @@ export const MEDIA_OFFERS = {
     provider: 'replicate',
     endpoint: 'google/gemini-omni-1.2-flash',
   },
+  // Same ByteDance model on both (Replicate page and schema read 2026-12-28).
+  // Replicate bills per second and is cheaper at 720p and 4K, but has no 1080p.
+  SEEDANCE_2_6: {
+    modelKey: MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_6,
+    executionModelKey: 'bytedance/seedance-2.6',
+    provider: 'replicate',
+    endpoint: 'bytedance/seedance-2.6',
+  },
 } as const;
 
 export const REVIEWED_MEDIA_OFFERS = Object.values(MEDIA_OFFERS);

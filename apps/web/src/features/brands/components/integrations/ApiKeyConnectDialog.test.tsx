@@ -8,6 +8,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import { DialogWindow } from '@ui/primitives/dialog';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ApiKeyConnectDialog from '@/features/brands/components/integrations/ApiKeyConnectDialog';
@@ -94,17 +95,16 @@ function Harness({ target }: { target: ApiKeyConnectTarget }) {
 }
 
 /**
- * Stands in for the Settings modal: one inline form at a time, and moving to
+ * Stands in for the Settings modal: one form at a time, and moving to
  * another connector replaces the form while the parent keeps `open`.
  */
-function InlineHarness({ target }: { target: ApiKeyConnectTarget }) {
+function WindowHarness({ target }: { target: ApiKeyConnectTarget }) {
   const [isOpen, setIsOpen] = useState(true);
 
   return (
-    <>
+    <DialogWindow backLabel="Back">
       <ApiKeyConnectDialog
         brandId="brand-1"
-        inline
         key={target.servicePath}
         onConnected={() => undefined}
         onOpenChange={setIsOpen}
@@ -112,7 +112,7 @@ function InlineHarness({ target }: { target: ApiKeyConnectTarget }) {
         target={target}
       />
       {isOpen ? null : <p>Form closed</p>}
-    </>
+    </DialogWindow>
   );
 }
 
@@ -283,34 +283,30 @@ describe('ApiKeyConnectDialog', () => {
     },
   );
 
-  it('leaves the next inline form open when the one left behind finishes connecting', async () => {
+  it('leaves the next form open when the one left behind finishes connecting', async () => {
     let release: () => void = () => undefined;
     connectState.gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const { rerender } = render(<InlineHarness target={GHOST} />);
+    const { rerender } = render(<WindowHarness target={GHOST} />);
     fillGhostForm('https://example-blog.com', 'abc123:def456');
     fireEvent.click(screen.getByRole('button', { name: 'Connect Ghost' }));
     await waitFor(() => expect(connectState.requests).toHaveLength(1));
 
-    rerender(<InlineHarness target={DEV_TO} />);
-    expect(screen.getByTestId('api-key-connect-page')).toHaveTextContent(
-      'Connect dev.to',
-    );
+    rerender(<WindowHarness target={DEV_TO} />);
+    expect(screen.getByRole('region')).toHaveTextContent('Connect dev.to');
 
     await act(async () => {
       release();
       await connectState.gate;
     });
 
-    expect(screen.getByTestId('api-key-connect-page')).toHaveTextContent(
-      'Connect dev.to',
-    );
+    expect(screen.getByRole('region')).toHaveTextContent('Connect dev.to');
     expect(screen.queryByText('Form closed')).not.toBeInTheDocument();
   });
 
-  it('titles the inline form as a page, without opening a dialog', () => {
-    render(<InlineHarness target={GHOST} />);
+  it('takes over the Settings window without opening a dialog', () => {
+    render(<WindowHarness target={GHOST} />);
 
     expect(
       screen.getByRole('heading', { level: 2, name: 'Connect Ghost' }),
