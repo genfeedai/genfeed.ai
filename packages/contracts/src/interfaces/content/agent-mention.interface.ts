@@ -25,6 +25,8 @@ export interface AgentContentMentionItem {
 export interface AgentCharacterMentionItem {
   availabilityMode?: PersonaAvailabilityMode;
   availableBrandCount?: number;
+  /** Duplicates merged into this character; their mentions mean it. */
+  mergedFrom?: { handle: string | null; id: string }[];
   /** Primary reference image (position 0 of `referenceIngredientIds`). */
   avatarIngredientId?: string | null;
   /** Owning organization of a character granted to this one (#6037). */

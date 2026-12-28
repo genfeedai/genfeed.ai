@@ -258,6 +258,7 @@ describe('PersonasService', () => {
       {
         avatarIngredientId: 'bob-1',
         handle: 'bob',
+        id: 'persona-bob',
         references: [
           {
             ingredient: { isDeleted: false },
@@ -274,6 +275,7 @@ describe('PersonasService', () => {
       {
         avatarIngredientId: 'anna-1',
         handle: 'anna',
+        id: 'persona-anna',
         references: [
           {
             ingredient: { isDeleted: false },
@@ -295,6 +297,7 @@ describe('PersonasService', () => {
       {
         avatarIngredientId: 'legacy',
         handle: 'cleo',
+        id: 'persona-cleo',
         references: [],
       },
     ]);
@@ -303,6 +306,7 @@ describe('PersonasService', () => {
         persona: {
           avatarIngredientId: 'dan-1',
           handle: 'dan',
+          id: 'persona-dan',
           references: [
             {
               ingredient: { isDeleted: false },
@@ -1436,7 +1440,13 @@ describe('PersonasService', () => {
       it('resolves a granted handle to its reference image', async () => {
         prisma.persona.findMany.mockResolvedValue([]);
         grantReads.findHandleGrants.mockResolvedValue([
-          { persona: { avatarIngredientId: 'avatar-g', handle: 'Anna' } },
+          {
+            persona: {
+              avatarIngredientId: 'avatar-g',
+              handle: 'Anna',
+              id: 'persona-g',
+            },
+          },
         ]);
 
         await expect(

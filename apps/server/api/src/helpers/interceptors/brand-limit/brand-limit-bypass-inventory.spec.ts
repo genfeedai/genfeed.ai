@@ -199,6 +199,14 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
   'collections/personas/services/persona-references.service.ts': {
     'across-brands': 1,
   },
+  // Which character a merged duplicate stands for now, so its old id and handle
+  // still work in a brand it was shared with. The kept one is read under the limit.
+  'collections/personas/utils/persona-merge.util.ts': { 'across-brands': 1 },
+  // Whether a brand the member cannot open uses a character as well, so the
+  // usage says so and a merge is left to an owner. Only the yes or no comes back.
+  'collections/personas/utils/character-other-brands.util.ts': {
+    'across-brands': 1,
+  },
   // What a request names from a brand the caller does not have. Only the kind of
   // record comes back, for a refusal.
   'collections/api-keys/utils/find-record-outside-brands.util.ts': {

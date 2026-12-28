@@ -89,6 +89,13 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       spec: 'collections/personas/services/persona-references.service.spec.ts',
     },
     {
+      // Both characters and the brand are looked up inside the caller's
+      // organization: a duplicate or brand of another organization is not
+      // found and nothing merges.
+      fields: ['MergeCharacterDto.brandId', 'MergeCharacterDto.duplicateId'],
+      spec: 'collections/personas/controllers/character-lifecycle.http.postgres.spec.ts',
+    },
+    {
       // The brand is checked against the ones the caller can access in the
       // active organization: one of another organization, or one the member is
       // not assigned to, is refused and no workflow is stored.
