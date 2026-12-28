@@ -152,6 +152,7 @@ describe('OpenRouterService', () => {
         prompt: 'brief',
         media,
         maxOutputTokens: 200,
+        maxPrice: { completion: 2, prompt: 1 },
         format: { name: 'quality', strict: true, schema: { type: 'object' } },
       });
       expect(response.usage.total_tokens).toBe(60);
@@ -169,7 +170,9 @@ describe('OpenRouterService', () => {
             data_collection: 'deny',
             zdr: true,
             require_parameters: true,
+            max_price: { completion: 2, prompt: 1 },
           },
+          max_output_tokens: 200,
           text: {
             format: {
               type: 'json_schema',

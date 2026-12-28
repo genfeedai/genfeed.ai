@@ -96,6 +96,8 @@ export interface OpenRouterMediaCompletionParams {
   prompt: string;
   media: OpenRouterNativeMediaInput;
   maxOutputTokens: number;
+  /** USD per million tokens. OpenRouter refuses the call above it. */
+  maxPrice?: OpenRouterProviderPreferences['max_price'];
   format: OpenRouterJsonSchemaSpec;
 }
 

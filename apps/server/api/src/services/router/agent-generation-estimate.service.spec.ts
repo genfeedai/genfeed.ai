@@ -14,6 +14,7 @@ import {
   calculateImageGenerationCredits,
   calculateVideoGenerationCredits,
   DEFAULT_GENERATION_MARGIN_MULTIPLIER,
+  findReviewedRateSheetEntry,
   setRuntimeMarginMultiplier,
 } from '@genfeedai/pricing';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
@@ -120,6 +121,45 @@ describe('AgentGenerationEstimateService', () => {
       estimatedCredits: result.credits,
       maximumCredits: result.credits,
     });
+  });
+  it('prices a fal model whose rate depends on the quality it is sent with', async () => {
+    const key = MODEL_KEYS.FAL_GPT_IMAGE_2_6_FLARE;
+    const rate = findReviewedRateSheetEntry(
+      'fal',
+      'openai/gpt-image-2.6/flare/text-to-image',
+    );
+    validateModelForOrg.mockResolvedValue({
+      ...model,
+      key,
+      provider: 'fal',
+      rateVersion: 'v1',
+      reviewedPricing: {
+        currency: 'USD',
+        rates: rate?.rates,
+        reviewStatus: 'approved',
+        sourceUrl: rate?.sourceUrl,
+        variantRules: rate?.variantRules,
+        verifiedAt: rate?.verifiedAt,
+        version: 'v1',
+      },
+    });
+
+    const standard = await service.estimate({ ...input, modelKey: key });
+    const high = await service.estimate({
+      ...input,
+      modelKey: key,
+      quality: 'high',
+    });
+    const low = await service.estimate({
+      ...input,
+      modelKey: key,
+      quality: 'low',
+    });
+
+    expect(standard.isAvailable).toBe(true);
+    expect(high.credits).toBe(standard.credits);
+    expect(low.isAvailable).toBe(true);
+    expect(low.credits).toBeLessThan(high.credits ?? 0);
   });
   it('prices Auto and explicit model from the same validated organization row', async () => {
     const auto = await service.estimate({

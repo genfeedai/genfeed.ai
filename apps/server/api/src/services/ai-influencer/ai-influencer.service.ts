@@ -9,7 +9,9 @@ import { HarnessGenerationService } from '@api/services/harness/harness-generati
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
+import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
+import { runFalWithReplicateBackup } from '@api/services/media-generation/replicate-backup';
 import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { requireRelationId } from '@api/shared/utils/relation-id/relation-id.util';
@@ -22,6 +24,7 @@ import {
   LoraStatus,
 } from '@genfeedai/contracts';
 import { describeChannelHashtagRule } from '@genfeedai/contracts/api-types/contracts/channel-hashtags.contract';
+import { FAL_FLUX_LORA_ENDPOINT } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -72,7 +75,6 @@ const SUPPORTED_PLATFORMS: readonly AiInfluencerPlatform[] = [
 
 const DEFAULT_IMAGE_WIDTH = 1024;
 const DEFAULT_IMAGE_HEIGHT = 1024;
-const IMAGE_MODEL = 'fal-ai/flux-lora';
 const MAX_CAPTION_LENGTH = 2200; // Instagram caption limit
 const CAPTION_TEMPERATURE = 0.8;
 
@@ -86,6 +88,7 @@ export class AiInfluencerService {
     private readonly personasService: PersonasService,
     private readonly ingredientsService: IngredientsService,
     private readonly falService: FalService,
+    private readonly replicateService: ReplicateService,
     private readonly openRouterService: OpenRouterService,
     private readonly instagramService: InstagramService,
     private readonly twitterService: TwitterService,
@@ -449,7 +452,7 @@ export class AiInfluencerService {
   }
 
   /**
-   * Generate an image via fal.ai.
+   * Generate an image via fal.ai, or Replicate when our fal account is empty.
    */
   async generateImage(
     organizationId: string,
@@ -483,14 +486,18 @@ export class AiInfluencerService {
       ];
     }
 
-    const result = await this.falService.generateImage(IMAGE_MODEL, input);
+    const url = await runFalWithReplicateBackup(
+      { logger: this.loggerService, replicate: this.replicateService },
+      { endpoint: FAL_FLUX_LORA_ENDPOINT, input },
+      (endpoint, request) => this.falService.generateImage(endpoint, request),
+    );
 
     this.loggerService.log(caller, {
       message: 'Image generated successfully',
-      url: result.url.slice(0, 80),
+      url: url.slice(0, 80),
     });
 
-    return result.url;
+    return url;
   }
 
   /**

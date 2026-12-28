@@ -272,7 +272,8 @@
       "tier": "Stufe",
       "typical": "Typischer Beitrag",
       "post": "Beitrag",
-      "views": "Aufrufe"
+      "views": "Aufrufe",
+      "format": "Format"
     },
     "remix": "Für meine Marke remixen",
     "searchLabel": "Ausreißer durchsuchen",
@@ -315,6 +316,69 @@
       "micro": "10.000 bis 100.000 Follower",
       "mid": "100.000 bis 1 Mio. Follower",
       "nano": "Unter 10.000 Follower"
+    },
+    "formats": {
+      "title": "Formate",
+      "format": "Format",
+      "intro": "So sind die besten Videos gemacht. Die KI hat {count, plural, one {# Video} other {# Videos}} aus dieser Liste angesehen. Ein Format erscheint, sobald 3 verschiedene Creator es genutzt haben.",
+      "sparse": "Nicht genug Daten. Kein Format kommt mit diesen Filtern bei {count} verschiedenen Creatorn vor.",
+      "notAnalysed": "Nicht analysiert",
+      "notAnalysedDetail": "Nicht analysiert. Das Video konnte nicht gelesen werden, daher gibt es weder Format noch Aufschlüsselung.",
+      "seen": "Im Video zu sehen",
+      "opening": "Einstieg",
+      "pacing": "Tempo",
+      "guess": "Warum es funktionieren könnte",
+      "guessNote": "Dieser Teil ist eine Vermutung der KI, keine gemessene Ursache.",
+      "types": {
+        "talking_head": {
+          "name": "Sprechende Person",
+          "description": "Eine Person spricht in die Kamera"
+        },
+        "tutorial": {
+          "name": "Anleitung",
+          "description": "Schritte in Reihenfolge bis zum Ergebnis"
+        },
+        "list": {
+          "name": "Liste",
+          "description": "Einzelne Punkte nacheinander"
+        },
+        "demo": {
+          "name": "Demo",
+          "description": "Ein Produkt oder Tool im Einsatz"
+        },
+        "before_after": {
+          "name": "Vorher und nachher",
+          "description": "Zwei Zustände im Vergleich"
+        },
+        "skit": {
+          "name": "Sketch",
+          "description": "Eine kurze gespielte Szene"
+        },
+        "interview": {
+          "name": "Interview",
+          "description": "Eine Person fragt, eine andere antwortet"
+        },
+        "reaction": {
+          "name": "Reaktion",
+          "description": "Eine Person reagiert auf einen anderen Clip"
+        },
+        "day_in_life": {
+          "name": "Ein Tag im Leben",
+          "description": "Momente eines Tages in Reihenfolge"
+        },
+        "voiceover_footage": {
+          "name": "Voiceover",
+          "description": "Eine Stimme über Aufnahmen, ohne sichtbare sprechende Person"
+        },
+        "text_on_screen": {
+          "name": "Text im Bild",
+          "description": "Text trägt die Botschaft, ohne Sprache"
+        },
+        "other": {
+          "name": "Andere",
+          "description": "Keines der genannten Formate"
+        }
+      }
     }
   }
 }

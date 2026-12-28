@@ -80,6 +80,13 @@ export const MODEL_CALLERS: Readonly<Record<string, ModelCallerEntry>> =
       ],
     ),
     ...entries(
+      'not-generative',
+      'Describes how a public outlier video is made, with one format from a closed list (#12311). The run belongs to no brand, and the text is a labelled observation, never post copy.',
+      [
+        'collections/outlier-library/services/outlier-video-analysis.service.ts',
+      ],
+    ),
+    ...entries(
       'needs-triage',
       'Rewrites or writes content and shows no brand-context call in this file.',
       [

@@ -6,12 +6,14 @@ import {
   OUTLIER_NICHES,
   OUTLIER_POST_TYPES,
   OUTLIER_POSTED_BY,
+  OUTLIER_VIDEO_FORMATS,
   type OutlierAccountSize,
   type OutlierLibraryListedPlatform,
   type OutlierLibraryTier,
   type OutlierNiche,
   type OutlierPostedBy,
   type OutlierPostType,
+  type OutlierVideoFormat,
 } from '@genfeedai/contracts/interfaces';
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
@@ -82,6 +84,20 @@ export class OutlierLibraryQueryDto extends OutlierPaginationDto {
   @ArrayMaxSize(OUTLIER_POST_TYPES.length)
   @IsIn(OUTLIER_POST_TYPES, { each: true })
   type?: OutlierPostType[];
+
+  @ApiProperty({
+    description:
+      'Comma separated video formats; a post matches when its video was watched and has any of them.',
+    enum: OUTLIER_VIDEO_FORMATS,
+    isArray: true,
+    required: false,
+  })
+  @IsOptional()
+  @Transform(toList)
+  @IsArray()
+  @ArrayMaxSize(OUTLIER_VIDEO_FORMATS.length)
+  @IsIn(OUTLIER_VIDEO_FORMATS, { each: true })
+  videoFormat?: OutlierVideoFormat[];
 
   @ApiProperty({
     description:

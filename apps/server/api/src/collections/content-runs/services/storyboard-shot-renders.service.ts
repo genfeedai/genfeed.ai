@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { HeldVideoRenderService } from '@api/collections/content-runs/services/held-video-render.service';
+import type {
+  HeldVideoRenderOutcome,
+  HeldVideoRenderScope,
+} from '@api/collections/content-runs/services/held-video-render.types';
 import { parseStoryboardInput } from '@api/collections/content-runs/services/parse-storyboard-input';
 import { storyboardConfigHash } from '@api/collections/content-runs/services/storyboard-config-hash';
 import {
@@ -22,24 +26,12 @@ import {
   appendShotRenderOperations,
   isLiveShotRenderOperation,
   latestShotRender,
-  SHOT_RENDER_ABANDONED_MS,
   type ShotRenderOperation,
   shotRenderInputFingerprint,
 } from '@api/collections/content-runs/services/storyboard-shot-render-state';
 import { StoryboardSourceService } from '@api/collections/content-runs/services/storyboard-source.service';
-import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import { INGREDIENT_PROCESSING_TIMEOUT_ERROR } from '@api/collections/ingredients/constants/processing-timeout.constants';
 import { ModelsService } from '@api/collections/models/services/models.service';
-import type { CreateVideoDto } from '@api/collections/videos/dto/create-video.dto';
-import { VideoGenerationService } from '@api/collections/videos/services/video-generation.service';
-import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
-import { UnsettleableReservationException } from '@api/exceptions/business-logic.exception';
-import type { DeferredCreditsRequest } from '@api/helpers/utils/credits/generation-credit-cost.util';
-import { scopedWhere } from '@api/index';
-import { ByokService } from '@api/services/byok/byok.service';
-import { resolveModelByokProvider } from '@api/services/byok/byok-provider-map.util';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   isStoryboardSlideshow,
   type StoryboardShot,
@@ -53,33 +45,35 @@ import {
   startStoryboardShotRendersSchema,
   storyboardShotRenderQuoteSchema,
 } from '@genfeedai/contracts/api-types/contracts/storyboard-shot-render.contract';
-import {
-  GENERATION_POOL_WORKLOAD_TYPE,
-  MEDIA_GENERATION_GROUP_WORKLOAD_TYPE,
-  resolveAgentGenerationDimensions,
-} from '@genfeedai/contracts/constants';
-import { LoggerService } from '@libs/logger/logger.service';
+import { resolveAgentGenerationDimensions } from '@genfeedai/contracts/constants';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
   ConflictException,
   Injectable,
 } from '@nestjs/common';
-import * as Sentry from '@sentry/nestjs';
-
-/** Set when the dispatch threw before any provider call was made. */
-const NEVER_SUBMITTED_ERROR =
-  'Render was never submitted to the video provider';
 
 const MUTATION_ATTEMPTS = 5;
-type RenderOutcome = Pick<
-  ShotRenderOperation,
-  'state' | 'billing' | 'assetId' | 'errorCode'
->;
 
-/** The identity the video pipeline keys a render's credit hold by. */
-function renderSourceActionId(runId: string, operation: ShotRenderOperation) {
-  return `${STORYBOARD_SHOT_RENDER_SOURCE_ACTION_PREFIX}${runId}-${operation.operationId}`;
+/** Names a shot render's hold, charge and error codes for the shared billing. */
+function renderScope(
+  organizationId: string,
+  brandId: string,
+  runId: string,
+  operation: ShotRenderOperation,
+): HeldVideoRenderScope {
+  return {
+    organizationId,
+    brandId,
+    runId,
+    sourceActionId: `${STORYBOARD_SHOT_RENDER_SOURCE_ACTION_PREFIX}${runId}-${operation.operationId}`,
+    chargeDescription:
+      operation.stage === 'draft'
+        ? 'Storyboard shot draft render'
+        : 'Storyboard shot final render',
+    errorCodePrefix: 'STORYBOARD_RENDER',
+    operationTag: 'storyboard-shot-render',
+  };
 }
 
 /**
@@ -94,16 +88,12 @@ function renderSourceActionId(runId: string, operation: ShotRenderOperation) {
 @Injectable()
 export class StoryboardShotRendersService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly held: HeldVideoRenderService,
     private readonly store: StoryboardRunStoreService,
     private readonly source: StoryboardSourceService,
     private readonly capabilities: StoryboardRunCapabilitiesService,
     private readonly models: ModelsService,
     private readonly estimate: AgentGenerationEstimateService,
-    private readonly byok: ByokService,
-    private readonly videos: VideoGenerationService,
-    private readonly credits: CreditsUtilsService,
-    private readonly logger: LoggerService,
   ) {}
 
   async quote(
@@ -246,12 +236,10 @@ export class StoryboardShotRendersService {
     const live = (config.shotRenderOperations ?? []).filter(
       isLiveShotRenderOperation,
     );
-    const outcomes = new Map<string, RenderOutcome>();
+    const outcomes = new Map<string, HeldVideoRenderOutcome>();
     for (const operation of live) {
-      const outcome = await this.observe(
-        organizationId,
-        brandId,
-        runId,
+      const outcome = await this.held.observe(
+        renderScope(organizationId, brandId, runId, operation),
         operation,
       );
       if (outcome) outcomes.set(operation.operationId, outcome);
@@ -326,7 +314,11 @@ export class StoryboardShotRendersService {
       config,
       stage,
     );
-    const billingMode = await this.billingMode(organizationId, model);
+    const billingMode = await this.held.billingMode(
+      organizationId,
+      model.modelKey,
+      model.provider,
+    );
     // Prices follow the clip length and the number of references.
     const priced = new Map<string, number>();
     const lines: RenderLine[] = [];
@@ -449,17 +441,6 @@ export class StoryboardShotRendersService {
     );
   }
 
-  private async billingMode(
-    organizationId: string,
-    model: StageModel,
-  ): Promise<'platform' | 'byok'> {
-    const provider = resolveModelByokProvider(model.modelKey, model.provider);
-    const isByok = provider
-      ? await this.byok.isByokActiveForProvider(organizationId, provider)
-      : false;
-    return isByok ? 'byok' : 'platform';
-  }
-
   private async price(
     organizationId: string,
     config: StoryboardStoredRunConfig,
@@ -507,263 +488,49 @@ export class StoryboardShotRendersService {
     operation: ShotRenderOperation,
     model: StageModel,
   ): Promise<void> {
-    const sourceActionId = renderSourceActionId(runId, operation);
-    const user: AuthenticatedUser = {
-      id: operation.actorUserId,
-      userId: operation.actorUserId,
-      organizationId,
-      brandId,
-    };
-    const request = {
-      user,
-      body: { sourceActionId },
-      creditsConfig: { deferred: true },
-    } as RequestWithContext & DeferredCreditsRequest;
-    let placeholderId: string | undefined;
-    try {
-      const response = await this.videos.generateVideo(
-        user,
-        {
-          brandId,
-          sourceActionId,
-          model: operation.modelKey,
-          autoSelectModel: false,
-          ...resolveAgentGenerationDimensions(operation.aspectRatio),
-          duration: operation.durationSeconds,
-          ...(operation.resolution ? { resolution: operation.resolution } : {}),
-          ...(model.audio.hasToggle
-            ? { isAudioEnabled: operation.isAudioEnabled }
-            : {}),
-          isDraft: operation.stage === 'draft',
-          outputs: 1,
-          // The compiled prompt is final: no enhancement and no brand look.
-          harness: false,
-          brandingMode: 'off',
-          isBrandingEnabled: false,
-          waitForCompletion: false,
-          references: operation.referenceAssetIds,
-          text: operation.prompt,
-        } as CreateVideoDto,
-        request,
-        async (assetId) => {
-          placeholderId = assetId;
-          await this.patch(organizationId, brandId, runId, operation, {
-            assetId,
-            state: 'submitted',
-          });
-        },
-        {
-          groupId: sourceActionId,
-          groupIndex: 0,
-          settleCreditsExternally: true,
-        },
-        async () => {
-          const credits = request.creditsConfig;
-          const charged = credits?.isByokBypass ? 0 : credits?.amount;
-          if (
-            !credits ||
-            charged !== operation.credits ||
-            Boolean(credits.isByokBypass) !==
-              (operation.billingMode === 'byok') ||
-            (operation.credits > 0 && !credits.reservationId)
-          ) {
-            if (credits?.reservationId)
-              await this.release(organizationId, credits.reservationId);
-            throw new ConflictException(
-              'Render billing changed after the accepted quote.',
-            );
-          }
-          if (credits.reservationId)
-            await this.patch(organizationId, brandId, runId, operation, {
-              reservationId: credits.reservationId,
-              billing: 'reserved',
-            });
-        },
-      );
-      if (!response.data?.id)
-        throw new ConflictException('The video provider returned no asset.');
-    } catch (error: unknown) {
-      this.logger.error('Storyboard shot render dispatch failed', error, {
-        organizationId,
-        brandId,
-        runId,
-        operationId: operation.operationId,
-        hasPlaceholder: Boolean(placeholderId),
-      });
-      this.report(error, 'STORYBOARD_RENDER_DISPATCH_FAILED', {
-        organizationId,
-        brandId,
-        runId,
-        operationId: operation.operationId,
-        assetId: placeholderId,
-      });
-      // A throw out of the video pipeline before the provider accepted the
-      // job means nothing ran, so refund now. A placeholder the provider
-      // already accepted is left to reconciliation.
-      const isUnsubmitted = placeholderId
-        ? await this.failUnsubmittedPlaceholder(
-            organizationId,
-            brandId,
-            placeholderId,
-          )
-        : true;
-      if (isUnsubmitted) {
-        const journaled = await this.findOperation(
-          organizationId,
-          brandId,
-          runId,
-          operation.operationId,
-        );
-        // The request's own hold covers a journal write that never landed.
-        const reservationId =
-          journaled?.reservationId ?? request.creditsConfig?.reservationId;
-        if (reservationId) await this.release(organizationId, reservationId);
-        await this.mutate(organizationId, brandId, runId, (current) =>
-          this.applyOutcomes(
-            current,
-            new Map([
-              [
-                operation.operationId,
-                {
-                  state: 'failed',
-                  billing: reservationId ? 'released' : 'none',
-                  errorCode: 'STORYBOARD_RENDER_DISPATCH_FAILED',
-                },
-              ],
-            ]),
-          ),
-        );
-      }
-    }
-  }
-
-  /**
-   * Fails a placeholder the provider never accepted so the Library stops
-   * showing it as generating. Returns false when it may still be running.
-   */
-  private async failUnsubmittedPlaceholder(
-    organizationId: string,
-    brandId: string,
-    assetId: string,
-  ): Promise<boolean> {
-    const asset = await this.prisma.ingredient.findFirst({
-      where: scopedWhere(organizationId, {
-        brandId,
-        id: assetId,
-        category: 'VIDEO' as const,
-      }),
-      include: { metadata: true },
-    });
-    if (!asset || asset.status === 'FAILED') return true;
-    if (asset.status !== 'PROCESSING' || asset.metadata?.externalId)
-      return false;
-    await this.failPlaceholder(organizationId, brandId, assetId);
-    return true;
-  }
-
-  private async failPlaceholder(
-    organizationId: string,
-    brandId: string,
-    assetId: string,
-    generationError = NEVER_SUBMITTED_ERROR,
-  ) {
-    await this.prisma.ingredient.updateMany({
-      where: scopedWhere(organizationId, {
-        brandId,
-        id: assetId,
-        status: 'PROCESSING' as const,
-      }),
-      data: {
-        generationError,
-        status: 'FAILED' as const,
-      },
-    });
-  }
-
-  private report(
-    error: unknown,
-    errorCode: string,
-    extra: Record<string, unknown>,
-  ) {
-    Sentry.captureException(error, {
-      extra,
-      tags: { operation: 'storyboard-shot-render', errorCode },
-    });
-  }
-
-  private async observe(
-    organizationId: string,
-    brandId: string,
-    runId: string,
-    operation: ShotRenderOperation,
-  ): Promise<RenderOutcome | undefined> {
-    const isAbandoned =
-      Date.now() - Date.parse(operation.updatedAt) > SHOT_RENDER_ABANDONED_MS;
-    if (!operation.assetId) {
-      if (!isAbandoned) return undefined;
-      const isReleased = await this.releaseHeld(
-        organizationId,
-        runId,
-        operation,
-      );
-      this.report(
-        new Error('Storyboard render was never dispatched'),
-        'STORYBOARD_RENDER_NOT_DISPATCHED',
-        { operationId: operation.operationId },
-      );
-      return {
-        state: 'failed',
-        billing: isReleased ? 'released' : 'none',
-        errorCode: 'STORYBOARD_RENDER_NOT_DISPATCHED',
-      };
-    }
-    const asset = await this.prisma.ingredient.findFirst({
-      where: scopedWhere(organizationId, {
-        brandId,
-        id: operation.assetId,
-        category: 'VIDEO' as const,
-      }),
-      include: { metadata: true },
-    });
-    const status = asset?.status ?? 'FAILED';
-    if (status === 'GENERATED' || status === 'VALIDATED')
-      return {
-        state: 'ready',
-        assetId: operation.assetId,
-        billing: await this.settle(organizationId, brandId, operation),
-      };
-    // Only a missing `externalId` proves the provider never got the job.
-    const isUndispatched =
-      status === 'PROCESSING' && isAbandoned && !asset?.metadata?.externalId;
-    if (status !== 'FAILED' && !isUndispatched) return undefined;
-    if (isUndispatched)
-      await this.failPlaceholder(
-        organizationId,
-        brandId,
-        operation.assetId,
-        INGREDIENT_PROCESSING_TIMEOUT_ERROR,
-      );
-    const isReleased = await this.releaseHeld(organizationId, runId, operation);
-    this.report(
-      new Error('Storyboard render failed'),
-      'STORYBOARD_RENDER_FAILED',
+    await this.held.dispatch(
+      renderScope(organizationId, brandId, runId, operation),
+      operation,
       {
-        operationId: operation.operationId,
-        assetId: operation.assetId,
-        reason: asset?.generationError ?? undefined,
+        model: operation.modelKey,
+        ...resolveAgentGenerationDimensions(operation.aspectRatio),
+        duration: operation.durationSeconds,
+        ...(operation.resolution ? { resolution: operation.resolution } : {}),
+        ...(model.audio.hasToggle
+          ? { isAudioEnabled: operation.isAudioEnabled }
+          : {}),
+        isDraft: operation.stage === 'draft',
+        references: operation.referenceAssetIds,
+        text: operation.prompt,
+      },
+      {
+        patch: (patch) =>
+          this.patch(organizationId, brandId, runId, operation, patch),
+        readReservationId: async () =>
+          (
+            await this.findOperation(
+              organizationId,
+              brandId,
+              runId,
+              operation.operationId,
+            )
+          )?.reservationId,
+        fail: async (outcome) => {
+          await this.mutate(organizationId, brandId, runId, (current) =>
+            this.applyOutcomes(
+              current,
+              new Map([[operation.operationId, outcome]]),
+            ),
+          );
+        },
       },
     );
-    return {
-      state: 'failed',
-      billing: isReleased ? 'released' : 'none',
-      errorCode: 'STORYBOARD_RENDER_FAILED',
-    };
   }
 
   /** Records outcomes on live operations only, so a finished one never changes. */
   private applyOutcomes(
     current: StoryboardStoredRunConfig,
-    outcomes: ReadonlyMap<string, RenderOutcome>,
+    outcomes: ReadonlyMap<string, HeldVideoRenderOutcome>,
   ): StoryboardStoredRunConfig {
     const journal = current.shotRenderOperations ?? [];
     if (
@@ -782,79 +549,6 @@ export class StoryboardShotRendersService {
           : op;
       }),
     });
-  }
-
-  private async settle(
-    organizationId: string,
-    brandId: string,
-    operation: ShotRenderOperation,
-  ): Promise<ShotRenderOperation['billing']> {
-    if (!operation.reservationId || operation.credits <= 0)
-      return operation.billing;
-    try {
-      await this.credits.settleReservation({
-        organizationId,
-        actorUserId: operation.actorUserId,
-        reservationId: operation.reservationId,
-        actualAmount: operation.credits,
-        brandId,
-        description:
-          operation.stage === 'draft'
-            ? 'Storyboard shot draft render'
-            : 'Storyboard shot final render',
-        ...(operation.assetId
-          ? { metadata: { assetId: operation.assetId } }
-          : {}),
-      });
-      return 'settled';
-    } catch (error: unknown) {
-      // An expired or released hold is never charged again.
-      if (error instanceof UnsettleableReservationException) return 'released';
-      throw error;
-    }
-  }
-
-  /**
-   * Releases the render's hold and says whether it had one. A render whose
-   * journal write never landed is found by the identity the pipeline keyed
-   * the hold by, so its credits never stay held.
-   */
-  private async releaseHeld(
-    organizationId: string,
-    runId: string,
-    operation: ShotRenderOperation,
-  ): Promise<boolean> {
-    const reservationId =
-      operation.reservationId ??
-      (await this.findUnjournaledHold(organizationId, runId, operation));
-    if (!reservationId) return false;
-    await this.release(organizationId, reservationId);
-    return true;
-  }
-
-  private async findUnjournaledHold(
-    organizationId: string,
-    runId: string,
-    operation: ShotRenderOperation,
-  ): Promise<string | undefined> {
-    if (operation.credits <= 0 || operation.billingMode === 'byok') return;
-    const workloadId = renderSourceActionId(runId, operation);
-    for (const workloadType of [
-      MEDIA_GENERATION_GROUP_WORKLOAD_TYPE,
-      GENERATION_POOL_WORKLOAD_TYPE,
-    ]) {
-      const hold = await this.credits.findReservationForWorkload({
-        organizationId,
-        workloadId,
-        workloadType,
-      });
-      if (hold) return hold.id;
-    }
-  }
-
-  /** Release is a no-op for a hold that is no longer reserved. */
-  private async release(organizationId: string, reservationId: string) {
-    await this.credits.releaseReservation({ organizationId, reservationId });
   }
 
   private async findOperation(

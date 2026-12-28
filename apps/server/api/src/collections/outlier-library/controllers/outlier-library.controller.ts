@@ -37,7 +37,11 @@ export class OutlierLibraryController {
     );
     return {
       ...response,
-      meta: { ...response.meta, captionOpenings: page.captionOpenings },
+      meta: {
+        ...response.meta,
+        captionOpenings: page.captionOpenings,
+        formats: page.formats,
+      },
     };
   }
 
