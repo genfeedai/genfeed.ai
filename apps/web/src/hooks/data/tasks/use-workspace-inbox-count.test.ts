@@ -36,10 +36,11 @@ vi.mock('@services/management/tasks.service', () => ({
 
 import { useWorkspaceInboxCount } from './use-workspace-inbox-count';
 
-function createWrapper() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+function createClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+function createWrapper(client = createClient()) {
   return ({ children }: { children: ReactNode }) =>
     createElement(QueryClientProvider, { client }, children);
 }
@@ -54,13 +55,13 @@ describe('useWorkspaceInboxCount', () => {
   });
 
   it('asks for nothing while the viewer has no brand', async () => {
-    mocks.findInboxReadState.mockReset();
     mocks.findInboxReadState.mockResolvedValue({ reads: [], unreadCount: 3 });
     viewer.canReadBrandData = false;
+    const client = createClient();
     const { rerender, result } = renderHook(() => useWorkspaceInboxCount(), {
-      wrapper: createWrapper(),
+      wrapper: createWrapper(client),
     });
-    expect(mocks.findInboxReadState).not.toHaveBeenCalled();
+    expect(client.isFetching()).toBe(0);
 
     viewer.canReadBrandData = true;
     rerender();

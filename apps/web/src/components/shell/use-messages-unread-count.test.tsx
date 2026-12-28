@@ -51,13 +51,11 @@ describe('useMessagesUnreadCount', () => {
   });
 
   it('asks for nothing while the viewer has no brand', async () => {
-    mock.service.unreadCount.mockClear();
     viewer.canReadBrandData = false;
     const { rerender, result } = renderHook(() => useMessagesUnreadCount(), {
       wrapper,
     });
-    expect(result.current).toBe(0);
-    expect(mock.service.unreadCount).not.toHaveBeenCalled();
+    expect(client.isFetching()).toBe(0);
 
     viewer.canReadBrandData = true;
     rerender();

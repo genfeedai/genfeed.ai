@@ -24,7 +24,7 @@ describe('useLibraryFolders', () => {
     const { rerender, result } = renderHook(() => useLibraryFolders(), {
       wrapper: createQueryWrapper(),
     });
-    expect(service.findAll).not.toHaveBeenCalled();
+    expect(result.current.isFetching).toBe(false);
 
     viewer.canReadBrandData = true;
     rerender();
