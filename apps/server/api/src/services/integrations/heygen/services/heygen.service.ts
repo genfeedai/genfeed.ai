@@ -396,12 +396,11 @@ export class HeyGenService {
 
   /**
    * `POST /v3/models/audio/sts`: the same words and timing in another voice.
-   * Only instant voices work. The key makes a repeated request return the
-   * first result without a second charge.
+   * Only instant voices work. One key per call, so the retries inside it
+   * return the first result without a second charge.
    */
   public async changeVoice(params: {
     apiKey: string;
-    idempotencyKey: string;
     speechUrl: string;
     voiceId: string;
   }): Promise<string> {
@@ -415,7 +414,7 @@ export class HeyGenService {
         {
           headers: {
             ...this.getHeaders(params.apiKey),
-            'Idempotency-Key': params.idempotencyKey,
+            'Idempotency-Key': randomUUID(),
           },
           timeout: HEYGEN_VOICE_CHANGE_TIMEOUT_MS,
         },

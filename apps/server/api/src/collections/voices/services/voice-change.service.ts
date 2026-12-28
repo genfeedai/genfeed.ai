@@ -57,7 +57,7 @@ export class VoiceChangeService {
   async change(
     organizationId: string,
     voice: ChangeableVoice,
-    speech: { idempotencyKey: string; url: string },
+    speechUrl: string,
   ): Promise<UploadSource> {
     if (voice.provider === VoiceProvider.HEYGEN) {
       const { apiKey } =
@@ -66,14 +66,13 @@ export class VoiceChangeService {
         type: FileInputType.URL,
         url: await this.heyGen.changeVoice({
           apiKey,
-          idempotencyKey: speech.idempotencyKey,
-          speechUrl: speech.url,
+          speechUrl,
           voiceId: voice.externalVoiceId,
         }),
       };
     }
     const { apiKey } = await this.elevenLabsConnection.resolve(organizationId);
-    const { data } = await downloadBounded(speech.url, {
+    const { data } = await downloadBounded(speechUrl, {
       createError: () => new Error('The speech could not be downloaded.'),
       deadlineMs: SPEECH_DOWNLOAD_TIMEOUT_MS,
       destination: { allowPrivateNetwork: false },

@@ -51,7 +51,7 @@ interface RunRow {
 }
 
 const selection: AdMultiplierSelection = {
-  avatarImageIds: ['maya'],
+  avatars: [{ imageId: 'maya' }],
   changes: [],
   hasOriginalPerson: true,
   languages: ['es'],
@@ -64,10 +64,13 @@ function setup() {
     balance: 10_000,
     editPrice: EDIT_PRICE,
     holds: new Map<string, Hold>(),
+    hasSound: true,
     isSoundFailing: false,
     refusedLanguages: new Set<string>(),
     runs: [] as RunRow[],
     soundRestoredOn: [] as string[],
+    voicedOn: [] as string[],
+    voicesMade: [] as string[],
     translatedFrom: [] as string[],
   };
   const addAsset = (id: string) =>
@@ -228,7 +231,19 @@ function setup() {
     },
   } as unknown as AdMultiplierQuoteService;
   const sound = {
-    hasSound: async () => true,
+    applyVoiced: async (_org: string, _brand: string, edited: string) => {
+      if (world.isSoundFailing) throw new Error('ffmpeg failed');
+      world.voicedOn.push(edited);
+    },
+    hasSound: async () => world.hasSound,
+    makeVoiced: async (
+      _org: string,
+      _brand: string,
+      input: { voiceId: string },
+    ) => {
+      world.voicesMade.push(input.voiceId);
+      return { backgroundKey: 'background', speechKey: 'speech' };
+    },
     restore: async (
       _org: string,
       _brand: string,
@@ -355,6 +370,67 @@ describe('AdMultiplierRunsService', () => {
       state: 'failed',
     });
     expect(total('settled')).toBe(0);
+  });
+
+  describe('with a voice for the avatar', () => {
+    const voiced: AdMultiplierSelection = {
+      ...selection,
+      avatars: [{ imageId: 'maya', voiceId: 'maya-voice' }],
+    };
+    /** The voice is made outside the request; let it finish. */
+    const settle = () => vi.advanceTimersByTimeAsync(0);
+
+    it('charges and translates the edit only once it has the new voice', async () => {
+      const { advance, finish, start, total, version, world } = setup();
+      const started = await start(voiced);
+      const editId = version(started, 'maya').assetId;
+      finish(editId);
+
+      const waiting = await advance(started);
+      expect(version(waiting, 'maya').state).toBe('submitted');
+      expect(total('settled')).toBe(0);
+      expect(world.translatedFrom).toEqual(['source']);
+      await settle();
+      const finished = await advance(started);
+
+      expect(version(finished, 'maya')).toMatchObject({
+        billing: 'settled',
+        state: 'ready',
+      });
+      expect(world.voicedOn).toEqual([editId]);
+      expect(world.soundRestoredOn).toEqual([]);
+      expect(world.translatedFrom).toEqual(['source', editId]);
+    });
+
+    it('makes the voice once and refunds the edit when it cannot be used', async () => {
+      const { advance, finish, start, total, version, world } = setup();
+      const started = await start(voiced);
+      world.isSoundFailing = true;
+      finish(version(started, 'maya').assetId);
+
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await advance(started);
+        await settle();
+      }
+      const failed = await advance(started);
+
+      expect(world.voicesMade).toEqual(['maya-voice']);
+      expect(version(failed, 'maya')).toMatchObject({
+        billing: 'released',
+        errorCode: 'AD_VERSION_VOICE_FAILED',
+        state: 'failed',
+      });
+      expect(total('settled')).toBe(0);
+    });
+
+    it('refuses a voice for a silent video before anything is held', async () => {
+      const { start, total, world } = setup();
+      world.hasSound = false;
+
+      await expect(start(voiced)).rejects.toThrow('has no sound');
+      expect(total('reserved')).toBe(0);
+      expect(world.runs).toEqual([]);
+    });
   });
 
   it('charges a finished edit once when several pages poll together', async () => {

@@ -10,7 +10,7 @@ import type { AdMultiplierSelection } from '@genfeedai/contracts/api-types/contr
 const selection = (
   overrides: Partial<AdMultiplierSelection> = {},
 ): AdMultiplierSelection => ({
-  avatarImageIds: ['maya', 'jonas'],
+  avatars: [{ imageId: 'maya' }, { imageId: 'jonas' }],
   changes: [],
   hasOriginalPerson: true,
   languages: ['es', 'de'],
@@ -57,7 +57,7 @@ describe('ad multiplier plan', () => {
   it('edits the original person too when something else changes', () => {
     const versions = planAdMultiplierVersions(
       selection({
-        avatarImageIds: [],
+        avatars: [],
         changes: [{ instruction: 'a garden', kind: 'setting' }],
         languages: ['es'],
       }),

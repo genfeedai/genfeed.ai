@@ -83,10 +83,11 @@ export class AdMultiplierSoundService {
       type: FileInputType.URL,
       url: backgroundUrl,
     });
-    const speech = await this.voiceChange.change(organizationId, voice, {
-      idempotencyKey: versionId,
-      url: dialogueUrl,
-    });
+    const speech = await this.voiceChange.change(
+      organizationId,
+      voice,
+      dialogueUrl,
+    );
     return {
       backgroundKey,
       speechKey: await this.store(`${versionId}-speech`, speech),

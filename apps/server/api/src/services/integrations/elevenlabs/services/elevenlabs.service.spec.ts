@@ -7,6 +7,7 @@ import { createMockLogger } from '@libs/logger/logger.mock';
 
 const clientConstructor = vi.fn();
 const ivcCreate = vi.fn();
+const speechToSpeechConvert = vi.fn();
 const textToSpeechConvert = vi.fn();
 const voicesDelete = vi.fn();
 const voicesGet = vi.fn();
@@ -16,6 +17,7 @@ vi.mock('@elevenlabs/elevenlabs-js', () => ({
   ElevenLabsClient: function ElevenLabsClient(this: never, options: unknown) {
     clientConstructor(options);
     return {
+      speechToSpeech: { convert: speechToSpeechConvert },
       textToSpeech: { convertWithTimestamps: textToSpeechConvert },
       voices: {
         delete: voicesDelete,
@@ -665,6 +667,41 @@ describe('ElevenLabsService', () => {
         service.deleteVoice('v1', 'customer-key'),
       ).rejects.toThrowError(providerError);
       expect(loggerService.error).toHaveBeenCalled();
+    });
+  });
+
+  describe('changeVoice', () => {
+    const speech = {
+      contentType: 'audio/wav',
+      data: Buffer.from('spoken words'),
+      filename: 'speech.wav',
+    };
+
+    it("says the recording again on the organization's own key, once", async () => {
+      const { service } = createHarness();
+      speechToSpeechConvert.mockResolvedValue(new Response('new voice').body);
+
+      const changed = await service.changeVoice('voice-1', speech, 'own-key');
+
+      expect(changed.toString()).toBe('new voice');
+      expect(clientConstructor).toHaveBeenCalledWith({ apiKey: 'own-key' });
+      expect(speechToSpeechConvert).toHaveBeenCalledWith(
+        'voice-1',
+        expect.objectContaining({
+          audio: { ...speech, contentLength: speech.data.length },
+          modelId: 'eleven_voice_changer_v2',
+        }),
+        expect.objectContaining({ maxRetries: 0 }),
+      );
+    });
+
+    it('never falls back to the platform key', async () => {
+      const { service } = createHarness();
+
+      await expect(service.changeVoice('voice-1', speech, '')).rejects.toThrow(
+        'Connect your ElevenLabs account',
+      );
+      expect(speechToSpeechConvert).not.toHaveBeenCalled();
     });
   });
 });

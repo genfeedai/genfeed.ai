@@ -1,5 +1,8 @@
 import { AdMultiplierSoundService } from '@api/collections/content-runs/services/ad-multiplier-sound.service';
+import type { VoiceChangeService } from '@api/collections/voices/services/voice-change.service';
+import type { ByokService } from '@api/services/byok/byok.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -13,6 +16,8 @@ type Where = {
 };
 
 function setup() {
+  const stored: Array<{ name: string; source: unknown }> = [];
+  const changed: unknown[] = [];
   const row = (id: string, extra = {}) => ({
     brandId: 'brand-1',
     category: 'VIDEO',
@@ -74,6 +79,10 @@ function setup() {
     }),
     {
       audioOverlay,
+      uploadToS3: async (name: string, type: string, source: unknown) => {
+        stored.push({ name, source });
+        return { s3Key: `ingredients/${type}/${name}` };
+      },
       extractMetadataFromUrl: async (url: string) => ({
         hasAudio: url.includes('original'),
       }),
@@ -82,8 +91,26 @@ function setup() {
     } as unknown as FilesClientService,
     {} as AuthorizedMediaUrlService,
     asConfigService({ isAuthorizedMediaDeliveryEnabled: false }),
+    {
+      separateDialogue: async (url: string) => ({
+        backgroundUrl: `${url}/background.wav`,
+        dialogueUrl: `${url}/speech.wav`,
+      }),
+    } as unknown as ReplicateService,
+    { resolveApiKey: async () => undefined } as unknown as ByokService,
+    {
+      change: async (...input: unknown[]) => {
+        changed.push(input);
+        return { type: 'url', url: 'https://voice.test/changed.wav' };
+      },
+      resolve: async (org: string, brand: string, voiceId: string) => {
+        if (`${org}/${brand}` !== 'org-1/brand-1')
+          throw new Error('Voice refused');
+        return { externalVoiceId: `external-${voiceId}` };
+      },
+    } as unknown as VoiceChangeService,
   );
-  return { audioOverlay, metadata, rows, service };
+  return { audioOverlay, changed, metadata, rows, service, stored };
 }
 
 describe('AdMultiplierSoundService', () => {
@@ -129,4 +156,71 @@ describe('AdMultiplierSoundService', () => {
       expect(audioOverlay).not.toHaveBeenCalled();
     },
   );
+
+  it('changes only the speech of the original and stores both parts', async () => {
+    const { changed, service, stored } = setup();
+
+    const sound = await service.makeVoiced('org-1', 'brand-1', {
+      sourceVideoId: 'original',
+      versionId: 'version-1',
+      voiceId: 'maya-voice',
+    });
+
+    const original = 'https://storage.test/ingredients/avatars/original';
+    expect(changed).toEqual([
+      [
+        'org-1',
+        { externalVoiceId: 'external-maya-voice' },
+        `${original}/speech.wav`,
+      ],
+    ]);
+    expect(stored.map(({ source }) => source)).toEqual([
+      { type: 'url', url: `${original}/background.wav` },
+      { type: 'url', url: 'https://voice.test/changed.wav' },
+    ]);
+    expect(sound).toEqual({
+      backgroundKey: 'ingredients/musics/version-1-background',
+      speechKey: 'ingredients/musics/version-1-speech',
+    });
+  });
+
+  it.each([
+    ['another organization', 'org-2', 'brand-1'],
+    ['another brand', 'org-1', 'brand-2'],
+  ])('makes no voice for %s', async (_name, organizationId, brandId) => {
+    const { changed, service, stored } = setup();
+
+    await expect(
+      service.makeVoiced(organizationId, brandId, {
+        sourceVideoId: 'original',
+        versionId: 'version-1',
+        voiceId: 'maya-voice',
+      }),
+    ).rejects.toThrow();
+    expect(changed).toEqual([]);
+    expect(stored).toEqual([]);
+  });
+
+  it('puts the new speech on the edit, then the background under it', async () => {
+    const { audioOverlay, metadata, service } = setup();
+
+    await service.applyVoiced('org-1', 'brand-1', 'edit', {
+      backgroundKey: 'ingredients/musics/background',
+      speechKey: 'ingredients/musics/speech',
+    });
+
+    expect(audioOverlay.mock.calls.map(([call]) => call)).toEqual([
+      expect.objectContaining({
+        audioUrl: 'https://storage.test/ingredients/musics/speech',
+        mixMode: 'replace',
+        videoUrl: 'https://storage.test/ingredients/videos/edit',
+      }),
+      expect.objectContaining({
+        audioUrl: 'https://storage.test/ingredients/musics/background',
+        mixMode: 'mix',
+        videoUrl: 'https://storage.test/ingredients/videos/edit',
+      }),
+    ]);
+    expect(metadata.get('metadata-edit')).toEqual({ hasAudio: true });
+  });
 });
