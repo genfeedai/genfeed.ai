@@ -270,7 +270,7 @@ describe('MediaPerceptionService.process', () => {
       expect.objectContaining({
         brandId: 'brand-1',
         category: 'media-perception-transcription',
-        model: 'openai/whisper',
+        model: 'victor-upmeet/whisperx',
         organizationId: 'org-1',
         provider: 'replicate',
         units: 11.5,
