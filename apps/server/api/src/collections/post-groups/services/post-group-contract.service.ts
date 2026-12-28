@@ -179,6 +179,14 @@ export class PostGroupContractService {
     return override && override.length > 0 ? override : baseContent;
   }
 
+  /** The text a stored post goes out with. */
+  readPostCaption(
+    group: Pick<SchedulerPostGroup, 'baseContent'>,
+    post: Pick<SchedulerPostTarget, 'description'>,
+  ): string {
+    return this.readTargetCaption(post.description, group.baseContent);
+  }
+
   invalidTargetException(
     target: Pick<ChannelTargetInput, 'credentialId' | 'platform'>,
     validation: ChannelTargetValidationResult,
@@ -258,10 +266,7 @@ export class PostGroupContractService {
     const validation =
       input.settings !== undefined || input.visibility !== undefined
         ? validateChannelTargetSettings({
-            caption: this.readTargetCaption(
-              existing.description,
-              group.baseContent,
-            ),
+            caption: this.readPostCaption(group, existing),
             credentialId: existing.credentialId,
             media: this.toTargetValidationMedia(group, existing),
             platform: existing.platform,
@@ -596,10 +601,7 @@ export class PostGroupContractService {
     scheduledDate: string,
     index: number,
   ): ChannelTargetInput {
-    const caption = this.readTargetCaption(
-      target.description,
-      group.baseContent,
-    );
+    const caption = this.readPostCaption(group, target);
     const settings = this.asRecord(target.targetSettings);
     const attachments = this.asReleaseAttachments(
       target.targetAttachments,
