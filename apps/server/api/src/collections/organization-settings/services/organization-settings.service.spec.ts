@@ -404,6 +404,7 @@ describe('OrganizationSettingsService.ensureForOrganization', () => {
       isGenerateVideosEnabled: true,
       isLinkTrackingEnabled: true,
       isMcpApprovalRequired: false,
+      isMarketplaceMemberPurchaseEnabled: false,
       isNotificationsDiscordEnabled: false,
       isNotificationsEmailEnabled: true,
       isNotificationsTelegramEnabled: false,

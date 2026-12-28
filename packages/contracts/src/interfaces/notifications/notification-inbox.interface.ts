@@ -31,6 +31,20 @@ export interface INotificationInboxItem {
   sourceHref: string | null;
   sourceLabel: string | null;
   failure: { title: string; summary: string; recovery: string | null } | null;
+  marketplaceRequest?: {
+    id: string;
+    title: string;
+    slug: string;
+    credits: number;
+    requester: string;
+    status:
+      | 'pending'
+      | 'processing'
+      | 'bought'
+      | 'declined'
+      | 'changed'
+      | 'refunded';
+  };
   /** Present on `social.reply` items: new replies on one connected account. */
   socialReply?: { replyCount: number; accountHandle: string | null } | null;
   /** Severity from the activity alert policy. */

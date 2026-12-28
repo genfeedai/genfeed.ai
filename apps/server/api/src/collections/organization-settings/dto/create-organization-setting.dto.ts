@@ -287,6 +287,11 @@ export class CreateOrganizationSettingDto {
   })
   readonly isMcpApprovalRequired?: boolean;
 
+  @IsBoolean()
+  @IsOptional()
+  @ApiProperty({ default: false, required: false })
+  readonly isMarketplaceMemberPurchaseEnabled?: boolean;
+
   @ValidateNested({ each: true })
   @Type(() => OnboardingJourneyMissionStateDto)
   @IsOptional()
