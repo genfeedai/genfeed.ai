@@ -48,11 +48,9 @@ test.describe('Agent limits', () => {
       await openAgent(page);
 
       const limits = page.getByTestId('agent-limits');
-      await expect(limits).toContainText('Every day');
-      await expect(limits).toContainText('Posts a week7');
-      await expect(limits).toContainText('Posts a day1');
-      await expect(limits).toContainText('Spending a day$1');
-      await expect(limits).toContainText('Spending a week$7');
+      await expect(limits).toHaveText(
+        'RunsEvery day·Posts a week7·Posts a day1·Spending a day$1·Spending a week$7',
+      );
 
       await page.screenshot({
         path: testInfo.outputPath(`limits-${name}.png`),

@@ -19,6 +19,7 @@ import {
 import {
   MAX_AGENT_VIDEOS_PER_DAY,
   resolveAgentPostsPerDay,
+  resolveAgentPublishingCeiling,
 } from '@genfeedai/contracts/constants';
 import type { AgentStrategyCadenceStatus } from '@genfeedai/contracts/interfaces';
 import { toPrismaJson } from '@genfeedai/prisma';
@@ -85,10 +86,11 @@ export function resolveCadencePolicy(
     config.readyDraftReserve !== undefined;
   const target =
     videosPerDay > 0 ? videosPerDay * 7 : (config.postsPerWeek ?? 0);
-  const configuredCeiling = config.publishingCeilingPerWeek ?? target;
-  // A ceiling saved for the weekly cadence must not block a larger video plan.
   const ceiling =
-    videosPerDay > 0 ? Math.max(target, configuredCeiling) : configuredCeiling;
+    resolveAgentPublishingCeiling(
+      videosPerDay,
+      config.publishingCeilingPerWeek,
+    ) ?? target;
   const reserve = config.readyDraftReserve ?? 0;
   if (
     separate &&

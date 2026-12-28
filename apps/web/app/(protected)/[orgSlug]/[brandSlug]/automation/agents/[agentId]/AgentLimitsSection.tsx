@@ -1,4 +1,9 @@
-import { resolveAgentPostsPerDay } from '@genfeedai/contracts/constants';
+import { useBrand } from '@contexts/user/brand-context/brand-context';
+import {
+  resolveAgentPostsPerDay,
+  resolveAgentPublishingCeiling,
+  resolveAgentSpendLimits,
+} from '@genfeedai/contracts/constants';
 import Card from '@ui/card/Card';
 import { useTranslations } from 'next-intl';
 import RecordFactLine from '@/components/record-detail/RecordFactLine';
@@ -25,6 +30,13 @@ export default function AgentLimitsSection({
     videosPerDay,
     weeklyCreditBudget,
   } = strategy;
+  const { settings } = useBrand();
+  const spend = resolveAgentSpendLimits({
+    dailyCreditBudget,
+    organizationAgentDailyCap:
+      settings?.agentPolicy?.creditGovernance?.agentDailyCreditCap ?? null,
+    weeklyCreditBudget,
+  });
   const hasPostNumber = typeof postsPerWeek === 'number';
   // A limit the agent does not have stays off the line.
   const facts = [
@@ -45,7 +57,10 @@ export default function AgentLimitsSection({
     {
       id: 'published',
       label: translate('publishedPerWeek'),
-      value: publishingCeilingPerWeek,
+      value: resolveAgentPublishingCeiling(
+        videosPerDay ?? 0,
+        publishingCeilingPerWeek,
+      ),
     },
     { id: 'ready', label: translate('draftsReady'), value: readyDraftReserve },
     {
@@ -56,12 +71,16 @@ export default function AgentLimitsSection({
     {
       id: 'spendDay',
       label: translate('spendPerDay'),
-      value: formatCreditsAsDollars(dailyCreditBudget),
+      value:
+        spend.daily === null ? undefined : formatCreditsAsDollars(spend.daily),
     },
     {
       id: 'spendWeek',
       label: translate('spendPerWeek'),
-      value: formatCreditsAsDollars(weeklyCreditBudget),
+      value:
+        spend.weekly === null
+          ? undefined
+          : formatCreditsAsDollars(spend.weekly),
     },
   ];
 
