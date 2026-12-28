@@ -557,6 +557,37 @@ describe('BrandedPublishHoldService', () => {
       );
     });
 
+    it.each([
+      { isConfirmedInConversation: true },
+      { isConfirmedInConversation: true, isMemberApproved: true },
+    ])(
+      'says the check is unavailable when that alone still holds a confirmed video: %o',
+      async (confirmation) => {
+        const policy = makePolicy({
+          format: 'video',
+          judgeViolations: [
+            { detail: 'Not checked.', rule: 'policy_judge_unavailable' },
+          ],
+        });
+        const { service } = makeService({ policy });
+
+        const error = await service
+          .assertPostPublishable({
+            ...scope,
+            ...confirmation,
+            isHumanApproval: false,
+            isPolicyBound: true,
+          })
+          .catch((caught: unknown) => caught);
+
+        expect(error).toBeInstanceOf(BrandedPublishHoldException);
+        expect(
+          (error as BrandedPublishHoldException).getResponse(),
+        ).toMatchObject({ code: 'brand_policy_check_unavailable' });
+        expect((error as Error).message).not.toContain('breaks the brand');
+      },
+    );
+
     it('records a tone guardrail finding on the post without holding it (#12523)', async () => {
       const guardrail = {
         detail: 'Do not sound like: generic AI SaaS landing page copy.',
