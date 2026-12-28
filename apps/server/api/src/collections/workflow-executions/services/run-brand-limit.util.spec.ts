@@ -2,6 +2,7 @@ import {
   LOST_RUN_BRANDS_MESSAGE,
   resolveRunBrandLimit,
   runUnderStoredBrandLimit,
+  withRunBrandLimit,
   withStoredBrandLimit,
 } from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import { MemberRole, WorkflowExecutionTrigger } from '@genfeedai/contracts';
@@ -252,5 +253,117 @@ describe('the brands of a run whose starter lost some since', () => {
     const { started } = brandsAtStart(null, '');
 
     await expect(started).resolves.toEqual(['brand-1', 'brand-2']);
+  });
+});
+
+describe('a run an owner or admin starts, when their role changed since', () => {
+  beforeEach(() => vi.stubEnv('GENFEED_CLOUD', '1'));
+  afterEach(() => vi.unstubAllEnvs());
+
+  type StarterRow = { brandIds?: string[]; role: MemberRole } | null;
+
+  /** Stores the run while `queued` is the member, starts it with `started`. */
+  const brandsAtStart = async (
+    queued: StarterRow,
+    started: StarterRow,
+    {
+      metadata = {},
+      trigger = WorkflowExecutionTrigger.API,
+      workflowBrandId = null,
+    }: {
+      metadata?: Record<string, unknown>;
+      trigger?: WorkflowExecutionTrigger;
+      workflowBrandId?: string | null;
+    } = {},
+  ) => {
+    let row = queued;
+    const forStarter = asPrismaService({
+      member: {
+        findFirst: async () =>
+          row && {
+            brands: (row.brandIds ?? []).map((id) => ({ id })),
+            role: { key: row.role },
+          },
+      },
+      workflow: {
+        findFirst: async () => ({
+          brandId: workflowBrandId,
+          platformSeedKey: 'seed',
+        }),
+      },
+      workflowVersion: { findFirst: async () => null },
+    });
+    const run = {
+      trigger,
+      workflowId: 'workflow-1',
+      workflowVersionId: 'version-1',
+    };
+    const stored = await withRunBrandLimit(
+      forStarter,
+      { organizationId: 'org-1', userId: 'user-1' },
+      run,
+      metadata,
+    );
+    row = started;
+    return runUnderStoredBrandLimit(
+      {
+        findOne: async () => ({ ...run, metadata: stored }),
+        prisma: forStarter,
+      } as never,
+      { executionId: 'run-1', organizationId: 'org-1' },
+      async () => getFullBrandLimit()?.brandIds ?? 'every brand',
+    );
+  };
+  const owner = { role: MemberRole.OWNER };
+  const creator = { brandIds: ['brand-1'], role: MemberRole.CREATOR };
+
+  it.each([MemberRole.OWNER, MemberRole.ADMIN])(
+    'reaches every brand while they are still %s',
+    async (role) => {
+      await expect(brandsAtStart({ role }, { role })).resolves.toBe(
+        'every brand',
+      );
+    },
+  );
+
+  it('is held to the brands their new role has', async () => {
+    await expect(
+      brandsAtStart(owner, creator, { workflowBrandId: 'brand-1' }),
+    ).resolves.toEqual(['brand-1']);
+  });
+
+  it.each([
+    ['have no brand now', { ...creator, brandIds: [] }, {}],
+    ['left the organization', null, {}],
+    [
+      'lost the brand of the run',
+      creator,
+      { metadata: { brandId: 'brand-2' }, workflowBrandId: 'brand-1' },
+    ],
+    ['lost the brand of the workflow', creator, { workflowBrandId: 'brand-2' }],
+  ])('does not start when they %s', async (_name, started, run) => {
+    await expect(brandsAtStart(owner, started, run)).rejects.toThrow(
+      LOST_RUN_BRANDS_MESSAGE,
+    );
+  });
+
+  it('does not follow the member behind a run nobody starts by hand', async () => {
+    await expect(
+      brandsAtStart(owner, creator, {
+        trigger: WorkflowExecutionTrigger.SCHEDULED,
+      }),
+    ).resolves.toBe('every brand');
+  });
+
+  it('is left alone when the starter had no membership to lose', async () => {
+    await expect(brandsAtStart(null, null)).resolves.toBe('every brand');
+  });
+
+  it('never takes the starter from what the caller sent', async () => {
+    await expect(
+      brandsAtStart(null, creator, {
+        metadata: { everyBrandHeldByUserId: 'user-1' },
+      }),
+    ).resolves.toBe('every brand');
   });
 });
