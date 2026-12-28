@@ -127,8 +127,7 @@ test.describe('Storyboard agent + output split', () => {
     expect(
       Math.abs((agentBox?.width ?? 0) - (outputBox?.width ?? 0)),
     ).toBeLessThanOrEqual(2);
-    // One agent: no product dock toggle beside the page's own.
-    await expect(page.getByTestId('topbar-agent-dock-toggle')).toHaveCount(0);
+    // One agent: no product dock beside the page's own.
     await expect(page.getByTestId('agent-dock')).toHaveCount(0);
 
     await expect(

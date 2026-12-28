@@ -3,7 +3,7 @@ import messages from '@app-i18n/page-scopes/admin';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { LayoutProps } from '@props/layout/layout.props';
 import { redirect } from 'next/navigation';
-import AdminContextSidebar from '@/components/workspace-shell/AdminContextSidebar';
+import AdminSidePanel from '@/components/side-panel/AdminSidePanel';
 import type { ServerAdminAccess } from '@/server/admin-ip-access.server';
 import {
   isPlaywrightAdminDenied,
@@ -76,8 +76,7 @@ export default async function AdminLayout({ children }: LayoutProps) {
 
   return (
     <AppPageIntlProvider pages={messages}>
-      {children}
-      <AdminContextSidebar />
+      <AdminSidePanel>{children}</AdminSidePanel>
     </AppPageIntlProvider>
   );
 }

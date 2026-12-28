@@ -117,6 +117,10 @@ vi.mock('@contexts/ui/context-sidebar-context', () => ({
   ),
 }));
 
+vi.mock('@/components/side-panel/SidePanelProvider', () => ({
+  default: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+
 vi.mock('@contexts/features/command-palette.provider', () => ({
   CommandPaletteProvider: ({ children }: { children: ReactNode }) => (
     <>{children}</>

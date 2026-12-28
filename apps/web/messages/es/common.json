@@ -239,7 +239,9 @@
         "removeFailed": "No se pudo quitar la referencia. Inténtalo de nuevo.",
         "removeLast": "Un personaje necesita al menos una imagen de referencia.",
         "reorderFailed": "No se pudo guardar el nuevo orden. Inténtalo de nuevo.",
-        "title": "Imágenes de referencia de {name}"
+        "title": "Imágenes de referencia de {name}",
+        "manageShort": "Gestionar",
+        "addFor": "Añadir referencias de {name}"
       },
       "saveExisting": {
         "action": "Guardar como personaje",
@@ -262,6 +264,14 @@
         "intro": "Este recurso es una imagen de referencia de:",
         "item": "Referencia de {name}",
         "outro": "Al eliminarlo, se quita de estos personajes."
+      },
+      "madeWith": {
+        "title": "Creado con {name}",
+        "viewAll": "Ver los {count}",
+        "loading": "Cargando recursos",
+        "empty": "Aún no se ha creado nada con este personaje.",
+        "loadFailed": "No se pudieron cargar estos recursos.",
+        "retry": "Reintentar"
       }
     },
     "organizationModules": {
@@ -1297,14 +1307,11 @@
       "techniques": "Técnicas",
       "title": "¿Qué quieres crear?",
       "trendPrompt": "Crea una publicación sobre la tendencia «{topic}»."
-    },
-    "hideOutputs": "Ocultar resultados",
-    "showOutputs": "Mostrar resultados"
+    }
   },
   "agentOutput": {
     "agent": "Agente",
     "collapseOutput": "Mostrar agente",
-    "context": "Contexto",
     "expandOutput": "Tamaño completo",
     "newThread": "Nuevo hilo",
     "openFullPage": "Abrir a página completa",
@@ -1313,19 +1320,11 @@
     "threads": "Hilos"
   },
   "agentDock": {
-    "close": "Cerrar agente",
-    "description": "Chatea con el agente sin salir de esta página.",
-    "label": "Agente",
-    "newThread": "Nuevo hilo",
     "noThreads": "Aún no hay hilos",
-    "open": "Abrir agente",
-    "openFullPage": "Abrir a página completa",
     "orchestratorThread": "Orquestador",
     "threadOpenFailed": "No se pudo abrir el hilo. Inténtalo de nuevo.",
-    "threads": "Hilos",
     "threadsLoading": "Cargando hilos",
-    "untitledThread": "Sin título",
-    "title": "Agente"
+    "untitledThread": "Sin título"
   },
   "agentThreads": {
     "actions": "Acciones para {title}",
@@ -1436,31 +1435,68 @@
     "copyStepId": "Copiar ID del paso {name}",
     "removedStep": "Ya no está en este flujo de trabajo",
     "stepNumber": "Paso {number}",
-    "close": "Cerrar detalles",
     "collapse": "Contraer detalles",
-    "drawerDescription": "Detalles del elemento seleccionado.",
     "empty": "Selecciona un elemento para ver los detalles",
-    "label": "Detalles de la selección",
-    "resize": "Cambiar el tamaño de los detalles",
     "runWorkflow": "Ejecutar flujo de trabajo",
     "workflow": "Flujo de trabajo",
     "workflowRun": "Ejecución de flujo de trabajo"
   },
   "sidePanel": {
-    "agent": "Agente",
-    "backToChat": "Volver al chat",
-    "closeContext": "Cerrar contexto",
-    "details": "Detalles",
     "label": "Panel lateral",
-    "newThread": "Nuevo hilo",
-    "contextUnavailable": "No hay barra lateral disponible en esta página.",
-    "openContext": "Abrir contexto",
-    "openFullPage": "Abrir a página completa",
-    "chat": "Chat",
-    "context": "Contexto",
+    "description": "Detalles, chat y otras pestañas que siguen abiertas al cambiar de página.",
+    "tabList": "Pestañas abiertas",
+    "openTab": "Abrir una pestaña",
+    "closeTab": "Cerrar {name}",
+    "open": "Abrir panel lateral",
+    "openUnread": "Abrir panel lateral, {count, plural, one {# notificación sin leer} other {# notificaciones sin leer}}",
+    "close": "Cerrar panel lateral",
+    "unavailable": "No hay nada que abrir en esta página",
+    "fullWidth": "Ancho completo",
+    "exitFullWidth": "Salir del ancho completo",
+    "resize": "Cambiar el tamaño del panel lateral",
+    "newest": "Más recientes",
+    "loading": "Cargando",
+    "loadFailed": "No se pudo cargar esta lista.",
+    "retry": "Reintentar",
+    "openPost": "Abrir publicación",
+    "untitledPost": "Publicación sin título",
+    "backToPosts": "Todas las publicaciones",
+    "backToReferences": "Todas las referencias",
+    "details": "Detalles",
     "history": "Historial",
-    "selection": "Selección",
-    "noSelection": "Selecciona un registro de la página para incluirlo en la conversación."
+    "backToChat": "Volver al chat",
+    "newThread": "Nuevo hilo",
+    "openFullPage": "Abrir a página completa",
+    "tabs": {
+      "chat": "Chat",
+      "assets": "Recursos",
+      "references": "Referencias",
+      "post": "Publicación",
+      "storyboard": "Storyboard",
+      "workflow-runs": "Ejecuciones",
+      "notifications": "Notificaciones"
+    },
+    "blocked": {
+      "loading": "Cargando",
+      "needsBrand": "Elige primero una marca",
+      "noPermission": "No tienes acceso",
+      "onThisPage": "La conversación ya está en esta página",
+      "switchedOff": "Desactivado en esta organización"
+    },
+    "empty": {
+      "assets": "Aún no hay recursos",
+      "references": "Aún no hay referencias",
+      "post": "Aún no hay publicaciones",
+      "storyboard": "Aún no hay storyboards",
+      "workflow-runs": "Aún no hay ejecuciones"
+    },
+    "viewAll": {
+      "library": "Abrir biblioteca",
+      "posts": "Abrir publicaciones",
+      "references": "Abrir referencias",
+      "runs": "Abrir ejecuciones",
+      "storyboard": "Abrir Storyboard"
+    }
   },
   "desktop": {
     "server": {
@@ -2144,11 +2180,6 @@
       "publishing": "Hay una novedad en tu actividad de publicación."
     },
     "title": "Notificaciones",
-    "description": "Avisos sobre tus ejecuciones, publicaciones, créditos y respuestas a tus publicaciones.",
-    "open": "Abrir notificaciones",
-    "openCount": "Abrir notificaciones, {count} sin leer",
-    "close": "Cerrar notificaciones",
-    "closeCount": "Cerrar notificaciones, {count} sin leer",
     "showRead": "Mostrar notificaciones leídas",
     "hideRead": "Ocultar notificaciones leídas",
     "readAll": "Marcar todo como leído",

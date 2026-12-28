@@ -239,7 +239,9 @@
         "removeFailed": "Die Referenz konnte nicht entfernt werden. Versuchen Sie es erneut.",
         "removeLast": "Eine Figur braucht mindestens ein Referenzbild.",
         "reorderFailed": "Die neue Reihenfolge konnte nicht gespeichert werden. Versuchen Sie es erneut.",
-        "title": "Referenzbilder für {name}"
+        "title": "Referenzbilder für {name}",
+        "manageShort": "Verwalten",
+        "addFor": "Referenzen für {name} hinzufügen"
       },
       "saveExisting": {
         "action": "Als Figur speichern",
@@ -262,6 +264,14 @@
         "intro": "Dieses Asset ist ein Referenzbild für:",
         "item": "Referenz für {name}",
         "outro": "Beim Löschen wird es aus diesen Figuren entfernt."
+      },
+      "madeWith": {
+        "title": "Erstellt mit {name}",
+        "viewAll": "Alle {count} ansehen",
+        "loading": "Assets werden geladen",
+        "empty": "Mit diesem Charakter wurde noch nichts erstellt.",
+        "loadFailed": "Diese Assets konnten nicht geladen werden.",
+        "retry": "Erneut versuchen"
       }
     },
     "organizationModules": {
@@ -1297,14 +1307,11 @@
       "techniques": "Techniken",
       "title": "Was möchtest du erstellen?",
       "trendPrompt": "Erstelle einen Beitrag zum Trend „{topic}“."
-    },
-    "hideOutputs": "Ergebnisse ausblenden",
-    "showOutputs": "Ergebnisse anzeigen"
+    }
   },
   "agentOutput": {
     "agent": "Agent",
     "collapseOutput": "Agent anzeigen",
-    "context": "Kontext",
     "expandOutput": "Volle Größe",
     "newThread": "Neuer Thread",
     "openFullPage": "Ganze Seite öffnen",
@@ -1313,19 +1320,11 @@
     "threads": "Threads"
   },
   "agentDock": {
-    "close": "Agent schließen",
-    "description": "Chatten Sie mit dem Agenten, ohne diese Seite zu verlassen.",
-    "label": "Agent",
-    "newThread": "Neuer Thread",
     "noThreads": "Noch keine Threads",
-    "open": "Agent öffnen",
-    "openFullPage": "Ganze Seite öffnen",
     "orchestratorThread": "Orchestrator",
     "threadOpenFailed": "Der Thread konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.",
-    "threads": "Threads",
     "threadsLoading": "Threads werden geladen",
-    "untitledThread": "Ohne Titel",
-    "title": "Agent"
+    "untitledThread": "Ohne Titel"
   },
   "agentThreads": {
     "actions": "Aktionen für {title}",
@@ -1436,31 +1435,68 @@
     "copyStepId": "Schritt-ID für {name} kopieren",
     "removedStep": "Nicht mehr in diesem Workflow",
     "stepNumber": "Schritt {number}",
-    "close": "Details schließen",
     "collapse": "Details einklappen",
-    "drawerDescription": "Details zum ausgewählten Element.",
     "empty": "Wählen Sie ein Element, um Details zu sehen",
-    "label": "Auswahldetails",
-    "resize": "Details in der Größe ändern",
     "runWorkflow": "Workflow ausführen",
     "workflow": "Workflow",
     "workflowRun": "Workflow-Lauf"
   },
   "sidePanel": {
-    "agent": "Agent",
-    "backToChat": "Zurück zum Chat",
-    "closeContext": "Kontext schließen",
-    "details": "Details",
     "label": "Seitenleiste",
-    "newThread": "Neuer Thread",
-    "contextUnavailable": "Auf dieser Seite ist keine Seitenleiste verfügbar.",
-    "openContext": "Kontext öffnen",
-    "openFullPage": "Ganze Seite öffnen",
-    "chat": "Chat",
-    "context": "Kontext",
+    "description": "Details, Chat und weitere Tabs, die beim Seitenwechsel offen bleiben.",
+    "tabList": "Offene Tabs",
+    "openTab": "Tab öffnen",
+    "closeTab": "{name} schließen",
+    "open": "Seitenleiste öffnen",
+    "openUnread": "Seitenleiste öffnen, {count, plural, one {# ungelesene Benachrichtigung} other {# ungelesene Benachrichtigungen}}",
+    "close": "Seitenleiste schließen",
+    "unavailable": "Auf dieser Seite gibt es nichts zu öffnen",
+    "fullWidth": "Volle Breite",
+    "exitFullWidth": "Volle Breite beenden",
+    "resize": "Größe der Seitenleiste ändern",
+    "newest": "Neueste",
+    "loading": "Wird geladen",
+    "loadFailed": "Diese Liste konnte nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "openPost": "Beitrag öffnen",
+    "untitledPost": "Beitrag ohne Titel",
+    "backToPosts": "Alle Beiträge",
+    "backToReferences": "Alle Referenzen",
+    "details": "Details",
     "history": "Verlauf",
-    "selection": "Auswahl",
-    "noSelection": "Wählen Sie einen Datensatz auf der Seite aus, um ihn in die Unterhaltung aufzunehmen."
+    "backToChat": "Zurück zum Chat",
+    "newThread": "Neuer Thread",
+    "openFullPage": "Ganze Seite öffnen",
+    "tabs": {
+      "chat": "Chat",
+      "assets": "Assets",
+      "references": "Referenzen",
+      "post": "Beitrag",
+      "storyboard": "Storyboard",
+      "workflow-runs": "Workflow-Läufe",
+      "notifications": "Benachrichtigungen"
+    },
+    "blocked": {
+      "loading": "Wird geladen",
+      "needsBrand": "Wähle zuerst eine Marke",
+      "noPermission": "Du hast keinen Zugriff",
+      "onThisPage": "Die Unterhaltung ist schon auf dieser Seite",
+      "switchedOff": "Für diese Organisation ausgeschaltet"
+    },
+    "empty": {
+      "assets": "Noch keine Assets",
+      "references": "Noch keine Referenzen",
+      "post": "Noch keine Beiträge",
+      "storyboard": "Noch keine Storyboards",
+      "workflow-runs": "Noch keine Workflow-Läufe"
+    },
+    "viewAll": {
+      "library": "Bibliothek öffnen",
+      "posts": "Beiträge öffnen",
+      "references": "Referenzen öffnen",
+      "runs": "Läufe öffnen",
+      "storyboard": "Storyboard öffnen"
+    }
   },
   "desktop": {
     "server": {
@@ -2144,11 +2180,6 @@
       "publishing": "Es gibt ein Update zu Ihrer Veröffentlichungsaktivität."
     },
     "title": "Benachrichtigungen",
-    "description": "Hinweise zu Ihren Läufen, Veröffentlichungen, Credits und Antworten auf Ihre Beiträge.",
-    "open": "Benachrichtigungen öffnen",
-    "openCount": "Benachrichtigungen öffnen, {count} ungelesen",
-    "close": "Benachrichtigungen schließen",
-    "closeCount": "Benachrichtigungen schließen, {count} ungelesen",
     "showRead": "Gelesene Benachrichtigungen anzeigen",
     "hideRead": "Gelesene Benachrichtigungen ausblenden",
     "readAll": "Alle als gelesen markieren",

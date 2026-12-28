@@ -1936,8 +1936,20 @@ export async function mockWorkspaceTasks(
       return;
     }
 
-    const pathname = new URL(route.request().url()).pathname;
+    const { pathname, searchParams } = new URL(route.request().url());
     const outputId = pathname.split('/').pop();
+
+    if (outputId === 'batch') {
+      const ids = (searchParams.get('ids') ?? '').split(',');
+      await route.fulfill({
+        json: {
+          data: ids
+            .filter(hasLinkedOutput)
+            .map((id) => buildWorkspaceLinkedIngredientDocument(id).data),
+        },
+      });
+      return;
+    }
 
     if (!outputId || !hasLinkedOutput(outputId)) {
       await route.continue();

@@ -5,7 +5,6 @@ import {
   renderAppGlobalModal,
 } from '@app-i18n/AppGlobalModalIntlBoundary';
 import { CommandPaletteProvider } from '@contexts/features/command-palette.provider';
-import { AgentDockProvider } from '@contexts/ui/agent-dock-context';
 import { useAssetSelection } from '@contexts/ui/asset-selection.context';
 import {
   BreadcrumbLeafProvider,
@@ -42,6 +41,7 @@ import { InstalledAppsProvider } from '@/components/shell/installed-apps.provide
 import { RailPreferencesProvider } from '@/components/shell/rail-preferences.provider';
 import WorkspaceFrameSkeleton from '@/components/shell/workspace-frame-skeleton/WorkspaceFrameSkeleton';
 import WorkspacePagePending from '@/components/shell/workspace-frame-skeleton/WorkspacePagePending';
+import SidePanelProvider from '@/components/side-panel/SidePanelProvider';
 import NoAssignedBrandState from '@/components/states/NoAssignedBrandState';
 import { AgentThreadDirectoryProvider } from '@/components/workspace-shell/agent-thread-directory.provider';
 import {
@@ -474,13 +474,15 @@ function AppLayoutWithDynamicMenu({
     pageContent = <div className="p-6">{translate('brandUnavailable')}</div>;
   }
 
-  // Provided above AppLayout on purpose: the inspector rail and the context
-  // sidebar live inside the workspace shell (AppLayout's child) but their
-  // toggle renders in the topbar (AppLayout's sibling prop), so the shared
+  // Provided above AppLayout on purpose: the side panel lives inside the
+  // workspace shell (AppLayout's child) but its toggle renders in the topbar (AppLayout's sibling prop), so the shared
   // state has to sit above both.
   const mainLayout = (
-    <AgentDockProvider>
-      <ContextSidebarProvider>
+    <ContextSidebarProvider>
+      <SidePanelProvider
+        isAdmin={isAdminRoute}
+        isHosted={isAdminRoute || isUniversalWorkspaceShell}
+      >
         <IngredientSidebar />
         <AppLayout
           bannerComponent={shellBanner}
@@ -522,8 +524,8 @@ function AppLayoutWithDynamicMenu({
             pageContent
           )}
         </AppLayout>
-      </ContextSidebarProvider>
-    </AgentDockProvider>
+      </SidePanelProvider>
+    </ContextSidebarProvider>
   );
   // Permanent frame, permanent boundary: a render failure anywhere under it is
   // contained the same way on every route, not only where the shell booted.
@@ -612,7 +614,6 @@ function AppProtectedLayoutContent({
           </main>
         )}
         renderModal={renderAppGlobalModal}
-        includeAssetSelectionProvider={!isEditorCanvasRoute}
         includeApiStatusCheck={false}
         includeElementsProvider={!isEditorCanvasRoute && !isWorkspaceRoute}
         initialBootstrap={initialBootstrap}

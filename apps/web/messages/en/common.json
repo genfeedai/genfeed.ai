@@ -700,7 +700,9 @@
         "removeFailed": "Could not remove the reference. Try again.",
         "removeLast": "A character needs at least one reference image.",
         "reorderFailed": "Could not save the new order. Try again.",
-        "title": "Reference images for {name}"
+        "title": "Reference images for {name}",
+        "manageShort": "Manage",
+        "addFor": "Add references for {name}"
       },
       "saveExisting": {
         "action": "Save as character",
@@ -723,6 +725,14 @@
         "intro": "This asset is a reference image for:",
         "item": "Reference for {name}",
         "outro": "Deleting it removes it from these characters."
+      },
+      "madeWith": {
+        "title": "Made With {name}",
+        "viewAll": "View all {count}",
+        "loading": "Loading assets",
+        "empty": "Nothing has been made with this character yet.",
+        "loadFailed": "These assets could not be loaded.",
+        "retry": "Retry"
       }
     },
     "organizationModules": {
@@ -849,14 +859,11 @@
       "techniques": "Techniques",
       "title": "What do you want to make?",
       "trendPrompt": "Make a post about the trend \"{topic}\"."
-    },
-    "hideOutputs": "Hide outputs",
-    "showOutputs": "Show outputs"
+    }
   },
   "agentOutput": {
     "agent": "Agent",
     "collapseOutput": "Show agent",
-    "context": "Context",
     "expandOutput": "Full size",
     "newThread": "New thread",
     "openFullPage": "Open full page",
@@ -865,19 +872,11 @@
     "threads": "Threads"
   },
   "agentDock": {
-    "close": "Close agent",
-    "description": "Chat with the agent without leaving this page.",
-    "label": "Agent",
-    "newThread": "New thread",
     "noThreads": "No threads yet",
-    "open": "Open agent",
-    "openFullPage": "Open full page",
     "orchestratorThread": "Orchestrator",
     "threadOpenFailed": "Failed to open thread. Please try again.",
-    "threads": "Threads",
     "threadsLoading": "Loading threads",
-    "untitledThread": "Untitled",
-    "title": "Agent"
+    "untitledThread": "Untitled"
   },
   "agentThreads": {
     "actions": "Actions for {title}",
@@ -988,31 +987,68 @@
     "copyStepId": "Copy step ID for {name}",
     "removedStep": "No longer in this workflow",
     "stepNumber": "Step {number}",
-    "close": "Close details",
     "collapse": "Collapse details",
-    "drawerDescription": "Details for the selected item.",
     "empty": "Select an item to see details",
-    "label": "Selection details",
-    "resize": "Resize details",
     "runWorkflow": "Run workflow",
     "workflow": "Workflow",
     "workflowRun": "Workflow run"
   },
   "sidePanel": {
-    "agent": "Agent",
-    "backToChat": "Back to chat",
-    "closeContext": "Close context",
+    "label": "Side Panel",
+    "description": "Details, chat and other tabs that stay open while you move between pages.",
+    "tabList": "Open Tabs",
+    "openTab": "Open a Tab",
+    "closeTab": "Close {name}",
+    "open": "Open Side Panel",
+    "openUnread": "Open Side Panel, {count, plural, one {# unread notification} other {# unread notifications}}",
+    "close": "Close Side Panel",
+    "unavailable": "Nothing to Open on This Page",
+    "fullWidth": "Full Width",
+    "exitFullWidth": "Exit Full Width",
+    "resize": "Resize Side Panel",
+    "newest": "Newest",
+    "loading": "Loading",
+    "loadFailed": "This list could not be loaded.",
+    "retry": "Retry",
+    "openPost": "Open Post",
+    "untitledPost": "Untitled Post",
+    "backToPosts": "All Posts",
+    "backToReferences": "All References",
     "details": "Details",
-    "label": "Side panel",
-    "newThread": "New thread",
-    "contextUnavailable": "No sidebar available on this page.",
-    "openContext": "Open context",
-    "openFullPage": "Open full page",
-    "chat": "Chat",
-    "context": "Context",
     "history": "History",
-    "selection": "Selection",
-    "noSelection": "Select a record on the page to include it in the conversation."
+    "backToChat": "Back to Chat",
+    "newThread": "New Thread",
+    "openFullPage": "Open Full Page",
+    "tabs": {
+      "chat": "Chat",
+      "assets": "Assets",
+      "references": "References",
+      "post": "Post",
+      "storyboard": "Storyboard",
+      "workflow-runs": "Workflow Runs",
+      "notifications": "Notifications"
+    },
+    "blocked": {
+      "loading": "Loading",
+      "needsBrand": "Choose a brand first",
+      "noPermission": "You do not have access",
+      "onThisPage": "The conversation is already on this page",
+      "switchedOff": "Turned off for this organization"
+    },
+    "empty": {
+      "assets": "No assets yet",
+      "references": "No references yet",
+      "post": "No posts yet",
+      "storyboard": "No storyboards yet",
+      "workflow-runs": "No workflow runs yet"
+    },
+    "viewAll": {
+      "library": "Open Library",
+      "posts": "Open Posts",
+      "references": "Open References",
+      "runs": "Open Runs",
+      "storyboard": "Open Storyboard"
+    }
   },
   "desktop": {
     "server": {
@@ -1696,11 +1732,6 @@
       "publishing": "There is an update to your publishing activity."
     },
     "title": "Notifications",
-    "description": "Alerts about your runs, publishing, credits and replies to your posts.",
-    "open": "Open notifications",
-    "openCount": "Open notifications, {count} unread",
-    "close": "Close notifications",
-    "closeCount": "Close notifications, {count} unread",
     "showRead": "Show read notifications",
     "hideRead": "Hide read notifications",
     "readAll": "Mark all read",
