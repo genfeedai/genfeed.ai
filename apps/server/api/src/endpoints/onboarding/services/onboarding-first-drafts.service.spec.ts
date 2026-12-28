@@ -1,5 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { mergeBrandAgentConfig } from '@api/collections/brands/utils/brand-config-merge.util';
 import { buildVoiceCorpus } from '@api/collections/brands/utils/brand-voice-corpus.util';
+import { readOnboardingAnswersProgress } from '@api/collections/brands/utils/onboarding-answers-progress.util';
 import { OnboardingFirstDraftsService } from '@api/endpoints/onboarding/services/onboarding-first-drafts.service';
 import { InsufficientCreditsException } from '@api/exceptions/business-logic.exception';
 import { BrandedGenerationBlockedException } from '@api/helpers/exceptions/branded-generation-blocked/branded-generation-blocked.exception';
@@ -121,6 +123,128 @@ describe('OnboardingFirstDraftsService', () => {
         { brandId: 'brand_1', organizationId: 'org_1', userId: 'user_1' },
         expect.stringContaining('acme.co'),
       );
+    });
+
+    describe('after the member described the brand', () => {
+      const DESCRIBED = 'I sell handmade soy candles';
+      let agentConfig: Record<string, unknown>;
+
+      beforeEach(() => {
+        agentConfig = {
+          onboardingAnswers: {
+            fields: {
+              goals: { status: 'answered', updatedAt: '2026-01-01T00:00:00Z' },
+              offer: { status: 'answered', updatedAt: '2026-01-01T00:00:00Z' },
+            },
+          },
+          strategy: { goals: ['Find customers'], offers: [DESCRIBED] },
+        };
+        brandsService.findOne.mockImplementation(async () => ({
+          agentConfig,
+          description: 'Scheduling for creators',
+          label: 'Acme',
+        }));
+        brandDataMapper.readBrandAgentConfig.mockImplementation(
+          (config: unknown) => config,
+        );
+        brandsService.updateAgentConfig.mockImplementation(
+          async (
+            _brandId: string,
+            _organizationId: string,
+            patch: Record<string, unknown>,
+          ) => {
+            agentConfig = mergeBrandAgentConfig(agentConfig, patch);
+          },
+        );
+        signupPrefill.scanBrandUrl.mockResolvedValue({
+          scrapeStatus: 'scraped',
+          summary: {
+            name: 'Acme',
+            suggestions: {
+              audiences: [],
+              competitors: [],
+              offers: ['Post scheduling'],
+            },
+          },
+        });
+      });
+
+      afterEach(() => {
+        brandDataMapper.readBrandAgentConfig.mockReset().mockReturnValue({});
+        brandsService.updateAgentConfig.mockReset();
+      });
+
+      it('drops the saved description, so the posts are written from the link', async () => {
+        await service.scan(user, 'brand_1', 'acme.co');
+        await service.generate(user, 'brand_1', {});
+
+        expect(JSON.stringify(agentConfig)).not.toContain(DESCRIBED);
+        expect(readOnboardingAnswersProgress(agentConfig).fields).toEqual({
+          goals: { status: 'answered', updatedAt: '2026-01-01T00:00:00Z' },
+        });
+        expect(agentConfig.strategy).toEqual({
+          goals: ['Find customers'],
+          offers: ['Post scheduling'],
+        });
+        expect(
+          JSON.stringify([
+            postGeneration.generateDraftText.mock.calls,
+            vi.mocked(buildFirstRunOnboardingImageBody).mock.calls,
+          ]),
+        ).not.toContain(DESCRIBED);
+      });
+
+      it('keeps it when the page could not be read', async () => {
+        signupPrefill.scanBrandUrl.mockResolvedValue({
+          scrapeReason: 'blocked',
+          scrapeStatus: 'failed',
+        });
+        await service.scan(user, 'brand_1', 'acme.co');
+
+        expect(agentConfig.strategy).toMatchObject({ offers: [DESCRIBED] });
+      });
+
+      it('keeps a description given while the link was still being read', async () => {
+        signupPrefill.scanBrandUrl.mockImplementation(async () => {
+          agentConfig = {
+            onboardingAnswers: {
+              fields: {
+                offer: {
+                  status: 'answered',
+                  updatedAt: new Date(Date.now() + 1000).toISOString(),
+                },
+              },
+            },
+            strategy: { offers: ['A newer answer'] },
+          };
+          return { scrapeStatus: 'scraped', summary: { name: 'Acme' } };
+        });
+        await service.scan(user, 'brand_1', 'acme.co');
+
+        expect(agentConfig.strategy).toEqual({ offers: ['A newer answer'] });
+      });
+
+      it('keeps offers the member never answered in the onboarding', async () => {
+        agentConfig = { strategy: { offers: ['Set in the brand settings'] } };
+        await service.scan(user, 'brand_1', 'acme.co');
+
+        expect(agentConfig.strategy).toEqual({
+          offers: ['Set in the brand settings'],
+        });
+      });
+
+      it('writes from a description given after a link', async () => {
+        agentConfig = {};
+        await service.scan(user, 'brand_1', 'acme.co');
+        await service.generate(user, 'brand_1', {
+          context: { offer: DESCRIBED },
+        });
+
+        expect(agentConfig.strategy).toMatchObject({ offers: [DESCRIBED] });
+        for (const [, , , options] of postGeneration.generateDraftText.mock
+          .calls)
+          expect(options.brandFacts).toContain(`- Offers: "${DESCRIBED}"`);
+      });
     });
 
     it('logs each scan outcome so the onboarding funnel can be counted', async () => {

@@ -554,6 +554,7 @@ export function useFirstDrafts(): FirstDraftsState {
       setError(null);
       setScan(null);
       setScannedTone(null);
+      setUnderstood(null);
       setIsScanning(true);
       setHasBrandInput(true);
       setPhase('trial');
@@ -833,11 +834,15 @@ export function useFirstDrafts(): FirstDraftsState {
     else if (isGenerating) setPhase('working');
     else if (isBrandDescription(candidate)) startFromDescription(candidate);
     else if (!isValidOnboardingLink(candidate)) setError('invalidUrl');
-    else if (isFirstPaidRun) {
-      if (scan?.status === 'scanned' && scannedUrl.current === candidate)
+    else {
+      // The link replaces what the member typed before it.
+      setSavedContext(null);
+      if (!isFirstPaidRun)
+        void startGeneration(undefined, { linkOverride: candidate });
+      else if (scan?.status === 'scanned' && scannedUrl.current === candidate)
         setPhase('trial');
       else beginScan(candidate);
-    } else void startGeneration(undefined, { linkOverride: candidate });
+    }
   };
 
   const onAdvance = () => {

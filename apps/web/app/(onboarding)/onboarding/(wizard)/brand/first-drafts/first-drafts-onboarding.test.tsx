@@ -1292,6 +1292,61 @@ describe('FirstDraftsOnboarding', () => {
       await waitFor(() => expect(mocks.openCheckout).toHaveBeenCalledTimes(1));
     });
 
+    // What the browser keeps of the flow for a reload.
+    function readSavedView() {
+      return Array.from({ length: sessionStorage.length }, (_, index) =>
+        sessionStorage.getItem(sessionStorage.key(index) ?? ''),
+      ).join();
+    }
+
+    // What the first posts are written from once the payment is in, on a new page load.
+    async function payAndReadContext() {
+      cleanup();
+      mocks.isNeverPaid = false;
+      mocks.search = new URLSearchParams('checkout=success');
+      render(<FirstDraftsOnboarding />);
+      await screen.findByText('twitter draft text');
+      expect(mocks.generateDrafts).toHaveBeenCalledTimes(1);
+      return mocks.generateDrafts.mock.calls[0]?.[1];
+    }
+
+    it('writes from the link when the member goes back from a description and pastes one', async () => {
+      mocks.isNeverPaid = true;
+      const page = render(<FirstDraftsOnboarding />);
+      await startFromLink('I sell handmade soy candles', 'Continue');
+      await screen.findByText('Start your trial');
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      await startFromLink('acme.co', 'Continue');
+      await screen.findByText('Start your trial');
+      await waitFor(() => expect(mocks.scanBrand).toHaveBeenCalledTimes(1));
+      await waitFor(() =>
+        expect(readSavedView()).toContain('A scheduling tool'),
+      );
+      page.unmount();
+      render(<FirstDraftsOnboarding />);
+      await screen.findByText('Start your trial');
+      expect(document.body).not.toHaveTextContent('soy candles');
+      expect(readSavedView()).not.toContain('soy candles');
+      expect(await payAndReadContext()).toEqual({});
+    });
+
+    it('writes from the description when the member goes back from a link and types one', async () => {
+      mocks.isNeverPaid = true;
+      render(<FirstDraftsOnboarding />);
+      await startFromLink('acme.co', 'Continue');
+      await screen.findByText('Start your trial');
+      await waitFor(() =>
+        expect(readSavedView()).toContain('A scheduling tool'),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      await startFromLink('I sell handmade soy candles', 'Continue');
+      await screen.findByText('Start your trial');
+      expect(readSavedView()).not.toMatch(/acme\.co|A scheduling tool/);
+      expect(await payAndReadContext()).toEqual({
+        context: { offer: 'I sell handmade soy candles' },
+      });
+    });
+
     it('goes to in-chat payment after the saved interview and generates without context overrides', async () => {
       mocks.isNeverPaid = true;
       mocks.selectedBrand = {
