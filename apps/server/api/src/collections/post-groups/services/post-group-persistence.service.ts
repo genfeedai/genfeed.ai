@@ -29,6 +29,7 @@ import {
   SCHEDULER_POST_TARGET_SELECT,
 } from '@api/collections/post-groups/services/post-group-scheduler-select.constant';
 import { retireSourceDraft } from '@api/collections/post-groups/services/post-group-source-draft.util';
+import { admitAgentPost } from '@api/collections/posts/services/agent-post-limit.util';
 import { postCategoryForIngredientCategories } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import {
   attachableMediaWhere,
@@ -183,14 +184,6 @@ export class PostGroupPersistenceService {
       },
     })) as SchedulerPostGroup;
 
-    const targets = await this.createPostGroupTargets(tx, params, {
-      brandId,
-      credentials,
-      group,
-      readinessByCredential,
-      validations,
-    });
-
     if (params.input.draftPostId) {
       await retireSourceDraft(
         tx,
@@ -199,6 +192,20 @@ export class PostGroupPersistenceService {
         params.input.draftPostId,
       );
     }
+    await admitAgentPost(tx, {
+      ...params.provenance,
+      description: params.input.baseContent,
+      groupId: group.id,
+      organizationId: params.organizationId,
+    });
+
+    const targets = await this.createPostGroupTargets(tx, params, {
+      brandId,
+      credentials,
+      group,
+      readinessByCredential,
+      validations,
+    });
 
     return this.contractService.toReleaseGroup(group, targets);
   }

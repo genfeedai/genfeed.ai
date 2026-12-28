@@ -151,6 +151,7 @@ describe('PostGroupsService', () => {
   let prisma: {
     $queryRaw: ReturnType<typeof vi.fn>;
     $transaction: ReturnType<typeof vi.fn>;
+    agentStrategy: { findFirst: ReturnType<typeof vi.fn> };
     brand: { findFirst: ReturnType<typeof vi.fn> };
     campaign: { findFirst: ReturnType<typeof vi.fn> };
     credential: { findMany: ReturnType<typeof vi.fn> };
@@ -186,6 +187,7 @@ describe('PostGroupsService', () => {
     prisma = {
       $queryRaw: vi.fn().mockResolvedValue([]),
       $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(prisma)),
+      agentStrategy: { findFirst: vi.fn().mockResolvedValue(null) },
       brand: {
         findFirst: vi.fn().mockResolvedValue({ id: 'brand-1' }),
       },

@@ -143,7 +143,7 @@ export class BrandedContentActionsService {
     platform: CredentialPlatform;
     request: Pick<
       SocialContentRequestV1,
-      'actor' | 'defaultsUserId' | 'pickedModel' | 'requestKey'
+      'actor' | 'agentRun' | 'defaultsUserId' | 'pickedModel' | 'requestKey'
     >;
     spec: Pick<
       BrandedTextRunSpecV1,
@@ -153,6 +153,7 @@ export class BrandedContentActionsService {
     const outcome: BrandedTextRunOutcomeV1 = await this.runner.run({
       ...input.spec,
       actor: input.request.actor,
+      agentRun: input.request.agentRun,
       brandId: input.brandId,
       contentType: input.isThread ? 'thread' : 'post',
       defaultsUserId: input.request.defaultsUserId,

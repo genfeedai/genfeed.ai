@@ -218,6 +218,24 @@ function readTextList(value: unknown): string[] | undefined {
     : undefined;
 }
 
+/** Tells a content agent that its text still has to reach Approvals. */
+const HAND_OVER_NEXT_STEP =
+  'This text is not in Approvals yet. Call create_post with it to hand it over.';
+
+/**
+ * The content agent and run a draft counts for. Autopilot cadence adopts its
+ * own draft and keeps its own limits.
+ */
+function readAgentRun({
+  runId,
+  sourceActionId,
+  strategyId,
+}: ToolExecutionContext) {
+  return strategyId && runId && !sourceActionId
+    ? { strategyId, workflowExecutionId: runId }
+    : undefined;
+}
+
 @Traced()
 @Injectable()
 export class AgentMediaTextGenerationService {
@@ -840,9 +858,11 @@ export class AgentMediaTextGenerationService {
         )
       : [];
     const isThread = normalizedType === 'thread';
+    const agentRun = readAgentRun(ctx);
     const outcome: BrandedPostsOutcomeV1 =
       await this.brandedContentActions.generateSocial({
         actor,
+        agentRun,
         additionalContext: [
           ...(readTextList(params.additionalContext) ?? []),
           ...observations,
@@ -886,6 +906,7 @@ export class AgentMediaTextGenerationService {
       data: {
         content,
         hashtags: extractHashtags(content),
+        ...(agentRun ? { nextStep: HAND_OVER_NEXT_STEP } : {}),
         postId,
         ...(reviewTurboRunId ? { reviewTurboRunId } : {}),
         receipt: await this.buildReceipt(ctx, {

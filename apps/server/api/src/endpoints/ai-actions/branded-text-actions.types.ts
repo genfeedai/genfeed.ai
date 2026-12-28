@@ -81,8 +81,16 @@ export type ReplyVariantsOutcomeV1 =
     }
   | TextActionFailureV1;
 
+/** The content agent and run a generated draft belongs to. */
+interface AgentRunRefV1 {
+  strategyId: string;
+  workflowExecutionId: string;
+}
+
 export interface SocialContentRequestV1 {
   actor: BrandAccessActor;
+  /** Set when a content agent writes the post, so it counts for its limits. */
+  agentRun?: AgentRunRefV1;
   additionalContext?: string[];
   brandId: string;
   /** Whose own default model applies. Left out for scheduled work. */
@@ -141,6 +149,8 @@ export type BrandedPostsOutcomeV1 =
 /** One branded text generation, whatever the action: the prompt, the gate and the artifact label. */
 export interface BrandedTextRunSpecV1 {
   actor: BrandAccessActor;
+  /** Set when a content agent writes the draft. */
+  agentRun?: AgentRunRefV1;
   brandId: string;
   /** Whose own default model applies. Left out for scheduled work. */
   defaultsUserId?: string;

@@ -308,7 +308,9 @@ export class BreakoutTextOutputGenerationService {
     // Recheck before each canonical child write instead of creating a whole thread under stale authority.
     const first = drafts[0];
     if (!first) throw new BadRequestException('breakout_text_output_empty');
-    const root = await this.posts.create({ ...first, order: 0 }, []);
+    const root = await this.posts.create({ ...first, order: 0 }, [], {
+      skipsDailyPace: true,
+    });
     try {
       for (const [index, draft] of drafts.slice(1).entries()) {
         await admission.reauthorize(this.prisma);
