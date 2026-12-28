@@ -1,5 +1,8 @@
 import { toAudioDataUri } from '@api/services/integrations/replicate/helpers/audio-data-uri.util';
-import { readSpeechLines } from '@api/services/whisper/speech-lines.util';
+import {
+  readSpeechLines,
+  readSpeechPassages,
+} from '@api/services/whisper/speech-lines.util';
 import { readAlignedWords } from '@api/services/whisper/speech-words.util';
 import type { TranscriptSegment } from '@api/services/whisper/transcript-segment.util';
 import type { SpeechWord } from '@genfeedai/contracts/interfaces';
@@ -8,6 +11,9 @@ import type Replicate from 'replicate';
 
 const WHISPERX_VERSION =
   '655845d6190ef70573c669245f245892cd039df4b880a1e3a65852c09252f5cc';
+
+/** Caption-sized `lines`, or WhisperX's own `passages` of up to 30 seconds. */
+export type SpeechSegmentation = 'lines' | 'passages';
 
 type Observe = <T>(operation: Promise<T>) => Promise<T>;
 
@@ -76,23 +82,36 @@ export const transcribeWithWordTimes = traced(
   },
 );
 
-/** What is said, in short timed lines. */
-export const transcribeSpeechLines = traced(
-  'transcribeSpeechLines',
+/** What is said, in timed segments. */
+export const transcribeSpeech = traced(
+  'transcribeSpeech',
   async (
     client: Replicate,
     input: WhisperXInput,
+    segmentation: SpeechSegmentation,
     observe: Observe,
   ): Promise<{
+    duration: number;
     id: string;
     language: string;
-    lines: TranscriptSegment[];
+    segments: TranscriptSegment[];
+    text: string;
   }> => {
     const { id, language, segments } = await runWhisperX(
       client,
       input,
       observe,
     );
-    return { id, language, lines: readSpeechLines(segments) };
+    const passages = readSpeechPassages(segments);
+    return {
+      duration: Math.max(0, ...passages.map(({ end }) => end)),
+      id,
+      language,
+      segments:
+        segmentation === 'passages'
+          ? passages
+          : readSpeechLines(segments, language),
+      text: passages.map(({ text }) => text).join(' '),
+    };
   },
 );

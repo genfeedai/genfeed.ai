@@ -1,4 +1,7 @@
-import { readSpeechLines } from '@api/services/whisper/speech-lines.util';
+import {
+  readSpeechLines,
+  readSpeechPassages,
+} from '@api/services/whisper/speech-lines.util';
 import { describe, expect, it } from 'vitest';
 
 const timed = (text: string, start: number, secondsPerWord = 0.4) =>
@@ -15,14 +18,17 @@ describe('readSpeechLines', () => {
       ...timed('We sold them. And bought', 0),
       ...timed('them again', 4),
     ];
-    const lines = readSpeechLines([
-      {
-        end: 4.8,
-        start: 0,
-        text: ' We sold them. And bought them again',
-        words,
-      },
-    ]);
+    const lines = readSpeechLines(
+      [
+        {
+          end: 4.8,
+          start: 0,
+          text: ' We sold them. And bought them again',
+          words,
+        },
+      ],
+      'en',
+    );
 
     expect(lines.map(({ text }) => text)).toEqual([
       'We sold them.',
@@ -42,9 +48,10 @@ describe('readSpeechLines', () => {
 
   it('never lets speech without punctuation grow past a readable caption', () => {
     const text = Array.from({ length: 75 }, () => 'speaking').join(' ');
-    const lines = readSpeechLines([
-      { end: 30, start: 0, text, words: timed(text, 0) },
-    ]);
+    const lines = readSpeechLines(
+      [{ end: 30, start: 0, text, words: timed(text, 0) }],
+      'en',
+    );
 
     expect(lines.map((line) => line.text).join(' ')).toBe(text);
     for (const line of lines) {
@@ -54,14 +61,17 @@ describe('readSpeechLines', () => {
   });
 
   it('times a word WhisperX could not align from its own segment', () => {
-    const [line] = readSpeechLines([
-      {
-        end: 11,
-        start: 10,
-        text: '2027 starts',
-        words: [{ word: '2027' }, { end: 11, start: 10.5, word: 'starts' }],
-      },
-    ]);
+    const [line] = readSpeechLines(
+      [
+        {
+          end: 11,
+          start: 10,
+          text: '2027 starts',
+          words: [{ word: '2027' }, { end: 11, start: 10.5, word: 'starts' }],
+        },
+      ],
+      'en',
+    );
 
     expect(line).toMatchObject({
       start: 10,
@@ -74,31 +84,69 @@ describe('readSpeechLines', () => {
 
   it('estimates line times without claiming word times for a language it cannot align', () => {
     expect(
-      readSpeechLines([{ end: 4, start: 2, text: 'Bongu. Kollox' }]),
+      readSpeechLines([{ end: 4, start: 2, text: 'Bongu. Kollox' }], 'mt'),
     ).toEqual([
       { end: 3, start: 2, text: 'Bongu.' },
       { end: 4, start: 3, text: 'Kollox' },
     ]);
   });
 
-  it('keeps a script without spaces whole instead of passing characters off as words', () => {
-    const words = [...'今日は。元気'].map((word, index) => ({
-      end: (index + 1) * 0.2,
-      start: index * 0.2,
-      word,
-    }));
-    const lines = readSpeechLines([
-      { end: 1.2, start: 0, text: '今日は。元気', words },
-    ]);
+  it.each(['今日は。元気', '今日は。 元 気'])(
+    'keeps the spacing of %s without passing characters off as words',
+    (text) => {
+      const words = [...text.replace(/\s/gu, '')].map((word, index) => ({
+        end: (index + 1) * 0.2,
+        start: index * 0.2,
+        word,
+      }));
+      const lines = readSpeechLines(
+        [{ end: 1.2, start: 0, text, words }],
+        'ja',
+      );
 
-    expect(lines.map(({ text }) => text)).toEqual(['今日は。', '元気']);
-    expect(lines.every((line) => line.words === undefined)).toBe(true);
+      expect(lines.map((line) => line.text)).toEqual([
+        '今日は。',
+        text.slice(4).trim(),
+      ]);
+      expect(lines.every((line) => line.words === undefined)).toBe(true);
+    },
+  );
+
+  it('cuts text without spaces or word times into readable lines', () => {
+    const text = '今日は新しい動画を作ります'.repeat(8);
+    const lines = readSpeechLines([{ end: 30, start: 0, text }], 'ja');
+
+    expect(lines.map((line) => line.text).join('')).toBe(text);
+    for (const line of lines) {
+      expect(line.text.length).toBeLessThanOrEqual(60);
+      expect(line.end - line.start).toBeLessThanOrEqual(5.001);
+    }
   });
 
   it('drops empty and malformed segments', () => {
-    expect(readSpeechLines(undefined)).toEqual([]);
+    expect(readSpeechLines(undefined, 'en')).toEqual([]);
     expect(
-      readSpeechLines([null, { end: 1, start: 0, text: ' ' }, { text: 'x' }]),
+      readSpeechLines(
+        [null, { end: 1, start: 0, text: ' ' }, { text: 'x' }],
+        'en',
+      ),
     ).toEqual([]);
+  });
+});
+
+describe('readSpeechPassages', () => {
+  it('keeps whole segments with only their timed text', () => {
+    expect(
+      readSpeechPassages([
+        {
+          avg_logprob: -0.1,
+          end: 20,
+          start: 0,
+          text: ' One. Two. ',
+          words: [],
+        },
+        { end: 21, start: 20, text: '' },
+      ]),
+    ).toEqual([{ end: 20, start: 0, text: 'One. Two.' }]);
   });
 });

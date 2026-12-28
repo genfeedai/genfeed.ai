@@ -1414,6 +1414,39 @@ describe('ReplicateService', () => {
       expect(result.segments).toHaveLength(2);
     });
 
+    it('keeps the source spacing and the full length when lines are cut', async () => {
+      const { service } = createHarness();
+      const output = {
+        detected_language: 'ja',
+        segments: [
+          {
+            end: 30,
+            start: 0,
+            text: '今日は。元気',
+            words: [...'今日は。元気'].map((word, index) => ({
+              end: index + 1,
+              start: index,
+              word,
+            })),
+          },
+        ],
+      };
+      wait.mockResolvedValue({ id: 'pred-1', output, status: 'succeeded' });
+      const audio = { type: 'url' as const, url: 'https://cdn.test/a.mp3' };
+
+      const lines = await service.transcribeAudio({ audio });
+      expect(lines).toMatchObject({ duration: 30, text: '今日は。元気' });
+      expect(lines.segments).toHaveLength(2);
+
+      const passages = await service.transcribeAudio({
+        audio,
+        segmentation: 'passages',
+      });
+      expect(passages.segments).toEqual([
+        { end: 30, start: 0, text: '今日は。元気' },
+      ]);
+    });
+
     it('defaults missing transcript fields', async () => {
       const { service } = createHarness();
       wait.mockResolvedValueOnce({
