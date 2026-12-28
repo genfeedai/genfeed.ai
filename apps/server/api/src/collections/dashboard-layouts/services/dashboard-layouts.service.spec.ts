@@ -243,10 +243,10 @@ describe('DashboardLayoutsService', () => {
   });
 
   describe('resetting a page', () => {
-    it('removes its layout and no other', async () => {
+    it('removes and returns its layout, and no other', async () => {
       const { id } = await world.save();
       await world.save({ pageKey: 'analytics' });
-      await world.remove(id);
+      expect(await world.remove(id)).toMatchObject({ id, isDeleted: true });
       expect(await world.find()).toBeNull();
       expect(await world.find({ pageKey: 'analytics' })).not.toBeNull();
     });
