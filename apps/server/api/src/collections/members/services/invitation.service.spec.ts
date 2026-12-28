@@ -540,7 +540,7 @@ describe('InvitationService', () => {
         'new@example.com',
         "You're invited to Acme",
         expect.stringContaining(
-          'https://api.public.test/accept-invitation?token=',
+          'https://api.public.test/v1/accept-invitation?token=',
         ),
       );
       expect(result).toMatchObject({
@@ -1048,6 +1048,7 @@ describe('InvitationService', () => {
         data: {
           emailVerified: true,
           isInvited: false,
+          isOnboardingCompleted: true,
           lastUsedOrganizationId: orgId,
         },
         where: { id: userId },
@@ -1122,6 +1123,7 @@ describe('InvitationService', () => {
           email: 'new@example.com',
           emailVerified: true,
           isInvited: false,
+          isOnboardingCompleted: true,
           lastUsedOrganizationId: orgId,
         }),
       });

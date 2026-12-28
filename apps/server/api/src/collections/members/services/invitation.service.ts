@@ -519,7 +519,7 @@ export class InvitationService {
   }
 
   buildAcceptUrl(token: string): string {
-    const url = new URL('/accept-invitation', this.getApiBaseUrl());
+    const url = new URL('/v1/accept-invitation', this.getApiBaseUrl());
     url.searchParams.set('token', token);
     return url.toString();
   }
@@ -681,6 +681,10 @@ export class InvitationService {
     }
   }
 
+  /**
+   * Whoever accepts joins a workspace that already has its brand, so their
+   * onboarding is over: left open, it would send them to build a new one.
+   */
   private async findOrCreateAcceptedUser(
     tx: InvitationTransaction,
     invitation: Invitation,
@@ -695,6 +699,7 @@ export class InvitationService {
         data: {
           emailVerified: true,
           isInvited: false,
+          isOnboardingCompleted: true,
           lastUsedOrganizationId: invitation.organizationId,
         },
         where: { id: existing.id },
@@ -712,6 +717,7 @@ export class InvitationService {
         firstName: invitation.firstName,
         handle: generateHandle(invitation.email),
         isInvited: false,
+        isOnboardingCompleted: true,
         lastName: invitation.lastName,
         lastUsedOrganizationId: invitation.organizationId,
         name: name || null,

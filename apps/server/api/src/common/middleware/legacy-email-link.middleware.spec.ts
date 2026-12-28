@@ -1,4 +1,4 @@
-import { createLegacyUnsubscribeLinkRewrite } from '@api/common/middleware/legacy-unsubscribe-link.middleware';
+import { createLegacyEmailLinkRewrite } from '@api/common/middleware/legacy-email-link.middleware';
 import type { NextFunction, Request, Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -7,16 +7,22 @@ function run(method: string, url: string): string {
   const req = { method, path, url } as Request;
   const next = vi.fn() as unknown as NextFunction;
 
-  createLegacyUnsubscribeLinkRewrite('v1')(req, {} as Response, next);
+  createLegacyEmailLinkRewrite('v1')(req, {} as Response, next);
 
   expect(next).toHaveBeenCalledOnce();
   return req.url;
 }
 
-describe('createLegacyUnsubscribeLinkRewrite', () => {
+describe('createLegacyEmailLinkRewrite', () => {
   it('prefixes the unsubscribe link emails carry and keeps the token', () => {
     expect(run('GET', '/lifecycle-emails/unsubscribe?token=a_b-c')).toBe(
       '/v1/lifecycle-emails/unsubscribe?token=a_b-c',
+    );
+  });
+
+  it('prefixes the invitation link emails carry and keeps the token', () => {
+    expect(run('GET', '/accept-invitation?token=a_b-c')).toBe(
+      '/v1/accept-invitation?token=a_b-c',
     );
   });
 
