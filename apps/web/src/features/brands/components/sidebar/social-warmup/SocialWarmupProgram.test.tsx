@@ -218,21 +218,64 @@ describe('SocialWarmupProgram', () => {
     expect(screen.getByText(/last refresh/i)).toBeInTheDocument();
   });
 
-  it('auto-enrolls a supported account that is not enrolled yet', async () => {
-    hookState.data = null;
+  describe('without a plan', () => {
+    const connection = {
+      credentialId: 'credential-1',
+      platform: CredentialPlatform.TIKTOK,
+    };
 
-    render(
-      <SocialWarmupProgram
-        connection={{
-          credentialId: 'credential-1',
-          platform: CredentialPlatform.TIKTOK,
-        }}
-        health={health}
-      />,
-    );
+    beforeEach(() => {
+      hookState.data = null;
+    });
 
-    await waitFor(() => {
-      expect(enroll).toHaveBeenCalledWith('credential-1');
+    it('shows the health and starts nothing until the person clicks', async () => {
+      render(<SocialWarmupProgram connection={connection} health={health} />);
+
+      expect(screen.getByText('Warming')).toBeInTheDocument();
+      expect(screen.getByText('Score 42')).toBeInTheDocument();
+      expect(enroll).not.toHaveBeenCalled();
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Start warm-up plan' }),
+      );
+      await waitFor(() => {
+        expect(enroll).toHaveBeenCalledExactlyOnceWith('credential-1');
+      });
+    });
+
+    it('offers another try when the start fails', async () => {
+      enroll.mockRejectedValueOnce(new Error('offline'));
+      render(<SocialWarmupProgram connection={connection} health={health} />);
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Start warm-up plan' }),
+      );
+      expect(
+        await screen.findByText(
+          'The warm-up program could not start. Try again.',
+        ),
+      ).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      await waitFor(() => {
+        expect(enroll).toHaveBeenCalledTimes(2);
+      });
+      expect(
+        await screen.findByRole('button', { name: 'Start warm-up plan' }),
+      ).toBeEnabled();
+    });
+
+    it('loads the plan again, without starting one, when loading failed', () => {
+      hookState.error = new Error('offline');
+      render(<SocialWarmupProgram connection={connection} health={health} />);
+
+      expect(
+        screen.getByText('The warm-up program could not be loaded. Try again.'),
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+      expect(refresh).toHaveBeenCalledOnce();
+      expect(enroll).not.toHaveBeenCalled();
     });
   });
 

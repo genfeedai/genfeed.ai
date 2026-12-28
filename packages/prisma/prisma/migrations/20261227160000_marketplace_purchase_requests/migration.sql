@@ -1,3 +1,6 @@
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+
 ALTER TABLE "organization_settings"
   ADD COLUMN "isMarketplaceMemberPurchaseEnabled" BOOLEAN NOT NULL DEFAULT false;
 
@@ -23,3 +26,5 @@ CREATE INDEX "marketplace_requests_buyer_idx"
 CREATE UNIQUE INDEX "marketplace_requests_open_key"
   ON "marketplace_purchase_requests" ("organizationId", "requesterId", "listingId")
   WHERE NOT "isDeleted" AND "status" IN ('pending', 'processing');
+
+COMMIT;

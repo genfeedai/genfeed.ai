@@ -15,15 +15,19 @@ export const rssTargetChannelSchema = z.object({
   signatureId: z.string().min(1).optional(),
 });
 
+/**
+ * No defaults here: the update schema is built from this one, and a default
+ * there would overwrite a stored setting the edit does not name.
+ */
 export const persistRssSourceInputSchema = z.object({
-  approvalMode: z.nativeEnum(RssApprovalMode).default(RssApprovalMode.APPROVAL),
+  approvalMode: z.nativeEnum(RssApprovalMode).optional(),
   brandId: z.string().min(1).optional(),
   feedUrl: z.string().url(),
-  importPolicy: z.nativeEnum(RssImportPolicy).default(RssImportPolicy.DRAFT),
+  importPolicy: z.nativeEnum(RssImportPolicy).optional(),
   isEnabled: z.boolean().optional(),
   label: z.string().min(1).max(120),
   targetChannels: z.array(rssTargetChannelSchema).min(1),
-  timezone: z.string().min(1).default('UTC'),
+  timezone: z.string().min(1).optional(),
 });
 
 export const updateRssSourceInputSchema = persistRssSourceInputSchema.partial();
