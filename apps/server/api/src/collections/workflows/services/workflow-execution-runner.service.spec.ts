@@ -59,6 +59,9 @@ describe('WorkflowExecutionRunnerService.resumeAfterDelay — never strands a ru
   const graphRunner = { executeNodeGraph: vi.fn() };
   const renewFunding = vi.fn<(...run: string[]) => Promise<void>>();
 
+  // An owner reaches every brand, so no brand limit stops these runs.
+  const ownerMember = { brands: [], id: 'member-1', role: { key: 'owner' } };
+
   let runner: WorkflowExecutionRunnerService;
 
   const jobData: DelayResumeJobData = {
@@ -84,7 +87,7 @@ describe('WorkflowExecutionRunnerService.resumeAfterDelay — never strands a ru
       async (work: (tx: typeof prisma) => Promise<unknown>) => work(prisma),
     );
     prisma.workflowExecution.count.mockResolvedValue(0);
-    prisma.member.findFirst.mockResolvedValue({ id: 'member-1' });
+    prisma.member.findFirst.mockResolvedValue(ownerMember);
     executionsService.findOne.mockResolvedValue({
       startedAt: new Date('2026-01-01T00:00:00.000Z'),
       userId: 'user-1',

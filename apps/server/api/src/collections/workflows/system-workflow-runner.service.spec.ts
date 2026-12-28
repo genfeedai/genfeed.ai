@@ -117,6 +117,7 @@ const RELATIONS: Record<
   Record<string, { from: string; isMany?: true; table: string; to: string }>
 > = {
   member: {
+    organization: { from: 'organizationId', table: 'organization', to: 'id' },
     role: { from: 'roleId', table: 'role', to: 'id' },
     user: { from: 'userId', table: 'user', to: 'id' },
   },

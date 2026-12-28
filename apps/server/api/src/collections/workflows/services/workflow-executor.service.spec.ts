@@ -129,6 +129,9 @@ describe('WorkflowExecutorService', () => {
     publishWorkflowStatus: vi.fn(),
   };
 
+  // An owner reaches every brand, so no brand limit stops these runs.
+  const ownerMember = { brands: [], id: 'member-1', role: { key: 'owner' } };
+
   let service: WorkflowExecutorService;
 
   beforeEach(() => {
@@ -137,7 +140,7 @@ describe('WorkflowExecutorService', () => {
       async (work: (tx: typeof prisma) => Promise<unknown>) => work(prisma),
     );
     prisma.workflowExecution.count.mockResolvedValue(0);
-    prisma.member.findFirst.mockResolvedValue({ id: 'member-1' });
+    prisma.member.findFirst.mockResolvedValue(ownerMember);
     prisma.workflowNodeClaim.createMany.mockResolvedValue({ count: 1 });
     prisma.workflowNodeClaim.findFirst.mockResolvedValue(null);
     prisma.workflowNodeClaim.updateMany.mockResolvedValue({ count: 1 });
@@ -1553,7 +1556,7 @@ describe('WorkflowExecutorService', () => {
       rows = [];
       executedNodeIds.length = 0;
       vi.spyOn(
-        service['documentService'],
+        service.documentService,
         'findMatchingWorkflows',
       ).mockResolvedValue([workflowDocument as never]);
       prisma.workflowVersion.findFirst.mockResolvedValue(

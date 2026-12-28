@@ -1169,6 +1169,7 @@ describe('MediaPromptEnhancementService', () => {
         brandId: input.brandId,
         contentType: 'post',
         organizationId: input.organizationId,
+        userId: input.actorUserId,
       });
       return { copyBrief, receipt };
     }
