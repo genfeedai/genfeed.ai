@@ -112,15 +112,30 @@ describe('readSpeechLines', () => {
     },
   );
 
-  it('cuts text without spaces or word times into readable lines', () => {
-    const text = '今日は新しい動画を作ります'.repeat(8);
-    const lines = readSpeechLines([{ end: 30, start: 0, text }], 'ja');
+  it.each([
+    ['a script without spaces', '今日は新しい動画を作ります'.repeat(8), 30],
+    ['one long run of letters', 'a'.repeat(105), 30],
+    ['one fast run of letters', 'a'.repeat(150), 6],
+    ['accents written as separate marks', 'e\u0301'.repeat(60), 30],
+  ])('cuts %s into readable lines', (_name, text, end) => {
+    const lines = readSpeechLines([{ end, start: 0, text }], 'mt');
 
     expect(lines.map((line) => line.text).join('')).toBe(text);
     for (const line of lines) {
       expect(line.text.length).toBeLessThanOrEqual(60);
       expect(line.end - line.start).toBeLessThanOrEqual(5.001);
+      expect(line.text).not.toMatch(/^\p{M}/u);
     }
+  });
+
+  it('keeps a long word whole when it fits on a line', () => {
+    const word = 'Donaudampfschifffahrtsgesellschaft';
+    const lines = readSpeechLines(
+      [{ end: 6, start: 0, text: `${'speaking '.repeat(5)}${word}` }],
+      'mt',
+    );
+
+    expect(lines.at(-1)?.text).toBe(word);
   });
 
   it('drops empty and malformed segments', () => {

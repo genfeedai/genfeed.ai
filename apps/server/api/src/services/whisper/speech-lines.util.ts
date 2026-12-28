@@ -34,14 +34,43 @@ function readPassage(value: unknown): TranscriptSegment | undefined {
   return { end, start, text: text.trim() };
 }
 
-/** Splits on spaces, and by dictionary where a script writes none. */
-function splitUnits(text: string): string[] {
-  const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
-  return splitSpeechWords(text).flatMap((word) =>
-    word.length > MAX_UNSPLIT_WORD_CHARACTERS
-      ? Array.from(segmenter.segment(word), ({ segment }) => segment)
-      : [word],
+/** Cuts a run of letters without breaking a character and its accents. */
+function cutUnit(unit: string, maxCharacters: number): string[] {
+  const pieces: string[] = [];
+  let piece = '';
+  for (const { segment } of new Intl.Segmenter().segment(unit)) {
+    if (piece && piece.length + segment.length > maxCharacters) {
+      pieces.push(piece);
+      piece = '';
+    }
+    piece += segment;
+  }
+  return piece ? [...pieces, piece] : pieces;
+}
+
+/**
+ * Splits on spaces, and by dictionary where a script writes none. What is
+ * still too long for one line is cut to the length a line can hold.
+ */
+function splitUnits({ end, start, text }: TranscriptSegment): string[] {
+  const words = splitSpeechWords(text);
+  const letters = words.reduce((total, word) => total + word.length, 0);
+  const lineCharacters = Math.min(
+    MAX_LINE_CHARACTERS,
+    Math.max(1, Math.floor((letters * MAX_LINE_SECONDS) / (end - start))),
   );
+  const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
+  return words
+    .flatMap((word) =>
+      word.length > MAX_UNSPLIT_WORD_CHARACTERS
+        ? Array.from(segmenter.segment(word), ({ segment }) => segment)
+        : [word],
+    )
+    .flatMap((unit) =>
+      unit.length > Math.max(MAX_UNSPLIT_WORD_CHARACTERS, lineCharacters)
+        ? cutUnit(unit, lineCharacters)
+        : [unit],
+    );
 }
 
 function placeWords(text: string, words: readonly SpeechWord[]): PlacedWord[] {
@@ -94,8 +123,7 @@ export function readSpeechLines(
       aligned !== undefined && !CHARACTER_ALIGNED_LANGUAGES.has(language);
     const words = placeWords(
       passage.text,
-      aligned ??
-        spreadWords(splitUnits(passage.text), passage.start, passage.end),
+      aligned ?? spreadWords(splitUnits(passage), passage.start, passage.end),
     );
 
     const lines: PlacedWord[][] = [];
