@@ -177,6 +177,7 @@ export interface IOrganizationSetting extends IBaseEntity {
    * setting can only relax this, never override it.
    */
   isMcpApprovalRequired?: boolean;
+  isMarketplaceMemberPurchaseEnabled?: boolean;
   /** Read-only server runtime hint for presentation; admission always rechecks. */
   readonly hasOrganizationBilling?: boolean;
   /** Read-only fresh paid eligibility; null means the grant could not be verified. */

@@ -28,8 +28,15 @@ import type { Prisma } from '@genfeedai/prisma';
 
 vi.unmock('@genfeedai/prisma');
 
-const { APPROVED, EXECUTING, FAILED, INVALIDATED, PUBLISHED, QUEUED } =
-  PublishApprovalStatus;
+const {
+  APPROVED,
+  CANCELLED,
+  EXECUTING,
+  FAILED,
+  INVALIDATED,
+  PUBLISHED,
+  QUEUED,
+} = PublishApprovalStatus;
 const CLAIMED = 'Publish approval is already claimed by another run.';
 const NOT_QUEUED = 'Publish approval is not queued.';
 const MINUTE = 60_000;
@@ -282,6 +289,164 @@ describe('PublishApprovalsService', () => {
       await expect(approve()).rejects.toBe(error);
       expect(approvals()).toEqual([]);
       expect(world.post.publishApprovalId).toBeUndefined();
+    });
+
+    describe('of a version that was approved before', () => {
+      const ORIGINAL = 'Launch note';
+      const say = (text: string) => {
+        world.post.description = text;
+      };
+      /** The first version was approved and queued, then replaced. */
+      const approveAndReplace = async () => {
+        const first = await approveAndQueue();
+        await world.service.markEnqueueFailed(first.id, ORG, 'Queue is down');
+        say('New text');
+        pass(60_000);
+        const second = await approve();
+        say(ORIGINAL);
+        pass(60_000);
+        return { first, second };
+      };
+
+      it('approves it again, as a new approval', async () => {
+        const { first } = await approveAndReplace();
+        approvals()[0].executedAt = new Date();
+
+        const again = await approve({ provenance: { surface: 'again' } });
+
+        expect(again).toMatchObject({
+          artifactVersionPinId: first.artifactVersionPinId,
+          createdAt: new Date().toISOString(),
+          id: first.id,
+          provenance: { surface: 'again' },
+          status: APPROVED,
+        });
+        expect(statuses()).toEqual([APPROVED, INVALIDATED]);
+        expect(approvals()[0]).toMatchObject({
+          executedAt: null,
+          invalidatedAt: null,
+          invalidationReason: null,
+          lastError: null,
+        });
+        expect(history()).toEqual([
+          'new > approved',
+          'approved > queued',
+          'queued > failed',
+          'failed > invalidated',
+          'invalidated > approved',
+        ]);
+        expect(world.post).toMatchObject({
+          publishApprovalId: first.id,
+          reviewDecision: 'APPROVED',
+          reviewVersionPinId: first.artifactVersionPinId,
+          reviewedAt: new Date(),
+        });
+      });
+
+      it('publishes under a new operation, not the one queued before', async () => {
+        const { first } = await approveAndReplace();
+        const again = await approve();
+        await queue(again);
+
+        await expect(claim(first)).rejects.toThrow('identity is stale');
+        expect(statuses()).toEqual([QUEUED, INVALIDATED]);
+
+        await claim(again);
+        expect(statuses()).toEqual([EXECUTING, INVALIDATED]);
+      });
+
+      it('approves it again after an edit dropped the approval but changed nothing', async () => {
+        const first = await approve();
+        await world.service.invalidatePost(ORG, POST, 'Edited', MEMBER);
+
+        const again = await approve();
+
+        expect(again.id).toBe(first.id);
+        expect(again.operationId).not.toBe(first.operationId);
+        expect(statuses()).toEqual([APPROVED]);
+        expect(world.post.publishApprovalId).toBe(first.id);
+      });
+
+      it('names the member of the latest approval', async () => {
+        await approveAndReplace();
+        approvals()[1].actorUserId = 'user-2';
+        expect(await world.service.readApproverId(ORG, POST)).toBe('user-2');
+
+        await approve();
+
+        expect(await world.service.readApproverId(ORG, POST)).toBe(MEMBER);
+      });
+
+      it('is refused when its media are no longer accepted', async () => {
+        await approveAndReplace();
+        world.world.diagnostics = [
+          {
+            code: 'media_too_large',
+            message: 'Too large.',
+            severity: 'error',
+          } as unknown as (typeof world.world.diagnostics)[number],
+        ];
+
+        await expect(approve()).rejects.toThrow();
+        expect(statuses()).toEqual([INVALIDATED, APPROVED]);
+      });
+
+      it('is refused while the version after it is being published', async () => {
+        const { second } = await approveAndReplace();
+        say('New text');
+        await claim(await queue(second));
+        say(ORIGINAL);
+
+        await expect(approve()).rejects.toThrow(
+          'while provider execution is in flight',
+        );
+        expect(statuses()).toEqual([INVALIDATED, EXECUTING]);
+      });
+
+      it('is refused when a person cancelled its approval', async () => {
+        await approve();
+        approvals()[0].status = CANCELLED;
+
+        await expect(approve()).rejects.toThrow(
+          'no longer eligible for activation',
+        );
+        expect(statuses()).toEqual([CANCELLED]);
+      });
+
+      it.each(['publishApproval.findMany', 'publishApproval.update'])(
+        'takes the approval another request renewed just before %s',
+        async (statement) => {
+          const first = await approve();
+          await world.service.invalidatePost(ORG, POST, 'Edited', MEMBER);
+          meanwhile(statement, () => {
+            Object.assign(approvals()[0], {
+              operationId: 'operation-of-the-other',
+              status: APPROVED,
+            });
+          });
+
+          const again = await approve();
+
+          expect(again).toMatchObject({
+            id: first.id,
+            operationId: 'operation-of-the-other',
+          });
+          expect(statuses()).toEqual([APPROVED]);
+          expect(world.post.publishApprovalId).toBe(first.id);
+        },
+      );
+
+      it('changes nothing when the post cannot be saved', async () => {
+        await approveAndReplace();
+        const before = structuredClone(approvals());
+        const error = new Error('Connection lost');
+        meanwhile('post.update', () => {
+          throw error;
+        });
+
+        await expect(approve()).rejects.toBe(error);
+        expect(approvals()).toEqual(before);
+      });
     });
 
     it('is refused when the approval ends just before the post takes it', async () => {

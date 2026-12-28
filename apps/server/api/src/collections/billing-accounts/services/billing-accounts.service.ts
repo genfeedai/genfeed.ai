@@ -3,13 +3,18 @@ import {
   findBillingRole,
   isOwnerOrAdmin,
 } from '@api/collections/billing-accounts/services/billing-role.util';
+import {
+  assertAccountHasRoom,
+  assertOwnerHasRoom,
+  findOwnedAccountIds,
+} from '@api/collections/billing-accounts/services/organization-allowance.util';
 import { walletMergeUpdate } from '@api/collections/billing-accounts/services/wallet-merge.util';
 import {
   creditUsageSignBuckets,
   creditUsageWhere,
   netCreditUsage,
 } from '@api/collections/credits/services/credit-usage.util';
-import { PlanLimitExceededException } from '@api/exceptions/business-logic.exception';
+import { runSerializableWithRetry } from '@api/collections/workflows/utils/serializable-retry.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
   type BillingAccountScope,
@@ -29,17 +34,12 @@ import {
   MemberRole,
   parseBillingAccountOrganizationStatus,
   parseBillingAccountStatus,
-  SubscriptionTier,
 } from '@genfeedai/contracts';
 import type {
   IBillingAccountOrganizationLink,
   IBillingAccountOwnOrganizationView,
   IBillingAccountSnapshot,
 } from '@genfeedai/contracts/interfaces';
-import {
-  getOrganizationLimitForTier,
-  getUpgradeTierForLimit,
-} from '@genfeedai/pricing';
 import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -108,36 +108,14 @@ export class BillingAccountsService {
 
     // Platform-admin organization creation uses an independent billing account
     // so a capped existing wallet cannot block provisioning or gain extra links.
-    const owned = input.isSeparateAccount
+    const [ownedAccountId, ...otherAccountIds] = input.isSeparateAccount
       ? []
-      : await this.prisma.billingAccountMember.findMany({
-          where: {
-            isDeleted: false,
-            role: BillingAccountMemberRole.OWNER,
-            userId: input.userId,
-          },
-          include: { billingAccount: true },
-        });
-    const liveOwned = owned.filter((row) => !row.billingAccount.isDeleted);
-    if (liveOwned.length === 1) {
-      const candidate = liveOwned[0].billingAccount;
-      const linkedCount = await this.countLinkedOrganizations(candidate.id);
-      const limit = this.organizationLimitForTier(candidate.planTier);
-      if (limit === null || linkedCount < limit) {
-        return this.linkOrganization({
-          actorUserId: input.userId,
-          billingAccountId: candidate.id,
-          organizationId: input.organizationId,
-        });
-      }
-      throw new PlanLimitExceededException({
-        currentCount: linkedCount,
-        limit,
-        resource: 'organizations',
-        upgradeTier: getUpgradeTierForLimit(
-          'organizations',
-          this.parseTier(candidate.planTier),
-        ),
+      : await findOwnedAccountIds(this.prisma, input.userId);
+    if (ownedAccountId && otherAccountIds.length === 0) {
+      return this.linkOrganization({
+        actorUserId: input.userId,
+        billingAccountId: ownedAccountId,
+        organizationId: input.organizationId,
       });
     }
 
@@ -162,6 +140,29 @@ export class BillingAccountsService {
       billingAccountId: account.id,
       organizationId: input.organizationId,
     });
+  }
+
+  /**
+   * Refuses, before anything is written, an organization the plan of its
+   * billing account has no room for. `ensureForOrganization` picks the account
+   * the same way and `linkOrganization` applies the same limit once more, in
+   * the transaction that adds the link.
+   */
+  async assertOrganizationCreationAllowed(input: {
+    userId: string;
+    billingAccountId?: string;
+  }): Promise<void> {
+    if (input.billingAccountId) {
+      const account = await this.requireAdministeredAccount(
+        input.billingAccountId,
+        input.userId,
+      );
+      return assertAccountHasRoom(this.prisma, account.id);
+    }
+    const accountIds = await findOwnedAccountIds(this.prisma, input.userId);
+    return accountIds.length === 1
+      ? assertAccountHasRoom(this.prisma, accountIds[0])
+      : assertOwnerHasRoom(this.prisma, input.userId, accountIds);
   }
 
   /**
@@ -199,6 +200,7 @@ export class BillingAccountsService {
     const [links, wallet, usageByOrg, subscription] = await Promise.all([
       this.prisma.billingAccountOrganization.findMany({
         where: billingAccountScopedWhere(scope, {
+          organization: { isDeleted: false },
           status: BillingAccountOrganizationStatus.LINKED,
         }),
         include: { organization: true },
@@ -311,22 +313,33 @@ export class BillingAccountsService {
     return role;
   }
 
+  /** The live billing account, for someone who may change it. */
+  private async requireAdministeredAccount(
+    billingAccountId: string,
+    userId: string,
+  ) {
+    const account = await this.prisma.billingAccount.findFirst({
+      where: { id: billingAccountId, isDeleted: false },
+    });
+    if (!account) {
+      throw new NotFoundException('BillingAccount');
+    }
+    await this.requireRole(account.id, userId, MUTATING_ROLE);
+    return account;
+  }
+
   async linkOrganization(input: {
     billingAccountId: string;
     organizationId: string;
     actorUserId: string;
   }) {
-    const account = await this.prisma.billingAccount.findFirst({
-      where: { id: input.billingAccountId, isDeleted: false },
-    });
-    if (!account) {
-      throw new NotFoundException('BillingAccount');
-    }
-
     // Proven against the CALLER's own tenant context (the session
     // organization's billing account) — this check happens BEFORE the
     // cross-org switch below and is never skipped by it.
-    await this.requireRole(account.id, input.actorUserId, MUTATING_ROLE);
+    const account = await this.requireAdministeredAccount(
+      input.billingAccountId,
+      input.actorUserId,
+    );
 
     // The organization being linked (input.organizationId) is not
     // necessarily the caller's own session organization — an owner who
@@ -354,9 +367,10 @@ export class BillingAccountsService {
         // outlive it (#5217, minor) — the org was never durably linked, so
         // the scope was never really proven.
         withBillingAccountScopeRollback(() =>
-          this.prisma.$transaction(
-            (tx) => this.runLinkOrganizationTransaction(tx, input, account.id),
-            { isolationLevel: 'Serializable' },
+          // Two links to one account that run at once both count without the
+          // other: PostgreSQL then aborts one, which counts again here.
+          runSerializableWithRetry(this.prisma, (tx) =>
+            this.runLinkOrganizationTransaction(tx, input, account.id),
           ),
         ),
     );
@@ -494,7 +508,7 @@ export class BillingAccountsService {
    */
   private async ensureBillingAccountOrganizationLink(
     tx: Prisma.TransactionClient,
-    currentAccount: { id: string; planTier: string | null },
+    currentAccount: { id: string },
     organizationId: string,
   ): Promise<void> {
     const alreadyLinked = await tx.billingAccountOrganization.findFirst({
@@ -510,35 +524,7 @@ export class BillingAccountsService {
       return;
     }
 
-    // The plan-limit count runs before this organization is linked
-    // (that's what the rest of this transaction is about to do), so
-    // there is no organizationId-based proof to resolve yet — this
-    // is authorized instead by the actor's BillingAccountMember role
-    // on currentAccount.id, already verified by requireRole in
-    // linkOrganization before this transaction opened.
-    const linkedCount = await crossOrgUnsafe(
-      async () =>
-        // tenant-scope-ignore: billing account plan limits intentionally count linked organizations across the shared account
-        await tx.billingAccountOrganization.count({
-          where: {
-            billingAccountId: currentAccount.id,
-            isDeleted: false,
-            status: BillingAccountOrganizationStatus.LINKED,
-          },
-        }),
-    );
-    const limit = this.organizationLimitForTier(currentAccount.planTier);
-    if (limit !== null && linkedCount >= limit) {
-      throw new PlanLimitExceededException({
-        currentCount: linkedCount,
-        limit,
-        resource: 'organizations',
-        upgradeTier: getUpgradeTierForLimit(
-          'organizations',
-          this.parseTier(currentAccount.planTier),
-        ),
-      });
-    }
+    await assertAccountHasRoom(tx, currentAccount.id);
 
     await tx.billingAccountOrganization.create({
       data: {
@@ -889,27 +875,6 @@ export class BillingAccountsService {
     }
   }
 
-  /**
-   * Called only from `ensureForOrganization`, before the candidate org is
-   * linked — the actor's ownership of `billingAccountId` was already proven
-   * via `billingAccountMember.findMany({where:{role: OWNER, userId}})` a few
-   * lines up, not via any organizationId, so there is no scope to resolve
-   * yet either.
-   */
-  private async countLinkedOrganizations(billingAccountId: string) {
-    return crossOrgUnsafe(
-      async () =>
-        // tenant-scope-ignore: billing account plan limits intentionally count linked organizations across the shared account
-        await this.prisma.billingAccountOrganization.count({
-          where: {
-            billingAccountId,
-            isDeleted: false,
-            status: BillingAccountOrganizationStatus.LINKED,
-          },
-        }),
-    );
-  }
-
   private async usageByOrganization(scope: BillingAccountScope) {
     const buckets = await Promise.all(
       creditUsageSignBuckets().map((sign) =>
@@ -957,18 +922,6 @@ export class BillingAccountsService {
       ),
     );
     return netCreditUsage(buckets.flat());
-  }
-
-  private organizationLimitForTier(planTier: string | null) {
-    return getOrganizationLimitForTier(this.parseTier(planTier));
-  }
-
-  private parseTier(planTier: string | null): SubscriptionTier {
-    const values = Object.values(SubscriptionTier);
-    if (planTier && values.includes(planTier as SubscriptionTier)) {
-      return planTier as SubscriptionTier;
-    }
-    return SubscriptionTier.FREE;
   }
 
   private parseBudgetPolicy(

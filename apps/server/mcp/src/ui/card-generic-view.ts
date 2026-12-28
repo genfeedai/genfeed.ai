@@ -52,6 +52,8 @@ const TITLE_KEYS = [
   'subject',
   'topic',
   'headline',
+  'actionTitle',
+  'participantName',
 ];
 /** What an entry is called when it has no name of its own. */
 const NAMED_AFTER_KEYS = [
@@ -60,7 +62,6 @@ const NAMED_AFTER_KEYS = [
   'adsetName',
   'adGroupName',
   'campaignName',
-  'participantName',
   'senderName',
   'authorName',
 ];
@@ -75,6 +76,8 @@ const BODY_KEYS = [
   'body',
   'prompt',
   'request',
+  'actionSummary',
+  'latestMessageText',
 ];
 const STATUS_KEYS = ['status', 'state', 'executionState', 'scanStatus'];
 const DATE_KEYS = [
@@ -107,7 +110,7 @@ const PAGE_FIELD_PATTERN =
   /^(?:total\w*|count|page\w*|limit|offset|has\w+|is(?:Truncated|ScanLimited|Partial)|windowDays|days|from|to|message|query|next\w*|meta|pagination|success|ok)$/;
 /** Settings and bookkeeping: true, but nothing a person acts on. */
 const TECHNICAL_FIELD_PATTERN =
-  /(?:key|slug|hash|path|version|digest|checksum|seed|schema|uri|etag|url)$|^(?:meta|metadata|config|raw|object|identifier|entityModel|eventStream|isDeleted|success|ok|nodes|edges|inputSchema)$/i;
+  /(?:key|slug|hash|path|version|digest|checksum|seed|schema|uri|etag|url)$|^(?:meta|metadata|config|raw|object|identifier|entityModel|eventStream|isDeleted|success|ok|nodes|edges|inputSchema|sourceLabel|executionPathUsed|inboundSequence|isInboxVisible)$/i;
 const ID_VALUE_PATTERN =
   /^(?:[a-z-]+:)?(?:(?=[a-z]*\d)[a-z0-9]{20,}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
 /** A URL, an app path, or a `provider/model` key. */
@@ -115,6 +118,10 @@ const ADDRESS_VALUE_PATTERN =
   /^(?:[a-z][a-z0-9+.-]*:\/\/|\/)\S*$|^[a-z][\w.-]*\/[\w./:-]+$/i;
 const SNAKE_CODE_PATTERN = /^[a-z0-9]+(?:_[a-z0-9]+)+$/i;
 const KEBAB_CODE_PATTERN = /^[a-z]+(?:-[a-z]+)+$/;
+const LEADING_AT_PATTERN = /^@/;
+const HANDLE_FIELD_PATTERN = /handle$/i;
+/** A period as the API takes it: `7d`. */
+const DAY_RANGE_PATTERN = /^(\d+)d$/;
 const NAME_FIELD_PATTERN = /(?:name|handle|profile)$/i;
 /** An amount the service could not give, which is not the same as none. */
 const AMOUNT_FIELD_PATTERN = /(?:credits|cost|price|balance)$/i;
@@ -132,18 +139,27 @@ const JSON_TEXT_PATTERN = /^\s*[{[]/;
 const HTML_TAG_PATTERN =
   /<\/?(?:a|article|b|blockquote|br|code|div|em|figure|h[1-6]|i|img|li|ol|p|pre|script|section|span|strong|style|table|td|th|tr|u|ul)(?:\s[^<>]*)?\/?>/i;
 const LABEL_WORD_PATTERN =
-  /\b(?:linkedin|youtube|tiktok|instagram|ai|seo|url|3d|api)\b/gi;
+  /\b(?:facebook|linkedin|pinterest|reddit|twitter|youtube|tiktok|instagram|ai|ctr|seo|url|3d|api|mcp)\b/gi;
 const LABEL_WORDS: Readonly<Record<string, string>> = {
   '3d': '3D',
   ai: 'AI',
   api: 'API',
+  ctr: 'CTR',
+  facebook: 'Facebook',
   instagram: 'Instagram',
   linkedin: 'LinkedIn',
+  mcp: 'MCP',
+  pinterest: 'Pinterest',
+  reddit: 'Reddit',
   seo: 'SEO',
   tiktok: 'TikTok',
+  twitter: 'X',
   url: 'URL',
   youtube: 'YouTube',
 };
+
+const PROPER_NAMES: ReadonlySet<string> = new Set(Object.values(LABEL_WORDS));
+const LABEL_PART_PATTERN = /\S+/g;
 
 function properNames(value: string): string {
   return value.replace(
@@ -154,6 +170,13 @@ function properNames(value: string): string {
 
 function labelOf(key: string): string {
   return properNames(words(readableLabel(key)));
+}
+
+/** A label inside a sentence or after its parent: lower case, except names. */
+function innerLabel(label: string): string {
+  return label.replace(LABEL_PART_PATTERN, (part) =>
+    PROPER_NAMES.has(part) ? part : part.toLowerCase(),
+  );
 }
 
 /** An operation as a heading: `get_stalled_items` → Stalled items. */
@@ -292,6 +315,15 @@ function scalarFact(
   }
   if (typeof value !== 'string') return [];
   if (key === 'platform') return [{ label, value: channelLabel(value) }];
+  const days = DAY_RANGE_PATTERN.exec(value)?.[1];
+  if (days) {
+    return [{ label, value: `Last ${days} ${days === '1' ? 'day' : 'days'}` }];
+  }
+  if (!isWhole && HANDLE_FIELD_PATTERN.test(key) && prose(value)) {
+    return [
+      { label, value: `@${value.trim().replace(LEADING_AT_PATTERN, '')}` },
+    ];
+  }
   const shown = isWhole ? wholeValue(key, value) : shortText(value);
   return shown
     ? [
@@ -361,7 +393,7 @@ function inlineFacts(
   return factsOf(row, used, { isRow: true, isWhole: true })
     .map(
       ({ items, label, value }) =>
-        `${label.toLowerCase()} ${value || (items ?? []).map((item) => item.label).join(', ')}`,
+        `${innerLabel(label)} ${value || (items ?? []).map((item) => item.label).join(', ')}`,
     )
     .join(', ');
 }
@@ -426,7 +458,7 @@ function factsOf(
         );
         return factsOf(child, listed, { isRow, isWhole }).map((item) => ({
           ...item,
-          label: `${labelOf(key)} ${item.label.toLowerCase()}`,
+          label: `${labelOf(key)} ${innerLabel(item.label)}`,
         }));
       }
       const name = titleOf(child);
@@ -441,7 +473,7 @@ function factsOf(
         )
         .map((item) => ({
           ...item,
-          label: `${labelOf(key)}: ${item.label.toLowerCase()}`,
+          label: `${labelOf(key)}: ${innerLabel(item.label)}`,
         }));
     });
 }
@@ -679,7 +711,7 @@ function sectionsOf(
     .filter(([key, value]) => isShown(key, value))
     .flatMap(([key, value]) => {
       const title = prefix
-        ? `${prefix} ${labelOf(key).toLowerCase()}`
+        ? `${prefix} ${innerLabel(labelOf(key))}`
         : labelOf(key);
       if (isRecordList(value)) {
         return [

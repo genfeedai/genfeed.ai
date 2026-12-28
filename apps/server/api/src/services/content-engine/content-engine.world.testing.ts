@@ -41,6 +41,7 @@ import type { ModuleRef } from '@nestjs/core';
 import type { Request } from 'express';
 
 export const BRAND = 'brand-1';
+export const OTHER_BRAND = 'brand-2';
 export const OTHER_ORG = 'org-2';
 /** What a written post and a media step cost in these specs. */
 export const POST_CREDITS = 8;
@@ -348,27 +349,19 @@ export function createContentEngineWorld({ balance = 100 } = {}) {
     execution,
     items,
     ledger,
+    planner,
     plans,
     providers,
+    runner: runtime.runner,
     written,
-    /** One item runs in the workflow a plan starts for each of its items. */
-    runItem: async (itemId: string): Promise<Row> => {
-      const { result } = await runtime.runner.runWorkflow<Row>({
-        actionType: AUTOMATION_WORKFLOW_IDS.CONTENT_ENGINE_ITEM,
-        canonicalId: AUTOMATION_WORKFLOW_IDS.CONTENT_ENGINE_ITEM,
-        inputValues: {
-          brandId: BRAND,
-          item: { id: itemId },
-          organizationId: ORG,
-          planId: row('contentPlanItem', itemId).planId,
-          userId: MEMBER,
-        },
-        organizationId: ORG,
-        source: 'retry',
-        userId: MEMBER,
-      });
-      return result;
-    },
+    /** A member runs one item of a plan. */
+    runItem: async (itemId: string): Promise<Row> =>
+      controller.executeItem(
+        caller(),
+        BRAND,
+        String(row('contentPlanItem', itemId).planId),
+        itemId,
+      ),
     /** The 30-minute sweep that plans and produces for opted-in brands. */
     produce: async (): Promise<Row> => {
       const { result } = await runtime.runner.runWorkflow<Row>({

@@ -220,7 +220,7 @@ export function ModalPageCrumb({
       >
         <div className="sr-only" ref={refs.titleElement} />
         <h1
-          className="min-w-0 flex-1 truncate text-sm font-medium text-foreground"
+          className="min-w-0 flex-1 truncate text-left text-sm font-medium text-foreground"
           data-modal-title=""
           data-testid="settings-modal-title"
         >

@@ -1,7 +1,6 @@
 'use client';
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
-import { MemberRole } from '@genfeedai/contracts';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { logger } from '@services/core/logger.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
@@ -12,13 +11,13 @@ import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
+import { useCanManageOrganization } from '@/features/settings/access/use-can-manage-organization';
 import MixedBadge from '@/features/settings/modal/MixedBadge';
 import { resolveMultiOrgField } from '@/features/settings/modal/multi-org-settings.util';
 import type {
   AutomationSettingField,
   AutomationSettingKey,
 } from '@/features/settings/props/organization-automation-card.props';
-import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 
 const AUTOMATION_SETTING_FIELDS: AutomationSettingField[] = [
@@ -49,11 +48,7 @@ export default function OrganizationAutomationCard() {
   const getOrganizationsService = useAuthedService((token: string) =>
     OrganizationsService.getInstance(token),
   );
-  const role = useUserRole();
-  const canManage =
-    isAllOrganizations ||
-    role === MemberRole.OWNER ||
-    role === MemberRole.ADMIN;
+  const canManage = useCanManageOrganization();
   const [pending, setPending] = useState<AutomationSettingKey | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

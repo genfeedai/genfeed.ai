@@ -4,6 +4,11 @@ import type {
   OutlierPerformanceResponse,
   OutlierSnapshotResponse,
 } from '@genfeedai/contracts/interfaces';
+import {
+  multipleBadge,
+  tierVariant,
+  viewsBadge,
+} from '@genfeedai/helpers/analytics/outlier-badges.helper';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { OutlierBaselinesService } from '@services/analytics/outlier-baselines.service';
@@ -15,11 +20,6 @@ import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import { analyticsPostLabel } from '@/features/analytics/components/analytics-post-label';
 import PostBreakdown from '@/features/analytics/components/PostBreakdown';
-import {
-  multipleBadge,
-  tierVariant,
-  viewsBadge,
-} from '@/features/analytics/outliers/outlier-badges';
 import type { OutlierBaselinePanelProps } from '@/features/analytics/props/analytics-outliers.props';
 
 function formatTimestamp(value: string | undefined): string {

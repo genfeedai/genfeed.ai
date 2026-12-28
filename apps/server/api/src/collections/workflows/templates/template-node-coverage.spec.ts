@@ -186,6 +186,7 @@ function createProductionEngine(): WorkflowEngine {
       presentDependency(),
       presentDependency(),
       presentDependency(),
+      presentDependency(),
     ),
     new WorkflowContentExecutorRegistrarService(
       helper,

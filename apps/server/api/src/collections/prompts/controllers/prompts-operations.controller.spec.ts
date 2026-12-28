@@ -1,4 +1,5 @@
 import { BetterAuthGuard } from '@api/auth/better-auth/guards/better-auth.guard';
+import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { PromptsOperationsController } from '@api/collections/prompts/controllers/prompts-operations.controller';
 import { PromptsService } from '@api/collections/prompts/services/prompts.service';
 import { TemplatesService } from '@api/collections/templates/services/templates.service';
@@ -8,7 +9,7 @@ import { SubscriptionGuard } from '@api/helpers/guards/subscription/subscription
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
-import { WhisperService } from '@api/services/whisper/whisper.service';
+import { SpeechToTextService } from '@api/services/speech-to-text/speech-to-text.service';
 import { IS_PUBLIC_KEY } from '@libs/decorators/public.decorator';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -25,10 +26,10 @@ describe('PromptsOperationsController', () => {
     transcribed: [] as unknown[],
   };
 
-  const whisperService = {
-    transcribeAudio: async (file: unknown) => {
-      seen.transcribed.push(file);
-      return 'Transcribed text';
+  const speechToText = {
+    transcribe: async (...request: unknown[]) => {
+      seen.transcribed.push(request);
+      return { creditsUsed: 1, text: 'Transcribed text' };
     },
   };
   const templatesService = {
@@ -75,7 +76,7 @@ describe('PromptsOperationsController', () => {
         { provide: ReplicateService, useValue: replicateService },
         { provide: PromptBuilderService, useValue: promptBuilderService },
         { provide: PromptsService, useValue: promptsService },
-        { provide: WhisperService, useValue: whisperService },
+        { provide: SpeechToTextService, useValue: speechToText },
         { provide: TemplatesService, useValue: templatesService },
       ],
     })
@@ -121,10 +122,18 @@ describe('PromptsOperationsController', () => {
       size: 1024 * 1024,
     };
 
-    await expect(controller.voiceToSpeech(file)).resolves.toEqual({
-      text: 'Transcribed text',
-    });
-    expect(seen.transcribed).toEqual([file]);
+    await expect(
+      controller.voiceToSpeech(file, {
+        organizationId: 'org-1',
+        userId: 'user-1',
+      } as User),
+    ).resolves.toEqual({ text: 'Transcribed text' });
+    expect(seen.transcribed).toEqual([
+      [
+        { data: file.buffer, filename: 'test.mp3' },
+        expect.objectContaining({ organizationId: 'org-1', userId: 'user-1' }),
+      ],
+    ]);
   });
 
   // `tagGrok` reaches the reply twice: once as a template variable, and again

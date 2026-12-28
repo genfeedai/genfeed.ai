@@ -216,11 +216,16 @@ export const workflowGenerationNodeAllocationSchema = z
         code: 'custom',
         message: 'Dispatch target differs from reviewed output target',
       });
+    // A video step is priced by the offer that runs it, which can belong to
+    // another supplier than the one its input was prepared for.
+    const quotedProvider =
+      (allocation.actionId === 'videoGen'
+        ? allocation.quote?.routedDispatch?.provider
+        : undefined) ?? allocation.dispatch.provider;
     if (
       allocation.quote &&
       (allocation.quote.pricingProfile.key !== allocation.dispatch.modelKey ||
-        allocation.quote.pricingProfile.provider !==
-          allocation.dispatch.provider)
+        allocation.quote.pricingProfile.provider !== quotedProvider)
     )
       context.addIssue({
         code: 'custom',
@@ -240,7 +245,7 @@ export const workflowGenerationNodeAllocationSchema = z
       allocation.quote &&
       (allocation.quote.quantities.outputs !== 1 ||
         allocation.quote.quantities.requests !== 1 ||
-        allocation.quote.provider !== allocation.dispatch.provider ||
+        allocation.quote.provider !== quotedProvider ||
         allocation.quote.modelKey !== allocation.dispatch.modelKey)
     )
       context.addIssue({

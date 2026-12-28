@@ -1,27 +1,26 @@
 /**
  * Speech Controller
- * Handles speech-to-text transcription using Replicate Whisper API
- * Deducts 1 credit per transcription from organization
+ * Speech-to-text for an uploaded file or a public link, charged by length.
  */
 
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { TranscribeAudioDto } from '@api/collections/speech/dto/transcribe-audio.dto';
 import { TranscribeUrlDto } from '@api/collections/speech/dto/transcribe-url.dto';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
-import { Credits } from '@api/helpers/decorators/credits/credits.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
-import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
-import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { UploadValidationPipe } from '@api/helpers/pipes/upload-validation';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
-import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
-import { ApiKeyScope, FileInputType } from '@genfeedai/contracts';
+import {
+  type ChargedSpeechTranscript,
+  SpeechToTextService,
+} from '@api/services/speech-to-text/speech-to-text.service';
+import { ApiKeyScope } from '@genfeedai/contracts';
+import { SPEECH_TO_TEXT_MAX_BYTES } from '@genfeedai/contracts/constants';
 import { SpeechTranscriptionSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
-import { CallerUtil } from '@libs/utils/caller/caller.util';
 import {
   Body,
   Controller,
@@ -30,37 +29,25 @@ import {
   Post,
   Req,
   UploadedFile,
-  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request } from 'express';
 
-/**
- * SpeechController
- * Handles speech-to-text transcription with credit deduction
- */
 @AutoSwagger()
 @Controller('speech')
 @OrganizationModule('playground')
 export class SpeechController {
-  private readonly constructorName: string = String(this.constructor.name);
-
   constructor(
     private readonly loggerService: LoggerService,
-    private readonly replicateService: ReplicateService,
+    private readonly speechToText: SpeechToTextService,
   ) {}
 
   @Post('transcribe/audio')
   @RequiredScopes(ApiKeyScope.ADMIN)
-  @Credits({ amount: 1, description: 'Speech transcription from audio file' })
-  @UseGuards(CreditsGuard)
   @UseInterceptors(
-    CreditsInterceptor,
     FileInterceptor('audio', {
-      limits: {
-        fileSize: 25 * 1024 * 1024, // 25MB max file size (Whisper limit)
-      },
+      limits: { fileSize: SPEECH_TO_TEXT_MAX_BYTES },
     }),
   )
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -91,124 +78,62 @@ export class SpeechController {
           'audio/mp4',
           'audio/x-m4a',
         ],
-        maxSizeBytes: 25 * 1024 * 1024,
+        maxSizeBytes: SPEECH_TO_TEXT_MAX_BYTES,
       }),
     )
     file: Express.Multer.File,
-    @Body() transcribeDto: TranscribeAudioDto,
+    @Body() { language, prompt }: TranscribeAudioDto,
   ) {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    const language = transcribeDto.language;
-    const prompt = transcribeDto.prompt;
-
-    try {
-      // Call Replicate Whisper API for file transcription
-      const transcription = await this.replicateService.transcribeAudio({
-        audio: {
-          data: file.buffer,
-          filename: file.originalname,
-          type: FileInputType.BUFFER,
-        },
-        language: language || 'auto',
-        prompt: prompt || undefined,
-      });
-
-      this.loggerService.log(`${url} completed`, {
-        creditsUsed: 1,
-        duration: transcription.duration,
-        language: transcription.language,
-        organizationId: user.organizationId,
-        textLength: transcription.text.length,
-        userId: user.id,
-      });
-
-      const result = {
-        confidence: transcription.confidence,
-        creditsUsed: 1,
-        duration: transcription.duration,
-        language: transcription.language,
-        text: transcription.text,
-      };
-
-      return serializeSingle(req, SpeechTranscriptionSerializer, result);
-    } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error as Error);
-
-      throw new HttpException(
+    return this.respond(req, () =>
+      this.speechToText.transcribe(
+        { data: file.buffer, filename: file.originalname },
         {
-          detail:
-            (error as Error)?.message || 'Failed to transcribe audio file',
-          title: 'Transcription failed',
+          description: 'Speech transcription from audio file',
+          language,
+          organizationId: user.organizationId,
+          prompt,
+          userId: user.userId,
         },
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-    }
+      ),
+    );
   }
 
   @Post('transcribe/url')
   @RequiredScopes(ApiKeyScope.ADMIN)
-  @Credits({ amount: 1, description: 'Speech transcription from URL' })
-  @UseGuards(CreditsGuard)
-  @UseInterceptors(CreditsInterceptor)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async transcribeUrl(
     @Req() req: Request,
     @CurrentUser() user: User,
-    @Body() transcribeUrlDto: TranscribeUrlDto,
+    @Body() { language, prompt, url }: TranscribeUrlDto,
   ) {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    const audioUrl = transcribeUrlDto.url;
-    const language = transcribeUrlDto.language;
-    const prompt = transcribeUrlDto.prompt;
-
-    if (!audioUrl) {
-      throw new HttpException(
-        {
-          detail: 'Valid audio URL is required',
-          title: 'Audio URL required',
-        },
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-
-    try {
-      // Call Replicate Whisper API with URL
-      const transcription = await this.replicateService.transcribeAudio({
-        audio: {
-          type: FileInputType.URL,
-          url: audioUrl,
-        },
-        language: language || 'auto',
-        prompt: prompt || undefined,
-      });
-
-      this.loggerService.log(`${url} completed`, {
-        creditsUsed: 1,
-        duration: transcription.duration,
-        language: transcription.language,
+    return this.respond(req, () =>
+      this.speechToText.transcribeUrl(url, {
+        description: 'Speech transcription from URL',
+        language,
         organizationId: user.organizationId,
-        textLength: transcription.text.length,
-        userId: user.id,
-      });
+        prompt,
+        userId: user.userId,
+      }),
+    );
+  }
 
-      const result = {
-        confidence: transcription.confidence,
-        creditsUsed: 1,
-        duration: transcription.duration,
-        language: transcription.language,
-        text: transcription.text,
-      };
-
-      return serializeSingle(req, SpeechTranscriptionSerializer, result);
+  /** A refusal keeps its own status and message; a provider failure is a 500. */
+  private async respond(
+    req: Request,
+    transcribe: () => Promise<ChargedSpeechTranscript>,
+  ) {
+    try {
+      return serializeSingle(
+        req,
+        SpeechTranscriptionSerializer,
+        await transcribe(),
+      );
     } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error as Error);
-
+      if (error instanceof HttpException) throw error;
+      this.loggerService.error('Speech transcription failed', error);
       throw new HttpException(
         {
-          detail:
-            (error as Error)?.message || 'Failed to transcribe audio from URL',
+          detail: 'Transcription failed. Nothing was charged. Try again.',
           title: 'Transcription failed',
         },
         HttpStatus.INTERNAL_SERVER_ERROR,

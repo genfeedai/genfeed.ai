@@ -93,7 +93,11 @@
     "lowCtr": "Mejorar el fragmento de búsqueda"
   },
   "settings": {
+    "adminOnly": "Solo los propietarios y administradores pueden cambiar estos ajustes.",
     "creditsBalance": {
+      "marketplaceLabel": "Los miembros pueden comprar en el marketplace",
+      "marketplaceDescription": "Los miembros gastan los créditos de este espacio sin pedir permiso. Si se desactiva, te envían una solicitud.",
+      "marketplaceFailed": "No se pudo guardar el cambio. Inténtalo de nuevo.",
       "unavailableTitle": "Uso no disponible",
       "unavailableDescription": "El uso no está disponible en el entorno actual.",
       "usage": "Uso",
@@ -1247,6 +1251,12 @@
       "title": "Empezar desde una plantilla"
     }
   },
+  "settingsPageRefused": {
+    "billingDescription": "Los códigos de afiliado pertenecen a la cuenta de facturación de esta organización y tú no formas parte de ella.",
+    "billingTitle": "Esta página es de la cuenta de facturación",
+    "managersDescription": "Un propietario o administrador de esta organización puede hacerlo.",
+    "managersTitle": "Esta página es para propietarios y administradores"
+  },
   "noAssignedBrand": {
     "description": "Pide a un propietario o administrador de esta organización que te dé acceso a una.",
     "title": "No tienes ninguna marca asignada"
@@ -2100,6 +2110,25 @@
     "mediaAlt": "Contenido multimedia de la publicación"
   },
   "notificationInbox": {
+    "marketplace": {
+      "asked": "{name} quiere comprar «{title}»",
+      "cost": "Se descontarán {credits} créditos de este espacio. {name} recibirá tu respuesta.",
+      "buy": "Comprar por {credits} créditos",
+      "decline": "Rechazar",
+      "check": "Comprobar el pago",
+      "bought": "Compra completada",
+      "declined": "Solicitud rechazada",
+      "refunded": "Créditos devueltos",
+      "changed": "El artículo o el precio cambió. Hace falta otra solicitud.",
+      "pending": "No se ha cobrado nada. Inténtalo de nuevo.",
+      "install": "Abre «{title}» para añadirlo a este espacio sin coste adicional.",
+      "noCharge": "No se gastaron créditos en «{title}».",
+      "short": "Este espacio no tiene suficientes créditos. No se ha cobrado nada.",
+      "access": "Tú o la persona solicitante ya no tenéis acceso a esta compra.",
+      "direct": "Este miembro ya puede comprar directamente.",
+      "handled": "Otra persona está tramitando la solicitud o ya ha respondido.",
+      "retry": "No se pudo confirmar la decisión. Compruébala en un minuto."
+    },
     "descriptions": {
       "generation": "Listo en tu biblioteca.",
       "completed": "La ejecución terminó y sus resultados están listos para revisar.",

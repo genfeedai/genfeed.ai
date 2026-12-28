@@ -5,7 +5,6 @@ import {
   type RequestWithContext,
 } from '@api/common/middleware/request-context.middleware';
 import { OPTIONAL_AUTH_KEY } from '@api/helpers/decorators/optional-auth.decorator';
-import { REQUIRES_CLOUD_AUTH_KEY } from '@api/helpers/decorators/requires-cloud-auth.decorator';
 import { ApiKeyAuthGuard } from '@api/helpers/guards/api-key/api-key.guard';
 import {
   type AdminIpRequest,
@@ -56,8 +55,6 @@ import { Observable } from 'rxjs';
  *  4. Everything else → require a valid Better Auth JWT or API key. When
  *     `BETTER_AUTH_ENABLED` is on there is no tokenless fallback at all,
  *     whatever the peer address.
- *     @RequiresCloudAuth() routes additionally reject tokenless requests on
- *     self-host with the cloud-connection message.
  */
 interface CachedIdentity {
   defaultBrand: Brand;
@@ -236,15 +233,6 @@ export class CombinedAuthGuard implements CanActivate {
     );
   }
 
-  private requiresCloudAuth(context: ExecutionContext): boolean {
-    return (
-      this.reflector?.getAllAndOverride<boolean>(REQUIRES_CLOUD_AUTH_KEY, [
-        context.getHandler(),
-        context.getClass(),
-      ]) ?? false
-    );
-  }
-
   private async resolveGuardResult(
     result: boolean | Promise<boolean> | Observable<boolean>,
   ): Promise<boolean> {
@@ -299,11 +287,6 @@ export class CombinedAuthGuard implements CanActivate {
     // Docker network only. Remote peers fall through to credential checks.
     const isLocalMode = isSelfHostedDeployment() && !isBetterAuthEnabled();
     if (isLocalMode && isLocalIdentityPeer(request)) {
-      if (this.requiresCloudAuth(context)) {
-        throw new UnauthorizedException(
-          'This endpoint requires a cloud connection',
-        );
-      }
       await this.injectLocalIdentity(request);
       return true;
     }
@@ -320,13 +303,6 @@ export class CombinedAuthGuard implements CanActivate {
     // the same as an absent header and ends in 401 below.
     if (authHeader !== undefined && !token && isBearerScheme(authHeader)) {
       throw new UnauthorizedException('Unauthorized');
-    }
-
-    // @RequiresCloudAuth() routes must have a valid token on self-host
-    if (isSelfHostedDeployment() && this.requiresCloudAuth(context) && !token) {
-      throw new UnauthorizedException(
-        'This endpoint requires a cloud connection',
-      );
     }
 
     // 4. Require auth (API key / Better Auth). No tokenless fallback.

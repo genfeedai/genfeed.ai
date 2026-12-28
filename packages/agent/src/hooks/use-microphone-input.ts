@@ -31,6 +31,17 @@ function getMediaSupportServerSnapshot(): boolean {
   return false;
 }
 
+/** The reason the API gives, such as audio that is too long or too few credits. */
+async function readRefusal(response: Response): Promise<string> {
+  const fallback = `Transcription failed: ${response.status}`;
+  try {
+    const body: { errors?: Array<{ detail?: string }> } = await response.json();
+    return body.errors?.[0]?.detail || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export function useMicrophoneInput({
   apiBaseUrl,
   getToken,
@@ -110,8 +121,7 @@ export function useMicrophoneInput({
             },
           );
 
-          if (!response.ok)
-            throw new Error(`Transcription failed: ${response.status}`);
+          if (!response.ok) throw new Error(await readRefusal(response));
 
           const data = await response.json();
           // Response is JSON:API serialized — extract transcript text

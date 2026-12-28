@@ -87,7 +87,10 @@ export class TransactionUtil {
         failure.code === 'INSUFFICIENT_CREDITS';
       if (
         isRefusedHold ||
-        (options.willRetry?.(error) ?? isTransientDatabaseFailure(error))
+        (options.willRetry?.(error) ??
+          // A raw query wraps its serialization failure in a generic code.
+          (failure.reason === 'write_conflict' ||
+            isTransientDatabaseFailure(error)))
       ) {
         this.loggerService.warn(message, context);
       } else {

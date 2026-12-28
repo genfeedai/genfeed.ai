@@ -261,7 +261,7 @@
       "videoUrl": "Video-URL",
       "transcriptUrl": "URL der Untertiteldatei (optional)",
       "generateTranscript": "Transkript erzeugen",
-      "generateTranscriptHint": "Zählt zu Ihrem Kontingent, wenn die Seite keine Untertitel hat. Deaktivierte Quellen schlagen fehl, statt zu erzeugen.",
+      "generateTranscriptHint": "Wenn die Seite keine Untertitel hat, kostet dies 1 Credit pro {seconds} Sekunden, bis zu {minutes} Minuten. Deaktivierte Quellen schlagen fehl, statt zu erzeugen.",
       "sourceType": "Quellentyp",
       "titleLabel": "Titel",
       "titlePlaceholder": "Preisseite",

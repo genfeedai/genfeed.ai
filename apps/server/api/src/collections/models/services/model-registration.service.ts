@@ -13,7 +13,10 @@ import {
   type GenerationModelSample,
 } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
-import { platformOrTenantScope } from '@libs/prisma/platform-scope';
+import {
+  platformOrTenantScope,
+  platformTenantProof,
+} from '@libs/prisma/platform-scope';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -177,6 +180,7 @@ export class ModelRegistrationService {
           },
         },
         where: {
+          AND: platformTenantProof(),
           isActive: true,
           isDeleted: false,
           isPublic: true,

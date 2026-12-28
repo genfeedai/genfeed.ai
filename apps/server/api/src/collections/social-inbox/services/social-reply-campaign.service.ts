@@ -603,6 +603,7 @@ export class SocialReplyCampaignService {
       select: { id: true },
       where: scopedWhere(scope.organizationId, {
         id: { in: conversationIds },
+        isInboxVisible: true,
         platform,
         ...(scope.brandId ? { brandId: scope.brandId } : {}),
       }),

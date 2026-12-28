@@ -9,6 +9,7 @@ vi.unmock('@genfeedai/prisma');
 
 type Queries = Record<
   | 'create'
+  | 'createManyAndReturn'
   | 'findMany'
   | 'findUnique'
   | 'groupBy'
@@ -419,6 +420,27 @@ describe('in-memory tables', () => {
       { hits: 2, postId: 'a', url: 'one' },
       { hits: 1, postId: 'a', url: 'two' },
     ]);
+  });
+
+  it('adds many rows and returns what was asked, in no promised order', async () => {
+    const { ids, prisma } = createWorld();
+    const row = (id: string): Row => ({
+      id,
+      organizationId: 'org-1',
+      slug: id,
+    });
+
+    await expect(
+      prisma.post.createManyAndReturn({
+        data: [row('d'), row('e')],
+        select: { slug: true },
+      }),
+    ).resolves.toEqual([{ slug: 'e' }, { slug: 'd' }]);
+    await expect(
+      prisma.post.createManyAndReturn({ data: [row('f'), row('a')] }),
+    ).rejects.toMatchObject({ code: 'P2002' });
+
+    expect(await ids({})).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
 
   it('takes back only the writes of the transaction that fails', async () => {

@@ -143,6 +143,23 @@ function captureSnapshotBriefResolution(
 }
 
 /**
+ * What a text snapshot takes from a contribution: not its art direction, which
+ * only media prompts read, nor its rule marks. Works on descriptors, so the
+ * snapshot validator still sees accessors and hidden fields.
+ */
+function toTextContribution(
+  contribution: ContentHarnessContribution,
+): ContentHarnessContribution {
+  const {
+    palette: _palette,
+    ruleMarks: _ruleMarks,
+    visualDirections: _visualDirections,
+    ...fields
+  } = Object.getOwnPropertyDescriptors(contribution);
+  return Object.defineProperties({}, fields);
+}
+
+/**
  * Single entry for generation paths (text, media, ads, quality) that need a
  * brand harness brief without re-implementing compose + profile load.
  *
@@ -340,6 +357,7 @@ export class HarnessGenerationService {
       profile = await provider.resolveContributionForBrand(
         input.organizationId,
         input.brandId,
+        input.platform,
       );
     } catch {
       return [
@@ -370,7 +388,7 @@ export class HarnessGenerationService {
         ],
       ];
     const section = renderSnapshotHarnessContribution(
-      profile.contribution,
+      toTextContribution(profile.contribution),
       'profile',
     );
     const layer = brandGenerationLayerReceiptV1Schema.parse({
@@ -703,12 +721,8 @@ export class HarnessGenerationService {
           [],
           [],
         ];
-      // Strip legacy rule marks without evaluating getters or hiding
-      // non-enumerable fields from the snapshot validator.
-      const { ruleMarks: _marks, ...fields } =
-        Object.getOwnPropertyDescriptors(contribution);
       const section = renderSnapshotHarnessContribution(
-        Object.defineProperties({}, fields),
+        toTextContribution(contribution),
         'pack',
       );
       return [
@@ -763,6 +777,7 @@ export class HarnessGenerationService {
           harnessProfilesService.resolveContributionForBrand(
             params.organizationId,
             params.brandId,
+            params.platform,
           ),
           this.resolveKnowledgeFilters(params),
         ]);

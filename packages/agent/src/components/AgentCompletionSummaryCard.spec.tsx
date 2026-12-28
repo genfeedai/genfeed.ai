@@ -1,82 +1,78 @@
 import { AgentCompletionSummaryCard } from '@genfeedai/agent/components/AgentCompletionSummaryCard';
 import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-const push = vi.hoisted(() => vi.fn());
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/acme/moonrise/agent/t1',
-  useRouter: () => ({ push }),
-  useSearchParams: () => new URLSearchParams('keep=1'),
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
-function buildCard(id: string): AgentUiActionOf<'completion_summary_card'> {
+function buildCard(
+  overrides: Partial<AgentUiActionOf<'completion_summary_card'>> = {},
+): AgentUiActionOf<'completion_summary_card'> {
   return {
-    id,
+    id: 'summary-1',
     outcomeBullets: ['Cozy gaming', 'Desk setups'],
-    primaryCta: {
-      href: '/discovery/trends?source=trends',
-      label: 'Open trends',
-    },
-    summaryText: 'Two trends are rising.',
-    title: 'TikTok trends loaded',
+    primaryCta: { href: '/discovery/news', label: 'Open news' },
+    summaryText: 'Two stories.',
+    title: 'News for Moonrise',
     type: 'completion_summary_card',
+    ...overrides,
   };
 }
 
 describe('AgentCompletionSummaryCard', () => {
-  beforeEach(() => {
-    push.mockReset();
+  it('keeps a plain summary to one line with its own action', () => {
+    render(<AgentCompletionSummaryCard action={buildCard()} />);
+
+    expect(screen.queryByText('Desk setups')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open news' })).toBeVisible();
   });
 
-  it('lists the trends at once and opens all of them over the conversation', () => {
+  it('lists what it found at once, each with its own link', () => {
     render(
       <AgentCompletionSummaryCard
-        action={buildCard('trends-tiktok-1766150000000')}
+        action={buildCard({
+          items: [
+            {
+              details: ['Coffee Weekly'],
+              href: 'https://news.example/1',
+              id: '1',
+              title: 'A roaster opens',
+            },
+            {
+              href: '/publishing/approvals/r/2',
+              id: '2',
+              platform: 'twitter',
+              title: 'We rewrote the menu',
+            },
+          ],
+          outcomeBullets: undefined,
+        })}
       />,
     );
 
-    expect(screen.getByText('Desk setups')).toBeVisible();
-    expect(screen.queryByRole('link', { name: 'Open trends' })).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'See all' }));
-
-    expect(push).toHaveBeenCalledTimes(1);
-    const { pathname, searchParams } = new URL(
-      push.mock.calls[0]?.[0],
-      'https://app.test',
-    );
-    expect(pathname).toBe('/acme/moonrise/agent/t1');
-    expect(Object.fromEntries(searchParams)).toEqual({
-      keep: '1',
-      result: 'trends:tiktok',
-    });
+    expect(
+      screen.getByRole('link', { name: 'A roaster opens' }),
+    ).toHaveAttribute('href', 'https://news.example/1');
+    expect(screen.getByText('Coffee Weekly')).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: 'We rewrote the menu' }),
+    ).toHaveAttribute('href', '/acme/moonrise/publishing/approvals/r/2');
   });
 
-  it.each(['source=outliers&niche=ai', 'source=trends&relevance=market'])(
-    'keeps the scoped Trends link for %s alongside the topic modal',
-    (query) => {
-      const action = buildCard('trends-tiktok-1766150000000');
-      const href = `/discovery/trends?${query}`;
-      render(
-        <AgentCompletionSummaryCard
-          action={{ ...action, primaryCta: { href, label: 'Open trends' } }}
-        />,
-      );
-      expect(screen.getByRole('link', { name: 'Open trends' })).toHaveAttribute(
-        'href',
-        `/acme/moonrise${href}`,
-      );
-      expect(screen.getByRole('button', { name: 'See all' })).toBeVisible();
-    },
-  );
+  it('shows an item without a link when its address is not a web address', () => {
+    render(
+      <AgentCompletionSummaryCard
+        action={buildCard({
+          items: [{ href: 'javascript:alert(1)', id: '1', title: 'Unsafe' }],
+        })}
+      />,
+    );
 
-  it('keeps any other summary to one line with its own action', () => {
-    render(<AgentCompletionSummaryCard action={buildCard('summary-1')} />);
-
-    expect(screen.queryByText('Desk setups')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'See all' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Open trends' })).toBeVisible();
+    expect(screen.getByText('Unsafe')).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Unsafe' })).toBeNull();
   });
 });

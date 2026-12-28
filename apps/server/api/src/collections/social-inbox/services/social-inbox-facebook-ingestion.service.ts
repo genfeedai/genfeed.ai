@@ -105,6 +105,7 @@ export class SocialInboxFacebookIngestionService {
 
       const existing = await this.ingestionService.findExistingExternalIds(
         scope.organizationId,
+        credential,
         Platform.FACEBOOK,
         threads.map((thread) => thread.conversationId),
         threads.flatMap((thread) =>
@@ -194,6 +195,7 @@ export class SocialInboxFacebookIngestionService {
       if (comments.length > 0) {
         const existing = await this.ingestionService.findExistingExternalIds(
           scope.organizationId,
+          credential,
           Platform.FACEBOOK,
           comments.map((comment) => comment.threadId),
           comments.map((comment) => comment.commentId),

@@ -63,6 +63,7 @@ export const organizationSettingsAttributes = createEntityAttributes([
   'isBrandVisionChecksEnabled',
   'isLinkTrackingEnabled',
   'isMcpApprovalRequired',
+  'isMarketplaceMemberPurchaseEnabled',
   'subscriptionTier',
   'hasOrganizationBilling',
   'hasPaidModuleSubscription',

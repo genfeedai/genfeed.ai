@@ -9,6 +9,7 @@ export * from './persuasion/viral-psychology';
 export * from './platforms/instagram';
 export * from './platforms/linkedin';
 export * from './platforms/platform-match';
+export * from './platforms/rule-platforms';
 export * from './platforms/tiktok';
 export * from './platforms/x-algorithm';
 export * from './platforms/youtube';

@@ -349,10 +349,27 @@ describe('PlatformWorkflowSchedulesService', () => {
     );
   });
 
+  it.each(['analytics-sync', 'content-loop-autopilot'] as const)(
+    'runs %s for an organization that has a copy of it (#14875)',
+    async (template) => {
+      prisma.workflow.groupBy.mockResolvedValue([{ organizationId: 'org-1' }]);
+
+      await service.sweep(template, 0);
+
+      expect(
+        runner.enqueueWorkflow.mock.calls.map(
+          ([{ canonicalId, organizationId }]) => ({
+            canonicalId,
+            organizationId,
+          }),
+        ),
+      ).toEqual([{ canonicalId: template, organizationId: 'org-1' }]);
+    },
+  );
+
   it.each([
-    'analytics-sync',
-    'content-loop-autopilot',
     'proactive-agent-strategies',
+    'content-learning.retention',
   ] as const)(
     'respects installed, paused and deleted tenant controls for %s',
     async (template) => {
@@ -600,25 +617,17 @@ describe('PlatformWorkflowSchedulesService', () => {
     },
   );
 
-  it('filters installed and in-flight organizations across a multi-tenant page in one batch', async () => {
+  it('filters in-flight organizations across a multi-tenant page in one batch', async () => {
     prisma.organization.findMany.mockResolvedValue([
-      { id: 'org-installed', userId: 'owner-1' },
       { id: 'org-in-flight', userId: 'owner-2' },
       { id: 'org-ready-a', userId: 'owner-3' },
       { id: 'org-ready-b', userId: 'owner-4' },
     ]);
     prisma.post.groupBy.mockResolvedValue([
-      { organizationId: 'org-installed' },
       { organizationId: 'org-in-flight' },
       { organizationId: 'org-ready-a' },
       { organizationId: 'org-ready-b' },
     ]);
-    prisma.workflow.groupBy.mockImplementation(
-      async ({ where }: { where: { organizationId: { in: string[] } } }) =>
-        where.organizationId.in.includes('org-installed')
-          ? [{ organizationId: 'org-installed' }]
-          : [],
-    );
     prisma.workflowExecution.groupBy.mockImplementation(
       async ({ where }: { where: { organizationId: { in: string[] } } }) =>
         where.organizationId.in.includes('org-in-flight')

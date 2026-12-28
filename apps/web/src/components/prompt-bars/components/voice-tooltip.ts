@@ -1,6 +1,7 @@
 export function getVoiceTooltip(
   isRecording: boolean,
   isProcessing: boolean,
+  startLabel: string,
 ): string {
   if (isRecording) {
     return 'Stop recording';
@@ -8,5 +9,5 @@ export function getVoiceTooltip(
   if (isProcessing) {
     return 'Processing…';
   }
-  return 'Voice input (Speak to transcribe)';
+  return startLabel;
 }

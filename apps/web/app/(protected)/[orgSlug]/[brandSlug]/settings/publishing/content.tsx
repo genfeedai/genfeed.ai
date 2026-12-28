@@ -18,18 +18,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
-import { Switch } from '@ui/primitives/switch';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
+import SettingsToggleRow from '@ui/settings/SettingsToggleRow';
 import { CalendarDays } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import {
-  type ChangeEvent,
-  type ReactNode,
-  useCallback,
-  useMemo,
-  useState,
-} from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type {
   PublishingConfig,
   PublishingFormProps,
@@ -65,37 +59,6 @@ function valuesFromConfig(
     isScheduleEnabled: Boolean(config?.schedule?.enabled),
     timezone: config?.schedule?.timezone ?? 'UTC',
   };
-}
-
-function SettingsToggleRow({
-  agentConfirm,
-  description,
-  isChecked,
-  isDisabled,
-  label,
-  onCheckedChange,
-}: {
-  /** Marks the switch as one the agent never flips: a sentence on what it does. */
-  agentConfirm?: string;
-  description: string;
-  isChecked: boolean;
-  isDisabled?: boolean;
-  label: string;
-  onCheckedChange: (checked: boolean) => void;
-}): ReactNode {
-  return (
-    <SettingsRow description={description} label={label}>
-      <Switch
-        aria-label={label}
-        data-agent-confirm={agentConfirm}
-        isChecked={isChecked}
-        isDisabled={isDisabled}
-        onChange={(event: ChangeEvent<HTMLInputElement>) => {
-          onCheckedChange(event.target.checked);
-        }}
-      />
-    </SettingsRow>
-  );
 }
 
 /**

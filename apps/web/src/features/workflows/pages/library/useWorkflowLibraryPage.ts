@@ -21,7 +21,6 @@ import {
   isCanonicalSystemWorkflow,
   type WorkflowSummary,
 } from '@/features/workflows/services/workflow-api';
-import { useCloudSession } from '@/hooks/useCloudSession';
 import { TURBO_WORKFLOW_OPTIONS_QUERY_KEY } from '@/lib/constants/workflow-query-keys';
 
 const WORKFLOW_LIBRARY_PAGE_SIZE = ITEMS_PER_PAGE;
@@ -53,7 +52,6 @@ export function useWorkflowLibraryPage({
   const { href } = useOrgUrl();
   const { push } = useRouter();
   const { brandId, isReady, organizationId, pageScope } = useCollectionScope();
-  const { isConnected, isCapable } = useCloudSession();
   const notificationsService = NotificationsService.getInstance();
   const [searchInput, setSearchInput] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -317,8 +315,6 @@ export function useWorkflowLibraryPage({
 
   return {
     href,
-    isConnected,
-    isCapable,
     workflows,
     isLoading,
     error,

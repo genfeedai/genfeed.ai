@@ -2672,6 +2672,13 @@ describe('follow-up feedback on a summary card', () => {
         title: 'Three-step skincare reel',
         views: 48_200,
       },
+      {
+        id: 'post-2',
+        platform: 'tiktok',
+        source: 'own',
+        title: 'Shelf restock',
+        views: 900,
+      },
     ],
     periodDays: 30,
     title: 'What worked',
@@ -2686,7 +2693,9 @@ describe('follow-up feedback on a summary card', () => {
   }
   const pick = () =>
     Array.from(
-      document.querySelectorAll<HTMLButtonElement>('article.post button'),
+      document.querySelectorAll<HTMLButtonElement>(
+        '[data-testid="listed-post"] button',
+      ),
     ).find((button) => /use as reference/i.test(button.textContent ?? ''));
 
   it('marks the chosen action as sending, then accepted, and locks it', async () => {
@@ -2706,7 +2715,9 @@ describe('follow-up feedback on a summary card', () => {
   it('keeps "Use as reference" available after "Analyze" was accepted', async () => {
     const analyze = () =>
       Array.from(
-        document.querySelectorAll<HTMLButtonElement>('article.post button'),
+        document.querySelectorAll<HTMLButtonElement>(
+          '[data-testid="listed-post"] button',
+        ),
       ).find((button) => /analyze/i.test(button.textContent ?? ''));
     showPicks();
     analyze()?.click();
@@ -2722,6 +2733,26 @@ describe('follow-up feedback on a summary card', () => {
     expect(JSON.stringify(hostCalls('ui/message')[1])).toContain(
       'as the reference',
     );
+  });
+
+  it('keeps the other posts as they were when one is picked', async () => {
+    const others = () => [
+      ...document
+        .querySelectorAll('[data-testid="listed-post"]')[1]
+        .querySelectorAll<HTMLButtonElement>('button'),
+    ];
+    showPicks();
+    pick()?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    reply(hostCalls('ui/message')[0]?.id, {});
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(pick()?.textContent).toBe('Use as reference · Accepted');
+    expect(others().map((button) => button.textContent)).toEqual([
+      'Use as reference',
+      'Analyze',
+    ]);
+    expect(others().some((button) => button.disabled)).toBe(false);
   });
 
   it('offers retry on the chosen action when the host refuses it', async () => {
@@ -2772,14 +2803,16 @@ describe('an outlier shown as a post', () => {
   });
 
   it('shows its cover, creator and numbers', () => {
-    const post = document.querySelector('article.post');
+    const post = document.querySelector('[data-testid="listed-post"]');
     expect(cover()).not.toBeNull();
     expect(post?.textContent).toContain('creator');
-    expect(post?.textContent).toContain('Outlier');
+    expect(post?.textContent).toContain('TikTok');
     expect(post?.textContent).not.toContain('Your Account');
     expect(post?.textContent).toContain('Morning routine');
-    expect(post?.textContent).toContain('Likes');
-    expect(post?.textContent).toContain('Unavailable');
+    expect(post?.textContent).toContain('8.4xtheir usual views');
+    expect(post?.textContent).toContain('910.0kviews');
+    expect(post?.textContent).toContain('61.0klikes');
+    expect(post?.textContent).not.toMatch(/unavailable|undefined|NaN/i);
     expect(post?.textContent).toContain('Analyze');
   });
 
@@ -2787,9 +2820,9 @@ describe('an outlier shown as a post', () => {
     cover()?.dispatchEvent(new Event('error'));
     await vi.advanceTimersByTimeAsync(0);
     expect(cover()).toBeNull();
-    expect(document.querySelector('article.post')?.textContent).toContain(
-      'Morning routine',
-    );
+    expect(
+      document.querySelector('[data-testid="listed-post"]')?.textContent,
+    ).toContain('Morning routine');
     expect(document.body.textContent).not.toContain('Unable to load');
     expect(document.body.textContent).not.toMatch(
       /media required|attach media/i,
@@ -3323,6 +3356,24 @@ describe('the scheduling review card (#13003)', () => {
       ]);
     },
   );
+
+  it('drops the text that asks for an approval once the posts are rejected', async () => {
+    message('ui/notifications/tool-result', reviewResult(1));
+    expect(document.body.textContent).toContain(
+      'Nothing is scheduled until you approve',
+    );
+
+    [...document.querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === 'Reject')
+      ?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    reply(hostCalls('tools/call').at(-1)?.id, { content: [] });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(document.body.textContent).toContain('Rejected');
+    expect(document.body.textContent).toContain('Caption 1');
+    expect(document.body.textContent).not.toContain('until you approve');
+  });
 
   it('keeps every post and the Approve of a full batch, past the usual card count', () => {
     message('ui/notifications/tool-result', reviewResult(50));

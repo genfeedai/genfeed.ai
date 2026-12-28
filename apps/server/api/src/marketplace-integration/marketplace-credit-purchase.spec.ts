@@ -16,7 +16,7 @@ vi.mock('@genfeedai/config', async (original) => ({
   usesMeteredCredits: () => true,
 }));
 
-function setup(role: MemberRole) {
+function setup(role: MemberRole, enabled = false) {
   const charged: number[] = [];
   const service = new MarketplaceCreditPurchaseService(
     createMockLogger(),
@@ -41,7 +41,17 @@ function setup(role: MemberRole) {
     { signServiceToken: async () => 'token' } as unknown as BetterAuthService,
     new BillingPayerService(
       asPrismaService({
-        member: { findFirst: async () => ({ role: { key: role } }) },
+        member: {
+          findFirst: async () => ({
+            brands: [{ id: 'brand' }],
+            organization: {
+              isDeleted: false,
+              settings: { isMarketplaceMemberPurchaseEnabled: enabled },
+            },
+            user: { isDeleted: false, banned: false, handle: 'buyer' },
+            role: { key: role },
+          }),
+        },
       }),
     ),
   );
@@ -74,6 +84,12 @@ describe('who may pay for a marketplace listing with credits', () => {
       status: 403,
     });
     expect(charged).toEqual([]);
+  });
+
+  it('lets a member spend only with the workspace opt-in', async () => {
+    const { charged, pay } = setup(MemberRole.CREATOR, true);
+    await expect(pay()).resolves.toMatchObject({ purchaseId: 'purchase-1' });
+    expect(charged).toEqual([100]);
   });
 
   it('has the buyer check in its module', () => {

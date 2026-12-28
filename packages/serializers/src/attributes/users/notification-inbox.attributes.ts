@@ -8,6 +8,7 @@ export const notificationInboxAttributes = createEntityAttributes([
   'sourceLabel',
   'failure',
   'socialReply',
+  'marketplaceRequest',
   'severity',
   'activity',
   'action',

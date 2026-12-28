@@ -265,6 +265,25 @@ describe('ReplicateService', () => {
       );
     });
 
+    it('names the waiting workflow step in the webhook of a video', async () => {
+      isCloudMock.mockReturnValue(true);
+      const { service } = createHarness();
+
+      await service.generateTextToVideo(
+        'owner/t2v',
+        { prompt: 'x' },
+        undefined,
+        undefined,
+        true,
+        'continuation-1',
+      );
+
+      expect(predictionsCreate.mock.calls[0][0]).toMatchObject({
+        webhook:
+          'https://hooks.test/v1/webhooks/replicate/callback?workflowContinuationId=continuation-1',
+      });
+    });
+
     it('never registers the platform webhook for a BYOK prediction', async () => {
       isCloudMock.mockReturnValue(true);
       const { service } = createHarness();

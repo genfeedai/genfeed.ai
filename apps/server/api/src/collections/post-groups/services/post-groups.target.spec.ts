@@ -230,6 +230,73 @@ describe('PostGroupsService reading and editing the posts of a release', () => {
       expect(created.posts[0].targetExecutionState).toBe(SCHEDULED);
     });
 
+    it.each<[string, Row]>([
+      ['its date', { scheduledDate: '2026-07-10T09:00:00.000Z' }],
+      ['its timezone', { timezone: 'Europe/Malta' }],
+      ['its first comment', { attachments: [{ body: 'Hi', kind: 'comment' }] }],
+    ])('is renewed for a change of %s', async (_what, change) => {
+      const { id, posts } = await createScheduled();
+      const [first] = structuredClone(world.rows('publishApproval'));
+
+      await inApp(() =>
+        world.service.updateTarget(
+          ORG,
+          MEMBER,
+          id,
+          String(posts[0].id),
+          change,
+        ),
+      );
+
+      const active = world
+        .rows('publishApproval')
+        .filter(({ status }) => status === APPROVED);
+      expect(active).toHaveLength(1);
+      expect(active[0].operationId).not.toBe(first.operationId);
+      expect(posts[0].publishApprovalId).toBe(active[0].id);
+    });
+
+    it('is renewed for a change of the settings of an X post', async () => {
+      const { id, posts } = await create();
+      const postId = String(posts[0].id);
+      await world.service.scheduleTarget(ORG, MEMBER, id, postId, DUE);
+      const { publishApprovalId } = structuredClone(posts[0]);
+
+      await world.service.updateTarget(ORG, MEMBER, id, postId, {
+        settings: { replyPolicy: 'everyone' },
+      });
+
+      expect(statuses()).toEqual([INVALIDATED, APPROVED]);
+      expect(posts[0].publishApprovalId).not.toBe(publishApprovalId);
+    });
+
+    it('is renewed when the post goes back to what was approved before', async () => {
+      const created = await createScheduled();
+      const [first] = structuredClone(world.rows('publishApproval'));
+      const show = (visibility: PostVisibility) =>
+        inApp(() =>
+          world.service.updateTarget(
+            ORG,
+            MEMBER,
+            created.id,
+            String(created.posts[0].id),
+            { visibility },
+          ),
+        );
+
+      await show(PostVisibility.PRIVATE);
+      await show(PostVisibility.PUBLIC);
+
+      expect(statuses()).toEqual([APPROVED, INVALIDATED]);
+      const [renewed] = world.rows('publishApproval');
+      expect(renewed.operationId).not.toBe(first.operationId);
+      expect(created.posts[0]).toMatchObject({
+        publishApprovalId: renewed.id,
+        targetExecutionState: SCHEDULED,
+      });
+      expect(world.alerts).toEqual([]);
+    });
+
     it('stays when only its place in the list changes', async () => {
       const { id, posts } = await createScheduled();
       const before = structuredClone(world.rows('publishApproval'));
@@ -272,6 +339,129 @@ describe('PostGroupsService reading and editing the posts of a release', () => {
         actorId: MEMBER,
         reason: 'Re-approval of the edited channel target failed',
         to: ReleaseStatus.PAUSED,
+      });
+    });
+
+    describe('that is scheduled again without another change', () => {
+      const setState = (
+        { id, posts }: { id: string; posts: readonly Row[] },
+        executionState: TargetExecutionState,
+      ) =>
+        inApp(() =>
+          world.service.updateTarget(ORG, MEMBER, id, String(posts[0].id), {
+            executionState,
+          }),
+        );
+      /** Paused, with no approval left after an edit. */
+      const createPausedEdited = async () => {
+        const created = await createScheduled();
+        await setState(created, PAUSED);
+        await makePrivate(created);
+        expect(statuses()).toEqual([INVALIDATED]);
+        return created;
+      };
+
+      it('is given for what the paused post has become', async () => {
+        const created = await createPausedEdited();
+
+        await setState(created, SCHEDULED);
+
+        expect(statuses()).toEqual([INVALIDATED, APPROVED]);
+        expect(created.posts[0]).toMatchObject({
+          publishApprovalId: world.rows('publishApproval')[1].id,
+          targetExecutionState: SCHEDULED,
+        });
+      });
+
+      it('is given to a draft with a date', async () => {
+        const created = await createVideo(youtube());
+        created.posts[0].scheduledDate = new Date(DUE);
+
+        await setState(created, SCHEDULED);
+
+        expect(statuses()).toEqual([APPROVED]);
+        expect(created.posts[0]).toMatchObject({
+          publishApprovalId: world.rows('publishApproval')[0].id,
+          targetExecutionState: SCHEDULED,
+        });
+      });
+
+      it('pauses the post again when it is refused', async () => {
+        const created = await createPausedEdited();
+        refuse();
+
+        await expect(setState(created, SCHEDULED)).rejects.toThrow(
+          'Needs approval.',
+        );
+
+        expect(created.posts[0]).toMatchObject({
+          targetError: { message: 'Needs approval.' },
+          targetExecutionState: PAUSED,
+        });
+        expect(statuses()).toEqual([INVALIDATED]);
+      });
+
+      it('stays when a paused post was not edited', async () => {
+        const created = await createScheduled();
+        const before = structuredClone(world.rows('publishApproval'));
+        await setState(created, PAUSED);
+
+        await setState(created, SCHEDULED);
+
+        expect(world.rows('publishApproval')).toEqual(before);
+        expect(created.posts[0]).toMatchObject({
+          publishApprovalId: before[0].id,
+          targetExecutionState: SCHEDULED,
+        });
+      });
+
+      it('is not ended by a refusal, which pauses the post again', async () => {
+        const created = await createScheduled();
+        await setState(created, PAUSED);
+        refuse();
+
+        await expect(setState(created, SCHEDULED)).rejects.toThrow(
+          'Needs approval.',
+        );
+
+        expect(statuses()).toEqual([APPROVED]);
+        expect(created.posts[0].targetExecutionState).toBe(PAUSED);
+      });
+
+      it('stays as it is for a post that already was scheduled', async () => {
+        const created = await createScheduled();
+        const before = structuredClone(world.rows('publishApproval'));
+        refuse();
+
+        await setState(created, SCHEDULED);
+
+        expect(world.rows('publishApproval')).toEqual(before);
+        expect(created.posts[0].targetExecutionState).toBe(SCHEDULED);
+      });
+
+      it('stays when a paused post only moves in the list', async () => {
+        const created = await createScheduled();
+        await setState(created, PAUSED);
+        const before = structuredClone(world.rows('publishApproval'));
+
+        await world.service.updateTarget(
+          ORG,
+          MEMBER,
+          created.id,
+          String(created.posts[0].id),
+          { order: 2 },
+        );
+
+        expect(world.rows('publishApproval')).toEqual(before);
+      });
+
+      it('stays when the post is only paused', async () => {
+        const created = await createScheduled();
+        const before = structuredClone(world.rows('publishApproval'));
+
+        await setState(created, PAUSED);
+
+        expect(world.rows('publishApproval')).toEqual(before);
       });
     });
 

@@ -21,8 +21,11 @@ import { fetchKnowledgeBytes } from '@api/collections/contexts/utils/knowledge-b
 
 const fetchMock = vi.mocked(fetchKnowledgeBytes);
 
-function buildService() {
+function buildService(quotedCredits = 1) {
   const prisma = {
+    creditReservation: {
+      findFirst: vi.fn().mockResolvedValue({ amount: quotedCredits }),
+    },
     knowledgeCaptureRequest: {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
@@ -40,6 +43,9 @@ function buildService() {
       text: 'Hello world',
     }),
   };
+  const speechToText = {
+    quote: vi.fn().mockResolvedValue({ credits: quotedCredits, seconds: 2.5 }),
+  };
   const credits = {
     releaseReservation: vi.fn().mockResolvedValue({}),
     reserveCredits: vi.fn().mockResolvedValue({
@@ -53,9 +59,11 @@ function buildService() {
     credits,
     prisma,
     replicate,
+    speechToText,
     service: new KnowledgeTranscriptIngestService(
       prisma as never,
       replicate as never,
+      speechToText as never,
       credits as never,
       logger as never,
     ),
@@ -125,6 +133,55 @@ describe('KnowledgeTranscriptIngestService', () => {
     expect(credits.settleReservation).toHaveBeenCalledWith(
       expect.objectContaining({ actualAmount: 1, reservationId: 'res-1' }),
     );
+  });
+
+  const directMedia = {
+    kind: KnowledgeSourceKind.AUDIO,
+    organizationId: 'org-1',
+    payload: { isTranscriptGenerationAllowed: true },
+    referenceUrl: 'https://cdn.example.com/ep.mp3',
+    sourceId: 'source-1',
+    userId: 'user-1',
+    versionId: 'version-1',
+  };
+
+  it('holds and charges what the length of the media costs', async () => {
+    fetchMock.mockResolvedValue({
+      bytes: Buffer.from('ID3fake-audio'),
+      finalUrl: 'https://cdn.example.com/ep.mp3',
+      mimeType: 'audio/mpeg',
+      status: 200,
+    });
+    const { credits, service } = buildService(12);
+
+    await service.resolve(directMedia);
+
+    expect(credits.reserveCredits).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 12 }),
+    );
+    expect(credits.settleReservation).toHaveBeenCalledWith(
+      expect.objectContaining({ actualAmount: 12 }),
+    );
+  });
+
+  it('refuses media that cannot be priced before any hold', async () => {
+    fetchMock.mockResolvedValue({
+      bytes: Buffer.from('ID3fake-audio'),
+      finalUrl: 'https://cdn.example.com/ep.mp3',
+      mimeType: 'audio/mpeg',
+      status: 200,
+    });
+    const { credits, replicate, service, speechToText } = buildService();
+    speechToText.quote.mockRejectedValue(
+      new BusinessLogicException('This audio is longer than 30 minutes.'),
+    );
+
+    await expect(service.resolve(directMedia)).rejects.toMatchObject({
+      message: 'This audio is longer than 30 minutes.',
+      transcriptState: KnowledgeTranscriptState.UNAVAILABLE,
+    });
+    expect(credits.reserveCredits).not.toHaveBeenCalled();
+    expect(replicate.transcribeAudio).not.toHaveBeenCalled();
   });
 
   it('saves the transcript before settling and never charges for an unsaved one', async () => {

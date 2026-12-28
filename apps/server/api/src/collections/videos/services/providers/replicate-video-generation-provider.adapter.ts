@@ -37,12 +37,18 @@ export class ReplicateVideoGenerationProviderAdapter
     params: ReplicateVideoGenerationParams,
   ): Promise<VideoGenerationProviderResult> {
     this.assertHailuoFirstFrame(params);
+    const completionArgs: [boolean?, string?] =
+      params.isCompletionAwaitedByCaller
+        ? [false]
+        : params.workflowContinuationId
+          ? [true, params.workflowContinuationId]
+          : [];
     const externalId = await this.replicateService.generateTextToVideo(
       params.modelEndpoint ?? params.model,
       params.promptParams,
       params.apiKeyOverride,
       params.onProviderSubmissionStarted,
-      ...(params.isCompletionAwaitedByCaller ? [false] : []),
+      ...completionArgs,
     );
     return {
       completion: 'polling',

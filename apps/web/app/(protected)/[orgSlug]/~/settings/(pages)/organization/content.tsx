@@ -22,6 +22,7 @@ import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
+import { useCanManageOrganization } from '@/features/settings/access/use-can-manage-organization';
 import MixedBadge from '@/features/settings/modal/MixedBadge';
 import { resolveMultiOrgField } from '@/features/settings/modal/multi-org-settings.util';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
@@ -44,6 +45,7 @@ function normalizeSelectableLocale(stored?: AppLocale | null): AppLocale {
 
 export default function SettingsOrganizationPage() {
   const translate = useTranslations('pages.settings.organizationLanguage');
+  const translateSettings = useTranslations('common.settings');
   const translateMultiOrg = useTranslations('common.settings.multiOrg');
   const { organizationId, isReady } = useBrand();
   const { settings, updateSettings } = useOrganization();
@@ -52,6 +54,7 @@ export default function SettingsOrganizationPage() {
   const getOrganizationsService = useAuthedService((token: string) =>
     OrganizationsService.getInstance(token),
   );
+  const canManage = useCanManageOrganization();
   const [isSaving, setIsSaving] = useState(false);
 
   const localeField = isAllOrganizations
@@ -118,7 +121,10 @@ export default function SettingsOrganizationPage() {
         <OrganizationIdentityCard organizationId={organizationId} />
       )}
 
-      <SettingsSection title={translate('title')}>
+      <SettingsSection
+        description={canManage ? undefined : translateSettings('adminOnly')}
+        title={translate('title')}
+      >
         <SettingsRow
           badge={
             isLocaleMixed ? (
@@ -129,7 +135,7 @@ export default function SettingsOrganizationPage() {
           label={translate('label')}
         >
           <Select
-            disabled={isSaving}
+            disabled={!canManage || isSaving}
             onValueChange={handleDefaultLocaleChange}
             value={defaultLocale}
           >
