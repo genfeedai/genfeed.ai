@@ -258,6 +258,7 @@ export function useAgentChatInput({
     getCompletedAttachments().length > 0;
 
   const handleTranscript = useCallback((text: string) => {
+    setActionFeedback(null);
     const ed = editorRef.current;
     if (ed) {
       ed.commands.setContent(text);
@@ -276,6 +277,7 @@ export function useAgentChatInput({
     getToken: apiService
       ? () => apiService.getToken()
       : () => Promise.resolve(null),
+    onError: setActionFeedback,
     onTranscript: handleTranscript,
   });
 

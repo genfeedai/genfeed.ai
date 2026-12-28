@@ -1,4 +1,7 @@
-import { estimateAvatarSpeechSeconds } from '@api/collections/videos/services/avatar-video-duration.util';
+import {
+  estimateAvatarSpeechSeconds,
+  readAvatarDurationSeconds,
+} from '@api/collections/videos/services/avatar-video-duration.util';
 import type { WorkflowAdmissionAvailableSourceV1 } from '@api/collections/workflows/workflow-generation-admission.interface';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import {
@@ -17,14 +20,29 @@ interface UpcomingInput {
   value?: unknown;
 }
 
-/** What a lip-sync step is priced on before its voice exists. */
-export interface LipSyncEstimateBasis {
+/** A length known before the run. Neither field means it is unknown. */
+export interface LipSyncLength {
+  /** Estimated from the script, or requested from the step that makes it. */
+  seconds?: number;
+  /** Saved media of that length. */
+  source?: unknown;
+}
+
+/** What a lip-sync step is priced on: the length of its voice, and its clip. */
+export interface LipSyncEstimateBasis extends LipSyncLength {
+  /** Present when the finished video can be as long as the source clip. */
+  clip?: LipSyncLength;
   isVideo: boolean;
   model: string;
-  /** The spoken length estimated from the script. */
-  seconds?: number;
-  /** Saved media whose measured length is the length of the voice. */
-  source?: unknown;
+}
+
+/**
+ * Sync returns `max(voice, clip)` in `silence` mode. Every other mode trims,
+ * loops or stretches the clip to the voice, so the voice is the most it bills.
+ * https://sync.so/docs/developer-guides/sync-mode
+ */
+export function isClipLengthBilled(syncMode: unknown): boolean {
+  return syncMode === 'silence';
 }
 
 /** The lip-sync steps this run would still execute. */
@@ -71,10 +89,61 @@ function resolveUpcomingInput(
   return {};
 }
 
+/** The voice is usually recorded by an earlier step of the same run. */
+function resolveVoiceLength(
+  node: ExecutableNode,
+  source: WorkflowAdmissionAvailableSourceV1,
+  gatherInputs: GatherInputs,
+): LipSyncLength | null {
+  const voice = resolveUpcomingInput(node, 'audio', source, gatherInputs);
+  if (voice.value !== undefined) return { source: voice.value };
+  if (voice.producer?.type !== 'genfeedAction') return null;
+
+  const speech = unwrapExecutableActionNode(voice.producer);
+  if (speech.type === 'textToSpeech') {
+    const text =
+      resolveUpcomingInput(voice.producer, 'text', source, gatherInputs)
+        .value ?? speech.config.text;
+    return typeof text === 'string' && text.trim()
+      ? { seconds: estimateAvatarSpeechSeconds(text) }
+      : null;
+  }
+  if (speech.type === 'localizeSpeech') {
+    const { value } = resolveUpcomingInput(
+      voice.producer,
+      'video',
+      source,
+      gatherInputs,
+    );
+    return value === undefined ? null : { source: value };
+  }
+  return null;
+}
+
+/** A clip an earlier step makes is as long as that step was told to make it. */
+function resolveClipLength(
+  node: ExecutableNode,
+  source: WorkflowAdmissionAvailableSourceV1,
+  gatherInputs: GatherInputs,
+): LipSyncLength {
+  const clip = resolveUpcomingInput(node, 'video', source, gatherInputs);
+  if (clip.value !== undefined) return { source: clip.value };
+  if (clip.producer?.type !== 'genfeedAction') return {};
+  const step = unwrapExecutableActionNode(clip.producer);
+  if (step.type === 'videoGen')
+    return { seconds: readAvatarDurationSeconds(step.config.duration) };
+  // Motion control keeps the length of the video it takes the movement from.
+  if (step.type === 'motionControl')
+    return {
+      source: resolveUpcomingInput(clip.producer, 'video', source, gatherInputs)
+        .value,
+    };
+  return {};
+}
+
 /**
- * The voice is what a lip-sync is billed on, and it is usually recorded by an
- * earlier step of the same run. Its length is then estimated from the script it
- * reads, or from the video it is dubbed over. Null when neither is known.
+ * What a lip-sync is billed on, before its voice or clip exists. Null when the
+ * length of the voice is unknown.
  */
 export const resolveLipSyncEstimateBasis = traced(
   'resolveLipSyncEstimateBasis',
@@ -93,29 +162,16 @@ export const resolveLipSyncEstimateBasis = traced(
         : isVideo
           ? 'sync/lipsync-2'
           : MODEL_KEYS.HEYGEN_AVATAR;
-    const voice = resolveUpcomingInput(node, 'audio', source, gatherInputs);
-    if (voice.value !== undefined)
-      return { isVideo, model, source: voice.value };
-    if (voice.producer?.type !== 'genfeedAction') return null;
-
-    const speech = unwrapExecutableActionNode(voice.producer);
-    if (speech.type === 'textToSpeech') {
-      const text =
-        resolveUpcomingInput(voice.producer, 'text', source, gatherInputs)
-          .value ?? speech.config.text;
-      return typeof text === 'string' && text.trim()
-        ? { isVideo, model, seconds: estimateAvatarSpeechSeconds(text) }
-        : null;
-    }
-    if (speech.type === 'localizeSpeech') {
-      const { value } = resolveUpcomingInput(
-        voice.producer,
-        'video',
-        source,
-        gatherInputs,
-      );
-      return value === undefined ? null : { isVideo, model, source: value };
-    }
-    return null;
+    const voice = resolveVoiceLength(node, source, gatherInputs);
+    return (
+      voice && {
+        ...voice,
+        ...(isVideo && isClipLengthBilled(config.syncMode)
+          ? { clip: resolveClipLength(node, source, gatherInputs) }
+          : {}),
+        isVideo,
+        model,
+      }
+    );
   },
 );

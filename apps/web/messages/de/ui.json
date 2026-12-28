@@ -167,6 +167,7 @@
     "submitting": "Wird übermittelt"
   },
   "promptBarSubmitSlot": {
+    "voiceInput": "Spracheingabe: 1 Credit pro {seconds} Sekunden, bis zu {minutes} Minuten",
     "stop": "Stopp"
   },
   "postDraft": {

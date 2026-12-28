@@ -97,6 +97,7 @@ type StoreConversation = {
   automationState: string;
   assignedOwnerId: string | null;
   tags: string[];
+  isInboxVisible: boolean;
   latestMessageText: string | null;
   latestMessageAt: Date | null;
   lastInboundAt: Date | null;
@@ -110,6 +111,10 @@ type StoreConversation = {
 
 type StoreMessage = {
   id: string;
+  isInboxVisible: boolean;
+  origin: string | null;
+  publishedAt: Date | null;
+  sourcePostId: string | null;
   conversationId: string;
   organizationId: string;
   userId: string | null;
@@ -469,6 +474,7 @@ function createContext(): TestContext {
           id: `conversation-${++conversationCounter}`,
           inboundSequence: data.inboundSequence ?? 0,
           isDeleted: false,
+          isInboxVisible: data.isInboxVisible ?? true,
           lastInboundAt: data.lastInboundAt ?? null,
           lastOutboundAt: data.lastOutboundAt ?? null,
           latestMessageAt: data.latestMessageAt ?? null,
@@ -594,15 +600,19 @@ function createContext(): TestContext {
           id: `message-${++messageCounter}`,
           idempotencyKey: data.idempotencyKey ?? null,
           isDeleted: false,
+          isInboxVisible: data.isInboxVisible ?? true,
           messageType: data.messageType ?? 'comment',
           metadata: data.metadata ?? {},
           organizationId: data.organizationId,
+          origin: data.origin ?? null,
           platform: data.platform,
           postId: data.postId ?? null,
+          publishedAt: data.publishedAt ?? null,
           senderAvatarUrl: data.senderAvatarUrl ?? null,
           senderExternalId: data.senderExternalId ?? null,
           senderHandle: data.senderHandle ?? null,
           senderName: data.senderName ?? null,
+          sourcePostId: data.sourcePostId ?? null,
           sourceUrl: data.sourceUrl ?? null,
           status: data.status ?? 'received',
           updatedAt: data.updatedAt ?? now,

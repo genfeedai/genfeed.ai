@@ -261,7 +261,7 @@
       "videoUrl": "Video URL",
       "transcriptUrl": "Caption file URL (optional)",
       "generateTranscript": "Generate transcript",
-      "generateTranscriptHint": "Counts toward your usage when the page has no captions. Disabled sources fail instead of generating.",
+      "generateTranscriptHint": "When the page has no captions, this costs 1 credit per {seconds} seconds, up to {minutes} minutes. Disabled sources fail instead of generating.",
       "sourceType": "Source type",
       "titleLabel": "Title",
       "titlePlaceholder": "Pricing page",

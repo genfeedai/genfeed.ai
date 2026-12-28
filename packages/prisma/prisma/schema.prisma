@@ -6050,9 +6050,10 @@ model SocialConversation {
 
   messages SocialMessage[]
 
-  @@unique([organizationId, platform, externalConversationId])
-  /// Two brands of one organization can follow the same thread. This key
-  /// replaces the one above once every writer looks threads up by brand.
+  /// Two brands of one organization can reply in the same thread. Two partial
+  /// unique indexes Prisma cannot express add to this key: the inbox shows a
+  /// thread once per organization ("social_conversations_inbox_external_key"),
+  /// and "social_conversations_unbranded_external_key" covers rows without a brand.
   @@unique([organizationId, brandId, platform, externalConversationId], map: "social_conversations_brand_external_key")
   @@index([organizationId, brandId, status, isDeleted, latestMessageAt(sort: Desc), id], map: "social_conversations_inbox_idx")
   @@index([organizationId, platform, isDeleted, latestMessageAt(sort: Desc), id], map: "social_conversations_platform_idx")
@@ -6121,10 +6122,11 @@ model SocialMessage {
   analytics     SocialMessageAnalytics[]
 
   @@unique([id, organizationId], map: "social_messages_id_organizationId_key")
-  @@unique([organizationId, platform, externalMessageId])
   /// One comment can be outbound for one brand and inbound for another of the
-  /// same organization. This key replaces the one above once every writer looks
-  /// comments up by brand.
+  /// same organization. Two partial unique indexes Prisma cannot express add to
+  /// this key: a comment is received once per organization
+  /// ("social_messages_inbound_external_key"), and
+  /// "social_messages_unbranded_external_key" covers rows without a brand.
   @@unique([organizationId, brandId, platform, externalMessageId], map: "social_messages_brand_external_key")
   @@unique([organizationId, idempotencyKey])
   @@index([organizationId, conversationId, isDeleted, createdAt(sort: Desc), id], map: "social_messages_conversation_desc_idx")

@@ -14,11 +14,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@libs/security/destination-guard', () => ({ safeFetch: vi.fn() }));
 const safeFetchMock = vi.mocked(safeFetch);
 
-type UploadedAudioFile = {
-  buffer: Buffer;
-  originalname?: string;
-};
-
 type Download = { guard: unknown; hasDeadline: boolean; url: string };
 
 describe('WhisperService', () => {
@@ -131,61 +126,6 @@ describe('WhisperService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
-  });
-
-  describe('transcribeAudio', () => {
-    it('should transcribe audio from a file buffer', async () => {
-      const file = {
-        buffer: Buffer.from('audio-data'),
-        originalname: 'test.mp3',
-      } as UploadedAudioFile;
-
-      const result = await service.transcribeAudio(file);
-      expect(result).toBe('Hello world');
-      expect(transcriptions).toEqual([
-        {
-          audio: {
-            data: file.buffer,
-            filename: 'test.mp3',
-            type: 'buffer',
-          },
-        },
-      ]);
-    });
-
-    it('should use default filename when originalname is empty', async () => {
-      const file = {
-        buffer: Buffer.from('audio-data'),
-        originalname: '',
-      } as UploadedAudioFile;
-
-      await service.transcribeAudio(file);
-      expect(transcriptions).toEqual([
-        {
-          audio: {
-            data: file.buffer,
-            filename: 'audio.mp3',
-            type: 'buffer',
-          },
-        },
-      ]);
-    });
-
-    it('should propagate errors from replicate service', async () => {
-      replicateMock.transcribeAudio.mockRejectedValue(
-        new Error('Replicate API error'),
-      );
-
-      const file = {
-        buffer: Buffer.from('audio-data'),
-        originalname: 'test.mp3',
-      } as UploadedAudioFile;
-
-      await expect(service.transcribeAudio(file)).rejects.toThrow(
-        'Replicate API error',
-      );
-      expect(loggedErrors).toHaveLength(1);
-    });
   });
 
   describe('transcribeUrl', () => {

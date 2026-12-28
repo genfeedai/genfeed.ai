@@ -204,6 +204,17 @@
     "execution": "Execution {id}",
     "executionsError": "Could not load agent executions.",
     "failures": "Failures",
+    "limits": {
+      "title": "Limits",
+      "runs": "Runs",
+      "postsPerWeek": "Posts a week",
+      "postsPerDay": "Posts a day",
+      "publishedPerWeek": "Published a week",
+      "draftsReady": "Drafts kept ready",
+      "videosPerDay": "Videos a day",
+      "spendPerDay": "Spending a day",
+      "spendPerWeek": "Spending a week"
+    },
     "latestReport": "Latest report",
     "loadError": "Could not load this agent.",
     "loadingContent": "Loading agent content…",

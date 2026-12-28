@@ -204,6 +204,17 @@
     "execution": "Ausführung {id}",
     "executionsError": "Die Ausführungen des Agenten konnten nicht geladen werden.",
     "failures": "Fehlschläge",
+    "limits": {
+      "title": "Grenzen",
+      "runs": "Läufe",
+      "postsPerWeek": "Beiträge pro Woche",
+      "postsPerDay": "Beiträge pro Tag",
+      "publishedPerWeek": "Veröffentlicht pro Woche",
+      "draftsReady": "Bereitgehaltene Entwürfe",
+      "videosPerDay": "Videos pro Tag",
+      "spendPerDay": "Ausgaben pro Tag",
+      "spendPerWeek": "Ausgaben pro Woche"
+    },
     "latestReport": "Letzter Bericht",
     "loadError": "Dieser Agent konnte nicht geladen werden.",
     "loadingContent": "Inhalte des Agenten werden geladen…",

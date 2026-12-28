@@ -34,6 +34,37 @@ const result: TwitterTimelineResponse = {
   includes: { media: [{ media_key: 'photo', type: 'photo' }] },
 };
 describe('separate native X timeline evidence mapping', () => {
+  it('names the thread, the post answered and the post quoted, apart from the account answered', () => {
+    const [reply, plain] = mapTwitterTimeline(
+      {
+        data: [
+          {
+            author_id: user.id,
+            conversation_id: 'root',
+            id: 'reply',
+            in_reply_to_user_id: 'account',
+            referenced_tweets: [
+              { id: 'answered', type: 'replied_to' },
+              { id: 'cited', type: 'quoted' },
+            ],
+          },
+          { author_id: user.id, id: 'plain' },
+        ],
+      },
+      user,
+      mapper,
+      false,
+    );
+    expect(reply).toMatchObject({
+      conversationId: 'root',
+      inReplyToId: 'account',
+      inReplyToPostId: 'answered',
+      quotedPostId: 'cited',
+    });
+    expect(plain).not.toHaveProperty('inReplyToPostId');
+    expect(plain).not.toHaveProperty('quotedPostId');
+  });
+
   it('preserves zero, provider source, actual author proof and media identity', () => {
     const posts = mapTwitterTimeline(result, user, mapper, true);
     expect(posts[0]).toMatchObject({
