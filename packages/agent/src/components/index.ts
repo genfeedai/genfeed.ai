@@ -14,7 +14,6 @@ export { AgentRunsList } from '@genfeedai/agent/components/AgentRunsList';
 export { AgentSetupPanel } from '@genfeedai/agent/components/AgentSetupPanel';
 export { AgentSidebar } from '@genfeedai/agent/components/AgentSidebar';
 export { AgentSidebarContent } from '@genfeedai/agent/components/AgentSidebarContent';
-export { AgentStrategyConfig } from '@genfeedai/agent/components/AgentStrategyConfig';
 export {
   AgentThreadList,
   type AgentThreadListProps,

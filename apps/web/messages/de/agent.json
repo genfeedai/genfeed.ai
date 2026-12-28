@@ -659,8 +659,7 @@
   },
   "strategyStatus": {
     "emptyDescription": "Erstellen Sie eine in der Konfiguration oben.",
-    "emptyTitle": "Noch keine Strategie konfiguriert",
-    "enableStrategy": "Strategie aktivieren"
+    "emptyTitle": "Noch keine Strategie konfiguriert"
   },
   "contentCalendarCard": {
     "openCalendar": "Kalender öffnen"

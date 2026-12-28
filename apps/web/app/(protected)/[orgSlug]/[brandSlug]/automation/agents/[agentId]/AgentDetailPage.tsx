@@ -58,7 +58,7 @@ import { isPausedForLowCredits, isPausedWithoutBrand } from '../agent-pause';
 import { getAgentTypeLabel } from '../agent-type-display';
 import { buildContentAgentUpdatePrompt } from '../content-agent-prompts';
 import AgentActivitySection from './AgentActivitySection';
-import AgentDailyVideoBudgetCard from './AgentDailyVideoBudgetCard';
+import AgentDailyVideosSection from './AgentDailyVideosSection';
 import AgentDetailNeedsYou from './AgentDetailNeedsYou';
 import AgentLatestReport from './AgentLatestReport';
 import AgentLimitsSection from './AgentLimitsSection';
@@ -445,7 +445,9 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
         />
 
         <AgentLimitsSection
+          agentId={agentId}
           hasOwnCadence={cadenceEnabled}
+          onSaved={refresh}
           strategy={strategy}
         />
 
@@ -455,7 +457,7 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
           onSaved={refresh}
         />
 
-        <AgentDailyVideoBudgetCard
+        <AgentDailyVideosSection
           agentId={agentId}
           strategy={strategy}
           onSaved={refresh}

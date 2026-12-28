@@ -20,11 +20,20 @@ const AGENT = {
   weeklyCreditBudget: 700,
 };
 
-async function openAgent(page: Page): Promise<void> {
+/** Serves the agent and keeps what the page saves, like the server does. */
+async function openAgent(page: Page): Promise<Record<string, unknown>[]> {
+  const saved: Record<string, unknown>[] = [];
   await page.route('**/agent-strategies/agent-1', async (route) => {
+    if (route.request().method() === 'PATCH') {
+      saved.push(route.request().postDataJSON());
+    }
     await route.fulfill({
       body: JSON.stringify({
-        data: { attributes: AGENT, id: 'agent-1', type: 'agent-strategies' },
+        data: {
+          attributes: Object.assign({}, AGENT, ...saved),
+          id: 'agent-1',
+          type: 'agent-strategies',
+        },
       }),
       contentType: 'application/json',
     });
@@ -32,29 +41,47 @@ async function openAgent(page: Page): Promise<void> {
   await page.goto('/test-org/brand-1/automation/agents/agent-1', {
     waitUntil: 'domcontentloaded',
   });
+  return saved;
 }
 
 test.describe('Agent limits', () => {
   test.setTimeout(90_000);
 
   for (const [name, viewport] of [
-    ['desktop', { height: 1000, width: 1440 }],
+    ['desktop', { height: 1400, width: 1440 }],
     ['phone', { height: 844, width: 390 }],
   ] as const) {
-    test(`the agent page shows every limit on a ${name}`, async ({
+    test(`a member changes the limits on a ${name}`, async ({
       authenticatedPage: page,
     }, testInfo) => {
       await page.setViewportSize(viewport);
-      await openAgent(page);
+      const saved = await openAgent(page);
 
       const limits = page.getByTestId('agent-limits');
-      await expect(limits).toHaveText(
-        'RunsEvery day·Posts a week7·Posts a day1·Spending a day$1·Spending a week$7',
-      );
-
+      const posts = limits.getByLabel('Posts a week');
+      await expect(limits.getByLabel('Runs')).toHaveText('Every day');
+      await expect(posts).toHaveValue('7');
+      await expect(limits.getByLabel('Spending a day')).toHaveText('$1');
+      await expect(limits.getByLabel('Spending a week')).toHaveText('$7');
+      await limits.scrollIntoViewIfNeeded();
       await page.screenshot({
+        fullPage: true,
         path: testInfo.outputPath(`limits-${name}.png`),
       });
+
+      await posts.fill('14');
+      await posts.press('Enter');
+      await expect(limits).toContainText('at most 2 a day');
+      await expect.poll(() => saved).toEqual([{ postsPerWeek: 14 }]);
+      await expect(posts).toBeEnabled();
+      await expect(posts).toHaveValue('14');
+
+      await limits.getByLabel('Spending a week').click();
+      await page.getByRole('option', { exact: true, name: '$3' }).click();
+      await expect
+        .poll(() => saved)
+        .toEqual([{ postsPerWeek: 14 }, { weeklyCreditBudget: 300 }]);
+      await expect(limits.getByLabel('Spending a week')).toHaveText('$3');
     });
   }
 });
