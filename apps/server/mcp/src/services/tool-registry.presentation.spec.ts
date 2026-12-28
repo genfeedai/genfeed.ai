@@ -288,6 +288,16 @@ function argsFor(tool: CanonicalToolDefinition): Record<string, unknown> {
   if (tool.name === 'start_storyboard_slideshow') {
     args.inputHash = 'a'.repeat(64);
   }
+  if (tool.name === 'ad_versions') {
+    args.action = 'get';
+    args.runId = 'input-private';
+  }
+  if (tool.name === 'start_ad_versions') {
+    args.action = 'retry';
+    args.runId = 'input-private';
+    args.versionId = 'input-private';
+    args.credits = 1;
+  }
   if (tool.name === 'storyboard_video') {
     args.action = 'get';
     args.runId = 'input-private';

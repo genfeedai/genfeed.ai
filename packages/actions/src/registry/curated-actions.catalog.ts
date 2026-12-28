@@ -112,6 +112,14 @@ export interface CuratedActionCatalogEntry {
  */
 export const CURATED_ACTION_CATALOG = [
   {
+    category: 'generation',
+    mcpCardKind: 'summary',
+    mutationPolicy: 'direct',
+    name: 'ad_versions',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'ads',
+  },
+  {
     annotationHint: 'non-destructive-write',
     category: 'content',
     mcpBrandRequiredWhenMultiple: true,
@@ -2273,6 +2281,17 @@ export const CURATED_ACTION_CATALOG = [
     name: 'star_asset',
     surfaces: ['agent'],
     toolset: 'ui',
+  },
+  {
+    actionClass: 'credit-spending',
+    category: 'generation',
+    isOpenWorld: true,
+    mcpCardKind: 'summary',
+    mutationPolicy: 'direct',
+    name: 'start_ad_versions',
+    quoteTool: 'ad_versions',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'ads',
   },
   {
     actionClass: 'brand-context',
