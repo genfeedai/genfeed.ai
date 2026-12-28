@@ -57,6 +57,9 @@ type AgentOrganizationOverview = {
   totalViews?: number;
 };
 
+const NO_METRICS_MESSAGE =
+  'No numbers have been collected for this post yet, so its analytics are unavailable.';
+
 /**
  * Analytics tools extracted from AgentToolExecutorService per #519.
  */
@@ -297,12 +300,17 @@ export class AgentAnalyticsToolHandler {
       ctx.organizationId,
     );
     const postId = publishedPost?.id ? String(publishedPost.id) : undefined;
-    const postSummary = postId
+    const measuredPost = postId
       ? await this.postAnalyticsService.getPostAnalyticsSummary(
           postId,
           ctx.organizationId,
         )
       : null;
+    // A post no platform has reported on has no numbers, not zeros.
+    const postSummary =
+      measuredPost && Object.keys(measuredPost.platforms).length > 0
+        ? measuredPost
+        : null;
 
     if (!postSummary && !articleSummary) {
       return {
@@ -512,7 +520,12 @@ export class AgentAnalyticsToolHandler {
       return {
         creditsUsed: 0,
         success: true,
-        data: { postId, metricsAvailable: false, summary: null },
+        data: {
+          postId,
+          message: NO_METRICS_MESSAGE,
+          metricsAvailable: false,
+          summary: null,
+        },
       };
     }
     const metrics = this.buildEngagementMetrics(summary);
@@ -675,12 +688,26 @@ export class AgentAnalyticsToolHandler {
         resolvedPostId,
         ctx.organizationId,
       );
+      if (!Object.keys(summary.platforms).length) {
+        return {
+          creditsUsed: 0,
+          data: {
+            contentId,
+            message: NO_METRICS_MESSAGE,
+            metricsAvailable: false,
+            postId: resolvedPostId,
+            summary: null,
+          },
+          success: true,
+        };
+      }
       const metrics = this.buildEngagementMetrics(summary);
 
       return {
         creditsUsed: 0,
         data: {
           contentId,
+          metricsAvailable: true,
           postId: resolvedPostId,
           summary,
         },
