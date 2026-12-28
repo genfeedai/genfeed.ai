@@ -288,11 +288,13 @@ it.each([
   'missing',
   'discovered',
   'linked pending model with approved pricing',
+  'model approved by an earlier sync and left off',
   'disabled offer',
   'manual contract',
   'different price',
   'pending price change',
   'model switch',
+  'approved model switch',
   'registration switch',
 ])(
   'resolves Lyria offers after reference sync with a %s registration',
@@ -314,7 +316,10 @@ it.each([
       Object.assign(rows[1], {
         isDiscovered: true,
         isActive: false,
-        reviewStatus: 'pending',
+        // v0.3.38 approved the rates of the draft and left it off.
+        reviewStatus: initial.includes('approved by an earlier sync')
+          ? 'approved'
+          : 'pending',
       });
       const contract = rows[1].providerContracts[0] as {
         pricing: Record<string, unknown>;
@@ -351,11 +356,13 @@ it.each([
         Object.assign(rows[1], { pendingProviderContractVersion: 'next' });
       expect(offers).toHaveLength(2);
     }
-    if (initial === 'model switch' || initial === 'registration switch') {
+    if (initial.endsWith('switch')) {
+      if (initial === 'approved model switch')
+        rows[1].reviewStatus = 'approved';
       const models = new ModelsService(seed, createMockLogger());
       const offersService = new ModelProviderOffersService(seed);
       const setActive = (active: boolean) =>
-        initial === 'model switch'
+        initial !== 'registration switch'
           ? models.patch(alternate, { isActive: active })
           : offersService.update(alternate, { isModelActive: active });
       await setActive(true);
