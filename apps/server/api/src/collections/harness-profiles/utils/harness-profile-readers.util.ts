@@ -4,6 +4,8 @@ import { ReviewRejectionReason } from '@genfeedai/contracts';
 import type {
   ExpertPositioningDimensionKey,
   ExpertPositioningRating,
+  HarnessProfileScope,
+  HarnessProfileStatus,
   IExpertPositioningDimensionScore,
   IExpertPositioningScore,
   IHarnessAvoidFeedbackEntry,
@@ -235,6 +237,30 @@ export function withoutLimitedRules(
 ): string[] {
   const limitedKeys = new Set(limited.map((rule) => seedRuleKey(rule.text)));
   return lines.filter((line) => !limitedKeys.has(seedRuleKey(line)));
+}
+
+/** Every saved guardrail, also the ones limited to some platforms. */
+export function savedGuardrails(profile: {
+  guardrails: readonly string[];
+  platformRules?: IHarnessProfilePlatformRules;
+}): string[] {
+  return [
+    ...profile.guardrails,
+    ...(profile.platformRules?.guardrails ?? []).map((rule) => rule.text),
+  ];
+}
+
+export function readScope(value: unknown): HarnessProfileScope {
+  return value === 'brand' ||
+    value === 'channel' ||
+    value === 'company' ||
+    value === 'founder'
+    ? value
+    : 'brand';
+}
+
+export function readStatus(value: unknown): HarnessProfileStatus {
+  return value === 'draft' ? 'draft' : 'active';
 }
 
 export function mergeUnique(...lists: (string[] | undefined)[]): string[] {

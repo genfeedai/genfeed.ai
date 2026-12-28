@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isRuleForPlatform } from './rule-platforms';
+import { isRuleForPlatform } from '../src/platforms/rule-platforms';
 
 describe('isRuleForPlatform', () => {
   it.each([

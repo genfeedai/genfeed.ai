@@ -8,9 +8,12 @@ import {
   readGoodFeedback,
   readPlatformRules,
   readPositioning,
+  readScope,
+  readStatus,
   readStringArray,
   readStringArrayRecord,
   readStringRecord,
+  savedGuardrails,
   selectPlatformRules,
   withoutLimitedRules,
 } from '@api/collections/harness-profiles/utils/harness-profile-readers.util';
@@ -363,8 +366,8 @@ export class HarnessProfilesService {
         description: readString(snapshot.description) ?? null,
         isDefault,
         label: readString(snapshot.label) ?? existing.label,
-        scope: this.readScope(snapshot.scope),
-        status: this.readStatus(snapshot.status),
+        scope: readScope(snapshot.scope),
+        status: readStatus(snapshot.status),
       },
       change,
       version,
@@ -409,7 +412,7 @@ export class HarnessProfilesService {
     }
     const profile = await this.getActiveForBrand(organizationId, brandId);
     return selectNewBrandRules(
-      profile ? this.savedGuardrails(profile) : [],
+      profile ? savedGuardrails(profile) : [],
       params.rules,
     );
   }
@@ -454,7 +457,7 @@ export class HarnessProfilesService {
       ));
 
     const { added } = selectNewBrandRules(
-      this.savedGuardrails(profile),
+      savedGuardrails(profile),
       params.rules,
     );
     if (added.length === 0) {
@@ -478,14 +481,6 @@ export class HarnessProfilesService {
       profileId: updated.id,
     });
     return { added, profile: updated };
-  }
-
-  /** Every saved guardrail, also the ones limited to some platforms. */
-  private savedGuardrails(profile: HarnessProfileDocument): string[] {
-    return [
-      ...profile.guardrails,
-      ...(profile.platformRules?.guardrails ?? []).map((rule) => rule.text),
-    ];
   }
 
   async remove(
@@ -774,11 +769,11 @@ export class HarnessProfilesService {
       positioning: readPositioning(data.positioning),
       profileType: HARNESS_PROFILE_TYPE,
       rules: readStringArrayRecord(data.rules) as IHarnessProfileRules,
-      scope: this.readScope(profile.scope),
+      scope: readScope(profile.scope),
       seedRules: readStringArrayRecord(
         data.seedRules,
       ) as IHarnessProfileSeedRules,
-      status: this.readStatus(profile.status),
+      status: readStatus(profile.status),
       structure: readStringArrayRecord(
         data.structure,
       ) as IHarnessProfileStructure,
@@ -849,8 +844,8 @@ export class HarnessProfilesService {
       metadata: readRecord(dto.metadata),
       platformRules,
       profileType: HARNESS_PROFILE_TYPE,
-      scope: this.readScope(dto.scope),
-      status: this.readStatus(dto.status),
+      scope: readScope(dto.scope),
+      status: readStatus(dto.status),
       structure: {
         ...structure,
         lineRules: withoutLimitedRules(
@@ -868,19 +863,6 @@ export class HarnessProfilesService {
         vocabulary: readStringArray(readRecord(dto.voice).vocabulary),
       },
     };
-  }
-
-  private readScope(value: unknown): HarnessProfileScope {
-    return value === 'brand' ||
-      value === 'channel' ||
-      value === 'company' ||
-      value === 'founder'
-      ? value
-      : 'brand';
-  }
-
-  private readStatus(value: unknown): HarnessProfileStatus {
-    return value === 'draft' ? 'draft' : 'active';
   }
 
   private toContribution(
