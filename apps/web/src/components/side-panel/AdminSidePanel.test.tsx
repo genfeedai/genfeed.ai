@@ -6,7 +6,7 @@ import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminSidePanel from './AdminSidePanel';
-import { SidePanelProvider } from './side-panel.context';
+import SidePanelProvider from './SidePanelProvider';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');

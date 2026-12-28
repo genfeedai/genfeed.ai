@@ -40,7 +40,7 @@ import { InstalledAppsProvider } from '@/components/shell/installed-apps.provide
 import { RailPreferencesProvider } from '@/components/shell/rail-preferences.provider';
 import WorkspaceFrameSkeleton from '@/components/shell/workspace-frame-skeleton/WorkspaceFrameSkeleton';
 import WorkspacePagePending from '@/components/shell/workspace-frame-skeleton/WorkspacePagePending';
-import { SidePanelProvider } from '@/components/side-panel/side-panel.context';
+import SidePanelProvider from '@/components/side-panel/SidePanelProvider';
 import NoAssignedBrandState from '@/components/states/NoAssignedBrandState';
 import { AgentThreadDirectoryProvider } from '@/components/workspace-shell/agent-thread-directory.provider';
 import {

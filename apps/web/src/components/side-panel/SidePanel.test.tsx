@@ -15,8 +15,9 @@ import { type ReactNode, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SidePanelDetails from './SidePanelDetails';
 import SidePanelFrame from './SidePanelFrame';
+import SidePanelProvider from './SidePanelProvider';
 import SidePanelTabContent from './SidePanelTabContent';
-import { SidePanelProvider, useSidePanel } from './side-panel.context';
+import { useSidePanel } from './side-panel.context';
 import { SIDE_PANEL_STORAGE_KEY } from './side-panel-storage.util';
 import TopbarSidePanelToggle from './TopbarSidePanelToggle';
 

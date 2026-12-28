@@ -22,10 +22,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { useAgentDock } from '@contexts/ui/agent-dock-context';
 import AgentOutputShell from '@ui/layout/agent-output-layout/AgentOutputShell';
-import {
-  SidePanelProvider,
-  useSidePanel,
-} from '@/components/side-panel/side-panel.context';
+import SidePanelProvider from '@/components/side-panel/SidePanelProvider';
+import { useSidePanel } from '@/components/side-panel/side-panel.context';
 import { SIDE_PANEL_STORAGE_KEY } from '@/components/side-panel/side-panel-storage.util';
 import { useRegisterWorkspaceSurfaceAdapter } from './WorkspaceSurfaceAdapterContext';
 

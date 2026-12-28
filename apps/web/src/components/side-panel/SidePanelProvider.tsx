@@ -14,8 +14,6 @@ import type {
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { usePathname } from 'next/navigation';
 import {
-  createContext,
-  use,
   useCallback,
   useLayoutEffect,
   useMemo,
@@ -30,6 +28,7 @@ import {
 import { normalizeProtectedPathname } from '@/lib/navigation/operator-shell';
 import { isAgentRoute } from '@/lib/workspace-shell/agent-dock-routes';
 import { isAgentOutputRoute } from '@/lib/workspace-shell/agent-output-routes';
+import { SidePanelContext } from './side-panel.context';
 import {
   createSidePanelStore,
   NO_SIDE_PANEL_STATES,
@@ -42,8 +41,6 @@ const CLOSED: SidePanelScopeState = {
   tabs: [],
 };
 
-const SidePanelContext = createContext<SidePanelContextValue | null>(null);
-
 /**
  * The one right-hand panel and its tabs. It sits above the top bar and the
  * shell, so the toggle, ⌘J and the panel share one state.
@@ -53,7 +50,7 @@ const SidePanelContext = createContext<SidePanelContextValue | null>(null);
  * when it goes. The other tabs are remembered per organization and brand, ids
  * only, so switching never shows another brand's tabs or data.
  */
-export function SidePanelProvider({
+export default function SidePanelProvider({
   children,
   isAdmin,
   isHosted,
@@ -360,9 +357,4 @@ export function SidePanelProvider({
       </AgentDockProvider>
     </SidePanelContext>
   );
-}
-
-/** `null` outside the protected app frame. */
-export function useSidePanel(): SidePanelContextValue | null {
-  return use(SidePanelContext);
 }
