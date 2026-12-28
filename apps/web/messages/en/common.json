@@ -520,6 +520,12 @@
       "title": "Start from a template"
     }
   },
+  "settingsPageRefused": {
+    "billingDescription": "Affiliate codes belong to this organization's billing account, and you are not on it.",
+    "billingTitle": "This page is for the billing account",
+    "managersDescription": "An owner or admin of this organization can do this.",
+    "managersTitle": "This page is for owners and admins"
+  },
   "noAssignedBrand": {
     "description": "Ask an owner or admin of this organization to give you access to one.",
     "title": "No brand is assigned to you"
