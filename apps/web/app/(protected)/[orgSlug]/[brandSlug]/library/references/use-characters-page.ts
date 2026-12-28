@@ -198,10 +198,10 @@ export function useCharactersPage(
 
   // A save can change any brand's list (sharing, ownership moves), so every
   // cached characters page re-reads; the visible one before this resolves.
-  const refreshCharacters = useCallback(
-    () => queryClient.invalidateQueries({ queryKey: [CHARACTERS_QUERY_KEY] }),
-    [queryClient],
-  );
+  const refreshCharacters = useCallback(() => {
+    window.dispatchEvent(new Event(CHARACTERS_CHANGED_EVENT));
+    return queryClient.invalidateQueries({ queryKey: [CHARACTERS_QUERY_KEY] });
+  }, [queryClient]);
 
   const waitForCandidate = useCallback(
     (pendingId: string) => {
@@ -357,7 +357,6 @@ export function useCharactersPage(
         handle: nextHandle,
         label: nextLabel,
       });
-      window.dispatchEvent(new Event(CHARACTERS_CHANGED_EVENT));
       notificationsService.success(translate('success'));
       discardCandidate();
       setDescription('');
@@ -408,7 +407,6 @@ export function useCharactersPage(
         brandIds: availabilityDraft.brandIds,
         mode: availabilityDraft.mode,
       });
-      window.dispatchEvent(new Event(CHARACTERS_CHANGED_EVENT));
       notificationsService.success(translate('availability.success'));
       setAvailabilityCharacter(null);
       await refreshCharacters();
@@ -437,7 +435,6 @@ export function useCharactersPage(
       try {
         const service = await getPersonasService();
         await service.moveOwnership(availabilityCharacter.id, targetBrandId);
-        window.dispatchEvent(new Event(CHARACTERS_CHANGED_EVENT));
         notificationsService.success(translate('ownership.success'));
         setAvailabilityCharacter(null);
         await refreshCharacters();
@@ -553,6 +550,7 @@ export function useCharactersPage(
     isGenerating,
     isLoading,
     openCreateDialog,
+    refreshCharacters,
     setIsCreateDialogOpen: handleDialogOpenChange,
     step,
   };

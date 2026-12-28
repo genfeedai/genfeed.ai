@@ -24,6 +24,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LibraryCharactersPage from './content';
 
@@ -38,6 +39,12 @@ const mocks = vi.hoisted(() => {
   const removeReference = vi.fn();
   const reorderReferences = vi.fn();
   const openGallery = vi.fn();
+  const openUpload = vi.fn();
+  const listAllCharacters = vi.fn();
+  const previewMerge = vi.fn();
+  const mergeInto = vi.fn();
+  const getUsage = vi.fn();
+  const deleteCharacter = vi.fn();
   const listGrantableOrganizations = vi.fn();
   const grantToOrganization = vi.fn();
   const revokeGrant = vi.fn();
@@ -46,7 +53,12 @@ const mocks = vi.hoisted(() => {
     addReferences,
     composeSheetPrompt,
     createFromSheet,
+    delete: deleteCharacter,
+    getUsage,
     grantToOrganization,
+    listAllCharacters,
+    mergeInto,
+    previewMerge,
     listCharactersPage,
     listGrantableOrganizations,
     listGrants,
@@ -68,7 +80,13 @@ const mocks = vi.hoisted(() => {
   return {
     addReferences,
     brandId: 'brand-1',
+    deleteCharacter,
+    getUsage,
+    listAllCharacters,
+    mergeInto,
     openGallery,
+    openUpload,
+    previewMerge,
     removeReference,
     reorderReferences,
     role: undefined as string | undefined,
@@ -128,6 +146,10 @@ vi.mock(
     useGalleryModal: () => ({
       closeGallery: vi.fn(),
       openGallery: mocks.openGallery,
+    }),
+    useUploadModal: () => ({
+      closeUpload: vi.fn(),
+      openUpload: mocks.openUpload,
     }),
   }),
 );
@@ -211,6 +233,11 @@ vi.mock('@services/content/personas.service', () => ({
       addReferences: mocks.addReferences,
       composeSheetPrompt: mocks.composeSheetPrompt,
       createFromSheet: mocks.createFromSheet,
+      delete: mocks.deleteCharacter,
+      getUsage: mocks.getUsage,
+      listAllCharacters: mocks.listAllCharacters,
+      mergeInto: mocks.mergeInto,
+      previewMerge: mocks.previewMerge,
       grantToOrganization: mocks.grantToOrganization,
       listCharactersPage: mocks.listCharactersPage,
       listGrantableOrganizations: mocks.listGrantableOrganizations,
@@ -231,6 +258,23 @@ vi.mock('@services/ingredients/images.service', () => ({
     }),
   },
 }));
+
+async function showRowMenu(name: string) {
+  fireEvent.keyDown(
+    await screen.findByRole('button', { name: `More actions for ${name}` }),
+    { key: 'Enter' },
+  );
+  return screen.findAllByRole('menuitem');
+}
+
+async function readRowMenu(name: string) {
+  return (await showRowMenu(name)).map((item) => item.textContent);
+}
+
+async function openRowMenu(name: string, item: string) {
+  await showRowMenu(name);
+  fireEvent.click(screen.getByRole('menuitem', { name: item }));
+}
 
 function renderPage() {
   return render(<LibraryCharactersPage />, { wrapper: queryClientWrapper() });
@@ -488,9 +532,7 @@ describe('LibraryCharactersPage', () => {
       renderPage();
 
       await screen.findByText('Shared by Podcast with all brands');
-      expect(
-        screen.queryByRole('button', { name: 'Manage availability for Anna' }),
-      ).not.toBeInTheDocument();
+      expect(await readRowMenu('Anna')).not.toContain('Availability');
     });
 
     it('lets an admin change availability to all brands in one action', async () => {
@@ -500,11 +542,7 @@ describe('LibraryCharactersPage', () => {
       );
       renderPage();
 
-      fireEvent.click(
-        await screen.findByRole('button', {
-          name: 'Manage availability for Ben',
-        }),
-      );
+      await openRowMenu('Ben', 'Availability');
       fireEvent.click(await screen.findByRole('radio', { name: /All brands/ }));
       fireEvent.click(screen.getByTestId('save-availability'));
 
@@ -547,11 +585,7 @@ describe('LibraryCharactersPage', () => {
         expect(
           await screen.findByText('Granted by Vincent Shipshit'),
         ).toBeInTheDocument();
-        expect(
-          screen.queryByRole('button', {
-            name: 'Manage availability for Granted Gina',
-          }),
-        ).not.toBeInTheDocument();
+        expect(await readRowMenu('Granted Gina')).not.toContain('Availability');
       });
 
       it('grants an owned character to an administered organization for selected brands', async () => {
@@ -562,11 +596,7 @@ describe('LibraryCharactersPage', () => {
         mocks.listGrantableOrganizations.mockResolvedValue(organizations);
         renderPage();
 
-        fireEvent.click(
-          await screen.findByRole('button', {
-            name: 'Manage availability for Ben',
-          }),
-        );
+        await openRowMenu('Ben', 'Availability');
         fireEvent.click(
           await screen.findByRole('radio', { name: 'ShipShit Show' }),
         );
@@ -603,11 +633,7 @@ describe('LibraryCharactersPage', () => {
         ]);
         renderPage();
 
-        fireEvent.click(
-          await screen.findByRole('button', {
-            name: 'Manage availability for Ben',
-          }),
-        );
+        await openRowMenu('Ben', 'Availability');
         expect(await screen.findByTestId('grants-list')).toHaveTextContent(
           'ShipShit Show',
         );
@@ -642,11 +668,7 @@ describe('LibraryCharactersPage', () => {
         const firstVisit = render(<LibraryCharactersPage />, {
           wrapper: queryClientWrapper(client),
         });
-        fireEvent.click(
-          await screen.findByRole('button', {
-            name: 'Manage availability for Ben',
-          }),
-        );
+        await openRowMenu('Ben', 'Availability');
         expect(
           await screen.findByRole('button', {
             name: 'Revoke the grant to ShipShit Show',
@@ -659,11 +681,7 @@ describe('LibraryCharactersPage', () => {
         render(<LibraryCharactersPage />, {
           wrapper: queryClientWrapper(client),
         });
-        fireEvent.click(
-          await screen.findByRole('button', {
-            name: 'Manage availability for Ben',
-          }),
-        );
+        await openRowMenu('Ben', 'Availability');
 
         expect(
           screen.getByRole('button', {
@@ -682,11 +700,7 @@ describe('LibraryCharactersPage', () => {
         );
         renderPage();
 
-        fireEvent.click(
-          await screen.findByRole('button', {
-            name: 'Manage availability for Ben',
-          }),
-        );
+        await openRowMenu('Ben', 'Availability');
         await screen.findByTestId('character-availability');
 
         await waitFor(() =>
@@ -704,11 +718,7 @@ describe('LibraryCharactersPage', () => {
       );
       renderPage();
 
-      fireEvent.click(
-        await screen.findByRole('button', {
-          name: 'Manage availability for Anna',
-        }),
-      );
+      await openRowMenu('Anna', 'Availability');
       expect(screen.getByTestId('move-ownership')).toBeDisabled();
       fireEvent.click(await screen.findByRole('radio', { name: 'Newsletter' }));
       fireEvent.click(screen.getByTestId('move-ownership'));
@@ -725,11 +735,7 @@ describe('LibraryCharactersPage', () => {
       );
       renderPage();
 
-      fireEvent.click(
-        await screen.findByRole('button', {
-          name: 'Manage availability for Ben',
-        }),
-      );
+      await openRowMenu('Ben', 'Availability');
       await screen.findByTestId('character-availability');
 
       expect(
@@ -744,11 +750,7 @@ describe('LibraryCharactersPage', () => {
       );
       renderPage();
 
-      fireEvent.click(
-        await screen.findByRole('button', {
-          name: 'Manage availability for Anna',
-        }),
-      );
+      await openRowMenu('Anna', 'Availability');
       fireEvent.click(
         await screen.findByRole('radio', { name: /Selected brands/ }),
       );
@@ -830,17 +832,13 @@ describe('LibraryCharactersPage', () => {
 
     async function openManageDialog() {
       renderPage();
-      fireEvent.click(
-        await screen.findByRole('button', {
-          name: 'Manage references for Anna',
-        }),
-      );
+      await openRowMenu('Anna', 'Pictures');
       return screen.findByRole('dialog');
     }
 
     function referenceOrder(dialog: HTMLElement): string[] {
       return within(dialog)
-        .queryAllByText(/^Reference \d+ of Anna$/)
+        .queryAllByText(/^Picture \d+ of Anna$/)
         .map((image) => image.getAttribute('data-src') ?? '');
     }
 
@@ -848,11 +846,11 @@ describe('LibraryCharactersPage', () => {
       mocks.listCharactersPage.mockResolvedValue(paginatedResponse([anna]));
       renderPage();
 
-      await screen.findByText('@anna');
+      const cell = await screen.findByRole('cell', { name: /2 of 14/ });
       expect(
-        (await screen.findAllByText(/^Reference \d+ of Anna$/)).map((image) =>
-          image.getAttribute('data-src'),
-        ),
+        within(cell)
+          .getAllByText(/^Picture \d+ of Anna$/)
+          .map((image) => image.getAttribute('data-src')),
       ).toEqual([
         'https://cdn.test/ingredients/images/img-a',
         'https://cdn.test/ingredients/images/img-b',
@@ -868,7 +866,7 @@ describe('LibraryCharactersPage', () => {
       const dialog = await openManageDialog();
 
       fireEvent.click(
-        within(dialog).getByRole('button', { name: 'Move reference 2 up' }),
+        within(dialog).getByRole('button', { name: 'Move picture 2 earlier' }),
       );
 
       await waitFor(() =>
@@ -893,7 +891,7 @@ describe('LibraryCharactersPage', () => {
       const dialog = await openManageDialog();
 
       fireEvent.click(
-        within(dialog).getByRole('button', { name: 'Remove reference 1' }),
+        within(dialog).getByRole('button', { name: 'Remove picture 1' }),
       );
 
       await waitFor(() =>
@@ -905,7 +903,7 @@ describe('LibraryCharactersPage', () => {
         ]),
       );
       expect(
-        within(dialog).getByRole('button', { name: 'Remove reference 1' }),
+        within(dialog).getByRole('button', { name: 'Remove picture 1' }),
       ).toBeDisabled();
     });
 
@@ -940,6 +938,46 @@ describe('LibraryCharactersPage', () => {
       await waitFor(() => expect(referenceOrder(dialog)).toHaveLength(3));
     });
 
+    it('uploads new pictures to the brand and adds them to the character', async () => {
+      mocks.listCharactersPage.mockResolvedValue(paginatedResponse([anna]));
+      mocks.addReferences.mockResolvedValue([
+        { ingredientId: 'img-a', position: 0 },
+        { ingredientId: 'img-b', position: 1 },
+        { ingredientId: 'img-new', position: 2 },
+      ]);
+      renderPage();
+      fireEvent.click(
+        (
+          await screen.findAllByRole('button', {
+            name: 'Add pictures of Anna',
+          })
+        )[0],
+      );
+      const dialog = await screen.findByRole('dialog');
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Upload' }));
+
+      expect(mocks.openUpload).toHaveBeenCalledWith(
+        expect.objectContaining({
+          maxFiles: 12,
+          parentId: 'brand-1',
+          parentModel: 'Brand',
+        }),
+      );
+      const { onComplete } = mocks.openUpload.mock.calls[0][0] as {
+        onComplete: (uploaded: Array<{ id: string }>) => void;
+      };
+      // Closing the upload without a file reports an empty list.
+      onComplete([]);
+      expect(mocks.addReferences).not.toHaveBeenCalled();
+      onComplete([{ id: 'img-new' }]);
+
+      await waitFor(() =>
+        expect(mocks.addReferences).toHaveBeenCalledWith('p1', ['img-new']),
+      );
+      await waitFor(() => expect(referenceOrder(dialog)).toHaveLength(3));
+    });
+
     it('explains the 14 image limit instead of adding more', async () => {
       mocks.listCharactersPage.mockResolvedValue(
         paginatedResponse([
@@ -956,7 +994,7 @@ describe('LibraryCharactersPage', () => {
 
       expect(
         within(dialog).getByText(
-          'A character can have up to 14 reference images. Remove one to add another.',
+          'A character can have up to 14 pictures. Remove one to add another.',
         ),
       ).toBeInTheDocument();
       expect(
@@ -974,11 +1012,205 @@ describe('LibraryCharactersPage', () => {
       renderPage();
 
       await screen.findByText('@anna');
-      expect(
-        screen.queryByRole('button', { name: 'Manage references for Anna' }),
-      ).not.toBeInTheDocument();
+      expect(await readRowMenu('Anna')).toEqual(['View in Library']);
     });
   });
+
+  describe('merging and deleting', () => {
+    const anna = {
+      avatarIngredientId: 'img-a',
+      handle: 'anna',
+      id: 'p1',
+      label: 'Anna',
+      referenceIngredientIds: ['img-a'],
+    };
+    const copy = {
+      avatarIngredientId: 'img-c',
+      handle: 'anna-2',
+      id: 'p2',
+      label: 'Anna copy',
+      referenceIngredientIds: ['img-c'],
+    };
+    const usage = {
+      connectedAccountCount: 0,
+      grantedOrganizationNames: [],
+      hasVoice: false,
+      isAutopilotEnabled: false,
+      mediaCount: 12,
+      pictureCount: 1,
+      postCount: 2,
+      scheduledPostCount: 1,
+      trainingCount: 0,
+    };
+
+    beforeEach(() => {
+      mocks.listCharactersPage.mockResolvedValue(
+        paginatedResponse([anna, copy]),
+      );
+      mocks.listAllCharacters.mockResolvedValue([
+        anna,
+        copy,
+        { ...anna, id: 'p3', isGranted: true, label: 'Granted Gina' },
+        { ...anna, id: 'p4', isShared: true, label: 'Shared Sam' },
+      ]);
+      mocks.getUsage.mockResolvedValue(usage);
+      mocks.previewMerge.mockResolvedValue({
+        addedBrandNames: ['Podcast'],
+        isAutopilotStopping: false,
+        isVoiceMoving: false,
+        leftOutIngredientIds: [],
+        referenceIngredientIds: ['img-a', 'img-c'],
+        usage,
+      });
+      mocks.mergeInto.mockResolvedValue(undefined);
+      mocks.deleteCharacter.mockResolvedValue({ id: 'p2' });
+    });
+
+    async function chooseKept(dialog: HTMLElement, name: RegExp) {
+      const user = userEvent.setup();
+      const select = within(dialog).getByRole('combobox');
+      await waitFor(() => expect(select).toBeEnabled());
+      await user.click(select);
+      await user.click(await screen.findByRole('option', { name }));
+    }
+
+    it('merges only into the character the person picks, after showing what happens', async () => {
+      renderPage();
+      await openRowMenu('Anna copy', 'Merge into another character…');
+      const dialog = await screen.findByRole('dialog');
+
+      expect(
+        within(dialog).getByRole('button', { name: 'Merge' }),
+      ).toBeDisabled();
+      expect(mocks.previewMerge).not.toHaveBeenCalled();
+
+      await chooseKept(dialog, /^Anna \(@anna\)$/);
+
+      expect(
+        await within(dialog).findByText(
+          '12 images and videos and 2 posts move to Anna.',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(dialog).getByText('Anna becomes available to Podcast.'),
+      ).toBeInTheDocument();
+      expect(mocks.previewMerge).toHaveBeenCalledWith(
+        'p1',
+        'p2',
+        expect.any(AbortSignal),
+      );
+      mocks.listCharactersPage.mockResolvedValue(paginatedResponse([anna]));
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Merge into Anna' }),
+      );
+
+      await waitFor(() =>
+        expect(mocks.mergeInto).toHaveBeenCalledWith('p1', 'p2'),
+      );
+      await waitFor(() =>
+        expect(screen.queryByText('@anna-2')).not.toBeInTheDocument(),
+      );
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('offers only characters the viewer may change', async () => {
+      renderPage();
+      await openRowMenu('Anna copy', 'Merge into another character…');
+      const dialog = await screen.findByRole('dialog');
+      const user = userEvent.setup();
+      const select = within(dialog).getByRole('combobox');
+      await waitFor(() => expect(select).toBeEnabled());
+      await user.click(select);
+
+      expect(
+        (await screen.findAllByRole('option')).map((item) => item.textContent),
+      ).toEqual(['Anna (@anna)']);
+    });
+
+    it('says why two characters cannot be merged and merges nothing', async () => {
+      mocks.previewMerge.mockRejectedValue({
+        response: {
+          data: {
+            errors: [
+              {
+                detail: 'Anna copy is shared with Acme.',
+                status: '400',
+                title: 'Validation failed',
+              },
+            ],
+          },
+        },
+      });
+      renderPage();
+      await openRowMenu('Anna copy', 'Merge into another character…');
+      const dialog = await screen.findByRole('dialog');
+      await chooseKept(dialog, /^Anna \(@anna\)$/);
+
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+        'Anna copy is shared with Acme.',
+      );
+      expect(
+        within(dialog).getByRole('button', { name: 'Merge into Anna' }),
+      ).toBeDisabled();
+    });
+
+    it('says what still uses a character before it deletes it', async () => {
+      let resolveUsage: (value: typeof usage) => void = () => undefined;
+      mocks.getUsage.mockReturnValue(
+        new Promise((resolve) => {
+          resolveUsage = resolve;
+        }),
+      );
+      renderPage();
+      await openRowMenu('Anna copy', 'Delete character');
+      const dialog = await screen.findByRole('dialog');
+      const confirm = within(dialog).getByRole('button', {
+        name: 'Delete character',
+      });
+
+      expect(confirm).toBeDisabled();
+      await act(async () => resolveUsage(usage));
+
+      expect(
+        await within(dialog).findByText('1 scheduled post'),
+      ).toBeInTheDocument();
+      expect(
+        within(dialog).getByText('12 images and videos in the Library'),
+      ).toBeInTheDocument();
+      fireEvent.click(confirm);
+      await waitFor(() =>
+        expect(mocks.deleteCharacter).toHaveBeenCalledWith('p2'),
+      );
+    });
+
+    it('goes from delete to merge for the same character', async () => {
+      renderPage();
+      await openRowMenu('Anna copy', 'Delete character');
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Merge instead' }),
+      );
+
+      expect(
+        await screen.findByText(
+          'Anna copy becomes part of the character you keep.',
+        ),
+      ).toBeInTheDocument();
+      expect(mocks.deleteCharacter).not.toHaveBeenCalled();
+    });
+
+    it('leaves a shared character to owners and admins', async () => {
+      mocks.listCharactersPage.mockResolvedValue(
+        paginatedResponse([{ ...anna, isShared: true }]),
+      );
+      renderPage();
+
+      expect(await readRowMenu('Anna')).toEqual([
+        'Pictures',
+        'View in Library',
+      ]);
+    });
+  });
+
   it('uses the character response totals independently of visible row count', async () => {
     mocks.listCharactersPage.mockResolvedValue(
       paginatedResponse(
