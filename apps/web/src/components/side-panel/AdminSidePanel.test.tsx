@@ -15,7 +15,11 @@ vi.mock('next-intl', async () => {
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/admin/roles' }));
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
-  useBrand: () => ({ brandId: '', organizationId: '' }),
+  useBrand: () => ({
+    brandId: '',
+    isBrandScopeResolved: false,
+    organizationId: '',
+  }),
 }));
 vi.mock('@/components/shell/use-available-rail-apps', () => ({
   useOrganizationAppAvailability: () => ({

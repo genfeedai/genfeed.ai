@@ -57,8 +57,13 @@ const base = '/test-org/brand-1/storyboard';
 async function setContextOpen(page: Page, isOpen: boolean) {
   const context = page.getByTestId('side-panel-details');
   await expect(async () => {
-    if ((await context.isVisible()) !== isOpen)
-      await page.getByTestId('topbar-side-panel-toggle').click();
+    if ((await context.isVisible()) !== isOpen) {
+      // On a phone the panel is a drawer over the top bar, with its own close.
+      const drawer = page.getByTestId('side-panel-drawer');
+      if (await drawer.isVisible())
+        await drawer.getByRole('button', { name: 'Close Side Panel' }).click();
+      else await page.getByTestId('topbar-side-panel-toggle').click();
+    }
     if (isOpen) await expect(context).toBeVisible({ timeout: 2_000 });
     else await expect(context).toBeHidden({ timeout: 2_000 });
   }).toPass({ timeout: 15_000 });

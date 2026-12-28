@@ -125,6 +125,7 @@ export default function RunHistoryList({
         rowSidebar={{
           getId: (execution) => execution.id,
           getTitle: getRunLabel,
+          hasOwnTitle: true,
           kind: 'run',
           render: (execution) => (
             <RunInspector label={getRunLabel(execution)} runId={execution.id} />

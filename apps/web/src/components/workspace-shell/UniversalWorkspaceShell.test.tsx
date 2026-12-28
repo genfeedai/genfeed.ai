@@ -319,6 +319,7 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
         organization: { id: 'org-1' },
       },
     ],
+    isBrandScopeResolved: true,
     organizationId: 'org-1',
     settings: organization.settings,
     settingsLoading: organization.settingsLoading,

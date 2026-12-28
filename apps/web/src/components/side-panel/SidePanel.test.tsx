@@ -25,6 +25,7 @@ const app = vi.hoisted(() => ({
   appIds: new Set<string>(),
   brandId: 'brand-1',
   canReadBrandData: true,
+  isBrandScopeResolved: true,
   isPending: false,
   organizationId: 'org-1',
   pathname: '/acme/moonrise/library/references',
@@ -39,6 +40,7 @@ vi.mock('next/navigation', () => ({ usePathname: () => app.pathname }));
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({
     brandId: app.brandId,
+    isBrandScopeResolved: app.isBrandScopeResolved,
     organizationId: app.organizationId,
   }),
 }));
@@ -154,6 +156,7 @@ describe('side panel', () => {
     app.appIds = new Set(['automation', 'library', 'publishing', 'storyboard']);
     app.brandId = 'brand-1';
     app.canReadBrandData = true;
+    app.isBrandScopeResolved = true;
     app.isPending = false;
     app.organizationId = 'org-1';
     app.pathname = '/acme/moonrise/library/references';
@@ -293,6 +296,25 @@ describe('side panel', () => {
     unmount();
     render(tree(<Page />));
     expect(await screen.findByText('Assets of brand-1')).toBeVisible();
+  });
+
+  it('waits for the brand before it opens, so a reload finds the open tab', async () => {
+    app.brandId = '';
+    app.isBrandScopeResolved = false;
+    const { rerender, unmount } = render(tree(<Page />));
+    expect(toggle()).toBeDisabled();
+    press('j', { metaKey: true });
+    expect(tabNames()).toEqual([]);
+
+    app.brandId = 'brand-1';
+    app.isBrandScopeResolved = true;
+    rerender(tree(<Page />));
+    press('j', { metaKey: true });
+    expect(tabNames()).toEqual(['Chat']);
+
+    unmount();
+    render(tree(<Page />));
+    expect(tabNames()).toEqual(['Chat']);
   });
 
   it('loads the same tab afresh for another brand', async () => {

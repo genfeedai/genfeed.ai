@@ -68,6 +68,9 @@ export function WorkspaceTaskInspectorHeader({
         <>
           <Badge status={getTaskBadgeStatus(task)}>{statusLabel}</Badge>
           <Badge variant="secondary">{task.outputType}</Badge>
+          {task.identifier ? (
+            <Badge variant="secondary">{task.identifier}</Badge>
+          ) : null}
           {task.executionPathUsed ? (
             <Badge variant="secondary">
               {task.executionPathUsed.replaceAll('_', ' ')}

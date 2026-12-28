@@ -55,9 +55,12 @@ export default function SidePanelProvider({
   isAdmin,
   isHosted,
 }: SidePanelProviderProps) {
-  const { brandId, organizationId } = useBrand();
+  const { brandId, isBrandScopeResolved, organizationId } = useBrand();
   const contextSidebar = useContextSidebar();
-  const entries = useSidePanelEntries(isHosted && !isAdmin);
+  // Until the brand is known, a tab would be stored where no reload looks.
+  const entries = useSidePanelEntries(
+    isHosted && !isAdmin && isBrandScopeResolved && organizationId !== '',
+  );
   const isCompact = useIsCompactViewport();
   const isSinglePane = useIsSinglePaneViewport();
   const pathname = usePathname();
