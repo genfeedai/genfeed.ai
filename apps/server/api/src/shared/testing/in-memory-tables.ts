@@ -22,8 +22,11 @@ type InMemoryTablesOptions = {
   defaults?: Record<string, Row>;
   /** Relations by table, then by field. A table is named like its delegate. */
   relations?: Record<string, Record<string, Relation>>;
-  /** Columns two rows of a table may not share. */
-  unique?: Record<string, readonly string[] | UniqueIndex>;
+  /** Columns two rows of a table may not share, or a list of such indexes. */
+  unique?: Record<
+    string,
+    readonly string[] | UniqueIndex | readonly UniqueIndex[]
+  >;
 };
 
 type InMemoryPrismaOptions = {
@@ -69,8 +72,8 @@ const isNullMarker = (value: unknown): boolean =>
   value === Prisma.AnyNull;
 
 const isColumnList = (
-  key: readonly string[] | UniqueIndex,
-): key is readonly string[] => Array.isArray(key);
+  key: readonly string[] | readonly UniqueIndex[],
+): key is readonly string[] => typeof key[0] === 'string';
 
 /** What Prisma answers when the row of an update or delete is not there. */
 const recordNotFound = (name: string): Error =>
@@ -177,9 +180,10 @@ export function createInMemoryTables({
   unique = {},
 }: InMemoryTablesOptions = {}) {
   const tables = new Map<string, Row[]>();
-  const uniqueIndex = (name: string): UniqueIndex | undefined => {
-    const { [name]: key } = unique;
-    return key && isColumnList(key) ? { columns: key } : key;
+  const uniqueIndexes = (name: string): readonly UniqueIndex[] => {
+    const { [name]: key = [] } = unique;
+    if ('columns' in key) return [key];
+    return isColumnList(key) ? [{ columns: key }] : key;
   };
   let created = 0;
   const table = (name: string): Row[] => {
@@ -218,8 +222,11 @@ export function createInMemoryTables({
         );
       if (field === 'OR')
         return (wanted as Row[]).some((part) => matches(name, row, part));
-      const { columns: key = [] } = uniqueIndex(name) ?? {};
-      if (key.length > 1 && field === key.join('_'))
+      if (
+        uniqueIndexes(name).some(
+          ({ columns }) => columns.length > 1 && field === columns.join('_'),
+        )
+      )
         return matches(name, row, wanted as Row);
       const relation = relations[name]?.[field];
       if (relation) return matchesRelation(relation, row, wanted);
@@ -347,24 +354,26 @@ export function createInMemoryTables({
     return row;
   };
 
-  /** The other row that holds the unique columns of this one. */
-  const findTwin = (name: string, row: Row): Row | undefined => {
-    const key = uniqueIndex(name);
-    if (!key || !matches(name, row, key.where)) return undefined;
-    return table(name).find(
-      (other) =>
-        other !== row &&
-        matches(name, other, key.where) &&
-        key.columns.every(
-          (field) =>
-            row[field] != null &&
-            comparable(other[field]) === comparable(row[field]),
+  /** The unique index this row breaks: another row holds the same columns. */
+  const findBrokenIndex = (name: string, row: Row): UniqueIndex | undefined =>
+    uniqueIndexes(name).find(
+      ({ columns, where }) =>
+        matches(name, row, where) &&
+        table(name).some(
+          (other) =>
+            other !== row &&
+            matches(name, other, where) &&
+            columns.every(
+              (field) =>
+                row[field] != null &&
+                comparable(other[field]) === comparable(row[field]),
+            ),
         ),
     );
-  };
 
   const assertUnique = (name: string, row: Row): void => {
-    if (findTwin(name, row)) throw uniqueViolation(uniqueIndex(name)?.index);
+    const broken = findBrokenIndex(name, row);
+    if (broken) throw uniqueViolation(broken.index);
   };
 
   const insert = (name: string, input: Row, log: UndoLog = []): Row => {
@@ -445,9 +454,50 @@ export function createInMemoryTables({
     if (!isRow(createMany)) return;
     for (const child of createMany.data as Row[]) {
       const wanted: Row = { ...child, ...parentColumns(relation, row) };
-      if (!(createMany.skipDuplicates && findTwin(name, wanted)))
+      if (!(createMany.skipDuplicates && findBrokenIndex(name, wanted)))
         insert(name, wanted, log);
     }
+  };
+
+  /** One row per group with its count and sums, as `GROUP BY` gives them. */
+  const groupBy = (name: string, args: Row): Row[] => {
+    const { _count, _sum, by, where, ...others } = args;
+    const [unsupported] = Object.keys(others);
+    if (unsupported) throw new Error(`Unsupported groupBy ${unsupported}`);
+    const groups = new Map<string, Row[]>();
+    for (const row of select(name, table(name), { where })) {
+      const key = JSON.stringify(
+        (by as string[]).map((field) => row[field] ?? null),
+      );
+      groups.set(key, [...(groups.get(key) ?? []), row]);
+    }
+    return [...groups.values()].map((rows) => ({
+      ...Object.fromEntries(
+        (by as string[]).map((field) => [field, rows[0][field] ?? null]),
+      ),
+      ...(_count ? { _count: { _all: rows.length } } : {}),
+      ...(_sum
+        ? {
+            _sum: Object.fromEntries(
+              Object.keys(_sum).map((field) => {
+                const values = rows
+                  .map((row) => row[field])
+                  .filter((value) => value != null);
+                // The sum of no values is empty, not zero.
+                return [
+                  field,
+                  values.length > 0
+                    ? values.reduce<number>(
+                        (sum, value) => sum + Number(value),
+                        0,
+                      )
+                    : null,
+                ];
+              }),
+            ),
+          }
+        : {}),
+    }));
   };
 
   /** The queries of one table; `log` collects how to undo what they write. */
@@ -495,6 +545,7 @@ export function createInMemoryTables({
         find(args).map((row) => project(name, row, args)),
       findUnique: findFirst,
       findUniqueOrThrow: findOrThrow,
+      groupBy: async (args: Row) => groupBy(name, args),
       update: async (args: Row) => {
         const [row] = find(args);
         if (!row) throw recordNotFound(name);

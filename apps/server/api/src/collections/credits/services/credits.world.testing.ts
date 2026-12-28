@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
@@ -63,6 +64,12 @@ const RELATIONS = {
   },
   organization: {
     billingAccount,
+    billingAccountLinks: {
+      from: 'id',
+      isMany: true,
+      table: 'billingAccountOrganization',
+      to: 'organizationId',
+    },
     creditReservations: {
       from: 'id',
       isMany: true,
@@ -85,10 +92,15 @@ const accessKeys = (organizationId: string) =>
 /**
  * One wallet of 100 credits that two organizations pay from. The ledger, the
  * holds, the wallet and its accounts are the real services on in-memory
- * tables; Redis is a fake. A query that needs a second connection while a
- * transaction is open fails, as it does when the pool is empty.
+ * tables; Redis is a fake. A query on a second connection that an open
+ * transaction waits for fails, as it does when the pool is empty. A spec with
+ * tables of its own passes what the database knows about them.
  */
-export function createCreditsWorld() {
+export function createCreditsWorld({
+  defaults,
+  relations,
+  unique,
+}: Parameters<typeof createInMemoryTables>[0] = {}) {
   const tables = createInMemoryTables({
     defaults: {
       creditBalance: {
@@ -98,8 +110,9 @@ export function createCreditsWorld() {
         heldAmount: 0,
         version: 0,
       },
+      ...defaults,
     },
-    relations: RELATIONS,
+    relations: { ...RELATIONS, ...relations },
     unique: {
       creditReservation: {
         columns: ['organizationId', 'idempotencyKey'],
@@ -109,6 +122,7 @@ export function createCreditsWorld() {
         columns: ['idempotencyKey'],
         where: { isDeleted: false },
       },
+      ...unique,
     },
   });
   /** What clients of the app were told, oldest first. */
@@ -121,7 +135,8 @@ export function createCreditsWorld() {
   const problems: string[] = [];
   /** The options of every transaction asked for, oldest first. */
   const transactions: Row[] = [];
-  let openTransactions = 0;
+  /** Set for all work that a transaction waits for. */
+  const insideTransaction = new AsyncLocalStorage<true>();
   const world = {
     /** Runs before each query, as `creditTransaction.create`. */
     onQuery: (_statement: string, _args: Row): void => {},
@@ -143,7 +158,7 @@ export function createCreditsWorld() {
       };
     },
     onQuery: (statement, args, isInTransaction) => {
-      if (openTransactions > 0 && !isInTransaction)
+      if (insideTransaction.getStore() && !isInTransaction)
         throw new Error('Timed out waiting for a database connection');
       // Rows are read back in the order they were written.
       if (statement === 'creditTransaction.create')
@@ -159,12 +174,9 @@ export function createCreditsWorld() {
         ? async (work: (tx: unknown) => Promise<unknown>, options: Row) => {
             transactions.push(options);
             world.onTransaction();
-            openTransactions += 1;
-            try {
-              return await known.$transaction(work);
-            } finally {
-              openTransactions -= 1;
-            }
+            return known.$transaction((tx) =>
+              insideTransaction.run(true, () => work(tx)),
+            );
           }
         : known[name],
   }) as unknown as PrismaService;
