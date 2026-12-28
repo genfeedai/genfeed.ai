@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
+import { findRecordOutsideBrands } from '@api/collections/api-keys/utils/find-record-outside-brands.util';
 import { LibraryElementsController } from '@api/collections/library-elements/controllers/library-elements.controller';
 import { LibraryElementsService } from '@api/collections/library-elements/services/library-elements.service';
 import { MembersService } from '@api/collections/members/services/members.service';
@@ -10,10 +12,12 @@ import { CharacterOwnershipService } from '@api/collections/personas/services/ch
 import { PersonaGrantReadService } from '@api/collections/personas/services/persona-grant-read.service';
 import { PersonaReferencesService } from '@api/collections/personas/services/persona-references.service';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
+import { ApiKeyAuthGuard } from '@api/helpers/guards/api-key/api-key.guard';
 import { AssignedBrandsGuard } from '@api/helpers/guards/assigned-brands/assigned-brands.guard';
 import { BrandLimitInterceptor } from '@api/helpers/interceptors/brand-limit/brand-limit.interceptor';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  ApiKeyScope,
   IngredientCategory,
   IngredientStatus,
   MemberRole,
@@ -33,7 +37,7 @@ import {
   type NestInterceptor,
   ValidationPipe,
 } from '@nestjs/common';
-import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR, Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Observable } from 'rxjs';
@@ -63,14 +67,49 @@ describe.skipIf(!connectionString)('character routes over HTTP', () => {
   const element: Record<string, string> = {};
   const image: Record<string, string> = {};
   const users: Record<string, string> = { member, owner };
+  /** An owner's key limited to brand B. */
+  const ownerKey = {
+    allowedIps: [],
+    id: randomUUID(),
+    metadata: { allowedBrandIds: [brandB] },
+    organizationId: org,
+    scopes: [ApiKeyScope.ADMIN],
+    userId: owner,
+  };
+  /** The key lookups; the guard that reads them is the real one. */
+  const apiKeys = {
+    canSwitchOrganizations: () => false,
+    checkRateLimit: async () => ({ allowed: true }),
+    findByKey: async () => ownerKey,
+    findRecordOutsideBrands: (
+      ...args: Parameters<ApiKeysService['findRecordOutsideBrands']>
+    ) => findRecordOutsideBrands(db, ...args),
+    hasScope: (key: typeof ownerKey, scope: ApiKeyScope) =>
+      key.scopes.includes(scope),
+    isActiveMember: async () => true,
+    isIpAllowed: () => true,
+    isMcpOAuthSession: () => false,
+    readMcpAccessMode: () => undefined,
+    resolveActionOrigin: () => undefined,
+    resolveEffectiveOrganizationId: async () => org,
+    resolveLiveAllowedBrandIds: async () => [brandB],
+    resolveValidDefaultBrandId: async () => undefined,
+    updateLastUsed: async () => undefined,
+  };
 
   let db: PrismaService;
   let app: INestApplication;
 
   @Injectable()
   class HeaderAuthGuard implements CanActivate {
-    canActivate(context: ExecutionContext): boolean {
+    canActivate(context: ExecutionContext): boolean | Promise<boolean> {
       const req = context.switchToHttp().getRequest();
+      if (req.headers.authorization) {
+        return new ApiKeyAuthGuard(
+          apiKeys as unknown as ApiKeysService,
+          new Reflector(),
+        ).canActivate(context);
+      }
       const userId = users[req.headers['x-actor']];
       req.user = {
         brandId: brandB,
@@ -97,10 +136,15 @@ describe.skipIf(!connectionString)('character routes over HTTP', () => {
   }
 
   const call = (
-    actor: 'member' | 'owner',
+    actor: 'member' | 'owner' | 'ownerKey',
     method: 'delete' | 'get' | 'patch' | 'post' | 'put',
     path: string,
-  ) => request(app.getHttpServer())[method](path).set('x-actor', actor);
+  ) => {
+    const sent = request(app.getHttpServer())[method](path);
+    return actor === 'ownerKey'
+      ? sent.set('authorization', 'Bearer gf_test')
+      : sent.set('x-actor', actor);
+  };
 
   const handles = (body: { data: { attributes: { handle: string } }[] }) =>
     body.data.map((row) => row.attributes.handle).sort();
@@ -209,6 +253,17 @@ describe.skipIf(!connectionString)('character routes over HTTP', () => {
         },
       });
     }
+    await raw.apiKey.create({
+      data: {
+        id: ownerKey.id,
+        key: ownerKey.id,
+        label: 'Limited key',
+        metadata: ownerKey.metadata,
+        organizationId: org,
+        scopes: ownerKey.scopes,
+        userId: owner,
+      },
+    });
     // The member made all of these, so only their brands decide.
     await create('hidden', brandA, OWNING_BRAND);
     await create('shared', brandA, ALL_BRANDS);
@@ -263,6 +318,7 @@ describe.skipIf(!connectionString)('character routes over HTTP', () => {
     });
     await raw.persona.deleteMany({ where: inOrganization });
     await raw.ingredient.deleteMany({ where: inOrganization });
+    await raw.apiKey.deleteMany({ where: inOrganization });
     await raw.member.deleteMany({ where: inOrganization });
     await raw.brand.deleteMany({ where: inOrganization });
     await raw.organization.deleteMany({ where: { id: org } });
@@ -524,6 +580,61 @@ describe.skipIf(!connectionString)('character routes over HTTP', () => {
       }
       await expect(storedIds(persona.own)).resolves.toEqual([image.own]);
       await expect(storedIds(persona.hidden)).resolves.toEqual([image.hidden]);
+    });
+
+    // The guards answer, before the character is read: the member made the
+    // hidden character, and an owner may edit a shared one.
+    it.each([
+      ['a member', 'member', 'hidden'],
+      ['a key limited to some brands', 'ownerKey', 'shared'],
+    ] as const)(
+      'answers not found when %s names a brand outside theirs',
+      async (_label, actor, character) => {
+        const id = persona[character];
+        const path = `/personas/${id}/references`;
+        const before = await storedIds(id);
+        await createImage(`outside-${actor}`, brandA);
+
+        for (const refused of [
+          await call(actor, 'post', path).send({
+            brandId: brandA,
+            ingredientIds: [image[`outside-${actor}`]],
+          }),
+          await call(actor, 'put', path).send({
+            brandId: brandA,
+            ingredientIds: before,
+          }),
+          await call(actor, 'delete', `${path}/${before[0]}?brandId=${brandA}`),
+        ]) {
+          expect(refused.status).toBe(404);
+          expect(refused.body.detail).toBe('Brand not found');
+        }
+        await expect(storedIds(id)).resolves.toEqual(before);
+      },
+    );
+
+    it('lets the limited key change a shared character of its own brand', async () => {
+      const where = { id: persona.own };
+      const path = `/personas/${persona.own}/references`;
+      await raw.persona.update({
+        data: { availabilityMode: ALL_BRANDS },
+        where,
+      });
+
+      const added = await call('ownerKey', 'post', path)
+        .send({ brandId: brandB, ingredientIds: [image.sheet] })
+        .expect(201);
+      expect(pictureIds(added)).toEqual([image.own, image.sheet]);
+      await call(
+        'ownerKey',
+        'delete',
+        `${path}/${image.sheet}?brandId=${brandB}`,
+      ).expect(200);
+
+      await raw.persona.update({
+        data: { availabilityMode: OWNING_BRAND },
+        where,
+      });
     });
 
     it('keeps a character another organization granted use-only, even for an owner', async () => {
