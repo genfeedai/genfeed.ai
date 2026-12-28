@@ -140,6 +140,10 @@ const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
     file: 'collections/personas/controllers/personas.controller.ts',
     prefix: 'personas',
   },
+  personaReferences: {
+    file: 'collections/personas/controllers/persona-references.controller.ts',
+    prefix: 'personas',
+  },
   ingredientsMoves: {
     file: 'collections/ingredients/controllers/ingredients-moves.controller.ts',
     prefix: 'ingredients',
@@ -531,14 +535,14 @@ const ROUTE_CONTRACT: ContractRoute[] = [
   },
 
   // ── Agent executor (shared route for all CuratedActionName tools) ──
-  // `get_content_analytics` is a catalog REST tool, not an `CuratedActionName`, but
-  // its article/image branch proxies to the agent executor — so it is named here
-  // explicitly rather than being covered by the blanket agent-executor entry.
+  // The content analytics tools are catalog REST tools, not `CuratedActionName`s,
+  // but they proxy to the agent executor — so they are named here explicitly
+  // rather than being covered by the blanket agent-executor entry.
   {
     method: 'Post',
     sub: ':name/execute',
     controller: 'agentTools',
-    tools: ['get_content_analytics'],
+    tools: ['get_video_analytics', 'get_content_analytics'],
   },
   // onboard_brand is MCP-only; each action proxies onto an onboarding agent
   // tool through the same execute route (#6268).
@@ -612,13 +616,7 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     method: 'Get',
     sub: '',
     controller: 'contentPerformance',
-    tools: ['get_video_analytics', 'get_content_analytics'],
-  },
-  {
-    method: 'Get',
-    sub: 'aggregate/:generationId',
-    controller: 'contentPerformance',
-    tools: ['get_video_analytics', 'get_content_analytics'],
+    tools: [],
   },
   {
     method: 'Get',
@@ -681,6 +679,26 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     sub: 'from-sheet',
     controller: 'personas',
     tools: ['save_character'],
+  },
+
+  // ── A character's reference pictures ──
+  {
+    method: 'Post',
+    sub: ':id/references',
+    controller: 'personaReferences',
+    tools: ['add_character_pictures'],
+  },
+  {
+    method: 'Put',
+    sub: ':id/references',
+    controller: 'personaReferences',
+    tools: ['reorder_character_pictures'],
+  },
+  {
+    method: 'Delete',
+    sub: ':id/references/:ingredientId',
+    controller: 'personaReferences',
+    tools: ['remove_character_picture'],
   },
 
   // ── Workflows (control + status) ──

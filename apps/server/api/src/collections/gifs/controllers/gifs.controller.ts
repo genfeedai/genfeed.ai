@@ -3,6 +3,7 @@ import { GifsQueryDto } from '@api/collections/gifs/dto/gifs-query.dto';
 import { GifsService } from '@api/collections/gifs/services/gifs.service';
 import { VotesService } from '@api/collections/votes/services/votes.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { LibraryReadScopes } from '@api/helpers/decorators/scopes/library-read-scopes.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -63,6 +64,7 @@ export class GifsController {
   ) {}
 
   @Get()
+  @LibraryReadScopes()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findAll(
     @Req() request: Request,
@@ -158,6 +160,7 @@ export class GifsController {
 
   @TenantReadPolicy('selected')
   @Get(':gifId')
+  @LibraryReadScopes()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findOne(
     @Req() request: Request,

@@ -1,5 +1,4 @@
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import type { UsersService } from '@api/collections/users/services/users.service';
 import type { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import type { SubscriptionCreditGrantService } from '@api/common/subscriptions/subscription-credit-grant.service';
 import { StripeInvoiceWebhookHandler } from '@api/endpoints/webhooks/stripe/handlers/stripe-invoice-webhook.handler';
@@ -75,7 +74,6 @@ describe('StripeInvoiceWebhookHandler', () => {
   // The subscription and user rows, the credit ledger, and everything else an
   // invoice event leaves behind.
   let subscriptions: ISubscriptionOssReadModel[];
-  let users: Row[];
   let grants: Grant[];
   /** The paid period each plan grant was asked for. */
   let grantedPeriods: ({ end: Date; start: Date } | undefined)[];
@@ -133,7 +131,6 @@ describe('StripeInvoiceWebhookHandler', () => {
 
   beforeEach(() => {
     subscriptions = [];
-    users = [];
     grants = [];
     grantedPeriods = [];
     activities = [];
@@ -177,11 +174,6 @@ describe('StripeInvoiceWebhookHandler', () => {
         grants.some((row) => row.referenceId === lookup.reference.referenceId),
       isUniqueConstraintError: (error: unknown) =>
         (error as { code?: string })?.code === 'P2002',
-      markOnboardingComplete: async (user: Row) => {
-        Object.assign(users.find((row) => row.id === user.id) ?? {}, {
-          isOnboardingCompleted: true,
-        });
-      },
       notifyOperatorOfBillingEvent: async (notice: Row) => {
         operatorNotices.push(notice);
       },
@@ -232,10 +224,6 @@ describe('StripeInvoiceWebhookHandler', () => {
           synced.push(row);
         },
       } as unknown as ISubscriptionsService,
-      {
-        findOne: async (where: { id: string }) =>
-          users.find((row) => row.id === where.id) ?? null,
-      } as unknown as UsersService,
       {
         invalidateForUser: async (userId: string) => {
           invalidatedUsers.push(userId);
@@ -473,9 +461,7 @@ describe('StripeInvoiceWebhookHandler', () => {
     });
 
     describe('first subscription invoice', () => {
-      it('grants the initial allocation and completes onboarding', async () => {
-        users.push({ id: 'user_1', isOnboardingCompleted: false });
-
+      it("grants the initial allocation and refreshes the payer's cached access", async () => {
         await handler.handleInvoicePaid(
           invoice({ billing_reason: 'subscription_create' }),
           'test',
@@ -484,19 +470,7 @@ describe('StripeInvoiceWebhookHandler', () => {
         expect(grants).toEqual([
           expect.objectContaining({ amount: 5_900, ...INITIAL_GRANT }),
         ]);
-        expect(users[0]).toEqual({ id: 'user_1', isOnboardingCompleted: true });
         expect(invalidatedUsers).toEqual(['user_1']);
-      });
-
-      it('leaves an onboarded user as they are', async () => {
-        users.push({ id: 'user_1', isOnboardingCompleted: true });
-
-        await handler.handleInvoicePaid(
-          invoice({ billing_reason: 'subscription_create' }),
-          'test',
-        );
-
-        expect(invalidatedUsers).toEqual([]);
       });
 
       it('still processes the invoice when the subscription has no user', async () => {

@@ -139,7 +139,6 @@ describe('Stripe webhook credit grant guard (relink between persist and reconcil
   const support = {
     hasSubscriptionCreditGrant: vi.fn(),
     isUniqueConstraintError: vi.fn(() => false),
-    markOnboardingComplete: vi.fn(),
     recordCreditsActivity: async (...activity: unknown[]) => {
       creditActivity.push(activity);
     },

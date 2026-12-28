@@ -101,7 +101,8 @@ async function signUpWithRetry(email: string): Promise<Response> {
   return response;
 }
 
-export async function signUpTwinUser(): Promise<TwinUser> {
+/** A user who just signed up: nothing of the onboarding is done yet. */
+export async function signUpNewTwinUser(): Promise<TwinUser> {
   const email = `twin-${randomUUID()}@example.com`;
   const signUp = await expectOk(await signUpWithRetry(email), 'Sign-up');
   const cookie = sessionCookie(signUp);
@@ -116,19 +117,23 @@ export async function signUpTwinUser(): Promise<TwinUser> {
   if (!token) {
     throw new Error('Token exchange returned no JWT.');
   }
+  return { cookie, email, token };
+}
 
+export async function signUpTwinUser(): Promise<TwinUser> {
+  const user = await signUpNewTwinUser();
   await expectOk(
     await fetch(`${apiBase()}/users/me`, {
       body: JSON.stringify({ isOnboardingCompleted: true }),
       headers: {
-        Authorization: `Bearer ${token}`,
+        Authorization: `Bearer ${user.token}`,
         'content-type': 'application/json',
       },
       method: 'PATCH',
     }),
     'Onboarding',
   );
-  return { cookie, email, token };
+  return user;
 }
 
 export async function apiGet<T>(path: string, user: TwinUser): Promise<T> {

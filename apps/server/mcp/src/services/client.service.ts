@@ -60,10 +60,7 @@ import { parseStoryboardRun } from '@mcp/services/client/storyboard.client';
 import { WorkflowClient } from '@mcp/services/client/workflow.client';
 import { WorkspaceClient } from '@mcp/services/client/workspace.client';
 import { WorkspaceAppClient } from '@mcp/services/client/workspace-app.client';
-import type {
-  Analytics,
-  OrganizationAnalytics,
-} from '@mcp/shared/interfaces/analytics.interface';
+import type { VideoPerformance } from '@mcp/shared/interfaces/analytics.interface';
 import type {
   McpApprovalDecision,
   McpApprovalResource,
@@ -337,15 +334,8 @@ export class ClientService {
 
   // ── Analytics ──
 
-  getVideoAnalytics(
-    videoId?: string,
-    timeRange: string = '7d',
-  ): Promise<Analytics> {
-    return this.analytics.getVideoAnalytics(videoId, timeRange);
-  }
-
-  getOrganizationAnalytics(): Promise<OrganizationAnalytics> {
-    return this.analytics.getOrganizationAnalytics();
+  listVideoPerformance(): Promise<VideoPerformance[]> {
+    return this.analytics.listVideoPerformance();
   }
 
   // ── Content (articles / posts / trends) ──

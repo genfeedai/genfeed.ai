@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import {
+  CharacterReferenceBrandDto,
   CharacterReferencesDto,
   CharacterReferenceUsageDto,
 } from '@api/collections/personas/dto/character-references.dto';
@@ -29,6 +30,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -85,7 +87,7 @@ export class PersonaReferencesController {
   ): Promise<{ data: CharacterReferenceItem[] }> {
     return {
       data: await this.referencesService.add({
-        ...this.scope(request, user, id),
+        ...this.scope(request, user, id, body.brandId),
         ingredientIds: body.ingredientIds,
       }),
     };
@@ -101,7 +103,7 @@ export class PersonaReferencesController {
   ): Promise<{ data: CharacterReferenceItem[] }> {
     return {
       data: await this.referencesService.reorder({
-        ...this.scope(request, user, id),
+        ...this.scope(request, user, id, body.brandId),
         ingredientIds: body.ingredientIds,
       }),
     };
@@ -114,19 +116,22 @@ export class PersonaReferencesController {
     @CurrentUser() user: User,
     @Param('id') id: string,
     @Param('ingredientId') ingredientId: string,
+    @Query() query: CharacterReferenceBrandDto,
   ): Promise<{ data: CharacterReferenceItem[] }> {
     return {
       data: await this.referencesService.remove({
-        ...this.scope(request, user, id),
+        ...this.scope(request, user, id, query.brandId),
         ingredientId: EntityIdUtil.validate(ingredientId, 'ingredientId'),
       }),
     };
   }
 
+  /** An MCP or API-key caller names the brand it acts in; the app uses the active one. */
   private scope(
     request: Request,
     user: User,
     id: string,
+    brandId?: string,
   ): PersonaReferenceScope {
     return {
       actor: {
@@ -134,7 +139,7 @@ export class PersonaReferencesController {
         isSuperAdmin: getIsSuperAdmin(user, request),
         userId: user.userId ?? user.id,
       },
-      brandId: user.brandId,
+      brandId: brandId ?? user.brandId,
       organizationId: user.organizationId,
       personaId: EntityIdUtil.validate(id, 'personaId'),
     };

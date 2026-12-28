@@ -5,6 +5,7 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import type {
+  CharacterReferenceItem,
   IArticleDeliveryRequest,
   ILibraryAssetMoveResult,
   IReleaseGroup,
@@ -28,6 +29,8 @@ import type {
   ArticleSearchResult,
 } from '@mcp/shared/interfaces/article.interface';
 import type {
+  CharacterPictureScope,
+  CharacterPicturesResponse,
   SaveCharacterParams,
   SavedCharacterResponse,
 } from '@mcp/shared/interfaces/character.interface';
@@ -52,6 +55,19 @@ import {
 import type { BaseApiClient } from './base-api-client';
 import { CONTENT_STATUS } from './client.types';
 import { withProviderDraftTargets } from './provider-draft.util';
+
+/** The new picture order the API returns after a change to a character. */
+function toCharacterPictures(
+  characterId: string,
+  response: { data: ApiResponse<CharacterReferenceItem[]> },
+): CharacterPicturesResponse {
+  return {
+    characterId,
+    pictureAssetIds: (response.data.data ?? []).map(
+      (reference) => reference.ingredientId,
+    ),
+  };
+}
 
 const WHITESPACE_RUN_PATTERN = /\s+/;
 
@@ -313,6 +329,60 @@ export class ContentClient {
         };
       },
       this.base.failWithDetail('Failed to save the character'),
+    );
+  }
+
+  addCharacterPictures(
+    params: CharacterPictureScope & { assetIds: readonly string[] },
+  ): Promise<CharacterPicturesResponse> {
+    return this.base.request(
+      'adding pictures to a character',
+      async (http) =>
+        toCharacterPictures(
+          params.characterId,
+          await http.post<ApiResponse<CharacterReferenceItem[]>>(
+            `/personas/${encodeURIComponent(params.characterId)}/references`,
+            { brandId: params.brandId, ingredientIds: params.assetIds },
+          ),
+        ),
+      this.base.failWithDetail('Failed to add the pictures'),
+    );
+  }
+
+  reorderCharacterPictures(
+    params: CharacterPictureScope & { assetIds: readonly string[] },
+  ): Promise<CharacterPicturesResponse> {
+    return this.base.request(
+      'reordering the pictures of a character',
+      async (http) =>
+        toCharacterPictures(
+          params.characterId,
+          await http.put<ApiResponse<CharacterReferenceItem[]>>(
+            `/personas/${encodeURIComponent(params.characterId)}/references`,
+            { brandId: params.brandId, ingredientIds: params.assetIds },
+          ),
+        ),
+      this.base.failWithDetail('Failed to reorder the pictures'),
+    );
+  }
+
+  /** Takes one picture off a character; its Library asset stays. */
+  removeCharacterPicture(
+    params: CharacterPictureScope & { assetId: string },
+  ): Promise<CharacterPicturesResponse> {
+    return this.base.request(
+      'removing a picture from a character',
+      async (http) =>
+        toCharacterPictures(
+          params.characterId,
+          await http.delete<ApiResponse<CharacterReferenceItem[]>>(
+            `/personas/${encodeURIComponent(params.characterId)}/references/${encodeURIComponent(params.assetId)}`,
+            {
+              params: params.brandId ? { brandId: params.brandId } : undefined,
+            },
+          ),
+        ),
+      this.base.failWithDetail('Failed to remove the picture'),
     );
   }
 
