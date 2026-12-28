@@ -1,4 +1,4 @@
-import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
@@ -28,6 +28,15 @@ import type { RedisService } from '@libs/redis/redis.service';
 import type { ModuleRef } from '@nestjs/core';
 
 const unused = <Service>(): Service => ({}) as unknown as Service;
+
+type RawSql = TemplateStringsArray | { sql: string; values: unknown[] };
+
+const LOCKED_TABLES: Record<string, string> = {
+  organization_settings: 'organizationSetting',
+  organizations: 'organization',
+};
+const LOCKED_ROW_PATTERN =
+  /FROM "(\w+)"\s+WHERE "(\w+)" = .+ FOR (?:NO KEY )?UPDATE/;
 
 /** Every table a sign-up writes to. */
 const TABLES = [
@@ -65,8 +74,28 @@ export function createUserSetupWorld({
           to: 'id',
         },
       },
-      member: { role: { from: 'roleId', table: 'role', to: 'id' } },
+      member: {
+        // A brand here is assigned to one member at most.
+        brands: {
+          from: 'id',
+          isMany: true,
+          table: 'brand',
+          to: 'assignedMemberId',
+        },
+        organization: {
+          from: 'organizationId',
+          table: 'organization',
+          to: 'id',
+        },
+        role: { from: 'roleId', table: 'role', to: 'id' },
+      },
       organization: {
+        apiKeys: {
+          from: 'id',
+          isMany: true,
+          table: 'apiKey',
+          to: 'organizationId',
+        },
         warmupAccounts: {
           from: 'id',
           isMany: true,
@@ -74,6 +103,7 @@ export function createUserSetupWorld({
           to: 'organizationId',
         },
       },
+      user: { settings: { from: 'id', table: 'setting', to: 'userId' } },
     },
     unique: {
       brand: { columns: ['slug'], index: 'brands_slug_key' },
@@ -90,13 +120,17 @@ export function createUserSetupWorld({
   };
   const prisma = createInMemoryPrisma(tables, {
     methods: {
-      // The cloud seat check takes a lock, then reads the seat settings.
-      $queryRaw: async (sql: TemplateStringsArray, organizationId: string) =>
-        sql.join('').includes('FROM "organization_settings"')
+      // Row locks answer with the locked row, advisory locks with nothing.
+      $queryRaw: async (query: RawSql, ...bound: unknown[]) => {
+        const sql = 'sql' in query ? query.sql : query.join('?');
+        const [id] = 'sql' in query ? query.values : bound;
+        const [, name, column] = LOCKED_ROW_PATTERN.exec(sql) ?? [];
+        return name
           ? tables
-              .table('organizationSetting')
-              .filter((row) => row.organizationId === organizationId)
-          : [],
+              .table(LOCKED_TABLES[name])
+              .filter((row) => row[column] === id)
+          : [];
+      },
       isCloudTenantGuard: true,
     },
     onQuery: (statement, args) => world.onQuery(statement, args),
@@ -152,16 +186,16 @@ export function createUserSetupWorld({
   const droppedAccess: string[] = [];
   const cache = new CacheService(client, tags, logger);
 
-  const service = new UserSetupService(
-    new OrganizationsService(prisma, logger),
-    new OrganizationSettingsService(
-      prisma,
-      logger,
-      unused<ModuleRef>(),
-      // Outside development a new organization starts with every model on.
-      { get: () => 'production' } as unknown as ConfigService,
-    ),
-    new BrandsService(
+  const accessCaches = {
+    invalidateAll: async (userId: string) => {
+      droppedAccess.push(userId);
+    },
+  } as unknown as UserAccessCacheService;
+
+  /** The real services on these tables, for the worlds that need more. */
+  const services = {
+    billingAccounts: new BillingAccountsService(prisma, logger),
+    brands: new BrandsService(
       prisma,
       logger,
       cache,
@@ -176,16 +210,27 @@ export function createUserSetupWorld({
       unused(),
       unused(),
       unused(),
-      unused<BrandAccessService>(),
+      new BrandAccessService(prisma),
     ),
-    new MembersService(prisma, logger, {
-      invalidateAll: async (userId: string) => {
-        droppedAccess.push(userId);
-      },
-    } as unknown as UserAccessCacheService),
-    new RolesService(prisma, logger),
+    members: new MembersService(prisma, logger, accessCaches),
+    organizationSettings: new OrganizationSettingsService(
+      prisma,
+      logger,
+      unused<ModuleRef>(),
+      // Outside development a new organization starts with every model on.
+      { get: () => 'production' } as unknown as ConfigService,
+    ),
+    organizations: new OrganizationsService(prisma, logger),
+    roles: new RolesService(prisma, logger),
+  };
+  const service = new UserSetupService(
+    services.organizations,
+    services.organizationSettings,
+    services.brands,
+    services.members,
+    services.roles,
     new SettingsService(prisma, logger),
-    new BillingAccountsService(prisma, logger),
+    services.billingAccounts,
     new CreditBalanceService(prisma, logger),
     cache,
     logger,
@@ -194,6 +239,8 @@ export function createUserSetupWorld({
   for (const key of roles) tables.insert('role', { id: `role-${key}`, key });
 
   return {
+    accessCaches,
+    cache,
     claims,
     /** How many rows each table of a sign-up holds. */
     counts: () =>
@@ -203,11 +250,14 @@ export function createUserSetupWorld({
     droppedAccess,
     /** The messages of the errors and warnings in the log, oldest first. */
     messages: () => problems.map(([message]) => message),
+    logger,
+    prisma,
     problems,
     /** The rows of a table, oldest first. */
     rows: (name: string): readonly Row[] => tables.table(name),
     seed: tables.insert,
     service,
+    services,
     /** Everything a sign-up has stored so far. */
     snapshot: () =>
       structuredClone(

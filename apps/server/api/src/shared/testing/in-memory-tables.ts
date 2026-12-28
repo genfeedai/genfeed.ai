@@ -539,6 +539,16 @@ export function createInMemoryTables({
       count: async (args: Row) => find(args).length,
       create: async (args: Row) =>
         project(name, insert(name, args.data as Row, log), args),
+      createMany: async (args: Row) => {
+        const rows = [args.data].flat() as Row[];
+        let count = 0;
+        for (const row of rows) {
+          if (args.skipDuplicates && findBrokenIndex(name, row)) continue;
+          insert(name, row, log);
+          count += 1;
+        }
+        return { count };
+      },
       findFirst,
       findFirstOrThrow: findOrThrow,
       findMany: async (args: Row) =>
