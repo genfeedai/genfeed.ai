@@ -28,6 +28,7 @@ import { ByokModule } from '@api/services/byok/byok.module';
 import { OpenRouterModule } from '@api/services/integrations/openrouter/openrouter.module';
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
 import { RouterModule } from '@api/services/router/router.module';
+import { SpeechToTextModule } from '@api/services/speech-to-text/speech-to-text.module';
 import { ConfigModule } from '@libs/config/config.module';
 import { Module } from '@nestjs/common';
 
@@ -64,6 +65,7 @@ import { Module } from '@nestjs/common';
     OpenRouterModule,
     ReplicateModule,
     RouterModule,
+    SpeechToTextModule,
     WorkflowsCoreModule,
   ],
   providers: [

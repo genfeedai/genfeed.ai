@@ -15,14 +15,20 @@ import {
   type TranscriptCue,
 } from '@api/collections/contexts/utils/knowledge-transcript.util';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import { UnsettleableReservationException } from '@api/exceptions/business-logic.exception';
+import {
+  BusinessLogicException,
+  UnsettleableReservationException,
+} from '@api/exceptions/business-logic.exception';
 import { scopedWhere } from '@api/index';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
+import {
+  type SpeechAudio,
+  SpeechToTextService,
+} from '@api/services/speech-to-text/speech-to-text.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivitySource,
   CreditReservationStatus,
-  KNOWLEDGE_CAPTURE_TRANSCRIPT_CREDIT,
   KNOWLEDGE_TRANSCRIPT_GENERATION_LEASE_MS,
   KnowledgeCaptureRequestStatus,
   KnowledgeProcessingState,
@@ -152,6 +158,7 @@ export class KnowledgeTranscriptIngestService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly replicate: ReplicateService,
+    private readonly speechToText: SpeechToTextService,
     private readonly credits: CreditsUtilsService,
     private readonly logger: LoggerService,
   ) {}
@@ -354,6 +361,8 @@ export class KnowledgeTranscriptIngestService {
       );
     }
 
+    const audio = { data: bytes, filename: mediaFilename(mimeType) };
+    const credits = await this.quoteTranscript(audio);
     const attempt =
       typeof existingClaim?.attempt === 'number'
         ? existingClaim.attempt + 1
@@ -361,16 +370,16 @@ export class KnowledgeTranscriptIngestService {
     let reservationId: string | undefined;
     let isCheckpointed = false;
     try {
-      const reservation = await this.reserveTranscriptCredits(input, attempt);
+      const reservation = await this.reserveTranscriptCredits(
+        input,
+        attempt,
+        credits,
+      );
       reservationId = reservation.id;
       await this.writeGenerationClaim(input, reservation.id, attempt);
 
       const result = await this.replicate.transcribeAudio({
-        audio: {
-          data: bytes,
-          filename: mediaFilename(mimeType),
-          type: 'buffer',
-        },
+        audio: { ...audio, type: 'buffer' },
       });
       const cues = (result.segments ?? [])
         .map((segment) => ({
@@ -425,7 +434,22 @@ export class KnowledgeTranscriptIngestService {
         INSUFFICIENT_ERROR_PATTERN.test(error.message)
       ) {
         throw this.unavailable(
-          'Transcript generation needs one available credit',
+          `Transcript generation needs ${credits} available ${credits === 1 ? 'credit' : 'credits'}`,
+          KnowledgeTranscriptState.UNAVAILABLE,
+        );
+      }
+      throw error;
+    }
+  }
+
+  /** What the transcript costs; media that cannot be priced has no transcript. */
+  private async quoteTranscript(audio: SpeechAudio): Promise<number> {
+    try {
+      return (await this.speechToText.quote(audio)).credits;
+    } catch (error: unknown) {
+      if (error instanceof BusinessLogicException) {
+        throw this.unavailable(
+          error.message,
           KnowledgeTranscriptState.UNAVAILABLE,
         );
       }
@@ -437,8 +461,14 @@ export class KnowledgeTranscriptIngestService {
     input: { organizationId: string; userId: string },
     reservationId: string,
   ): Promise<void> {
+    // The hold is the price this transcript was quoted.
+    const hold = await this.prisma.creditReservation.findFirst({
+      select: { amount: true },
+      where: scopedWhere(input.organizationId, { id: reservationId }),
+    });
+    if (!hold) throw new UnsettleableReservationException('missing');
     await this.credits.settleReservation({
-      actualAmount: KNOWLEDGE_CAPTURE_TRANSCRIPT_CREDIT,
+      actualAmount: hold.amount,
       actorUserId: input.userId,
       description: 'Knowledge transcript generation',
       organizationId: input.organizationId,
@@ -455,6 +485,7 @@ export class KnowledgeTranscriptIngestService {
       versionId: string;
     },
     attempt: number,
+    amount: number,
   ): Promise<ICreditReservation> {
     const source = await this.prisma.knowledgeSource.findFirst({
       select: { brandId: true },
@@ -466,7 +497,7 @@ export class KnowledgeTranscriptIngestService {
     });
     const reservation = await this.credits.reserveCredits({
       actorUserId: input.userId,
-      amount: KNOWLEDGE_CAPTURE_TRANSCRIPT_CREDIT,
+      amount,
       ...(source?.brandId ? { brandId: source.brandId } : {}),
       idempotencyKey: `knowledge-transcript:${input.organizationId}:${input.versionId}:${attempt}`,
       organizationId: input.organizationId,
@@ -478,7 +509,7 @@ export class KnowledgeTranscriptIngestService {
         reservation.status === CreditReservationStatus.EXPIRED) &&
       attempt < 5
     ) {
-      return this.reserveTranscriptCredits(input, attempt + 1);
+      return this.reserveTranscriptCredits(input, attempt + 1, amount);
     }
     if (reservation.status === CreditReservationStatus.SETTLED) {
       throw this.unavailable(

@@ -25,7 +25,7 @@ import { ByokModule } from '@api/services/byok/byok.module';
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
 import { PromptBuilderModule } from '@api/services/prompt-builder/prompt-builder.module';
 import { PromptEnhancementModule } from '@api/services/prompt-enhancement/prompt-enhancement.module';
-import { WhisperModule } from '@api/services/whisper/whisper.module';
+import { SpeechToTextModule } from '@api/services/speech-to-text/speech-to-text.module';
 import { Module } from '@nestjs/common';
 
 @Module({
@@ -51,7 +51,7 @@ import { Module } from '@nestjs/common';
     PromptBuilderModule,
     ReplicateModule,
     TemplatesModule,
-    WhisperModule,
+    SpeechToTextModule,
   ],
   providers: [
     AdminPromptsService,

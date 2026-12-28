@@ -107,6 +107,21 @@ describe('SpeechService', () => {
       );
     });
 
+    it('surfaces the refusal the HTTP client throws as a JSON:API document', async () => {
+      const service = SpeechService.getInstance(token);
+      const http = installMockHttp(service);
+      http.post.mockRejectedValue({
+        errors: [
+          { detail: 'This audio is longer than 30 minutes.', status: '422' },
+        ],
+      });
+
+      const file = new File(['audio'], 'clip.mp3', { type: 'audio/mpeg' });
+      await expect(service.transcribeAudio(file)).rejects.toThrow(
+        'This audio is longer than 30 minutes.',
+      );
+    });
+
     it('falls back to a generic transcription error', async () => {
       const service = SpeechService.getInstance(token);
       const http = installMockHttp(service);

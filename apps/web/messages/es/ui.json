@@ -167,6 +167,7 @@
     "submitting": "Enviando"
   },
   "promptBarSubmitSlot": {
+    "voiceInput": "Entrada de voz: 1 crédito por cada {seconds} segundos, hasta {minutes} minutos",
     "stop": "Detener"
   },
   "postDraft": {

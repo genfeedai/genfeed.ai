@@ -57,6 +57,8 @@ const BRAND_KEYED = [
  * results named by their own content, and constants.
  */
 const BRAND_NEUTRAL = [
+  // Named by the organization and the audio itself: only who has it can ask.
+  'services/speech-to-text/speech-to-text.service.ts',
   'collections/library-auto-sort/services/library-auto-sort.service.ts',
   'collections/news-radar/services/built-in-news-feeds.service.ts',
   'collections/news-radar/services/news-radar.service.ts',
