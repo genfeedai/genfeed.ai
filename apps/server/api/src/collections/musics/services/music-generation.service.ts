@@ -31,6 +31,7 @@ import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { RouterService } from '@api/services/router/router.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { IngredientCompletionService } from '@api/shared/services/poll-until/ingredient-completion.service';
 import { PollTimeoutException } from '@api/shared/services/poll-until/poll-until.exception';
 import { SharedService } from '@api/shared/services/shared/shared.service';
@@ -95,6 +96,7 @@ export class MusicGenerationService {
   private readonly orchestrationSource = 'MusicsOperationsController';
 
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly brandsService: BrandsService,
     private readonly loggerService: LoggerService,
     private readonly ingredientCompletionService: IngredientCompletionService,
@@ -127,6 +129,11 @@ export class MusicGenerationService {
         HttpStatus.BAD_REQUEST,
       );
     }
+
+    await this.generationKinds.assertGenerationKindAllowed(
+      user.organizationId,
+      'music',
+    );
 
     // Genre/style has no dedicated field on any provider's schema, so it is
     // folded into the prompt text once here instead of in each adapter.

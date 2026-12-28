@@ -13,6 +13,7 @@ import type { ByokService } from '@api/services/byok/byok.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import type { FalService } from '@api/services/integrations/fal/services/fal.service';
+import type { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import {
   ByokProvider,
   FileInputType,
@@ -42,6 +43,7 @@ const audio = [
   IngredientCategory.VOICE,
 ];
 interface Services {
+  generationKinds: GenerationKindAccessService;
   helper: WorkflowEngineExecutorHelperService;
   files: FilesClientService;
   queue: FileQueueService;
@@ -54,7 +56,7 @@ interface Services {
  * The guest executor has separate authority over its order's private keys. */
 export function registerStoryActions(
   engine: WorkflowEngine,
-  { files, helper, base, queue, byok, fal }: Services,
+  { files, generationKinds, helper, base, queue, byok, fal }: Services,
 ) {
   for (const action of [
     'story.poster-overlay',
@@ -128,6 +130,10 @@ export function registerStoryActions(
           };
         }
         case 'story.generate-song': {
+          await generationKinds.assertGenerationKindAllowed(
+            organizationId,
+            'music',
+          );
           const key = await byok?.resolveApiKey(
             organizationId,
             ByokProvider.FAL,

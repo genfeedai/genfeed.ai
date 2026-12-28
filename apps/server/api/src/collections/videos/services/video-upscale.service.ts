@@ -21,6 +21,7 @@ import { NotificationsPublisherService } from '@api/services/notifications/publi
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { RouterService } from '@api/services/router/router.service';
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
   ActivityEntityModel,
@@ -62,6 +63,7 @@ export class VideoUpscaleService {
   private readonly constructorName = String(this.constructor.name);
 
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly activityRecorder: ActivityRecorderService,
     private readonly configService: ConfigService,
     private readonly failedGenerationService: FailedGenerationService,
@@ -84,6 +86,10 @@ export class VideoUpscaleService {
     videoEditDto: VideoEditDto,
   ): Promise<UpscaledVideo> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+    await this.generationKinds.assertGenerationKindAllowed(
+      user.organizationId,
+      'video',
+    );
 
     const video = await this.videosService.findOne({
       category: IngredientCategory.VIDEO,

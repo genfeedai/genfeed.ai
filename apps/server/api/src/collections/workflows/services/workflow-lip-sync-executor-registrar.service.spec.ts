@@ -1,6 +1,7 @@
 import { WorkflowLipSyncExecutorRegistrarService } from '@api/collections/workflows/services/workflow-lip-sync-executor-registrar.service';
 import type { WorkflowLipSyncFunding } from '@api/collections/workflows/services/workflow-lip-sync-funding.service';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type {
@@ -130,6 +131,7 @@ function setup(options: {
     ),
   };
   new WorkflowLipSyncExecutorRegistrarService(
+    generationKindsWithOff(),
     helper as unknown as Arguments[0],
     fundingService as unknown as Arguments[1],
     { generatePhotoAvatarVideo: photo } as unknown as Arguments[2],

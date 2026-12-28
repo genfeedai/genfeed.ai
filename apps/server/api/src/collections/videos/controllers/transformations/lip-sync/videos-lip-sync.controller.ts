@@ -23,6 +23,7 @@ import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-m
 import { resolveIngredientProcessingUrl } from '@api/services/media-urls/processing-media-url.util';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
@@ -59,6 +60,7 @@ export class VideosLipSyncController {
   private readonly constructorName = String(this.constructor.name);
 
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly avatarBilling: AvatarVideoBillingService,
     private readonly configService: ConfigService,
     private readonly failedGenerationService: FailedGenerationService,
@@ -110,6 +112,10 @@ export class VideosLipSyncController {
     let providerSubmissionStarted = false;
 
     try {
+      await this.generationKinds.assertGenerationKindAllowed(
+        user.organizationId,
+        'video',
+      );
       const imageIngredient = await this.resolveImageIngredient(
         createLipSyncDto.parent,
         user,

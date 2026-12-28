@@ -12,6 +12,7 @@ import type {
 import { resolveAvatarIdentityInputs } from '@api/collections/videos/services/avatar-video-identity.util';
 import { buildHeyGenReceipt } from '@api/collections/videos/utils/avatar-generation-receipt.util';
 import { withAvatarSpeech } from '@api/collections/videos/utils/avatar-speech-data.util';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import type { AvatarGenerationQuote } from '@genfeedai/contracts/interfaces';
 import { toPrismaJson } from '@genfeedai/prisma';
 
@@ -66,6 +67,7 @@ export class AvatarVideoGenerationService {
   private readonly constructorName = String(this.constructor.name);
 
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly brandsService: BrandsService,
     private readonly avatarBilling: AvatarVideoBillingService,
     private readonly elevenlabsService: ElevenLabsService,
@@ -189,6 +191,10 @@ export class AvatarVideoGenerationService {
     let providerSubmissionStarted = false;
 
     try {
+      await this.generationKinds.assertGenerationKindAllowed(
+        context.organizationId,
+        'video',
+      );
       const brand = await this.findBrandForContext(context);
       const resolvedIdentity = await this.resolveIdentityInputs(
         params,

@@ -164,6 +164,7 @@ export class AiInfluencerWorkflowService implements OnModuleInit {
     return {
       ...state,
       imageUrl: await this.aiInfluencer.generateImage(
+        request.organizationId,
         state.imageConfig as ImageGenerationConfig,
       ),
     };

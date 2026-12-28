@@ -1,3 +1,4 @@
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 /**
  * Assets Operations Controller
  * Handles AI asset generation.
@@ -107,6 +108,7 @@ export class AssetsOperationsController {
   private readonly constructorName: string = String(this.constructor.name);
 
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly configService: ConfigService,
     private readonly assetsService: AssetsService,
     private readonly brandsService: BrandsService,
@@ -185,6 +187,10 @@ export class AssetsOperationsController {
     if (!brand) {
       return returnNotFound('Brand', parentId);
     }
+    await this.generationKinds.assertGenerationKindAllowed(
+      user.organizationId,
+      'image',
+    );
 
     const selectedModel =
       this.configService.isProduction && isCloudDeployment()

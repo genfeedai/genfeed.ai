@@ -22,6 +22,7 @@ import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { testConversationModelChoice } from '@api/services/router/conversation-model-choice.fixture';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import {
   ByokProvider,
   IngredientCategory,
@@ -394,6 +395,7 @@ function createWorld(
   };
 
   const service = new AvatarVideoGenerationService(
+    generationKindsWithOff(),
     {
       findOne: async (query: Record<string, unknown>) =>
         query.id === BRAND && query.organizationId === ORG

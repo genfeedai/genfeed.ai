@@ -1,5 +1,6 @@
 import { AiInfluencerService } from '@api/services/ai-influencer/ai-influencer.service';
 import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { FileInputType, IngredientStatus } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,6 +17,7 @@ describe('AiInfluencerService.createIngredientRecord', () => {
   };
 
   const service = new AiInfluencerService(
+    generationKindsWithOff(),
     {} as never,
     ingredientsService as never,
     {} as never,
@@ -110,6 +112,7 @@ describe('AiInfluencerService.generateCaption brand rules', () => {
   };
   const build = (harnessService: unknown) =>
     new AiInfluencerService(
+      generationKindsWithOff(),
       {} as never,
       {} as never,
       {} as never,

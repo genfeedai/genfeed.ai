@@ -21,6 +21,7 @@ import { ENGINE_VERIFIED_TEMPLATE_IDS } from '@api/collections/workflows/templat
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
 import { isWorkflowInputNodeType } from '@api/collections/workflows/workflow-node-predicates';
 import { isKnowledgeWorkflowAction } from '@api/services/agent-orchestrator/tools/knowledge-workflow-execution.util';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import {
   GENFEED_ACTION_NODE_TYPE,
@@ -172,6 +173,7 @@ function createProductionEngine(): WorkflowEngine {
       presentDependency(),
     ),
     new WorkflowMediaGenerationExecutorRegistrarService(
+      generationKindsWithOff(),
       helper,
       presentDependency(),
       new WorkflowMediaProviderPlanService(
@@ -211,6 +213,7 @@ function createProductionEngine(): WorkflowEngine {
     ),
     trendPublish,
     new WorkflowLipSyncExecutorRegistrarService(
+      generationKindsWithOff(),
       helper,
       presentDependency(),
       presentDependency(),
@@ -224,6 +227,7 @@ function createProductionEngine(): WorkflowEngine {
       presentDependency(),
     ),
     new WorkflowStoryExecutorRegistrarService(
+      generationKindsWithOff(),
       presentDependency(),
       presentDependency(),
       presentDependency(),

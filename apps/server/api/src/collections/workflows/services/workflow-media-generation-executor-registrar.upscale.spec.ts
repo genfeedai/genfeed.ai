@@ -1,6 +1,7 @@
 import { WorkflowMediaGenerationExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-generation-executor-registrar.service';
 import type { WorkflowUpscaleFunding } from '@api/collections/workflows/services/workflow-upscale-funding.service';
 import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import {
   AgentFailureReason,
   IngredientCategory,
@@ -124,6 +125,7 @@ function createWorld({
   };
   const engine = new WorkflowEngine();
   new WorkflowMediaGenerationExecutorRegistrarService(
+    generationKindsWithOff(),
     helper as never,
     { log: () => undefined } as never,
     {} as never,

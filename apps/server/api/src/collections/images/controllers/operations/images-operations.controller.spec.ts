@@ -9,6 +9,8 @@ import { MediaGenerationReceiptsService } from '@api/services/media-generation-r
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 
 vi.mock('@api/services/integrations/klingai/services/klingai.service', () => ({
   KlingAIService: class {},
@@ -254,6 +256,10 @@ describe('ImagesOperationsController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ImagesOperationsController],
       providers: [
+        {
+          provide: GenerationKindAccessService,
+          useValue: generationKindsWithOff(),
+        },
         {
           provide: AuthorizedMediaUrlService,
           useValue: { issueServerPublish: vi.fn() },

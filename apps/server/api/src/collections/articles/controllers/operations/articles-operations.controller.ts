@@ -1,5 +1,6 @@
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 /**
  * Articles Operations Controller
  * Handles the credit-billed article generation routes:
@@ -24,7 +25,6 @@ import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { ModelsService } from '@api/collections/models/services/models.service';
 import { baseModelKey } from '@api/collections/models/utils/model-key.util';
-import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import {
   Credits,
   DeferCreditsUntilModelResolution,
@@ -60,7 +60,6 @@ import { getUserRoomName } from '@libs/websockets/room-name.util';
 import {
   Body,
   Controller,
-  ForbiddenException,
   HttpException,
   HttpStatus,
   Param,
@@ -101,7 +100,7 @@ export class ArticlesOperationsController {
     private readonly brandsService: BrandsService,
     private readonly membersService: MembersService,
     private readonly modelsService: ModelsService,
-    private readonly organizationSettingsService: OrganizationSettingsService,
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly websocketService: NotificationsPublisherService,
     private readonly textTaskModel: TextTaskModelService,
   ) {}
@@ -137,17 +136,10 @@ export class ArticlesOperationsController {
     const generationType = dto.type || ArticleGenerationType.STANDARD;
     const isXArticle = generationType === ArticleGenerationType.X_ARTICLE;
 
-    // Check if article generation is enabled for this organization
-    const orgSettings =
-      await this.organizationSettingsService.ensureForOrganization(
-        user.organizationId,
-      );
-
-    if (!orgSettings.isGenerateArticlesEnabled) {
-      throw new ForbiddenException(
-        'Article generation is not enabled for this organization',
-      );
-    }
+    await this.generationKinds.assertGenerationKindAllowed(
+      user.organizationId,
+      'article',
+    );
 
     await this.assertGenerationModelOverrideSupported(dto.model);
 
