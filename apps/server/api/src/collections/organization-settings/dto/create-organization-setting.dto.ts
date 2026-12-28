@@ -337,7 +337,7 @@ export class CreateOrganizationSettingDto {
 
   @IsBoolean()
   @ApiProperty({
-    default: false,
+    default: true,
     description: 'Whether Telegram notifications are enabled',
     required: true,
   })
@@ -443,7 +443,7 @@ export class CreateOrganizationSettingDto {
   @IsNumber()
   @IsOptional()
   @Min(0)
-  @ApiProperty({ default: 5, required: false })
+  @ApiProperty({ default: 0, required: false })
   readonly brandsLimit?: number;
 
   @IsInt()

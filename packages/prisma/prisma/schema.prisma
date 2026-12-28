@@ -2051,7 +2051,7 @@ model OrganizationSetting {
   isWhitelabelEnabled            Boolean           @default(false)
   isVoiceControlEnabled          Boolean           @default(false)
   isNotificationsDiscordEnabled  Boolean           @default(false)
-  isNotificationsTelegramEnabled Boolean           @default(false)
+  isNotificationsTelegramEnabled Boolean           @default(true)
   isNotificationsEmailEnabled    Boolean           @default(true)
   isFleetNsfwVisible             Boolean           @default(false)
   isWatermarkEnabled             Boolean           @default(true)
