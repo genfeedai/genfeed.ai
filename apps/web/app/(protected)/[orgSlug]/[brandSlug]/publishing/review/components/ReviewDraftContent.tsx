@@ -38,6 +38,7 @@ import {
   getReviewItemBadgeStatus,
 } from './review-item.helpers';
 import { isHtmlText, isReadingFormat } from './review-piece.helpers';
+import { isLateDraft } from './review-schedule.helpers';
 import { isReadyToReview } from './review-state';
 
 const H1_PATTERN = /<h1[\s>]/i;
@@ -59,6 +60,7 @@ export default function ReviewDraftContent({
     post?.description?.trim() || item.caption?.trim() || item.prompt?.trim();
   const media = post ? buildPostMedia(post) : [];
   const mediaUrl = item.mediaUrl ?? media[0]?.url ?? null;
+  const plannedDate = post?.scheduledDate ?? item.scheduledDate;
   const brandLabel =
     brands.length > 1
       ? brands.find((brand) => getBrandEntityId(brand) === run.brandId)?.label
@@ -99,9 +101,9 @@ export default function ReviewDraftContent({
             getReviewFormatLabel(item.format, translate),
             platform ? formatPlatformLabel(platform) : null,
             brandLabel,
-            item.scheduledDate
+            plannedDate
               ? formatDateInTimezone(
-                  item.scheduledDate,
+                  plannedDate,
                   getBrowserTimezone(),
                   DATE_FORMATS.DISPLAY_DATETIME,
                 )
@@ -109,6 +111,11 @@ export default function ReviewDraftContent({
           ]}
           size="sm"
         />
+        {isLateDraft(item, plannedDate) ? (
+          <Badge casing="normal" variant="warning">
+            {translate('late.badge')}
+          </Badge>
+        ) : null}
         {isReadyToReview(item) ? null : (
           <Badge status={getReviewItemBadgeStatus(item)}>
             {formatReviewItemStatus(item, translate)}
