@@ -747,7 +747,6 @@ export class PostGroupsService {
         targets.filter((target) =>
           GROUP_ACTION_STATES.has(target.targetExecutionState),
         ),
-        group.baseContent,
         tx,
       );
 
