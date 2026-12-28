@@ -58,7 +58,21 @@ const RELATIONS = {
     organization: { from: 'organizationId', table: 'organization', to: 'id' },
   },
   creditReservation: { billingAccount },
-  organization: { billingAccount },
+  ingredient: {
+    metadata: { from: 'metadataId', table: 'metadata', to: 'id' },
+  },
+  organization: {
+    billingAccount,
+    creditReservations: {
+      from: 'id',
+      isMany: true,
+      table: 'creditReservation',
+      to: 'organizationId',
+    },
+  },
+  workflowExecution: {
+    workflow: { from: 'workflowId', table: 'workflow', to: 'id' },
+  },
 } as const;
 
 /** The access data of one organization, as the cache in Redis holds it. */
@@ -84,7 +98,10 @@ export function createCreditsWorld() {
     },
     relations: RELATIONS,
     unique: {
-      creditReservation: ['organizationId', 'idempotencyKey'],
+      creditReservation: {
+        columns: ['organizationId', 'idempotencyKey'],
+        where: { isDeleted: false },
+      },
       creditTransaction: {
         columns: ['idempotencyKey'],
         where: { isDeleted: false },
@@ -93,14 +110,18 @@ export function createCreditsWorld() {
   });
   /** What clients of the app were told, oldest first. */
   const events: Row[] = [];
+  /** The errors in the log, oldest first. */
+  const errors: string[] = [];
   /** The errors and warnings in the log, oldest first. */
   const problems: string[] = [];
-  /** The options of every transaction, oldest first. */
+  /** The options of every transaction asked for, oldest first. */
   const transactions: Row[] = [];
   let openTransactions = 0;
   const world = {
     /** Runs before each query, as `creditTransaction.create`. */
     onQuery: (_statement: string, _args: Row): void => {},
+    /** Runs before a transaction starts; throw to keep it from starting. */
+    onTransaction: (): void => {},
     /** Runs before an event goes out; throw to make Redis fail. */
     onPublish: (): void => {},
   };
@@ -127,6 +148,7 @@ export function createCreditsWorld() {
       name === '$transaction'
         ? async (work: (tx: unknown) => Promise<unknown>, options: Row) => {
             transactions.push(options);
+            world.onTransaction();
             openTransactions += 1;
             try {
               return await known.$transaction(work);
@@ -155,7 +177,10 @@ export function createCreditsWorld() {
   } as unknown as RedisService;
 
   const logger = createMockLogger({
-    error: (message: string) => problems.push(message),
+    error: (message: string) => {
+      errors.push(message);
+      problems.push(message);
+    },
     warn: (message: string) => problems.push(message),
   });
   const balances = new CreditBalanceService(prisma, logger);
@@ -214,6 +239,7 @@ export function createCreditsWorld() {
 
   return {
     cachedAccess,
+    errors,
     events,
     /** Adds a ledger row the wallet already counts. */
     record: (
