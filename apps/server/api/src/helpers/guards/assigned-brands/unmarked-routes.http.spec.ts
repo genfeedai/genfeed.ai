@@ -13,6 +13,7 @@ import { AssignedBrandsGuard } from '@api/helpers/guards/assigned-brands/assigne
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
+import { testId } from '@helpers/testing/test-id.helper';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { INestApplication } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
@@ -27,7 +28,7 @@ vi.mock('@genfeedai/config', async (original) => ({
 
 const NO_BRAND = 'No brand is assigned to you';
 
-const STRATEGY = '/agent-strategies/cmy6q1glm0007rr3fnf2egd3y';
+const STRATEGY = `/agent-strategies/${testId('strategy')}`;
 
 const assigned = { brands: [] as { id: string }[] };
 
