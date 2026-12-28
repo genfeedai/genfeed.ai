@@ -1,12 +1,15 @@
+import type { IPaginatedResponse } from '@genfeedai/contracts/interfaces';
 import type { Article } from '@models/content/article.model';
-import type { PublicListPageProps } from '@props/website/public-list-page.props';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { EmptyState } from '@ui/primitives/empty-state';
 import CreatorArticleGrid from '@web-components/creator/CreatorArticleGrid';
 
 interface ArticlesListProps {
   articles: Article[];
-  pagination?: PublicListPageProps['pagination'];
+  pagination?: Pick<
+    IPaginatedResponse<unknown>,
+    'page' | 'total' | 'totalPages'
+  >;
 }
 
 /**

@@ -289,13 +289,14 @@ describe('runCheckProductRouteInventory', () => {
     // The brand readiness page left: Accounts in the settings window replaced it.
     // The settings pages left: they only open in the Settings window.
     // The admin organization Settings page left: it is a window now.
+    // The website's /posts/:id page left: a post opens on its creator's profile.
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 31,
       issues: [],
       protectedPageCount: 216,
       protectedRouteCount: 248,
-      publicRouteCount: 165,
-      websitePublicRouteCount: 134,
+      publicRouteCount: 164,
+      websitePublicRouteCount: 133,
     });
   });
 });

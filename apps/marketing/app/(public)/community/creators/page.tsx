@@ -1,9 +1,12 @@
-import type { CommunityCreatorsRouteProps } from '@props/content/creator.props';
+import type { CommunityPostsRouteProps } from '@props/content/creator.props';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { EmptyState } from '@ui/primitives/empty-state';
 import CommunityCreatorCard from '@web-components/creator/CommunityCreatorCard';
 import { createPageMetadataWithCanonical } from '@web-components/og/marketing-metadata';
-import { getCommunityCreatorsPage } from '../community-loader';
+import {
+  getCommunityCreatorsPage,
+  resolveCommunityPage,
+} from '../community-loader';
 import CommunitySectionLayout from '../community-section-layout';
 
 // Revalidate every 60 seconds via ISR while preserving `?page` query behavior.
@@ -18,18 +21,13 @@ export const generateMetadata = createPageMetadataWithCanonical(
   '/community/creators',
 );
 
-/** `?page=3` reads page 3; anything else reads the first page. */
-function resolveCreatorsPage(rawPage: string | string[] | undefined): number {
-  const value = Array.isArray(rawPage) ? rawPage[0] : rawPage;
-  const page = Number.parseInt(value ?? '1', 10);
-  return Number.isFinite(page) && page > 0 ? page : 1;
-}
-
 export default async function CommunityCreatorsPage({
   searchParams,
-}: CommunityCreatorsRouteProps): Promise<React.ReactElement> {
+}: CommunityPostsRouteProps): Promise<React.ReactElement> {
   const { page: rawPage } = await searchParams;
-  const creators = await getCommunityCreatorsPage(resolveCreatorsPage(rawPage));
+  const creators = await getCommunityCreatorsPage(
+    resolveCommunityPage(rawPage),
+  );
 
   return (
     <CommunitySectionLayout

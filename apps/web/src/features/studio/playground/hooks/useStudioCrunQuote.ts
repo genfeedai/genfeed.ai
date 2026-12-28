@@ -1,6 +1,7 @@
 'use client';
 
 import type { useStudioCharacterMentions } from '@genfeedai/agent/hooks/use-studio-character-mentions';
+import type { CharacterMentionModelLimit } from '@genfeedai/helpers/content/character-mention.util';
 import { useMemo } from 'react';
 import type { usePromptCommandExtension } from '@/features/studio/components/prompt-editor/use-prompt-command-extension';
 import type { StudioCrunRestoreStatus } from '@/features/studio/playground/hooks/useStudioCrunRestore';
@@ -25,6 +26,7 @@ export interface UseStudioCrunQuoteParams
     | 'type'
   > {
   characterMentions: ReturnType<typeof useStudioCharacterMentions>['mentions'];
+  characterModelLimit: CharacterMentionModelLimit | undefined;
   crunRestoreStatus: StudioCrunRestoreStatus;
   hasKnowledgeSelection: boolean;
   isUploading: boolean;
@@ -50,6 +52,7 @@ export interface UseStudioCrunQuoteParams
 export function useStudioCrunQuote({
   brandId,
   characterMentions,
+  characterModelLimit,
   crunRestoreStatus,
   hasKnowledgeSelection,
   isUploading,
@@ -79,6 +82,7 @@ export function useStudioCrunQuote({
         ? prepareCrunGenerationIntent({
             document: promptDocumentRef.current,
             existingReferenceIds: resolvedReferences.imageReferenceIds,
+            modelLimit: characterModelLimit,
             prompt,
             resolvePromptCommands,
             resolveCharacterMentions,
@@ -97,6 +101,7 @@ export function useStudioCrunQuote({
       resolveCharacterMentions,
       quoteDocumentRevision,
       characterMentions,
+      characterModelLimit,
     ],
   );
   const crunRequest = useMemo(

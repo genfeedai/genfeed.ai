@@ -302,7 +302,6 @@ describe('PublicService', () => {
       ['findPublicBrandsPage', 'brands', Brand],
       ['findPublicPostsPage', 'posts', Post],
       ['findPublicArticlesPage', 'articles', Article],
-      ['findPublicIngredientsPage', 'posts/ingredients', Ingredient],
     ] as const;
 
     it.each(pageCases)(
@@ -351,17 +350,17 @@ describe('PublicService', () => {
     it('a failed page request reads as an empty first page', async () => {
       http.get.mockRejectedValue(new Error('network'));
 
-      await expect(
-        service.findPublicIngredientsPage({ limit: 12 }),
-      ).resolves.toEqual({
-        hasNext: false,
-        hasPrevious: false,
-        items: [],
-        page: 1,
-        pageSize: 12,
-        total: 0,
-        totalPages: 1,
-      });
+      await expect(service.findPublicPostsPage({ limit: 12 })).resolves.toEqual(
+        {
+          hasNext: false,
+          hasPrevious: false,
+          items: [],
+          page: 1,
+          pageSize: 12,
+          total: 0,
+          totalPages: 1,
+        },
+      );
     });
 
     describe('findAllPublicArticles', () => {
@@ -458,7 +457,6 @@ describe('PublicService', () => {
       ['getPublicImage', 'images/v_1', Image],
       ['getPublicMusic', 'musics/v_1', Music],
       ['getPublicArticle', 'articles/v_1', Article],
-      ['getPublicIngredient', 'posts/ingredients/v_1', Ingredient],
       ['getPublicPost', 'posts/v_1', Post],
     ] as const;
 
