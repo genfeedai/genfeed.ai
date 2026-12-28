@@ -8,7 +8,7 @@ export const BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE =
 
 /** The check can never read this draft, so trying it again does not help. */
 export const BRAND_POLICY_TEXT_TOO_LONG_DETAIL =
-  'The draft is too long for the Policy judge to read.';
+  'The draft is too long for the brand Policy check to read.';
 
 export const BRAND_POLICY_TEXT_TOO_LONG_MESSAGE =
   'This post is held because it is too long for the brand Policy check to read. Shorten it, or a member must approve it in the app before it can publish.';
