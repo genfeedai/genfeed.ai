@@ -17,7 +17,6 @@ const LABELS: Readonly<Record<string, string>> = {
   brandLabel: 'Brand',
   conversationType: 'Type',
   currentBalance: 'Credits available',
-  daysStalled: 'Days waiting',
   isOnboardingCompleted: 'Account setup complete',
   participantHandle: 'Handle',
   requestedByLabel: 'Requested by',

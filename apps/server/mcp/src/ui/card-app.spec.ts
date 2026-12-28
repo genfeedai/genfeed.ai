@@ -2810,8 +2810,8 @@ describe('an outlier shown as a post', () => {
     expect(post?.textContent).not.toContain('Your Account');
     expect(post?.textContent).toContain('Morning routine');
     expect(post?.textContent).toContain('8.4xtheir usual views');
-    expect(post?.textContent).toContain('910kviews');
-    expect(post?.textContent).toContain('61klikes');
+    expect(post?.textContent).toContain('910.0kviews');
+    expect(post?.textContent).toContain('61.0klikes');
     expect(post?.textContent).not.toMatch(/unavailable|undefined|NaN/i);
     expect(post?.textContent).toContain('Analyze');
   });

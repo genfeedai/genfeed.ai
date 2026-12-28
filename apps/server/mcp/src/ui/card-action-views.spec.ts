@@ -513,8 +513,8 @@ describe('cards the app already builds, shown over MCP', () => {
         '11s average watch',
       ]);
       expect(shown(outlier)).toEqual([
-        '910k views',
-        '61k likes',
+        '910.0k views',
+        '61.0k likes',
         '320 comments',
       ]);
     });

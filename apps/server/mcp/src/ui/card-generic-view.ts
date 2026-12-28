@@ -158,6 +158,9 @@ const LABEL_WORDS: Readonly<Record<string, string>> = {
   youtube: 'YouTube',
 };
 
+const PROPER_NAMES: ReadonlySet<string> = new Set(Object.values(LABEL_WORDS));
+const LABEL_PART_PATTERN = /\S+/g;
+
 function properNames(value: string): string {
   return value.replace(
     LABEL_WORD_PATTERN,
@@ -171,7 +174,9 @@ function labelOf(key: string): string {
 
 /** A label inside a sentence or after its parent: lower case, except names. */
 function innerLabel(label: string): string {
-  return properNames(label.toLowerCase());
+  return label.replace(LABEL_PART_PATTERN, (part) =>
+    PROPER_NAMES.has(part) ? part : part.toLowerCase(),
+  );
 }
 
 /** An operation as a heading: `get_stalled_items` → Stalled items. */

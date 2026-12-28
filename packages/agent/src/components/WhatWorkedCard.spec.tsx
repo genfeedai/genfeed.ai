@@ -96,7 +96,7 @@ describe('WhatWorkedCard', () => {
     const outlier = screen.getAllByTestId('what-worked-item')[1];
     expect(outlier.textContent).toContain('@creator');
     expect(outlier.textContent).not.toContain('@@creator');
-    expect(within(outlier).getByText('61k')).toBeTruthy();
+    expect(within(outlier).getByText('61.0k')).toBeTruthy();
     expect(within(outlier).queryByText('Unavailable')).toBeNull();
     expect(within(outlier).queryByText('Saves')).toBeNull();
     expect(within(outlier).queryByText('Comments')).toBeNull();

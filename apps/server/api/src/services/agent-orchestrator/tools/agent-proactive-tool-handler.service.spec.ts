@@ -61,6 +61,8 @@ describe('AgentProactiveToolHandler', () => {
       undefined,
       undefined,
       { postAnalytics: { findMany } } as never,
+      undefined,
+      undefined,
       { readPostFaces } as never,
     );
     const result = await handler.analyzePerformance(
