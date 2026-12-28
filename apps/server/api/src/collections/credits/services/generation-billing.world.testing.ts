@@ -133,6 +133,8 @@ export function createGenerationBillingWorld() {
     jobs,
     outcomes,
     polls,
+    queue,
+    quoteGroups,
     receipts,
     /** Stores an output, with the columns of its metadata row. */
     seedOutput: (id: string, columns: Row = {}, metadata: Row = {}) => {
