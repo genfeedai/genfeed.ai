@@ -306,7 +306,11 @@ export class HarnessProfilesService {
     const updated = await this.applyChange(
       organizationId,
       existing.id,
-      { ...columns, content: toPrismaJson(content) },
+      {
+        ...columns,
+        // A stored value the profile no longer models stays in the row.
+        content: toPrismaJson({ ...readRecord(existing.content), ...content }),
+      },
       change,
     );
 
@@ -592,7 +596,6 @@ export class HarnessProfilesService {
         isDefault: true,
         label: existing.label || draft.label,
         metadata: { ...existing.metadata, ...draft.metadata },
-        platforms: mergeUnique(existing.platforms, draft.platforms),
         thesis,
         voice: {
           ...existing.voice,
@@ -767,7 +770,6 @@ export class HarnessProfilesService {
       label: profile.label,
       metadata: readRecord(data.metadata),
       organization: profile.organizationId,
-      platforms: readStringArray(data.platforms),
       platformRules: readPlatformRules(data.platformRules),
       positioning: readPositioning(data.positioning),
       profileType: HARNESS_PROFILE_TYPE,
@@ -845,7 +847,6 @@ export class HarnessProfilesService {
       isDefault,
       label: dto.label,
       metadata: readRecord(dto.metadata),
-      platforms: readStringArray(dto.platforms),
       platformRules,
       profileType: HARNESS_PROFILE_TYPE,
       scope: this.readScope(dto.scope),

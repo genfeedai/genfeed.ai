@@ -70,11 +70,6 @@ export class UpsertHarnessProfileDto {
   isDefault?: boolean;
 
   @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
-  platforms?: string[];
-
-  @IsOptional()
   @ValidateNested()
   @Type(() => HarnessPlatformRulesDto)
   platformRules?: HarnessPlatformRulesDto;

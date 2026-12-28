@@ -258,6 +258,26 @@ describe('HarnessProfilesService brand rules', () => {
       ]);
     });
 
+    it('ignores a stored page-level platform list and scope, and keeps both on save', async () => {
+      const profile = await createLimited();
+      const stored = store.profiles[0];
+      stored.content = { ...stored.content, platforms: ['linkedin'] };
+
+      const updated = await service.update(
+        profile.id,
+        { guardrails: ['No hype', 'No jargon'] },
+        'org-1',
+      );
+
+      expect((await read('tiktok'))?.guardrails).toEqual([
+        'No hype',
+        'No jargon',
+        'Avoid phrase: game changer.',
+      ]);
+      expect(updated.scope).toBe('founder');
+      expect(store.profiles[0].content.platforms).toEqual(['linkedin']);
+    });
+
     it('counts a limited rule as already saved', async () => {
       await createLimited();
 

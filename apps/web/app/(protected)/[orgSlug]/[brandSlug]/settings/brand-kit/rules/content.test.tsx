@@ -239,7 +239,6 @@ describe('BrandContentRulesPage', () => {
       id: 'profile-1',
       isDefault: true,
       label: 'Acme Founder Voice',
-      platforms: ['linkedin'],
       platformRules: {
         guardrails: [{ platforms: ['linkedin'], text: 'No emoji' }],
       },
@@ -294,7 +293,6 @@ describe('BrandContentRulesPage', () => {
           guardrails: [{ platforms: ['linkedin'], text: 'No emoji' }],
           lineRules: [],
         },
-        platforms: ['linkedin'],
         scope: 'founder',
         voice: { bannedPhrases: [] },
       });

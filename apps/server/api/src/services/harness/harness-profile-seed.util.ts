@@ -45,7 +45,6 @@ export type HarnessProfileSeedPayload = {
   handles: Record<string, string>;
   isDefault: boolean;
   label: string;
-  platforms: string[];
   /** Every style, system and evaluation line of the seed, each in its own list. */
   rules: Required<IHarnessProfileRules>;
   scope: 'brand';
@@ -168,7 +167,6 @@ export function packSeedToProfilePayload(
     handles,
     isDefault: true,
     label: `${seed.brandName} harness`,
-    platforms: [],
     rules,
     scope: 'brand',
     seedRules: {

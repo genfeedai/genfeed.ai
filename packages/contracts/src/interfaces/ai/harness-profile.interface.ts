@@ -131,7 +131,6 @@ export interface IHarnessProfile extends IBaseEntity {
   scope: HarnessProfileScope;
   status: HarnessProfileStatus;
   isDefault: boolean;
-  platforms: string[];
   platformRules?: IHarnessProfilePlatformRules;
   handles: Record<string, string>;
   audience: string[];

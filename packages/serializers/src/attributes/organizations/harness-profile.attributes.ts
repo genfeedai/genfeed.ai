@@ -10,7 +10,6 @@ export const harnessProfileAttributes = createEntityAttributes([
   'scope',
   'status',
   'isDefault',
-  'platforms',
   'platformRules',
   'handles',
   'audience',

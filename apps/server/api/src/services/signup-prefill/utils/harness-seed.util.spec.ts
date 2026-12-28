@@ -92,14 +92,12 @@ describe('buildSignupHarnessProfile', () => {
     expect(dto.thesis).toBeUndefined();
     expect(dto.voice).toBeUndefined();
     expect(dto.examples).toBeUndefined();
-    expect(dto.platforms).toEqual([]);
     expect(dto.audience).toEqual([]);
   });
 
   it('carries the voice and example output the analysis produced', () => {
     const dto = buildSignupHarnessProfile({
       agentConfig: {
-        strategy: { platforms: ['linkedin'] },
         voice: {
           audience: ['founders'],
           sampleOutput: 'A short, concrete post.',
@@ -113,7 +111,6 @@ describe('buildSignupHarnessProfile', () => {
       brandLabel: 'Acme',
     });
 
-    expect(dto.platforms).toEqual(['linkedin']);
     expect(dto.audience).toEqual(['founders']);
     expect(dto.voice).toEqual({
       style: 'plain',
