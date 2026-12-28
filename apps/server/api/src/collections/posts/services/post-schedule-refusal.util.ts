@@ -60,6 +60,56 @@ export function scheduleRefusalError(error: unknown): IChannelTargetError {
   };
 }
 
+const REFUSAL_REASON_LIMIT = 600;
+
+interface HeldScheduleBody {
+  code?: unknown;
+  detail?: unknown;
+  holdReason: string;
+  violations?: unknown;
+}
+
+function readHeldScheduleBody(error: Error): HeldScheduleBody | null {
+  if (!(error instanceof HttpException)) return null;
+  const body = error.getResponse();
+  if (body === null || typeof body !== 'object') return null;
+  return typeof (body as HeldScheduleBody).holdReason === 'string'
+    ? (body as HeldScheduleBody)
+    : null;
+}
+
+/**
+ * Why a schedule was refused, for the release history. A publish hold's message
+ * says why the post is held but not which hold it was, its error code or the
+ * Policy rules it broke, so all of them are named.
+ */
+export function describeScheduleRefusal(error: unknown): string {
+  if (!(error instanceof Error)) return 'unknown error';
+  const hold = readHeldScheduleBody(error);
+  if (!hold) return error.message;
+  const rules = Array.isArray(hold.violations)
+    ? hold.violations
+        .map((violation: { detail?: unknown; rule?: unknown }) =>
+          [violation?.rule, violation?.detail]
+            .filter((part): part is string => typeof part === 'string')
+            .join(': '),
+        )
+        .filter((rule) => rule.length > 0)
+    : [];
+  const detail = typeof hold.detail === 'string' ? hold.detail : error.message;
+  const cause =
+    typeof hold.code === 'string'
+      ? `${hold.holdReason}, code ${hold.code}`
+      : hold.holdReason;
+  return [
+    `held for review (${cause})`,
+    detail,
+    ...(rules.length > 0 ? [`Rules: ${rules.join('; ')}`] : []),
+  ]
+    .join(' ')
+    .slice(0, REFUSAL_REASON_LIMIT);
+}
+
 type Destination = Pick<IChannelTarget, 'id' | 'credentialId' | 'platform'>;
 interface ReleaseApproval {
   release: { id: string; targets?: readonly Destination[] };

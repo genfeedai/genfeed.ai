@@ -201,7 +201,10 @@ export function createPostGroupsWorld({
         ? async (work: unknown) => {
             openTransactions += 1;
             try {
-              return await known.$transaction(work);
+              // A list of writes is already running: each is a query.
+              return Array.isArray(work)
+                ? await Promise.all(work)
+                : await known.$transaction(work);
             } finally {
               openTransactions -= 1;
             }
@@ -244,6 +247,25 @@ export function createPostGroupsWorld({
     contract,
     readiness,
   );
+  const postLifecycleService = new PostLifecycleService(prisma, logger, {
+    afterCommit: async () => {},
+    recordInTransaction: async (_tx: unknown, alert: RecordActivityInput) => {
+      alerts.push(alert);
+      return {
+        commit: { activities: [], inbox: [], pendingDeliveryIds: [] },
+      };
+    },
+  } as unknown as ActivityRecorderService);
+  const publishApprovalsService = new PublishApprovalsService(
+    prisma,
+    new AgentArtifactReferenceService(prisma, logger),
+    logger,
+    undefined,
+    {
+      assertPostPublishable: ({ postId }: { postId: string }) =>
+        world.onPolicyCheck(row('post', postId)),
+    } as unknown as IPublishApprovalHold,
+  );
   const service = new PostGroupsService(
     prisma,
     logger,
@@ -253,25 +275,8 @@ export function createPostGroupsWorld({
         jobs.push(job);
       },
     } as unknown as ScheduledPostWorkflowQueueService,
-    new PostLifecycleService(prisma, logger, {
-      afterCommit: async () => {},
-      recordInTransaction: async (_tx: unknown, alert: RecordActivityInput) => {
-        alerts.push(alert);
-        return {
-          commit: { activities: [], inbox: [], pendingDeliveryIds: [] },
-        };
-      },
-    } as unknown as ActivityRecorderService),
-    new PublishApprovalsService(
-      prisma,
-      new AgentArtifactReferenceService(prisma, logger),
-      logger,
-      undefined,
-      {
-        assertPostPublishable: ({ postId }: { postId: string }) =>
-          world.onPolicyCheck(row('post', postId)),
-      } as unknown as IPublishApprovalHold,
-    ),
+    postLifecycleService,
+    publishApprovalsService,
     persistence,
     contract,
     readiness,
@@ -317,7 +322,10 @@ export function createPostGroupsWorld({
     connect,
     isInTransaction: () => openTransactions > 0,
     jobs,
+    logger,
+    postLifecycleService,
     prisma,
+    publishApprovalsService,
     row,
     /** The rows of a table, oldest first. */
     rows: (table: string): readonly Row[] => tables.table(table),
