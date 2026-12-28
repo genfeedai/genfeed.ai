@@ -93,6 +93,8 @@ export interface CharacterMergePreview {
   isVoiceMoving: boolean;
   /** Duplicate's pictures that do not fit; they stay in the Library. */
   leftOutIngredientIds: string[];
+  /** Organizations the kept character is shared with; they see the added pictures. */
+  organizationNamesGainingPictures: string[];
   /** The kept character's pictures after the merge, in order. */
   referenceIngredientIds: string[];
   /** What uses the duplicate today and moves over. */

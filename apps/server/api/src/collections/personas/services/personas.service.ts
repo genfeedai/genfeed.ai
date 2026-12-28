@@ -394,11 +394,14 @@ export class PersonasService extends BaseService<
         })
       : 0;
 
-    const mergedFrom = await findMergedDuplicates(
-      this.prisma,
-      params.organizationId,
-      rows.map((row) => row.id),
-    );
+    // Old handles mean something in the brands that had them, so not without one.
+    const mergedFrom = params.brandId
+      ? await findMergedDuplicates(this.prisma, {
+          brandId: params.brandId,
+          keptIds: rows.map((row) => row.id),
+          organizationId: params.organizationId,
+        })
+      : new Map<string, { handle: string | null; id: string }[]>();
     const own = rows.flatMap((row) => {
       if (!row.handle) {
         return [];
@@ -489,6 +492,7 @@ export class PersonasService extends BaseService<
           select: {
             avatarIngredientId: true,
             handle: true,
+            id: true,
             references: PERSONA_REFERENCES_SELECT,
           },
           where: scopedWhere(params.organizationId, {
@@ -522,35 +526,40 @@ export class PersonasService extends BaseService<
       : [];
 
     // Every live reference of each handle, primary first.
-    const byHandle = new Map<string, string[]>();
+    const byHandle = new Map<string, { id: string; ingredientIds: string[] }>();
     for (const row of [...rows, ...grantedRows, ...mergedRows]) {
       if (!row.handle) {
         continue;
       }
-      byHandle.set(row.handle.toLowerCase(), orderedReferenceIdsFromRow(row));
+      byHandle.set(row.handle.toLowerCase(), {
+        id: row.id,
+        ingredientIds: orderedReferenceIdsFromRow(row),
+      });
     }
 
     // Handles in request order, each contributing all of its references in
     // position order. A caller that caps them uses `characters`, so one
-    // character's pictures never push out another's.
+    // character's pictures never push out another's. A character named by its
+    // own handle and by a merged one is still one character.
     const characters: CharacterHandlePictures[] = [];
-    const seenHandles = new Set<string>();
+    const seenCharacterIds = new Set<string>();
     const resolvedIngredientIds: string[] = [];
     const unresolvedHandles: string[] = [];
     const seenIds = new Set<string>();
     const seenUnresolved = new Set<string>();
     for (const handle of requested) {
       const normalized = handle.toLowerCase();
-      const ingredientIds = byHandle.get(normalized) ?? [];
-      if (ingredientIds.length === 0) {
+      const character = byHandle.get(normalized);
+      if (!character || character.ingredientIds.length === 0) {
         if (!seenUnresolved.has(normalized)) {
           seenUnresolved.add(normalized);
           unresolvedHandles.push(handle);
         }
         continue;
       }
-      if (!seenHandles.has(normalized)) {
-        seenHandles.add(normalized);
+      const { id, ingredientIds } = character;
+      if (!seenCharacterIds.has(id)) {
+        seenCharacterIds.add(id);
         characters.push({ handle: normalized, ingredientIds });
       }
       for (const ingredientId of ingredientIds) {

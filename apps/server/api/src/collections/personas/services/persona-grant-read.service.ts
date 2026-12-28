@@ -138,6 +138,7 @@ export class PersonaGrantReadService {
           select: {
             avatarIngredientId: true,
             handle: true,
+            id: true,
             references: PERSONA_REFERENCES_SELECT,
             ...OWNER_CHECK_PERSONA_SELECT,
           },

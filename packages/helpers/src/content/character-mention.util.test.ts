@@ -209,6 +209,29 @@ describe('character-mention.util', () => {
       });
     });
 
+    it('names a typed old handle next to a chip of the kept character', () => {
+      const result = applyCharacterMentionsToSubmit({
+        catalog,
+        document: {
+          content: [
+            {
+              attrs: { handle: 'anna', id: 'p1', label: 'Anna' },
+              type: 'characterMention',
+            },
+          ],
+          type: 'doc',
+        },
+        existingReferenceIds: [],
+        text: '@anna meets @anna-2.',
+      });
+
+      expect(result).toEqual({
+        notices: [],
+        referenceIds: ['img-1', 'img-2'],
+        text: 'Anna meets Anna.',
+      });
+    });
+
     it('prefers a live character that took the old handle', () => {
       const result = applyCharacterMentionsToSubmit({
         catalog: [

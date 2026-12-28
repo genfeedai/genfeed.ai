@@ -24,6 +24,7 @@ import { PrismaClient } from '@genfeedai/prisma';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import {
   type CallHandler,
@@ -46,7 +47,7 @@ vi.unmock('@prisma/adapter-pg');
 // Explicit opt-in only: an isolated migrated database, never DATABASE_URL.
 const connectionString = process.env.BILLING_ACCOUNT_SCOPE_TEST_DATABASE_URL;
 
-const { SELECTED_BRANDS } = PersonaAvailabilityMode;
+const { ALL_BRANDS, SELECTED_BRANDS } = PersonaAvailabilityMode;
 
 /**
  * One character per person, over HTTP against PostgreSQL. Controllers, brand
@@ -74,7 +75,12 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
           userId: id,
         }),
       );
+      // An API key keeps to its brands, whoever made it.
+      const keyBrand = req.headers['x-key-brand'];
       req.user = {
+        ...(keyBrand
+          ? { allowedBrandIds: [keyBrand], sharedCharactersIn: org }
+          : {}),
         ...(limit
           ? {
               allowedBrandIds: [...limit.brandIds],
@@ -284,6 +290,7 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
     await raw.tag.deleteMany({ where });
     await raw.ingredient.updateMany({ data: { personaId: null }, where });
     await raw.persona.deleteMany({ where });
+    await raw.credential.deleteMany({ where });
     await raw.ingredient.deleteMany({ where });
   });
 
@@ -638,6 +645,145 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
     },
   );
 
+  it('leaves a character open to all brands to somebody who can open them', async () => {
+    const kept = await createCharacter({ handle: 'anna', userId: owner });
+    const duplicate = await createCharacter({
+      availabilityMode: ALL_BRANDS,
+      handle: 'anna-2',
+      userId: owner,
+    });
+    const usage = (id: string) =>
+      call(owner, 'get', `/personas/${id}/usage`).set('x-key-brand', brandB);
+
+    const shared = await usage(duplicate.id).expect(200);
+    expect(shared.body.data.isUsedInOtherBrands).toBe(true);
+    const own = await usage(kept.id).expect(200);
+    expect(own.body.data.isUsedInOtherBrands).toBe(false);
+    for (const [keptId, duplicateId] of [
+      [kept.id, duplicate.id],
+      [duplicate.id, kept.id],
+    ]) {
+      await call(owner, 'post', `/personas/${keptId}/merge`)
+        .set('x-key-brand', brandB)
+        .send({ duplicateId })
+        .expect(403);
+      await expect(isLive(duplicateId)).resolves.toBe(true);
+    }
+
+    await call(owner, 'post', `/personas/${kept.id}/merge`)
+      .send({ duplicateId: duplicate.id })
+      .expect(200);
+  });
+
+  it('keeps old handles and ids of a shared duplicate working where it was used', async () => {
+    const duplicate = await createCharacter({
+      availabilityMode: SELECTED_BRANDS,
+      availableBrandIds: [brandB],
+      brandId: brandA,
+      handle: 'anna-2',
+      userId: owner,
+    });
+    const ownDuplicate = await createCharacter({ handle: 'anna-3' });
+    const kept = await createCharacter({ handle: 'anna', userId: owner });
+    for (const { id } of [duplicate, ownDuplicate]) {
+      await raw.persona.update({ data: { userId: owner }, where: { id } });
+      await call(owner, 'post', `/personas/${kept.id}/merge`)
+        .send({ duplicateId: id })
+        .expect(200);
+    }
+    const asMember = <T>(work: () => Promise<T>) =>
+      runWithTenantContext({ organizationId: org }, () =>
+        runWithBrandLimit([brandB], work, org),
+      );
+
+    const resolved = await asMember(() =>
+      personas.resolveCharacterHandles({
+        brandId: brandB,
+        handles: ['anna-2', 'anna'],
+        organizationId: org,
+      }),
+    );
+    // Two names of one person are one character.
+    expect(resolved.characters).toHaveLength(1);
+    expect(resolved.unresolvedHandles).toEqual([]);
+    await expect(
+      asMember(() =>
+        personas.findAvailableToBrand({
+          brandId: brandB,
+          organizationId: org,
+          personaId: duplicate.id,
+        }),
+      ),
+    ).resolves.toMatchObject({ id: kept.id });
+    const mentions = await call(member, 'get', '/personas/mentions').expect(
+      200,
+    );
+    expect(mentions.body.mentions[0].mergedFrom).toEqual(
+      expect.arrayContaining([
+        { handle: 'anna-2', id: duplicate.id },
+        { handle: 'anna-3', id: ownDuplicate.id },
+      ]),
+    );
+
+    // Brand A never had the other one, so its list does not offer that name.
+    const [inBrandA] = await runWithTenantContext({ organizationId: org }, () =>
+      personas.listCharacterMentions({ brandId: brandA, organizationId: org }),
+    );
+    expect(inBrandA.mergedFrom).toEqual([
+      { handle: 'anna-2', id: duplicate.id },
+    ]);
+  });
+
+  it('counts only accounts that are still connected', async () => {
+    const { id } = await createCharacter({ handle: 'anna' });
+    for (const isDeleted of [false, true]) {
+      await raw.credential.create({
+        data: {
+          brandId: brandB,
+          isDeleted,
+          organizationId: org,
+          personas: { connect: { id } },
+          platform: 'TWITTER',
+          userId: member,
+        },
+      });
+    }
+
+    const usage = await call(member, 'get', `/personas/${id}/usage`).expect(
+      200,
+    );
+    expect(usage.body.data.connectedAccountCount).toBe(1);
+  });
+
+  it('leaves an old single picture in the trash out of the plan, as the merge does', async () => {
+    const kept = await createCharacter({ handle: 'anna' });
+    await raw.personaReference.deleteMany({ where: { personaId: kept.id } });
+    await raw.ingredient.update({
+      data: { isDeleted: true },
+      where: { id: kept.pictures[0] },
+    });
+    const duplicate = await createCharacter({
+      handle: 'anna-2',
+      pictureCount: MAX_CHARACTER_REFERENCES,
+    });
+
+    const preview = await call(
+      member,
+      'get',
+      `/personas/${kept.id}/merge?duplicateId=${duplicate.id}`,
+    ).expect(200);
+    expect(preview.body.data).toMatchObject({
+      leftOutIngredientIds: [],
+      referenceIngredientIds: duplicate.pictures,
+    });
+    const merged = await call(member, 'post', `/personas/${kept.id}/merge`)
+      .send({ duplicateId: duplicate.id })
+      .expect(200);
+    expect(
+      merged.body.data.map((row: { ingredientId: string }) => row.ingredientId),
+    ).toEqual(duplicate.pictures);
+  });
+
   it('merges and deletes nothing the caller may not edit', async () => {
     const mine = await createCharacter({ handle: 'anna' });
     const colleagues = await createCharacter({
@@ -646,7 +792,7 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
     });
     const hidden = await createCharacter({ brandId: brandA, handle: 'anna-3' });
     const shared = await createCharacter({
-      availabilityMode: PersonaAvailabilityMode.ALL_BRANDS,
+      availabilityMode: ALL_BRANDS,
       brandId: brandA,
       handle: 'anna-4',
     });
@@ -736,6 +882,15 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
       .send({ duplicateId: duplicate.id })
       .expect(422);
     await expect(isLive(duplicate.id)).resolves.toBe(true);
+    // The other way round it may, after saying who will see the pictures.
+    const preview = await call(
+      owner,
+      'get',
+      `/personas/${duplicate.id}/merge?duplicateId=${kept.id}`,
+    ).expect(200);
+    expect(preview.body.data.organizationNamesGainingPictures).toEqual([
+      otherOrg,
+    ]);
     await call(owner, 'post', `/personas/${duplicate.id}/merge`)
       .send({ duplicateId: kept.id })
       .expect(200);

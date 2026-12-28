@@ -30,6 +30,7 @@ function build() {
             isAutopilotStopping: true,
             isVoiceMoving: false,
             leftOutIngredientIds: ['img-9'],
+            organizationNamesGainingPictures: ['Partner'],
             referenceIngredientIds: ['img-1', 'img-2'],
             usage: { ...usage, isUsedInOtherBrands: true },
           },
@@ -102,6 +103,7 @@ describe('merging and deleting characters through upload_media', () => {
     expect(text).toContain('1 picture of the duplicate will not fit');
     expect(text.match(/Also used in brands/g)).toHaveLength(1);
     expect(text).toContain('available to Beta too');
+    expect(text).toContain('gains are shared with Partner too');
     expect(text).toContain('autopilot of the duplicate stops');
     expect([...characters]).toEqual(['c1', 'c2']);
   });

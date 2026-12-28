@@ -182,10 +182,14 @@ export function applyCharacterMentionsToSubmit(
   params: CharacterMentionSubmitInput,
 ): CharacterMentionSubmitResult {
   const chipTokens = extractCharacterMentionTokens(params.document);
+  // A chip's own handle is the chip. Another handle of the same character, one
+  // of a merged duplicate, still has to become a name in the text.
   const typedTokens = findTypedCharacterMentions(
     params.text,
     params.catalog,
-    chipTokens,
+  ).filter(
+    ({ handle }) =>
+      !chipTokens.some((chip) => chip.handle.toLowerCase() === handle),
   );
   const tokens = [...chipTokens, ...typedTokens];
   const catalogById = new Map(
@@ -198,15 +202,19 @@ export function applyCharacterMentionsToSubmit(
   const seenCharacterIds = new Set<string>();
   const groups: CharacterPictureGroup[] = [];
   const notices: string[] = [];
-  let text = params.text;
+  // Typed handles match whole words, so they go before a chip whose handle
+  // starts one of them: `@anna` and `@anna-2`.
+  let text = typedTokens.reduce(replaceTypedHandle, params.text);
+  for (const chip of chipTokens) {
+    if (chip.handle) {
+      text = text
+        .split(`@${chip.handle}`)
+        .join(serializeCharacterMentionDisplayName(chip));
+    }
+  }
 
   for (const token of tokens) {
     const displayName = serializeCharacterMentionDisplayName(token);
-    if (typedTokens.includes(token)) {
-      text = replaceTypedHandle(text, token);
-    } else if (token.handle) {
-      text = text.split(`@${token.handle}`).join(displayName);
-    }
     const catalogItem = catalogById.get(token.id);
     if (catalogItem && seenCharacterIds.has(catalogItem.id)) {
       continue;

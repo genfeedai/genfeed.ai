@@ -92,7 +92,9 @@ export function orderedReferenceIdsFromRow(
 ): string[] {
   const references = row.references ?? [];
   if (references.length === 0) {
-    return row.avatarIngredientId ? [row.avatarIngredientId] : [];
+    return row.avatarIngredientId && !row.avatarIngredient?.isDeleted
+      ? [row.avatarIngredientId]
+      : [];
   }
   const ids: string[] = [];
   for (const reference of [...references].sort(
