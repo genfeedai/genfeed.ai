@@ -271,6 +271,7 @@ function createWorld() {
     testMediaTaskModel(),
     {
       resolveCharacterHandles: async () => ({
+        characters: [],
         resolvedIngredientIds: [],
         unresolvedHandles: [],
       }),

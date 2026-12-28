@@ -1,3 +1,4 @@
+import type { StudioCharacterMentionSubmitInput } from '@genfeedai/agent/types/mention.types';
 import type { SavedGenerationModel } from '@genfeedai/agent/utils/generation-model-choice.util';
 import type { IngredientFormat } from '@genfeedai/contracts';
 import type { SeasonalPreset } from '@genfeedai/contracts/constants/seasonal-presets.constant';
@@ -415,6 +416,7 @@ export interface StudioGenerationSummaryProps {
 export interface PrepareCrunGenerationIntentProps {
   document: unknown;
   existingReferenceIds: readonly string[];
+  modelLimit?: StudioCharacterMentionSubmitInput['modelLimit'];
   prompt: string;
   resolvePromptCommands: (prompt: string) => {
     content: string;
@@ -423,6 +425,7 @@ export interface PrepareCrunGenerationIntentProps {
   resolveCharacterMentions: (input: {
     document: unknown;
     existingReferenceIds: readonly string[];
+    modelLimit?: StudioCharacterMentionSubmitInput['modelLimit'];
     text: string;
   }) => CharacterMentionSubmitResult;
 }

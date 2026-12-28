@@ -12,34 +12,30 @@ const findPublicBrandsPage =
       sortBy?: string;
     }) => Promise<IPaginatedResponse<Brand>>
   >();
-const findPublicVideosPage = vi.fn();
-const findPublicImagesPage = vi.fn();
+const findPublicPostsPage = vi.fn();
 
 vi.mock('@services/external/public.service', () => ({
   PublicService: {
     getInstance: () => ({
       findPublicBrandsPage,
-      findPublicImagesPage,
-      findPublicVideosPage,
+      findPublicPostsPage,
     }),
   },
-}));
-
-vi.mock('@public/models/models-loader', () => ({
-  getPublicModels: async () => null,
 }));
 
 vi.mock('@web-components/home/_footer', () => ({
   default: () => null,
 }));
 
-vi.mock('@ui/lazy/masonry/LazyMasonry', () => ({
-  LazyMasonryImage: () => null,
-  LazyMasonryVideo: () => null,
-}));
-
 const { default: CommunityCreatorsPage } = await import('./creators/page');
 const { default: CommunityVideosPage } = await import('./videos/page');
+const { default: CommunityImagesPage } = await import('./images/page');
+const { default: CommunityPostsPage } = await import('../posts/page');
+// Section pages hand their query to this async part, which a client render
+// cannot await, so the tests render it directly.
+const { default: CommunityPostsSection } = await import(
+  './community-posts-section'
+);
 
 function emptyPage<T>(): IPaginatedResponse<T> {
   return {
@@ -81,8 +77,7 @@ beforeEach(() => {
       totalPages,
     };
   });
-  findPublicVideosPage.mockResolvedValue(emptyPage());
-  findPublicImagesPage.mockResolvedValue(emptyPage());
+  findPublicPostsPage.mockResolvedValue(emptyPage());
 });
 
 async function renderCreators(page?: string): Promise<void> {
@@ -130,70 +125,92 @@ describe('community creators page', () => {
   });
 });
 
-function videosOf(
-  brand: Brand,
-  videos: { createdAt: string; id: string; viewCount: number }[],
-): IPaginatedResponse<unknown> {
+type SectionPage = typeof CommunityVideosPage;
+
+async function renderSection(Page: SectionPage, page?: string): Promise<void> {
+  const section = Page({
+    searchParams: Promise.resolve(page ? { page } : {}),
+  }) as ReactElement<Parameters<typeof CommunityPostsSection>[0]>;
+  render(await CommunityPostsSection(section.props));
+}
+
+/** An uploaded reel: media a creator never marked public in the Library. */
+function reel(id: string, brand: Brand, ingredientUrl?: string) {
   return {
-    ...emptyPage(),
-    items: videos.map((video) => ({
-      ...video,
-      brand: { id: brand.id, slug: brand.slug },
-      status: 'generated',
-    })),
+    brand: { id: brand.id, slug: brand.slug },
+    createdAt: '2026-12-27T00:00:00.000Z',
+    id,
+    ingredients: [
+      {
+        category: 'VIDEO',
+        id: `media-${id}`,
+        ingredientUrl,
+        status: 'UPLOADED',
+      },
+    ],
+    label: id,
+    platform: 'instagram',
   };
 }
 
-async function renderVideos(sort?: string): Promise<void> {
-  render(
-    (await CommunityVideosPage({
-      searchParams: Promise.resolve(sort ? { sort } : {}),
-    })) as ReactElement,
-  );
-}
+describe('community post walls', () => {
+  it.each([
+    ['videos', CommunityVideosPage, 'Videos', { media: 'video' }],
+    ['images', CommunityImagesPage, 'Images', { media: 'image' }],
+    ['posts', CommunityPostsPage, 'Posts', {}],
+  ])(
+    '%s asks for its own posts, each once, and marks its tab',
+    async (_, Page, title, query) => {
+      await renderSection(Page, '2');
 
-describe('community videos page', () => {
-  it('shows the videos the API ranked across every creator, naming who made each', async () => {
-    findPublicVideosPage.mockResolvedValue({
+      expect(findPublicPostsPage).toHaveBeenCalledWith({
+        isGrouped: 'true',
+        limit: 48,
+        page: 2,
+        ...query,
+      });
+      expect(
+        screen.getByRole('heading', { level: 1, name: title }),
+      ).toBeInTheDocument();
+      expect(
+        within(screen.getByRole('navigation', { name: 'Community' })).getByRole(
+          'link',
+          { name: title },
+        ),
+      ).toHaveAttribute('aria-current', 'page');
+    },
+  );
+
+  it('shows uploaded media from a public post, linked to that post', async () => {
+    findPublicPostsPage.mockResolvedValue({
       ...emptyPage(),
-      items: [
-        ...videosOf(ACME, [
-          { createdAt: '2026-11-08', id: 'video-b', viewCount: 40 },
-        ]).items,
-        ...videosOf(SHAYLA, [
-          { createdAt: '2026-11-01', id: 'video-a', viewCount: 5 },
-        ]).items,
-      ],
+      items: [reel('padel', ACME, 'https://cdn.example.com/padel.mp4')],
+      total: 1,
     });
 
-    await renderVideos('views');
-
-    expect(findPublicVideosPage).toHaveBeenCalledWith(
-      expect.objectContaining({ hasPublicCreator: 'true', sortBy: 'views' }),
-    );
-    expect(
-      screen
-        .getAllByRole('link', { name: /^@/ })
-        .map((link) => link.textContent),
-    ).toEqual(['@acme', '@shayla']);
-    expect(screen.getByRole('button', { name: 'Most viewed' })).toBeVisible();
-  });
-
-  it('reads an unknown order as newest first', async () => {
-    await renderVideos('loudest');
-
-    expect(findPublicVideosPage).toHaveBeenCalledWith(
-      expect.objectContaining({ sortBy: 'newest' }),
-    );
-    expect(screen.getByRole('button', { name: 'Newest' })).toBeVisible();
-  });
-
-  it('invites creators to share when there are no public videos', async () => {
-    await renderVideos();
+    await renderSection(CommunityVideosPage);
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Videos' }),
-    ).toBeInTheDocument();
+      screen.getByRole('link', { name: 'Instagram: padel' }),
+    ).toHaveAttribute('href', '/@acme/posts/padel');
+    expect(screen.queryByText('Nothing here yet')).not.toBeInTheDocument();
+  });
+
+  it('leaves out a video whose public copy is not ready yet', async () => {
+    findPublicPostsPage.mockResolvedValue({
+      ...emptyPage(),
+      items: [reel('preparing', ACME)],
+      total: 1,
+    });
+
+    await renderSection(CommunityVideosPage);
+
+    expect(screen.queryByRole('link', { name: /preparing/ })).toBeNull();
+  });
+
+  it('says how to appear when there are no public videos', async () => {
+    await renderSection(CommunityVideosPage);
+
     expect(screen.getByText('Nothing here yet')).toBeInTheDocument();
   });
 });
