@@ -5,7 +5,9 @@ import {
   withRunBrandLimit,
   withStoredBrandLimit,
 } from '@api/collections/workflow-executions/services/run-brand-limit.util';
+import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { MemberRole, WorkflowExecutionTrigger } from '@genfeedai/contracts';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   getFullBrandLimit,
   runWithBrandLimit,
@@ -365,5 +367,39 @@ describe('a run an owner or admin starts, when their role changed since', () => 
         metadata: { everyBrandHeldByUserId: 'user-1' },
       }),
     ).resolves.toBe('every brand');
+  });
+
+  it('is recorded on the run it creates', async () => {
+    let created: { result?: unknown } = {};
+    const service = new WorkflowExecutionsService(
+      asPrismaService({
+        member: {
+          findFirst: async () => ({ role: { key: MemberRole.OWNER } }),
+        },
+        workflow: { findFirst: async () => ({ platformSeedKey: 'seed' }) },
+        workflowExecution: {
+          create: async ({ data }: { data: { result: unknown } }) => {
+            created = data;
+            return { id: 'run-1', ...data };
+          },
+        },
+        workflowVersion: { findFirst: async () => null },
+      }),
+      createMockLogger() as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    await service.createExecution('user-1', 'org-1', {
+      trigger: WorkflowExecutionTrigger.API,
+      workflowId: 'workflow-1',
+      workflowVersionId: 'version-1',
+    });
+
+    expect(created.result).toMatchObject({
+      metadata: { everyBrandHeldByUserId: 'user-1' },
+    });
   });
 });
