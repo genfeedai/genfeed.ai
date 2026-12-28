@@ -1,6 +1,6 @@
 import type { SchedulerTx } from '@api/collections/post-groups/services/post-group.types';
 import { reapproveEditedTarget } from '@api/collections/post-groups/services/post-group-approvals.util';
-import { ATTACHMENT_POST_LABEL_SUFFIXES } from '@api/collections/post-groups/services/post-group-attachment-posts.util';
+import { ATTACHMENT_POST_WHERE } from '@api/collections/post-groups/services/post-group-attachment-posts.util';
 import type { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import type { PostGroupTargetOperationDependencies } from '@api/collections/post-groups/services/post-group-target.operations';
 import { scopedWhere } from '@api/index';
@@ -75,9 +75,7 @@ export const moveCommentRows = traced(
     await tx.post.updateMany({
       data: { targetExecutionState: nextState },
       where: scopedWhere(organizationId, {
-        OR: ATTACHMENT_POST_LABEL_SUFFIXES.map((suffix) => ({
-          label: { endsWith: suffix },
-        })),
+        ...ATTACHMENT_POST_WHERE,
         parentId,
         targetExecutionState: { in: [...fromStates] },
       }),
