@@ -186,6 +186,19 @@ describe('PostGroupsService with an API key and on edits', () => {
         ),
       ).rejects.toMatchObject(needs(needed));
       expect(stored()).toEqual(before);
+
+      // The same answer for a post that is not there: a key without the right
+      // cannot find out which posts exist.
+      await expect(
+        world.service.updateTarget(
+          ORG,
+          MEMBER,
+          'no-release',
+          'no-post',
+          body,
+          key(held),
+        ),
+      ).rejects.toMatchObject(needs(needed));
     });
   });
 
