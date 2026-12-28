@@ -1,5 +1,5 @@
+import type { FalVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
 import { ReplicateVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/replicate-video-generation-provider.adapter';
-import type { VideoGenerationProviderAdapter } from '@api/collections/videos/services/video-generation.types';
 import { VideoGenerationProviderDispatchService } from '@api/collections/videos/services/video-generation-provider-dispatch.service';
 import type { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { WorkflowVideoDispatchService } from '@api/collections/workflows/services/workflow-video-dispatch.service';
@@ -19,7 +19,7 @@ const absent = <T>(): T => ({ supports: () => false }) as unknown as T;
 
 /** The real video route over provider stand-ins; nothing leaves the process. */
 export function createWorkflowVideoDispatch(options: {
-  fal?: VideoGenerationProviderAdapter;
+  fal?: FalVideoGenerationProviderAdapter;
   helper: WorkflowEngineExecutorHelperService;
   polls?: Pick<VideoGenerationPollSchedulerService, 'schedule'>;
   prisma?: PrismaService;

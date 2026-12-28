@@ -132,11 +132,11 @@ import {
 } from '@api/collections/workflows/workflows.tokens';
 import { WorkflowsCoreModule } from '@api/collections/workflows/workflows-core.module';
 import { MarketplaceIntegrationModule } from '@api/marketplace-integration/marketplace-integration.module';
+import { QueuesModule } from '@api/queues/core/queues.module';
 import { HeygenPollQueueService } from '@api/queues/heygen-poll/heygen-poll-queue.service';
 import { AutonomousPublishingModule } from '@api/services/autonomous-publishing/autonomous-publishing.module';
 import { ContentEngineModule } from '@api/services/content-engine/content-engine.module';
 import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
-import { QueuesModule } from '@api/queues/core/queues.module';
 import { FileQueueModule } from '@api/services/files-microservice/queue/file-queue.module';
 import { ContentHarnessModule } from '@api/services/harness/harness.module';
 import { MediaPromptEnhancementModule } from '@api/services/harness/media-prompt-enhancement.module';
