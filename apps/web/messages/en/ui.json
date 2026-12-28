@@ -167,6 +167,7 @@
     "submitting": "Submitting"
   },
   "promptBarSubmitSlot": {
+    "voiceInput": "Voice input: 1 credit per {seconds} seconds, up to {minutes} minutes",
     "stop": "Stop"
   },
   "postDraft": {
@@ -392,6 +393,7 @@
     "on": "On",
     "organization": "Organization",
     "organizationHint": "Applies to every brand unless a brand overrides it.",
+    "organizationManagersOnly": "Only owners and admins can change this for the whole workspace.",
     "organizationLabel": "Organization prompt enhancement",
     "palette": {
       "absent": "Not found",
@@ -921,7 +923,11 @@
       "updatedAt": "Updated At"
     }
   },
+  "buyerOnly": {
+    "askOwner": "An owner or admin can do this."
+  },
   "creditsStatus": {
+    "askOwner": "Ask an owner or admin",
     "buyCredits": "Buy credits",
     "lowLabel": "Usage running low",
     "lowMessage": "Top up so generations and automations do not get blocked.",
@@ -2050,8 +2056,6 @@
     "unsupported": "{property}: {channel} accepts {limit}. This video is {actual}.",
     "convert": "Convert for {channel}",
     "convertAgain": "Convert again",
-    "always": "Always convert automatically for {channel}",
-    "copyNote": "Makes a copy for this channel only. Your original stays the same.",
     "autoNote": "A copy for this channel will be made when you schedule the post. Your original stays the same.",
     "notConvertible": "Converting cannot fix this without changing the content. Choose or export another version.",
     "unavailable": "Videos cannot be converted for this channel yet. Choose or export another version.",
@@ -2066,9 +2070,6 @@
     "failed": "The post will not be sent with the original.",
     "failedAttached": "The post will not be sent with the original. Convert again, then schedule the post again.",
     "convertError": "The conversion could not be started. Try again.",
-    "settingError": "The setting could not be saved. Try again.",
-    "settingLabel": "Convert videos automatically",
-    "settingDescription": "When a video is over this channel’s limits, a copy that fits is made when you schedule the post. Your original stays the same.",
     "properties": {
       "aspectRatio": "Shape",
       "audioCodec": "Audio format",

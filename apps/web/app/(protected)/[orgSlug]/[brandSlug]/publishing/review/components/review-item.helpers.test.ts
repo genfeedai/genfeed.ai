@@ -8,7 +8,6 @@ import {
   formatReviewItemStatus,
   getReviewItemBadgeStatus,
   getReviewItemTitle,
-  isReviewItemSelectable,
 } from './review-item.helpers';
 
 const baseItem = {
@@ -29,7 +28,7 @@ const translate = createTranslator({
 });
 
 describe('review-item.helpers', () => {
-  it('formats review statuses for the queue table', () => {
+  it('formats review statuses for the page', () => {
     expect(formatReviewItemStatus(baseItem, translate)).toBe('Ready');
     expect(
       formatReviewItemStatus(
@@ -57,7 +56,7 @@ describe('review-item.helpers', () => {
         },
         translate,
       ),
-    ).toBe('Rejected');
+    ).toBe('Refused');
     expect(
       formatReviewItemStatus(
         {
@@ -66,7 +65,7 @@ describe('review-item.helpers', () => {
         },
         translate,
       ),
-    ).toBe('Rejected');
+    ).toBe('Refused');
   });
 
   it('prefers caption, then prompt, then draft fallback for the title', () => {
@@ -92,16 +91,6 @@ describe('review-item.helpers', () => {
         translate,
       ),
     ).toBe('Draft post');
-  });
-
-  it('only marks completed ready items as selectable', () => {
-    expect(isReviewItemSelectable(baseItem)).toBe(true);
-    expect(
-      isReviewItemSelectable({
-        ...baseItem,
-        status: TurboRunItemStatus.PENDING,
-      }),
-    ).toBe(false);
   });
 
   it('builds a target preview from the stored platform and media', () => {

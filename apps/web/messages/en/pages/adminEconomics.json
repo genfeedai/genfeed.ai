@@ -74,6 +74,7 @@
     "details": "{provider} details",
     "unavailableGroup": "Balance not available ({count})",
     "success": "Last success · UTC",
+    "refusedSince": "Refused for credit since {time} UTC",
     "refusal": "Last credit refusal · UTC",
     "spend": "Estimated spend · 30 days",
     "billing": "Open {provider} billing",

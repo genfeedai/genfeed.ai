@@ -49,6 +49,7 @@ export const PRISMA_CREDENTIAL_PLATFORM_VALUES = [
   'GHOST',
   'SHOPIFY',
   'BEEHIIV',
+  // Database-only label. Preserve the platform predicate on historical reads.
   'UNIPILE',
   'DEVTO',
   'RESTREAM',

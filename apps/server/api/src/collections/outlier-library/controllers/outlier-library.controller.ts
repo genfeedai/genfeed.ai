@@ -5,6 +5,7 @@ import {
 import { OutlierLibraryService } from '@api/collections/outlier-library/services/outlier-library.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { serializeCollection } from '@api/helpers/utils/response/response.util';
 import { OutlierLibraryPostSerializer } from '@genfeedai/serializers';
@@ -17,6 +18,7 @@ import type { Request } from 'express';
  * creator's typical post. The list is the same for every organization, so
  * there is no tenant filter; the platform tables carry no organization column.
  */
+@WithoutBrandLimit('shared-catalog')
 @ApiTags('Outlier library')
 @OrganizationModule('discovery')
 @Controller('outlier-library')
@@ -27,11 +29,16 @@ export class OutlierLibraryController {
   @ApiKeyReadAccess()
   @Get()
   async list(@Req() request: Request, @Query() query: OutlierLibraryQueryDto) {
-    return serializeCollection(
+    const page = await this.library.listOutlierPage(query);
+    const response = serializeCollection(
       request,
       OutlierLibraryPostSerializer,
-      await this.library.listOutlierPage(query),
+      page,
     );
+    return {
+      ...response,
+      meta: { ...response.meta, captionOpenings: page.captionOpenings },
+    };
   }
 
   /**

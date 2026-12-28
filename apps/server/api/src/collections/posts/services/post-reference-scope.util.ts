@@ -38,17 +38,19 @@ function distinct(ids: readonly string[]): string[] {
   return [...new Set(ids.map((id) => String(id)))];
 }
 
+type PostMedia = { id: string; category: string | null }[];
+
 async function assertMediaInOrganization(
   client: PostReferenceClient,
   organizationId: string,
   ingredients: readonly string[],
   editedPostId?: string,
-): Promise<void> {
+): Promise<PostMedia> {
   const wanted = distinct(ingredients);
-  if (wanted.length === 0) return;
+  if (wanted.length === 0) return [];
   // tenant-scope-ignore: filtered by organizationId below; only the edited post may keep media deleted from the Library since
   const found = await client.ingredient.findMany({
-    select: { id: true },
+    select: { category: true, id: true },
     where: {
       ...attachableMediaWhere(
         organizationId,
@@ -58,13 +60,14 @@ async function assertMediaInOrganization(
       organizationId,
     },
   });
-  const owned = new Set(found.map((row) => row.id));
+  const owned = new Map(found.map((row) => [row.id, row.category]));
   const missing = wanted.find((id) => !owned.has(id));
   if (missing !== undefined) {
     throw new BadRequestException(
       `Ingredient ${missing} ${NOT_IN_ORGANIZATION}`,
     );
   }
+  return ingredients.map((id) => ({ id, category: owned.get(id) ?? null }));
 }
 
 async function assertTagsInOrganization(
@@ -127,15 +130,15 @@ export const assertPostReferencesInOrganization = traced(
     organizationId: string,
     references: PostReferenceIds,
     editedPostId?: string,
-  ): Promise<void> => {
-    if (references.ingredients?.length) {
-      await assertMediaInOrganization(
-        client,
-        organizationId,
-        references.ingredients,
-        editedPostId,
-      );
-    }
+  ): Promise<PostMedia> => {
+    const media = references.ingredients?.length
+      ? await assertMediaInOrganization(
+          client,
+          organizationId,
+          references.ingredients,
+          editedPostId,
+        )
+      : [];
     if (references.tags?.length) {
       await assertTagsInOrganization(client, organizationId, references.tags);
     }
@@ -173,6 +176,7 @@ export const assertPostReferencesInOrganization = traced(
       });
       if (!run) throw notInOrganization('Content run', references.contentRunId);
     }
+    return media;
   },
 );
 
@@ -185,7 +189,7 @@ export const assertNewPostReferences = traced(
   async (
     client: PostReferenceClient,
     post: PostReferenceIds & { organizationId?: string | null },
-  ): Promise<void> => {
+  ): Promise<PostMedia> => {
     if (
       !post.ingredients?.length &&
       !post.tags?.length &&
@@ -194,7 +198,7 @@ export const assertNewPostReferences = traced(
       !post.credentialId &&
       !post.contentRunId
     ) {
-      return;
+      return [];
     }
     if (!post.organizationId) {
       // Only media, tags and a persona are refused here. Without an
@@ -205,8 +209,12 @@ export const assertNewPostReferences = traced(
           'A post that links media, tags or a persona needs an organization id.',
         );
       }
-      return;
+      return [];
     }
-    await assertPostReferencesInOrganization(client, post.organizationId, post);
+    return assertPostReferencesInOrganization(
+      client,
+      post.organizationId,
+      post,
+    );
   },
 );

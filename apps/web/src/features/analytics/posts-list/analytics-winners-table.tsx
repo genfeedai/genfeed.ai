@@ -4,6 +4,7 @@ import type {
   IWinnerPost,
   WinnerSignalEvidence,
 } from '@genfeedai/contracts/interfaces';
+import { tierVariant } from '@genfeedai/helpers/analytics/outlier-badges.helper';
 import { formatNumberWithCommas } from '@helpers/formatting/format/format.helper';
 import type { TableAction, TableColumn } from '@props/ui/display/table.props';
 import Table from '@ui/display/table/Table';
@@ -92,9 +93,7 @@ export default function AnalyticsWinnersTable({
                 key={evidence.signal}
                 className="flex flex-wrap items-center gap-2 text-xs"
               >
-                <Badge
-                  variant={evidence.tier === 'breakout' ? 'success' : 'info'}
-                >
+                <Badge variant={tierVariant(evidence.tier)}>
                   {translate(`tiers.${evidence.tier}`)}
                 </Badge>
                 <span>

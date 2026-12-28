@@ -16,6 +16,7 @@ import { WebhooksMediaModule } from '@api/endpoints/webhooks/webhooks-media.modu
 import { AgentEventWaitService } from '@api/services/agent-event-run/agent-event-wait.service';
 import { ByokModule } from '@api/services/byok/byok.module';
 import { CacheModule } from '@api/services/cache/cache.module';
+import { ProviderCreditAlertsModule } from '@api/services/integrations/_shared/provider-credit-alerts.module';
 import { CrunContractImportService } from '@api/services/integrations/crun/contracts/crun-contract-import.service';
 import { CrunModule } from '@api/services/integrations/crun/crun.module';
 import { CrunClient } from '@api/services/integrations/crun/crun-client.service';
@@ -74,6 +75,8 @@ describe('PlatformSchedulesModule', () => {
       ],
     })
       .overrideModule(ByokModule)
+      .useModule(EmptyDependencyFixtureModule)
+      .overrideModule(ProviderCreditAlertsModule)
       .useModule(EmptyDependencyFixtureModule)
       .overrideModule(CacheModule)
       .useModule(EmptyDependencyFixtureModule)

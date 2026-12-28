@@ -53,7 +53,8 @@
       "lastRunFailed": "Last run failed",
       "paused": "Paused",
       "pausedAfterFailures": "Paused after {count, plural, one {# failed run} other {# failed runs}}",
-      "pausedLowCredits": "Paused: usage running low"
+      "pausedLowCredits": "Paused: usage running low",
+      "pausedWithoutBrand": "Paused: its person lost this brand"
     },
     "topUp": "Top up"
   },
@@ -156,12 +157,12 @@
     }
   },
   "agentDetail": {
+    "loadOlder": "Load older activity",
     "dailyVideos": {
-      "budget": "Daily budget",
-      "count": "Videos per day",
+      "count": "Videos a day",
       "countOff": "Off",
       "off": "Turn on daily videos to get new ones to approve every day, based on your brand, news and trends.",
-      "on": "Every video waits for your approval. The budget covers everything this agent makes, so a small one means fewer videos that day.",
+      "on": "Every video waits for your approval. A small daily spending limit means fewer videos that day.",
       "saveError": "Could not save the daily video plan",
       "saved": "Daily video plan saved",
       "style": "Style",
@@ -172,7 +173,8 @@
         "product_demo": "Product demo",
         "ugc": "User-generated (UGC)"
       },
-      "title": "Daily videos"
+      "title": "Daily videos",
+      "styleHelp": "The look the videos follow."
     },
     "activate": "Activate",
     "activityDailyReport": "Daily report",
@@ -202,6 +204,27 @@
     "execution": "Execution {id}",
     "executionsError": "Could not load agent executions.",
     "failures": "Failures",
+    "limits": {
+      "title": "Limits",
+      "runs": "Runs",
+      "postsPerWeek": "Posts a week",
+      "publishedPerWeek": "Published a week",
+      "draftsReady": "Drafts kept ready",
+      "spendPerDay": "Spending a day",
+      "spendPerWeek": "Spending a week",
+      "noLimit": "No limit",
+      "runsHelp": "How often the agent starts work.",
+      "postsPerWeekPace": "The agent's own runs make at most {count} a day. Drafts waiting in Approvals count, refused ones do not.",
+      "postsPerWeekHelp": "Drafts waiting in Approvals count, refused ones do not.",
+      "postsPerWeekInvalid": "Enter a whole number from 1 to 100.",
+      "publishedPerWeekHelp": "The most this agent may publish in a week.",
+      "draftsReadyHelp": "Drafts the agent keeps waiting for review.",
+      "spendPerDayHelp": "Covers everything this agent makes.",
+      "spendPerDayCapped": "Your organization holds each agent to {amount} a day.",
+      "spendPerWeekHelp": "Changing the daily amount sets this to 7 times that amount.",
+      "saved": "Limit saved",
+      "saveError": "Could not save this limit"
+    },
     "latestReport": "Latest report",
     "loadError": "Could not load this agent.",
     "loadingContent": "Loading agent content…",
@@ -209,6 +232,7 @@
     "needsYouFailures": "{count, plural, one {# consecutive run failed} other {# consecutive runs failed}}.",
     "needsYouLowCredits": "Paused because your usage is running low. The agent restarts by itself at its next run after you top up.",
     "pausedLowCredits": "Paused: usage running low",
+    "pausedWithoutBrand": "Paused: its person lost this brand",
     "statusActive": "Active",
     "statusInactive": "Inactive",
     "topUp": "Top up",
@@ -219,11 +243,10 @@
     "notFound": "Agent not found.",
     "partialSample": "Partial sample: {postsSampled} of {matchedPosts} posts and {measurementsSampled} of {matchedMeasurements} measurements.",
     "performanceError": "Could not load agent performance.",
-    "performanceLabel": "Agent performance",
     "platformNotSet": "Platform not set",
     "postMeta": "{platform} · {state}",
     "postMetaPending": "{platform} · {state} · Pending review",
-    "recentExecutions": "Recent executions",
+    "executions": "Executions",
     "recommendations": "Recommendations",
     "reportError": "Could not load daily report.",
     "reviewContent": "Review content",
@@ -236,20 +259,18 @@
     "untitledPost": "Untitled post",
     "usage": "Usage",
     "publishing": {
-      "title": "Earned auto-publish",
-      "enable": "Earn auto-publish per platform",
+      "title": "Publishing",
+      "enable": "Earn auto-publish",
       "confirm": "Lets this agent publish on a platform without your review once it earns it",
-      "threshold": "Approvals to graduate",
-      "progressTitle": "Platform progress",
+      "threshold": "Approvals needed",
       "choosePlatform": "Add a platform to this agent to track its progress.",
       "approvalStreak": "{count}/{requiredApprovals} approvals in a row",
-      "approvalStreakLabel": "{platform} progress toward auto-publish",
       "graduated": "Publishes on its own",
-      "reviewRequired": "Review required",
-      "graduationRequirements": "A graduated platform still needs the brand's auto-publish setting, a connected account and every publishing check to pass. Editing or rejecting a draft sends that platform back to review.",
-      "off": "Auto-publish is off, so every draft waits for review.",
+      "reviewRequired": "Every draft waits for your review.",
       "saved": "Auto-publish settings saved",
-      "saveError": "Could not save auto-publish settings"
+      "saveError": "Could not save auto-publish settings",
+      "enableHelp": "A platform can publish by itself after enough approvals in a row. It still needs the brand's auto-publish setting, a connected account and every publishing check to pass.",
+      "thresholdHelp": "Editing or refusing a draft sends that platform back to review."
     },
     "opportunityPanel": {
       "expectedTraffic": "Expected traffic",
@@ -422,6 +443,11 @@
     }
   },
   "workflowBinding": {
+    "current": "Current workflow",
+    "next": "Next workflow page",
+    "previous": "Previous workflow page",
+    "retry": "Retry loading workflows",
+    "untitled": "Untitled workflow {number}",
     "description": "Deterministic Run workflow uses this graph. Hire presets seed a template when empty; pick a workflow to pin one permanently.",
     "errors": {
       "load": "Could not load workflows",
@@ -437,7 +463,8 @@
     },
     "templateDefault": "Template default:",
     "title": "Bound workflow",
-    "unbound": "Use template default / unbound"
+    "unbound": "Use template default / unbound",
+    "workflow": "Workflow"
   },
   "workflowExecutions": {
     "cancel": "Cancel",
@@ -474,6 +501,9 @@
     "bindingPreview": "Binding preview still lists: {slots} — form values will fill them on submit.",
     "defaultWorkflow": "Default content workflow",
     "fields": {
+      "image": "Image",
+      "loading": "Loading library…",
+      "retry": "Retry loading images",
       "additionalSlots": "Additional workflow slots",
       "cta": "CTA (optional)",
       "noImages": "No library images found — paste a URL below or upload in Library first.",
@@ -527,7 +557,6 @@
       "autopilot": "Agent",
       "description": "Use workflows for fixed, reusable automation graphs and scheduled pipelines.",
       "info": "are explicit automation graphs. Schedule a workflow when the steps should be predictable and repeatable. For adaptive agent behavior, use",
-      "local": "local",
       "newWorkflow": "New Workflow",
       "nextRun": "Next run",
       "paused": "Paused",
@@ -541,7 +570,6 @@
       "emptyTitle": "No workflows yet",
       "noMatching": "No workflows matching “{search}”",
       "searchPlaceholder": "Search workflows",
-      "synced": "synced",
       "system": "System",
       "templates": "Templates",
       "title": "Workflows",

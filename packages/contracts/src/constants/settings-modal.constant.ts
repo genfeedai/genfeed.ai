@@ -65,6 +65,7 @@ export const SETTINGS_MODAL_PAGE_IDS = {
     'accounts',
     'agent',
     'brand-kit',
+    'content-rules',
     'knowledge',
     'links',
     'posting-sets',
@@ -101,14 +102,20 @@ export const SETTINGS_MODAL_PAGE_IDS = {
   ],
 } as const satisfies Record<SettingsModalScope, readonly string[]>;
 
-/** The pages inside a page, which the menu shows as their parent. */
+/**
+ * The pages inside a page. The menu lists some of them as entries of their own
+ * (`brand/agent/context`) and shows the others as their parent
+ * (`brand/brand-kit/setup`).
+ */
 export const SETTINGS_MODAL_SUBPAGE_IDS = {
   brand: {
     agent: ['context', 'learning', 'receipts'],
-    'brand-kit': ['rules', 'setup'],
+    'brand-kit': ['setup'],
+    usage: ['generations', 'workflow-runs'],
   },
   organization: {
     models: ['custom', 'trainings'],
+    usage: ['generations', 'workflow-runs'],
   },
 } as const;
 
@@ -164,6 +171,48 @@ export function getSettingsModalPageId(
   subpage?: string,
 ): string {
   return subpage ? `${scope}/${page}/${subpage}` : `${scope}/${page}`;
+}
+
+/** The scope of a customer's settings, which staff open from the admin. */
+const CUSTOMER_SETTINGS_SCOPE = 'customer';
+
+/** The pages of a customer's Settings window, in menu order. */
+export const CUSTOMER_SETTINGS_PAGES = [
+  'apps',
+  'features',
+  'webhooks',
+  'models',
+] as const;
+
+export type CustomerSettingsPage = (typeof CUSTOMER_SETTINGS_PAGES)[number];
+
+/**
+ * The id of a page of a customer's Settings window (`customer/apps`). It lives
+ * in the same parameter as the person's own settings, so only one of the two
+ * windows is ever open; the page on screen says which customer it is about.
+ */
+export function getCustomerSettingsPageId(
+  page: CustomerSettingsPage,
+): `${typeof CUSTOMER_SETTINGS_SCOPE}/${CustomerSettingsPage}` {
+  return `${CUSTOMER_SETTINGS_SCOPE}/${page}`;
+}
+
+/**
+ * The page a `customer/...` id asks for, the first one when it names none that
+ * exists; `null` when the id is not about a customer.
+ */
+export function parseCustomerSettingsPage(
+  value: string | null | undefined,
+): CustomerSettingsPage | null {
+  const [scope, page] = value?.split('/') ?? [];
+  if (scope !== CUSTOMER_SETTINGS_SCOPE) {
+    return null;
+  }
+
+  return (
+    CUSTOMER_SETTINGS_PAGES.find((candidate) => candidate === page) ??
+    CUSTOMER_SETTINGS_PAGES[0]
+  );
 }
 
 /** Splits `brand/agent/context`; `null` when it is not shaped like one. */

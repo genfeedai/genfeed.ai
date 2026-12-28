@@ -19,9 +19,11 @@ import {
   isBrandRemixAdPlatform,
   isBrandRemixOrganicPlatform,
 } from '@genfeedai/contracts/api-types/contracts';
+import { createLibraryAssetRoute } from '@genfeedai/contracts/constants';
 import type { AgentArtifactReference } from '@genfeedai/contracts/interfaces';
 import { formatSnakeCaseLabel } from '@helpers/formatting/format/format.helper';
 import { toConnectedAccount } from '@helpers/publisher/connected-account.helper';
+import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import { Alert } from '@ui/primitives/alert';
@@ -45,6 +47,7 @@ import {
 } from '@ui/primitives/select';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Library, Trash2 } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useMemo, useState } from 'react';
 import { useCampaignAccounts } from '@/features/campaigns/hooks/use-campaign-accounts';
@@ -311,6 +314,7 @@ export default function RemixBriefInspector(): ReactElement {
   const { close, confirm, error, generate, isOpen, retry, run, status } =
     useDiscoveryRemix();
   const { brandId } = useBrand();
+  const { href } = useOrgUrl();
   const {
     accounts,
     isPending: isLoadingAccounts,
@@ -870,15 +874,25 @@ export default function RemixBriefInspector(): ReactElement {
 
                 {editor.references.length ? (
                   <div className="divide-y divide-border border-y border-border">
-                    {editor.references.map((reference) => (
+                    {editor.references.map((reference, index) => (
                       <div
                         className="flex items-center justify-between gap-3 py-3"
                         key={`${reference.assetId}:${reference.role}`}
                       >
                         <div className="min-w-0">
-                          <p className="truncate text-sm text-foreground">
-                            {reference.assetId}
-                          </p>
+                          <Link
+                            className="block truncate text-sm text-foreground underline underline-offset-4"
+                            href={href(
+                              createLibraryAssetRoute(
+                                undefined,
+                                reference.assetId,
+                              ),
+                            )}
+                          >
+                            {translate('references.viewAsset', {
+                              number: index + 1,
+                            })}
+                          </Link>
                           <MetaLine
                             as="p"
                             items={[
@@ -889,7 +903,9 @@ export default function RemixBriefInspector(): ReactElement {
                         </div>
                         {reference.source === 'explicit' ? (
                           <Button
-                            ariaLabel={`Remove ${reference.assetId}`}
+                            ariaLabel={translate('references.removeAsset', {
+                              number: index + 1,
+                            })}
                             icon={<Trash2 className="size-4" />}
                             onClick={() =>
                               setEditor((current) => ({

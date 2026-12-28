@@ -80,7 +80,6 @@ describe('PostAnalyticsCollectionStateService', () => {
               isAnalyticsEnabled: true,
               isDeleted: false,
               organizationId: 'org-1',
-              parentId: null,
               platform: CredentialPlatform.INSTAGRAM,
             },
           },
@@ -148,6 +147,128 @@ describe('PostAnalyticsCollectionStateService', () => {
     });
   });
 
+  describe('a thread reply', () => {
+    const COLLECTED_AT = new Date('2026-08-01T12:00:00.000Z');
+
+    /** One stored reply. A write reaches it only when its filter matches. */
+    function createReply(fields: Record<string, unknown> = {}) {
+      const row: Record<string, unknown> = {
+        analyticsCollectionAttemptKey: null,
+        analyticsFailureCount: 0,
+        analyticsNextCollectAt: REQUESTED_AT,
+        brandId: 'brand-1',
+        id: 'post-1',
+        isAnalyticsEnabled: true,
+        isDeleted: false,
+        missingFromPlatformSince: null,
+        organizationId: 'org-1',
+        parentId: 'first-post',
+        platform: CredentialPlatform.TWITTER,
+        publishedAt: new Date('2026-07-31T12:00:00.000Z'),
+        removedFromPlatformAt: null,
+        ...fields,
+      };
+      const isMatch = (where: Record<string, unknown>) =>
+        Object.entries(where).every(([field, expected]) => {
+          if (field === 'AND') return true;
+          const ids = (expected as { in?: unknown[] } | null)?.in;
+          return ids ? ids.includes(row[field]) : row[field] === expected;
+        });
+      const reply = new PostAnalyticsCollectionStateService({
+        post: {
+          findFirst: async ({ where }: { where: Record<string, unknown> }) =>
+            isMatch(where) ? { ...row } : null,
+          findMany: async ({ where }: { where: Record<string, unknown> }) =>
+            isMatch(where) ? [{ ...row }] : [],
+          updateMany: async ({
+            data,
+            where,
+          }: {
+            data: Record<string, unknown>;
+            where: Record<string, unknown>;
+          }) => {
+            if (!isMatch(where)) return { count: 0 };
+            Object.assign(row, data);
+            return { count: 1 };
+          },
+        },
+      } as unknown as Pick<ServerPrisma, 'post'>);
+      return { reply, row };
+    }
+
+    const target = makeTarget({ platform: CredentialPlatform.TWITTER });
+    const start = (reply: PostAnalyticsCollectionStateService) =>
+      reply.markPending({
+        attemptKey: 'attempt-1',
+        requestedAt: REQUESTED_AT,
+        targets: [target],
+      });
+
+    beforeEach(() => {
+      vi.useFakeTimers({ now: COLLECTED_AT });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('is not due again right after it was collected', async () => {
+      const { reply, row } = createReply();
+
+      await start(reply);
+      await reply.markReady(target, COLLECTED_AT);
+
+      expect(row.analyticsCollectionState).toBe(
+        TargetAnalyticsCollectionState.READY,
+      );
+      expect(Number(row.analyticsNextCollectAt)).toBeGreaterThan(
+        COLLECTED_AT.getTime(),
+      );
+    });
+
+    it('waits before it is tried again after a failure', async () => {
+      const { reply, row } = createReply();
+
+      await start(reply);
+      await reply.markFailed(target, FAILURE);
+
+      expect(row.analyticsFailureCount).toBe(1);
+      expect(row.analyticsNextCollectAt).toEqual(
+        new Date('2026-08-01T12:30:00.000Z'),
+      );
+    });
+
+    it('is recorded as removed once its network misses it twice', async () => {
+      const { reply, row } = createReply();
+
+      await start(reply);
+      await reply.markMissing(target, FAILURE, async () => true);
+      vi.setSystemTime(new Date('2026-08-01T12:30:00.000Z'));
+      await reply.markMissing(target, FAILURE, async () => true);
+
+      expect(row.removedFromPlatformAt).toEqual(
+        new Date('2026-08-01T12:30:00.000Z'),
+      );
+    });
+
+    it('is collected again after its account reconnects', async () => {
+      const { reply, row } = createReply({
+        analyticsCollectionState: TargetAnalyticsCollectionState.FAILED,
+        analyticsNextCollectAt: new Date('2026-08-08T00:00:00.000Z'),
+      });
+
+      await reply.resumeAfterReconnect({
+        brandId: 'brand-1',
+        credentialId: 'cred-1',
+        organizationId: 'org-1',
+        platform: CredentialPlatform.TWITTER,
+        reconnectedAt: COLLECTED_AT,
+      });
+
+      expect(row.analyticsNextCollectAt).toEqual(COLLECTED_AT);
+    });
+  });
+
   describe('markPending', () => {
     it('writes one tenant-scoped update per organization/brand/platform group', async () => {
       await service.markPending({
@@ -173,7 +294,6 @@ describe('PostAnalyticsCollectionStateService', () => {
           id: { in: ['post-1', 'post-2'] },
           isDeleted: false,
           organizationId: 'org-1',
-          parentId: null,
           platform: CredentialPlatform.INSTAGRAM,
         },
       });

@@ -13,8 +13,6 @@ export interface WorkflowLibraryItemProps {
   openHref: string;
   isSelected: boolean;
   isSystemWorkflow: boolean;
-  /** Desktop shell with a connected cloud session: show synced/local state. */
-  isCloudStateVisible: boolean;
   overflowActions: CollectionOverflowAction[];
   onToggleSelected: () => void;
   onToggleSchedule: (isEnabled: boolean) => void;
@@ -23,7 +21,6 @@ export interface WorkflowLibraryItemProps {
 export interface WorkflowStatusBadgesProps {
   workflow: WorkflowSummary;
   isSystemWorkflow: boolean;
-  isCloudStateVisible: boolean;
 }
 
 export interface WorkflowFactLineProps {

@@ -5,6 +5,8 @@ export const stripeCheckoutAttributes = createEntityAttributes([
   'quantity',
   'successUrl',
   'cancelUrl',
+  'offer',
+  'organizationId',
 ]);
 
 export const stripeUrlAttributes = createEntityAttributes([

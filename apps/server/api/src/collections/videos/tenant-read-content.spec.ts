@@ -47,14 +47,14 @@ function handlerFor(
   ) => unknown;
 }
 describe('content tenant read ledger', () => {
-  it('accounts for all 125 actual canonical aliases across 63 controllers', () => {
-    expect(TENANT_READ_CONTENT_ROUTES).toHaveLength(125);
+  it('accounts for all canonical aliases and their controllers', () => {
+    expect(TENANT_READ_CONTENT_ROUTES).toHaveLength(119);
     expect(new Set(TENANT_READ_CONTENT_ROUTES.map((e) => e.route)).size).toBe(
-      125,
+      119,
     );
     expect(
       new Set(TENANT_READ_CONTENT_ROUTES.map((e) => e.controller)).size,
-    ).toBe(63);
+    ).toBe(61);
     for (const entry of TENANT_READ_CONTENT_ROUTES) {
       const handler = handlerFor(entry);
       expect(Reflect.getMetadata('genfeed.tenantReadPolicy', handler)).toBe(
@@ -227,8 +227,6 @@ import { AdsResearchController } from '@api/endpoints/ads-research/ads-research.
 import { GoogleAdsController } from '@api/services/integrations/google-ads/controllers/google-ads.controller';
 import { GoogleSearchConsoleController } from '@api/services/integrations/google-search-console/controllers/google-search-console.controller';
 import { MetaAdsController } from '@api/services/integrations/meta-ads/controllers/meta-ads.controller';
-import { SyncController } from '@api/services/sync/sync.controller';
-import { SyncService } from '@api/services/sync/sync.service';
 import type { CacheConfig } from '@api/shared/interfaces/cache/cache.interfaces';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import type { Request } from 'express';
@@ -549,35 +547,6 @@ describe('content mandatory selected-data regressions', () => {
       testId('campaign'),
       originalOrg,
       actor.brandId,
-    );
-  });
-  it('sync status counts target organization without mutating original identity or default callers', async () => {
-    const workflowsService = {
-      findAllByOrganization: vi.fn((org: string) =>
-        Promise.resolve(org === selectedOrg ? [{ cloudSync: {} }, {}] : [{}]),
-      ),
-    };
-    const service = new SyncService(
-      { get: () => 'synthetic-url' } as never,
-      {} as never,
-      {} as never,
-      logger as never,
-      workflowsService as never,
-    );
-    const c = instance(SyncController.prototype, { syncService: service });
-    expect(await selectedRead(() => c.getStatus(actor))).toMatchObject({
-      syncedWorkflows: 1,
-      syncableWorkflows: 1,
-    });
-    expect(workflowsService.findAllByOrganization).toHaveBeenLastCalledWith(
-      selectedOrg,
-    );
-    expect(await selectedRead(() => service.getStatus(actor))).toMatchObject({
-      syncedWorkflows: 0,
-      syncableWorkflows: 1,
-    });
-    expect(workflowsService.findAllByOrganization).toHaveBeenLastCalledWith(
-      originalOrg,
     );
   });
   it('trends selected reads retain non-fetching arguments and reject refresh without invoking service', async () => {

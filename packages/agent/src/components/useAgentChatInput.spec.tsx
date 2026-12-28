@@ -46,6 +46,7 @@ vi.mock('@genfeedai/agent/hooks/use-team-mentions', () => ({
   useTeamMentions: () => ({ mentions: [] }),
 }));
 
+let reportVoiceError: ((error: string) => void) | undefined;
 const microphoneState = {
   isListening: false,
   isSupported: true,
@@ -55,7 +56,10 @@ const microphoneState = {
 };
 
 vi.mock('@genfeedai/agent/hooks/use-microphone-input', () => ({
-  useMicrophoneInput: () => microphoneState,
+  useMicrophoneInput: (options: { onError?: (error: string) => void }) => {
+    reportVoiceError = options.onError;
+    return microphoneState;
+  },
 }));
 
 const brandSettings = {
@@ -807,6 +811,19 @@ describe('useAgentChatInput follow-up queue submit', () => {
       'Follow-up queue is full. Remove a prompt or wait until one sends.',
     );
     expect(result.current.editor?.getText()).toBe('Queue me');
+  });
+
+  it('shows why a voice recording was refused', async () => {
+    const { result } = renderComposer(
+      () => useAgentChatInput({ onSend: vi.fn() }),
+      { wrapper: Wrapper },
+    );
+
+    act(() => reportVoiceError?.('This audio is longer than 30 minutes.'));
+
+    expect(result.current.actionFeedback).toBe(
+      'This audio is longer than 30 minutes.',
+    );
   });
 
   it('blocks submit while attachments are uploading and preserves the draft', async () => {

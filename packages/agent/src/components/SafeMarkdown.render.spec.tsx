@@ -48,6 +48,18 @@ describe('SafeMarkdown rendering', () => {
     expect(screen.getByText('const x = 1;')).toBeInTheDocument();
   });
 
+  it('sets a quoted row apart from the answer under it', () => {
+    render(
+      <SafeMarkdown
+        content={'> Tuesday: one carousel\n\nMove it to Friday.'}
+      />,
+    );
+
+    const quote = screen.getByRole('blockquote');
+    expect(quote.textContent?.trim()).toBe('Tuesday: one carousel');
+    expect(quote).toHaveClass('border-l-2');
+  });
+
   it('copies a code block to the clipboard from its copy button', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {

@@ -273,7 +273,12 @@ export function buildBotChatCard(
   action: AgentUiAction,
   now = new Date(),
 ): BotChatCard | null {
-  if (isAgentUiActionOf('completion_summary_card')(action)) return null;
+  if (
+    isAgentUiActionOf('completion_summary_card')(action) ||
+    isAgentUiActionOf('post_list_card')(action)
+  ) {
+    return null;
+  }
   if (isAgentUiActionOf('mutation_approval_card')(action)) {
     return buildApprovalCard(action, now);
   }

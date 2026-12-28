@@ -9,6 +9,12 @@ const mockUseBrand = vi.fn();
 const mockShouldShowCreditsNav = vi.fn(() => true);
 const mockHasOrganizationBillingHint = vi.fn(() => true);
 
+const viewer = vi.hoisted(() => ({ canReadBrandData: true }));
+vi.mock(
+  '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand',
+  () => ({ useCanReadBrandData: () => viewer.canReadBrandData }),
+);
+
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
   useAuthIdentity: () => mockUseAuthIdentity(),
 }));
@@ -96,6 +102,7 @@ import { useSubscription } from '@/hooks/data/subscription/use-subscription/use-
 describe('useSubscription', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    viewer.canReadBrandData = true;
     mockShouldShowCreditsNav.mockReturnValue(true);
     mockHasOrganizationBillingHint.mockReturnValue(true);
     mockUseAuthIdentity.mockReturnValue({ userId: 'user-123' });
@@ -146,6 +153,25 @@ describe('useSubscription', () => {
       });
 
       expect(result.current.creditsBreakdown).toBeDefined();
+    });
+
+    it('asks for no credit breakdown while the viewer has no brand', async () => {
+      viewer.canReadBrandData = false;
+      const { result } = renderHook(() => useSubscription(), {
+        wrapper: createQueryWrapper(),
+      });
+
+      await waitFor(() =>
+        expect(result.current.subscription).toEqual({
+          status: SubscriptionStatus.ACTIVE,
+        }),
+      );
+
+      expect(result.current.creditsBreakdown).toBeNull();
+      expect(result.current.error).toBeNull();
+      expect(
+        mockSubscriptionsService.getCreditsBreakdown,
+      ).not.toHaveBeenCalled();
     });
 
     it('still fetches credit breakdown without an active subscription when the credits wallet is shown', async () => {

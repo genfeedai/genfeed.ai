@@ -54,6 +54,8 @@
     "managedByBrand": "Markenstandard",
     "roleLabel": "Rolle",
     "title": "Referenzen",
+    "viewAsset": "Asset {number} ansehen",
+    "removeAsset": "Asset {number} entfernen",
     "addLibraryAsset": "Bibliotheks-Asset hinzufügen",
     "referenceRole": "Referenzrolle"
   },

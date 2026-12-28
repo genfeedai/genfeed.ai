@@ -13,19 +13,19 @@ import {
 import { Prisma } from '@genfeedai/prisma';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const ENSURE_METHODS = [
-  'ensureAdAutomationWorkflows',
-  'ensureAgentAutopilotWorkflows',
-  'ensureAnalyticsSyncWorkflows',
-  'ensureCampaignOrchestrationWorkflows',
-  'ensureContentLearningWorkflows',
-  'ensureContentLoopAutopilotWorkflows',
-  'ensureContentProductionWorkflows',
-  'ensureLivestreamBotWorkflows',
-  'ensureOutreachCampaignDispatchWorkflows',
-  'ensureReplyPollingWorkflows',
-  'ensureTrendNotificationWorkflows',
-] as const;
+type InstallMethod = Extract<
+  keyof WorkflowTemplateSeederService,
+  `ensure${string}Workflows`
+>;
+
+// Read from the class, so a new install method is covered without a list here.
+const INSTALL_METHODS = Object.getOwnPropertyNames(
+  WorkflowTemplateSeederService.prototype,
+).filter(
+  (name): name is InstallMethod =>
+    /^ensure\w+Workflows$/.test(name) &&
+    name !== 'ensureSeededTemplateWorkflows',
+);
 
 describe('WorkflowTemplateSeederService platform authority (#6689)', () => {
   const prisma = {
@@ -65,7 +65,7 @@ describe('WorkflowTemplateSeederService platform authority (#6689)', () => {
   });
 
   it('seeds every set so a scheduled template is a canonical platform row and the rest are plain', async () => {
-    for (const method of ENSURE_METHODS) {
+    for (const method of INSTALL_METHODS) {
       await service[method]('seed-user', 'org-1');
     }
 
@@ -73,9 +73,15 @@ describe('WorkflowTemplateSeederService platform authority (#6689)', () => {
       Record<string, unknown>,
       string,
     ][];
-    const allTemplates = Object.values(PLATFORM_SEED_TEMPLATE_SETS).flatMap(
-      (set) => [...set.templates],
-    );
+    // The platform runs these two sets itself, so nothing installs them.
+    const {
+      analyticsSync: _analytics,
+      contentLoopAutopilot: _winners,
+      ...installable
+    } = PLATFORM_SEED_TEMPLATE_SETS;
+    const allTemplates = Object.values(installable).flatMap((set) => [
+      ...set.templates,
+    ]);
     const scheduled = allTemplates.filter(isPlatformScheduledTemplate);
 
     expect(platformCalls.map(([, key]) => key).sort()).toEqual(
@@ -113,7 +119,7 @@ describe('WorkflowTemplateSeederService platform authority (#6689)', () => {
     );
 
     await expect(
-      service.ensureAnalyticsSyncWorkflows('seed-user', 'org-1'),
+      service.ensureReplyPollingWorkflows('seed-user', 'org-1'),
     ).resolves.toBeUndefined();
   });
 
@@ -123,12 +129,12 @@ describe('WorkflowTemplateSeederService platform authority (#6689)', () => {
     );
 
     await expect(
-      service.ensureAnalyticsSyncWorkflows('seed-user', 'org-1'),
+      service.ensureReplyPollingWorkflows('seed-user', 'org-1'),
     ).rejects.toThrow('connection lost');
   });
 
   it('reconciles an existing row through the ensure path and marks it only when canonical', async () => {
-    const template = PLATFORM_SEED_TEMPLATE_SETS.analyticsSync.templates[2];
+    const [template] = PLATFORM_SEED_TEMPLATE_SETS.replyPolling.templates;
     const canonicalHash = getPlatformSeedContentHash(template);
     prisma.workflow.findFirst.mockResolvedValue({
       id: 'wf-existing',
@@ -152,7 +158,7 @@ describe('WorkflowTemplateSeederService platform authority (#6689)', () => {
       },
     ]);
 
-    await service.ensureAnalyticsSyncWorkflows('seed-user', 'org-1');
+    await service.ensureReplyPollingWorkflows('seed-user', 'org-1');
 
     expect(workflowsService.createPlatformSeeded).not.toHaveBeenCalled();
     expect(prisma.workflow.updateMany).toHaveBeenCalledWith({

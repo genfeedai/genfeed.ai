@@ -341,10 +341,18 @@ describe('handleContentAgentTool', () => {
   /** An API holding one agent, so a test can read what was really saved. */
   function agentApi(extra: Partial<ContentAgentSummary> = {}) {
     const agent: ContentAgentSummary = {
+      autoPublishEnabled: false,
       dailyCreditBudget: 100,
       id: 'a1',
       isActive: true,
       label: 'Daily agent',
+      platforms: ['twitter'],
+      postsPerDay: 1,
+      postsPerWeek: 7,
+      publishingCeilingPerWeek: null,
+      readyDraftReserve: null,
+      runFrequency: 'daily',
+      weeklyCreditBudget: 700,
       videoPreset: null,
       videosPerDay: 0,
       ...extra,
@@ -364,6 +372,19 @@ describe('handleContentAgentTool', () => {
       },
     };
   }
+
+  it('lists every limit of an agent', async () => {
+    const { client } = agentApi({ isActive: false });
+
+    const result = await handleContentAgentTool(client, {
+      action: 'list',
+      brandId: 'b1',
+    });
+
+    expect(result.content[0]?.text).toContain(
+      '"Daily agent" (off): at most 7 posts a week and 1 a day, runs daily, up to 100 credits a day and 700 a week, channels: twitter, every post waits for review',
+    );
+  });
 
   it.each([
     ['starting daily videos', { videosPerDay: 5 }],

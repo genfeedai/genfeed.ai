@@ -1,13 +1,8 @@
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
-import { CacheService } from '@api/services/cache/cache.service';
-import { recordCreditRefusal } from '@api/services/integrations/_shared/provider-balance.util';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { buildReplicateStructuredPrompt } from '@api/services/integrations/llm/replicate-structured-prompt.util';
 import { runStructuredCompletion } from '@api/services/integrations/llm/structured-output.util';
-import type {
-  OpenRouterMessage,
-  OpenRouterMessageContentPart,
-} from '@api/services/integrations/openrouter/dto/openrouter.dto';
 import { isOpenRouterTextModel } from '@api/services/integrations/openrouter/openrouter-model.util';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import {
@@ -35,6 +30,7 @@ import Replicate from 'replicate';
 import type { ZodType } from 'zod';
 import type { ReplicateStructuredTextParams } from '../dto/replicate-structured-text.dto';
 import type { ReplicateTextCompletion } from '../dto/replicate-text-completion.dto';
+import { toOpenRouterMessages } from '../helpers/replicate-openrouter-messages.util';
 
 const DESTINATION_KEYWORD_PATTERN = /destination/i;
 
@@ -59,103 +55,6 @@ function isReasoningDisabled(value: unknown): boolean {
     typeof value === 'object' &&
     (value as { enabled?: unknown }).enabled === false
   );
-}
-
-function hasMediaUrl(value: unknown): boolean {
-  return (
-    !!value &&
-    typeof value === 'object' &&
-    typeof (value as { url?: unknown }).url === 'string' &&
-    (value as { url: string }).url.length > 0
-  );
-}
-
-function isOpenRouterContentPart(
-  value: unknown,
-): value is OpenRouterMessageContentPart {
-  if (!value || typeof value !== 'object') {
-    return false;
-  }
-  const part = value as Record<string, unknown>;
-  switch (part.type) {
-    case 'text':
-      return typeof part.text === 'string';
-    case 'image_url':
-      return hasMediaUrl(part.image_url);
-    default:
-      return false;
-  }
-}
-
-function isOpenRouterMessage(value: unknown): value is OpenRouterMessage {
-  if (!value || typeof value !== 'object') {
-    return false;
-  }
-  const candidate = value as { content?: unknown; role?: unknown };
-  const hasValidContent =
-    typeof candidate.content === 'string' ||
-    (Array.isArray(candidate.content) &&
-      candidate.content.length > 0 &&
-      candidate.content.every(isOpenRouterContentPart));
-  return (
-    hasValidContent &&
-    (candidate.role === 'assistant' ||
-      candidate.role === 'system' ||
-      candidate.role === 'user')
-  );
-}
-
-/**
- * Replicate-shaped `images` URLs as OpenAI-compatible `image_url` parts.
- * Media the call cannot send fails it: completing without the asset would
- * bill a blind answer. Text models take no video; callers send sampled frames
- * as images instead.
- */
-function toImageContentParts(
-  input: Record<string, unknown>,
-): OpenRouterMessageContentPart[] {
-  if (input.videos !== undefined) {
-    throw new Error(
-      'Text completion cannot read video; send sampled frames as images',
-    );
-  }
-  if (input.images === undefined) {
-    return [];
-  }
-  const urls = typeof input.images === 'string' ? [input.images] : input.images;
-  if (
-    !Array.isArray(urls) ||
-    !urls.every((url) => typeof url === 'string' && url.length > 0)
-  ) {
-    throw new Error('Text completion images must be URL strings');
-  }
-  return (urls as string[]).map((url) => ({
-    image_url: { url },
-    type: 'image_url',
-  }));
-}
-
-function withMediaContent(
-  messages: OpenRouterMessage[],
-  mediaParts: OpenRouterMessageContentPart[],
-): OpenRouterMessage[] {
-  if (mediaParts.length === 0) {
-    return messages;
-  }
-  const userIndex = messages.map((message) => message.role).lastIndexOf('user');
-  if (userIndex < 0) {
-    return [...messages, { content: mediaParts, role: 'user' }];
-  }
-  return messages.map((message, index) => {
-    if (index !== userIndex) {
-      return message;
-    }
-    const textParts: OpenRouterMessageContentPart[] =
-      typeof message.content === 'string'
-        ? [{ text: message.content, type: 'text' }]
-        : (message.content ?? []);
-    return { ...message, content: [...textParts, ...mediaParts] };
-  });
 }
 
 @Traced()
@@ -201,12 +100,33 @@ export class ReplicateService {
     private readonly configService: ConfigService,
     private readonly loggerService: LoggerService,
     @Optional() private readonly openRouterService?: OpenRouterService,
-    @Optional() private readonly cache?: CacheService,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {
     // Eager initialization - create client in constructor to avoid race conditions
     this.client = new Replicate({
       auth: this.configService.get('REPLICATE_KEY'),
     });
+  }
+
+  private async observeSubmission<T>(
+    operation: Promise<T>,
+    override?: string,
+  ): Promise<T> {
+    if (override) return operation;
+    try {
+      const result = await operation;
+      void this.creditAlerts?.recovered('replicate');
+      return result;
+    } catch (error) {
+      const failure = toReplicateProviderError(error);
+      if (
+        failure instanceof ReplicateProviderError &&
+        !failure.circuitBroken &&
+        failure.providerBalance?.failure === 'insufficient-credit'
+      )
+        void this.creditAlerts?.refused('replicate');
+      throw error;
+    }
   }
 
   private getClientForRequest(apiKeyOverride?: string): Replicate {
@@ -278,29 +198,22 @@ export class ReplicateService {
           : this.resolveCompletionWebhookUrl(workflowContinuationId);
 
       await onProviderSubmissionStarted?.();
-      const res = await createPredictionRetryingThrottle(
-        client,
-        this.loggerService,
-        {
+      const res = await this.observeSubmission(
+        createPredictionRetryingThrottle(client, this.loggerService, {
           input,
           ...target,
           ...(webhookUrl && {
             webhook: webhookUrl,
             webhook_events_filter: ['completed'],
           }),
-        },
+        }),
+        apiKeyOverride,
       );
 
       if (!apiKeyOverride) this.quotaCircuitBreaker.recordSuccess();
       return res.id;
     } catch (error: unknown) {
-      const failure = toReplicateProviderError(error);
-      if (
-        !apiKeyOverride &&
-        failure instanceof ReplicateProviderError &&
-        !failure.circuitBroken
-      )
-        recordCreditRefusal(this.cache, failure.providerBalance);
+      const failure = toReplicateProviderError(error, Boolean(apiKeyOverride));
       throw this.quotaCircuitBreaker.handleError(
         failure,
         !apiKeyOverride,
@@ -360,7 +273,10 @@ export class ReplicateService {
         });
 
       try {
-        const training = await attempt();
+        const training = await this.observeSubmission(
+          attempt(),
+          apiKeyOverride,
+        );
         return training.id;
       } catch (error: unknown) {
         const message = (error as Error)?.message || '';
@@ -392,7 +308,10 @@ export class ReplicateService {
                 .replicateModelVisibility || 'private',
           });
 
-          const training = await attempt();
+          const training = await this.observeSubmission(
+            attempt(),
+            apiKeyOverride,
+          );
           return training.id;
         }
 
@@ -470,13 +389,14 @@ export class ReplicateService {
     apiKeyOverride?: string,
     onProviderSubmissionStarted?: () => unknown,
     isCompletionWebhookEnabled = true,
+    workflowContinuationId?: string,
   ): Promise<string> {
     return isCompletionWebhookEnabled
       ? this.runModel(
           version,
           input,
           apiKeyOverride,
-          undefined,
+          workflowContinuationId,
           onProviderSubmissionStarted,
         )
       : this.runModel(
@@ -596,10 +516,13 @@ export class ReplicateService {
       });
 
       const client = this.getClientForRequest(apiKeyOverride);
-      const prediction = await client.predictions.create({
-        input,
-        ...target,
-      });
+      const prediction = await this.observeSubmission(
+        client.predictions.create({
+          input,
+          ...target,
+        }),
+        apiKeyOverride,
+      );
 
       // Wait for the prediction to complete
       const result = await client.wait(prediction);
@@ -630,7 +553,7 @@ export class ReplicateService {
       throw new Error('OpenRouter is not configured for text generation');
     }
 
-    const messages = this.toOpenRouterMessages(input);
+    const messages = toOpenRouterMessages(input);
     const maxTokens = readPositiveInteger(input.max_tokens);
     const temperature = readFiniteNumber(input.temperature);
     const response = await this.openRouterService.chatCompletion(
@@ -650,31 +573,6 @@ export class ReplicateService {
       text: typeof content === 'string' ? content.trim() : '',
       usage: response.usage,
     };
-  }
-
-  private toOpenRouterMessages(
-    input: Record<string, unknown>,
-  ): OpenRouterMessage[] {
-    const mediaParts = toImageContentParts(input);
-    if (Array.isArray(input.messages)) {
-      return withMediaContent(
-        input.messages.filter(isOpenRouterMessage),
-        mediaParts,
-      );
-    }
-
-    const prompt = typeof input.prompt === 'string' ? input.prompt : '';
-    const system =
-      (typeof input.system_prompt === 'string' && input.system_prompt) ||
-      (typeof input.system_instruction === 'string' &&
-        input.system_instruction) ||
-      '';
-    const messages: OpenRouterMessage[] = [];
-    if (system.trim()) {
-      messages.push({ content: system, role: 'system' });
-    }
-    messages.push({ content: prompt, role: 'user' });
-    return withMediaContent(messages, mediaParts);
   }
 
   /**
@@ -831,11 +729,14 @@ export class ReplicateService {
     apiKeyOverride?: string,
   ): Promise<{ backgroundUrl: string }> {
     const client = this.getClientForRequest(apiKeyOverride);
-    const prediction = await client.predictions.create({
-      version:
-        '25a173108cff36ef9f80f854c162d01df9e6528be175794b81158fa03836d953',
-      input: { audio: videoUrl, stem: 'vocals', output_format: 'wav' },
-    });
+    const prediction = await this.observeSubmission(
+      client.predictions.create({
+        version:
+          '25a173108cff36ef9f80f854c162d01df9e6528be175794b81158fa03836d953',
+        input: { audio: videoUrl, stem: 'vocals', output_format: 'wav' },
+      }),
+      apiKeyOverride,
+    );
     const result = await client.wait(prediction);
     const output: unknown = result.output;
     if (
@@ -870,6 +771,7 @@ export class ReplicateService {
     return transcribeWithWordTimes(
       this.getClientForRequest(apiKeyOverride),
       audio,
+      (operation) => this.observeSubmission(operation, apiKeyOverride),
     );
   }
 
@@ -945,11 +847,14 @@ export class ReplicateService {
 
       // Community models require a pinned version; the model endpoint is official-only.
       const client = this.getClientForRequest(apiKeyOverride);
-      const prediction = await client.predictions.create({
-        input,
-        version:
-          '8099696689d249cf8b122d833c36ac3f75505c666a395ca40ef26f68e7d3d16e',
-      });
+      const prediction = await this.observeSubmission(
+        client.predictions.create({
+          input,
+          version:
+            '8099696689d249cf8b122d833c36ac3f75505c666a395ca40ef26f68e7d3d16e',
+        }),
+        apiKeyOverride,
+      );
 
       // Wait for the prediction to complete
       const result = await client.wait(prediction);

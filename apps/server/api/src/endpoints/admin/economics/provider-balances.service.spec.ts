@@ -1,4 +1,7 @@
+import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { CacheService } from '@api/services/cache/cache.service';
+import type { CacheClientService } from '@api/services/cache/cache-client.service';
+import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
 import { PLATFORM_BALANCE_PROVIDERS } from '@genfeedai/contracts/interfaces/billing';
 import type { Prisma } from '@genfeedai/prisma';
 import { asConfigService } from '@libs/config/config.mock';
@@ -16,7 +19,7 @@ const secret = 'test-value-must-never-be-echoed';
 function setup(keys: string[]) {
   const get = vi.fn();
   const logger = createMockLogger();
-  const signals = new Map<string, string>();
+  const signals = new Map<string, string | { since: string; latest: string }>();
   const redis = {
     status: 'ready',
     del: async (key: string) => signals.delete(key),
@@ -34,22 +37,31 @@ function setup(keys: string[]) {
     },
   };
   const query = vi.fn().mockResolvedValue([]);
-  const service = new ProviderBalancesService(
-    asConfigService({
-      get: (key: string) =>
-        key === 'WHATSAPP_TWILIO_ACCOUNT_SID'
-          ? `AC${'a'.repeat(32)}`
-          : keys.includes(key)
-            ? secret
-            : undefined,
-    }),
-    { get } as unknown as HttpService,
-    { getPublisher: () => redis } as unknown as RedisService,
+  const config = asConfigService({
+    get: (key: string) =>
+      key === 'WHATSAPP_TWILIO_ACCOUNT_SID'
+        ? `AC${'a'.repeat(32)}`
+        : keys.includes(key)
+          ? secret
+          : undefined,
+  });
+  const prisma = asPrismaService({ $queryRaw: query });
+  const alerts = new ProviderCreditAlerts(
+    { isReady: false } as CacheClientService,
+    prisma,
+    {} as ActivityRecorderService,
+    config,
     logger,
-    asPrismaService({ $queryRaw: query }),
+    { getPublisher: () => redis } as unknown as RedisService,
+  );
+  const service = new ProviderBalancesService(
+    config,
+    { get } as unknown as HttpService,
+    prisma,
     {
       get: async (key: string) => signals.get(key) ?? null,
     } as unknown as CacheService,
+    alerts,
   );
   return { service, get, signals, query, logger };
 }
@@ -106,6 +118,20 @@ describe('Platform provider balances', () => {
       },
     ]);
     expect(JSON.stringify(report)).not.toContain(secret);
+  });
+
+  it('reads an OAuth refusal without probing X with publishing credentials', async () => {
+    const { service, get, signals } = setup(['TWITTER_CLIENT_ID']);
+    const since = new Date().toISOString();
+    signals.set('platform:provider:twitter:last-credit-refusal', {
+      since,
+      latest: since,
+    });
+    expect((await service.getBalances()).providers[0]).toMatchObject({
+      status: 'out-of-credit',
+      lastRefusalAt: since,
+    });
+    expect(get).not.toHaveBeenCalled();
   });
 
   it('never sends publishing credentials when an X app has no bearer token', async () => {
@@ -210,6 +236,55 @@ describe('Platform provider balances', () => {
     expect(JSON.stringify(logger.error.mock.calls)).not.toContain(secret);
   });
 
+  it('keeps the uninterrupted refusal interval when an older job finishes', async () => {
+    const { service, signals, query } = setup(['REPLICATE_KEY']);
+    const now = Date.now();
+    const since = new Date(now - 30000).toISOString();
+    const latest = new Date(now - 5000).toISOString();
+    signals.set('platform:provider:replicate:last-credit-refusal', {
+      since,
+      latest,
+    });
+    query.mockResolvedValue([
+      {
+        provider: 'replicate',
+        lastSuccessAt: new Date(now - 15000),
+        costMicros: 0n,
+      },
+    ]);
+    expect((await service.getBalances(true)).providers[0]).toMatchObject({
+      status: 'out-of-credit',
+      lastRefusalAt: latest,
+      refusalSince: since,
+    });
+    query.mockResolvedValue([
+      {
+        provider: 'replicate',
+        lastSuccessAt: new Date(now - 1000),
+        costMicros: 0n,
+      },
+    ]);
+    expect((await service.getBalances(true)).providers[0]).toMatchObject({
+      status: 'out-of-credit',
+      lastRefusalAt: latest,
+      refusalSince: since,
+    });
+  });
+
+  it('drops the current refusal badge as soon as the platform accepts a job', async () => {
+    const { service, signals } = setup(['REPLICATE_KEY']);
+    const key = 'platform:provider:replicate:last-credit-refusal';
+    signals.set(key, new Date().toISOString());
+    expect((await service.getBalances()).providers[0].status).toBe(
+      'out-of-credit',
+    );
+    signals.delete(key);
+    expect((await service.getBalances()).providers[0]).toMatchObject({
+      status: 'unavailable',
+      lastRefusalAt: null,
+    });
+  });
+
   it('promotes Replicate until a later platform success and shares one alert per episode', async () => {
     const { service, get, signals, query, logger } = setup(['REPLICATE_KEY']);
     const now = Date.now();
@@ -276,6 +351,20 @@ describe('Platform provider balances', () => {
       ),
     );
     expect(get).not.toHaveBeenCalled();
+  });
+
+  it('shows a platform fal refusal even when the key cannot read billing', async () => {
+    const { service, get, signals } = setup(['FAL_API_KEY']);
+    const since = new Date().toISOString();
+    signals.set('platform:provider:fal:last-credit-refusal', since);
+    get.mockReturnValue(throwError(() => ({ response: { status: 403 } })));
+    expect(await service.readConfigured()).toMatchObject([
+      {
+        provider: 'fal',
+        status: 'out-of-credit',
+        lastRefusalAt: since,
+      },
+    ]);
   });
 
   it('distinguishes no successful job from unavailable or expired evidence', async () => {

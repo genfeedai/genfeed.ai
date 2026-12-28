@@ -35,10 +35,20 @@ export function xPostingBillingUrl(appUrl: string): string {
  * still tells its owner what to do.
  */
 export function xPostingBillingMessage(options: {
+  /** What publishing needs and what the wallet holds, when both are known. */
+  credits?: { available: number; required: number };
   hasLink?: boolean;
   url: string;
 }): string {
-  return options.hasLink
-    ? `Not enough credits to post to X. Posts with a link cost more than posts without one. Buy credits to publish: ${options.url}`
-    : `Not enough credits to post to X. Buy credits to publish: ${options.url}`;
+  const { credits, hasLink, url } = options;
+  return [
+    'Not enough credits to post to X.',
+    ...(credits
+      ? [
+          `This needs ${credits.required} credits and you have ${credits.available}.`,
+        ]
+      : []),
+    ...(hasLink ? ['Posts with a link cost more than posts without one.'] : []),
+    `Buy credits to publish: ${url}`,
+  ].join(' ');
 }

@@ -1,7 +1,4 @@
 {
-  "badges": {
-    "scopePrefix": "portée : {scope}"
-  },
   "brandMissing": "Marque introuvable.",
   "description": "Le profil d’exécution de l’agent pour cette marque : structure, réglages de ton et exemples. Limité à la marque (pas à toute l’organisation).",
   "fields": {
@@ -18,7 +15,7 @@
       "label": "Contre-exemples"
     },
     "bannedPhrases": {
-      "helper": "Une expression interdite par ligne.",
+      "helper": "Mots et expressions à éviter. Limitez-en un aux plateformes concernées.",
       "label": "Expressions interdites"
     },
     "beliefs": {
@@ -42,7 +39,7 @@
       "label": "Bons exemples"
     },
     "guardrails": {
-      "helper": "Un garde-fou par ligne.",
+      "helper": "Ce que le contenu doit respecter. Limitez une règle aux plateformes concernées.",
       "label": "Garde-fous"
     },
     "label": {
@@ -50,7 +47,7 @@
       "label": "Libellé"
     },
     "lineRules": {
-      "helper": "Une règle de mise en forme par ligne.",
+      "helper": "Comment les lignes sont écrites. Limitez une règle aux plateformes concernées.",
       "label": "Règles de ligne"
     },
     "longFormSkeleton": {
@@ -61,10 +58,6 @@
       "helper": "Une chose que ce compte vend ou propose, par ligne.",
       "label": "Offres"
     },
-    "platforms": {
-      "helper": "Une plateforme par ligne (x, linkedin, instagram, tiktok).",
-      "label": "Plateformes"
-    },
     "proofPoints": {
       "helper": "Une preuve par ligne.",
       "label": "Preuves"
@@ -72,10 +65,6 @@
     "sarcasm": {
       "helper": "Quelle dose d’humour pince-sans-rire autoriser.",
       "label": "Sarcasme"
-    },
-    "scope": {
-      "helper": "Verrouillé sur la marque dans cette page de paramètres.",
-      "label": "Portée"
     },
     "shortFormSkeleton": {
       "helper": "Un temps fort par ligne pour les phrases-chocs et les publications courtes.",
@@ -171,13 +160,20 @@
   },
   "promote": "Promouvoir les gagnants en mémoire",
   "promoting": "Promotion en cours…",
+  "rules": {
+    "add": "Ajouter une règle",
+    "addTo": "Ajouter une règle à {label}",
+    "allPlatforms": "Toutes les plateformes",
+    "platforms": "Plateformes pour {label} {position} : {platforms}",
+    "remove": "Retirer {label} {position}",
+    "text": "{label} {position}"
+  },
   "save": "Enregistrer les règles de contenu",
   "saving": "Enregistrement…",
-  "tabs": {
+  "sections": {
     "delivery": "Expression",
     "examples": "Exemples",
     "identity": "Identité",
-    "learning": "Apprentissage",
     "structure": "Structure",
     "thesis": "Thèse"
   },

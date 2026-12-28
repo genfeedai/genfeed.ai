@@ -18,6 +18,7 @@ import type { TableColumn } from '@props/ui/display/table.props';
 import { AgentMemoriesService } from '@services/automation/agent-memories.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import { createSummaryRowSidebar } from '@ui/display/table/summary-row-sidebar';
 import AppTable from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
@@ -282,11 +283,13 @@ export default function SettingsOrganizationMemoryPage() {
       <EmptyState
         surface="card"
         actions={
-          <Button asChild variant={ButtonVariant.DEFAULT} withWrapper={false}>
-            <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
-              {translate('actions.viewSubscription')}
-            </Link>
-          </Button>
+          <BuyerOnly>
+            <Button asChild variant={ButtonVariant.DEFAULT} withWrapper={false}>
+              <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
+                {translate('actions.viewSubscription')}
+              </Link>
+            </Button>
+          </BuyerOnly>
         }
         icon={Lock}
         title={translate('billedTitle')}

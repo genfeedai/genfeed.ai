@@ -44,6 +44,7 @@ import {
 } from '@workers/services/scheduled-post.utils';
 import { loadScheduledActionPost } from '@workers/services/scheduled-post-action-load.util';
 import { ScheduledPostChannelRecoveryService } from '@workers/services/scheduled-post-channel-recovery.service';
+import { recordCheckError } from '@workers/services/scheduled-post-check-error.util';
 import type {
   DeliveryGateFailure,
   PostDeliveryIds,
@@ -388,7 +389,10 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
         throw new ProviderPublishAttemptUnavailableError(post.id, error);
       // Record the error while still holding the occurrence, then free it.
       try {
-        return await this.handlePublishError(post, error);
+        return await recordCheckError(
+          { error, logger: this.logger, post, url, workflowExecutionId },
+          (...args) => this.handlePublishError(...args),
+        );
       } finally {
         await release(createFailedPublishResult('', getErrorMessage(error)));
       }
@@ -977,6 +981,7 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
     post: PostEntity,
     error: unknown,
     workflowExecutionId?: string,
+    onNotApplied?: () => never,
   ): Promise<PublishResult> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     const recovery = await this.channelRecovery.recover(post, error);
@@ -1014,9 +1019,8 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
       return createRetryScheduledResult('');
     }
 
-    if (scheduledForRetry !== undefined) {
-      this.followUps.emitPublishFailedWebhook(post, errorMessage);
-    }
+    if (scheduledForRetry === undefined) onNotApplied?.();
+    else this.followUps.emitPublishFailedWebhook(post, errorMessage);
     return createFailedPublishResult('', errorMessage);
   }
 }

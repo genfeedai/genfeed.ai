@@ -13,6 +13,7 @@ import {
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { compileActionContract } from '@genfeedai/workflows/engine';
 import { getBrandLimit } from '@libs/prisma/brand-limit.context';
+import { ForbiddenException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.unmock('@genfeedai/prisma');
@@ -286,6 +287,7 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
         findMany: vi.fn().mockResolvedValue([row]),
         update: vi.fn().mockResolvedValue(row),
       },
+      post: { findMany: vi.fn().mockResolvedValue([]) },
     };
     const activityRecorder = {
       afterCommit: vi.fn().mockResolvedValue(undefined),
@@ -386,39 +388,123 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
     });
   });
 
-  describe('when credits run low', () => {
-    function setupStored(config: Record<string, unknown>) {
-      const context = setup({
-        dailyCreditBudget: 20,
-        minCreditThreshold: 50,
-        ...config,
-      });
-      context.prisma.agentStrategy.update.mockImplementation(
-        async ({ data }: { data: Partial<typeof context.row> }) =>
-          Object.assign(context.row, data),
-      );
-      const sentAlerts: unknown[] = [];
-      const dispatchedRuns: unknown[] = [];
-      context.activityRecorder.recordInTransaction.mockImplementation(
-        async (_transaction: unknown, input: unknown) => ({
-          activity: { id: 'activity' },
-          commit: input,
-        }),
-      );
-      context.activityRecorder.afterCommit.mockImplementation(
-        async (input: unknown) => {
-          sentAlerts.push(input);
-        },
-      );
-      context.runner.enqueueWorkflow.mockImplementation(
-        async (input: unknown) => {
-          dispatchedRuns.push(input);
-          return { executionId: 'run' };
-        },
-      );
-      return { ...context, dispatchedRuns, sentAlerts };
-    }
+  function setupStored(config: Record<string, unknown>) {
+    const context = setup({
+      dailyCreditBudget: 20,
+      minCreditThreshold: 50,
+      ...config,
+    });
+    context.prisma.agentStrategy.update.mockImplementation(
+      async ({ data }: { data: Partial<typeof context.row> }) =>
+        Object.assign(context.row, data),
+    );
+    context.prisma.agentStrategy.findFirst.mockImplementation(
+      async ({ where }: { where: { isActive?: boolean } }) =>
+        where.isActive && !context.row.isActive ? null : context.row,
+    );
+    const sentAlerts: unknown[] = [];
+    const dispatchedRuns: unknown[] = [];
+    context.activityRecorder.recordInTransaction.mockImplementation(
+      async (_transaction: unknown, input: unknown) => ({
+        activity: { id: 'activity' },
+        commit: input,
+      }),
+    );
+    context.activityRecorder.afterCommit.mockImplementation(
+      async (input: unknown) => {
+        sentAlerts.push(input);
+      },
+    );
+    context.runner.enqueueWorkflow.mockImplementation(
+      async (input: unknown) => {
+        dispatchedRuns.push(input);
+        return { executionId: 'run' };
+      },
+    );
+    return { ...context, dispatchedRuns, sentAlerts };
+  }
 
+  describe('when its person lost its brand', () => {
+    beforeEach(() => vi.stubEnv('GENFEED_CLOUD', '1'));
+    afterEach(() => vi.unstubAllEnvs());
+
+    it.each([
+      ['its brand', 'brand', ['another-brand']],
+      ['every brand', null, []],
+    ])(
+      'is switched off without %s, tells them and the owner, and waits to be turned on',
+      async (_what, brandId, left) => {
+        const { service, row, brandAccess, dispatchedRuns, sentAlerts } =
+          setupStored({});
+        Object.assign(row, { brandId });
+        brandAccess.distributionBrandIds.mockResolvedValue(left);
+
+        await service.dispatchProactiveStrategy({ item: row });
+
+        expect(row).toMatchObject({
+          config: { nextRunAt: null, pauseReason: 'brand_access_lost' },
+          isActive: false,
+        });
+
+        // The brand coming back does not start it.
+        brandAccess.distributionBrandIds.mockResolvedValue(['brand']);
+        await service.dispatchProactiveStrategy({ item: row });
+
+        expect(dispatchedRuns).toEqual([]);
+        expect(sentAlerts).toEqual([
+          expect.objectContaining({
+            alert: expect.objectContaining({
+              isOwnerAlerted: true,
+              payload: expect.objectContaining({
+                failure: {
+                  recovery: expect.stringContaining('turn the agent back on'),
+                  summary: 'The person it runs for lost access to its brand.',
+                  title: 'Agent paused: Agent',
+                },
+              }),
+            }),
+            key: ActivityKey.AGENT_RUN_FAILED,
+            userId: 'owner',
+          }),
+        ]);
+      },
+    );
+
+    it('pauses when they left the organization', async () => {
+      const { service, row, brandAccess, dispatchedRuns } = setupStored({});
+      brandAccess.distributionBrandIds.mockRejectedValue(
+        new ForbiddenException(),
+      );
+
+      await service.dispatchProactiveStrategy({ item: row });
+
+      expect(dispatchedRuns).toEqual([]);
+      expect(row.config.pauseReason).toBe('brand_access_lost');
+    });
+
+    it('never pauses for an owner or admin', async () => {
+      const { service, row, dispatchedRuns, sentAlerts } = setupStored({});
+
+      await service.dispatchProactiveStrategy({ item: row });
+
+      expect(dispatchedRuns).toHaveLength(1);
+      expect(sentAlerts).toEqual([]);
+    });
+
+    it('does not pause when the brands cannot be read', async () => {
+      const { service, row, brandAccess, sentAlerts } = setupStored({});
+      brandAccess.distributionBrandIds.mockRejectedValue(new Error('db down'));
+
+      await expect(
+        service.dispatchProactiveStrategy({ item: row }),
+      ).rejects.toThrow('db down');
+
+      expect(row.config.pauseReason).toBeUndefined();
+      expect(sentAlerts).toEqual([]);
+    });
+  });
+
+  describe('when credits run low', () => {
     it('pauses but keeps the agent switched on and scheduled, telling the owner once', async () => {
       const { service, row, credits, dispatchedRuns, sentAlerts } = setupStored(
         {},
@@ -524,6 +610,7 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
         postsPerWeek: 4,
       },
       performanceStatus: 'insufficient_data',
+      postsLeft: { thisRun: 1, thisWeek: 4 },
       weeklyPerformance: snapshot,
     });
     expect(dispatch.inputValues.request).toMatchObject({

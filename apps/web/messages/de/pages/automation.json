@@ -53,7 +53,8 @@
       "lastRunFailed": "Letzter Lauf fehlgeschlagen",
       "paused": "Pausiert",
       "pausedAfterFailures": "Pausiert nach {count, plural, one {# fehlgeschlagenem Lauf} other {# fehlgeschlagenen Läufen}}",
-      "pausedLowCredits": "Pausiert: Nutzung fast aufgebraucht"
+      "pausedLowCredits": "Pausiert: Nutzung fast aufgebraucht",
+      "pausedWithoutBrand": "Pausiert: Die zuständige Person hat diese Marke nicht mehr"
     },
     "topUp": "Aufladen"
   },
@@ -156,12 +157,12 @@
     }
   },
   "agentDetail": {
+    "loadOlder": "Ältere Aktivitäten laden",
     "dailyVideos": {
-      "budget": "Tagesbudget",
       "count": "Videos pro Tag",
       "countOff": "Aus",
       "off": "Aktiviere tägliche Videos, um jeden Tag neue Videos zur Freigabe zu erhalten, basierend auf deiner Marke, Nachrichten und Trends.",
-      "on": "Jedes Video wartet auf deine Freigabe. Das Budget deckt alles ab, was dieser Agent erstellt. Ein kleines Budget bedeutet an dem Tag weniger Videos.",
+      "on": "Jedes Video wartet auf deine Freigabe. Ein kleines Ausgabenlimit pro Tag bedeutet an dem Tag weniger Videos.",
       "saveError": "Der tägliche Videoplan konnte nicht gespeichert werden",
       "saved": "Täglicher Videoplan gespeichert",
       "style": "Stil",
@@ -172,7 +173,8 @@
         "product_demo": "Produktdemo",
         "ugc": "Nutzerinhalte (UGC)"
       },
-      "title": "Tägliche Videos"
+      "title": "Tägliche Videos",
+      "styleHelp": "Der Look, dem die Videos folgen."
     },
     "activate": "Aktivieren",
     "activityDailyReport": "Tagesbericht",
@@ -202,6 +204,27 @@
     "execution": "Ausführung {id}",
     "executionsError": "Die Ausführungen des Agenten konnten nicht geladen werden.",
     "failures": "Fehlschläge",
+    "limits": {
+      "title": "Grenzen",
+      "runs": "Läufe",
+      "postsPerWeek": "Beiträge pro Woche",
+      "publishedPerWeek": "Veröffentlicht pro Woche",
+      "draftsReady": "Bereitgehaltene Entwürfe",
+      "spendPerDay": "Ausgaben pro Tag",
+      "spendPerWeek": "Ausgaben pro Woche",
+      "noLimit": "Kein Limit",
+      "runsHelp": "Wie oft der Agent mit der Arbeit beginnt.",
+      "postsPerWeekPace": "Die eigenen Läufe des Agenten erstellen höchstens {count} pro Tag. Entwürfe, die auf Freigabe warten, zählen mit, abgelehnte nicht.",
+      "postsPerWeekHelp": "Entwürfe, die auf Freigabe warten, zählen mit, abgelehnte nicht.",
+      "postsPerWeekInvalid": "Gib eine ganze Zahl von 1 bis 100 ein.",
+      "publishedPerWeekHelp": "So viel darf dieser Agent pro Woche höchstens veröffentlichen.",
+      "draftsReadyHelp": "Entwürfe, die der Agent zur Prüfung bereithält.",
+      "spendPerDayHelp": "Deckt alles ab, was dieser Agent erstellt.",
+      "spendPerDayCapped": "Deine Organisation begrenzt jeden Agenten auf {amount} pro Tag.",
+      "spendPerWeekHelp": "Eine Änderung des Tagesbetrags setzt diesen Wert auf das Siebenfache.",
+      "saved": "Limit gespeichert",
+      "saveError": "Das Limit konnte nicht gespeichert werden"
+    },
     "latestReport": "Letzter Bericht",
     "loadError": "Dieser Agent konnte nicht geladen werden.",
     "loadingContent": "Inhalte des Agenten werden geladen…",
@@ -209,6 +232,7 @@
     "needsYouFailures": "{count, plural, one {# aufeinanderfolgender Lauf ist fehlgeschlagen} other {# aufeinanderfolgende Läufe sind fehlgeschlagen}}.",
     "needsYouLowCredits": "Pausiert, weil deine Nutzung fast aufgebraucht ist. Der Agent startet bei seinem nächsten Lauf nach dem Aufladen von selbst.",
     "pausedLowCredits": "Pausiert: Nutzung fast aufgebraucht",
+    "pausedWithoutBrand": "Pausiert: Die zuständige Person hat diese Marke nicht mehr",
     "statusActive": "Aktiv",
     "statusInactive": "Inaktiv",
     "topUp": "Aufladen",
@@ -219,11 +243,10 @@
     "notFound": "Agent nicht gefunden.",
     "partialSample": "Teilstichprobe: {postsSampled} von {matchedPosts} Beiträgen und {measurementsSampled} von {matchedMeasurements} Messungen.",
     "performanceError": "Die Performance des Agenten konnte nicht geladen werden.",
-    "performanceLabel": "Performance des Agenten",
     "platformNotSet": "Plattform nicht festgelegt",
     "postMeta": "{platform} · {state}",
     "postMetaPending": "{platform} · {state} · Prüfung ausstehend",
-    "recentExecutions": "Letzte Ausführungen",
+    "executions": "Ausführungen",
     "recommendations": "Empfehlungen",
     "reportError": "Der Tagesbericht konnte nicht geladen werden.",
     "reviewContent": "Inhalt prüfen",
@@ -236,20 +259,18 @@
     "untitledPost": "Beitrag ohne Titel",
     "usage": "Nutzung",
     "publishing": {
-      "title": "Verdiente Autoveröffentlichung",
-      "enable": "Autoveröffentlichung pro Plattform verdienen",
+      "title": "Veröffentlichung",
+      "enable": "Autoveröffentlichung verdienen",
       "confirm": "Erlaubt diesem Agenten, auf einer Plattform ohne Ihre Prüfung zu veröffentlichen, sobald er es sich verdient hat",
-      "threshold": "Freigaben bis zur Aufstufung",
-      "progressTitle": "Fortschritt je Plattform",
+      "threshold": "Nötige Freigaben",
       "choosePlatform": "Fügen Sie diesem Agenten eine Plattform hinzu, um den Fortschritt zu verfolgen.",
       "approvalStreak": "{count}/{requiredApprovals} Freigaben in Folge",
-      "approvalStreakLabel": "Fortschritt von {platform} zur Autoveröffentlichung",
       "graduated": "Veröffentlicht selbstständig",
-      "reviewRequired": "Prüfung erforderlich",
-      "graduationRequirements": "Eine aufgestufte Plattform braucht weiterhin die Autoveröffentlichungs-Einstellung der Marke, ein verbundenes Konto und das Bestehen aller Veröffentlichungsprüfungen. Das Bearbeiten oder Ablehnen eines Entwurfs schickt diese Plattform zurück in die Prüfung.",
-      "off": "Die Autoveröffentlichung ist aus, daher wartet jeder Entwurf auf Prüfung.",
+      "reviewRequired": "Jeder Entwurf wartet auf deine Prüfung.",
       "saved": "Autoveröffentlichungs-Einstellungen gespeichert",
-      "saveError": "Die Autoveröffentlichungs-Einstellungen konnten nicht gespeichert werden"
+      "saveError": "Die Autoveröffentlichungs-Einstellungen konnten nicht gespeichert werden",
+      "enableHelp": "Eine Plattform kann nach genügend Freigaben in Folge selbstständig veröffentlichen. Sie braucht weiterhin die Autoveröffentlichungs-Einstellung der Marke, ein verbundenes Konto und das Bestehen aller Veröffentlichungsprüfungen.",
+      "thresholdHelp": "Das Bearbeiten oder Ablehnen eines Entwurfs schickt diese Plattform zurück in die Prüfung."
     },
     "opportunityPanel": {
       "expectedTraffic": "Erwarteter Traffic",
@@ -422,6 +443,11 @@
     }
   },
   "workflowBinding": {
+    "current": "Aktueller Workflow",
+    "next": "Nächste Workflow-Seite",
+    "previous": "Vorherige Workflow-Seite",
+    "retry": "Workflows erneut laden",
+    "untitled": "Unbenannter Workflow {number}",
     "description": "Der deterministische Workflow-Lauf verwendet diesen Graphen. Einstell-Presets legen eine Vorlage an, wenn er leer ist; wählen Sie einen Workflow, um einen dauerhaft festzulegen.",
     "errors": {
       "load": "Workflows konnten nicht geladen werden",
@@ -437,7 +463,8 @@
     },
     "templateDefault": "Vorlagenstandard:",
     "title": "Zugeordneter Workflow",
-    "unbound": "Vorlagenstandard verwenden / nicht zugeordnet"
+    "unbound": "Vorlagenstandard verwenden / nicht zugeordnet",
+    "workflow": "Workflow"
   },
   "workflowExecutions": {
     "cancel": "Abbrechen",
@@ -474,6 +501,9 @@
     "bindingPreview": "Die Zuordnungsvorschau listet noch: {slots} – Formularwerte füllen sie beim Absenden.",
     "defaultWorkflow": "Standard-Content-Workflow",
     "fields": {
+      "image": "Bild",
+      "loading": "Bibliothek wird geladen…",
+      "retry": "Bilder erneut laden",
       "additionalSlots": "Zusätzliche Workflow-Slots",
       "cta": "CTA (optional)",
       "noImages": "Keine Bibliotheksbilder gefunden – fügen Sie unten eine URL ein oder laden Sie zuerst in der Bibliothek hoch.",
@@ -527,7 +557,6 @@
       "autopilot": "Agent",
       "description": "Verwenden Sie Workflows für feste, wiederverwendbare Automatisierungsgraphen und geplante Pipelines.",
       "info": "sind explizite Automatisierungsgraphen. Planen Sie einen Workflow, wenn die Schritte vorhersehbar und wiederholbar sein sollen. Für adaptives Agentenverhalten verwenden Sie",
-      "local": "lokal",
       "newWorkflow": "Neuer Workflow",
       "nextRun": "Nächster Lauf",
       "paused": "Pausiert",
@@ -541,7 +570,6 @@
       "emptyTitle": "Noch keine Workflows",
       "noMatching": "Keine Workflows passend zu „{search}“",
       "searchPlaceholder": "Workflows durchsuchen",
-      "synced": "synchronisiert",
       "system": "System",
       "templates": "Vorlagen",
       "title": "Workflows",

@@ -13,6 +13,7 @@ import type {
   UpdateRecurrenceSeriesInput,
   UpdateReleaseGroupInput,
 } from '@genfeedai/contracts/api-types/contracts';
+import type { ScheduleRecoveryFrom } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { API_ENDPOINTS, MAX_PAGE_SIZE } from '@genfeedai/contracts/constants';
 import type {
   IPaginatedResponse,
@@ -389,16 +390,17 @@ export class ReleaseGroupsService extends HTTPBaseService {
   }
 
   /**
-   * Publish one target immediately. Sends no timestamp on purpose: the server
-   * stamps its own clock, so client clock skew can neither trip the strict
-   * future validator nor silently turn "Publish now" into a schedule.
+   * The server sets the publish time. A stopped schedule, when supplied, only
+   * identifies the attempt the member saw so a replay cannot replace a newer one.
    */
   async publishTargetNow(
     groupId: string,
     targetId: string,
+    recoveryFrom?: ScheduleRecoveryFrom,
   ): Promise<IReleaseGroup> {
     return this.updateTarget(groupId, targetId, {
       action: 'publish-now',
+      ...(recoveryFrom ? { recoveryFrom } : {}),
     } as UpdateChannelTargetInput);
   }
 

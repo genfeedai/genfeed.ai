@@ -76,12 +76,16 @@ export function buildHeyGenSpeechBody(
     (!Number.isFinite(boost) || boost < 0 || boost > 1)
   )
     throw new Error('HeyGen Voice expressiveness must be between 0 and 1.');
+  const { speed } = input;
+  if (speed !== undefined && !(speed >= 0.75 && speed <= 1.25))
+    throw new Error('HeyGen Voice speed must be between 0.75 and 1.25.');
   return {
     model: HEYGEN_SPEECH_MODEL_ID,
     text: input.text,
     voice_id: voiceId,
     ...(language ? { language } : {}),
     ...(boost === undefined ? {} : { expressiveness_boost: boost }),
+    ...(speed === undefined ? {} : { speed }),
   };
 }
 

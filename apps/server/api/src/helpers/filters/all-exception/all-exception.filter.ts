@@ -1,3 +1,4 @@
+import { readReleaseOutcome } from '@api/collections/posts/services/post-schedule-refusal.util';
 import { BrandedGenerationBlockedException } from '@api/helpers/exceptions/branded-generation-blocked/branded-generation-blocked.exception';
 import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
 import type { ResearchScanLimitMeta } from '@api/helpers/exceptions/research-scan-limit/research-scan-limit.exception';
@@ -135,12 +136,15 @@ export class AllExceptionFilter implements ExceptionFilter {
       this.captureServerError(exception);
     }
 
+    const outcome = readReleaseOutcome(exception);
     this.writeJsonApiError(res, {
+      refusedTargets: this.scheduleRefusals(exception),
+      approvedTargetIds: outcome?.approved.map((target) => target.id),
       brandedGenerationReceiptId:
         exception instanceof BrandedGenerationBlockedException
           ? exception.brandedGenerationReceiptId
           : undefined,
-      detail,
+      detail: outcome?.message ?? detail,
       persistedVideoIngredientIds:
         exception instanceof PersistedVideoGenerationException
           ? exception.persistedVideoIngredientIds
@@ -176,6 +180,20 @@ export class AllExceptionFilter implements ExceptionFilter {
     return true;
   }
 
+  protected scheduleRefusals(exception: unknown) {
+    if (
+      !(exception instanceof Error) ||
+      !('refusedTargets' in exception) ||
+      !Array.isArray(exception.refusedTargets)
+    )
+      return undefined;
+    return exception.refusedTargets.flatMap((item) =>
+      typeof item?.targetId === 'string' && typeof item.reason === 'string'
+        ? [{ targetId: item.targetId as string, reason: item.reason as string }]
+        : [],
+    );
+  }
+
   protected writeJsonApiError(
     res: ExpressResponse,
     error: {
@@ -185,6 +203,8 @@ export class AllExceptionFilter implements ExceptionFilter {
        * string so every JSON:API error keeps a `code` member (#5080).
        */
       code?: string;
+      refusedTargets?: { targetId: string; reason: string }[];
+      approvedTargetIds?: string[];
       brandedGenerationReceiptId?: string;
       /** Where a refused scan stands: when the next one opens. */
       scanLimit?: ResearchScanLimitMeta;
@@ -206,10 +226,17 @@ export class AllExceptionFilter implements ExceptionFilter {
         ...(error.persistedVideoIngredientIds ||
         error.brandedGenerationReceiptId ||
         error.missingInputs ||
+        error.refusedTargets?.length ||
         error.scanLimit ||
         error.upgradeUrl
           ? {
               meta: {
+                ...(error.approvedTargetIds?.length
+                  ? { approvedTargetIds: error.approvedTargetIds }
+                  : {}),
+                ...(error.refusedTargets?.length
+                  ? { refusedTargets: error.refusedTargets }
+                  : {}),
                 ...(error.scanLimit ? error.scanLimit : {}),
                 ...(error.persistedVideoIngredientIds
                   ? {

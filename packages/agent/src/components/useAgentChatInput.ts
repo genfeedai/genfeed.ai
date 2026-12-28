@@ -203,21 +203,22 @@ export function useAgentChatInput({
       'Ask for help with content, review, or planning…');
   const placeholderRef = useRef(placeholder);
 
-  const { mentions: credentialMentions } = useCredentialMentions(
-    apiService ?? null,
-  );
+  const canReadBrandData = composerShell?.canReadBrandData ?? true;
+  const brandDataApiService = canReadBrandData ? (apiService ?? null) : null;
+  const { mentions: credentialMentions } =
+    useCredentialMentions(brandDataApiService);
   const { mentions: teamMentions } = useTeamMentions(apiService ?? null);
-  const { mentions: characterMentions } = useCharacterMentions(
-    apiService ?? null,
-  );
+  const { mentions: characterMentions } =
+    useCharacterMentions(brandDataApiService);
   const { isLoading: isContentLibraryLoading, mentions: contentLibraryItems } =
-    useContentMentions(apiService ?? null, conversationBrandId);
+    useContentMentions(brandDataApiService, conversationBrandId);
 
   // `/` palette: the Agent's own actions, then every skill the catalog offers
   // on this surface. The extension reads the list through a ref so a catalog
   // that lands after mount does not force the editor to be rebuilt.
   const { commands: promptCommands, skillSlugs } = useSurfaceSkillCommands({
     baseCommands: AGENT_SLASH_COMMANDS,
+    isEnabled: canReadBrandData,
     surface: SkillSurface.AGENT,
   });
   const promptCommandsRef = useRef(promptCommands);
@@ -257,6 +258,7 @@ export function useAgentChatInput({
     getCompletedAttachments().length > 0;
 
   const handleTranscript = useCallback((text: string) => {
+    setActionFeedback(null);
     const ed = editorRef.current;
     if (ed) {
       ed.commands.setContent(text);
@@ -275,6 +277,7 @@ export function useAgentChatInput({
     getToken: apiService
       ? () => apiService.getToken()
       : () => Promise.resolve(null),
+    onError: setActionFeedback,
     onTranscript: handleTranscript,
   });
 

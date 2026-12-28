@@ -1,10 +1,20 @@
+import {
+  billingAccountCapabilities,
+  findBillingRole,
+  isOwnerOrAdmin,
+} from '@api/collections/billing-accounts/services/billing-role.util';
+import {
+  assertAccountHasRoom,
+  assertOwnerHasRoom,
+  findOwnedAccountIds,
+} from '@api/collections/billing-accounts/services/organization-allowance.util';
 import { walletMergeUpdate } from '@api/collections/billing-accounts/services/wallet-merge.util';
 import {
   creditUsageSignBuckets,
   creditUsageWhere,
   netCreditUsage,
 } from '@api/collections/credits/services/credit-usage.util';
-import { PlanLimitExceededException } from '@api/exceptions/business-logic.exception';
+import { runSerializableWithRetry } from '@api/collections/workflows/utils/serializable-retry.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
   type BillingAccountScope,
@@ -22,21 +32,14 @@ import {
   billingAccountRoleSatisfies,
   CreditReservationStatus,
   MemberRole,
-  parseBillingAccountMemberRole,
   parseBillingAccountOrganizationStatus,
   parseBillingAccountStatus,
-  SubscriptionTier,
 } from '@genfeedai/contracts';
 import type {
-  IBillingAccountCapabilities,
   IBillingAccountOrganizationLink,
   IBillingAccountOwnOrganizationView,
   IBillingAccountSnapshot,
 } from '@genfeedai/contracts/interfaces';
-import {
-  getOrganizationLimitForTier,
-  getUpgradeTierForLimit,
-} from '@genfeedai/pricing';
 import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -105,36 +108,14 @@ export class BillingAccountsService {
 
     // Platform-admin organization creation uses an independent billing account
     // so a capped existing wallet cannot block provisioning or gain extra links.
-    const owned = input.isSeparateAccount
+    const [ownedAccountId, ...otherAccountIds] = input.isSeparateAccount
       ? []
-      : await this.prisma.billingAccountMember.findMany({
-          where: {
-            isDeleted: false,
-            role: BillingAccountMemberRole.OWNER,
-            userId: input.userId,
-          },
-          include: { billingAccount: true },
-        });
-    const liveOwned = owned.filter((row) => !row.billingAccount.isDeleted);
-    if (liveOwned.length === 1) {
-      const candidate = liveOwned[0].billingAccount;
-      const linkedCount = await this.countLinkedOrganizations(candidate.id);
-      const limit = this.organizationLimitForTier(candidate.planTier);
-      if (limit === null || linkedCount < limit) {
-        return this.linkOrganization({
-          actorUserId: input.userId,
-          billingAccountId: candidate.id,
-          organizationId: input.organizationId,
-        });
-      }
-      throw new PlanLimitExceededException({
-        currentCount: linkedCount,
-        limit,
-        resource: 'organizations',
-        upgradeTier: getUpgradeTierForLimit(
-          'organizations',
-          this.parseTier(candidate.planTier),
-        ),
+      : await findOwnedAccountIds(this.prisma, input.userId);
+    if (ownedAccountId && otherAccountIds.length === 0) {
+      return this.linkOrganization({
+        actorUserId: input.userId,
+        billingAccountId: ownedAccountId,
+        organizationId: input.organizationId,
       });
     }
 
@@ -162,6 +143,29 @@ export class BillingAccountsService {
   }
 
   /**
+   * Refuses, before anything is written, an organization the plan of its
+   * billing account has no room for. `ensureForOrganization` picks the account
+   * the same way and `linkOrganization` applies the same limit once more, in
+   * the transaction that adds the link.
+   */
+  async assertOrganizationCreationAllowed(input: {
+    userId: string;
+    billingAccountId?: string;
+  }): Promise<void> {
+    if (input.billingAccountId) {
+      const account = await this.requireAdministeredAccount(
+        input.billingAccountId,
+        input.userId,
+      );
+      return assertAccountHasRoom(this.prisma, account.id);
+    }
+    const accountIds = await findOwnedAccountIds(this.prisma, input.userId);
+    return accountIds.length === 1
+      ? assertAccountHasRoom(this.prisma, accountIds[0])
+      : assertOwnerHasRoom(this.prisma, input.userId, accountIds);
+  }
+
+  /**
    * The full snapshot (every linked organization's label/budget/usage, plus
    * the shared wallet and subscription status) requires a `BillingAccountMember`
    * role — VIEWER and above — on this billing account. A caller who is only
@@ -184,13 +188,19 @@ export class BillingAccountsService {
       organizationId,
       this.prisma,
     );
-    const callerRole = await this.findRole(account.id, userId);
+    const callerRole = await findBillingRole(this.prisma, account.id, userId);
     if (!callerRole) {
-      return this.getOwnOrganizationView(scope, account, organizationId);
+      return this.getOwnOrganizationView(
+        scope,
+        account,
+        organizationId,
+        userId,
+      );
     }
     const [links, wallet, usageByOrg, subscription] = await Promise.all([
       this.prisma.billingAccountOrganization.findMany({
         where: billingAccountScopedWhere(scope, {
+          organization: { isDeleted: false },
           status: BillingAccountOrganizationStatus.LINKED,
         }),
         include: { organization: true },
@@ -216,7 +226,11 @@ export class BillingAccountsService {
         usage: usageByOrg.get(link.organizationId) ?? 0,
       }),
     );
-    const capabilities = this.capabilitiesFor(callerRole, status);
+    const capabilities = billingAccountCapabilities(
+      callerRole,
+      status,
+      await isOwnerOrAdmin(this.prisma, organizationId, userId),
+    );
 
     return {
       callerRole,
@@ -254,6 +268,7 @@ export class BillingAccountsService {
     scope: BillingAccountScope,
     account: { status: string },
     organizationId: string,
+    userId: string,
   ): Promise<IBillingAccountOwnOrganizationView> {
     // A detach-then-relink-to-the-same-account cycle can leave more than one
     // non-deleted row for this (billingAccountId, organizationId) pair — the
@@ -265,7 +280,11 @@ export class BillingAccountsService {
     });
     const usage = await this.usageForOrganization(scope, organizationId);
     const status = parseBillingAccountStatus(account.status);
-    const capabilities = this.capabilitiesFor(null, status);
+    const capabilities = billingAccountCapabilities(
+      null,
+      status,
+      await isOwnerOrAdmin(this.prisma, organizationId, userId),
+    );
 
     return {
       budgetPolicy: this.parseBudgetPolicy(link?.budgetPolicy ?? null),
@@ -287,11 +306,26 @@ export class BillingAccountsService {
     userId: string,
     required: BillingAccountMemberRole,
   ): Promise<BillingAccountMemberRole> {
-    const role = await this.findRole(billingAccountId, userId);
+    const role = await findBillingRole(this.prisma, billingAccountId, userId);
     if (!role || !billingAccountRoleSatisfies(role, required)) {
       throw new ForbiddenException('Billing permission required');
     }
     return role;
+  }
+
+  /** The live billing account, for someone who may change it. */
+  private async requireAdministeredAccount(
+    billingAccountId: string,
+    userId: string,
+  ) {
+    const account = await this.prisma.billingAccount.findFirst({
+      where: { id: billingAccountId, isDeleted: false },
+    });
+    if (!account) {
+      throw new NotFoundException('BillingAccount');
+    }
+    await this.requireRole(account.id, userId, MUTATING_ROLE);
+    return account;
   }
 
   async linkOrganization(input: {
@@ -299,17 +333,13 @@ export class BillingAccountsService {
     organizationId: string;
     actorUserId: string;
   }) {
-    const account = await this.prisma.billingAccount.findFirst({
-      where: { id: input.billingAccountId, isDeleted: false },
-    });
-    if (!account) {
-      throw new NotFoundException('BillingAccount');
-    }
-
     // Proven against the CALLER's own tenant context (the session
     // organization's billing account) — this check happens BEFORE the
     // cross-org switch below and is never skipped by it.
-    await this.requireRole(account.id, input.actorUserId, MUTATING_ROLE);
+    const account = await this.requireAdministeredAccount(
+      input.billingAccountId,
+      input.actorUserId,
+    );
 
     // The organization being linked (input.organizationId) is not
     // necessarily the caller's own session organization — an owner who
@@ -337,9 +367,10 @@ export class BillingAccountsService {
         // outlive it (#5217, minor) — the org was never durably linked, so
         // the scope was never really proven.
         withBillingAccountScopeRollback(() =>
-          this.prisma.$transaction(
-            (tx) => this.runLinkOrganizationTransaction(tx, input, account.id),
-            { isolationLevel: 'Serializable' },
+          // Two links to one account that run at once both count without the
+          // other: PostgreSQL then aborts one, which counts again here.
+          runSerializableWithRetry(this.prisma, (tx) =>
+            this.runLinkOrganizationTransaction(tx, input, account.id),
           ),
         ),
     );
@@ -477,7 +508,7 @@ export class BillingAccountsService {
    */
   private async ensureBillingAccountOrganizationLink(
     tx: Prisma.TransactionClient,
-    currentAccount: { id: string; planTier: string | null },
+    currentAccount: { id: string },
     organizationId: string,
   ): Promise<void> {
     const alreadyLinked = await tx.billingAccountOrganization.findFirst({
@@ -493,35 +524,7 @@ export class BillingAccountsService {
       return;
     }
 
-    // The plan-limit count runs before this organization is linked
-    // (that's what the rest of this transaction is about to do), so
-    // there is no organizationId-based proof to resolve yet — this
-    // is authorized instead by the actor's BillingAccountMember role
-    // on currentAccount.id, already verified by requireRole in
-    // linkOrganization before this transaction opened.
-    const linkedCount = await crossOrgUnsafe(
-      async () =>
-        // tenant-scope-ignore: billing account plan limits intentionally count linked organizations across the shared account
-        await tx.billingAccountOrganization.count({
-          where: {
-            billingAccountId: currentAccount.id,
-            isDeleted: false,
-            status: BillingAccountOrganizationStatus.LINKED,
-          },
-        }),
-    );
-    const limit = this.organizationLimitForTier(currentAccount.planTier);
-    if (limit !== null && linkedCount >= limit) {
-      throw new PlanLimitExceededException({
-        currentCount: linkedCount,
-        limit,
-        resource: 'organizations',
-        upgradeTier: getUpgradeTierForLimit(
-          'organizations',
-          this.parseTier(currentAccount.planTier),
-        ),
-      });
-    }
+    await assertAccountHasRoom(tx, currentAccount.id);
 
     await tx.billingAccountOrganization.create({
       data: {
@@ -872,57 +875,6 @@ export class BillingAccountsService {
     }
   }
 
-  private async findRole(
-    billingAccountId: string,
-    userId: string,
-  ): Promise<BillingAccountMemberRole | null> {
-    const member = await this.prisma.billingAccountMember.findFirst({
-      where: { billingAccountId, isDeleted: false, userId },
-      select: { role: true },
-    });
-    return parseBillingAccountMemberRole(member?.role);
-  }
-
-  private capabilitiesFor(
-    role: BillingAccountMemberRole | null,
-    status: BillingAccountStatus,
-  ): IBillingAccountCapabilities {
-    const canAdmin = billingAccountRoleSatisfies(role, MUTATING_ROLE);
-    const canOwn = billingAccountRoleSatisfies(role, OWNER_ROLE);
-    const isUsable =
-      status === BillingAccountStatus.ACTIVE ||
-      status === BillingAccountStatus.UNPROVISIONED;
-    return {
-      canCheckout: canAdmin && isUsable,
-      canDetachOrganization: canOwn,
-      canLinkOrganization: canOwn,
-      canManageBudgets: canAdmin,
-      canManageMembers: canOwn,
-      canOpenPortal: canAdmin && status === BillingAccountStatus.ACTIVE,
-    };
-  }
-
-  /**
-   * Called only from `ensureForOrganization`, before the candidate org is
-   * linked — the actor's ownership of `billingAccountId` was already proven
-   * via `billingAccountMember.findMany({where:{role: OWNER, userId}})` a few
-   * lines up, not via any organizationId, so there is no scope to resolve
-   * yet either.
-   */
-  private async countLinkedOrganizations(billingAccountId: string) {
-    return crossOrgUnsafe(
-      async () =>
-        // tenant-scope-ignore: billing account plan limits intentionally count linked organizations across the shared account
-        await this.prisma.billingAccountOrganization.count({
-          where: {
-            billingAccountId,
-            isDeleted: false,
-            status: BillingAccountOrganizationStatus.LINKED,
-          },
-        }),
-    );
-  }
-
   private async usageByOrganization(scope: BillingAccountScope) {
     const buckets = await Promise.all(
       creditUsageSignBuckets().map((sign) =>
@@ -970,18 +922,6 @@ export class BillingAccountsService {
       ),
     );
     return netCreditUsage(buckets.flat());
-  }
-
-  private organizationLimitForTier(planTier: string | null) {
-    return getOrganizationLimitForTier(this.parseTier(planTier));
-  }
-
-  private parseTier(planTier: string | null): SubscriptionTier {
-    const values = Object.values(SubscriptionTier);
-    if (planTier && values.includes(planTier as SubscriptionTier)) {
-      return planTier as SubscriptionTier;
-    }
-    return SubscriptionTier.FREE;
   }
 
   private parseBudgetPolicy(

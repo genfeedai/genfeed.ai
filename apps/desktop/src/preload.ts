@@ -155,6 +155,32 @@ const desktopBridge: IGenfeedDesktopBridge = {
       };
     },
   },
+  browser: {
+    clearLogins: async () =>
+      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.browserClearLogins),
+    getState: async () =>
+      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.browserGetState),
+    goBack: async () => ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.browserGoBack),
+    goForward: async () =>
+      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.browserGoForward),
+    importLogins: async (request) =>
+      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.browserImportLogins, request),
+    listImportSources: async () =>
+      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.browserListImportSources),
+    navigate: async (address) =>
+      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.browserNavigate, address),
+    onStateChanged: (callback) => {
+      const listener = (_event: unknown, state: unknown) =>
+        callback(state as Parameters<typeof callback>[0]);
+      ipcRenderer.on(DESKTOP_IPC_CHANNELS.browserStateChanged, listener);
+      return () => {
+        ipcRenderer.off(DESKTOP_IPC_CHANNELS.browserStateChanged, listener);
+      };
+    },
+    reload: async () => ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.browserReload),
+    setBounds: async (bounds) =>
+      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.browserSetBounds, bounds),
+  },
   cloud: {
     generateContent: async (params) =>
       ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.cloudGenerateContent, params),

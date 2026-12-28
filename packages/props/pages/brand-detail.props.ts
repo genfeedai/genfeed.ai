@@ -32,16 +32,10 @@ export interface BrandDetailOverviewProps {
     field: 'label' | 'description',
     value: string,
   ) => Promise<void>;
-  /** Omit to show the handle read-only. */
-  onUpdateHandle?: (value: string) => Promise<void>;
   onUploadLogo: () => void;
   onGenerateLogo: () => void;
-  /** Pulls the picture up over the banner above it, as on the public profile. */
-  isAvatarOverlapping?: boolean;
-  /** The visibility control, under the description. */
+  /** The visibility control, on its own row under the picture. */
   visibility?: ReactNode;
-  /** A row under the actions: what the profile holds and where it lives. */
-  footer?: ReactNode;
 }
 
 export interface BrandDetailSystemPromptProps {
@@ -75,17 +69,10 @@ export interface BrandDetailSocialConnection {
   url?: string | null;
 }
 
-export interface BrandDetailConnectedAccountProps {
-  connection: BrandDetailSocialConnection;
-  isSelected?: boolean;
-  onSelect?: (credentialId: string) => void;
-}
-
 export interface BrandDetailSocialMediaCardProps {
   brandId: string;
   connections: BrandDetailSocialConnection[];
-  connectedPlatformsCount: number;
-  /** Brand Profile URL when the card lives in a sidebar that closes on navigation. */
+  /** The brand's Accounts page, when the card lives in a sidebar that closes on navigation. */
   historyImportReturnTo?: string;
   /**
    * Reload the brand after an account is disconnected. The card owns the
@@ -100,12 +87,12 @@ export interface BrandDetailSocialMediaCardProps {
   isConnectAccountModalOpen?: boolean;
   onConnectAccountModalOpenChange?: (isOpen: boolean) => void;
   /**
-   * `compact` — summary card + connect modal (sidebar / embed).
-   * `page` — full accounts table + Connect account modal (brand Profile).
+   * `page` — the accounts table; Connect account and one account's settings
+   * open in place of it (Settings > Accounts, and a brand's details).
    * `dialog` — the Connect account dialog alone, driven by
    * `isConnectAccountModalOpen`; for a card that asks for one action.
    */
-  variant?: 'compact' | 'dialog' | 'page';
+  variant?: 'dialog' | 'page';
 }
 
 export interface BrandDetailExternalLinksCardProps {
@@ -325,7 +312,6 @@ export interface UseBrandDetailReturn {
   isGeneratingLogo: boolean;
   deletingRefId: string | null;
   socialConnections: BrandDetailSocialConnection[];
-  connectedPlatformsCount: number;
   handleGenerateBanner: () => void;
   handleGenerateLogo: () => void;
   /** Call once the generate request went through: starts the spinner and closes the modal state. */

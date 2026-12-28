@@ -11,7 +11,6 @@ import {
   SkillVersionListQueryDto,
 } from '@api/collections/skills/dto/skill-version-query.dto';
 import { SkillLibraryService } from '@api/collections/skills/services/skill-library.service';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -42,7 +41,6 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 
-@AssignedBrandsOnly('content')
 @Controller('skills')
 @UseGuards(RolesGuard)
 export class SkillLibraryController {

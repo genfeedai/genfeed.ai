@@ -277,13 +277,7 @@ const observedTemplates = [
   '/v1/services/meta-ads/campaigns/{id}/insights',
   '/v1/services/meta-ads/creatives',
   '/v1/services/meta-ads/top-performers',
-  '/v1/services/unipile/accounts',
-  '/v1/services/unipile/calendar/events',
-  '/v1/services/unipile/emails',
-  '/v1/services/unipile/messages',
-  '/v1/services/unipile/status',
   '/v1/skills/{slug}',
-  '/v1/sync/status',
   '/v1/tags/library',
   '/v1/tasks/by-identifier/{identifier}',
   '/v1/tasks/inbox/read-state',
@@ -329,22 +323,22 @@ const observedTemplates = [
 ] as const;
 
 describe('combined tenant read policy registry', () => {
-  it('conserves exactly242 original canonical routes,73 prefixes and120 distinct owned controllers', () => {
-    expect(routes).toHaveLength(242);
-    expect(new Set(routes.map((entry) => entry.route)).size).toBe(242);
+  it('covers the exact canonical routes, prefixes and distinct owned controllers', () => {
+    expect(routes).toHaveLength(236);
+    expect(new Set(routes.map((entry) => entry.route)).size).toBe(236);
     expect(new Set(routes.map((entry) => entry.route.split('/')[2])).size).toBe(
-      73,
+      72,
     );
-    expect(new Set(routes.map((entry) => entry.controller)).size).toBe(120);
+    expect(new Set(routes.map((entry) => entry.controller)).size).toBe(118);
     expect(routes.map((entry) => entry.route).sort()).toEqual(
       [...observedTemplates].sort(),
     );
-    expect(cohorts.map((cohort) => cohort.length)).toEqual([55, 62, 125]);
+    expect(cohorts.map((cohort) => cohort.length)).toEqual([55, 62, 119]);
     expect(
       cohorts.map(
         (cohort) => new Set(cohort.map((entry) => entry.controller)).size,
       ),
-    ).toEqual([25, 32, 63]);
+    ).toEqual([25, 32, 61]);
     const owners = new Map<object, number>();
     cohorts.forEach((cohort, index) => {
       cohort.forEach((entry) => {

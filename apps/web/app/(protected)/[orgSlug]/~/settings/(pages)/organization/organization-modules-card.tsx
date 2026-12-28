@@ -7,7 +7,6 @@ import {
   ButtonVariant,
   CardGap,
   CardPadding,
-  MemberRole,
 } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
@@ -39,10 +38,10 @@ import {
   APP_CATALOG_CATEGORY_IDS,
 } from '@/components/app-catalog/app-catalog';
 import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
+import { useCanManageOrganization } from '@/features/settings/access/use-can-manage-organization';
 import MixedBadge from '@/features/settings/modal/MixedBadge';
 import { resolveMultiOrgField } from '@/features/settings/modal/multi-org-settings.util';
 import type { OrganizationModuleTileProps } from '@/features/settings/props/organization-modules-card.props';
-import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 import { useFeatureFlagContext } from '@/hooks/feature-flags/provider';
 
@@ -65,16 +64,12 @@ export default function OrganizationModulesCard() {
     ? Boolean(modalScope?.isLoadingAllSettings)
     : isSingleLoading;
   const { flags } = useFeatureFlagContext();
-  const role = useUserRole();
   const settingsHref = useSettingsHref();
   const getService = useAuthedService(
     useCallback((token: string) => OrganizationsService.getInstance(token), []),
   );
   const isBillingEnabled = settings?.hasOrganizationBilling;
-  const canManage =
-    isAllOrganizations ||
-    role === MemberRole.OWNER ||
-    role === MemberRole.ADMIN;
+  const canManage = useCanManageOrganization();
   const overrides = parseOrganizationModuleOverrides(settings?.moduleOverrides);
   const isAvailable = isAllOrganizations
     ? !isLoading && allSettings.length > 0

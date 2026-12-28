@@ -44,12 +44,20 @@ describe('getTurboRunOptionLabel', () => {
 });
 
 describe('learning signals message', () => {
-  it('says how many earlier approvals the batch drew on and never claims rejections', () => {
-    expect(translate('queue.learningSignals', { approvals: 1 })).toBe(
-      'Written with 1 approved draft from earlier reviews.',
-    );
-    expect(translate('queue.learningSignals', { approvals: 3 })).toBe(
-      'Written with 3 approved drafts from earlier reviews.',
-    );
-  });
+  it.each([
+    [1, 0, 'Written with 1 approved draft from earlier reviews.'],
+    [
+      3,
+      2,
+      'Written with 3 approved drafts and 2 refusals from earlier reviews.',
+    ],
+    [0, 1, 'Written with 1 refusal from earlier reviews.'],
+  ])(
+    'names %i approvals and %i refusals the batch drew on',
+    (approvals, refusals, message) => {
+      expect(translate('queue.learningSignals', { approvals, refusals })).toBe(
+        message,
+      );
+    },
+  );
 });

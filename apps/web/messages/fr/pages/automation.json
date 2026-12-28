@@ -53,7 +53,8 @@
       "lastRunFailed": "Dernière exécution échouée",
       "paused": "En pause",
       "pausedAfterFailures": "En pause après {count, plural, one {# exécution échouée} other {# exécutions échouées}}",
-      "pausedLowCredits": "En pause : utilisation bientôt épuisée"
+      "pausedLowCredits": "En pause : utilisation bientôt épuisée",
+      "pausedWithoutBrand": "En pause : son responsable n'a plus cette marque"
     },
     "topUp": "Recharger"
   },
@@ -156,12 +157,12 @@
     }
   },
   "agentDetail": {
+    "loadOlder": "Charger les activités précédentes",
     "dailyVideos": {
-      "budget": "Budget quotidien",
       "count": "Vidéos par jour",
       "countOff": "Désactivé",
       "off": "Activez les vidéos quotidiennes pour recevoir chaque jour de nouvelles vidéos à approuver, basées sur votre marque, l’actualité et les tendances.",
-      "on": "Chaque vidéo attend votre approbation. Le budget couvre tout ce que crée cet agent : un petit budget donne moins de vidéos ce jour-là.",
+      "on": "Chaque vidéo attend votre approbation. Une petite limite de dépenses par jour donne moins de vidéos ce jour-là.",
       "saveError": "Impossible d’enregistrer le plan de vidéos quotidiennes",
       "saved": "Plan de vidéos quotidiennes enregistré",
       "style": "Style",
@@ -172,7 +173,8 @@
         "product_demo": "Démonstration produit",
         "ugc": "Contenu utilisateur (UGC)"
       },
-      "title": "Vidéos quotidiennes"
+      "title": "Vidéos quotidiennes",
+      "styleHelp": "Le style visuel que suivent les vidéos."
     },
     "activate": "Activer",
     "activityDailyReport": "Rapport quotidien",
@@ -202,6 +204,27 @@
     "execution": "Exécution {id}",
     "executionsError": "Impossible de charger les exécutions de l'agent.",
     "failures": "Échecs",
+    "limits": {
+      "title": "Limites",
+      "runs": "Exécutions",
+      "postsPerWeek": "Publications par semaine",
+      "publishedPerWeek": "Publié par semaine",
+      "draftsReady": "Brouillons prêts",
+      "spendPerDay": "Dépenses par jour",
+      "spendPerWeek": "Dépenses par semaine",
+      "noLimit": "Aucune limite",
+      "runsHelp": "À quelle fréquence l’agent se met au travail.",
+      "postsPerWeekPace": "Les exécutions de l’agent créent au plus {count} par jour. Les brouillons en attente d’approbation comptent, les refusés non.",
+      "postsPerWeekHelp": "Les brouillons en attente d’approbation comptent, les refusés non.",
+      "postsPerWeekInvalid": "Saisissez un nombre entier de 1 à 100.",
+      "publishedPerWeekHelp": "Le maximum que cet agent peut publier par semaine.",
+      "draftsReadyHelp": "Brouillons que l’agent garde en attente de relecture.",
+      "spendPerDayHelp": "Couvre tout ce que crée cet agent.",
+      "spendPerDayCapped": "Votre organisation limite chaque agent à {amount} par jour.",
+      "spendPerWeekHelp": "Modifier le montant quotidien fixe celui-ci à 7 fois ce montant.",
+      "saved": "Limite enregistrée",
+      "saveError": "Impossible d’enregistrer cette limite"
+    },
     "latestReport": "Dernier rapport",
     "loadError": "Impossible de charger cet agent.",
     "loadingContent": "Chargement du contenu de l'agent…",
@@ -209,6 +232,7 @@
     "needsYouFailures": "{count, plural, one {# exécution consécutive a échoué} other {# exécutions consécutives ont échoué}}.",
     "needsYouLowCredits": "En pause, car votre utilisation est bientôt épuisée. L'agent reprend seul à sa prochaine exécution après une recharge.",
     "pausedLowCredits": "En pause : utilisation bientôt épuisée",
+    "pausedWithoutBrand": "En pause : son responsable n'a plus cette marque",
     "statusActive": "Actif",
     "statusInactive": "Inactif",
     "topUp": "Recharger",
@@ -219,11 +243,10 @@
     "notFound": "Agent introuvable.",
     "partialSample": "Échantillon partiel : {postsSampled} publications sur {matchedPosts} et {measurementsSampled} mesures sur {matchedMeasurements}.",
     "performanceError": "Impossible de charger les performances de l'agent.",
-    "performanceLabel": "Performances de l'agent",
     "platformNotSet": "Plateforme non définie",
     "postMeta": "{platform} · {state}",
     "postMetaPending": "{platform} · {state} · En attente de relecture",
-    "recentExecutions": "Exécutions récentes",
+    "executions": "Exécutions",
     "recommendations": "Recommandations",
     "reportError": "Impossible de charger le rapport quotidien.",
     "reviewContent": "Relire le contenu",
@@ -236,20 +259,18 @@
     "untitledPost": "Publication sans titre",
     "usage": "Utilisation",
     "publishing": {
-      "title": "Publication automatique méritée",
-      "enable": "Mériter la publication automatique par plateforme",
+      "title": "Publication",
+      "enable": "Mériter la publication automatique",
       "confirm": "Permet à cet agent de publier sur une plateforme sans votre relecture une fois qu'il l'a méritée",
-      "threshold": "Approbations pour passer",
-      "progressTitle": "Progression par plateforme",
+      "threshold": "Approbations nécessaires",
       "choosePlatform": "Ajoutez une plateforme à cet agent pour suivre sa progression.",
       "approvalStreak": "{count}/{requiredApprovals} approbations d'affilée",
-      "approvalStreakLabel": "Progression de {platform} vers la publication automatique",
       "graduated": "Publie de lui-même",
-      "reviewRequired": "Relecture requise",
-      "graduationRequirements": "Une plateforme validée a toujours besoin du paramètre de publication automatique de la marque, d'un compte connecté et de la réussite de chaque contrôle de publication. Modifier ou rejeter un brouillon renvoie cette plateforme en relecture.",
-      "off": "La publication automatique est désactivée : chaque brouillon attend donc une relecture.",
+      "reviewRequired": "Chaque brouillon attend votre relecture.",
       "saved": "Paramètres de publication automatique enregistrés",
-      "saveError": "Impossible d'enregistrer les paramètres de publication automatique"
+      "saveError": "Impossible d'enregistrer les paramètres de publication automatique",
+      "enableHelp": "Une plateforme peut publier d’elle-même après assez d’approbations d’affilée. Elle a toujours besoin du paramètre de publication automatique de la marque, d’un compte connecté et de la réussite de chaque contrôle de publication.",
+      "thresholdHelp": "Modifier ou refuser un brouillon renvoie cette plateforme en relecture."
     },
     "opportunityPanel": {
       "expectedTraffic": "Trafic attendu",
@@ -422,6 +443,11 @@
     }
   },
   "workflowBinding": {
+    "current": "Workflow actuel",
+    "next": "Page de workflows suivante",
+    "previous": "Page de workflows précédente",
+    "retry": "Réessayer de charger les workflows",
+    "untitled": "Workflow sans titre {number}",
     "description": "Le workflow Exécuter déterministe utilise ce graphe. Les préréglages de recrutement alimentent un modèle quand il est vide ; choisissez un workflow pour en épingler un de façon permanente.",
     "errors": {
       "load": "Impossible de charger les workflows",
@@ -437,7 +463,8 @@
     },
     "templateDefault": "Modèle par défaut :",
     "title": "Workflow lié",
-    "unbound": "Utiliser le modèle par défaut / non lié"
+    "unbound": "Utiliser le modèle par défaut / non lié",
+    "workflow": "Workflow"
   },
   "workflowExecutions": {
     "cancel": "Annuler",
@@ -474,6 +501,9 @@
     "bindingPreview": "L'aperçu de la liaison liste encore : {slots} — les valeurs du formulaire les rempliront à l'envoi.",
     "defaultWorkflow": "Workflow de contenu par défaut",
     "fields": {
+      "image": "Image",
+      "loading": "Chargement de la bibliothèque…",
+      "retry": "Réessayer de charger les images",
       "additionalSlots": "Emplacements de workflow supplémentaires",
       "cta": "CTA (facultatif)",
       "noImages": "Aucune image trouvée dans la bibliothèque — collez une URL ci-dessous ou importez d'abord dans la Bibliothèque.",
@@ -527,7 +557,6 @@
       "autopilot": "Agent",
       "description": "Utilisez les workflows pour des graphes d'automatisation fixes et réutilisables et des pipelines planifiés.",
       "info": "sont des graphes d'automatisation explicites. Planifiez un workflow quand les étapes doivent être prévisibles et répétables. Pour un comportement d'agent adaptatif, utilisez",
-      "local": "local",
       "newWorkflow": "Nouveau workflow",
       "nextRun": "Prochaine exécution",
       "paused": "En pause",
@@ -541,7 +570,6 @@
       "emptyTitle": "Aucun workflow pour l'instant",
       "noMatching": "Aucun workflow ne correspond à « {search} »",
       "searchPlaceholder": "Rechercher des workflows",
-      "synced": "synchronisé",
       "system": "Système",
       "templates": "Modèles",
       "title": "Workflows",

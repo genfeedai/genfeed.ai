@@ -407,9 +407,7 @@ describe('GenerateController', () => {
             apiKeyUser as User,
             { brandId: 'other-org-brand' } as never,
           ),
-        ).rejects.toThrow(
-          'brandId is required to generate content. Configure a default brand for this API key, or pass brandId explicitly.',
-        );
+        ).rejects.toThrow('Brand not found');
         expect(
           contentGeneratorService.generateContentWorkflow,
         ).not.toHaveBeenCalled();

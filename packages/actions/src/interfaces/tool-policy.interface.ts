@@ -20,6 +20,7 @@ export type ToolUiActionType = Extract<
   | 'content_calendar_card'
   | 'credits_balance_card'
   | 'trending_topics_card'
+  | 'post_list_card'
   | 'what_worked_card'
   | 'brief_card'
   | 'versions_card'

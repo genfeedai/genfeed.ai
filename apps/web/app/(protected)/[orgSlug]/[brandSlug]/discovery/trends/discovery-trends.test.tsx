@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   getTrendsService: vi.fn(),
   getViralVideos: vi.fn(),
   push: vi.fn(),
+  source: 'trends' as string | undefined,
   scanNiche: vi.fn().mockResolvedValue(undefined),
   scanStatus: undefined as
     | {
@@ -67,6 +68,35 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
     orgHref: (path: string) => `/org-1${path}`,
   }),
 }));
+
+vi.mock('@/features/trends/outliers/trends-outliers', () => ({
+  default: () => <h3>Caption openings</h3>,
+}));
+
+vi.mock(
+  '@/features/research/work-surface/ResearchWorkSurfaceProvider',
+  async (importOriginal) => {
+    const original =
+      await importOriginal<
+        typeof import('@/features/research/work-surface/ResearchWorkSurfaceProvider')
+      >();
+    return {
+      ...original,
+      useResearchSearchParamState: ({
+        defaultValue,
+        key,
+      }: {
+        defaultValue: string;
+        key: string;
+      }) =>
+        original.useResearchSearchParamState({
+          defaultValue:
+            key === 'source' ? (mocks.source ?? defaultValue) : defaultValue,
+          key,
+        }),
+    };
+  },
+);
 
 vi.mock('@/features/trends/desk/use-niche-scan', () => ({
   useNicheScan: () => ({
@@ -377,6 +407,7 @@ describe('DiscoveryTrends', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.scanStatus = undefined;
+    mocks.source = 'trends';
     mocks.scope = {
       brandId: 'brand-1',
       isReady: true,
@@ -408,7 +439,16 @@ describe('DiscoveryTrends', () => {
     return { ...rendered, queryClient };
   }
 
-  it('loads trend surfaces and routes interactive trend content', async () => {
+  it.each([undefined, 'outliers'])('shows openings for source %s', (source) => {
+    mocks.source = source;
+    renderDiscoveryTrends();
+    expect(
+      screen.getByRole('heading', { name: 'Caption openings' }),
+    ).toBeInTheDocument();
+    expect(mocks.getTrendsDiscovery).not.toHaveBeenCalled();
+  });
+
+  it('loads trend surfaces and routes interactive trend content for source=trends', async () => {
     renderDiscoveryTrends();
 
     expect(

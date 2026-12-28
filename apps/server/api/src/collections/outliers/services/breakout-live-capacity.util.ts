@@ -9,6 +9,7 @@ import {
   readBreakoutCreditUsage,
   readBreakoutMonthlyUsage,
 } from '@api/collections/outliers/services/breakout-monthly-usage.util';
+import { readAgentPostRoom } from '@api/collections/posts/services/agent-post-limit.util';
 import { currentWorkflowAccountingScope } from '@api/collections/workflow-executions/services/workflow-accounting.context';
 import { resolveBillingAccountAccess } from '@api/tenancy/billing-account-scope';
 import {
@@ -260,6 +261,11 @@ export async function readBreakoutLiveCapacity(
       .map((post) => post.groupId || post.id),
   );
   const truncated = posts.length >= 1001;
+  // A new response is one more post of the agent. At publication it exists
+  // already and was counted when it was written.
+  const room = currentPublication
+    ? null
+    : await readAgentPostRoom(tx, { organizationId, strategyId }, now);
   return {
     status: 'available',
     capturedAt: now.toISOString(),
@@ -271,7 +277,10 @@ export async function readBreakoutLiveCapacity(
     cadenceTruncated: truncated,
     remainingPublicationSlots: truncated
       ? null
-      : Math.max(0, policy.ceiling - groups.size),
+      : Math.min(
+          Math.max(0, policy.ceiling - groups.size),
+          room?.remainingThisWeek ?? Number.POSITIVE_INFINITY,
+        ),
     budget: {
       remainingDailyCredits: Math.max(
         0,

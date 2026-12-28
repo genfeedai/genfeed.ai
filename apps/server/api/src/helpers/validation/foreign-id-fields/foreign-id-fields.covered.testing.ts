@@ -12,6 +12,15 @@ export interface CoveredForeignIdFieldGroup {
 export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGroup[] =
   [
     {
+      // Preview and confirmation require both the conversation and its brand
+      // to belong to the organization. An empty audience cannot be stored.
+      fields: [
+        'ReplyAudienceChoiceDto.brandId',
+        'ConfirmedReplyCampaignDto.brandId',
+      ],
+      spec: 'collections/social-inbox/services/social-reply-campaign.service.spec.ts',
+    },
+    {
       // The thread must be the member's own, in their organization, and run on
       // the computer that asks: one of another organization is refused and no
       // request is stored.
@@ -57,6 +66,16 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       // so the request is refused and no character is stored.
       fields: ['CreatePersonaFromSheetDto.brandId'],
       spec: 'collections/personas/services/personas.service.spec.ts',
+    },
+    {
+      // The brand is looked up inside the caller's organization: one of
+      // another organization makes the character not found, even one open to
+      // all brands, and no picture changes.
+      fields: [
+        'CharacterReferenceBrandDto.brandId',
+        'CharacterReferencesDto.brandId',
+      ],
+      spec: 'collections/personas/services/persona-references.service.spec.ts',
     },
     {
       // The brand is checked against the ones the caller can access in the

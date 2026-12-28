@@ -1,6 +1,9 @@
 import type { AgentThread } from '@genfeedai/agent/models/agent-chat.model';
 import { AgentApiRequestError } from '@genfeedai/agent/services/agent-api-error';
-import { sortThreads } from '@genfeedai/agent/utils/sort-agent-threads.util';
+import {
+  compareThreadDates,
+  sortThreads,
+} from '@genfeedai/agent/utils/sort-agent-threads.util';
 import {
   resolveThreadActivity,
   type ThreadActivity,
@@ -192,7 +195,14 @@ export function groupChildThreads(
     working: [],
   };
 
-  for (const thread of sortThreads(threads)) {
+  // Only the assistant is pinned here. Follow the API's descending id tie-break
+  // because the store prepends the next page, even when timestamps match.
+  const byPageOrder = threads.toSorted(
+    (left, right) =>
+      compareThreadDates(left, right) ||
+      (left.id < right.id ? 1 : left.id > right.id ? -1 : 0),
+  );
+  for (const thread of byPageOrder) {
     if (thread.kind === AgentThreadKind.MASTER) {
       continue;
     }

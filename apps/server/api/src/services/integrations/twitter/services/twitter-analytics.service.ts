@@ -1,8 +1,10 @@
 import { AnalyticsBatch } from '@api/analytics/analytics-batch';
+import type { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import {
   readMissingTweetIds,
   readTwitterHttpStatus,
 } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
+import { observeXRequest } from '@api/services/integrations/twitter/utils/twitter-credit.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -39,6 +41,7 @@ export class TwitterAnalyticsService {
     private readonly loggerService: LoggerService,
     private readonly responseMapper: TwitterResponseMapper,
     private readonly resolveDefaultClient: () => TwitterApi,
+    private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
 
   /**
@@ -159,13 +162,16 @@ export class TwitterAnalyticsService {
     pinnedTweetId: string | null | undefined;
   }> {
     try {
-      const response = await client.v2.get<{
-        data?: {
-          id?: string;
-          pinned_tweet_id?: string;
-          public_metrics?: { followers_count?: number };
-        };
-      }>('users/me', { 'user.fields': 'pinned_tweet_id,public_metrics' });
+      const response = await observeXRequest(
+        this.creditAlerts,
+        client.v2.get<{
+          data?: {
+            id?: string;
+            pinned_tweet_id?: string;
+            public_metrics?: { followers_count?: number };
+          };
+        }>('users/me', { 'user.fields': 'pinned_tweet_id,public_metrics' }),
+      );
       const rawFollowers = response.data?.public_metrics?.followers_count;
       return {
         followersCount:
@@ -189,12 +195,15 @@ export class TwitterAnalyticsService {
     tweetIds: string[],
     fields: string,
   ): Promise<TwitterAnalyticsResponse> {
-    return client.v2.get<TwitterAnalyticsResponse>('tweets', {
-      expansions: 'attachments.media_keys',
-      ids: tweetIds.join(','),
-      'media.fields': `${fields},type`,
-      'tweet.fields': `${fields},attachments`,
-    });
+    return observeXRequest(
+      this.creditAlerts,
+      client.v2.get<TwitterAnalyticsResponse>('tweets', {
+        expansions: 'attachments.media_keys',
+        ids: tweetIds.join(','),
+        'media.fields': `${fields},type`,
+        'tweet.fields': `${fields},attachments`,
+      }),
+    );
   }
 
   private handleError(url: string, error: unknown): never {

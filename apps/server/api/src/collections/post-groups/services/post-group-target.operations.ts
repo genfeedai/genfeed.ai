@@ -4,7 +4,12 @@ import type {
   SchedulerPostTarget,
   SchedulerTx,
 } from '@api/collections/post-groups/services/post-group.types';
-import { resolveManualRetry } from '@api/collections/post-groups/services/post-group-approvals.util';
+import {
+  assertRecoverySchedule,
+  changesApprovedVersion,
+  resolveManualRetry,
+  startsSchedule,
+} from '@api/collections/post-groups/services/post-group-approvals.util';
 import {
   syncAttachmentPostsAfterUpdate,
   syncReleaseAttachmentPosts,
@@ -57,6 +62,7 @@ import {
 import {
   type ChannelTargetInput,
   parseKnownPostVisibility,
+  type ScheduleRecoveryFrom,
   type UpdateChannelTargetInput,
   type UpdateReleaseGroupInput,
 } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
@@ -115,13 +121,10 @@ export type ReleaseTargetUpdateContext = {
   userId: string;
 };
 
-type SchedulePostGroupTargetParams = {
-  groupId: string;
-  organizationId: string;
+type SchedulePostGroupTargetParams = CanonicalReleaseLookup & {
   provenance?: PostGroupCreateProvenance;
+  recoveryFrom?: ScheduleRecoveryFrom;
   scheduledDate: Date;
-  targetId: string;
-  userId: string;
   workflowSource: ScheduledPostWorkflowSource;
   timezone?: string;
 };
@@ -250,7 +253,7 @@ async function transitionScheduledTarget(
   );
 
   const validation = validateChannelTargetSettings({
-    caption: group.baseContent,
+    caption: dependencies.contractService.readPostCaption(group, target),
     credentialId: targetInput.credentialId,
     media: dependencies.contractService.toTargetValidationMedia(group, target),
     platform: targetInput.platform,
@@ -276,8 +279,7 @@ async function transitionScheduledTarget(
   if (isDueNow) {
     await dependencies.readinessService.assertXPostingAllowed(
       params.organizationId,
-      [targetInput],
-      group.baseContent,
+      [target],
       tx,
     );
   }
@@ -388,6 +390,7 @@ async function scheduleTargetInTransaction(
     params.targetId,
   );
 
+  assertRecoverySchedule(target, params.recoveryFrom);
   await transitionScheduledTarget(
     tx,
     params,
@@ -594,13 +597,8 @@ export async function updatePostGroupTarget(
   const result = await dependencies.prisma.$transaction((tx) =>
     updateTargetInTransaction(tx, { ...params, groupId }, input, dependencies),
   );
-  if (
-    input.attachments !== undefined ||
-    input.scheduledDate !== undefined ||
-    input.settings !== undefined ||
-    input.timezone !== undefined ||
-    input.visibility !== undefined
-  ) {
+  const isEdit = changesApprovedVersion(input);
+  if (isEdit || startsSchedule(input, result.previousState)) {
     await reapproveAndRecordPause(
       {
         postLifecycleService: dependencies.postLifecycleService,
@@ -608,6 +606,7 @@ export async function updatePostGroupTarget(
       },
       {
         groupId,
+        isEdit,
         manualRetry: Boolean(result.manualRetryApproval),
         organizationId: params.organizationId,
         release: result.release,
@@ -739,6 +738,7 @@ async function updateTargetInTransaction(
 
   return {
     manualRetryApproval,
+    previousState: existing.targetExecutionState,
     release: await dependencies.persistenceService.hydrateWithDerivedStatus(
       tx,
       params.organizationId,

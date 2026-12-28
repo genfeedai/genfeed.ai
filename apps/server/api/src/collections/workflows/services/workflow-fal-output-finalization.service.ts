@@ -1,27 +1,49 @@
 import { randomUUID } from 'node:crypto';
+import {
+  INGREDIENT_PROCESSING_TIMEOUT_ERROR,
+  INGREDIENT_TIMEOUT_RECOVERY_WINDOW_MS,
+} from '@api/collections/ingredients/constants/processing-timeout.constants';
 import { MetadataEntity } from '@api/collections/metadata/entities/metadata.entity';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { WorkflowNodeContinuationService } from '@api/collections/workflows/services/workflow-node-continuation.service';
 import { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
 import { isWithinFundedFalDuration } from '@api/helpers/utils/credits/fal-output-duration.util';
 import { workflowExecutionGenerationBillingSchema } from '@api/helpers/utils/credits/workflow-generation-billing.schema';
+import {
+  isWorkflowProviderAuthorized,
+  workflowQuotedProvider,
+} from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type { IFileMetadata } from '@genfeedai/contracts/interfaces';
+import type { WorkflowGenerationNodeAllocation } from '@genfeedai/contracts/interfaces/billing';
 import { Prisma, WorkflowNodeContinuationStatus } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 const INGESTION_LEASE_MS = 15 * 60 * 1000;
+/** Suppliers whose accepted videos the shared poll queue reads and stores. */
+const POLLED_VIDEO_PROVIDERS = ['beatapi', 'fal', 'fliq', 'heygen'];
+const OUTPUT_URL_PREFIX = 'https://';
+/**
+ * When the oldest timed-out video the recovery sweep still asks about was made.
+ * A timeout is a guess until then; after it no answer can arrive any more.
+ */
+const recoveryStart = () =>
+  new Date(Date.now() - INGREDIENT_TIMEOUT_RECOVERY_WINDOW_MS);
 function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
 }
 
-/** Accepted provider URLs are ingested again after a file failure, never submitted to the provider again. */
+/**
+ * Finishes the workflow step of an accepted polled video. A job reference waits
+ * for the poll queue to store or fail the output; an accepted output URL is
+ * ingested here, again after a file failure. Neither is ever submitted again.
+ */
 @Traced()
 @Injectable()
 export class WorkflowFalOutputFinalizationService {
@@ -147,13 +169,118 @@ export class WorkflowFalOutputFinalizationService {
       take: 100,
       orderBy: { updatedAt: 'asc' },
       where: {
-        provider: 'fal',
+        provider: { in: POLLED_VIDEO_PROVIDERS },
         actionId: 'videoGen',
         externalId: { not: null },
         status: WorkflowNodeContinuationStatus.WAITING_PROVIDER,
+        OR: [
+          { externalId: { startsWith: OUTPUT_URL_PREFIX } },
+          {
+            ingredient: {
+              is: {
+                OR: [
+                  {
+                    status: {
+                      in: [
+                        IngredientStatus.GENERATED,
+                        IngredientStatus.VALIDATED,
+                      ],
+                    },
+                  },
+                  {
+                    status: IngredientStatus.FAILED,
+                    OR: [
+                      { generationError: null },
+                      {
+                        generationError: {
+                          not: INGREDIENT_PROCESSING_TIMEOUT_ERROR,
+                        },
+                      },
+                      { createdAt: { lt: recoveryStart() } },
+                    ],
+                  },
+                ],
+              },
+            },
+          },
+        ],
       },
     });
     for (const row of rows) await this.finalize(row.id, row.organizationId);
+  }
+
+  /**
+   * Where the poll queue left a video the supplier accepted as a job. It only
+   * still reads one that is processing, or that timed out inside the recovery
+   * window; every other failure, a user's cancel included, is final.
+   */
+  private async readPolledOutput(
+    ingredientId: string,
+    organizationId: string,
+  ): Promise<
+    { state: 'stored' | 'waiting' } | { error: string; state: 'failed' }
+  > {
+    const output = await this.prisma.ingredient.findFirst({
+      select: { createdAt: true, generationError: true, status: true },
+      where: { id: ingredientId, organizationId, isDeleted: false },
+    });
+    if (!output || output.status === IngredientStatus.PROCESSING)
+      return { state: 'waiting' };
+    if (output.status !== IngredientStatus.FAILED) return { state: 'stored' };
+    const error = output.generationError ?? 'Video generation failed';
+    return error === INGREDIENT_PROCESSING_TIMEOUT_ERROR &&
+      output.createdAt >= recoveryStart()
+      ? { state: 'waiting' }
+      : { error, state: 'failed' };
+  }
+
+  private async assertStored(
+    ingredientId: string,
+    organizationId: string,
+  ): Promise<void> {
+    const stored = await this.prisma.ingredient.findFirst({
+      select: { s3Key: true, status: true },
+      where: {
+        id: ingredientId,
+        organizationId,
+        isDeleted: false,
+        category: IngredientCategory.VIDEO,
+      },
+    });
+    if (
+      !stored?.s3Key ||
+      (stored.status !== IngredientStatus.GENERATED &&
+        stored.status !== IngredientStatus.VALIDATED)
+    )
+      throw new Error('Accepted Fal output has not completed storage');
+  }
+
+  /** The funded step this output belongs to, run by a supplier its quote names. */
+  private findAuthorizedAllocation(
+    generationBilling: unknown,
+    row: {
+      actionId: string;
+      executionId: string;
+      nodeId: string;
+      organizationId: string;
+      provider: string;
+    },
+  ): WorkflowGenerationNodeAllocation {
+    const { manifest } =
+      workflowExecutionGenerationBillingSchema.parse(generationBilling);
+    const allocation = manifest.allocations.find(
+      (item) =>
+        item.nodeId === row.nodeId &&
+        item.actionId === row.actionId &&
+        isWorkflowProviderAuthorized(item, row.provider),
+    );
+    if (
+      !allocation ||
+      manifest.executionId !== row.executionId ||
+      manifest.organizationId !== row.organizationId
+    )
+      throw new Error('Accepted Fal output has no matching funded operation');
+    return allocation;
   }
 
   async finalize(
@@ -164,15 +291,37 @@ export class WorkflowFalOutputFinalizationService {
       where: {
         id: continuationId,
         organizationId: organizationId,
-        provider: 'fal',
+        provider: { in: POLLED_VIDEO_PROVIDERS },
         actionId: 'videoGen',
         status: WorkflowNodeContinuationStatus.WAITING_PROVIDER,
       },
     });
     if (!row?.externalId) return false;
+    const { provider } = row;
     const original = record(row.providerResult);
-    if (record(original.acceptedFalOutput).externalId !== row.externalId)
+    if (
+      provider === 'fal' &&
+      record(original.acceptedFalOutput).externalId !== row.externalId
+    )
       return false;
+    const isOutputUrl = row.externalId.startsWith(OUTPUT_URL_PREFIX);
+    if (!isOutputUrl) {
+      const polled = await this.readPolledOutput(
+        row.ingredientId,
+        organizationId,
+      );
+      if (polled.state === 'waiting') return false;
+      if (polled.state === 'failed') {
+        await this.continuations.recordProviderSettlement({
+          error: polled.error,
+          identity: { continuationId, organizationId },
+          provider,
+          providerResult: { externalId: row.externalId },
+          succeeded: false,
+        });
+        return true;
+      }
+    }
     const lease = record(original.falOutputIngestion);
     if (
       typeof lease.startedAt === 'string' &&
@@ -218,27 +367,19 @@ export class WorkflowFalOutputFinalizationService {
         throw new Error('Accepted Fal output owner is unavailable');
       const artifactMetadata = artifact.metadata;
       const acceptedExternalId = row.externalId;
-      const funding = workflowExecutionGenerationBillingSchema.parse(
+      const allocation = this.findAuthorizedAllocation(
         execution.generationBilling,
+        row,
       );
-      const allocation = funding.manifest.allocations.find(
-        (item) =>
-          item.nodeId === row.nodeId &&
-          item.actionId === row.actionId &&
-          item.dispatch.provider === 'fal',
-      );
-      if (
-        !allocation ||
-        funding.manifest.executionId !== row.executionId ||
-        funding.manifest.organizationId !== organizationId
-      )
-        throw new Error('Accepted Fal output has no matching funded operation');
+      const isMeasured =
+        provider === 'fal' && workflowQuotedProvider(allocation) === 'fal';
       const verify = async (
         uploaded: Pick<
           IFileMetadata,
           's3Key' | 'width' | 'height' | 'duration' | 'size'
         >,
       ): Promise<void> => {
+        if (!isMeasured) return;
         await this.verifyStoredOutput(
           uploaded,
           allocation.dispatch.quantities,
@@ -251,7 +392,7 @@ export class WorkflowFalOutputFinalizationService {
           },
         );
       };
-      if (artifact.status === IngredientStatus.PROCESSING) {
+      if (isOutputUrl && artifact.status === IngredientStatus.PROCESSING) {
         await this.webhooks.processMediaForIngredient(
           row.ingredientId,
           IngredientCategory.VIDEO,
@@ -271,24 +412,10 @@ export class WorkflowFalOutputFinalizationService {
           size: artifactMetadata.size,
         });
       } else throw new Error('Accepted Fal output is no longer finalizable');
-      const stored = await this.prisma.ingredient.findFirst({
-        select: { s3Key: true, status: true },
-        where: {
-          id: row.ingredientId,
-          organizationId: organizationId,
-          isDeleted: false,
-          category: IngredientCategory.VIDEO,
-        },
-      });
-      if (
-        !stored?.s3Key ||
-        (stored.status !== IngredientStatus.GENERATED &&
-          stored.status !== IngredientStatus.VALIDATED)
-      )
-        throw new Error('Accepted Fal output has not completed storage');
+      await this.assertStored(row.ingredientId, organizationId);
       await this.continuations.recordProviderSettlement({
         identity: { continuationId, organizationId },
-        provider: 'fal',
+        provider,
         providerResult: { externalId: row.externalId },
         succeeded: true,
       });

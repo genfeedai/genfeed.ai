@@ -1,3 +1,4 @@
+import { SPEECH_TO_TEXT_PRICE_LABEL } from '@genfeedai/contracts/constants';
 import type { SourceTool } from '../../interfaces/source-tool.interface';
 
 const PURPOSE_ENUM = ['BRAND_TRUTH', 'INSPIRATION', 'RESEARCH'] as const;
@@ -172,8 +173,7 @@ export const OVERLAP_KNOWLEDGE_TOOLS: SourceTool[] = [
     parameters: {
       properties: {
         isTranscriptGenerationAllowed: {
-          description:
-            'When true, AUDIO/VIDEO capture may generate a transcript for one credit',
+          description: `When true, AUDIO/VIDEO capture may generate a transcript: ${SPEECH_TO_TEXT_PRICE_LABEL}`,
           type: 'boolean',
         },
         kind: {

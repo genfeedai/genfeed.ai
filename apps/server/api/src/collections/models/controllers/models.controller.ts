@@ -10,6 +10,7 @@ import { readUnpriceableModelIds } from '@api/collections/models/utils/unpriceab
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
@@ -45,6 +46,7 @@ import type { Request } from 'express';
 
 type MatchConditions = Record<string, unknown>;
 
+@WithoutBrandLimit('shared-catalog')
 @AutoSwagger()
 @Controller('models')
 export class ModelsController extends BaseCRUDController<
@@ -74,10 +76,14 @@ export class ModelsController extends BaseCRUDController<
   }
 
   /**
-   * Override enrichCreateDto to not add user field (admin-only system entities)
+   * Models are system entities, shared by every organization: only superadmins
+   * add them, and they carry no user, brand or organization.
    */
-  public enrichCreateDto(createDto: CreateModelDto): CreateModelDto {
-    // Models are system entities - don't add user, brand, or organization
+  public enrichCreateDto(
+    createDto: CreateModelDto,
+    user: User,
+  ): CreateModelDto {
+    this.assertCanManageRegistry(user);
     return { ...createDto };
   }
 
@@ -200,11 +206,9 @@ export class ModelsController extends BaseCRUDController<
     }
   }
 
-  private assertCanManageRegistry(user: User, request: Request): void {
+  private assertCanManageRegistry(user: User, request?: Request): void {
     if (!getIsSuperAdmin(user, request)) {
-      ErrorResponse.forbidden(
-        'Only superadmins can manage model registry review',
-      );
+      ErrorResponse.forbidden('Only superadmins can manage the model registry');
     }
   }
 
@@ -244,7 +248,8 @@ export class ModelsController extends BaseCRUDController<
 
   /**
    * Override findAll to add organization filtering support
-   * When organizationId is provided, filter by its enabled model IDs.
+   * When organizationId is provided, filter by its enabled model IDs, unless
+   * includeDisabled asks for its whole catalog.
    */
   @Get()
   async findAll(
@@ -271,7 +276,7 @@ export class ModelsController extends BaseCRUDController<
       Boolean(requestedOrgId) &&
       (isSuperAdmin || requestedOrgId === authenticatedOrgId);
 
-    if (canReadRequestedOrg && requestedOrgId) {
+    if (canReadRequestedOrg && requestedOrgId && !query.includeDisabled) {
       const enabledModelIds =
         await this.getOrganizationSettingsService().resolveEnabledModelIds(
           requestedOrgId,
@@ -348,8 +353,9 @@ export class ModelsController extends BaseCRUDController<
     @Param('modelId') modelId: string,
     @Body() updateDto: UpdateModelDto,
   ): Promise<JsonApiSingleResponse> {
+    this.assertCanManageRegistry(user, request as unknown as Request);
+
     if (updateDto.lifecycle) {
-      this.assertCanManageRegistry(user, request as unknown as Request);
       if (updateDto.lifecycle !== ModelLifecycle.RECOMMENDED) {
         await this.assertCanDisableModel(modelId);
       }
@@ -400,7 +406,6 @@ export class ModelsController extends BaseCRUDController<
       }
     }
 
-    // If setting isDefault to true, clear other defaults in same category
     if (updateDto.isDefault === true) {
       if (model.lifecycle !== ModelLifecycle.RECOMMENDED || !model.isActive) {
         ErrorResponse.validationFailed([
@@ -411,15 +416,20 @@ export class ModelsController extends BaseCRUDController<
           },
         ]);
       }
+    }
+
+    // Call parent patch method
+    const response = await super.patch(request, user, modelId, updateDto);
+
+    // After the write, so a failed one never leaves the category without a default.
+    if (updateDto.isDefault === true) {
       await this.modelsService.clearOtherDefaults(
         model.category,
         model.organizationId ?? null,
         modelId,
       );
     }
-
-    // Call parent patch method
-    return super.patch(request, user, modelId, updateDto);
+    return response;
   }
 
   /**
@@ -434,8 +444,6 @@ export class ModelsController extends BaseCRUDController<
     modelId: string,
     updateDto: UpdateModelDto,
   ): Promise<JsonApiSingleResponse> {
-    this.assertCanManageRegistry(user, request as unknown as Request);
-
     const { reviewStatus, reason, ...updates } = updateDto;
     const reviewedBy = this.getReviewerId(user);
 

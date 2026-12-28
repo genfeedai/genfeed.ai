@@ -23,7 +23,7 @@ import {
 } from '@api/endpoints/analytics/dto/leaderboard-query.dto';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
+import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -33,7 +33,7 @@ import { InstagramService } from '@api/services/integrations/instagram/services/
 import { TiktokService } from '@api/services/integrations/tiktok/services/tiktok.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
-import { CredentialPlatform } from '@genfeedai/contracts';
+import { ApiKeyScope, CredentialPlatform } from '@genfeedai/contracts';
 import {
   AnalyticsEngagementSerializer,
   AnalyticsGrowthSerializer,
@@ -63,7 +63,6 @@ import type {
 
 @AutoSwagger()
 @OrganizationModule('analytics')
-@AssignedBrandsOnly()
 @Controller('analytics')
 @UseGuards(RolesGuard)
 @UseInterceptors(RedisCacheInterceptor)
@@ -82,6 +81,7 @@ export class AnalyticsController {
   ) {}
 
   @Get('business')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RolesDecorator('superadmin')
   @Cache({
     keyGenerator: (req) => buildAnalyticsCacheKey('business', req),

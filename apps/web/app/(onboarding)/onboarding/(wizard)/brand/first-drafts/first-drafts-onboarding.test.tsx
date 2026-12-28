@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
+import { MemberRole } from '@genfeedai/contracts';
 import { ONBOARDING_CAMPAIGN_IMAGE_SLOTS } from '@genfeedai/contracts/constants';
 import type {
   IOnboardingCampaignImage,
@@ -174,6 +175,8 @@ vi.mock('@contexts/user/user-context/user-context', () => ({
     },
     isLoading: false,
   }),
+  // Whoever signs up owns the workspace they set up.
+  useOptionalUser: () => ({ memberRole: MemberRole.OWNER }),
 }));
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
   useAuthIdentity: () => ({ getToken: vi.fn(), isSignedIn: true }),
@@ -1178,6 +1181,20 @@ describe('FirstDraftsOnboarding', () => {
       ).toBeInTheDocument();
       expect(mocks.openCheckout).not.toHaveBeenCalled();
       expect(mocks.generateDrafts).not.toHaveBeenCalled();
+    });
+
+    it('opens Checkout after a failed scan once the member described the brand', async () => {
+      mocks.isNeverPaid = true;
+      mocks.scanBrand.mockResolvedValue({
+        reason: 'scrape_failed',
+        status: 'failed',
+      });
+      render(<FirstDraftsOnboarding />);
+      await startFromLink('acme.co', 'Continue');
+      await screen.findByText('Tell us what we missed');
+      fireEvent.click(screen.getByRole('button', { name: 'Redo Posts' }));
+      fireEvent.click(await screen.findByTestId('onboarding-trial-pay'));
+      await waitFor(() => expect(mocks.openCheckout).toHaveBeenCalledTimes(1));
     });
 
     it('goes to in-chat payment after the saved interview and generates without context overrides', async () => {

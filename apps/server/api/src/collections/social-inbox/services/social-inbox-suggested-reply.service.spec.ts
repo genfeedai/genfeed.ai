@@ -50,7 +50,6 @@ describe('Social inbox suggested reply', () => {
     'tiktok',
     'facebook',
     'reddit',
-    'unipile',
   ])(
     'supports %s with the conversation brand, not the current UI brand',
     async (platform) => {

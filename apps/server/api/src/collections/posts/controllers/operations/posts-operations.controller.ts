@@ -11,7 +11,6 @@ import { resolveThreadReplyTarget } from '@api/collections/posts/services/post-t
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -58,7 +57,6 @@ import {
 import type { Request } from 'express';
 
 @AutoSwagger()
-@AssignedBrandsOnly('content')
 @OrganizationModule('publishing')
 @Controller('posts')
 @UseGuards(RolesGuard)
@@ -140,7 +138,6 @@ export class PostsOperationsController {
     return { firstIngredient, ingredientIds: resolvedIds };
   }
 
-  @AssignedBrandsOnly()
   @Patch('batch')
   @RequiredScopes(ApiKeyScope.POSTS_SCHEDULE)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -210,7 +207,7 @@ export class PostsOperationsController {
       // One scoped read + one transaction for the whole batch, replacing the
       // per-item `patch` loop (2–4 sequential round-trips each).
       const {
-        invalidTargetPostIds,
+        refusedTargets,
         missingPostIds,
         posts: updatedPosts,
       } = await this.postsService.batchSchedule(
@@ -244,10 +241,10 @@ export class PostsOperationsController {
           postIds: missingPostIds,
         });
       }
-      if (invalidTargetPostIds.length > 0) {
+      if (refusedTargets.length > 0) {
         this.logger.warn('Skipped posts that failed channel validation', {
-          count: invalidTargetPostIds.length,
-          postIds: invalidTargetPostIds,
+          count: refusedTargets.length,
+          postIds: refusedTargets.map(({ targetId }) => targetId),
         });
       }
 
@@ -265,9 +262,12 @@ export class PostsOperationsController {
         })),
       );
 
-      return serializeCollection(request, PostListSerializer, {
+      const result = serializeCollection(request, PostListSerializer, {
         docs: updatedPosts,
       });
+      if (refusedTargets.length)
+        result.meta = { ...result.meta, refusedTargets };
+      return result;
     } catch (error) {
       if (error instanceof HttpException) {
         throw error;

@@ -201,6 +201,7 @@ describe('breakout text provider consumer', () => {
         ingredients: [],
       }),
       [],
+      { skipsDailyPace: true },
     );
     expect(h.credits.settleReservation).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -323,6 +324,7 @@ describe('breakout text provider consumer', () => {
           ingredients: [],
         }),
         [],
+        { skipsDailyPace: true },
       );
       expect(bindBreakoutPostArtifact).not.toHaveBeenCalled();
       expect(h.review.queue).not.toHaveBeenCalled();
@@ -383,6 +385,7 @@ describe('breakout text provider consumer', () => {
         order: 0,
       }),
       [],
+      { skipsDailyPace: true },
     );
     expect(h.posts.create).toHaveBeenNthCalledWith(
       2,

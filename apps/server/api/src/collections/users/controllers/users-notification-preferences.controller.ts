@@ -3,6 +3,7 @@ import { NotificationTopicChannelParamsDto } from '@api/collections/users/dto/no
 import { UpdateWorkflowEmailNotificationPreferenceDto } from '@api/collections/users/dto/update-workflow-email-notification-preference.dto';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import {
@@ -23,6 +24,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 
+@WithoutBrandLimit('own-account')
 @Controller('users/me/notification-preferences/topics')
 @UseGuards(RolesGuard)
 export class UsersNotificationPreferencesController {

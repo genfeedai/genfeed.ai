@@ -379,12 +379,45 @@ describe('MarketplaceApiClient', () => {
       } as unknown as Response;
     }
 
+    it('accepts a direct quote only for the requested listing', async () => {
+      const fixture = recorded('listing-priced');
+      fetchMock.mockResolvedValue(okResponse(fixture));
+      expect(
+        await client.getCreditQuote('1bda40b9-dfbd-4b3b-8bec-3fa5b9a7af47'),
+      ).toMatchObject({
+        creditPrice: 2175,
+        status: 'ok',
+        title: 'Launch Week Content Workflow',
+      });
+      expect(await client.getCreditQuote('other-listing')).toEqual({
+        status: 'unavailable',
+      });
+    });
+
     it('reads the GEN price the marketplace states for a listing', async () => {
-      fetchMock.mockResolvedValue(okResponse(recorded('listing-priced')));
+      fetchMock.mockResolvedValue(
+        okResponse({
+          data: {
+            id: 'listing-1',
+            attributes: {
+              creditPrice: 2175,
+              title: 'Reel',
+              slug: 'shop/reel',
+              purchaseRevision: 'v1',
+            },
+          },
+        }),
+      );
 
       const quote = await client.getCreditQuote('listing-1');
 
-      expect(quote).toEqual({ creditPrice: 2175, status: 'ok' });
+      expect(quote).toEqual({
+        creditPrice: 2175,
+        status: 'ok',
+        title: 'Reel',
+        slug: 'shop/reel',
+        revision: 'v1',
+      });
       expect(lastFetchUrl()).toBe(
         'http://localhost:3200/marketplace/listings/listing-1',
       );
@@ -511,9 +544,13 @@ describe('MarketplaceApiClient', () => {
           okResponse({ data: { id: 'p1', attributes } }),
         );
 
-        const result = await client.refundCreditPurchase(call, 't', {
-          keepCompleted: true,
-        });
+        const result = await client.refundCreditPurchase(
+          { ...call, listingRevision: 'original' },
+          't',
+          {
+            keepCompleted: true,
+          },
+        );
 
         expect(result.status).toBe(status);
         expect(JSON.parse(String(lastFetchInit().body))).toEqual({

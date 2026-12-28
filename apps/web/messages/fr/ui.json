@@ -167,6 +167,7 @@
     "submitting": "Envoi en cours"
   },
   "promptBarSubmitSlot": {
+    "voiceInput": "Saisie vocale : 1 crédit par tranche de {seconds} secondes, jusqu’à {minutes} minutes",
     "stop": "Arrêter"
   },
   "postDraft": {
@@ -392,6 +393,7 @@
     "on": "Activé",
     "organization": "Organisation",
     "organizationHint": "S’applique à toutes les marques, sauf si une marque le remplace.",
+    "organizationManagersOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ce réglage pour tout l’espace de travail.",
     "organizationLabel": "Amélioration des prompts de l’organisation",
     "palette": {
       "absent": "Introuvable",
@@ -921,7 +923,11 @@
       "updatedAt": "Mis à jour le"
     }
   },
+  "buyerOnly": {
+    "askOwner": "Un propriétaire ou un administrateur peut le faire."
+  },
   "creditsStatus": {
+    "askOwner": "Demandez à un propriétaire ou à un administrateur",
     "buyCredits": "Acheter des crédits",
     "lowLabel": "Utilisation bientôt épuisée",
     "lowMessage": "Rechargez pour que vos générations et automatisations ne soient pas bloquées.",
@@ -2050,8 +2056,6 @@
     "unsupported": "{property} : {channel} accepte {limit}. Cette vidéo : {actual}.",
     "convert": "Convertir pour {channel}",
     "convertAgain": "Convertir à nouveau",
-    "always": "Toujours convertir automatiquement pour {channel}",
-    "copyNote": "Crée une copie pour ce canal uniquement. Votre original ne change pas.",
     "autoNote": "Une copie pour ce canal sera créée lorsque vous programmerez la publication. Votre original ne change pas.",
     "notConvertible": "La conversion ne peut pas corriger cela sans modifier le contenu. Choisissez ou exportez une autre version.",
     "unavailable": "Les vidéos ne peuvent pas encore être converties pour ce canal. Choisissez ou exportez une autre version.",
@@ -2066,9 +2070,6 @@
     "failed": "La publication ne sera pas envoyée avec l’original.",
     "failedAttached": "La publication ne sera pas envoyée avec l’original. Convertissez à nouveau, puis reprogrammez la publication.",
     "convertError": "La conversion n’a pas pu démarrer. Réessayez.",
-    "settingError": "Le réglage n’a pas pu être enregistré. Réessayez.",
-    "settingLabel": "Convertir les vidéos automatiquement",
-    "settingDescription": "Lorsqu’une vidéo dépasse les limites de ce canal, une copie conforme est créée quand vous programmez la publication. Votre original ne change pas.",
     "properties": {
       "aspectRatio": "Format d’image",
       "audioCodec": "Format audio",

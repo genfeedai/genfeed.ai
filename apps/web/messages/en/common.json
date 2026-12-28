@@ -1,4 +1,18 @@
 {
+  "connectionPicker": {
+    "account": "{platform} account",
+    "adAccount": "Ad account",
+    "advanced": "Advanced",
+    "connect": "Connect a {platform} account in brand settings.",
+    "credential": "{platform} credential ID",
+    "loading": "Loading accounts…",
+    "login": "Connected account",
+    "noAccounts": "No ad accounts found. Check the connection or use Advanced.",
+    "noLogin": "Connect an advertising account for this brand.",
+    "none": "No account selected",
+    "retry": "Retry loading accounts",
+    "saved": "Saved account unavailable"
+  },
   "avatarScenes": {
     "change": "Change scene",
     "title": "Presenter scenes",
@@ -36,6 +50,7 @@
     "revoke": "Revoke"
   },
   "organicSearch": {
+    "period": "Search report period",
     "aiSearch": "Google AI Overviews and AI Mode",
     "archive": "Download daily history (CSV)",
     "noArchive": "History will appear after the first daily sync with data.",
@@ -505,6 +520,12 @@
       "title": "Start from a template"
     }
   },
+  "settingsPageRefused": {
+    "billingDescription": "Affiliate codes belong to this organization's billing account, and you are not on it.",
+    "billingTitle": "This page is for the billing account",
+    "managersDescription": "An owner or admin of this organization can do this.",
+    "managersTitle": "This page is for owners and admins"
+  },
   "noAssignedBrand": {
     "description": "Ask an owner or admin of this organization to give you access to one.",
     "title": "No brand is assigned to you"
@@ -533,7 +554,11 @@
     "onThisPage": "On this page"
   },
   "settings": {
+    "adminOnly": "Only owners and admins can change these settings.",
     "creditsBalance": {
+      "marketplaceLabel": "Members can buy on the marketplace",
+      "marketplaceDescription": "Members spend this workspace's credits without asking. When off, they send you a request.",
+      "marketplaceFailed": "Could not save this setting. Try again.",
       "unavailableTitle": "Usage unavailable",
       "unavailableDescription": "Usage is unavailable for the current runtime.",
       "usage": "Usage",
@@ -773,6 +798,18 @@
       "unreleasedTitle": "{module} is not released yet",
       "unreleasedHelp": "Existing projects remain readable and exportable. New work opens when the module is released."
     },
+    "leave": {
+      "title": "Leave without saving?",
+      "message": "Your changes on this page are not saved. They will be lost.",
+      "stay": "Keep editing",
+      "discard": "Leave without saving"
+    },
+    "scope": {
+      "switchOrganization": "Switch organization, {name}",
+      "switchBrand": "Switch brand, {name}",
+      "searchOrganizations": "Search organizations",
+      "searchBrands": "Search brands"
+    },
     "multiOrg": {
       "allOrganizationsLabel": "All organizations ({count})",
       "appliedAll": "Applied to {count} organizations",
@@ -840,13 +877,15 @@
     "actions": "Actions for {title}",
     "empty": "No active threads",
     "filters": {
+      "rowSize": "Row size",
+      "large": "Large",
+      "compact": "Compact",
       "owner": "Owner",
       "ownerAll": "All",
       "ownerMine": "Mine",
       "ownerShared": "Shared with me"
     },
     "groups": {
-      "earlier": "Earlier",
       "needsYou": "Needs you",
       "readyForReview": "Ready for review",
       "resolved": "Resolved",
@@ -871,7 +910,6 @@
     "loadMoreResolved": "Load more resolved",
     "loading": "Loading threads",
     "noMatches": "No threads match.",
-    "nothingNeedsYou": "Nothing needs you.",
     "reopen": "Reopen",
     "resolve": "Resolve",
     "resolved": "Resolved",
@@ -941,6 +979,9 @@
     "title": "Threads"
   },
   "contextSidebar": {
+    "copyStepId": "Copy step ID for {name}",
+    "removedStep": "No longer in this workflow",
+    "stepNumber": "Step {number}",
     "close": "Close details",
     "collapse": "Collapse details",
     "drawerDescription": "Details for the selected item.",
@@ -1621,6 +1662,25 @@
     "mediaAlt": "Post media"
   },
   "notificationInbox": {
+    "marketplace": {
+      "asked": "{name} wants to buy “{title}”",
+      "cost": "Takes {credits} credits from this workspace. {name} is told either way.",
+      "buy": "Buy for {credits} credits",
+      "decline": "Decline",
+      "check": "Check payment",
+      "bought": "Purchase complete",
+      "declined": "Request declined",
+      "refunded": "Credits returned",
+      "changed": "The listing or price changed. A new request is needed.",
+      "pending": "No payment was taken. You can try again.",
+      "install": "Open “{title}” to add it to this workspace at no extra charge.",
+      "noCharge": "No credits were spent on “{title}”.",
+      "short": "This workspace has too few credits. Nothing was charged.",
+      "access": "You or the requester no longer have access to this purchase.",
+      "direct": "This member can now buy directly.",
+      "handled": "Someone else is handling this request or has already answered it.",
+      "retry": "Could not confirm the decision. Check again in a minute."
+    },
     "descriptions": {
       "generation": "Ready in your Library.",
       "completed": "The run finished and its results are ready to review.",
@@ -1792,7 +1852,8 @@
     "back": "Back",
     "customize": "Customize sidebar",
     "done": "Done",
-    "reorderPage": "Reorder {page}"
+    "reorderPage": "Reorder {page}",
+    "approvalsBadge": "{count, plural, one {# piece waiting for your decision} other {# pieces waiting for your decision}}"
   },
   "appRail": {
     "apps": "Apps",
@@ -1999,6 +2060,10 @@
     "newsletter": {
       "label": "Newsletter",
       "description": "Write issues, manage subscribers and track email delivery."
+    },
+    "approvals": {
+      "label": "Approvals",
+      "description": "Approve or refuse what was made."
     }
   },
   "navigationProgress": {
@@ -2112,7 +2177,13 @@
     "creatives": "Creatives",
     "recommendations": "Recommendations",
     "affiliates": "Affiliates",
-    "agentSettings": "Agent settings",
+    "contentRules": "Content rules",
+    "context": "Context",
+    "defaults": "Defaults",
+    "generations": "Generations",
+    "learning": "Learning",
+    "receipts": "Receipts",
+    "workflowRuns": "Workflow runs",
     "brandKit": "Brand Kit",
     "credits": "Credits",
     "earnings": "Earnings",

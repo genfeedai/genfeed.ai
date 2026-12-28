@@ -2,6 +2,11 @@ import { hiddenYoutubeWhere } from '@api/action-origin/youtube-app-only.policy';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
+import {
+  toPostTitle,
+  toStoredMetrics,
+  WhatWorkedService,
+} from '@api/collections/posts/services/what-worked.service';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-optional-provider.util';
 import { agentPostPreviewInclude } from '@api/services/agent-orchestrator/tools/agent-post-preview.util';
@@ -11,6 +16,7 @@ import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent
 import {
   buildContentAgentCreateInput,
   buildContentAgentUpdateInput,
+  describeCreatedContentAgent,
   parseSaveContentAgentArgs,
   resolveContentAgentPrincipal,
 } from '@api/services/agent-orchestrator/tools/save-content-agent';
@@ -37,14 +43,21 @@ import { buildTwitterStatusUrl } from '@api/services/integrations/twitter/utils/
 import { CreateManualReviewTurboRunDto } from '@api/services/turbo-run/dto/create-manual-review-turbo-run.dto';
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { readRecordOrEmpty } from '@api/shared/utils/object/read-record-or-empty.util';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { isCloudDeployment } from '@genfeedai/config';
 import {
   AgentAutonomyMode,
+  formatPlatformLabel,
   parsePlatform,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import type {
+  AgentPostListCardAction,
+  AgentToolResult,
+} from '@genfeedai/contracts/interfaces';
+import { stripHtmlToPlainText } from '@genfeedai/helpers/security/strip-html.helper';
 import type { Prisma } from '@genfeedai/prisma';
 import { serializeAgentPost } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -52,10 +65,32 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 
+/** Newest posts a performance read ranks. */
+const PERFORMANCE_POST_LIMIT = 250;
 const STALLED_DEFAULT_LIMIT = 20;
 const STALLED_MAX_LIMIT = 50;
 /** Oldest posts read per call; the result says when this cap was reached. */
 const STALLED_SCAN_LIMIT = 500;
+
+/** Which posts were compared, and what puts one above another. */
+function describePerformance(
+  byPlatform: Record<string, number>,
+  total: number,
+): string {
+  const platforms = new Intl.ListFormat('en', { type: 'conjunction' }).format(
+    Object.entries(byPlatform)
+      .sort(([, a], [, b]) => b - a)
+      .map(
+        ([platform, count]) =>
+          `${count} on ${formatPlatformLabel(platform) ?? platform}`,
+      ),
+  );
+  const scope =
+    total >= PERFORMANCE_POST_LIMIT
+      ? `The newest ${total} posts`
+      : `${total} ${total === 1 ? 'post' : 'posts'}`;
+  return `${scope}: ${platforms}. Ranked by likes, comments, shares and saves.`;
+}
 
 /**
  * Proactive agent tools: approval summary, performance, calendar, strategy bookkeeping.
@@ -81,6 +116,7 @@ export class AgentProactiveToolHandler {
     @Optional()
     private readonly agentStrategiesService?: AgentStrategiesService,
     @Optional() private readonly brandAccessService?: BrandAccessService,
+    @Optional() private readonly whatWorkedService?: WhatWorkedService,
   ) {}
 
   async getApprovalSummary(
@@ -175,28 +211,77 @@ export class AgentProactiveToolHandler {
           targetExecutionState: TargetExecutionState.PUBLISHED,
         }),
       }),
-      include: { post: { select: { description: true } } },
+      include: {
+        post: {
+          select: { description: true, publicationDate: true, url: true },
+        },
+      },
       distinct: ['postId'],
       orderBy: [{ date: 'desc' }, { id: 'desc' }],
-      take: 250,
+      take: PERFORMANCE_POST_LIMIT,
     });
     const byPlatform: Record<string, number> = {};
     for (const row of rows) {
       const platform = String(row.platform).toLowerCase();
       byPlatform[platform] = (byPlatform[platform] ?? 0) + 1;
     }
-    const topPerformers = rows
+    const top = rows
       .map((row) => ({
-        description: row.post.description,
         engagement:
           row.totalLikes + row.totalComments + row.totalShares + row.totalSaves,
-        id: row.postId,
-        impressions: row.impressions ?? null,
+        metrics: toStoredMetrics(
+          {
+            comments: row.totalComments,
+            impressions: row.impressions ?? undefined,
+            likes: row.totalLikes,
+            saves: row.totalSaves,
+            shares: row.totalShares,
+            views: row.totalViews,
+          },
+          readRecordOrEmpty(row.metricAvailability),
+        ),
         platform: String(row.platform).toLowerCase(),
-        views: row.totalViews,
+        row,
       }))
       .sort((a, b) => b.engagement - a.engagement)
       .slice(0, 5);
+    const topPerformers = top.map(({ engagement, metrics, platform, row }) => ({
+      description: row.post.description,
+      engagement,
+      id: row.postId,
+      impressions: row.impressions ?? null,
+      platform,
+      // Null when the platform gave no view count; X counts views for video only.
+      views: metrics.views ?? null,
+    }));
+    const faces = await this.whatWorkedService?.readPostFaces(
+      ctx.organizationId,
+      top.map(({ row }) => row.postId),
+    );
+    const card: AgentPostListCardAction = {
+      description: describePerformance(byPlatform, rows.length),
+      emptyText: `No numbers yet for the last ${days} days. They appear once a published post has been live for a while.`,
+      id: `performance-${ctx.brandId ?? ctx.organizationId}-${days}`,
+      posts: top.map(({ metrics, platform, row }) => ({
+        ...faces?.get(row.postId),
+        ...metrics,
+        id: row.postId,
+        platform,
+        ...(row.post.publicationDate
+          ? { postedAt: row.post.publicationDate.toISOString() }
+          : {}),
+        source: 'own' as const,
+        title:
+          toPostTitle(stripHtmlToPlainText(row.post.description)) || 'Untitled',
+        ...(row.post.url ? { url: row.post.url } : {}),
+      })),
+      primaryCta: {
+        href: APP_ROUTES.ANALYTICS.OVERVIEW,
+        label: 'Open analytics',
+      },
+      title: `Top posts, last ${days} days`,
+      type: 'post_list_card',
+    };
     return {
       creditsUsed: 0,
       data: {
@@ -204,8 +289,9 @@ export class AgentProactiveToolHandler {
         days,
         topPerformers,
         totalPosts: rows.length,
-        samplingLimit: 250,
+        samplingLimit: PERFORMANCE_POST_LIMIT,
       },
+      nextActions: [card],
       success: true,
     };
   }
@@ -284,6 +370,7 @@ export class AgentProactiveToolHandler {
             TargetExecutionState.DRAFT,
             TargetExecutionState.SCHEDULED,
             TargetExecutionState.FAILED,
+            TargetExecutionState.PAUSED,
           ],
         },
       }),
@@ -298,6 +385,7 @@ export class AgentProactiveToolHandler {
         reviewDecision: true,
         reviewedAt: true,
         scheduledDate: true,
+        targetError: true,
         targetExecutionState: true,
         userId: true,
       },
@@ -558,15 +646,7 @@ export class AgentProactiveToolHandler {
         return {
           creditsUsed: 0,
           data: {
-            autoPublishEnabled: request.autoPublish === true,
-            autonomyMode:
-              request.autoPublish === true
-                ? AgentAutonomyMode.AUTO_PUBLISH
-                : AgentAutonomyMode.SUPERVISED,
-            brandId: created.brandId,
-            id: created.id,
-            label: created.label,
-            mode: 'created',
+            ...describeCreatedContentAgent(created, request.autoPublish),
             scheduleBound: Boolean(principal),
           },
           success: true,

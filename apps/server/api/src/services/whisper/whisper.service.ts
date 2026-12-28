@@ -21,11 +21,6 @@ import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { Injectable } from '@nestjs/common';
 
-type UploadedAudioFile = {
-  buffer: Buffer;
-  originalname?: string;
-};
-
 type AudioConversionResult = {
   error?: string;
   s3Key?: string;
@@ -218,27 +213,6 @@ export class WhisperService {
       data: await this.extractAudio(input),
       filename: `${id}.mp3`,
     });
-  }
-
-  public async transcribeAudio(file: UploadedAudioFile): Promise<string> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    try {
-      const result = await this.replicateService.transcribeAudio({
-        audio: {
-          data: file.buffer,
-          filename: file.originalname || 'audio.mp3',
-          type: FileInputType.BUFFER,
-        },
-      });
-
-      this.loggerService.log(`${url} success`);
-
-      return result.text;
-    } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
-    }
   }
 
   public async transcribeUrl(

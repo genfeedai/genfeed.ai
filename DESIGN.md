@@ -1051,16 +1051,20 @@ stays for buttons, links and other non-field controls in content.
 The app's one navigation column (see Shell Layout). Below its header row and the
 brand and organization switcher, from the top:
 
-1. The pages the person keeps, in their order. Library, Calendar and Analytics come
-   first and are kept by default; the rest follow the registry. Opening a page never
-   changes these rows. A kept page shows an unpin button on hover.
+1. The pages the person keeps, in their order. Approvals,
+   Library, Calendar and Analytics come first and are kept by default; the rest
+   follow the registry. Approvals carries the number of pieces waiting for a yes or
+   a no in the open brand, and the menu stays in place while it is open. Opening a
+   page never changes these rows. A kept page shows an unpin button on hover.
 2. More, a popover beside the menu (under it in the phone drawer) with the pages
    that are not kept, by name, each with a pin on hover. It is highlighted while one
    of them is open. Customize sidebar, at its end, replaces 1 and 2 in place with
    every page: a round checkbox, its name and a drag handle, until Done.
 3. The body: the threads, under a header with Search, Filters and New thread as icons. The
-   assistant is the first row, then the threads by what they need, with idle ones
-   under Earlier. Snoozed and Resolved hold the bottom, closed, each a full-width
+   assistant stays above one scrolling list ordered by Needs you, Working, Ready
+   for review, then the rest. Each row names its own status. Filters also holds
+   Row size, either Large (default) or Compact, saved on this device.
+   Snoozed and Resolved hold the bottom, closed, each a full-width
    row with its count and chevron, while the rest scrolls.
 4. The foot: the account, with its avatar and name, then Settings. The account
    menu carries credits, the settings scopes, Connectors, the Mac app, Admin for

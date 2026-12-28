@@ -75,7 +75,7 @@ import { NotificationsPublisherService } from '@api/services/notifications/publi
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
-import { ActivitySource } from '@genfeedai/contracts';
+import { ActivityKey, ActivitySource } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -326,9 +326,15 @@ describe('VideosReframeController', () => {
       format: 'landscape',
     });
     expect(result).toMatchObject({ id: 'cingredient00000000000001' });
-    expect(
-      mockServices.failedGenerationService.handleFailedVideoGeneration,
-    ).toHaveBeenCalled();
+    const [[, failedId, , , , , activity]] =
+      mockServices.failedGenerationService.handleFailedVideoGeneration.mock
+        .calls;
+    expect(failedId).toBe('cingredient00000000000001');
+    expect(activity).toMatchObject({
+      key: ActivityKey.VIDEO_REFRAME_FAILED,
+      organizationId: mockUser.organizationId,
+      value: JSON.stringify({ ingredientId: 'cingredient00000000000001' }),
+    });
   });
 
   it('should handle exception in replicate service gracefully', async () => {

@@ -6,6 +6,18 @@ export interface SaveCharacterParams {
   label: string;
 }
 
+/** The character and brand a picture change acts on. */
+export interface CharacterPictureScope {
+  brandId?: string;
+  characterId: string;
+}
+
+/** A character's pictures after a change: Library asset ids, primary first. */
+export interface CharacterPicturesResponse {
+  characterId: string;
+  pictureAssetIds: string[];
+}
+
 /** The character the API saved. */
 export interface SavedCharacterResponse {
   brandId: string;

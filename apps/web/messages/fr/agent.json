@@ -552,7 +552,27 @@
     "reviewAria": "Relire cette publication {platform} dans la file d’approbation",
     "rework": "Retravailler",
     "reworkAria": "Demander à l’agent de retravailler cette publication {platform}",
-    "reworkRequested": "Retouche demandée"
+    "reworkRequested": "Retouche demandée",
+    "approve": "Approuver",
+    "approveAria": "Approuver cette publication {platform}",
+    "refuse": "Refuser",
+    "refuseAria": "Refuser cette publication {platform}",
+    "approved": "Approuvée",
+    "approvedNoDate": "Approuvée. Il lui manque encore une date.",
+    "changesRequested": "Modifications demandées",
+    "refused": "Refusée",
+    "refusedBecause": "Refusée : {reason}",
+    "decisionFailed": "Impossible d’enregistrer votre décision. Réessayez.",
+    "why": "Pourquoi ?",
+    "cancel": "Annuler",
+    "refuseNote": "Qu’est-ce qui ne va pas ?",
+    "reasons": {
+      "off_voice": "Pas ma voix",
+      "weak_idea": "Idée faible",
+      "wrong_facts": "Faits erronés",
+      "weak_visual": "Mauvais visuel",
+      "other": "Autre chose"
+    }
   },
   "reviewGateCard": {
     "approve": "Approuver ({count})",
@@ -630,6 +650,7 @@
     "stopAndRetry": "Arrêter et réessayer"
   },
   "threadView": {
+    "quote": "Citer",
     "scrollToLatest": "Aller au dernier message"
   },
   "referenceMentions": {
@@ -638,8 +659,7 @@
   },
   "strategyStatus": {
     "emptyDescription": "Créez-en une dans la configuration ci-dessus.",
-    "emptyTitle": "Aucune stratégie configurée pour l’instant",
-    "enableStrategy": "Activer la stratégie"
+    "emptyTitle": "Aucune stratégie configurée pour l’instant"
   },
   "contentCalendarCard": {
     "openCalendar": "Ouvrir le calendrier"
@@ -737,24 +757,30 @@
     "titleOnPlatform": "Ce qui a marché · {days} derniers jours sur {platform}",
     "useAsReference": "Utiliser comme référence",
     "reference": "Référence",
+    "analyze": "Analyser",
+    "ownPost": "Votre publication",
+    "outlierPost": "Publication hors norme",
+    "emptyTitle": "Rien à en tirer pour l'instant",
+    "emptyBody": "Aucune de vos publications des {days} derniers jours ne correspond, et la bibliothèque des publications hors norme n'a rien à ce sujet.",
+    "continueWithout": "Continuer sans référence"
+  },
+  "postRow": {
     "views": "Vues",
     "likes": "J’aime",
     "comments": "Commentaires",
     "reposts": "Partages",
-    "unavailable": "Indisponible",
-    "analyze": "Analyser",
     "averageWatch": "Durée de visionnage moy.",
     "saves": "Enregistrements",
     "multiple": "Par rapport à la normale",
     "seconds": "{count} s",
-    "times": "{count}×",
-    "ownPost": "Votre publication",
-    "outlierPost": "Publication hors norme",
     "posted": "Publiée le {date}",
     "openPost": "Ouvrir sur {platform}",
-    "emptyTitle": "Rien à en tirer pour l'instant",
-    "emptyBody": "Aucune de vos publications des {days} derniers jours ne correspond, et la bibliothèque des publications hors norme n'a rien à ce sujet.",
-    "continueWithout": "Continuer sans référence"
+    "impressions": "Impressions"
+  },
+  "postListCard": {
+    "topics": "Sujets du moment",
+    "openings": "Accroches qui marchent",
+    "opening": "{formula} ({count, plural, one {# créateur} other {# créateurs}}, {multiple} leurs vues habituelles)"
   },
   "briefCard": {
     "title": "Brief",
@@ -790,7 +816,41 @@
     "rules": "{count, plural, one {règle} other {règles}} {list}",
     "referenceUsed": "référence {id}"
   },
+  "browser": {
+    "title": "Navigateur",
+    "show": "Afficher le navigateur",
+    "hide": "Masquer le navigateur",
+    "back": "Retour",
+    "forward": "Suivant",
+    "reload": "Recharger",
+    "address": "Adresse",
+    "addressPlaceholder": "Saisissez une adresse, comme x.com",
+    "agentActive": "L’agent utilise le navigateur",
+    "signedIn": "Connecté : {sites}",
+    "signedOut": "Connecté à aucun réseau social",
+    "importLogins": "Importer les connexions",
+    "clearLogins": "Se déconnecter de tous les sites",
+    "failed": "Cela n’a pas fonctionné. Vérifiez l’adresse et réessayez.",
+    "import": {
+      "title": "Importer les connexions",
+      "description": "Utilisez les comptes sociaux auxquels vous êtes déjà connecté. Seules les connexions à X, LinkedIn, Instagram, Facebook, Threads, TikTok, YouTube (avec sa connexion Google), Reddit et Pinterest sont copiées. Elles restent sur cet ordinateur.",
+      "loading": "Recherche des navigateurs…",
+      "none": "Aucun navigateur avec des connexions enregistrées n’a été trouvé sur cet ordinateur.",
+      "action": "Importer",
+      "actionFrom": "Importer depuis {name}",
+      "keychainNote": "macOS peut demander votre mot de passe pour lire les connexions d’un navigateur. Choisissez Autoriser, et non Toujours autoriser.",
+      "done": "Connecté : {sites}",
+      "noLogins": "Aucune connexion sociale trouvée. Connectez-vous d’abord aux sites dans ce navigateur, ou utilisez un autre profil.",
+      "failed": {
+        "keychain-denied": "macOS ne l’a pas autorisé. Réessayez et choisissez Autoriser.",
+        "needs-full-disk-access": "Donnez à Genfeed l’accès complet au disque dans Réglages Système → Confidentialité et sécurité, puis réessayez.",
+        "read-failed": "Les connexions n’ont pas pu être lues. Quittez ce navigateur et réessayez.",
+        "unknown-profile": "Ce profil de navigateur n’existe plus."
+      }
+    }
+  },
   "acpPermission": {
+    "browserTitle": "Autoriser cette action dans le navigateur ?",
     "allowOnce": "Autoriser une fois",
     "allowedInWorkspace": "Autorisé dans l’espace : {title}",
     "allowedOnce": "Autorisé une fois : {title}",

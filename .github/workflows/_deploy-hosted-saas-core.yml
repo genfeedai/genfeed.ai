@@ -519,7 +519,6 @@ jobs:
         run: |
           set -euo pipefail
           # Fail closed: never run migrations without a fresh pre-migration snapshot.
-          # Mirrors the Vitae GCP db-migrate "Create pre-migration Cloud SQL backup".
           # If create/wait fails, the job stops HERE — before the migrate task can
           # touch the database — so a bad migration is always recoverable.
           # RDS snapshot identifiers allow only letters, digits and single

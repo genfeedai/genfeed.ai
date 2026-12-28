@@ -128,6 +128,22 @@ export function readScheduledReleaseBatch(
   return Array.isArray(releases) ? releases : null;
 }
 
+/**
+ * Every release a scheduling call carries: its batch, or its one `release`.
+ * Empty when the call schedules nothing.
+ */
+export function readScheduledReleases(
+  toolName: string,
+  args: unknown,
+): unknown[] {
+  const batch = readScheduledReleaseBatch(toolName, args);
+  if (batch) return batch;
+  if (toolName !== SCHEDULED_RELEASE_TOOL_NAME) return [];
+  if (typeof args !== 'object' || args === null) return [];
+  const { release } = args as { release?: unknown };
+  return release === undefined || release === null ? [] : [release];
+}
+
 /** What an MCP client is told about a batch waiting for approval. */
 export interface IScheduledReleaseBatchPending {
   /** Releases left out because they were invalid, by position in the request. */

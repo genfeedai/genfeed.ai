@@ -35,3 +35,15 @@ export function useIsBrandAssignmentPending(): boolean {
     (!isBrandScopeResolved || !accessState)
   );
 }
+
+/**
+ * Whether the API answers the viewer's reads of brand data. Requests made
+ * outside a page's content (badges, usage) wait for it, since the content's own
+ * notice does not hold them back.
+ */
+export function useCanReadBrandData(): boolean {
+  const hasNoAssignedBrand = useHasNoAssignedBrand();
+  const isPending = useIsBrandAssignmentPending();
+
+  return !hasNoAssignedBrand && !isPending;
+}

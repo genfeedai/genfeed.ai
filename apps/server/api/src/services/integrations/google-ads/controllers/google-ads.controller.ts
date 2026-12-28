@@ -14,7 +14,6 @@ import {
   ApiKeyRoleGrant,
   RolesDecorator,
 } from '@api/helpers/decorators/roles/roles.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -64,7 +63,6 @@ const ADS_READ_SCOPES = [
 ];
 
 @AutoSwagger()
-@AssignedBrandsOnly('content')
 @Controller('services/google-ads')
 @UseGuards(RolesGuard)
 export class GoogleAdsController {
@@ -237,6 +235,7 @@ export class GoogleAdsController {
   /** The accounts a pending connection can still choose from. */
   @TenantReadPolicy('owner')
   @Get(':credentialId/accounts')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   async listAccounts(
     @CurrentUser() user: User,
@@ -306,7 +305,6 @@ export class GoogleAdsController {
   }
 
   @TenantReadPolicy('owner')
-  @AssignedBrandsOnly()
   @Get('campaigns/:id/metrics')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
   @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
@@ -341,7 +339,6 @@ export class GoogleAdsController {
   }
 
   @TenantReadPolicy('owner')
-  @AssignedBrandsOnly()
   @Get('ad-groups/:id/insights')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
   @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
@@ -372,7 +369,6 @@ export class GoogleAdsController {
   }
 
   @TenantReadPolicy('owner')
-  @AssignedBrandsOnly()
   @Get('keywords')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
   @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
@@ -405,7 +401,6 @@ export class GoogleAdsController {
   }
 
   @TenantReadPolicy('owner')
-  @AssignedBrandsOnly()
   @Get('search-terms/:campaignId')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
   @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)

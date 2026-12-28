@@ -7,6 +7,10 @@ import type {
   BreakoutPublicationSource,
 } from '@genfeedai/contracts/interfaces';
 import type { PostExposureObservation, Prisma } from '@genfeedai/prisma';
+import {
+  isRawSqlHandled,
+  runWithBrandLimit,
+} from '@libs/prisma/brand-limit.context';
 
 vi.mock(
   '@api/collections/outliers/services/breakout-publication-source.util',
@@ -161,6 +165,22 @@ function harness() {
 
 describe('bounded immutable breakout baseline receipts', () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it('compares with earlier posts of the brand for a limited caller too', async () => {
+    const h = harness();
+    const isAllowed: boolean[] = [];
+    h.query.mockImplementation(async () => {
+      isAllowed.push(isRawSqlHandled());
+      return isAllowed.length === 2 ? h.candidates : [];
+    });
+
+    await runWithBrandLimit(['brand-a'], () =>
+      readBreakoutBaselineReceipt(h.tx, input),
+    );
+
+    // Only the second statement reads rows; the others lock them by id.
+    expect(isAllowed).toEqual([false, true, false]);
+  });
 
   it.each(['organic', 'paid', 'aggregate', 'unknown'] as const)(
     'records a %s breakout from stored evidence and retains contributor provenance',

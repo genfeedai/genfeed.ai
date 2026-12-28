@@ -8,12 +8,10 @@ import {
   RELEASE_ITEM_IDS,
   type ReleaseItemId,
 } from '@genfeedai/contracts/constants';
-import Table from '@ui/display/table/Table';
-import TableGroupHeading from '@ui/display/table/TableGroupHeading';
-import { Switch } from '@ui/primitives/switch';
+import SettingsSection from '@ui/settings/SettingsSection';
+import SettingsToggleRow from '@ui/settings/SettingsToggleRow';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
-import { WorkspaceSurface } from '@/components/overview/WorkspaceSurface';
 import type {
   OrganizationAppAccessProps,
   OrganizationAppAccessRow,
@@ -28,7 +26,7 @@ const RELEASE_ONLY_ITEM_IDS = RELEASE_ITEM_IDS.filter(
 );
 
 /**
- * Admin → Organization: one list of apps, one switch each. On means the
+ * A customer's Settings, Apps: every app with one switch each. On means the
  * organization's members see the app: it is released for them (everyone, or
  * early access for this organization) and not hidden by the organization's own
  * Modules switch. Hiding only removes the app from their Store and rail; API
@@ -105,12 +103,7 @@ export default function OrganizationAppAccess({
         label: translate(`items.${itemId}`),
       }),
     );
-    // Apps first, then the Analytics pages, so each group stays contiguous.
-    return [...appRows, ...releaseOnlyRows].sort(
-      (a, b) =>
-        Number(a.group === 'analyticsPages') -
-        Number(b.group === 'analyticsPages'),
-    );
+    return [...appRows, ...releaseOnlyRows];
   }, [flags, getReleaseDescription, isReady, isReleased, isShown, translate]);
 
   const handleToggle = useCallback(
@@ -133,8 +126,6 @@ export default function OrganizationAppAccess({
         } else if (isReleaseItemId(row.id)) {
           await onChange({ releasedItemIds: grant(row.id, isOn) });
         }
-      } catch {
-        // Errors handled by hook
       } finally {
         setPendingId(null);
       }
@@ -142,71 +133,30 @@ export default function OrganizationAppAccess({
     [isReleased, moduleOverrides, onChange, releasedItemIds],
   );
 
-  const columns = useMemo(
-    () => [
-      {
-        header: translate('appColumn'),
-        key: 'label' as const,
-        render: (row: OrganizationAppAccessRow) => (
-          <div className="flex flex-col">
-            <span className="font-medium text-foreground">{row.label}</span>
-            {row.description ? (
-              <span className="text-xs text-muted-foreground">
-                {row.description}
-              </span>
-            ) : null}
-          </div>
-        ),
-      },
-      {
-        className: 'w-0',
-        header: translate('accessColumn'),
-        key: 'isOn' as const,
-        render: (row: OrganizationAppAccessRow) => (
-          <Switch
-            aria-label={row.label}
-            isChecked={row.isOn}
-            isDisabled={pendingId !== null || row.isLocked}
-            size="sm"
-            onCheckedChange={(isOn) => {
-              void handleToggle(row, isOn);
-            }}
-          />
-        ),
-      },
-    ],
-    [handleToggle, pendingId, translate],
-  );
+  const renderRows = (group: OrganizationAppAccessRow['group']) =>
+    rows
+      .filter((row) => row.group === group)
+      .map((row) => (
+        <SettingsToggleRow
+          description={row.description}
+          isChecked={row.isOn}
+          isDisabled={pendingId !== null || row.isLocked}
+          key={row.id}
+          label={row.label}
+          onCheckedChange={(isOn) => {
+            void handleToggle(row, isOn);
+          }}
+        />
+      ));
 
   return (
-    <WorkspaceSurface
-      title={translate('appsTitle')}
-      tone="muted"
-      flush
-      data-testid="organization-app-access"
-    >
-      <Table<OrganizationAppAccessRow>
-        ariaLabel={translate('appsTitle')}
-        columns={columns}
-        framed={false}
-        // The first group is the section itself; only the Analytics pages
-        // need a label of their own.
-        getGroupHeading={(row) =>
-          row.group === 'analyticsPages'
-            ? {
-                content: (
-                  <TableGroupHeading>
-                    {translate('analyticsPagesGroup')}
-                  </TableGroupHeading>
-                ),
-                key: row.group,
-              }
-            : null
-        }
-        getRowKey={(row) => row.id}
-        hideHeader
-        items={rows}
-      />
-    </WorkspaceSurface>
+    <div className="flex flex-col gap-10" data-testid="organization-app-access">
+      <SettingsSection columns={2} title={translate('appsTitle')}>
+        {renderRows('apps')}
+      </SettingsSection>
+      <SettingsSection columns={2} title={translate('analyticsPagesGroup')}>
+        {renderRows('analyticsPages')}
+      </SettingsSection>
+    </div>
   );
 }

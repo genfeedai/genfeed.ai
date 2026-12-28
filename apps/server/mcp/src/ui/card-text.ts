@@ -127,6 +127,33 @@ function figures(card: McpCard): string[] {
   ].filter(Boolean);
 }
 
+/** A listed post, story or review item: who, what, its numbers and its link. */
+function postLines(card: McpCard, restore: (value: string) => string) {
+  return (card.posts ?? []).map((post) => {
+    const { account } = post;
+    const head = [
+      account?.name || account?.handle,
+      account ? channelLabel(account.platform) : '',
+      ...(post.details ?? []),
+      post.date ? utcStamp(post.date) || post.date : '',
+    ].filter(Boolean);
+    const numbers = [
+      post.multiple ? `${post.multiple.value} their usual views` : '',
+      ...post.stats.map(({ label, value }) => `${value} ${label}`),
+    ].filter(Boolean);
+    return [
+      `- ${indent(restore(post.text))}`,
+      ...[
+        head.join(' · '),
+        numbers.join(' · '),
+        linkText(account ? 'Open post' : 'Open', post.url),
+      ]
+        .filter(Boolean)
+        .map((line) => `  ${line}`),
+    ].join('\n');
+  });
+}
+
 function accountText(card: McpCard): string {
   const { account } = card;
   if (!account) return '';
@@ -169,6 +196,7 @@ function cardLines(
     card.status ? `Status: ${statusText(card.status)}` : '',
     card.progress === undefined ? '' : `Progress: ${card.progress}%`,
     stage ? `Stage: ${stage}` : '',
+    ...postLines(card, restore),
     ...figures(card).map(restore),
     ...issueLines(card),
     account ? `Account: ${account}` : '',

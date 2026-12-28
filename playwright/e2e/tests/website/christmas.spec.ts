@@ -231,10 +231,16 @@ test.describe('Website Christmas page', () => {
     await serverOnly.close();
 
     await page.setViewportSize(viewport);
-    await page.clock.setFixedTime(new Date('2026-12-16T12:00:00Z'));
-    await page.goto('/de/christmas');
-    await expect(page.getByText('Nur noch 7 Tage')).toBeVisible();
-    expect(Math.abs((await ctaTop(page)) - before)).toBeLessThanOrEqual(1);
+    // With a days-left badge, and without one once Christmas is over.
+    for (const [now, countdown] of [
+      ['2026-12-16T12:00:00Z', 'Nur noch 7 Tage'],
+      ['2026-12-27T12:00:00Z', 'Weihnachten 2027 ist in'],
+    ]) {
+      await page.clock.setFixedTime(new Date(now));
+      await page.goto('/de/christmas');
+      await expect(page.getByText(countdown)).toBeVisible();
+      expect(Math.abs((await ctaTop(page)) - before)).toBeLessThanOrEqual(1);
+    }
   });
 
   test('leads from the film hero to the examples, the versions and the guarantee', async ({

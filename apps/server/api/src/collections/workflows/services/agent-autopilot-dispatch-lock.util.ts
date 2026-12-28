@@ -51,6 +51,11 @@ type ProactiveDispatchContext = {
     organizationId: string,
     strategyIds: string[],
   ): Prisma.WorkflowExecutionWhereInput;
+  /** False when the person the agent runs for lost its brand; it then pauses. */
+  isAllowedToRun(
+    strategy: AgentStrategySnapshot,
+    ownership: ProactiveDispatchOwnership,
+  ): Promise<boolean>;
   resolveDispatchBudget(
     strategy: AgentStrategySnapshot,
     config: AgentStrategyConfig,
@@ -363,6 +368,7 @@ export async function executeDueProactiveStrategy(
   if (recovery?.status !== PrismaWorkflowExecutionStatus.PENDING)
     recovery = null;
   if (!recovery && !isAgentStrategyDue(strategy.config, now)) return null;
+  if (!(await context.isAllowedToRun(strategy, ownership))) return null;
   const remainingBudget = recovery
     ? null
     : await context.resolveDispatchBudget(strategy, config, ownership);

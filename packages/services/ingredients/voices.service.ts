@@ -42,7 +42,7 @@ export interface GenerateVoiceParams {
   model?: string;
   /** Auto routing priority; ignored when `model` is set. */
   prioritize?: RouterPriority;
-  /** Speech speed multiplier, 0.5-2.0. */
+  /** Speech speed multiplier. The range depends on the model. */
   speed?: number;
   text: string;
   /** The voice's id in its own provider's catalog. */

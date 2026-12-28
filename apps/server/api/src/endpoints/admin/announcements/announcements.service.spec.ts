@@ -6,6 +6,7 @@ import { AdminAnnouncementsModule } from '@api/endpoints/admin/announcements/ann
 import { AdminAnnouncementsService } from '@api/endpoints/admin/announcements/announcements.service';
 import { DiscordAnnouncementSenderService } from '@api/endpoints/admin/announcements/discord-announcement-sender.service';
 import type { BroadcastAnnouncementDto } from '@api/endpoints/admin/announcements/dto/broadcast-announcement.dto';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
@@ -21,6 +22,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 
 vi.mock('@libs/utils/encryption/encryption.util');
 
+const outages = new Set<string>();
 const mockTweetFn = vi.fn().mockResolvedValue({ data: { id: 'tweet-123' } });
 vi.mock('twitter-api-v2', () => ({
   TwitterApi: vi.fn(function TwitterApiMock() {
@@ -92,6 +94,13 @@ describe('AdminAnnouncementsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AdminAnnouncementsService,
+        {
+          provide: ProviderCreditReporter,
+          useValue: {
+            refused: (name: string) => outages.add(name),
+            recovered: (name: string) => outages.delete(name),
+          },
+        },
         {
           provide: AnnouncementsCollectionService,
           useValue: {
@@ -218,6 +227,27 @@ describe('AdminAnnouncementsService', () => {
       await expect(
         service.broadcast(authorId, organizationId, dto),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it('reports an X announcement credit refusal even when the workflow records a failed channel', async () => {
+      outages.clear();
+      credentialsService.findOne.mockResolvedValue({
+        accessToken: 'encrypted-token',
+        externalHandle: '@testhandle',
+      } as never);
+      vi.mocked(EncryptionUtil.decrypt).mockReturnValue('plain-token');
+      mockTweetFn.mockRejectedValueOnce({
+        code: 402,
+        data: { title: 'CreditsDepleted' },
+      });
+      announcementsCollectionService.createAnnouncement.mockResolvedValue(
+        mockAnnouncement as never,
+      );
+      await service.broadcast(authorId, organizationId, {
+        body: 'Update',
+        channels: ['twitter'],
+      });
+      expect([...outages]).toEqual(['twitter']);
     });
 
     it('should publish to twitter when twitter channel is included', async () => {

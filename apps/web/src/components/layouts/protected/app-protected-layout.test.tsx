@@ -1063,8 +1063,8 @@ describe('AppProtectedLayout', () => {
     [
       '/org-123/brand-123/discovery/trends/trend-1',
       'Discovery',
-      'Trend Detail',
-      { parentHref: '/discovery/trends', parentLabel: 'Trends' },
+      'Trend',
+      { parentHref: '/discovery/trends?source=trends', parentLabel: 'Trends' },
     ],
     ['/org-123/brand-123/automation/workflows', 'Automation', 'Workflows'],
     [
@@ -1147,6 +1147,45 @@ describe('AppProtectedLayout', () => {
         breadcrumb?: { leafLabel: string };
       };
       expect(layoutProps.breadcrumb?.leafLabel).toBe(leafLabel);
+    });
+  });
+
+  it('drops the previous post while the next post loads', () => {
+    mockPathname.value = '/org-123/brand-123/publishing/posts/run-1';
+    const page = (
+      <AppProtectedLayout>
+        <RunTitle label="First post" />
+      </AppProtectedLayout>
+    );
+    const { rerender } = render(page);
+    expect(appLayoutSpy.mock.lastCall?.[0]).toMatchObject({
+      breadcrumb: { leafLabel: 'First post' },
+    });
+    mockPathname.value = '/org-123/brand-123/publishing/posts/run-2';
+    rerender(
+      <AppProtectedLayout>
+        <RunTitle label="First post" />
+      </AppProtectedLayout>,
+    );
+    expect(appLayoutSpy.mock.lastCall?.[0]).toMatchObject({
+      breadcrumb: { leafLabel: 'Post' },
+    });
+  });
+
+  it('links the named campaign above its calendar', () => {
+    mockPathname.value =
+      '/org-123/brand-123/publishing/campaigns/run-1/calendar';
+    render(
+      <AppProtectedLayout>
+        <RunTitle label="Winter launch" />
+      </AppProtectedLayout>,
+    );
+    expect(appLayoutSpy.mock.lastCall?.[0]).toMatchObject({
+      breadcrumb: {
+        leafLabel: 'Calendar',
+        parentLabel: 'Winter launch',
+        parentHref: '/publishing/campaigns/run-1',
+      },
     });
   });
 

@@ -12,10 +12,11 @@ const STORAGE_KEY = 'genfeed:sidebar:pages';
 describe('sidebar pages', () => {
   beforeEach(() => window.localStorage.clear());
 
-  it('keeps Library, Calendar and Analytics, and not Messages, by default', () => {
+  it('keeps Approvals, Library, Calendar and Analytics, and not Messages, by default', () => {
     const { result } = renderHook(() => useSidebarKeptPages());
     expect(result.current).toEqual({
       analytics: true,
+      approvals: true,
       library: true,
       publishing: true,
     });

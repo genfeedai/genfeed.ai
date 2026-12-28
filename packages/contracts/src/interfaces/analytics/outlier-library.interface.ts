@@ -152,8 +152,42 @@ export interface OutlierLibraryListQuery {
   offset?: number;
 }
 
+export type CaptionOpeningType =
+  | 'pov'
+  | 'question'
+  | 'list'
+  | 'number'
+  | 'command'
+  | 'versus';
+
+export const CAPTION_OPENING_MIN_CREATORS = 3;
+
+export interface CaptionOpeningGroup {
+  type: CaptionOpeningType;
+  formula: string;
+  creatorCount: number;
+  medianMultiple: number;
+  oldestCountsReadAt: string;
+  newestCountsReadAt: string;
+  examples: Array<{
+    id: string;
+    creator: string;
+    caption: string;
+    countsReadAt: string;
+    multiple: number;
+    url: string;
+  }>;
+}
+
+export interface NicheCaptionOpenings {
+  niche: OutlierNiche;
+  groups: CaptionOpeningGroup[];
+}
+
 /** A listed post with its creator, as a list read returns it. */
 export interface OutlierLibraryPostRecord {
+  matchedNiche: OutlierNiche | null;
+  nicheMatch: 'post' | 'creator' | null;
   id: string;
   platform: OutlierLibraryPlatform;
   externalId: string;

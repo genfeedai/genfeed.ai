@@ -644,6 +644,48 @@ describe('ClientService (MCP)', () => {
     });
   });
 
+  describe('client log privacy', () => {
+    it('sends workflow parameters but logs only their keys', async () => {
+      const params = {
+        description: 'private-workflow-description',
+        name: 'private-workflow-name',
+        templateId: 'private-template-id',
+      };
+      (mockAxiosInstance.post as Mock).mockResolvedValueOnce({ data: {} });
+      await service.createWorkflow(params);
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith(
+        '/workflows',
+        expect.objectContaining({
+          data: expect.objectContaining({
+            attributes: expect.objectContaining(params),
+          }),
+        }),
+      );
+      expect(mockLoggerService.debug.mock.calls).toEqual([
+        [
+          expect.stringMatching(/creating workflow/i),
+          { argumentKeys: Object.keys(params) },
+        ],
+      ]);
+    });
+
+    it('keeps sensitive ad writes out of debug logs', async () => {
+      (mockAxiosInstance.post as Mock).mockResolvedValueOnce({ data: {} });
+      await service.ads.createMetaDraft({ title: 'private-title' });
+      expect(mockLoggerService.debug.mock.calls).toEqual([]);
+    });
+
+    it('keeps domain clients behind the shared logger', () => {
+      const clients = new URL('./client/', import.meta.url);
+      for (const file of readdirSync(clients).filter((name) =>
+        name.endsWith('.client.ts'),
+      )) {
+        const source = readFileSync(new URL(file, clients), 'utf8');
+        expect(source, file).not.toMatch(/\b(?:logger|console)\s*\./);
+      }
+    });
+  });
+
   // ==================== WORKFLOW TESTS ====================
 
   describe('createWorkflow', () => {

@@ -5,6 +5,7 @@ import {
   AdminOrganizationMembersService,
 } from '@api/endpoints/admin/organization-members/organization-members.service';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
@@ -39,11 +40,13 @@ const addMemberSchema = z
  */
 @Controller('admin/organizations/:organizationId/members')
 @UseGuards(AdminAccessGuard)
+@WithoutBrandLimit('platform-operator')
 export class AdminOrganizationMembersController {
   constructor(private readonly members: AdminOrganizationMembersService) {}
 
   @McpOperatorAccess()
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   async list(@Param('organizationId') organizationId: string) {
     if (!identifier.safeParse(organizationId).success) {

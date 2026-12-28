@@ -5,6 +5,10 @@ import { CreatePostDto } from '@api/collections/posts/dto/create-post.dto';
 import { UpdatePostDto } from '@api/collections/posts/dto/update-post.dto';
 import type { PostDocument } from '@api/collections/posts/post.schema';
 import {
+  admitAgentPost,
+  isAgentPost,
+} from '@api/collections/posts/services/agent-post-limit.util';
+import {
   assertPublishTarget,
   assertValidChannelTargetSchedule,
   assertVisibilitySupported,
@@ -57,7 +61,7 @@ import { PublishApprovalsService } from '@api/collections/publish-approvals/serv
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
-import { scopedWhere } from '@api/index';
+import { PostLifecycleService, scopedWhere } from '@api/index';
 import { CacheService } from '@api/services/cache/cache.service';
 import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -141,6 +145,7 @@ export class PostsService extends BaseService<
     private readonly publishApprovalsService?: PublishApprovalsService,
     @Optional()
     private readonly scheduledPostWorkflowQueue?: ScheduledPostWorkflowQueueService,
+    @Optional() private readonly postLifecycleService?: PostLifecycleService,
   ) {
     super(prisma, 'post', logger, undefined, cacheService);
   }
@@ -148,7 +153,11 @@ export class PostsService extends BaseService<
   async create(
     dto: PostCreateInput,
     populate: PopulateInput = DEFAULT_POPULATE,
-    options: { isGenerationPlaceholder?: boolean } = {},
+    options: {
+      isGenerationPlaceholder?: boolean;
+      replacesDraftId?: string;
+      skipsDailyPace?: boolean;
+    } = {},
   ): Promise<PostDocument> {
     const dtoRecord = dto as unknown as Record<string, unknown>;
     const {
@@ -158,7 +167,7 @@ export class PostsService extends BaseService<
       threadPosts: _threadPosts,
     } = dto;
 
-    await assertNewPostReferences(this.prisma, dto);
+    const linkedMedia = await assertNewPostReferences(this.prisma, dto);
 
     const prismaWriteData: Record<string, unknown> = {
       ...pickDefinedFields(dtoRecord, POST_SCALAR_FIELDS),
@@ -196,7 +205,7 @@ export class PostsService extends BaseService<
         caption: dto.description,
         category: dto.category,
         credentialId: dto.credentialId,
-        ingredients: dto.ingredients,
+        ingredients: linkedMedia,
         platform: dto.platform,
         publishMode: 'scheduled',
         settings: dto.targetSettings as Record<string, unknown> | undefined,
@@ -227,9 +236,15 @@ export class PostsService extends BaseService<
       // A placeholder waits in PUBLISHING without content; nothing may send it.
       (!options.isGenerationPlaceholder &&
         needsScheduledPublishApproval(executionState)) ||
+      isAgentPost(prismaWriteData) ||
       requiresStrategyCadenceAdmission(prismaWriteData)
     )
-      return this.createAdmittedPost(prismaWriteData, populate, dto.userId);
+      return this.createAdmittedPost(
+        prismaWriteData,
+        populate,
+        dto.userId,
+        options,
+      );
     return super.create(prismaWriteData as unknown as CreatePostDto, populate);
   }
 
@@ -241,9 +256,11 @@ export class PostsService extends BaseService<
     data: Record<string, unknown>,
     populate: PopulateInput,
     actorUserId?: string | null,
+    options?: { replacesDraftId?: string; skipsDailyPace?: boolean },
   ): Promise<PostDocument> {
     const { created, request } = await this.prisma.$transaction(
       async (tx) => {
+        await admitAgentPost(tx, data, options);
         if (requiresStrategyCadenceAdmission(data))
           await assertStrategyCadenceAdmission(tx, data);
         const post = await this.postLearningContext().createPost(
@@ -571,6 +588,7 @@ export class PostsService extends BaseService<
         actorUserId,
         cacheService: this.cacheService,
         cacheTags: buildWriteCacheTags(this.collectionName, organizationId),
+        postLifecycleService: this.postLifecycleService,
         logger: this.logger,
         normalizeData: (data) =>
           this.normalizeData(data) as Record<string, unknown>,

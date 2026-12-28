@@ -4,6 +4,7 @@ import {
   createBrandAppRoute,
   createOrganizationAppRoute,
   getSettingsLandingPath,
+  type SettingsModalPageId,
 } from '@genfeedai/contracts/constants';
 import type {
   SettingsSearchCatalogOptions,
@@ -14,6 +15,32 @@ import { PERSONAL_SETTINGS_ANCHOR } from './personal-settings-anchor';
 import { buildSettingsMenuItems } from './settings-menu-items.config';
 
 const WHITESPACE_RUN_PATTERN = /\s+/u;
+
+/** What a menu page is about, for the pages whose name alone does not say. */
+const PAGE_SEARCH_DETAILS: Partial<
+  Record<SettingsModalPageId, { description: string; keywords: string[] }>
+> = {
+  'brand/agent': {
+    description: 'Identity, default models and writing models for the agent',
+    keywords: ['settings', 'models', 'defaults'],
+  },
+  'brand/agent/context': {
+    description: 'Context layers, prompts and memories',
+    keywords: ['memory', 'prompts'],
+  },
+  'brand/agent/learning': {
+    description: 'Feedback and content memory',
+    keywords: ['feedback', 'memory'],
+  },
+  'brand/agent/receipts': {
+    description: 'Generation inputs and outcomes',
+    keywords: ['generation', 'audit'],
+  },
+  'brand/content-rules': {
+    description: 'Structure, delivery, positioning and examples',
+    keywords: ['harness', 'structure', 'delivery', 'thesis', 'examples'],
+  },
+};
 
 const BRAND_SECTION_ITEMS: SettingsSearchItem[] = [
   {
@@ -43,42 +70,6 @@ const BRAND_SECTION_ITEMS: SettingsSearchItem[] = [
     description: 'Brand identity interview',
     href: APP_ROUTES.SETTINGS.BRAND_KIT_SETUP,
     keywords: ['interview', 'setup', 'identity'],
-  },
-  {
-    id: 'brand:content-rules',
-    scope: SettingsSurface.BRAND,
-    group: 'Brand Kit',
-    label: 'Content rules',
-    description: 'Structure, delivery, positioning and examples',
-    href: APP_ROUTES.SETTINGS.BRAND_KIT_RULES,
-    keywords: ['harness', 'rules', 'structure', 'delivery', 'examples'],
-  },
-  {
-    id: 'brand:agent-context',
-    scope: SettingsSurface.BRAND,
-    group: 'Agent settings',
-    label: 'Agent context',
-    description: 'Context layers, prompts and memories',
-    href: APP_ROUTES.SETTINGS.AGENT_CONTEXT,
-    keywords: ['context', 'memory', 'prompts'],
-  },
-  {
-    id: 'brand:agent-learning',
-    scope: SettingsSurface.BRAND,
-    group: 'Agent settings',
-    label: 'Learning',
-    description: 'Feedback and content memory',
-    href: APP_ROUTES.SETTINGS.AGENT_LEARNING,
-    keywords: ['learning', 'feedback', 'memory'],
-  },
-  {
-    id: 'brand:receipts',
-    scope: SettingsSurface.BRAND,
-    group: 'Agent settings',
-    label: 'Generation receipts',
-    description: 'Generation inputs and outcomes',
-    href: APP_ROUTES.SETTINGS.AGENT_RECEIPTS,
-    keywords: ['generation', 'receipts', 'audit'],
   },
   {
     id: 'brand:references',
@@ -159,11 +150,18 @@ function itemsForScope(
     scope,
     showCredits: options.showCredits,
   }).map((item) => ({
-    description: `${item.group} · ${item.label}`,
+    description:
+      PAGE_SEARCH_DETAILS[item.pageId]?.description ??
+      `${item.group} · ${item.label}`,
     group: item.group,
     href: getSettingsLandingPath(item.pageId),
     id: item.pageId,
-    keywords: uniqueKeywords([item.label, item.group, scope]),
+    keywords: uniqueKeywords([
+      item.label,
+      item.group,
+      scope,
+      ...(PAGE_SEARCH_DETAILS[item.pageId]?.keywords ?? []),
+    ]),
     label: item.label,
     scope,
   }));

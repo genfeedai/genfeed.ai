@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import CollectionList from '@ui/collection/CollectionList';
 import CollectionSection from '@ui/collection/CollectionSection';
 import { ListRow } from '@ui/lists/list-row/ListRow';
@@ -11,6 +12,14 @@ import type {
   AgentDetailNeedsYouItem,
   AgentDetailNeedsYouProps,
 } from '@/features/automation/props/agent-detail-needs-you.props';
+
+function NeedsYouLink({ item }: { item: AgentDetailNeedsYouItem }) {
+  return (
+    <Button asChild size={ButtonSize.SM} variant={ButtonVariant.SECONDARY}>
+      <Link href={item.href}>{item.actionLabel}</Link>
+    </Button>
+  );
+}
 
 /**
  * The agent's own open work: a pause for credits, consecutive run failures and content it
@@ -87,13 +96,13 @@ export default function AgentDetailNeedsYou({
             key={item.id}
             title={item.description}
             trailing={
-              <Button
-                asChild
-                size={ButtonSize.SM}
-                variant={ButtonVariant.SECONDARY}
-              >
-                <Link href={item.href}>{item.actionLabel}</Link>
-              </Button>
+              item.id === 'low-credits' ? (
+                <BuyerOnly>
+                  <NeedsYouLink item={item} />
+                </BuyerOnly>
+              ) : (
+                <NeedsYouLink item={item} />
+              )
             }
           />
         ))}

@@ -46,4 +46,24 @@ describe('GenerateVoiceDto', () => {
 
     expect(errors.map((error) => error.property)).toEqual([property]);
   });
+
+  it.each([
+    [0.7, []],
+    [1.25, []],
+    [0.69, ['speed']],
+    [1.26, ['speed']],
+  ])(
+    'checks speed %s against what any voice model can speak',
+    async (speed, refused) => {
+      const dto = plainToInstance(GenerateVoiceDto, {
+        speed,
+        text: 'Hello',
+        voiceId: 'voice-1',
+      });
+
+      const errors = await validate(dto);
+
+      expect(errors.map((error) => error.property)).toEqual(refused);
+    },
+  );
 });

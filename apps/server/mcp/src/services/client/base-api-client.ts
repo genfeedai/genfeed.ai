@@ -17,6 +17,7 @@ import {
 } from '@genfeedai/helpers/data/json-api/json-api.helper';
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { ConfigService } from '@mcp/config/config.service';
+import { describeToolArguments } from '@mcp/services/mcp-request-event.util';
 import { resolveApiBaseUrl } from '@mcp/shared/utils/api-url.util';
 import {
   createMcpConfirmationProof,
@@ -95,7 +96,7 @@ export class BaseApiClient {
   private readonly serviceApiKey: string | undefined;
 
   constructor(
-    readonly logger: LoggerService,
+    private readonly logger: LoggerService,
     httpService: HttpService,
     configService: ConfigService,
   ) {
@@ -239,8 +240,14 @@ export class BaseApiClient {
     operation: string,
     call: (http: AxiosInstance) => Promise<T>,
     onError: (error: ApiError) => T,
-    { hasSensitiveErrorDetails = false } = {},
+    {
+      debugArguments,
+      hasSensitiveErrorDetails = false,
+    }: { debugArguments?: object; hasSensitiveErrorDetails?: boolean } = {},
   ): Promise<T> {
+    if (debugArguments) {
+      this.logger.debug(operation, describeToolArguments(debugArguments));
+    }
     try {
       return await call(this.http);
     } catch (error: unknown) {

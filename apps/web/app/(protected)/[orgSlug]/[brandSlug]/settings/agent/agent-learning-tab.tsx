@@ -287,6 +287,7 @@ function LearningStatus({
   return (
     <Container
       fullWidth
+      label={translate('title')}
       refresh={
         <ButtonRefresh
           onClick={() => setRefresh((value) => value + 1)}

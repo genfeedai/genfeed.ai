@@ -10,7 +10,7 @@ import {
   type BrandLimit,
   getFullBrandLimit,
   narrowestLimit,
-  runWithBrandLimit,
+  runUnderBrandLimit,
 } from '@libs/prisma/brand-limit.context';
 import { traced } from '@libs/tracing/traced';
 import { ForbiddenException } from '@nestjs/common';
@@ -68,7 +68,7 @@ export const readToolBrandLimit = traced(
 
 /**
  * Runs a tool for the brands of the person it acts for, the same limit
- * `@AssignedBrandsOnly()` puts on an HTTP route: every query is filtered, named
+ * `AssignedBrandsGuard` puts on an HTTP route: every query is filtered, named
  * brand or not, and caches other people read are left alone. People who see
  * every brand run unchanged.
  */
@@ -81,8 +81,6 @@ export const runWithinMemberBrands = traced(
     work: () => Promise<AgentToolResult>,
   ): Promise<AgentToolResult> => {
     const limit = await readToolBrandLimit(brandAccess, toolName, context);
-    return limit
-      ? runWithBrandLimit(limit.brandIds, work, limit.sharedCharactersIn)
-      : work();
+    return runUnderBrandLimit(limit, work);
   },
 );

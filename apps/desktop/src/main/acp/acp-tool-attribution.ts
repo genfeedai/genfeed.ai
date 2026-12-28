@@ -1,5 +1,6 @@
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import {
+  GENFEED_BROWSER_MCP_SERVER_NAME,
   GENFEED_MCP_SERVER_NAME,
   GENFEED_STUDIO_MCP_SERVER_NAME,
 } from '../cli-agent-runtime.constants';
@@ -12,7 +13,7 @@ import type { AcpRequestPermissionParams } from './acp-protocol.types';
  * so it never counts as proof of which server a call targets.
  */
 const GENFEED_MCP_TOOL_ID_PATTERN = new RegExp(
-  `^mcp__(?:${GENFEED_MCP_SERVER_NAME}|${GENFEED_STUDIO_MCP_SERVER_NAME})__[a-z0-9][a-z0-9_-]*$`,
+  `^mcp__(?:${GENFEED_MCP_SERVER_NAME}|${GENFEED_STUDIO_MCP_SERVER_NAME}|${GENFEED_BROWSER_MCP_SERVER_NAME})__[a-z0-9][a-z0-9_-]*$`,
   'i',
 );
 const MAX_TRACKED_TOOL_CALLS = 512;

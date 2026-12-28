@@ -61,7 +61,11 @@ export class ContentExecutionService {
     items: Array<{ id: string }>;
     planId: string;
   }> {
-    await this.contentPlansService.getByIdOrFail(organizationId, planId);
+    await this.contentPlansService.getByIdOrFail(
+      organizationId,
+      planId,
+      brandId,
+    );
     await this.contentPlansService.updateStatus(
       organizationId,
       planId,
@@ -139,12 +143,19 @@ export class ContentExecutionService {
   async executeSingleItem(
     organizationId: string,
     brandId: string,
+    planId: string,
     userId: string,
     itemId: string,
   ): Promise<ExecutionResult> {
+    await this.contentPlansService.getByIdOrFail(
+      organizationId,
+      planId,
+      brandId,
+    );
     const item = await this.contentPlanItemsService.getByIdOrFail(
       organizationId,
       itemId,
+      planId,
     );
 
     const result = await this.executeItem(
@@ -161,7 +172,7 @@ export class ContentExecutionService {
     ) {
       await this.contentPlansService.incrementExecutedCount(
         organizationId,
-        String(item.plan),
+        planId,
       );
     }
 

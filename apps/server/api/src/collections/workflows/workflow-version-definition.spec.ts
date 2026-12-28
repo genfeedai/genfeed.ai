@@ -240,14 +240,21 @@ describe('createVersionedWorkflow', () => {
     await runWithActionOrigin({ origin: ActionOrigin.UI }, () =>
       createVersionedWorkflow(
         transaction as never,
-        { organizationId: 'organization-1', userId: 'user-1' },
+        {
+          brandId: 'brand-1',
+          organizationId: 'organization-1',
+          userId: 'user-1',
+        },
         {},
+        { brandLimit: { brandIds: ['brand-1'], heldByUserId: 'user-2' } },
       ),
     );
 
-    expect(versionCreate.mock.calls[0]?.[0].data.createdOrigin).toBe(
-      ActionOrigin.UI,
-    );
+    const { createdOrigin, graph } = versionCreate.mock.calls[0][0].data;
+    expect(createdOrigin).toBe(ActionOrigin.UI);
+    // The brands of whoever saved it, without saying who.
+    expect(graph.brandLimit).toEqual(['brand-1']);
+    expect(JSON.stringify(graph)).not.toContain('user-2');
   });
 });
 

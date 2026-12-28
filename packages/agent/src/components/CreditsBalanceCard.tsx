@@ -4,6 +4,7 @@ import type { AgentUiActionOf } from '@genfeedai/agent/models/agent-chat.model';
 import { CardGap, CardVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useSettingsHref } from '@hooks/navigation/use-settings-href';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import Card from '@ui/card/Card';
 import { Progress } from '@ui/primitives/progress';
 import { DollarSign } from 'lucide-react';
@@ -50,27 +51,29 @@ export function CreditsBalanceCard({
         </div>
       )}
 
-      {action.ctas && action.ctas.length > 0 ? (
-        <div className="flex gap-2">
-          {action.ctas.map((cta) => (
-            <a
-              key={cta.label}
-              href={cta.href}
-              className="flex flex-1 items-center justify-center gap-1.5 bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-            >
-              {cta.label}
-            </a>
-          ))}
-        </div>
-      ) : (
-        <a
-          href={billingHref}
-          className="flex w-full items-center justify-center gap-1.5 bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-        >
-          <DollarSign className="size-4" />
-          Top up
-        </a>
-      )}
+      <BuyerOnly>
+        {action.ctas && action.ctas.length > 0 ? (
+          <div className="flex gap-2">
+            {action.ctas.map((cta) => (
+              <a
+                key={cta.label}
+                href={cta.href}
+                className="flex flex-1 items-center justify-center gap-1.5 bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+              >
+                {cta.label}
+              </a>
+            ))}
+          </div>
+        ) : (
+          <a
+            href={billingHref}
+            className="flex w-full items-center justify-center gap-1.5 bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            <DollarSign className="size-4" />
+            Top up
+          </a>
+        )}
+      </BuyerOnly>
     </Card>
   );
 }

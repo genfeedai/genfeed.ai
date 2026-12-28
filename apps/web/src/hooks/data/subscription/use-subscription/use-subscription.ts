@@ -18,6 +18,7 @@ import { getApiErrorMessage } from '@genfeedai/utils/error/error-handler.util';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
+import { useCanReadBrandData } from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 import { openInNewTab } from '@/lib/navigation/open-in-new-tab';
 
 const SUBSCRIPTION_CACHE_TTL_MS = 60_000;
@@ -26,6 +27,7 @@ const CREDITS_CACHE_TTL_MS = 30_000;
 export function useSubscription(): UseSubscriptionReturn {
   const { userId } = useAuthIdentity();
   const { organizationId } = useBrand();
+  const canReadBrandData = useCanReadBrandData();
 
   const notificationsService = NotificationsService.getInstance();
 
@@ -75,7 +77,8 @@ export function useSubscription(): UseSubscriptionReturn {
   // The key carries the organization, so a read made before it is known would
   // be made again under the real key a moment later.
   const wantsCredits = Boolean(
-    hasOrganizationBillingHint() &&
+    canReadBrandData &&
+      hasOrganizationBillingHint() &&
       (hasActiveSubscription || shouldShowCreditsNav()),
   );
 

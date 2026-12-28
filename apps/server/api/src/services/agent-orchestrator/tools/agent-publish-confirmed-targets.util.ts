@@ -85,3 +85,62 @@ export function resolveConfirmedPublishTargets(params: {
 
   return { payloads, targets };
 }
+
+/** Require a connected account on every requested platform before policy evaluation. */
+export function resolveConfirmedAccounts(input: PublishConfirmedContentInput) {
+  const {
+    contentId,
+    credentials,
+    platforms,
+    targets: requestedTargets,
+    visibility,
+  } = input;
+  if (credentials.length === 0) {
+    return {
+      error: {
+        creditsUsed: 0,
+        error:
+          'No connected social accounts are available for the selected platforms.',
+        success: false,
+      },
+    };
+  }
+  const credentialsById = new Map(
+    credentials.flatMap((credential) => {
+      const credentialId = readCredentialId(credential.id);
+      return credentialId ? [[credentialId, credential] as const] : [];
+    }),
+  );
+  const resolvedTargets = resolveConfirmedPublishTargets({
+    credentials,
+    credentialsById,
+    requestedTargets,
+    visibility,
+  });
+  if ('error' in resolvedTargets) {
+    return resolvedTargets;
+  }
+
+  const createdPlatforms = Array.from(
+    new Set(resolvedTargets.targets.map((target) => String(target.platform))),
+  );
+  const missingPlatforms = platforms.filter(
+    (platform) => !createdPlatforms.includes(platform),
+  );
+  if (missingPlatforms.length > 0) {
+    return {
+      error: {
+        creditsUsed: 0,
+        data: {
+          availablePlatforms: createdPlatforms,
+          contentId,
+          missingPlatforms,
+        },
+        error: `Missing connected accounts for: ${missingPlatforms.join(', ')}.`,
+        success: false,
+      },
+    };
+  }
+
+  return { resolvedTargets, createdPlatforms, credentialsById };
+}

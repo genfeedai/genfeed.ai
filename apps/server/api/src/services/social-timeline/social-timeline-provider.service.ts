@@ -1,5 +1,7 @@
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { readTweetReferences } from '@api/services/integrations/twitter/services/twitter-native-timeline.util';
+import { observeXRequest } from '@api/services/integrations/twitter/utils/twitter-credit.util';
 import { YoutubeAuthService } from '@api/services/integrations/youtube/services/modules/youtube-auth.service';
 import { createYoutubeClient } from '@api/services/integrations/youtube/utils/youtube-client.util';
 import type {
@@ -18,7 +20,7 @@ import { cleanYouTubeLinksInText } from '@helpers/utm/youtube-url.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { TwitterApi } from 'twitter-api-v2';
 
 const RECONNECT_REQUIRED_ERROR_PATTERN =
@@ -110,6 +112,7 @@ export class SocialTimelineProviderService {
     private readonly credentials: CredentialsService,
     private readonly youtubeAuth: YoutubeAuthService,
     private readonly config: ConfigService,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
 
   private async xClient(
@@ -166,22 +169,25 @@ export class SocialTimelineProviderService {
     credentialId: string,
   ): Promise<TimelineCollectedPost[]> {
     const client = await this.xClient(scope, credentialId);
-    const me = await client.v2.me();
-    const timeline = await client.v2.homeTimeline({
-      max_results: 100,
-      expansions: ['author_id', 'attachments.media_keys'],
-      'tweet.fields': [
-        'created_at',
-        'public_metrics',
-        'entities',
-        'attachments',
-        'conversation_id',
-        'in_reply_to_user_id',
-        'referenced_tweets',
-      ],
-      'user.fields': ['username', 'name', 'profile_image_url'],
-      'media.fields': ['url', 'preview_image_url', 'type', 'variants'],
-    });
+    const me = await observeXRequest(this.creditAlerts, client.v2.me());
+    const timeline = await observeXRequest(
+      this.creditAlerts,
+      client.v2.homeTimeline({
+        max_results: 100,
+        expansions: ['author_id', 'attachments.media_keys'],
+        'tweet.fields': [
+          'created_at',
+          'public_metrics',
+          'entities',
+          'attachments',
+          'conversation_id',
+          'in_reply_to_user_id',
+          'referenced_tweets',
+        ],
+        'user.fields': ['username', 'name', 'profile_image_url'],
+        'media.fields': ['url', 'preview_image_url', 'type', 'variants'],
+      }),
+    );
     return (timeline.data.data ?? [])
       .filter((tweet) => tweet.author_id !== me.data.id)
       .map((tweet) => {
@@ -335,18 +341,28 @@ export class SocialTimelineProviderService {
     if (platform === CredentialPlatform.TWITTER) {
       const client = await this.xClient(scope, credentialId);
       if (input.action === 'like' || input.action === 'repost') {
-        const me = await client.v2.me();
+        const me = await observeXRequest(this.creditAlerts, client.v2.me());
         if (input.action === 'like')
-          await client.v2.like(me.data.id, input.externalId);
-        else await client.v2.retweet(me.data.id, input.externalId);
+          await observeXRequest(
+            this.creditAlerts,
+            client.v2.like(me.data.id, input.externalId),
+          );
+        else
+          await observeXRequest(
+            this.creditAlerts,
+            client.v2.retweet(me.data.id, input.externalId),
+          );
         return input.externalId;
       }
-      const result = await client.v2.tweet({
-        text: cleanYouTubeLinksInText(input.text ?? ''),
-        ...(input.action === 'reply'
-          ? { reply: { in_reply_to_tweet_id: input.externalId } }
-          : { quote_tweet_id: input.externalId }),
-      });
+      const result = await observeXRequest(
+        this.creditAlerts,
+        client.v2.tweet({
+          text: cleanYouTubeLinksInText(input.text ?? ''),
+          ...(input.action === 'reply'
+            ? { reply: { in_reply_to_tweet_id: input.externalId } }
+            : { quote_tweet_id: input.externalId }),
+        }),
+      );
       return result.data.id;
     }
     const auth = await this.youtubeAuth.refreshToken(

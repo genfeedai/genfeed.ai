@@ -791,6 +791,39 @@ describe('AgentChatContainer', () => {
     expect(storeState.setActiveRun).not.toHaveBeenCalled();
     expect(storeState.markStreamLive).not.toHaveBeenCalled();
   });
+  it('looks for a running workflow only once the viewer may read brand data', async () => {
+    const apiService = createApiService({
+      getActiveWorkflowExecutions: vi.fn().mockResolvedValue([
+        {
+          id: 'run-1',
+          metadata: { threadId: 'thread-1' },
+          status: 'RUNNING',
+        },
+      ]),
+    });
+    const inShell = (canReadBrandData: boolean) => (
+      <ConversationComposerShellProvider
+        canReadBrandData={canReadBrandData}
+        contextLabel="Workspace"
+        draftScopeKey={null}
+        portalTarget={null}
+        shellState="canvas"
+      >
+        <AgentChatContainer apiService={apiService as never} isStreaming />
+      </ConversationComposerShellProvider>
+    );
+    const view = render(inShell(false));
+    expect(apiService.getActiveWorkflowExecutions).not.toHaveBeenCalled();
+
+    view.rerender(inShell(true));
+    await waitFor(() =>
+      expect(storeState.setActiveRun).toHaveBeenCalledWith(
+        'run-1',
+        expect.objectContaining({ status: 'running' }),
+      ),
+    );
+  });
+
   it('reconciles a terminal snapshot run that arrives after the first active execution query', async () => {
     const apiService = createApiService();
     setRun({ runId: null });

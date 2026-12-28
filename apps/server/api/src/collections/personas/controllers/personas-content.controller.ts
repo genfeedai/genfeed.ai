@@ -3,7 +3,6 @@ import { GeneratePersonaContentPlanDto } from '@api/collections/personas/dto/gen
 import { PublishPersonaContentDto } from '@api/collections/personas/dto/publish-persona-content.dto';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -41,7 +40,6 @@ import {
 import type { Request } from 'express';
 
 @AutoSwagger()
-@AssignedBrandsOnly()
 @Controller('personas')
 @UseGuards(RolesGuard)
 export class PersonasContentController {

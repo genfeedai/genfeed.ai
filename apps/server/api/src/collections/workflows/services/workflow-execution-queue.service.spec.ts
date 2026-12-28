@@ -1,3 +1,4 @@
+import { readStoredBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import {
   WorkflowExecutionQueueService,
   workflowSchedulerId,
@@ -7,10 +8,12 @@ import type {
   TriggerEvent,
 } from '@api/collections/workflows/services/workflow-executor.service';
 import { buildSystemWorkflowMetadata } from '@api/collections/workflows/system-workflow.contract';
+import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import {
   getOrganizationModuleExecutionContext,
   runWithOrganizationModule,
 } from '@api/common/organization-modules/organization-module-execution.context';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { runWithActionOrigin } from '@api/index';
 import {
   ActionOrigin,
@@ -25,6 +28,7 @@ import {
   WORKFLOW_BACKGROUND_QUEUE,
 } from '@genfeedai/contracts/queue';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { HttpException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -102,6 +106,46 @@ describe('WorkflowExecutionQueueService', () => {
       mockLogger,
       mockModuleAccess,
     );
+  });
+
+  describe('the brands of whoever queues a system run', () => {
+    const queueRun = (canStandInForOwner?: boolean) =>
+      service.queueSystemWorkflow(
+        {
+          canStandInForOwner,
+          actionType: 'test',
+          canonicalId: 'test',
+          organizationId: 'org-1',
+          source: 'web',
+        },
+        'brand-job',
+        { dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE },
+      );
+
+    it('travel with the job', async () => {
+      await runWithBrandLimit(['brand-1'], () => queueRun(), 'org-1');
+
+      expect(readStoredBrandLimit(mockQueue.add.mock.calls[0]?.[1])).toEqual({
+        brandIds: ['brand-1'],
+        sharedCharactersIn: 'org-1',
+      });
+    });
+
+    it('are left out of upkeep that covers the organization', async () => {
+      await runWithBrandLimit(['brand-1'], () => queueRun(true));
+
+      expect(
+        readStoredBrandLimit(mockQueue.add.mock.calls[0]?.[1]),
+      ).toBeUndefined();
+    });
+
+    it('are left out when the caller has every brand', async () => {
+      await queueRun();
+
+      expect(
+        readStoredBrandLimit(mockQueue.add.mock.calls[0]?.[1]),
+      ).toBeUndefined();
+    });
   });
 
   describe('trusted module queue admission', () => {
@@ -230,26 +274,51 @@ describe('WorkflowExecutionQueueService', () => {
       );
     });
 
-    it.each(['disabled', 'subscription-required'])(
-      'completes an optional %s trigger without matching or creating workflows',
-      async (reason) => {
-        mockModuleAccess.assertAccess.mockRejectedValueOnce(
-          new HttpException({ reason }, 403),
+    it('skips a trigger for good while Automation is switched off', async () => {
+      const flags = { automation: false };
+      const access = new OrganizationModuleAccessService(
+        {
+          organization: {
+            findFirst: async () => ({ id: 'org-1', settings: { id: 's-1' } }),
+          },
+        } as never,
+        {} as never,
+        {
+          getFeatureSettingsState: async () => ({
+            isResolved: true,
+            settings: { flags },
+          }),
+        } as never,
+      );
+      mockModuleAccess.assertAccess.mockImplementation(
+        access.assertAccess.bind(access),
+      );
+      const ran: string[] = [];
+      const deliver = (event: string) =>
+        service.runWithQueuedOrganizationModule(
+          { type: 'trigger', triggerEvent: createTriggerEvent() },
+          async () => ran.push(event),
         );
-        const work = vi.fn(async () => 'executed');
-        expect(
-          await service.runWithQueuedOrganizationModule(
-            { type: 'trigger', triggerEvent: createTriggerEvent() },
-            work,
-          ),
-        ).toBeUndefined();
-        expect(work).not.toHaveBeenCalled();
-        expect(mockLogger.debug).toHaveBeenCalledWith(
-          expect.stringContaining('skipped'),
-          expect.objectContaining({ organizationId: 'org-1' }),
-        );
-      },
-    );
+
+      expect(await deliver('while off')).toBeUndefined();
+      flags.automation = true;
+      await deliver('back on');
+
+      expect(ran).toEqual(['back on']);
+    });
+
+    it('still fails a trigger when something else is missing', async () => {
+      mockModuleAccess.assertAccess.mockRejectedValueOnce(
+        new NotFoundException('Organization', 'org-1'),
+      );
+
+      await expect(
+        service.runWithQueuedOrganizationModule(
+          { type: 'trigger', triggerEvent: createTriggerEvent() },
+          async () => 'executed',
+        ),
+      ).rejects.toThrow("Organization with identifier 'org-1' not found");
+    });
 
     it('does not silently discard a trigger when access policy is unavailable', async () => {
       mockModuleAccess.assertAccess.mockRejectedValueOnce(

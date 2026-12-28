@@ -1,5 +1,4 @@
 import { ModelsService } from '@api/collections/models/services/models.service';
-import { baseModelKey } from '@api/collections/models/utils/model-key.util';
 import { AnalyzeToneDto } from '@api/collections/profiles/dto/analyze-tone.dto';
 import { ApplyProfileDto } from '@api/collections/profiles/dto/apply-profile.dto';
 import { CreateProfileDto } from '@api/collections/profiles/dto/create-profile.dto';
@@ -15,10 +14,7 @@ import type {
 import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
-import {
-  calculateSettledTextCredits,
-  type ReportedTextUsage,
-} from '@api/helpers/utils/text-pricing/text-pricing.util';
+import { calculateDefaultTextCharge } from '@api/helpers/utils/text-pricing/default-text-charge.util';
 import { scopedWhere } from '@api/index';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -447,7 +443,14 @@ Return the enhanced prompt that incorporates the brand's style while maintaining
         input,
         byokApiKeyOverride,
       );
-    onBilling?.(await this.calculateDefaultTextCharge(input, result, usage));
+    onBilling?.(
+      await calculateDefaultTextCharge(
+        this.modelsService,
+        input,
+        result,
+        usage,
+      ),
+    );
 
     return result || prompt;
   }
@@ -575,7 +578,12 @@ Describe each content type present in the examples, leaving the others null:
         input: { max_completion_tokens: maxCompletionTokens },
         onAttempt: async (attemptInput, output, usage) => {
           onBilling?.(
-            await this.calculateDefaultTextCharge(attemptInput, output, usage),
+            await calculateDefaultTextCharge(
+              this.modelsService,
+              attemptInput,
+              output,
+              usage,
+            ),
           );
         },
         prompt,
@@ -584,23 +592,5 @@ Describe each content type present in the examples, leaving the others null:
       },
       byokApiKeyOverride,
     );
-  }
-
-  private async calculateDefaultTextCharge(
-    input: Record<string, unknown>,
-    output: string,
-    usage: ReportedTextUsage | undefined,
-  ): Promise<number> {
-    const model = await this.modelsService.findOne({
-      key: baseModelKey(DEFAULT_TEXT_MODEL),
-    });
-
-    if (!model) {
-      throw new Error(
-        `Model pricing is not configured for ${DEFAULT_TEXT_MODEL}`,
-      );
-    }
-
-    return calculateSettledTextCredits(model, input, output, usage);
   }
 }

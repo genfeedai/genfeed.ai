@@ -157,6 +157,7 @@ export class WorkflowExecutionsController {
         data: await this.workflowExecutionsService.getCustomerSummary(
           tenant.organizationId,
           query,
+          user.userId ?? user.id,
           dayStart,
           dayEnd,
         ),
@@ -171,6 +172,7 @@ export class WorkflowExecutionsController {
         await this.workflowExecutionsService.buildCustomerListWhere(
           tenant.organizationId,
           query,
+          user.userId ?? user.id,
         ),
       ),
       {
@@ -189,6 +191,7 @@ export class WorkflowExecutionsController {
   }
 
   @Get('admin/failures')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RolesDecorator('superadmin')
   @ApiOperation({ summary: 'List agent failures across organizations' })
   async findAdminFailures(

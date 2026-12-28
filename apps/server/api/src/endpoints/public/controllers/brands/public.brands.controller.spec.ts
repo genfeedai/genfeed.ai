@@ -268,11 +268,15 @@ describe('PublicBrandsController', () => {
       ({ query: { slug } }) as unknown as Request;
 
     it('uses one cache key for every casing of a slug', () => {
-      const keys = ['vitaedotai', 'VitaeDotAI', 'VITAEDOTAI'].map((slug) =>
-        cacheOptions.keyGenerator(requestWithSlug(slug)),
-      );
+      const keys = [
+        'northwindstudio',
+        'NorthwindStudio',
+        'NORTHWINDSTUDIO',
+      ].map((slug) => cacheOptions.keyGenerator(requestWithSlug(slug)));
 
-      expect(new Set(keys)).toEqual(new Set(['public:brand:slug:vitaedotai']));
+      expect(new Set(keys)).toEqual(
+        new Set(['public:brand:slug:northwindstudio']),
+      );
     });
 
     it('does not throw when the slug is missing', () => {

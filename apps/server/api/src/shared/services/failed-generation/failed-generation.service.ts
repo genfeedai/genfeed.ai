@@ -1,6 +1,11 @@
 import { ActivitiesService } from '@api/collections/activities/services/activities.service';
 import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { settleIngredientGeneration } from '@api/collections/ingredients/utils/ingredient-status-transition.util';
+import { getFailedActivityKey } from '@api/helpers/utils/activity-routing/activity-routing.util';
+import {
+  buildFailureValue,
+  parseActivityValue,
+} from '@api/helpers/utils/activity-value/activity-value.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import {
@@ -91,78 +96,41 @@ export class FailedGenerationService {
         ingredientId = undefined;
       }
 
-      // Determine processing key based on failed key
-      let processingKey: ActivityKey | null = null;
-      if (activityMetadata.key === ActivityKey.VIDEO_FAILED) {
-        processingKey = ActivityKey.VIDEO_PROCESSING;
-      } else if (activityMetadata.key === ActivityKey.IMAGE_FAILED) {
-        processingKey = ActivityKey.IMAGE_PROCESSING;
-      } else if (activityMetadata.key === ActivityKey.MUSIC_FAILED) {
-        processingKey = ActivityKey.MUSIC_PROCESSING;
-      }
-
-      // Try to find existing PROCESSING activity
-      if (processingKey && ingredientId) {
-        const existingActivity = await this.activitiesService.findByActionValue(
-          processingKey,
+      if (ingredientId) {
+        const existingActivity =
+          await this.activitiesService.findFailableGeneration(
+            ingredientId,
+            activityMetadata.organizationId,
+          );
+        // The row knows whether this was an upscale or a reframe.
+        const key = existingActivity?.key
+          ? getFailedActivityKey(existingActivity.key as ActivityKey)
+          : activityMetadata.key;
+        const value = buildFailureValue({
+          activityKey: key,
+          errorMessage: failureReason || websocketMessage,
+          existingValue: parseActivityValue(
+            existingActivity?.value ?? undefined,
+          ),
           ingredientId,
-          activityMetadata.userId,
-          activityMetadata.organizationId,
-        );
+        });
 
         if (existingActivity) {
-          const existingValue = existingActivity.value;
-          let parsedValue: Record<string, unknown> = {};
-
-          try {
-            parsedValue =
-              typeof existingValue === 'string'
-                ? JSON.parse(existingValue)
-                : existingValue;
-          } catch {
-            parsedValue = {};
-          }
-
-          await this.activityRecorder.update(existingActivity, {
-            key: activityMetadata.key,
-            value: JSON.stringify({
-              ...parsedValue,
-              error: failureReason || websocketMessage || 'Generation failed',
-              ingredientId: ingredientId,
-              label:
-                activityMetadata.key === ActivityKey.VIDEO_FAILED
-                  ? 'Video Generation'
-                  : activityMetadata.key === ActivityKey.IMAGE_FAILED
-                    ? 'Image Generation'
-                    : 'Music Generation',
-              type: parsedValue.type || 'generation',
-            }),
-          });
+          await this.activityRecorder.update(existingActivity, { key, value });
         } else {
-          // Fallback: create new activity if processing activity not found
           await this.activityRecorder.record({
             brandId: activityMetadata.brandId,
             entityId: ingredientId,
             entityModel: ActivityEntityModel.INGREDIENT,
-            key: activityMetadata.key,
+            key,
             organizationId: activityMetadata.organizationId,
             source: activityMetadata.source,
             userId: activityMetadata.userId,
-            value: JSON.stringify({
-              error: websocketMessage || 'Generation failed',
-              ingredientId: ingredientId,
-              label:
-                activityMetadata.key === ActivityKey.VIDEO_FAILED
-                  ? 'Video Generation'
-                  : activityMetadata.key === ActivityKey.IMAGE_FAILED
-                    ? 'Image Generation'
-                    : 'Music Generation',
-              type: 'generation',
-            }),
+            value,
           });
         }
       } else {
-        // Fallback: create new activity if we can't determine processing key
+        // The details name no output, so there is no row to look for
         await this.activityRecorder.record({
           brandId: activityMetadata.brandId,
           key: activityMetadata.key,

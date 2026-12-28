@@ -18,6 +18,7 @@ import { ElevenLabsAccountVoicesService } from '@api/collections/voices/services
 import { ElevenLabsSpeechBindingService } from '@api/collections/voices/services/elevenlabs-speech-binding.service';
 import { ExternalVoiceCatalogService } from '@api/collections/voices/services/external-voice-catalog.service';
 import { SpeechModelService } from '@api/collections/voices/services/speech-model.service';
+import { VoiceActionClaimService } from '@api/collections/voices/services/voice-action-claim.service';
 import { VoiceCloneService } from '@api/collections/voices/services/voice-clone.service';
 import { VoiceCreditsService } from '@api/collections/voices/services/voice-credits.service';
 import { VoiceGenerationService } from '@api/collections/voices/services/voice-generation.service';
@@ -84,6 +85,7 @@ import { Module } from '@nestjs/common';
     ElevenLabsSpeechBindingService,
     ExternalVoiceCatalogService,
     SpeechModelService,
+    VoiceActionClaimService,
     VoiceCloneService,
     VoiceCreditsService,
     VoicePromptPreparationService,

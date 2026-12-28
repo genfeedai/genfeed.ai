@@ -1,4 +1,3 @@
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 /**
  * Prompts Operations Controller
  * Handles voice transcription and tweet reply generation.
@@ -23,7 +22,7 @@ import { SubscriptionGuard } from '@api/helpers/guards/subscription/subscription
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
-import { WhisperService } from '@api/services/whisper/whisper.service';
+import { SpeechToTextService } from '@api/services/speech-to-text/speech-to-text.service';
 import {
   RateLimit,
   RateLimitPresets,
@@ -41,6 +40,7 @@ import {
   ReplyTone,
   SystemPromptKey,
 } from '@genfeedai/contracts';
+import { SPEECH_TO_TEXT_MAX_BYTES } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
   BadRequestException,
@@ -64,7 +64,6 @@ interface UploadedBinaryFile {
 }
 
 @AutoSwagger()
-@AssignedBrandsOnly('content')
 @Controller('prompts')
 @UseInterceptors(CreditsInterceptor)
 @UseGuards(RolesGuard)
@@ -74,7 +73,7 @@ export class PromptsOperationsController {
     private readonly replicateService: ReplicateService,
     private readonly promptBuilderService: PromptBuilderService,
     private readonly promptsService: PromptsService,
-    private readonly whisperService: WhisperService,
+    private readonly speechToText: SpeechToTextService,
     @Optional() private readonly templatesService?: TemplatesService,
   ) {}
 
@@ -82,7 +81,7 @@ export class PromptsOperationsController {
   @UseInterceptors(
     FileInterceptor('file', {
       limits: {
-        fileSize: 25 * 1024 * 1024,
+        fileSize: SPEECH_TO_TEXT_MAX_BYTES,
       },
     }),
   )
@@ -90,6 +89,7 @@ export class PromptsOperationsController {
   @RequiredScopes(ApiKeyScope.PROMPTS_CREATE)
   async voiceToSpeech(
     @UploadedFile() file: UploadedBinaryFile,
+    @CurrentUser() user: User,
   ): Promise<{ text: string }> {
     if (!file) {
       throw new BadRequestException('No file uploaded');
@@ -99,8 +99,7 @@ export class PromptsOperationsController {
       throw new BadRequestException('Invalid file data');
     }
 
-    const maxSize = 25 * 1024 * 1024;
-    if (file.size > maxSize) {
+    if (file.size > SPEECH_TO_TEXT_MAX_BYTES) {
       throw new BadRequestException('File size exceeds 25MB limit');
     }
 
@@ -118,7 +117,14 @@ export class PromptsOperationsController {
       );
     }
 
-    const text = await this.whisperService.transcribeAudio(file);
+    const { text } = await this.speechToText.transcribe(
+      { data: file.buffer, filename: file.originalname },
+      {
+        description: 'Voice prompt transcription',
+        organizationId: user.organizationId,
+        userId: user.userId,
+      },
+    );
     return { text };
   }
 

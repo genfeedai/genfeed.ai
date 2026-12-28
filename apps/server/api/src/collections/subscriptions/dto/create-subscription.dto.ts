@@ -1,6 +1,9 @@
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import { IsOmittable } from '@api/helpers/validation/is-omittable.validator';
-import { ONBOARDING_STARTER_OFFER } from '@genfeedai/pricing';
+import {
+  ONBOARDING_STARTER_OFFER,
+  ONBOARDING_STARTER_PACK,
+} from '@genfeedai/pricing';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -13,6 +16,7 @@ import {
   IsString,
   Matches,
   Min,
+  ValidateIf,
 } from 'class-validator';
 
 const STRIPE_PRICE_ID_PATTERN = /^price_[a-zA-Z0-9]+$/;
@@ -30,6 +34,14 @@ export class CreateSubscriptionPreviewDto {
   readonly price!: string;
 }
 
+/** The $5 start is sold below the top-up minimum, at its own amount only. */
+function isStarterAmount(dto: CreateCheckoutSessionDto): boolean {
+  return (
+    dto.offer === ONBOARDING_STARTER_OFFER &&
+    dto.quantity === ONBOARDING_STARTER_PACK.credits
+  );
+}
+
 export class CreateCheckoutSessionDto {
   @IsString()
   @IsNotEmpty()
@@ -42,14 +54,16 @@ export class CreateCheckoutSessionDto {
   })
   readonly stripePriceId!: string;
 
+  @ValidateIf((dto: CreateCheckoutSessionDto) => !isStarterAmount(dto))
   @IsNumber()
   @Min(1000)
   @IsOptional()
   @Type(() => Number)
   @ApiProperty({
     default: 1000,
-    description: 'The quantity/amount for the checkout session',
-    minimum: 1000,
+    description:
+      'Credits to buy: at least 1,000, or 500 with the onboarding-starter offer.',
+    minimum: ONBOARDING_STARTER_PACK.credits,
     required: false,
   })
   readonly quantity?: number;

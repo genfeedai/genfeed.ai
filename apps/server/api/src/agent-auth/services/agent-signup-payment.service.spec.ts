@@ -98,9 +98,9 @@ function buildService({
   };
   const service = new AgentSignupPaymentService(
     {
-      resolveStripeCustomerId: async (input: unknown) => {
+      resolveCustomer: async (input: unknown) => {
         customers.push(input);
-        return 'cus_1';
+        return { canManageBilling: true, stripeCustomerId: 'cus_1' };
       },
     } as unknown as CheckoutCustomerService,
     asConfigService({

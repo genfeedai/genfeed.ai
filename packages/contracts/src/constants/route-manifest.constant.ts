@@ -5,6 +5,7 @@ import type {
   RouteManifestApp,
   RouteManifestGroup,
 } from '../interfaces/ui/route-manifest.interface';
+import { DISCOVERY_TOPICS_HREF } from './routes.constant';
 
 /**
  * The route manifest: the one place a product route is declared. The workspace
@@ -259,10 +260,6 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
       {
         path: '/admin/customers/organizations/:id/library',
         title: 'Organization Library',
-      },
-      {
-        path: '/admin/customers/organizations/:id/settings',
-        title: 'Organization Settings',
       },
       {
         path: '/admin/customers/organizations/:id/spending',
@@ -881,8 +878,8 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       {
         path: '/discovery/trends/:id',
         scopes: ['brand'],
-        title: 'Trend Detail',
-        parent: { label: 'Trends', href: '/discovery/trends' },
+        title: 'Trend',
+        parent: { label: 'Trends', href: DISCOVERY_TOPICS_HREF },
       },
     ],
   },
@@ -974,6 +971,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       '/newsletter/write',
       {
         path: '/newsletter/issues/:id',
+        title: 'Issue',
         parent: { label: 'Issues', href: '/newsletter/issues' },
       },
       '/newsletter/subscribers',
@@ -995,7 +993,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       { path: '/publishing/posts', help: 'publishingPosts' },
       {
         path: '/publishing/posts/:id',
-        title: 'Content',
+        title: 'Post',
         parent: { label: 'Posts', href: '/publishing/posts' },
         rootHref: '/publishing/overview',
       },
@@ -1013,7 +1011,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       },
       {
         path: '/publishing/batches/:approvalId',
-        title: 'Scheduled posts',
+        title: 'Batch',
         parent: { label: 'Approvals', href: '/publishing/approvals' },
       },
       { path: '/publishing/campaigns', help: 'publishingCampaigns' },

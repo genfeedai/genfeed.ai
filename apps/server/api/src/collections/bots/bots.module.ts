@@ -12,13 +12,13 @@ import { BotsLivestreamDeliveryService } from '@api/collections/bots/services/bo
 import { BotsLivestreamRuntimeService } from '@api/collections/bots/services/bots-livestream-runtime.service';
 import { BotsRestreamChatService } from '@api/collections/bots/services/bots-restream-chat.service';
 import { CredentialsCoreModule } from '@api/collections/credentials/credentials-core.module';
-import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
+import { SpeechToTextModule } from '@api/services/speech-to-text/speech-to-text.module';
 import { Module } from '@nestjs/common';
 
 @Module({
   controllers: [BotsController],
   exports: [BotsService, BotsLivestreamService, BotsRestreamChatService],
-  imports: [CredentialsCoreModule, ReplicateModule],
+  imports: [CredentialsCoreModule, SpeechToTextModule],
   providers: [
     BotsService,
     BotsLivestreamRuntimeService,

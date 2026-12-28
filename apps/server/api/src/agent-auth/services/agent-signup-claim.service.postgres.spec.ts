@@ -3,12 +3,14 @@ import { AgentSignupClaimService } from '@api/agent-auth/services/agent-signup-c
 import type { BetterAuthService } from '@api/auth/better-auth/better-auth.service';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
+import { BillingPayerService } from '@api/collections/billing-accounts/services/billing-payer.service';
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { OnboardingCreditGrantsService } from '@api/collections/credits/services/onboarding-credit-grants.service';
 import type { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import type { RolesService } from '@api/collections/roles/services/roles.service';
 import type { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
+import { MemberRole } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -59,8 +61,10 @@ describe.skipIf(!connectionString)(
           handle: `person-${suffix}`,
         },
       });
-      const role = await prisma.role.create({
-        data: { key: `owner-${suffix}`, label: 'Owner' },
+      const role = await prisma.role.upsert({
+        create: { key: MemberRole.OWNER, label: 'Owner' },
+        update: {},
+        where: { key: MemberRole.OWNER },
       });
       const billing = await prisma.billingAccount.create({ data: {} });
       const organization = await prisma.organization.create({
@@ -228,6 +232,18 @@ describe.skipIf(!connectionString)(
           where: { billingAccountId, isDeleted: false },
         }),
       ).resolves.toMatchObject([{ ...owner, role: 'OWNER' }]);
+      // From here on the person pays for the workspace, and manages its cards.
+      const payer = new BillingPayerService(asPrismaService(prisma));
+      await expect(
+        payer.requirePayer({
+          billingAccountId,
+          organizationId,
+          userId: person.id,
+        }),
+      ).resolves.toBeUndefined();
+      await expect(
+        payer.canAdminister(billingAccountId, person.id),
+      ).resolves.toBe(true);
       await expect(prisma.brand.findMany({ where })).resolves.toMatchObject([
         owner,
       ]);

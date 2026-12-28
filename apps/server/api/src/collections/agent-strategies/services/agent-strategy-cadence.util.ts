@@ -16,7 +16,11 @@ import {
   Platform,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import { MAX_AGENT_VIDEOS_PER_DAY } from '@genfeedai/contracts/constants';
+import {
+  MAX_AGENT_VIDEOS_PER_DAY,
+  resolveAgentPostsPerDay,
+  resolveAgentPublishingCeiling,
+} from '@genfeedai/contracts/constants';
 import type { AgentStrategyCadenceStatus } from '@genfeedai/contracts/interfaces';
 import { toPrismaJson } from '@genfeedai/prisma';
 import { DateTime } from 'luxon';
@@ -82,10 +86,11 @@ export function resolveCadencePolicy(
     config.readyDraftReserve !== undefined;
   const target =
     videosPerDay > 0 ? videosPerDay * 7 : (config.postsPerWeek ?? 0);
-  const configuredCeiling = config.publishingCeilingPerWeek ?? target;
-  // A ceiling saved for the weekly cadence must not block a larger video plan.
   const ceiling =
-    videosPerDay > 0 ? Math.max(target, configuredCeiling) : configuredCeiling;
+    resolveAgentPublishingCeiling(
+      videosPerDay,
+      config.publishingCeilingPerWeek,
+    ) ?? target;
   const reserve = config.readyDraftReserve ?? 0;
   if (
     separate &&
@@ -103,6 +108,22 @@ export function resolveCadencePolicy(
       'Cadence requires a weekly target of 1–100, a ceiling from the target to 1000, and a draft reserve of 0–100.',
     );
   return { separate, target, ceiling, reserve };
+}
+
+/**
+ * The most posts an agent may make. The week is `postsPerWeek`; the day is its
+ * even share, so 7 a week is 1 a day. Null when the agent has no weekly number,
+ * or a separate cadence whose publishing ceiling already limits it.
+ */
+export function resolveAgentPostLimits(
+  config: StrategyCadenceConfiguration,
+): { perDay: number; perWeek: number } | null {
+  if (typeof config.postsPerWeek !== 'number') return null;
+  if (resolveCadencePolicy(config).separate) return null;
+  return {
+    perDay: resolveAgentPostsPerDay(config.postsPerWeek),
+    perWeek: config.postsPerWeek,
+  };
 }
 
 export function getCadenceWeek(

@@ -87,10 +87,15 @@ function setup() {
       updateMany: vi.fn(),
       upsert: vi.fn(),
     },
+    postAnalytics: { findMany: vi.fn().mockResolvedValue([]) },
   };
   prisma.$transaction.mockImplementation(
     async (save: (transaction: object) => Promise<unknown>) =>
-      save({ $queryRaw: vi.fn().mockResolvedValue([]), post: prisma.post }),
+      save({
+        $queryRaw: vi.fn().mockResolvedValue([]),
+        agentStrategy: prisma.agentStrategy,
+        post: prisma.post,
+      }),
   );
   const credits = createContentTextLedger({ balance: 10 });
   const generator = { generateContentWorkflow: vi.fn() };
@@ -249,6 +254,51 @@ describe('daily account publishing', () => {
     );
     expect(prisma.post.findFirst).not.toHaveBeenCalled();
   });
+  it.each([
+    { made: 6, outcome: undefined, postId: 'new-post' },
+    { made: 7, outcome: 'agent-weekly-limit', postId: undefined },
+  ])(
+    'with $made of 7 weekly posts made, opens a slot for the agent only while one is left',
+    async ({ made, outcome, postId }) => {
+      const { generator, prisma, state, invoke } = setup();
+      prisma.post.findFirst.mockResolvedValue(null);
+      prisma.post.findMany.mockResolvedValue(
+        Array.from({ length: made }, (_, index) => ({
+          createdAt: new Date(),
+          description: `Earlier ${index}`,
+          groupId: null,
+          id: `earlier-${index}`,
+          sourceActionId: null,
+        })),
+      );
+      prisma.agentStrategy.findFirst.mockResolvedValue({
+        config: { postsPerWeek: 7 },
+      });
+      prisma.post.upsert.mockResolvedValue({
+        id: 'new-post',
+        workflowExecutionId: 'execution',
+      });
+      const selected = (await invoke('daily-publishing.select', {
+        state: {
+          ...state,
+          outcome: undefined,
+          postId: undefined,
+          request: {
+            agentStrategyId: 'agent',
+            brandId: 'brand',
+            topics: ['Launch week'],
+          },
+        },
+      })) as Record<string, unknown>;
+      expect(selected.outcome).toBe(outcome);
+      expect(selected.postId).toBe(postId);
+      if (!outcome) return;
+      expect(
+        await invoke('daily-publishing.generate', { state: selected }),
+      ).toEqual(selected);
+      expect(generator.generateContentWorkflow).not.toHaveBeenCalled();
+    },
+  );
   it('rejects a forged quality-approved output without persisted evidence', async () => {
     const { prisma, posts, state, invoke } = setup();
     const post = {

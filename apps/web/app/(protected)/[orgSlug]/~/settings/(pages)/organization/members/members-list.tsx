@@ -42,6 +42,7 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { MembersService } from '@services/organization/members.service';
 import { useQueryClient } from '@tanstack/react-query';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import SearchField from '@ui/content/search-field/SearchField';
 import AppTable from '@ui/display/table/Table';
@@ -502,11 +503,17 @@ function MembersListContent() {
         <EmptyState
           surface="card"
           actions={
-            <Button asChild variant={ButtonVariant.DEFAULT} withWrapper={false}>
-              <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
-                {translateText('getTier', { tier: upgradeTierLabel })}
-              </Link>
-            </Button>
+            <BuyerOnly>
+              <Button
+                asChild
+                variant={ButtonVariant.DEFAULT}
+                withWrapper={false}
+              >
+                <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
+                  {translateText('getTier', { tier: upgradeTierLabel })}
+                </Link>
+              </Button>
+            </BuyerOnly>
           }
           icon={Lock}
           title={translateText('unlockTeamMembers', { tier: upgradeTierLabel })}

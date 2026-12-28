@@ -20,6 +20,7 @@ import {
 import { EnvironmentService } from '@services/core/environment.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
 import { Text } from '@ui/typography/text';
@@ -221,16 +222,18 @@ function PlanChoiceScreen({ organization }: PlanChoiceScreenProps) {
       />
 
       <div className="flex flex-col gap-3">
-        <Button
-          className="w-full sm:w-fit"
-          icon={<CreditCard className="size-4" />}
-          isDisabled={selected.isUnavailable || isStartingCheckout}
-          isLoading={isStartingCheckout}
-          onClick={() => void handleContinue()}
-          variant={ButtonVariant.DEFAULT}
-        >
-          {selected.cta}
-        </Button>
+        <BuyerOnly>
+          <Button
+            className="w-full sm:w-fit"
+            icon={<CreditCard className="size-4" />}
+            isDisabled={selected.isUnavailable || isStartingCheckout}
+            isLoading={isStartingCheckout}
+            onClick={() => void handleContinue()}
+            variant={ButtonVariant.DEFAULT}
+          >
+            {selected.cta}
+          </Button>
+        </BuyerOnly>
         <Text as="p" size="xs" color="muted">
           {translate('stripeNote')}
         </Text>

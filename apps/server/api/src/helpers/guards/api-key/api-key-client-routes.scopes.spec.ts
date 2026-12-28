@@ -5,6 +5,7 @@ import { ModelsController } from '@api/collections/models/controllers/models.con
 import { MusicsController } from '@api/collections/musics/controllers/musics.controller';
 import { MusicsOperationsController } from '@api/collections/musics/controllers/musics-operations.controller';
 import { MusicsUploadController } from '@api/collections/musics/controllers/musics-upload.controller';
+import { OptimizersController } from '@api/collections/optimizers/controllers/optimizers.controller';
 import { OrganizationsOperationsController } from '@api/collections/organizations/controllers/organizations-operations.controller';
 import { PresetsController } from '@api/collections/presets/controllers/presets.controller';
 import { ReviewInboxController } from '@api/collections/review-inbox/controllers/review-inbox.controller';
@@ -71,6 +72,11 @@ const ADMIN_ROUTES: readonly ScopedRoute[] = [
   ],
   ['PATCH /musics/:id', MusicsController, MusicsController.prototype.patch],
   ['DELETE /musics/:id', MusicsController, MusicsController.prototype.remove],
+  [
+    'GET /optimizers/times',
+    OptimizersController,
+    OptimizersController.prototype.getBestPostingTimes,
+  ],
   ['POST /presets', PresetsController, PresetsController.prototype.create],
   [
     'PATCH /presets/:presetId',

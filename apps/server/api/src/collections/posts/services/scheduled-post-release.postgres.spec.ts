@@ -22,6 +22,7 @@ import {
   PublishApprovalStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { SCHEDULED_POST_MISSED_AFTER_SECONDS } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import {
   ACCOUNT_GENERATION_POST_SOURCE,
   GENERATION_PLACEHOLDER_TEXT,
@@ -33,7 +34,6 @@ import {
   WorkflowEngine,
 } from '@genfeedai/workflows/engine';
 import {
-  SCHEDULED_POST_MISSED_AFTER_SECONDS,
   SCHEDULED_POST_MISSED_CODE,
   SCHEDULED_POST_MISSED_MESSAGE,
   SCHEDULED_POST_RELEASE_UNAVAILABLE_MESSAGE,

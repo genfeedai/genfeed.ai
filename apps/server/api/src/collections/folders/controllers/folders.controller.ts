@@ -8,7 +8,7 @@ import {
   isFolderInScope,
 } from '@api/collections/folders/utils/folder-scope.util';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
+import { LibraryReadScopes } from '@api/helpers/decorators/scopes/library-read-scopes.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -49,7 +49,6 @@ const FOLDER_SORT_FIELDS: readonly string[] = [
   'label',
 ];
 
-@AssignedBrandsOnly('content')
 @Controller('folders')
 @ApiTags('folders')
 @ApiBearerAuth()
@@ -72,6 +71,7 @@ export class FoldersController extends BaseCRUDController<
   }
 
   @Get(':id')
+  @LibraryReadScopes()
   async findOne(
     @Req() request: Request,
     @CurrentUser() user: User,

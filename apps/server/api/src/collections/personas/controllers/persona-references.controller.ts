@@ -1,12 +1,12 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import {
+  CharacterReferenceBrandDto,
   CharacterReferencesDto,
   CharacterReferenceUsageDto,
 } from '@api/collections/personas/dto/character-references.dto';
 import { PersonaReferencesService } from '@api/collections/personas/services/persona-references.service';
 import type { PersonaReferenceScope } from '@api/collections/personas/services/persona-references.types';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -30,6 +30,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -40,7 +41,6 @@ import type { Request } from 'express';
  * controller so `reference-usage` is never read as a persona id.
  */
 @AutoSwagger()
-@AssignedBrandsOnly('content')
 @Controller('personas')
 @UseGuards(RolesGuard)
 export class PersonaReferencesController {
@@ -87,7 +87,7 @@ export class PersonaReferencesController {
   ): Promise<{ data: CharacterReferenceItem[] }> {
     return {
       data: await this.referencesService.add({
-        ...this.scope(request, user, id),
+        ...this.scope(request, user, id, body.brandId),
         ingredientIds: body.ingredientIds,
       }),
     };
@@ -103,7 +103,7 @@ export class PersonaReferencesController {
   ): Promise<{ data: CharacterReferenceItem[] }> {
     return {
       data: await this.referencesService.reorder({
-        ...this.scope(request, user, id),
+        ...this.scope(request, user, id, body.brandId),
         ingredientIds: body.ingredientIds,
       }),
     };
@@ -116,19 +116,22 @@ export class PersonaReferencesController {
     @CurrentUser() user: User,
     @Param('id') id: string,
     @Param('ingredientId') ingredientId: string,
+    @Query() query: CharacterReferenceBrandDto,
   ): Promise<{ data: CharacterReferenceItem[] }> {
     return {
       data: await this.referencesService.remove({
-        ...this.scope(request, user, id),
+        ...this.scope(request, user, id, query.brandId),
         ingredientId: EntityIdUtil.validate(ingredientId, 'ingredientId'),
       }),
     };
   }
 
+  /** An MCP or API-key caller names the brand it acts in; the app uses the active one. */
   private scope(
     request: Request,
     user: User,
     id: string,
+    brandId?: string,
   ): PersonaReferenceScope {
     return {
       actor: {
@@ -136,7 +139,7 @@ export class PersonaReferencesController {
         isSuperAdmin: getIsSuperAdmin(user, request),
         userId: user.userId ?? user.id,
       },
-      brandId: user.brandId,
+      brandId: brandId ?? user.brandId,
       organizationId: user.organizationId,
       personaId: EntityIdUtil.validate(id, 'personaId'),
     };

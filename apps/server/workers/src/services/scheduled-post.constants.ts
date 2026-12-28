@@ -70,13 +70,6 @@ export const SCHEDULED_POST_SWEEP_LOCK_TTL_MS = 2 * 60 * 1000;
 export const SCHEDULED_POST_UNSETTLED_APPROVAL_MESSAGE =
   'This post was approved as published, but the provider never returned a post id, so it could not be confirmed. Check the channel, then schedule it again if it is not there.';
 
-/**
- * How long after its time, or after its last try, a post whose group has no
- * release may still go out by itself. Leaves room for a worker outage or a
- * slow deploy.
- */
-export const SCHEDULED_POST_MISSED_AFTER_SECONDS = 60 * 60;
-
 /** The code stored on such a post once it was not sent in time. */
 export const SCHEDULED_POST_MISSED_CODE = 'schedule_missed';
 

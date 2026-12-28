@@ -27,7 +27,6 @@ import {
   isCanonicalSystemWorkflow,
   type WorkflowSummary,
 } from '@/features/workflows/services/workflow-api';
-import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
 import WorkflowGallery from '../WorkflowGallery';
 import { workflowCollectionHeaderTabs } from '../workflow-library-tabs';
 import AddWorkflowDialog from './AddWorkflowDialog';
@@ -45,8 +44,6 @@ export default function WorkflowLibraryPage() {
   const highlights = useWorkflowLibraryHighlights();
   const {
     href,
-    isConnected,
-    isCapable,
     workflows,
     isLoading,
     error,
@@ -71,7 +68,6 @@ export default function WorkflowLibraryPage() {
     onWorkflowUpdated: highlights.updateWorkflow,
     onWorkflowRemoved: highlights.removeWorkflow,
   });
-  const isDesktopShell = useIsDesktopClient();
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [schedulingWorkflowId, setSchedulingWorkflowId] = useState<
     string | null
@@ -89,7 +85,6 @@ export default function WorkflowLibraryPage() {
     !highlights.mostUsed.hasError &&
     highlights.favorites.items.length === 0 &&
     highlights.mostUsed.items.length === 0;
-  const isCloudStateVisible = isDesktopShell && isCapable && isConnected;
   const recentWorkflows =
     !error &&
     isRecentSectionVisible({
@@ -216,7 +211,6 @@ export default function WorkflowLibraryPage() {
     const isSystemWorkflow = isCanonicalSystemWorkflow(workflow);
 
     return {
-      isCloudStateVisible,
       isReadOnly,
       isSelected: selectedIds.has(workflow.id),
       isSystemWorkflow,

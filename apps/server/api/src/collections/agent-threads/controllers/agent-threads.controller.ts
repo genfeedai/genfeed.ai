@@ -29,6 +29,7 @@ import { UsersService } from '@api/collections/users/services/users.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import {
   PaginationQueryDto,
@@ -70,6 +71,7 @@ import type { Request } from 'express';
 /** Thread-list page size when the client does not ask for one. */
 const DEFAULT_THREADS_PAGE_SIZE = 50;
 
+@WithoutBrandLimit('own-conversation')
 @ApiTags('Agent Threads')
 @FeatureFlag('agent')
 @Controller('agent/threads')

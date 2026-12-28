@@ -15,6 +15,7 @@ import { UsersService } from '@api/collections/users/services/users.service';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { DesktopKeyActsIn } from '@api/helpers/guards/api-key/desktop-key-organization.decorator';
 import { LocalTurnBudget } from '@api/helpers/guards/api-key/local-turn-budget.decorator';
@@ -50,6 +51,7 @@ const WRITE_ROLES = [
  * The hold a Genfeed Desktop turn keeps on its thread while it runs on the
  * member's computer (#14336). Only the thread's owner can start one.
  */
+@WithoutBrandLimit('own-conversation')
 @ApiTags('Agent Threads')
 @FeatureFlag('agent')
 @Controller('agent/threads/:threadId/local-turns')

@@ -1,16 +1,21 @@
 import '@testing-library/jest-dom/vitest';
 import { formatPlatformLabel } from '@genfeedai/contracts';
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { expect, it, vi } from 'vitest';
 import replyDripDe from '../../../../../../messages/de/pages/replyDrip.json';
 import replyDrip from '../../../../../../messages/en/pages/replyDrip.json';
 import ReplyDripPage from './reply-drip-page';
 
-vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
-  useCollectionScope: () => ({ isReady: true, pageScope: 'brand' }),
+const mocks = vi.hoisted(() => ({
+  openConfirm: vi.fn(),
+  create: vi.fn(),
+  preview: { count: 500, total: 620, audienceToken: 'first' },
 }));
-
+vi.mock(
+  '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
+  () => ({ useConfirmModal: () => ({ openConfirm: mocks.openConfirm }) }),
+);
 vi.mock('./use-reply-campaigns', () => ({
   useReplyCampaigns: () => ({
     busyCampaignId: null,
@@ -30,8 +35,10 @@ vi.mock('./use-reply-campaigns', () => ({
         totalRecipients: 4,
       },
     ],
-    createCampaign: vi.fn(),
-    enrollableConversations: [{ id: 'conversation-1', platform: 'twitter' }],
+    createCampaign: mocks.create,
+    audience: mocks.preview,
+    choice: { platform: 'instagram', messageType: 'reply', brandId: 'brand' },
+    totals: { totalDocs: 1, totalPages: 1 },
     error: null,
     isCreating: false,
     isLoading: false,
@@ -85,8 +92,77 @@ it('names the platform instead of its stored value', () => {
 
   expect(
     screen.getByRole('combobox', { name: replyDrip.platform }),
-  ).toHaveTextContent(formatPlatformLabel('twitter') ?? '');
+  ).toHaveTextContent(formatPlatformLabel('instagram') ?? '');
   expect(screen.getByTestId('reply-campaign-roster')).not.toHaveTextContent(
-    'twitter',
+    'instagram',
   );
 });
+
+it('confirms the capped audience, freezes the reviewed token and retains the draft on failure', async () => {
+  render(
+    <NextIntlClientProvider locale="en" messages={{ pages: { replyDrip } }}>
+      <ReplyDripPage />
+    </NextIntlClientProvider>,
+  );
+  expect(screen.getByTestId('reply-campaign-roster')).toHaveTextContent(
+    '500 of 620',
+  );
+  const name = screen.getByRole('textbox', { name: replyDrip.name });
+  fireEvent.change(name, { target: { value: 'Launch' } });
+  fireEvent.change(screen.getByRole('textbox', { name: replyDrip.replyBody }), {
+    target: { value: 'Hello' },
+  });
+  const button = screen.getByRole('button', { name: replyDrip.createDrip });
+  fireEvent.click(button);
+  fireEvent.click(button);
+  expect(mocks.openConfirm.mock.calls).toHaveLength(1);
+  const dialog = mocks.openConfirm.mock.calls[0][0];
+  expect(dialog.message).toContain('500 of 620');
+  expect(mocks.create).not.toHaveBeenCalled();
+  mocks.create.mockResolvedValue(false);
+  await act(() => dialog.onConfirm());
+  const submitted = mocks.create.mock.calls[0][0];
+  expect(submitted).toMatchObject({
+    audienceToken: 'first',
+    platform: 'instagram',
+    bodyTemplate: 'Hello',
+  });
+  expect(submitted).not.toHaveProperty('conversationIds');
+  expect(name).toHaveValue('Launch');
+  fireEvent.click(button);
+  await act(() => mocks.openConfirm.mock.calls[1][0].onConfirm());
+  expect(mocks.create.mock.calls[1][0].requestId).toBe(submitted.requestId);
+});
+
+it.each([0, 500])(
+  'shows the single count at %i and blocks an empty audience',
+  (count) => {
+    const previous = mocks.preview;
+    mocks.preview = { count, total: count, audienceToken: 'single' };
+    try {
+      render(
+        <NextIntlClientProvider locale="en" messages={{ pages: { replyDrip } }}>
+          <ReplyDripPage />
+        </NextIntlClientProvider>,
+      );
+      expect(screen.getByTestId('reply-campaign-roster')).toHaveTextContent(
+        `${count} eligible Instagram conversations`,
+      );
+      expect(screen.getByTestId('reply-campaign-roster')).not.toHaveTextContent(
+        ' of ',
+      );
+      fireEvent.change(screen.getByRole('textbox', { name: replyDrip.name }), {
+        target: { value: 'Launch' },
+      });
+      fireEvent.change(
+        screen.getByRole('textbox', { name: replyDrip.replyBody }),
+        { target: { value: 'Hello' } },
+      );
+      const button = screen.getByRole('button', { name: replyDrip.createDrip });
+      if (count === 0) expect(button).toBeDisabled();
+      else expect(button).toBeEnabled();
+    } finally {
+      mocks.preview = previous;
+    }
+  },
+);

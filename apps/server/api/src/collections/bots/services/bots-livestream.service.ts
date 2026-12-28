@@ -12,7 +12,7 @@ import type {
   LivestreamTranscriptChunk,
 } from '@api/collections/bots/schemas/livestream-bot-session.schema';
 import { scopedWhere } from '@api/index';
-import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
+import { SpeechToTextService } from '@api/services/speech-to-text/speech-to-text.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { requireRelationId } from '@api/shared/utils/relation-id/relation-id.util';
 import { BotPlatform, LivestreamTranscriptSource } from '@genfeedai/contracts';
@@ -76,7 +76,7 @@ export class BotsLivestreamService {
     private readonly prisma: PrismaService,
     private readonly deliveryService: BotsLivestreamDeliveryService,
     private readonly loggerService: LoggerService,
-    private readonly replicateService: ReplicateService,
+    private readonly speechToText: SpeechToTextService,
     private readonly runtimeService: BotsLivestreamRuntimeService,
     @Optional()
     @Inject(forwardRef(() => BotsRestreamChatService))
@@ -281,7 +281,10 @@ export class BotsLivestreamService {
     const normalizedBot = normalizeLivestreamBotDocument(bot);
     const session = await this.getOrCreateSession(normalizedBot);
     const now = new Date();
-    const transcript = await this.resolveTranscriptPayload(payload);
+    const transcript = await this.resolveTranscriptPayload(
+      normalizedBot,
+      payload,
+    );
 
     const nextChunk: LivestreamTranscriptChunk = {
       confidence: transcript.confidence,
@@ -788,6 +791,7 @@ export class BotsLivestreamService {
   }
 
   private async resolveTranscriptPayload(
+    bot: BotDocument,
     payload: TranscriptPayload,
   ): Promise<{ confidence?: number; text: string }> {
     if (payload.text?.trim()) {
@@ -801,14 +805,17 @@ export class BotsLivestreamService {
       throw new Error('Transcript ingestion requires text or audioUrl');
     }
 
-    const transcription = await this.replicateService.transcribeAudio({
-      audio: {
-        type: 'url',
-        url: payload.audioUrl,
+    const transcription = await this.speechToText.transcribeUrl(
+      payload.audioUrl,
+      {
+        brandId: bot.brandId,
+        description: 'Livestream audio transcription',
+        language: payload.language,
+        organizationId: bot.organizationId,
+        prompt: payload.prompt,
+        userId: bot.userId,
       },
-      language: payload.language,
-      prompt: payload.prompt,
-    });
+    );
 
     return {
       confidence: transcription.confidence,

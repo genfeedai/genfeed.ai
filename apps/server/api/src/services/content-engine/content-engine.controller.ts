@@ -5,7 +5,6 @@ import { UpdateContentPlanDto } from '@api/collections/content-plans/dto/update-
 import { ContentPlansService } from '@api/collections/content-plans/services/content-plans.service';
 import { AUTOMATION_WORKFLOW_IDS } from '@api/collections/workflows/services/automation-workflow-definitions';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import {
@@ -48,7 +47,6 @@ import { ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
 @ApiTags('ContentEngine')
-@AssignedBrandsOnly()
 @Controller('brands/:brandId/content')
 export class ContentEngineController {
   constructor(
@@ -150,11 +148,12 @@ export class ContentEngineController {
   async getPlan(
     @Req() req: Request,
     @CurrentUser() user: User,
+    @Param('brandId') brandId: string,
     @Param('planId') planId: string,
   ) {
     const organization = resolveTenantReadScope(user).organizationId;
     const [plan, items] = await Promise.all([
-      this.contentPlansService.getByIdOrFail(organization, planId),
+      this.contentPlansService.getByIdOrFail(organization, planId, brandId),
       this.contentPlanItemsService.listByPlan(organization, planId),
     ]);
     return {
@@ -170,12 +169,14 @@ export class ContentEngineController {
   async updatePlan(
     @Req() req: Request,
     @CurrentUser() user: User,
+    @Param('brandId') brandId: string,
     @Param('planId') planId: string,
     @Body() dto: UpdateContentPlanDto,
   ) {
     const organization = user.organizationId;
     const data = await this.contentPlansService.patch(planId, {
       ...dto,
+      brandId,
       organizationId: organization,
     });
     return serializeSingle(req, ContentPlanSerializer, data);
@@ -183,8 +184,13 @@ export class ContentEngineController {
 
   @Delete('plans/:planId')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
-  async deletePlan(@CurrentUser() user: User, @Param('planId') planId: string) {
+  async deletePlan(
+    @CurrentUser() user: User,
+    @Param('brandId') brandId: string,
+    @Param('planId') planId: string,
+  ) {
     const organization = user.organizationId;
+    await this.contentPlansService.getByIdOrFail(organization, planId, brandId);
     await this.contentPlanItemsService.softDeleteByPlan(organization, planId);
     return this.contentPlansService.softDelete(organization, planId);
   }
@@ -205,6 +211,9 @@ export class ContentEngineController {
   ) {
     const organization = user.organizationId;
     const userId = user.userId ?? user.id;
+    // A workflow passes on only the text of an error, so what does not exist is
+    // refused here.
+    await this.contentPlansService.getByIdOrFail(organization, planId, brandId);
     const { result } = await this.systemWorkflowRunner.runWorkflow<
       Record<string, unknown>
     >({
@@ -229,16 +238,27 @@ export class ContentEngineController {
   async executeItem(
     @CurrentUser() user: User,
     @Param('brandId') brandId: string,
+    @Param('planId') planId: string,
     @Param('itemId') itemId: string,
   ) {
     const organization = user.organizationId;
     const userId = user.userId ?? user.id;
+    await Promise.all([
+      this.contentPlansService.getByIdOrFail(organization, planId, brandId),
+      this.contentPlanItemsService.getByIdOrFail(organization, itemId, planId),
+    ]);
     const { result } = await this.systemWorkflowRunner.runWorkflow<
       Record<string, unknown>
     >({
       actionType: AUTOMATION_WORKFLOW_IDS.CONTENT_ENGINE_ITEM,
       canonicalId: AUTOMATION_WORKFLOW_IDS.CONTENT_ENGINE_ITEM,
-      inputValues: { brandId, item: { id: itemId }, userId },
+      inputValues: {
+        brandId,
+        item: { id: itemId },
+        organizationId: organization,
+        planId,
+        userId,
+      },
       organizationId: organization,
       source: 'api:content-engine.execute-plan-item',
       trigger: WorkflowExecutionTrigger.API,

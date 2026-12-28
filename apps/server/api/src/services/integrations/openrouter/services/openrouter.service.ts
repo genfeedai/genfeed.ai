@@ -1,5 +1,6 @@
 import { UPLOAD_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { modelAcceptsTemperature } from '@api/services/integrations/llm/model-sampling.util';
 import { applyOpenRouterPromptCache } from '@api/services/integrations/llm/prompt-cache.util';
 import {
@@ -20,7 +21,7 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 import { normalizeMediaResponse } from './media-response.util';
 
@@ -107,6 +108,7 @@ export class OpenRouterService {
     private readonly configService: ConfigService,
     private readonly loggerService: LoggerService,
     private readonly httpService: HttpService,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
 
   private resolveApiKey(apiKeyOverride?: string): string {
@@ -286,8 +288,14 @@ export class OpenRouterService {
           apiKey,
         );
 
+      if (!apiKeyOverride) void this.creditAlerts?.recovered('openrouter');
       return await this.attachExactUsageCost(data, apiKey);
     } catch (error: unknown) {
+      if (
+        !apiKeyOverride &&
+        this.getSafeErrorDetails(error).transportStatus === 402
+      )
+        void this.creditAlerts?.refused('openrouter');
       params.signal?.throwIfAborted();
       this.logRequestFailure(
         `${this.constructorName}.chatCompletion failed`,
@@ -306,7 +314,13 @@ export class OpenRouterService {
     let response: unknown;
     try {
       response = await this.postChatCompletion<unknown>(params, apiKey);
+      if (!apiKeyOverride) void this.creditAlerts?.recovered('openrouter');
     } catch (error: unknown) {
+      if (
+        !apiKeyOverride &&
+        this.getSafeErrorDetails(error).transportStatus === 402
+      )
+        void this.creditAlerts?.refused('openrouter');
       this.logRequestFailure(
         `${this.constructorName}.chatCompletionWithEvidence failed`,
         error,
@@ -381,11 +395,17 @@ export class OpenRouterService {
           },
         ),
       );
+      if (!apiKeyOverride) void this.creditAlerts?.recovered('openrouter');
       return this.attachExactUsageCost(
         normalizeMediaResponse(response.data),
         apiKey,
       );
     } catch (error: unknown) {
+      if (
+        !apiKeyOverride &&
+        this.getSafeErrorDetails(error).transportStatus === 402
+      )
+        void this.creditAlerts?.refused('openrouter');
       // Neither media bytes nor signed asset URLs belong in provider error logs.
       this.loggerService.warn('Media assessment transport unavailable', {
         model: params.model,
@@ -428,8 +448,14 @@ export class OpenRouterService {
         ),
       );
 
+      if (!apiKeyOverride) void this.creditAlerts?.recovered('openrouter');
       return response.data;
     } catch (error: unknown) {
+      if (
+        !apiKeyOverride &&
+        this.getSafeErrorDetails(error).transportStatus === 402
+      )
+        void this.creditAlerts?.refused('openrouter');
       const { status } = this.getSafeErrorDetails(error);
       if (status === 400) {
         this.loggerService.warn(`${this.constructorName}.embeddings rejected`, {
@@ -474,6 +500,7 @@ export class OpenRouterService {
 
       const stream = response.data as AsyncIterable<Uint8Array | string>;
 
+      if (!apiKeyOverride) void this.creditAlerts?.recovered('openrouter');
       return new ReadableStream<string>({
         async start(controller) {
           const decoder = new TextDecoder();
@@ -548,6 +575,11 @@ export class OpenRouterService {
         },
       });
     } catch (error: unknown) {
+      if (
+        !apiKeyOverride &&
+        this.getSafeErrorDetails(error).transportStatus === 402
+      )
+        void this.creditAlerts?.refused('openrouter');
       this.loggerService.error(
         `${this.constructorName}.streamChatCompletion failed`,
         this.getSafeErrorDetails(error),
@@ -573,9 +605,15 @@ export class OpenRouterService {
       return await this.streamChatCompletionAggregatedOnce(
         params,
         apiKey,
+        !apiKeyOverride,
         onToken,
       );
     } catch (error: unknown) {
+      if (
+        !apiKeyOverride &&
+        this.getSafeErrorDetails(error).transportStatus === 402
+      )
+        void this.creditAlerts?.refused('openrouter');
       params.signal?.throwIfAborted();
       this.loggerService.error(
         `${this.constructorName}.streamChatCompletionAggregated failed`,
@@ -588,6 +626,7 @@ export class OpenRouterService {
   private async streamChatCompletionAggregatedOnce(
     params: OpenRouterChatCompletionParams,
     apiKey: string,
+    hosted: boolean,
     onToken?: OpenRouterStreamTokenHandler,
   ): Promise<OpenRouterChatCompletionResponse> {
     let content = '';
@@ -671,6 +710,7 @@ export class OpenRouterService {
       ),
     );
 
+    if (hosted) void this.creditAlerts?.recovered('openrouter');
     const stream = response.data as AsyncIterable<Uint8Array | string>;
     const decoder = new TextDecoder();
     let buffer = '';

@@ -1,5 +1,9 @@
 import { LearningDecisionService } from '@api/collections/content-learning/services/learning-decision.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import {
+  AGENT_WORKING_DRAFT_SOURCE,
+  assertAgentPostRoom,
+} from '@api/collections/posts/services/agent-post-limit.util';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import type {
   BrandedTextRunOutcomeV1,
@@ -93,6 +97,11 @@ export class BrandedTextRunnerService {
 
   async run(spec: BrandedTextRunSpecV1): Promise<BrandedTextRunOutcomeV1> {
     const { actor, gate } = spec;
+    if (spec.agentRun)
+      await assertAgentPostRoom(this.posts.prisma, {
+        ...spec.agentRun,
+        organizationId: actor.organizationId,
+      });
     const model = await this.textTaskModel.resolve(spec.task, {
       brandId: spec.brandId,
       explicit: spec.pickedModel,
@@ -300,6 +309,13 @@ export class BrandedTextRunnerService {
     credentialId: string | undefined,
   ): Parameters<PostsService['create']>[0] {
     return {
+      ...(spec.agentRun
+        ? {
+            agentStrategyId: spec.agentRun.strategyId,
+            source: AGENT_WORKING_DRAFT_SOURCE,
+            workflowExecutionId: spec.agentRun.workflowExecutionId,
+          }
+        : {}),
       brandId: spec.brandId,
       category: PostCategory.TEXT,
       credentialId,

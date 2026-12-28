@@ -1,6 +1,16 @@
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
+import { BillingPayerService } from '@api/collections/billing-accounts/services/billing-payer.service';
+import type { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { PlanLimitExceededException } from '@api/exceptions/business-logic.exception';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { CheckoutCustomerService } from '@api/services/integrations/stripe/services/checkout-customer.service';
+import type { OrganizationBillingAccountService } from '@api/services/integrations/stripe/services/organization-billing-account.service';
+import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import {
+  createInMemoryPrisma,
+  createInMemoryTables,
+  type Row,
+} from '@api/shared/testing/in-memory-tables';
 import {
   BillingAccountBudgetPolicy,
   BillingAccountMemberRole,
@@ -12,6 +22,7 @@ import {
   SubscriptionTier,
 } from '@genfeedai/contracts';
 import { REFERRAL_REWARD_REVERSAL_REFERENCE_TYPE } from '@genfeedai/contracts/constants';
+import type { ISubscriptionsService } from '@genfeedai/contracts/interfaces/billing';
 import { PRISMA_MODEL_METADATA, type Prisma } from '@genfeedai/prisma';
 import { BillingAccountSerializer } from '@genfeedai/serializers';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -23,20 +34,9 @@ import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-type Row = Record<string, unknown>;
-type Tables = Record<string, Row[]>;
-type Args = {
-  _sum?: Row;
-  by?: string[];
-  create?: Row;
-  data?: Row;
-  include?: Record<string, boolean>;
-  orderBy?: Record<string, 'asc' | 'desc'>;
-  update?: Row;
-  where?: Row;
-};
+vi.unmock('@genfeedai/prisma');
 
 const TENANT_MODELS = new Set(
   tenantModelsFromMetadata(PRISMA_MODEL_METADATA).map(({ model }) => model),
@@ -48,7 +48,9 @@ const BILLING_ACCOUNT_MODELS = new Set(
 );
 const CREATED_AT = new Date('2026-01-01T00:00:00.000Z');
 const UPDATED_AT = new Date('2026-01-02T00:00:00.000Z');
-const DELEGATES = [
+const NEXT_MONTH = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+const YESTERDAY = new Date(Date.now() - 24 * 60 * 60 * 1000);
+const TABLES = [
   'billingAccount',
   'billingAccountMember',
   'billingAccountOrganization',
@@ -58,72 +60,55 @@ const DELEGATES = [
   'customer',
   'member',
   'organization',
+  'organizationSetting',
   'subscription',
 ];
 
-function isRecord(value: unknown): value is Row {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    !Array.isArray(value) &&
-    !(value instanceof Date)
-  );
-}
-
-function matchesField(actual: unknown, expected: unknown): boolean {
-  if (!isRecord(expected)) return actual === expected;
-  if ('not' in expected) {
-    // SQL `<>` never matches NULL, so neither does Prisma `not`.
-    return actual !== null && actual !== undefined && actual !== expected.not;
-  }
-  if (Array.isArray(expected.in)) return expected.in.includes(actual);
-  if ('gte' in expected) return Number(actual) >= Number(expected.gte);
-  if ('lt' in expected) return Number(actual) < Number(expected.lt);
-  throw new Error(`Unsupported where operator: ${JSON.stringify(expected)}`);
-}
-
-/** The subset of Prisma `where` the service reads; unknown operators throw. */
-function matches(row: Row, where: Row): boolean {
-  return Object.entries(where).every(([field, expected]) => {
-    if (expected === undefined) return true;
-    if (field === 'OR') {
-      return (expected as Row[]).some((arm) => matches(row, arm));
-    }
-    if (!(field in row) && isRecord(expected) && field.includes('_')) {
-      // Compound unique key such as `billingAccountId_userId`.
-      return matches(row, expected);
-    }
-    return matchesField(row[field], expected);
-  });
-}
-
-function applyData(row: Row, data: Row): void {
-  for (const [field, value] of Object.entries(data)) {
-    row[field] =
-      isRecord(value) && 'increment' in value
-        ? Number(row[field]) + Number(value.increment)
-        : value;
-  }
-}
+const link = (table: string, from: string, to: string) => ({ from, table, to });
+const many = (table: string, to: string) => ({
+  ...link(table, 'id', to),
+  isMany: true as const,
+});
 
 /**
- * An in-memory Prisma for the billing-account tables that runs the real CLOUD
- * tenant guard on every query (as the `$allOperations` extension does) and
- * rolls a failed `$transaction` back.
+ * The billing-account tables in memory. Every query passes the real CLOUD
+ * tenant guard first, as the `$allOperations` extension does.
  */
 function world() {
-  const tables: Tables = Object.fromEntries(
-    DELEGATES.map((delegate) => [delegate, []]),
-  );
+  const tables = createInMemoryTables({
+    defaults: { creditBalance: { version: 0 } },
+    relations: {
+      billingAccountMember: {
+        billingAccount: link('billingAccount', 'billingAccountId', 'id'),
+      },
+      billingAccountOrganization: {
+        organization: link('organization', 'organizationId', 'id'),
+      },
+      organization: {
+        billingAccountLinks: many(
+          'billingAccountOrganization',
+          'organizationId',
+        ),
+        settings: link('organizationSetting', 'id', 'organizationId'),
+        subscriptions: many('subscription', 'organizationId'),
+      },
+    },
+    unique: {
+      billingAccountMember: ['billingAccountId', 'userId'],
+    },
+  });
   const queries: string[] = [];
   const transactions: unknown[] = [];
-  const races = { beforeWalletUpdate: undefined as (() => void) | undefined };
-  let nextId = 0;
+  const races = {
+    /** Fails the commits to come, one by one, as a concurrent one would. */
+    beforeCommit: [] as Array<() => void>,
+    beforeWalletUpdate: undefined as (() => void) | undefined,
+  };
 
-  const delegate = (name: string) => {
-    const rows = () => tables[name] ?? [];
-    const guard = (operation: string, args: Args) => {
-      queries.push(`${name}.${operation}`);
+  const prisma = createInMemoryPrisma(tables, {
+    onQuery: (statement, args) => {
+      const [name, operation] = statement.split('.');
+      queries.push(statement);
       assertTenantScopedQuery({
         args,
         billingAccountModelNames: BILLING_ACCOUNT_MODELS,
@@ -132,130 +117,38 @@ function world() {
         operation,
         tenantModelNames: TENANT_MODELS,
       });
-    };
-    const select = (args: Args) => {
-      const found = rows().filter((row) => matches(row, args.where ?? {}));
-      const [field, direction] = Object.entries(args.orderBy ?? {})[0] ?? [];
-      const ordered = field
-        ? [...found].sort(
-            (a, b) =>
-              (Number(a[field]) - Number(b[field])) *
-              (direction === 'desc' ? -1 : 1),
-          )
-        : found;
-      return ordered.map((row) => {
-        const included = Object.keys(args.include ?? {}).map((relation) => [
-          relation,
-          tables[relation]?.find((other) => other.id === row[`${relation}Id`]),
-        ]);
-        return { ...structuredClone(row), ...Object.fromEntries(included) };
-      });
-    };
-    const insert = (data: Row) => {
-      nextId += 1;
-      const row: Row = {
-        createdAt: CREATED_AT,
-        id: `${name}_${nextId}`,
-        isDeleted: false,
-        updatedAt: UPDATED_AT,
-        ...data,
-      };
-      rows().push(row);
-      return structuredClone(row);
-    };
-    return {
-      count: async (args: Args) => {
-        guard('count', args);
-        return select(args).length;
-      },
-      create: async (args: Args) => {
-        guard('create', args);
-        return insert(args.data ?? {});
-      },
-      findFirst: async (args: Args) => {
-        guard('findFirst', args);
-        return select(args)[0] ?? null;
-      },
-      findMany: async (args: Args) => {
-        guard('findMany', args);
-        return select(args);
-      },
-      groupBy: async (args: Args) => {
-        guard('groupBy', args);
-        const groups = new Map<string, Row>();
-        for (const row of select(args)) {
-          const keys = Object.fromEntries(
-            (args.by ?? []).map((field) => [field, row[field]]),
-          );
-          const id = JSON.stringify(keys);
-          const group = groups.get(id) ?? { ...keys, _sum: { amount: 0 } };
-          const sum = group._sum as { amount: number };
-          sum.amount += Number(row.amount);
-          groups.set(id, group);
-        }
-        return [...groups.values()];
-      },
-      update: async (args: Args) => {
-        guard('update', args);
-        const row = rows().find((item) => matches(item, args.where ?? {}));
-        if (!row)
-          throw Object.assign(new Error('not found'), { code: 'P2025' });
-        applyData(row, args.data ?? {});
-        return structuredClone(row);
-      },
-      updateMany: async (args: Args) => {
-        guard('updateMany', args);
-        const race =
-          name === 'creditBalance' ? races.beforeWalletUpdate : undefined;
-        races.beforeWalletUpdate = undefined;
-        race?.();
-        const matched = rows().filter((row) => matches(row, args.where ?? {}));
-        for (const row of matched) applyData(row, args.data ?? {});
-        return { count: matched.length };
-      },
-      upsert: async (args: Args) => {
-        guard('upsert', args);
-        const row = rows().find((item) => matches(item, args.where ?? {}));
-        if (!row) return insert(args.create ?? {});
-        applyData(row, args.update ?? {});
-        return structuredClone(row);
-      },
-    };
-  };
-
-  const client = Object.fromEntries(
-    DELEGATES.map((name) => [name, delegate(name)]),
-  );
-  const prisma = {
-    ...client,
+      if (statement !== 'creditBalance.updateMany') return;
+      const race = races.beforeWalletUpdate;
+      races.beforeWalletUpdate = undefined;
+      race?.();
+    },
+  }) as PrismaService;
+  const transact = prisma.$transaction.bind(prisma) as (
+    work: (tx: unknown) => Promise<unknown>,
+  ) => Promise<unknown>;
+  Object.assign(prisma, {
     $transaction: async (
-      operation: (tx: typeof client) => Promise<unknown>,
+      work: (tx: unknown) => Promise<unknown>,
       options: unknown,
     ) => {
       transactions.push(options);
-      const snapshot = structuredClone(tables);
-      try {
-        return await operation(client);
-      } catch (error) {
-        for (const name of DELEGATES) {
-          tables[name]?.splice(
-            0,
-            Number.POSITIVE_INFINITY,
-            ...(snapshot[name] ?? []),
-          );
-        }
-        throw error;
-      }
+      const race = races.beforeCommit.shift();
+      const result = transact(async (tx) => {
+        const answer = await work(tx);
+        if (race)
+          throw Object.assign(new Error('write conflict'), { code: 'P2034' });
+        return answer;
+      });
+      return result.finally(() => race?.());
     },
-  };
+  });
 
-  const service = new BillingAccountsService(
-    asPrismaService(prisma),
-    createMockLogger(),
-  );
+  const service = new BillingAccountsService(prisma, createMockLogger());
+
+  const payer = new BillingPayerService(prisma);
 
   const seed = (name: string, row: Row) => {
-    tables[name]?.push({ isDeleted: false, ...row });
+    tables.insert(name, row);
   };
 
   return {
@@ -264,7 +157,8 @@ function world() {
         createdAt: CREATED_AT,
         id,
         label: `Account ${id}`,
-        planTier: SubscriptionTier.SCALE,
+        // The tier of the day it was opened; nothing keeps it current.
+        planTier: SubscriptionTier.FREE,
         status: BillingAccountStatus.ACTIVE,
         stripeCustomerId: null,
         updatedAt: UPDATED_AT,
@@ -284,7 +178,10 @@ function world() {
         ...overrides,
       }),
     /** Every table, as stored, for whole-state comparisons. */
-    dump: () => structuredClone(tables),
+    dump: () =>
+      Object.fromEntries(
+        TABLES.map((name) => [name, structuredClone(tables.table(name))]),
+      ),
     link: (
       billingAccountId: string,
       organizationId: string,
@@ -313,16 +210,44 @@ function world() {
         isActive: true,
         organizationId,
         role: { key },
+        brands: [{ id: 'brand' }],
+        organization: { isDeleted: false, settings: null },
+        user: { isDeleted: false, banned: false, handle: userId },
         roleKey,
         userId,
       }),
+    /** Puts an organization on a plan, with a subscription when one is given. */
+    plan: (
+      organizationId: string,
+      subscriptionTier: SubscriptionTier,
+      subscription?: Row,
+    ) => {
+      const settings = tables
+        .table('organizationSetting')
+        .find((row) => row.organizationId === organizationId);
+      if (settings) settings.subscriptionTier = subscriptionTier;
+      else seed('organizationSetting', { organizationId, subscriptionTier });
+      if (subscription)
+        seed('subscription', {
+          cancelAtPeriodEnd: false,
+          currentPeriodEnd: NEXT_MONTH,
+          organizationId,
+          plan: 'monthly',
+          status: 'ACTIVE',
+          ...subscription,
+        });
+    },
     patch: (name: string, id: string, data: Row) => {
-      Object.assign(tables[name]?.find((row) => row.id === id) ?? {}, data);
+      Object.assign(
+        tables.table(name).find((row) => row.id === id) ?? {},
+        data,
+      );
     },
     queries,
     races,
-    rows: (name: string) => structuredClone(tables[name] ?? []),
+    rows: (name: string) => structuredClone(tables.table(name)),
     seed,
+    payer,
     service,
     transactions,
     wallet: (id: string, overrides: Row = {}) =>
@@ -340,7 +265,7 @@ function world() {
 type World = ReturnType<typeof world>;
 
 /**
- * ba_1 (Scale, unlimited organizations) is linked to org_1 and owns the
+ * ba_1 is linked to org_1, which is on Scale (unlimited organizations), and owns the
  * shared wallet; org_2 is unlinked. user_1 owns ba_1 and both organizations.
  */
 function sharedAccount(): World {
@@ -352,6 +277,7 @@ function sharedAccount(): World {
   w.orgRole('org_1', 'user_1', MemberRole.OWNER);
   w.orgRole('org_2', 'user_1', MemberRole.ADMIN);
   w.link('ba_1', 'org_1');
+  w.plan('org_1', SubscriptionTier.SCALE);
   w.wallet('wallet_shared', {
     balance: 100,
     billingAccountId: 'ba_1',
@@ -381,6 +307,13 @@ function organizationAccount(w: World, organizationId: string) {
 }
 
 describe('BillingAccountsService', () => {
+  beforeEach(() => {
+    vi.stubEnv('GENFEED_CLOUD', '1');
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   describe('resolveForOrganization', () => {
     it('reads through the client it is given, not its own connection', async () => {
       // The service's own connection has no tables: any read on it rejects.
@@ -445,6 +378,232 @@ describe('BillingAccountsService', () => {
         ),
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
+  });
+
+  describe('requirePurchaser', () => {
+    it.each([MemberRole.OWNER, MemberRole.ADMIN])(
+      'lets a workspace %s spend',
+      async (role) => {
+        const w = sharedAccount();
+        w.orgRole('org_1', 'buyer', role);
+
+        await expect(
+          w.payer.requirePurchaser('org_1', 'buyer'),
+        ).resolves.toBeUndefined();
+      },
+    );
+
+    it.each<[string, (w: World) => void]>([
+      ['a plain member', () => undefined],
+      [
+        'a member who owns the billing account',
+        (w) => w.billingRole('ba_1', 'buyer', BillingAccountMemberRole.OWNER),
+      ],
+      [
+        'an owner of another workspace',
+        (w) => w.orgRole('org_2', 'buyer', MemberRole.OWNER),
+      ],
+    ])('tells %s who can', async (_name, arrange) => {
+      const w = sharedAccount();
+      w.orgRole('org_1', 'buyer', MemberRole.CREATOR);
+      arrange(w);
+
+      const refused = w.payer.requirePurchaser('org_1', 'buyer');
+
+      await expect(refused).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(refused).rejects.toThrow(
+        'An owner or admin of this workspace can do this.',
+      );
+    });
+
+    it('refuses a person who is not a member', async () => {
+      await expect(
+        sharedAccount().payer.requirePurchaser('org_1', 'stranger'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+  });
+
+  describe('requirePayer', () => {
+    const pay = (w: World, billingAccountId: string | null = 'ba_1') =>
+      w.payer.requirePayer({
+        billingAccountId,
+        organizationId: 'org_1',
+        userId: 'payer',
+      });
+
+    it.each([MemberRole.OWNER, MemberRole.ADMIN])(
+      'lets a workspace %s without a billing role pay, and gives none',
+      async (role) => {
+        const w = sharedAccount();
+        w.orgRole('org_1', 'payer', role);
+
+        await expect(pay(w)).resolves.toBeUndefined();
+        await expect(
+          w.service.requireRole(
+            'ba_1',
+            'payer',
+            BillingAccountMemberRole.VIEWER,
+          ),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+      },
+    );
+
+    it('lets a member who administers billing pay', async () => {
+      const w = sharedAccount();
+      w.orgRole('org_1', 'payer', MemberRole.CREATOR);
+      w.billingRole('ba_1', 'payer', BillingAccountMemberRole.ADMINISTRATOR);
+
+      await expect(pay(w)).resolves.toBeUndefined();
+    });
+
+    it.each<[string, string | null, (w: World) => void]>([
+      ['a plain member', 'ba_1', () => undefined],
+      [
+        'a plain member before there is a billing account',
+        null,
+        () => undefined,
+      ],
+      [
+        'a member who may only view billing',
+        'ba_1',
+        (w) => w.billingRole('ba_1', 'payer', BillingAccountMemberRole.VIEWER),
+      ],
+      [
+        'an owner of another workspace',
+        'ba_1',
+        (w) => w.orgRole('org_2', 'payer', MemberRole.OWNER),
+      ],
+    ])('refuses %s', async (_name, billingAccountId, arrange) => {
+      const w = sharedAccount();
+      w.orgRole('org_1', 'payer', MemberRole.CREATOR);
+      arrange(w);
+
+      await expect(pay(w, billingAccountId)).rejects.toThrow(
+        'An owner or admin of this workspace can do this.',
+      );
+    });
+  });
+
+  describe('the first plan of a workspace', () => {
+    /** The real checkout setup; only Stripe and the plan record are stand-ins. */
+    async function payFirstPlan(
+      w: World,
+      userId: string,
+      whileLoading: () => void = () => undefined,
+    ) {
+      const checkout = new CheckoutCustomerService(
+        {
+          createForOrganization: async () => ({
+            customerId: 'customer_1',
+            id: 'subscription_1',
+          }),
+          findByOrganizationId: async () => null,
+        } as unknown as ISubscriptionsService,
+        {
+          findOne: async ({ id }: { id: string }) => {
+            const row = w.rows('organization').find((org) => org.id === id);
+            whileLoading();
+            return row ?? null;
+          },
+        } as unknown as OrganizationsService,
+        {
+          resolveOrProvision: async () => ({
+            customerId: 'customer_1',
+            stripeCustomerId: 'cus_1',
+          }),
+        } as unknown as OrganizationBillingAccountService,
+        w.service,
+        w.payer,
+      );
+      return checkout.resolveCustomer({ organizationId: 'org_new', userId });
+    }
+
+    const billingOwners = (w: World) =>
+      w
+        .rows('billingAccountMember')
+        .filter((row) => !row.isDeleted)
+        .map((row) => `${row.userId} ${row.role}`);
+
+    it('can be paid by the new customer who created it, before it has a billing account', async () => {
+      const w = world();
+      w.organization('org_new', null);
+      w.orgRole('org_new', 'creator', MemberRole.OWNER);
+
+      await expect(payFirstPlan(w, 'creator')).resolves.toEqual({
+        canManageBilling: true,
+        stripeCustomerId: 'cus_1',
+      });
+      expect(organizationAccount(w, 'org_new')).toEqual(expect.any(String));
+      expect(billingOwners(w)).toEqual(['creator OWNER']);
+    });
+
+    /** What claiming leaves behind: the agent's placeholder is out, the person is in. */
+    function claimedWorkspace(billingAccountId: string | null): World {
+      const w = world();
+      w.organization('org_new', billingAccountId);
+      w.orgRole('org_new', 'placeholder', MemberRole.OWNER);
+      w.patch('member', 'member_org_new_placeholder', {
+        isActive: false,
+        isDeleted: true,
+      });
+      w.orgRole('org_new', 'claimer', MemberRole.OWNER);
+      if (billingAccountId) {
+        w.account(billingAccountId, {
+          status: BillingAccountStatus.UNPROVISIONED,
+        });
+        w.link(billingAccountId, 'org_new');
+        w.billingRole(
+          billingAccountId,
+          'placeholder',
+          BillingAccountMemberRole.OWNER,
+          { isDeleted: true },
+        );
+        w.billingRole(
+          billingAccountId,
+          'claimer',
+          BillingAccountMemberRole.OWNER,
+        );
+      }
+      return w;
+    }
+
+    it('refuses a billing administrator whose account was replaced meanwhile', async () => {
+      const w = world();
+      for (const id of ['ba_old', 'ba_new']) w.account(id);
+      w.organization('org_new', 'ba_old');
+      w.orgRole('org_new', 'bookkeeper', MemberRole.CREATOR);
+      w.billingRole(
+        'ba_old',
+        'bookkeeper',
+        BillingAccountMemberRole.ADMINISTRATOR,
+      );
+
+      await expect(
+        payFirstPlan(w, 'bookkeeper', () =>
+          w.patch('organization', 'org_new', { billingAccountId: 'ba_new' }),
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it.each([
+      ['with', 'ba_agent'],
+      ['without', null],
+    ])(
+      'can be paid by whoever claimed an agent-made workspace %s a billing account',
+      async (_label, billingAccountId) => {
+        const w = claimedWorkspace(billingAccountId);
+
+        await expect(payFirstPlan(w, 'claimer')).resolves.toEqual({
+          canManageBilling: true,
+          stripeCustomerId: 'cus_1',
+        });
+        expect(billingOwners(w)).toEqual(['claimer OWNER']);
+        // The agent's own account can no longer pay for it.
+        await expect(payFirstPlan(w, 'placeholder')).rejects.toBeInstanceOf(
+          ForbiddenException,
+        );
+      },
+    );
   });
 
   describe('linkOrganization', () => {
@@ -638,8 +797,7 @@ describe('BillingAccountsService', () => {
       ],
       [
         'a Pro account that already links its one organization',
-        (w) =>
-          w.patch('billingAccount', 'ba_1', { planTier: SubscriptionTier.PRO }),
+        (w) => w.plan('org_1', SubscriptionTier.PRO),
         'ba_1',
         PlanLimitExceededException,
       ],
@@ -729,6 +887,29 @@ describe('BillingAccountsService', () => {
       ]);
     });
 
+    it('lets the person who signed up make the first payment', async () => {
+      const w = newOrganization();
+
+      const account = await w.service.ensureForOrganization({
+        organizationId: 'org_9',
+        planTier: SubscriptionTier.FREE,
+        userId: 'user_9',
+      });
+
+      await expect(
+        w.service.requireRole(
+          account.id,
+          'user_9',
+          BillingAccountMemberRole.ADMINISTRATOR,
+        ),
+      ).resolves.toBe(BillingAccountMemberRole.OWNER);
+      await expect(
+        w.payer.requirePurchaser('org_9', 'user_9'),
+      ).resolves.toBeUndefined();
+      const snapshot = await w.service.getSnapshot('org_9', 'user_9');
+      expect(snapshot.capabilities.canCheckout).toBe(true);
+    });
+
     it('labels a new account as asked', async () => {
       const w = newOrganization();
 
@@ -758,7 +939,7 @@ describe('BillingAccountsService', () => {
 
     it('refuses ordinary provisioning past the owned account organization limit, writing nothing', async () => {
       const w = sharedAccount();
-      w.patch('billingAccount', 'ba_1', { planTier: SubscriptionTier.FREE });
+      w.plan('org_1', SubscriptionTier.FREE);
       const before = w.dump();
 
       const rejection = w.service.ensureForOrganization({
@@ -785,10 +966,7 @@ describe('BillingAccountsService', () => {
     it.each<[string, (w: World) => void, boolean]>([
       [
         'a separate account despite a full owned one',
-        (w) =>
-          w.patch('billingAccount', 'ba_1', {
-            planTier: SubscriptionTier.FREE,
-          }),
+        (w) => w.plan('org_1', SubscriptionTier.FREE),
         true,
       ],
       [
@@ -867,6 +1045,223 @@ describe('BillingAccountsService', () => {
         }),
       ).rejects.toBeInstanceOf(NotFoundException);
       expect(w.rows('billingAccount')).toEqual([]);
+    });
+  });
+
+  describe('the organization limit', () => {
+    /** ba_1 with this many linked organizations, the first one on a plan. */
+    function accountWith(
+      count: number,
+      tier: SubscriptionTier,
+      subscription?: Row,
+    ): World {
+      const w = world();
+      w.account('ba_1');
+      w.billingRole('ba_1', 'user_1', BillingAccountMemberRole.OWNER);
+      for (let index = 1; index <= count; index += 1) {
+        w.organization(`org_${index}`, 'ba_1');
+        w.link('ba_1', `org_${index}`);
+      }
+      w.plan('org_1', tier, subscription);
+      for (const id of ['new_1', 'new_2']) {
+        w.organization(id, null);
+        w.orgRole(id, 'user_1', MemberRole.OWNER);
+        w.plan(id, SubscriptionTier.FREE);
+      }
+      return w;
+    }
+    const linkTo = (w: World, organizationId: string) =>
+      w.service.linkOrganization({
+        actorUserId: 'user_1',
+        billingAccountId: 'ba_1',
+        organizationId,
+      });
+    const isAllowed = (call: Promise<unknown>) =>
+      call.then(
+        () => true,
+        (error: unknown) => {
+          expect(error).toBeInstanceOf(PlanLimitExceededException);
+          return false;
+        },
+      );
+
+    const { CREATOR, ENTERPRISE, FREE, PRO, SCALE, TEAM } = SubscriptionTier;
+    it.each<[string, number, SubscriptionTier, Row | undefined, boolean]>([
+      ['Free with none', 0, FREE, undefined, true],
+      ['Free with one', 1, FREE, undefined, false],
+      ['Creator with one', 1, CREATOR, {}, false],
+      ['Pro with one', 1, PRO, {}, false],
+      ['Team with three', 3, TEAM, {}, true],
+      ['Team with four', 4, TEAM, {}, false],
+      ['Scale with nine', 9, SCALE, {}, true],
+      ['Enterprise with nine', 9, ENTERPRISE, {}, true],
+      ['a tier granted by an operator', 1, TEAM, undefined, true],
+      [
+        'Team cancelled but paid until next month',
+        1,
+        TEAM,
+        { cancelAtPeriodEnd: true },
+        true,
+      ],
+      [
+        'Team that ended yesterday',
+        1,
+        TEAM,
+        { currentPeriodEnd: YESTERDAY },
+        false,
+      ],
+      ['Team with a failed payment', 1, TEAM, { status: 'PAST_DUE' }, false],
+      ['a Team trial', 1, TEAM, { status: 'TRIALING' }, false],
+      ['Team after the tier went back to free', 1, FREE, {}, false],
+    ])(
+      'answers the same before and while linking: %s',
+      async (_name, count, tier, subscription, expected) => {
+        const w = accountWith(count, tier, subscription);
+
+        const before = await isAllowed(
+          w.service.assertOrganizationCreationAllowed({ userId: 'user_1' }),
+        );
+        const during = await isAllowed(linkTo(w, 'new_1'));
+
+        expect({ before, during }).toEqual({
+          before: expected,
+          during: expected,
+        });
+        expect(linksOf(w)).toHaveLength(expected ? count + 1 : count);
+      },
+    );
+
+    it('goes by the plan of any organization of the account', async () => {
+      const w = accountWith(2, SubscriptionTier.FREE);
+      w.plan('org_2', SubscriptionTier.TEAM, {});
+
+      expect(await isAllowed(linkTo(w, 'new_1'))).toBe(true);
+    });
+
+    it('does not count the plan of a deleted or detached organization', async () => {
+      const w = accountWith(3, SubscriptionTier.FREE);
+      w.plan('org_2', SubscriptionTier.SCALE, {});
+      w.plan('org_3', SubscriptionTier.SCALE, {});
+      w.patch('organization', 'org_2', { isDeleted: true });
+      w.patch('billingAccountOrganization', 'link_ba_1_org_3', {
+        status: BillingAccountOrganizationStatus.DETACHED,
+      });
+
+      expect(await isAllowed(linkTo(w, 'new_1'))).toBe(false);
+    });
+
+    it('goes by the best plan when several organizations have one', async () => {
+      const w = accountWith(4, SubscriptionTier.SCALE, {});
+      w.plan('org_2', SubscriptionTier.TEAM, {});
+
+      expect(await isAllowed(linkTo(w, 'new_1'))).toBe(true);
+    });
+
+    it('does not go by a deleted subscription', async () => {
+      const w = accountWith(1, SubscriptionTier.TEAM, {
+        currentPeriodEnd: YESTERDAY,
+      });
+      w.plan('org_1', SubscriptionTier.TEAM, { isDeleted: true });
+
+      expect(await isAllowed(linkTo(w, 'new_1'))).toBe(false);
+    });
+
+    it('does not count deleted organizations and links', async () => {
+      const w = accountWith(5, SubscriptionTier.TEAM, {});
+      w.patch('organization', 'org_4', { isDeleted: true });
+      w.patch('billingAccountOrganization', 'link_ba_1_org_5', {
+        isDeleted: true,
+      });
+
+      expect(await isAllowed(linkTo(w, 'new_1'))).toBe(true);
+      expect(await isAllowed(linkTo(w, 'new_2'))).toBe(false);
+    });
+
+    it('counts again when another organization was linked at the same time', async () => {
+      const w = accountWith(3, SubscriptionTier.TEAM, {});
+      w.races.beforeCommit.push(() => w.link('ba_1', 'new_2'));
+
+      expect(await isAllowed(linkTo(w, 'new_1'))).toBe(false);
+
+      expect(linksOf(w)).toHaveLength(4);
+      expect(organizationAccount(w, 'new_1')).toBeNull();
+    });
+
+    it('has no limit when self-hosted', async () => {
+      vi.stubEnv('GENFEED_CLOUD', '0');
+      const w = accountWith(5, SubscriptionTier.FREE);
+
+      await w.service.assertOrganizationCreationAllowed({ userId: 'user_1' });
+      expect(await isAllowed(linkTo(w, 'new_1'))).toBe(true);
+    });
+
+    it('checks an explicitly named account, for those who administer it', async () => {
+      const w = accountWith(1, SubscriptionTier.FREE);
+      w.account('ba_2');
+      w.organization('org_9', 'ba_2');
+      w.link('ba_2', 'org_9');
+      w.plan('org_9', SubscriptionTier.TEAM, {});
+      const check = (userId: string, billingAccountId: string) =>
+        w.service.assertOrganizationCreationAllowed({
+          billingAccountId,
+          userId,
+        });
+
+      await expect(check('user_1', 'ba_2')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      await expect(check('user_1', 'ba_missing')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      w.billingRole('ba_2', 'user_1', BillingAccountMemberRole.ADMINISTRATOR);
+      await expect(check('user_1', 'ba_2')).resolves.toBeUndefined();
+
+      w.patch('billingAccount', 'ba_2', { isDeleted: true });
+      await expect(check('user_1', 'ba_2')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+
+    it('counts all owned organizations when there is no single account to go by', async () => {
+      const w = world();
+      w.organization('org_foreign', null);
+      w.patch('organization', 'org_foreign', { userId: 'user_2' });
+      const check = () =>
+        isAllowed(
+          w.service.assertOrganizationCreationAllowed({ userId: 'user_1' }),
+        );
+      expect(await check()).toBe(true);
+
+      for (const index of [1, 2]) {
+        w.account(`ba_${index}`);
+        w.billingRole(`ba_${index}`, 'user_1', BillingAccountMemberRole.OWNER);
+        w.organization(`org_${index}`, `ba_${index}`);
+        w.patch('organization', `org_${index}`, { userId: 'user_1' });
+        w.link(`ba_${index}`, `org_${index}`);
+      }
+      expect(await check()).toBe(false);
+
+      w.plan('org_2', SubscriptionTier.TEAM, {});
+      expect(await check()).toBe(true);
+      w.organization('org_closed', null);
+      w.patch('organization', 'org_closed', {
+        isDeleted: true,
+        userId: 'user_1',
+      });
+
+      for (const id of ['org_3', 'org_4']) {
+        w.organization(id, null);
+        w.patch('organization', id, { userId: 'user_1' });
+        expect(await check()).toBe(id === 'org_3');
+      }
+
+      // Without the paying account, one owned account with one link is left.
+      w.patch('billingAccountMember', 'bam_ba_2_user_1', { isDeleted: true });
+      expect(await check()).toBe(false);
+      w.patch('billingAccountOrganization', 'link_ba_1_org_1', {
+        status: BillingAccountOrganizationStatus.DETACHED,
+      });
+      expect(await check()).toBe(true);
     });
   });
 
@@ -1332,6 +1727,26 @@ describe('BillingAccountsService', () => {
       },
     );
 
+    it('lets a workspace admin without a billing role check out, and nothing else', async () => {
+      const w = reporting();
+      w.orgRole('org_1', 'user_admin', MemberRole.ADMIN);
+
+      const snapshot = await w.service.getSnapshot('org_1', 'user_admin');
+
+      expect(snapshot).toMatchObject({
+        callerRole: null,
+        capabilities: {
+          canCheckout: true,
+          canDetachOrganization: false,
+          canLinkOrganization: false,
+          canManageBudgets: false,
+          canManageMembers: false,
+          canOpenPortal: false,
+        },
+        kind: 'organization',
+      });
+    });
+
     it('returns only its own organization usage, budget and link status to a caller with no billing role, reading no other organization', async () => {
       const w = reporting();
 
@@ -1368,6 +1783,17 @@ describe('BillingAccountsService', () => {
       expect(w.queries).not.toContain('billingAccountOrganization.findMany');
       expect(w.queries).not.toContain('creditBalance.findFirst');
       expect(w.queries).not.toContain('subscription.findFirst');
+    });
+
+    it('leaves out deleted organizations', async () => {
+      const w = sharedAccount();
+      w.organization('org_closed', 'ba_1');
+      w.link('ba_1', 'org_closed');
+      w.patch('organization', 'org_closed', { isDeleted: true });
+
+      expect(await w.service.getSnapshot('org_1', 'user_1')).toMatchObject({
+        linkedOrganizations: [{ organizationId: 'org_1' }],
+      });
     });
 
     it('reads the newest link row after a detach-and-relink cycle', async () => {

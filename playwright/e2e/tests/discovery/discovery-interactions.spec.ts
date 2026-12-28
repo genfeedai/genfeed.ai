@@ -8,6 +8,7 @@ import {
   mockOutlierLibrary,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { buildProtectedAppBootstrapPayload } from '../../utils/api-interceptor';
 import { chooseFilterOption, openFilterFacet } from '../../utils/filter-menu';
 import {
   assertNoErrorBoundaryFallback,
@@ -561,6 +562,92 @@ test.describe('Discovery — deep interactions', () => {
     await expect.poll(() => polledUrls.length).toBe(1);
   });
 
+  test('Trends defaults to caption openings and outlier posts without a source', async ({
+    authenticatedPage: page,
+  }) => {
+    await mockOutlierLibrary(page);
+    await assertRouteRenders(page, `${BASE}/trends`);
+    await expect(
+      page.getByRole('heading', { name: /^Caption openings/ }),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Outliers' })).toBeVisible();
+    await chooseFilterOption(page, 'Source', /^Public trends/);
+    await expect(page).toHaveURL(/source=trends/);
+    await expect(
+      page.getByText('Trending Topics', { exact: true }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(
+      page.getByText('Trending Topics', { exact: true }),
+    ).toBeVisible();
+    await chooseFilterOption(page, 'Source', /^Outliers/);
+    await expect(page).not.toHaveURL(/source=/);
+    await expect(
+      page.getByRole('heading', { name: /^Caption openings/ }),
+    ).toBeVisible();
+  });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`Trends opens a linked niche with dated caption examples in ${theme}`, async ({
+      authenticatedPage: page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: 1680, height: 980 });
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+      await page.addInitScript(
+        (selection) => localStorage.setItem('theme', selection),
+        theme,
+      );
+      await page.route('**/v1/auth/bootstrap**', (route) => {
+        const bootstrap = buildProtectedAppBootstrapPayload();
+        return route.fulfill({
+          json: {
+            ...bootstrap,
+            currentUser: {
+              ...bootstrap.currentUser,
+              settings: { ...bootstrap.currentUser.settings, theme },
+            },
+          },
+        });
+      });
+      await mockOutlierLibrary(page);
+      await assertRouteRenders(page, `${BASE}/trends?source=outliers&niche=ai`);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      const openings = page.getByRole('table', { name: 'Caption openings' });
+      await expect(
+        openings.getByText('[Number] ways to [result]'),
+      ).toBeVisible();
+      await expect(openings.getByText('8.0x')).toBeVisible();
+      await expect(
+        openings.getByRole('link', { name: '@pixel' }),
+      ).toHaveAttribute('href', 'https://example.test/pixel');
+      await expect(openings.locator('time')).toHaveCount(2);
+      const posts = page.getByRole('table', { name: 'Outlier posts' });
+      await expect(posts.getByText('1.2M')).toBeVisible();
+      await expect(posts.getByText('160.0k')).toBeVisible();
+      await expect(posts.getByText('84.0k')).toBeVisible();
+      await captureEvidence(page, testInfo, `trends-${theme}`);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(
+        page.getByRole('heading', { name: /^Caption openings/ }),
+      ).toBeVisible();
+      await expect(
+        posts.getByText('1.2M').filter({ visible: true }),
+      ).toBeInViewport();
+      await expect(openings.getByText('8.0x')).toBeInViewport({ ratio: 1 });
+      await expect(openings.getByRole('link', { name: '@kit' })).toBeInViewport(
+        { ratio: 1 },
+      );
+      await captureEvidence(page, testInfo, `trends-mobile-${theme}`);
+      await openings.getByRole('link', { name: '@pixel' }).hover();
+      await expect(
+        page.getByRole('tooltip', { name: '3 AI tools for editing' }),
+      ).toBeVisible();
+      await chooseFilterOption(page, 'Source', /^Public trends/);
+      await expect(page).toHaveURL(/source=trends/);
+      await expect(openings).toHaveCount(0);
+    });
+  }
+
   test('Source Outliers lists videos that beat their creator and plays one on its platform', async ({
     authenticatedPage,
   }) => {
@@ -576,6 +663,7 @@ test.describe('Discovery — deep interactions', () => {
     });
     await expect(row).toBeVisible();
     await expect(row.getByText('6.3x')).toBeVisible();
+    await expect(row.locator('time')).toHaveCount(2);
     // The creator's niche has its own column.
     await expect(row.getByText('Business')).toBeVisible();
 
@@ -595,6 +683,9 @@ test.describe('Discovery — deep interactions', () => {
     await expect
       .poll(() => requestedUrls.some((url) => url.includes('niche=pets')))
       .toBe(true);
+    await expect(
+      authenticatedPage.getByText(/Not enough data. No opening type/),
+    ).toBeVisible();
     await authenticatedPage.keyboard.press('Escape');
 
     const postedBy = await openFilterFacet(authenticatedPage, 'Posted by');

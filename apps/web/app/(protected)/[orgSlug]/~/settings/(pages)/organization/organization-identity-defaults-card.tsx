@@ -49,6 +49,8 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import NoAssignedBrandState from '@/components/states/NoAssignedBrandState';
 import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
+import { useCanManageOrganization } from '@/features/settings/access/use-can-manage-organization';
+import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 import { useAvatarImages } from '@/hooks/data/ingredients/use-avatar-images/use-avatar-images';
 import { useHeyGenCatalog } from '@/hooks/data/integrations/use-heygen-catalog';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
@@ -60,23 +62,30 @@ import { useHasNoAssignedBrand } from '@/hooks/navigation/use-has-no-assigned-br
  */
 export default function OrganizationIdentityDefaultsCard() {
   const translate = useTranslations('pages.identityDefaults');
+  const translateSettings = useTranslations('common.settings');
   const hasNoAssignedBrand = useHasNoAssignedBrand();
+  const canManage = useCanManageOrganization();
 
   return (
     <SettingsSection
       data-testid="org-identity-defaults-card"
+      description={canManage ? undefined : translateSettings('adminOnly')}
       title={translate('organizationLabel')}
     >
       {hasNoAssignedBrand ? (
         <NoAssignedBrandState size={CardEmptySize.SM} />
       ) : (
-        <OrganizationIdentityDefaultsForm />
+        <OrganizationIdentityDefaultsForm canManage={canManage} />
       )}
     </SettingsSection>
   );
 }
 
-function OrganizationIdentityDefaultsForm() {
+function OrganizationIdentityDefaultsForm({
+  canManage,
+}: {
+  canManage: boolean;
+}) {
   const translate = useTranslations('pages.identityDefaults');
   const translateAsset = useTranslations('ui.assetLabel');
   const { push } = useRouter();
@@ -265,7 +274,7 @@ function OrganizationIdentityDefaultsForm() {
         label={translate('avatarLabel')}
       >
         <Select
-          disabled={isLoadingAvatars}
+          disabled={!canManage || isLoadingAvatars}
           onValueChange={(value) =>
             setSelectedAvatarId(value === 'none' ? '' : value)
           }
@@ -343,7 +352,7 @@ function OrganizationIdentityDefaultsForm() {
         label={translate('voiceLabel')}
       >
         <Select
-          disabled={isLoadingCatalog}
+          disabled={!canManage || isLoadingCatalog}
           onValueChange={(value) =>
             setSelectedVoiceId(value === 'none' ? '' : value)
           }
@@ -404,22 +413,30 @@ function OrganizationIdentityDefaultsForm() {
       </p>
 
       <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          data-testid="save-org-identity"
-          onClick={() => {
-            handleSave().catch((error) => {
-              logger.error(
-                'Failed to save organization identity defaults',
-                error,
-              );
-            });
-          }}
-          isDisabled={isSaving}
-          withWrapper={false}
-        >
-          {isSaving ? 'Saving...' : 'Save Organization Identity'}
-        </Button>
+        <UnsavedChanges
+          isDirty={
+            selectedAvatarId !== defaultAvatarValue ||
+            selectedVoiceId !== defaultVoiceValue
+          }
+        />
+        {canManage ? (
+          <Button
+            type="button"
+            data-testid="save-org-identity"
+            onClick={() => {
+              handleSave().catch((error) => {
+                logger.error(
+                  'Failed to save organization identity defaults',
+                  error,
+                );
+              });
+            }}
+            isDisabled={isSaving}
+            withWrapper={false}
+          >
+            {isSaving ? 'Saving...' : 'Save Organization Identity'}
+          </Button>
+        ) : null}
         <Button
           data-testid="browse-avatar-library"
           onClick={() => push(avatarLibraryHref)}

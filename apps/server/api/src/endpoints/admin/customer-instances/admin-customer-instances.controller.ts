@@ -57,6 +57,7 @@ export class AdminCustomerInstancesController {
   constructor(private readonly instances: AdminCustomerInstancesService) {}
 
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   async list(
     @Param('organizationId') organizationId: string,
   ): Promise<{ data: AdminCustomerInstanceView[] }> {

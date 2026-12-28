@@ -5,7 +5,6 @@ import {
 import { POST_LIST_INCLUDE } from '@api/collections/posts/constants/post-list-include.constant';
 import { orderedPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { UnclaimedAgentAccess } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
 /**
  * PostsController - CRUD operations for posts
@@ -88,7 +87,6 @@ import type { Request } from 'express';
 
 @AutoSwagger()
 @OrganizationModule('publishing')
-@AssignedBrandsOnly()
 @Controller('posts')
 @UseGuards(RolesGuard)
 export class PostsController extends BaseCRUDController<
@@ -296,6 +294,13 @@ export class PostsController extends BaseCRUDController<
 
     if (query.visibility) {
       axisFilters.push(postVisibilityReadFilter(query.visibility));
+    }
+    if (query.reviewState === 'pending') {
+      // Matches isPostAwaitingReview. Unset decisions are persisted as null.
+      axisFilters.push({
+        reviewDecision: null,
+        OR: [{ reviewItemId: { not: '' } }, { reviewTurboRunId: { not: '' } }],
+      });
     }
     if (axisFilters.length > 0) {
       matchFilter.AND = axisFilters;

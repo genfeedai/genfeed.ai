@@ -9,7 +9,8 @@ import { IS_FACEBOOK_LIVE_OFFERED } from '@genfeedai/contracts/constants';
 import type { AccountRowDetailProps } from '@props/pages/brand-integrations.props';
 import { ClipboardService } from '@services/core/clipboard.service';
 import { Button } from '@ui/primitives/button';
-import { Copy, Radio, RefreshCw, Settings } from 'lucide-react';
+import { Copy, ExternalLink, Radio, RefreshCw, Settings } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import {
   getAccountConnectionStatus,
@@ -92,6 +93,22 @@ export default function AccountRowDetail({
           size={ButtonSize.SM}
           variant={ButtonVariant.SECONDARY}
         />
+        {connection.url ? (
+          <Button
+            asChild
+            icon={<ExternalLink aria-hidden="true" className="size-3.5" />}
+            size={ButtonSize.SM}
+            variant={ButtonVariant.SECONDARY}
+          >
+            <Link
+              href={connection.url}
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              {translate('openProfile')}
+            </Link>
+          </Button>
+        ) : null}
         {/* Live video needs `publish_video`, which only a Facebook Page
             connection requests. The dialog explains a refused grant. */}
         {IS_FACEBOOK_LIVE_OFFERED &&

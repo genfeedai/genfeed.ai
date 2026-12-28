@@ -33,7 +33,7 @@ function fixture() {
     platform: 'instagram',
     status: TurboRunItemStatus.COMPLETED,
     reviewDecision: ReviewDecision.UNSET as ReviewDecision,
-    scheduledDate: '2026-09-24T15:00:00.000Z',
+    scheduledDate: '2099-09-24T15:00:00.000Z',
   };
   let post = {
     id: 'post-1',
@@ -45,6 +45,7 @@ function fixture() {
     targetExecutionState: TargetExecutionState.DRAFT,
     isDeleted: false,
     reviewDecision: null as string | null,
+    scheduledDate: null as Date | null,
     createdAt: new Date('2026-09-20T00:00:00Z'),
   };
   const calls: string[] = [];
@@ -94,6 +95,7 @@ function fixture() {
     agentPublishAudit: { create: vi.fn() },
     post: {
       findFirst: vi.fn(async () => (post.isDeleted ? null : { ...post })),
+      findMany: vi.fn(async () => [{ ...post }]),
       updateMany: vi.fn(async () => ({ count: 1 })),
     },
   };
@@ -575,5 +577,86 @@ describe('Autonomous review transaction boundary', () => {
     expect(f.approvals.createForCurrentPost).toHaveBeenCalledWith(
       expect.objectContaining({ transaction: f.tx }),
     );
+  });
+});
+
+describe('Approving a draft whose planned time has passed', () => {
+  const minutesAgo = (minutes: number) =>
+    new Date(Date.now() - minutes * 60_000).toISOString();
+  const approve = (f: ReturnType<typeof fixture>, scheduledDate?: string) =>
+    f.service.approveItems(
+      'run-1',
+      ['item-1'],
+      'org-1',
+      'user-1',
+      false,
+      undefined,
+      scheduledDate,
+    );
+
+  it('refuses it without a new date, and schedules nothing', async () => {
+    const f = fixture();
+    f.current().item.scheduledDate = minutesAgo(90);
+
+    await expect(approve(f)).rejects.toThrow(
+      'The planned time of this draft has passed.',
+    );
+
+    expect(f.approvals.createForCurrentPost).not.toHaveBeenCalled();
+    expect(f.lifecycle.transition).not.toHaveBeenCalled();
+    expect(f.current().item.reviewDecision).toBe(ReviewDecision.UNSET);
+  });
+
+  it('moves the post and its thread to the new date before it is scheduled', async () => {
+    const f = fixture();
+    f.current().item.scheduledDate = minutesAgo(90);
+
+    await approve(f, '2099-10-01T09:00:00+02:00');
+
+    expect(f.tx.post.updateMany).toHaveBeenCalledWith({
+      data: { scheduledDate: new Date('2099-10-01T07:00:00.000Z') },
+      where: expect.objectContaining({
+        OR: [{ id: { in: ['post-1'] } }, { parentId: { in: ['post-1'] } }],
+        organizationId: 'org-1',
+        targetExecutionState: TargetExecutionState.DRAFT,
+      }),
+    });
+    expect(f.tx.post.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+      f.approvals.createForCurrentPost.mock.invocationCallOrder[0] ?? 0,
+    );
+    expect(f.current().item.scheduledDate).toBe('2099-10-01T07:00:00.000Z');
+    expect(f.current().post.targetExecutionState).toBe(
+      TargetExecutionState.SCHEDULED,
+    );
+  });
+
+  it('refuses a new date that has passed as well', async () => {
+    const f = fixture();
+
+    await expect(approve(f, minutesAgo(90))).rejects.toThrow(
+      'Pick a date that has not passed yet.',
+    );
+    expect(f.tx.post.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('goes by the post when it was moved after the draft was written', async () => {
+    const f = fixture();
+    f.current().item.scheduledDate = minutesAgo(90);
+    f.current().post.scheduledDate = new Date('2099-10-01T07:00:00.000Z');
+
+    await approve(f);
+
+    expect(f.current().post.targetExecutionState).toBe(
+      TargetExecutionState.SCHEDULED,
+    );
+  });
+
+  it('still accepts a draft that came due while it was being decided', async () => {
+    const f = fixture();
+    f.current().item.scheduledDate = minutesAgo(1);
+
+    await approve(f);
+
+    expect(f.current().item.reviewDecision).toBe(ReviewDecision.APPROVED);
   });
 });

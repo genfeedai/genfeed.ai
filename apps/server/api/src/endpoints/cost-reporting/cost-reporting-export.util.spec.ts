@@ -1,7 +1,12 @@
-import type { ICostReportEntry } from '@genfeedai/contracts/interfaces/billing';
+import { WorkflowExecutionStatus } from '@genfeedai/contracts';
+import type {
+  ICostReportEntry,
+  ICostReportWorkflowRun,
+} from '@genfeedai/contracts/interfaces/billing';
 import {
   buildCostReportCsv,
   buildUsageReportCsv,
+  buildWorkflowRunsCsv,
 } from './cost-reporting-export.util';
 
 describe('buildCostReportCsv', () => {
@@ -118,5 +123,49 @@ describe('buildUsageReportCsv', () => {
         { ...entry, brandLabel: ' =SUM(1)', model: 'provider/+danger' },
       ]),
     ).toContain("' =SUM(1),'+danger,");
+  });
+});
+
+describe('buildWorkflowRunsCsv', () => {
+  const run: ICostReportWorkflowRun = {
+    brandId: 'brand-1',
+    brandLabel: 'Acme',
+    canOpen: true,
+    createdAt: '2026-12-27T13:02:00.000Z',
+    creditState: 'final',
+    credits: 296,
+    id: 'run-internal-id',
+    isAwaitingApproval: false,
+    startedBy: 'schedule',
+    startedByName: null,
+    status: WorkflowExecutionStatus.COMPLETED,
+    workflowLabel: 'Weekly Reel, top post',
+  };
+
+  it('writes the columns the page shows, without internal ids', () => {
+    expect(buildWorkflowRunsCsv([run]).split('\n')).toEqual([
+      'started_at,workflow,brand,started_by,status,credits,credits_note',
+      '2026-12-27T13:02:00.000Z,"Weekly Reel, top post",Acme,Schedule,completed,296,Final',
+    ]);
+  });
+
+  it('leaves an unknown amount empty and says why', () => {
+    const [, partial, unknown] = buildWorkflowRunsCsv([
+      { ...run, creditState: 'partial', credits: 89 },
+      {
+        ...run,
+        brandLabel: null,
+        creditState: 'unknown',
+        credits: null,
+        startedBy: 'member',
+        startedByName: '=Ada',
+        workflowLabel: null,
+      },
+    ]).split('\n');
+
+    expect(partial).toContain('completed,89,"So far, not final"');
+    expect(unknown).toContain(
+      "Unavailable workflow,No brand,'=Ada,completed,,Not recorded",
+    );
   });
 });

@@ -129,6 +129,36 @@ describe('CopyButton', () => {
     expect(button).toHaveTextContent('Link copied');
   });
 
+  it('swaps its icon on a page the browser has translated', async () => {
+    render(
+      <CopyButton
+        data-testid="copy-link"
+        label="Copy link"
+        showLabel
+        value="x"
+      />,
+    );
+    const button = screen.getByTestId('copy-link');
+    button.focus();
+    // Browser translation moves the label's text node into a <font> element.
+    const text = [...button.childNodes].find(
+      (node) => node.nodeType === Node.TEXT_NODE,
+    );
+    const font = document.createElement('font');
+    text?.replaceWith(font);
+    if (text) font.append(text);
+
+    await click('Copy link');
+    expect(button.querySelector('.lucide-check')).toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    expect(button.querySelector('.lucide-copy')).toBeInTheDocument();
+    expect(button.querySelector('.lucide-check')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+  });
+
   it('takes an accessible name that says more than the visible label', async () => {
     render(
       <CopyButton

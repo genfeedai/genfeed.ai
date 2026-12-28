@@ -3,6 +3,7 @@ import {
   SERVER_TOKENS,
   type ServerByokResolver,
 } from '@api/server.dependencies';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import {
   HiggsFieldProviderError,
   readHttpStatusCode,
@@ -57,7 +58,12 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { HttpService } from '@nestjs/axios';
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  Optional,
+} from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 
 const TRAILING_SLASHES_PATTERN = /\/+$/;
@@ -124,6 +130,7 @@ export class HiggsFieldService {
     @Inject(SERVER_TOKENS.byok)
     private readonly byokService: ServerByokResolver,
     private readonly pollUntilService: PollUntilService,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {
     this.endpoint = (
       this.configService.get('HIGGSFIELD_API_BASE_URL') ?? HIGGSFIELD_API_BASE
@@ -138,7 +145,7 @@ export class HiggsFieldService {
    */
   private async resolveCredentials(
     organizationId?: string,
-  ): Promise<HiggsFieldCredentials> {
+  ): Promise<HiggsFieldCredentials & { hosted: boolean }> {
     if (organizationId) {
       const byokKey = await this.byokService.resolveApiKey(
         organizationId,
@@ -152,7 +159,11 @@ export class HiggsFieldService {
             { isRetryable: false },
           );
         }
-        return { apiKey: byokKey.apiKey, apiSecret: byokKey.apiSecret };
+        return {
+          hosted: false,
+          apiKey: byokKey.apiKey,
+          apiSecret: byokKey.apiSecret,
+        };
       }
     }
 
@@ -166,7 +177,7 @@ export class HiggsFieldService {
       );
     }
 
-    return { apiKey: this.apiKey, apiSecret: this.apiSecret };
+    return { hosted: true, apiKey: this.apiKey, apiSecret: this.apiSecret };
   }
 
   private credentialFingerprint(credentials: HiggsFieldCredentials): string {
@@ -292,6 +303,7 @@ export class HiggsFieldService {
         }),
       );
 
+      if (credentials.hosted) void this.creditAlerts?.recovered('higgsfield');
       const submitted = response.data;
       this.loggerService.log(
         `${caller} submitted ${endpointId} as ${submitted.request_id}`,
@@ -299,6 +311,12 @@ export class HiggsFieldService {
       return submitted;
     } catch (error: unknown) {
       const mapped = toHiggsFieldProviderError(error);
+      if (
+        credentials.hosted &&
+        mapped instanceof HiggsFieldProviderError &&
+        mapped.reason === AgentFailureReason.INSUFFICIENT_CREDITS
+      )
+        void this.creditAlerts?.refused('higgsfield');
       this.loggerService.error(`${caller} failed to submit ${endpointId}`, {
         ...(options.expectedCredentialFingerprint
           ? { statusCode: readHttpStatusCode(error) }

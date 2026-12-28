@@ -15,7 +15,10 @@ import { WorkflowSchedulerService } from '@api/collections/workflows/services/wo
 import { WorkflowWebhookService } from '@api/collections/workflows/services/workflow-webhook.service';
 import type { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
 import { runOnWorkflowQueue } from '@api/collections/workflows/utils/workflow-delay-pause.util';
+import { ModuleSwitchedOffException } from '@api/common/organization-modules/module-access-denial.util';
+import { runWithOrganizationModule } from '@api/common/organization-modules/organization-module-execution.context';
 import {
+  MemberRole,
   WorkflowExecutionTrigger,
   WorkflowLifecycle,
   WorkflowStatus,
@@ -30,10 +33,19 @@ import {
 import { PrismaClient } from '@genfeedai/prisma';
 import type { NodeExecutor, WorkflowEngine } from '@genfeedai/workflows/engine';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Queue, Worker } from 'bullmq';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 vi.unmock('@genfeedai/prisma');
 vi.unmock('@prisma/adapter-pg');
@@ -61,6 +73,7 @@ const QUEUE_NAMES = [
 type StoredJob = {
   data: WorkflowExecutionJobData;
   delay: number;
+  getState: () => Promise<string>;
   id: string;
   queueName: string;
   state: 'completed' | 'delayed';
@@ -83,6 +96,7 @@ class QueueStore {
           data,
           delay,
           id,
+          getState: async () => this.jobs.get(id)?.state ?? 'unknown',
           queueName,
           state: 'delayed' as const,
         };
@@ -160,6 +174,7 @@ describe.skipIf(!connectionString)(
     /** Steps that ran, in order, with what they were given. */
     let ran: Array<{ id: string; inputs: unknown[] }>;
     let failing: Set<string>;
+    let isModuleOff: boolean;
 
     /** A workflow whose steps run one after another, as published. */
     async function createWorkflow(
@@ -201,7 +216,11 @@ describe.skipIf(!connectionString)(
     ) {
       const db = asPrismaService(database());
       const logger = createMockLogger();
-      const moduleAccess = { assertAccess: async () => undefined };
+      const moduleAccess = {
+        assertAccess: async () => {
+          if (isModuleOff) throw new ModuleSwitchedOffException('automation');
+        },
+      };
       const executions = new WorkflowExecutionsService(
         db,
         logger,
@@ -269,6 +288,8 @@ describe.skipIf(!connectionString)(
           executions,
           queue,
           logger,
+          executor,
+          moduleAccess as never,
         ),
         runControl: new WorkflowRunControlService(
           workflows,
@@ -283,6 +304,7 @@ describe.skipIf(!connectionString)(
           queue,
           moduleAccess as never,
           {} as never,
+          executions,
         ),
         staleRuns: new WorkflowExecutionPurgeService(db, logger),
         webhooks: new WorkflowWebhookService(
@@ -346,6 +368,7 @@ describe.skipIf(!connectionString)(
       store = new QueueStore();
       ran = [];
       failing = new Set();
+      isModuleOff = false;
       await db.user.create({ data: { handle: userId, id: userId } });
       await db.organization.create({
         data: {
@@ -546,6 +569,113 @@ describe.skipIf(!connectionString)(
       expect(stepsRun()).toEqual(['wait']);
     });
 
+    describe('a member held to some brands (#14732)', () => {
+      let keptBrandId: string;
+      let runBrandId: string;
+
+      beforeEach(async () => {
+        vi.stubEnv('GENFEED_CLOUD', '1');
+        const db = database();
+        const createBrand = () =>
+          db.brand.create({
+            data: { label: 'B', organizationId, slug: randomUUID(), userId },
+          });
+        runBrandId = (await createBrand()).id;
+        keptBrandId = (await createBrand()).id;
+        const role = await db.role.upsert({
+          create: { key: MemberRole.CREATOR, label: MemberRole.CREATOR },
+          update: {},
+          where: { key: MemberRole.CREATOR },
+        });
+        await assign([runBrandId, keptBrandId], role.id);
+      });
+      afterEach(() => vi.unstubAllEnvs());
+
+      async function assign(brandIds: string[], roleId?: string) {
+        const member = await database().member.findFirstOrThrow({
+          select: { id: true },
+          where: { isDeleted: false, organizationId, userId },
+        });
+        await database().member.update({
+          data: {
+            brands: { set: brandIds.map((id) => ({ id })) },
+            ...(roleId ? { roleId } : {}),
+          },
+          where: { id: member.id },
+        });
+      }
+
+      const start = async (
+        process: ReturnType<typeof bootProcess>,
+        pause: Step,
+      ) => {
+        const workflowId = await createWorkflow([
+          step('first'),
+          pause,
+          step('last'),
+        ]);
+        const { executionId } = await runWithBrandLimit([runBrandId], () =>
+          startManually(process, workflowId),
+        );
+        expect((await readRun(executionId)).status).toBe('RUNNING');
+        return { executionId, workflowId };
+      };
+      const gate: Step = {
+        config: {},
+        id: 'review',
+        type: 'reviewGate',
+      };
+      const approve = (
+        process: ReturnType<typeof bootProcess>,
+        run: { executionId: string; workflowId: string },
+      ) =>
+        process.executor.submitReviewGateApproval(
+          run.workflowId,
+          run.executionId,
+          userId,
+          organizationId,
+          'review',
+          true,
+        );
+
+      it('stops at the delay when the brand was taken away', async () => {
+        const process = bootProcess();
+        const { executionId } = await start(process, delay('wait'));
+        await assign([keptBrandId]);
+
+        await process.workNextJob();
+
+        const run = await readRun(executionId);
+        expect(run.status).toBe('FAILED');
+        expect(run.error).toContain('no longer has access to a brand');
+        expect(stepsRun()).toEqual(['first', 'wait']);
+      });
+
+      it('stops at the review when the brand was taken away', async () => {
+        const process = bootProcess();
+        const run = await start(process, gate);
+        await assign([keptBrandId]);
+
+        await expect(approve(process, run)).rejects.toThrow(
+          'no longer has access to a brand',
+        );
+
+        expect((await readRun(run.executionId)).status).toBe('FAILED');
+        expect(stepsRun()).toEqual(['first']);
+      });
+
+      it('goes on after the delay and the review while the brand is assigned', async () => {
+        const process = bootProcess();
+        const delayed = await start(process, delay('wait'));
+        await process.workNextJob();
+        expect((await readRun(delayed.executionId)).status).toBe('COMPLETED');
+
+        const reviewed = await start(process, gate);
+        await approve(process, reviewed);
+        expect((await readRun(reviewed.executionId)).status).toBe('COMPLETED');
+      });
+    });
+
     describe('a pause whose resume job was never queued', () => {
       /** The queue cannot be reached: the same rows as a crash leaves. */
       async function strandRun(queueName: string = WORKFLOW_EXECUTION_QUEUE) {
@@ -603,8 +733,33 @@ describe.skipIf(!connectionString)(
           await process.recovery.recoverOverdueDelays();
 
           expect(store.waiting(organizationId)).toHaveLength(expected);
+          expect((await readRun(executionId)).status).toBe('RUNNING');
         },
       );
+
+      it('ends 24 hours after its module was first seen refused (#14819)', async () => {
+        const { executionId, process } = await runWithOrganizationModule(
+          { moduleId: 'automation', organizationId },
+          () => strandRun(),
+        );
+        const start = Date.now();
+        await endDelayAt(executionId, new Date(start - 3 * DAY_MS));
+        const sweepAfter = (hours: number) =>
+          process.recovery.recoverOverdueDelays(
+            new Date(start + hours * HOUR_MS),
+          );
+        isModuleOff = true;
+
+        await sweepAfter(0);
+        await sweepAfter(23);
+        expect((await readRun(executionId)).status).toBe('RUNNING');
+
+        await sweepAfter(24);
+        expect(await readRun(executionId)).toMatchObject({
+          error: expect.stringContaining('because Workflows is switched off'),
+          status: 'FAILED',
+        });
+      });
     });
 
     it('does not fail a run in a long delay as stale, and fails it once the delay is long over', async () => {

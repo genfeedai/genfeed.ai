@@ -225,9 +225,15 @@ review panel, whether it becomes a brand rule.
   workflow review gates only call it for rejections, so a gate approval adds no
   positive example.
 - The audit entry holds the content (cut to 480 characters), the reviewer's reason,
-  the source stamp, a timestamp and `isAutoAdded: true`. It feeds the learning
-  signals and evals and is not read when generating, so it does not touch
-  `examples.avoid`. A brand with no harness profile gets one so the record is kept.
+  the picked refusal reason, the source stamp, a timestamp and `isAutoAdded: true`.
+  It never touches `examples.avoid`, and the refused text is never used as an
+  example. A brand with no harness profile gets one so the record is kept.
+- `resolveRefusalLessons` derives directives from the picked reasons each time the
+  profile is read for a brief, and saves nothing. A reason (off voice, weak idea,
+  wrong facts, weak visual) counts once it was given at least twice. The newest three
+  refused ideas are named so they are not pitched again, and the newest three
+  reviewer notes are quoted. A refusal stops counting after 45 days. The batch
+  receipt (`learningSignals.refusalCount`) counts only refusals that were used.
 - The same review decision is recorded once. A second call with the same
   `sourceType:sourceId` is ignored.
 - The cap is 20 `avoidFeedback` entries. Entries an operator wrote count toward

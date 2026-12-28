@@ -167,6 +167,7 @@
     "submitting": "Enviando"
   },
   "promptBarSubmitSlot": {
+    "voiceInput": "Entrada de voz: 1 crédito por cada {seconds} segundos, hasta {minutes} minutos",
     "stop": "Detener"
   },
   "postDraft": {
@@ -392,6 +393,7 @@
     "on": "Activado",
     "organization": "Organización",
     "organizationHint": "Se aplica a todas las marcas, salvo que una marca lo sustituya.",
+    "organizationManagersOnly": "Solo los propietarios y administradores pueden cambiar esto para todo el espacio de trabajo.",
     "organizationLabel": "Mejora de prompts de la organización",
     "palette": {
       "absent": "No encontrado",
@@ -921,7 +923,11 @@
       "updatedAt": "Actualizado el"
     }
   },
+  "buyerOnly": {
+    "askOwner": "Un propietario o administrador puede hacerlo."
+  },
   "creditsStatus": {
+    "askOwner": "Pídeselo a un propietario o administrador",
     "buyCredits": "Comprar créditos",
     "lowLabel": "Queda poco uso",
     "lowMessage": "Recarga para que las generaciones y las automatizaciones no se bloqueen.",
@@ -2050,8 +2056,6 @@
     "unsupported": "{property}: {channel} acepta {limit}. Este vídeo: {actual}.",
     "convert": "Convertir para {channel}",
     "convertAgain": "Convertir de nuevo",
-    "always": "Convertir siempre automáticamente para {channel}",
-    "copyNote": "Crea una copia solo para este canal. El original no cambia.",
     "autoNote": "Se creará una copia para este canal cuando programes la publicación. El original no cambia.",
     "notConvertible": "La conversión no puede corregir esto sin cambiar el contenido. Elige o exporta otra versión.",
     "unavailable": "Todavía no se pueden convertir vídeos para este canal. Elige o exporta otra versión.",
@@ -2066,9 +2070,6 @@
     "failed": "La publicación no se enviará con el original.",
     "failedAttached": "La publicación no se enviará con el original. Convierte de nuevo y vuelve a programar la publicación.",
     "convertError": "No se pudo iniciar la conversión. Inténtalo de nuevo.",
-    "settingError": "No se pudo guardar el ajuste. Inténtalo de nuevo.",
-    "settingLabel": "Convertir vídeos automáticamente",
-    "settingDescription": "Cuando un vídeo supera los límites de este canal, se crea una copia válida al programar la publicación. El original no cambia.",
     "properties": {
       "aspectRatio": "Proporción",
       "audioCodec": "Formato de audio",

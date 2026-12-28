@@ -1,4 +1,18 @@
 {
+  "connectionPicker": {
+    "account": "Compte {platform}",
+    "adAccount": "Compte publicitaire",
+    "advanced": "Avancé",
+    "connect": "Connectez un compte {platform} dans les paramètres de la marque.",
+    "credential": "Identifiant de connexion {platform}",
+    "loading": "Chargement des comptes…",
+    "login": "Compte connecté",
+    "noAccounts": "Aucun compte publicitaire trouvé. Vérifiez la connexion ou utilisez le mode avancé.",
+    "noLogin": "Connectez un compte publicitaire pour cette marque.",
+    "none": "Aucun compte sélectionné",
+    "retry": "Réessayer de charger les comptes",
+    "saved": "Compte enregistré indisponible"
+  },
   "avatarScenes": {
     "change": "Changer de scène",
     "title": "Scènes de présentation",
@@ -36,6 +50,7 @@
     "revoke": "Révoquer"
   },
   "organicSearch": {
+    "period": "Période du rapport de recherche",
     "aiSearch": "Aperçus IA et Mode IA de Google",
     "archive": "Télécharger l’historique quotidien (CSV)",
     "noArchive": "L’historique apparaîtra après la première synchronisation contenant des données.",
@@ -78,7 +93,11 @@
     "lowCtr": "Améliorer les extraits"
   },
   "settings": {
+    "adminOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ces paramètres.",
     "creditsBalance": {
+      "marketplaceLabel": "Les membres peuvent acheter sur la marketplace",
+      "marketplaceDescription": "Les membres dépensent les crédits de cet espace sans autorisation préalable. Sinon, ils vous envoient une demande.",
+      "marketplaceFailed": "Enregistrement impossible. Réessayez.",
       "unavailableTitle": "Utilisation indisponible",
       "unavailableDescription": "Votre utilisation est indisponible dans cet environnement.",
       "usage": "Utilisation",
@@ -318,6 +337,18 @@
       "unreleasedTitle": "{module} n'est pas encore disponible",
       "unreleasedHelp": "Les projets existants restent consultables et exportables. Les nouveaux travaux s'ouvrent à la sortie du module."
     },
+    "leave": {
+      "title": "Quitter sans enregistrer ?",
+      "message": "Vos modifications sur cette page ne sont pas enregistrées. Elles seront perdues.",
+      "stay": "Continuer la modification",
+      "discard": "Quitter sans enregistrer"
+    },
+    "scope": {
+      "switchOrganization": "Changer d’organisation, {name}",
+      "switchBrand": "Changer de marque, {name}",
+      "searchOrganizations": "Rechercher des organisations",
+      "searchBrands": "Rechercher des marques"
+    },
     "multiOrg": {
       "allOrganizationsLabel": "Toutes les organisations ({count})",
       "appliedAll": "Appliqué à {count} organisations",
@@ -387,7 +418,13 @@
     "creatives": "Créations",
     "recommendations": "Recommandations",
     "affiliates": "Affiliés",
-    "agentSettings": "Paramètres de l’agent",
+    "contentRules": "Règles de contenu",
+    "context": "Contexte",
+    "defaults": "Valeurs par défaut",
+    "generations": "Générations",
+    "learning": "Apprentissage",
+    "receipts": "Reçus",
+    "workflowRuns": "Exécutions de workflows",
     "brandKit": "Kit de marque",
     "credits": "Crédits",
     "earnings": "Revenus",
@@ -437,7 +474,8 @@
     "back": "Retour",
     "customize": "Personnaliser la barre latérale",
     "done": "Terminé",
-    "reorderPage": "Réorganiser {page}"
+    "reorderPage": "Réorganiser {page}",
+    "approvalsBadge": "{count, plural, one {# contenu attend votre décision} other {# contenus attendent votre décision}}"
   },
   "appRail": {
     "apps": "Applications",
@@ -644,6 +682,10 @@
     "newsletter": {
       "label": "Newsletter",
       "description": "Rédigez des éditions, gérez les abonnés et suivez la distribution des e-mails."
+    },
+    "approvals": {
+      "label": "Approbations",
+      "description": "Approuvez ou refusez ce qui a été créé."
     }
   },
   "seatRetention": {
@@ -1209,6 +1251,12 @@
       "title": "Partir d'un modèle"
     }
   },
+  "settingsPageRefused": {
+    "billingDescription": "Les codes d’affiliation appartiennent au compte de facturation de cette organisation, et vous n’en faites pas partie.",
+    "billingTitle": "Cette page est réservée au compte de facturation",
+    "managersDescription": "Un propriétaire ou un administrateur de cette organisation peut le faire.",
+    "managersTitle": "Cette page est réservée aux propriétaires et aux administrateurs"
+  },
   "noAssignedBrand": {
     "description": "Demandez à un propriétaire ou à un administrateur de cette organisation de vous donner accès à une marque.",
     "title": "Aucune marque ne vous est attribuée"
@@ -1277,13 +1325,15 @@
     "actions": "Actions pour {title}",
     "empty": "Aucun fil actif",
     "filters": {
+      "rowSize": "Taille des lignes",
+      "large": "Grande",
+      "compact": "Compacte",
       "owner": "Propriétaire",
       "ownerAll": "Tous",
       "ownerMine": "Les miens",
       "ownerShared": "Partagés avec moi"
     },
     "groups": {
-      "earlier": "Plus tôt",
       "needsYou": "Besoin de vous",
       "readyForReview": "Prêts à relire",
       "resolved": "Résolus",
@@ -1308,7 +1358,6 @@
     "loadMoreResolved": "Charger plus de fils résolus",
     "loading": "Chargement des fils",
     "noMatches": "Aucun fil ne correspond.",
-    "nothingNeedsYou": "Rien ne nécessite votre attention.",
     "reopen": "Rouvrir",
     "resolve": "Résoudre",
     "resolved": "Résolu",
@@ -1378,6 +1427,9 @@
     "title": "Fils"
   },
   "contextSidebar": {
+    "copyStepId": "Copier l’identifiant de l’étape {name}",
+    "removedStep": "Cette étape ne fait plus partie du workflow",
+    "stepNumber": "Étape {number}",
     "close": "Fermer les détails",
     "collapse": "Réduire les détails",
     "drawerDescription": "Détails de l'élément sélectionné.",
@@ -2058,6 +2110,25 @@
     "mediaAlt": "Média de la publication"
   },
   "notificationInbox": {
+    "marketplace": {
+      "asked": "{name} souhaite acheter « {title} »",
+      "cost": "Cet achat coûte {credits} crédits à cet espace. {name} recevra votre réponse.",
+      "buy": "Acheter pour {credits} crédits",
+      "decline": "Refuser",
+      "check": "Vérifier le paiement",
+      "bought": "Achat effectué",
+      "declined": "Demande refusée",
+      "refunded": "Crédits remboursés",
+      "changed": "L’offre ou le prix a changé. Une nouvelle demande est nécessaire.",
+      "pending": "Aucun paiement effectué. Réessayez.",
+      "install": "Ouvrez « {title} » pour l’ajouter à cet espace sans frais supplémentaires.",
+      "noCharge": "Aucun crédit dépensé pour « {title} ».",
+      "short": "Crédits insuffisants. Aucun débit effectué.",
+      "access": "Vous ou la personne à l’origine de la demande n’avez plus accès à cet achat.",
+      "direct": "Ce membre peut maintenant acheter directement.",
+      "handled": "Une autre personne traite ou a déjà traité la demande.",
+      "retry": "Confirmation impossible. Vérifiez à nouveau dans une minute."
+    },
     "descriptions": {
       "generation": "Prêt dans votre bibliothèque.",
       "completed": "L'exécution est terminée et ses résultats sont prêts à être examinés.",

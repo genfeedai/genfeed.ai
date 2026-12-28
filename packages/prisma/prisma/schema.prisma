@@ -675,6 +675,8 @@ enum SocialWarmupSignalSource {
 // ═══════════════════════════════════════════════════════════════
 
 model User {
+  marketplaceRequests MarketplacePurchaseRequest[] @relation("marketplace_requester")
+  marketplaceDecisions MarketplacePurchaseRequest[] @relation("marketplace_decider")
   dailyCoach AnalyticsDailyCoach?
   postFollowUpsCreated PostFollowUp[] @relation("post_follow_up_creator")
   postFollowUpsApproved PostFollowUp[] @relation("post_follow_up_approver")
@@ -874,6 +876,7 @@ contentLearningOperations ContentLearningOperation[]
 }
 
 model Organization {
+  marketplacePurchaseRequests MarketplacePurchaseRequest[]
   agentEventRuns AgentEventRun[]
   contextEmbeddingJobs ContextEmbeddingJob[]
   knowledgeEmbeddingManifests KnowledgeEmbeddingManifest[]
@@ -2014,7 +2017,33 @@ model Setting {
   @@map("settings")
 }
 
+/// One decision and one ledger attempt shared by every admin inbox copy.
+/// The migration enforces uniqueness across pending and processing requests.
+model MarketplacePurchaseRequest {
+  id              String       @id @default(cuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id])
+  requesterId     String
+  requester       User         @relation("marketplace_requester", fields: [requesterId], references: [id])
+  listingId       String
+  listingTitle    String
+  listingSlug     String
+  listingRevision String
+  creditPrice     Int
+  status          String       @default("pending")
+  decidedByUserId String?
+  decidedBy       User?        @relation("marketplace_decider", fields: [decidedByUserId], references: [id])
+  purchaseId      String?
+  isDeleted       Boolean      @default(false)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([organizationId, requesterId, listingId], map: "marketplace_requests_buyer_idx")
+  @@map("marketplace_purchase_requests")
+}
+
 model OrganizationSetting {
+  isMarketplaceMemberPurchaseEnabled Boolean @default(false)
   id                             String            @id @default(cuid())
   organizationId                 String            @unique
   organization                   Organization      @relation(fields: [organizationId], references: [id])
@@ -11234,7 +11263,7 @@ model ContentLearningScopeState {
 model MediaGenerationDispatch {
   id              String   @id @default(cuid())
   organizationId  String
-  /// VIDEO or IMAGE: one action id may start both kinds of request.
+  /// VIDEO, IMAGE or VOICE: one action id may start each kind of request.
   category        String   @default("VIDEO")
   sourceActionId  String
   ingredientId    String

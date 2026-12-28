@@ -88,8 +88,7 @@ import {
 } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 
-export { WORKFLOW_FOR_EACH_ACTION_ID };
-export const WORKFLOW_FOR_EACH_TENANT_ACTION_ID = 'workflow.for-each-tenant';
+const WORKFLOW_FOR_EACH_TENANT_ACTION_ID = 'workflow.for-each-tenant';
 const MAX_NESTED_WORKFLOW_DEPTH = 8;
 
 export type {
@@ -811,6 +810,15 @@ export class SystemWorkflowRunnerService
         input.metadata,
         input.idempotencyKey,
       );
+    const provenance: SystemWorkflowProvenance = {
+      executionId: execution.executionId,
+      workflowId: input.childWorkflowId,
+      workflowLabel,
+    };
+    // Waits for its provider or a reviewer; the batch results read its own run.
+    if (execution.status === WorkflowExecutionStatus.RUNNING) {
+      return { provenance, result: { status: 'running' } };
+    }
     if (execution.status !== WorkflowExecutionStatus.COMPLETED) {
       const error = new Error(
         execution.error ??
@@ -819,25 +827,16 @@ export class SystemWorkflowRunnerService
       Object.assign(error, { workflowExecutionId: execution.executionId });
       throw error;
     }
-    return {
-      provenance: {
-        executionId: execution.executionId,
-        workflowId: input.childWorkflowId,
-        workflowLabel,
-      },
-      result: this.resolvePinnedChildResult(execution),
-    };
+    return { provenance, result: this.resolvePinnedChildResult(execution) };
   }
 
   private resolvePinnedChildResult(
     execution: WorkflowExecutionResult,
   ): unknown {
-    for (const nodeResult of [...execution.nodeResults].reverse()) {
-      if (nodeResult.output !== undefined) {
-        return nodeResult.output;
-      }
-    }
-    return {};
+    const last = [...execution.nodeResults]
+      .reverse()
+      .find((nodeResult) => nodeResult.output !== undefined);
+    return last ? last.output : {};
   }
 
   private async executeChild(

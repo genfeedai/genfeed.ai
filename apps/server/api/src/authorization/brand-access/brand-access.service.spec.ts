@@ -793,7 +793,11 @@ describe('the brands a member may publish to and see analytics for', () => {
   it('adds shared characters for a member and for a limited key', async () => {
     const f = fixture();
     f.member.brands = [{ id: 'brand-a' }];
-    const member = { brandIds: ['brand-a'], sharedCharactersIn: 'org-a' };
+    const member = {
+      brandIds: ['brand-a'],
+      heldByUserId: actor.userId,
+      sharedCharactersIn: 'org-a',
+    };
     expect(await f.service.assignedBrandLimit(actor)).toEqual(member);
 
     f.findKey.mockResolvedValue({ metadata: {}, scopes: ['read', 'write'] });

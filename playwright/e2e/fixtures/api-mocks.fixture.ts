@@ -18,6 +18,7 @@ import {
   TargetAnalyticsFreshness,
   type TargetExecutionState,
   TargetValidationState,
+  TurboRunItemStatus,
 } from '@genfeedai/contracts';
 import { buildReleaseAnalyticsComparison } from '@genfeedai/contracts/api-types/contracts/scheduler-analytics-comparison.contract';
 import type {
@@ -5338,15 +5339,6 @@ export async function mockReviewQueue(
   const postId = options.postId || 'post-review-001';
   const now = new Date().toISOString();
 
-  const turboRunListItem = {
-    approvedCount: 0,
-    failedCount: 0,
-    id: turboRunId,
-    pendingCount: 1,
-    status: 'completed',
-    totalCount: 1,
-  };
-
   const turboRunDetail = {
     id: turboRunId,
     items: [
@@ -5358,7 +5350,7 @@ export async function mockReviewQueue(
         platform: 'twitter',
         postId,
         prompt: 'Turn the winning clip into a reviewable draft.',
-        status: 'completed',
+        status: TurboRunItemStatus.COMPLETED,
         ...options.itemAttributes,
       },
     ],
@@ -5375,7 +5367,7 @@ export async function mockReviewQueue(
         body: JSON.stringify(
           buildJsonApiCollection('turbo-run', [
             {
-              attributes: turboRunListItem,
+              attributes: turboRunDetail,
               id: turboRunId,
             },
           ]),
@@ -6513,9 +6505,77 @@ export async function mockOutlierLibrary(
   };
 
   await routeApiPattern(page, '/outlier-library**', async (route) => {
-    requestedUrls.push(route.request().url());
+    const url = new URL(route.request().url());
+    requestedUrls.push(url.href);
+    const niche = url.searchParams.get('niche');
+    const examples = [
+      {
+        caption: '3 AI tools for editing',
+        creator: 'pixel',
+        multiple: 12,
+        views: 1_200_000,
+      },
+      {
+        caption: '5 ways to use AI',
+        creator: 'lens',
+        multiple: 8,
+        views: 160_000,
+      },
+      {
+        caption: '4 tips for AI video',
+        creator: 'kit',
+        multiple: 6,
+        views: 84_000,
+      },
+    ].map((example, index) => ({
+      ...example,
+      countsReadAt: new Date(
+        Date.parse(now) - index * 6 * 86_400_000,
+      ).toISOString(),
+      id: example.creator,
+      url: `https://example.test/${example.creator}`,
+    }));
+    const aiPosts = examples.map((example) => ({
+      attributes: {
+        ...body.data[0].attributes,
+        captionExcerpt: example.caption,
+        countsReadAt: example.countsReadAt,
+        creator: { handle: example.creator, id: example.id, nicheTags: ['ai'] },
+        format: 'video',
+        matchedNiche: 'ai',
+        medianViews: example.views / example.multiple,
+        nicheMatch: 'post',
+        outlierRatio: example.multiple,
+        outlierTier: example.multiple >= 10 ? 'breakout' : 'outlier',
+        publishedAt: new Date(
+          Date.parse(example.countsReadAt) - 3 * 86_400_000,
+        ).toISOString(),
+        url: example.url,
+        views: example.views,
+      },
+      id: example.id,
+      type: 'outlier-library-post',
+    }));
+    const groups =
+      niche === 'ai'
+        ? [
+            {
+              creatorCount: 3,
+              examples,
+              formula: '[Number] ways to [result]',
+              medianMultiple: 8,
+              newestCountsReadAt: now,
+              oldestCountsReadAt: examples[2].countsReadAt,
+              type: 'list',
+            },
+          ]
+        : [];
     await route.fulfill({
-      body: JSON.stringify(body),
+      body: JSON.stringify({
+        ...body,
+        data: niche === 'ai' ? aiPosts : body.data,
+        meta: { captionOpenings: niche ? { groups, niche } : null },
+      }),
       contentType: 'application/vnd.api+json',
       status: 200,
     });

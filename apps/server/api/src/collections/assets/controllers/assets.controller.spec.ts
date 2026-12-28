@@ -92,6 +92,7 @@ describe('AssetsController', () => {
           provide: NotificationsPublisherService,
           useValue: mockNotificationsPublisherService,
         },
+        { provide: RolesGuard, useValue: { assertRoles: async () => true } },
       ],
     })
       .overrideGuard(BetterAuthGuard)
@@ -449,6 +450,20 @@ describe('AssetsController', () => {
 
       expect(mockAssetsService.patch).not.toHaveBeenCalled();
     });
+
+    it.each([AssetParent.ARTICLE, AssetParent.INGREDIENT])(
+      'refuses an unchecked %s parent',
+      async (parentType) => {
+        await expect(
+          controller.update(mockRequest, mockAssetId, mockUser, {
+            parentId: 'cmparent00000000000000999',
+            parentType,
+          }),
+        ).rejects.toThrow('Unsupported asset parent');
+
+        expect(mockAssetsService.patch).not.toHaveBeenCalled();
+      },
+    );
 
     it('allows the caller own organization as parent', async () => {
       mockAssetsService.patch.mockResolvedValue(mockAsset);

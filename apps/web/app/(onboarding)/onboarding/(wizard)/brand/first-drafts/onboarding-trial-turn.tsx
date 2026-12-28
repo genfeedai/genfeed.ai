@@ -9,6 +9,7 @@ import {
 import { ButtonVariant, CardPadding } from '@genfeedai/contracts';
 import { formatPrice } from '@genfeedai/pricing';
 import { EnvironmentService } from '@services/core/environment.service';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import Card from '@ui/card/Card';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
@@ -96,18 +97,20 @@ export default function OnboardingTrialTurn({
             </div>
 
             {selected ? (
-              <Button
-                className="w-full shrink-0 sm:w-auto"
-                data-testid="onboarding-trial-pay"
-                isDisabled={selected.isUnavailable}
-                isLoading={isStartingCheckout}
-                onClick={onCheckout}
-                variant={ButtonVariant.DEFAULT}
-                withWrapper={false}
-              >
-                {selected.cta}
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </Button>
+              <BuyerOnly>
+                <Button
+                  className="w-full shrink-0 sm:w-auto"
+                  data-testid="onboarding-trial-pay"
+                  isDisabled={selected.isUnavailable}
+                  isLoading={isStartingCheckout}
+                  onClick={onCheckout}
+                  variant={ButtonVariant.DEFAULT}
+                  withWrapper={false}
+                >
+                  {selected.cta}
+                  <ArrowRight aria-hidden="true" className="size-4" />
+                </Button>
+              </BuyerOnly>
             ) : null}
           </div>
         </div>

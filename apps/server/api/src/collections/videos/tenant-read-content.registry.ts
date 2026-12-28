@@ -59,8 +59,6 @@ import { CostReportingController } from '@api/endpoints/cost-reporting/cost-repo
 import { GoogleAdsController } from '@api/services/integrations/google-ads/controllers/google-ads.controller';
 import { GoogleSearchConsoleController } from '@api/services/integrations/google-search-console/controllers/google-search-console.controller';
 import { MetaAdsController } from '@api/services/integrations/meta-ads/controllers/meta-ads.controller';
-import { UnipileController } from '@api/services/integrations/unipile/controllers/unipile.controller';
-import { SyncController } from '@api/services/sync/sync.controller';
 
 export const TENANT_READ_CONTENT_ROUTES = [
   {
@@ -638,42 +636,6 @@ export const TENANT_READ_CONTENT_ROUTES = [
     handler: 'getTopPerformers',
     route: '/v1/services/meta-ads/top-performers',
     policy: 'owner',
-  },
-  {
-    controller: UnipileController,
-    handler: 'accounts',
-    route: '/v1/services/unipile/accounts',
-    policy: 'selected',
-  },
-  {
-    controller: UnipileController,
-    handler: 'calendarEvents',
-    route: '/v1/services/unipile/calendar/events',
-    policy: 'selected',
-  },
-  {
-    controller: UnipileController,
-    handler: 'emails',
-    route: '/v1/services/unipile/emails',
-    policy: 'selected',
-  },
-  {
-    controller: UnipileController,
-    handler: 'messages',
-    route: '/v1/services/unipile/messages',
-    policy: 'selected',
-  },
-  {
-    controller: UnipileController,
-    handler: 'status',
-    route: '/v1/services/unipile/status',
-    policy: 'selected',
-  },
-  {
-    controller: SyncController,
-    handler: 'getStatus',
-    route: '/v1/sync/status',
-    policy: 'selected',
   },
   {
     controller: TagsController,

@@ -198,7 +198,7 @@ describe('Brand Kit workspace', () => {
       screen.getByRole('menuitem', { name: 'Content rules & examples' }),
     ).toHaveAttribute(
       'href',
-      '/acme/acme/settings/brand-kit?settings=brand%2Fbrand-kit%2Frules',
+      '/acme/acme/settings/brand-kit?settings=brand%2Fcontent-rules',
     );
     expect(
       screen.getByRole('menuitem', { name: 'Guided setup' }),

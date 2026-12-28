@@ -1,17 +1,33 @@
 import type {
   ManualRetryResolution,
   ResolveManualRetryParams,
+  SchedulerPostTarget,
 } from '@api/collections/post-groups/services/post-group.types';
 import type { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import { resolvePublishRetry } from '@api/collections/posts/services/assert-publish-retry';
+import {
+  reportScheduleRefusals,
+  type ScheduleRefusal,
+  scheduleRefusalError,
+} from '@api/collections/posts/services/post-schedule-refusal.util';
+import type { ScheduledPostWorkflowSource } from '@api/collections/posts/services/scheduled-post-workflow-definition';
+import type { ScheduledPostWorkflowQueueService } from '@api/collections/posts/services/scheduled-post-workflow-queue.service';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import type { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
+import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   PublishApprovalStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import {
+  needsScheduleRecovery,
+  type ScheduleRecoveryFrom,
+  type UpdateChannelTargetInput,
+} from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type { IReleaseGroup } from '@genfeedai/contracts/interfaces';
 import { traced } from '@libs/tracing/traced';
+import { ConflictException } from '@nestjs/common';
 
 export const approveScheduledReleaseTargets = traced(
   'approveScheduledReleaseTargets',
@@ -22,27 +38,33 @@ export const approveScheduledReleaseTargets = traced(
     approvals: Pick<PublishApprovalsService, 'createForCurrentPost'>,
     /** Approve only these targets; the rest of the release is left as it is. */
     targetIds?: readonly string[],
-  ): Promise<void> => {
+  ): Promise<{ approvedIds: string[]; refused: ScheduleRefusal[] }> => {
     const only = targetIds ? new Set(targetIds) : null;
-    const results = await Promise.allSettled(
-      (release.targets ?? [])
-        .filter(
-          (target) =>
-            target.executionState === TargetExecutionState.SCHEDULED &&
-            (only ? only.has(target.id) : true),
-        )
-        .map((target) =>
-          approvals.createForCurrentPost({
-            actorUserId: userId,
-            mode,
-            organizationId: release.organizationId,
-            postId: target.id,
-            provenance: { releaseId: release.id, surface: 'post-groups' },
-          }),
-        ),
+    const targets = (release.targets ?? []).filter(
+      (target) =>
+        target.executionState === TargetExecutionState.SCHEDULED &&
+        (only ? only.has(target.id) : true),
     );
-    const failure = results.find((result) => result.status === 'rejected');
-    if (failure?.status === 'rejected') throw failure.reason;
+    const results = await Promise.allSettled(
+      targets.map(async (target) =>
+        approvals.createForCurrentPost({
+          actorUserId: userId,
+          mode,
+          organizationId: release.organizationId,
+          postId: target.id,
+          provenance: { releaseId: release.id, surface: 'post-groups' },
+        }),
+      ),
+    );
+    const approvedIds: string[] = [];
+    const refused: ScheduleRefusal[] = [];
+    for (const [index, result] of results.entries()) {
+      const targetId = targets[index].id;
+      if (result.status === 'rejected')
+        refused.push({ targetId, error: result.reason });
+      else approvedIds.push(targetId);
+    }
+    return { approvedIds, refused };
   },
 );
 
@@ -66,6 +88,30 @@ export const invalidateReleaseApprovals = traced(
     );
   },
 );
+
+/** Whether an update of a channel target changes what was approved. */
+export function changesApprovedVersion(
+  input: UpdateChannelTargetInput,
+): boolean {
+  return (
+    input.attachments !== undefined ||
+    input.scheduledDate !== undefined ||
+    input.settings !== undefined ||
+    input.timezone !== undefined ||
+    input.visibility !== undefined
+  );
+}
+
+/** Whether an update schedules a post that was not scheduled. */
+export function startsSchedule(
+  input: UpdateChannelTargetInput,
+  previousState: string,
+): boolean {
+  return (
+    input.executionState === TargetExecutionState.SCHEDULED &&
+    previousState !== TargetExecutionState.SCHEDULED
+  );
+}
 
 /**
  * An edit that stays scheduled approves the new version for the editor. Without
@@ -123,6 +169,8 @@ export const reapproveEditedTarget = traced(
     },
     params: {
       groupId: string;
+      /** False when the post is only scheduled: a valid approval still counts. */
+      isEdit: boolean;
       manualRetry: boolean;
       organizationId: string;
       release: IReleaseGroup;
@@ -131,12 +179,13 @@ export const reapproveEditedTarget = traced(
     },
   ): Promise<void> => {
     try {
-      await dependencies.publishApprovalsService.invalidatePost(
-        params.organizationId,
-        params.targetId,
-        'Channel destination settings or protected schedule intent changed.',
-        params.userId,
-      );
+      if (params.isEdit)
+        await dependencies.publishApprovalsService.invalidatePost(
+          params.organizationId,
+          params.targetId,
+          'Channel destination settings or protected schedule intent changed.',
+          params.userId,
+        );
       await approveEditedTarget(dependencies.publishApprovalsService, params);
     } catch (error: unknown) {
       const edited = params.release.targets?.find(
@@ -146,6 +195,8 @@ export const reapproveEditedTarget = traced(
         try {
           await dependencies.postLifecycleService.transition({
             actorId: params.userId,
+            error: scheduleRefusalError(error),
+            notifyFailure: true,
             groupId: params.groupId,
             guard: { priorExecutionStates: [TargetExecutionState.SCHEDULED] },
             nextState: TargetExecutionState.PAUSED,
@@ -157,7 +208,7 @@ export const reapproveEditedTarget = traced(
           // A pause that fails too must not hide what failed first.
         }
       }
-      throw error;
+      reportScheduleRefusals([{ targetId: params.targetId, error }]);
     }
   },
 );
@@ -238,3 +289,81 @@ export const resolveManualRetry = traced(
       : { isManualRetry };
   },
 );
+
+export const enqueueReleaseTargets = traced(
+  'enqueueReleaseTargets',
+  async (
+    prisma: Pick<PrismaService, 'post'>,
+    queue: Pick<ScheduledPostWorkflowQueueService, 'enqueue'>,
+    release: IReleaseGroup,
+    userId: string,
+    targetIds?: string[],
+    source: ScheduledPostWorkflowSource = 'publish_now',
+  ): Promise<void> => {
+    const allowedIds = targetIds ? new Set(targetIds) : null;
+    const targets = (release.targets ?? []).filter(
+      (target) =>
+        target.executionState === TargetExecutionState.SCHEDULED &&
+        (allowedIds ? allowedIds.has(target.id) : true),
+    );
+    if (targets.length === 0) {
+      return;
+    }
+
+    const durableTargets = await prisma.post.findMany({
+      select: {
+        id: true,
+        publishApproval: {
+          select: {
+            artifactVersionPinId: true,
+            id: true,
+            operationId: true,
+          },
+        },
+      },
+      where: scopedWhere(release.organizationId, {
+        id: { in: targets.map((target) => target.id) },
+      }),
+    });
+    const approvals = new Map(
+      durableTargets.map((target) => [target.id, target.publishApproval]),
+    );
+
+    await Promise.all(
+      targets.map(async (target) => {
+        const approval = approvals.get(target.id);
+        if (!approval) {
+          throw new ConflictException(
+            `Target ${target.id} has no version-bound publish approval.`,
+          );
+        }
+        return queue.enqueue({
+          approvalId: approval.id,
+          operationId: approval.operationId,
+          organizationId: release.organizationId,
+          postId: target.id,
+          source,
+          userId,
+          versionPinId: approval.artifactVersionPinId,
+        });
+      }),
+    );
+  },
+);
+
+/** The lifecycle compare-and-set handles concurrent clicks. A later replay
+ * must still refer to the stopped slot, even if an earlier click has committed. */
+export function assertRecoverySchedule(
+  target: SchedulerPostTarget,
+  expected?: ScheduleRecoveryFrom,
+) {
+  if (!expected) return;
+  if (
+    target.targetExecutionState !== expected.state ||
+    (target.scheduledDate?.toISOString() ?? null) !== expected.scheduledDate ||
+    !needsScheduleRecovery(target, Date.now())
+  )
+    throw new ConflictException(
+      'This schedule changed. Refresh the post before trying again.',
+    );
+}

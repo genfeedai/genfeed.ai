@@ -1,7 +1,7 @@
 import type { PostEntity } from '@api/collections/posts/entities/post.entity';
 import { PublishApprovalStatus } from '@genfeedai/contracts';
+import { SCHEDULED_POST_MISSED_AFTER_SECONDS } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import {
-  SCHEDULED_POST_MISSED_AFTER_SECONDS,
   SCHEDULED_POST_MISSED_CODE,
   SCHEDULED_POST_MISSED_MESSAGE,
 } from '@workers/services/scheduled-post.constants';

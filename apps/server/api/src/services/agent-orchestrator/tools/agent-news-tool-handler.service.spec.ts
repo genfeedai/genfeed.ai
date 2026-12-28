@@ -54,9 +54,18 @@ describe('AgentNewsToolHandler', () => {
       data: { brand: ACME, count: 1, items: [STORY], timeframe: '7d' },
       nextActions: [
         {
-          outcomeBullets: ['A roaster opens · Coffee Weekly'],
+          items: [
+            {
+              details: ['Coffee Weekly'],
+              href: 'https://news.example/roaster',
+              id: 'story-1',
+              title: 'A roaster opens',
+            },
+          ],
           primaryCta: { href: '/discovery/news' },
-          title: 'News loaded',
+          summaryText:
+            '1 story in the last 7 days. Open news to draft from one.',
+          title: 'News for Acme',
         },
       ],
       success: true,
@@ -106,6 +115,10 @@ describe('AgentNewsToolHandler', () => {
     expect((result.data as { note: string }).note).toContain(
       'no niche to rank news on',
     );
-    expect(result.nextActions?.[0]).toMatchObject({ title: 'No news found' });
+    expect(result.nextActions?.[0]).toMatchObject({
+      items: [],
+      summaryText:
+        'No story in the last 7 days. Open news to check the niche and feeds it reads.',
+    });
   });
 });

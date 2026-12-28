@@ -4,6 +4,10 @@ import {
 } from '@api/collections/workflows/services/workflow-artifact-lifecycle.service';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import { Prisma } from '@genfeedai/prisma';
+import {
+  getBrandLimit,
+  runWithBrandLimit,
+} from '@libs/prisma/brand-limit.context';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 function admissionSource() {
@@ -179,6 +183,24 @@ describe('WorkflowArtifactLifecycleService', () => {
         },
       }),
     );
+  });
+
+  it('queues clean-up for the whole run, whoever ended it', async () => {
+    workflowArtifact.count.mockResolvedValue(1);
+    let limit: readonly string[] | undefined = ['not queued'];
+    workflowQueue.queueSystemWorkflow.mockImplementationOnce(async () => {
+      limit = getBrandLimit();
+    });
+
+    await runWithBrandLimit(['brand-1'], () =>
+      service.scheduleTerminalCleanup({
+        executionId: 'execution-1',
+        organizationId: 'org-1',
+        userId: 'user-1',
+      }),
+    );
+
+    expect(limit).toBeUndefined();
   });
 
   it('scrubs selected node payloads and preserves only execution metadata', async () => {
