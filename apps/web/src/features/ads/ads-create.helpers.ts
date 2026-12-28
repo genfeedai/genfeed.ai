@@ -1,13 +1,17 @@
 import {
   listMetaDraftAds,
   META_DRAFT_MAX_ADS,
+  type MetaDraftGoal,
 } from '@genfeedai/contracts/constants/meta-draft-ads.constant';
 import {
   META_AD_AGE,
   META_AD_MAX_COUNTRIES,
   META_AGE_LOCKED_CATEGORIES,
 } from '@genfeedai/contracts/constants/meta-special-ad-category.constant';
-import type { MetaDraftDefaults } from '@genfeedai/contracts/interfaces';
+import type {
+  MetaAdPixel,
+  MetaDraftDefaults,
+} from '@genfeedai/contracts/interfaces';
 import type { AdsAccountScope } from '@services/ads/ads-gateway.types';
 import type {
   AdDraft,
@@ -34,10 +38,12 @@ export function toAdDraft({
     category: '',
     countries: country ? [country] : [],
     dailyBudget: minDailyBudget === undefined ? '' : String(minDailyBudget),
+    goal: '',
     headlines: [''],
     linkUrl: '',
     media: [],
     name: '',
+    pixelId: '',
   };
 }
 
@@ -51,6 +57,17 @@ export function patchAdDraft(draft: AdDraft, patch: Partial<AdDraft>): AdDraft {
   return hasLockedAges(next.category)
     ? { ...next, ageMax: META_AD_AGE.MAX, ageMin: META_AD_AGE.ADULT }
     : next;
+}
+
+/** The pixel of a sales ad: the chosen one, else the only one there is. */
+export function getDraftPixel(
+  { goal, pixelId }: Pick<AdDraft, 'goal' | 'pixelId'>,
+  pixels: MetaAdPixel[] = [],
+): MetaAdPixel | undefined {
+  if (goal !== 'SALES') return undefined;
+  return pixels.length === 1
+    ? pixels[0]
+    : pixels.find(({ id }) => id === pixelId);
 }
 
 function isWebLink(value: string): boolean {
@@ -103,7 +120,10 @@ export function listDraftAds({ bodies, headlines, media, name }: AdDraft) {
 
 export function checkAdDraft(
   draft: AdDraft,
-  { minDailyBudget }: Pick<MetaDraftDefaults, 'minDailyBudget'>,
+  {
+    minDailyBudget,
+    pixels,
+  }: Pick<MetaDraftDefaults, 'minDailyBudget' | 'pixels'>,
 ): AdDraftErrors {
   const budget = Number(draft.dailyBudget);
   const headlines = checkAdTexts('headlines', draft.headlines);
@@ -115,6 +135,9 @@ export function checkAdDraft(
     ...(headlines && { headlines }),
     ...(bodies && { bodies }),
     ...(!isWebLink(draft.linkUrl.trim()) && { linkUrl: 'linkUrl' }),
+    ...(!draft.goal && { goal: 'goal' }),
+    ...(draft.goal === 'SALES' &&
+      !getDraftPixel(draft, pixels) && { pixelId: 'pixel' }),
     ...(!draft.category && { category: 'category' }),
     ...(!(budget > 0 && Number.isFinite(budget))
       ? { dailyBudget: 'budget' }
@@ -129,9 +152,11 @@ export function checkAdDraft(
 }
 
 export function toReviewedAdDraft(
-  draft: AdDraft,
+  draft: AdDraft & { goal: MetaDraftGoal },
   { adAccountId, credentialId }: AdsAccountScope,
+  pixels?: MetaAdPixel[],
 ): ReviewedAdDraft {
+  const pixel = getDraftPixel(draft, pixels);
   const [headline, ...extraHeadlines] = draft.headlines.map((text) =>
     text.trim(),
   );
@@ -149,9 +174,11 @@ export function toReviewedAdDraft(
     },
     ...(extraBodies.length > 0 && { extraBodies }),
     ...(extraHeadlines.length > 0 && { extraHeadlines }),
+    goal: draft.goal,
     headline,
     linkUrl: draft.linkUrl.trim(),
     name: draft.name.trim(),
+    ...(pixel && { pixelId: pixel.id }),
     specialAdCategories: draft.category ? [draft.category] : [],
   };
 }

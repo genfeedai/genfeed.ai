@@ -1,3 +1,4 @@
+import type { MetaDraftGoal } from '../../constants/meta-draft-ads.constant';
 import type { MetaSpecialAdCategory } from '../../constants/meta-special-ad-category.constant';
 
 /** What a new Meta ad set spends a day, and who can see it. */
@@ -11,12 +12,22 @@ export interface MetaDraftDelivery {
   ageMax: number;
 }
 
+/** A tracking pixel that an ad account can use. */
+export interface MetaAdPixel {
+  id: string;
+  name: string;
+  /** When Meta last got any event from it, if Meta says so. */
+  lastEventAt?: string;
+}
+
 /** What the ad account itself says, to start a new ad from. */
 export interface MetaDraftDefaults {
   country?: string;
   currency: string;
   /** The least Meta accepts, in the ad account's currency. */
   minDailyBudget?: number;
+  /** Left out when Meta did not answer, which is not the same as none. */
+  pixels?: MetaAdPixel[];
 }
 
 /**
@@ -29,6 +40,9 @@ export interface MetaLibraryDraftInput {
   credentialId: string;
   adAccountId: string;
   specialAdCategories: MetaSpecialAdCategory[];
+  goal: MetaDraftGoal;
+  /** The pixel whose purchases a `SALES` draft aims for; no other goal has one. */
+  pixelId?: string;
   assetIds: string[];
   name: string;
   headline: string;

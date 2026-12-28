@@ -35,6 +35,7 @@ export default function AdsCreateReview({
   isCreating,
   onClose,
   onConfirm,
+  pixel,
 }: AdsCreateReviewProps) {
   const translate = useTranslations('pages.adsManager.create');
   const locale = useLocale();
@@ -42,7 +43,23 @@ export default function AdsCreateReview({
   const ads = listDraftAds(draft);
   const count = ads.length;
   const facts = [
+    {
+      label: translate('goal.label'),
+      value: draft.goal && translate(`goal.${draft.goal}.title`),
+    },
+    ...(pixel
+      ? [
+          {
+            label: translate('pixel.label'),
+            value:
+              pixel.name === pixel.id
+                ? pixel.id
+                : `${pixel.name} (${pixel.id})`,
+          },
+        ]
+      : []),
     { label: translate('review.account'), value: accountName },
+    { label: translate('review.currency'), value: currency },
     { label: translate('review.ads'), value: translate('adCount', { count }) },
     { label: translate('name'), value: draft.name },
     ...(count === 1

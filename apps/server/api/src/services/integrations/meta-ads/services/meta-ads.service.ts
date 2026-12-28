@@ -52,7 +52,15 @@ import {
   metaInsightsQuery,
   normalizeMetaInsights,
 } from '@api/services/integrations/meta-ads/utils/meta-insights.util';
-import type { MetaDraftDefaults } from '@genfeedai/contracts/interfaces';
+import {
+  META_PIXEL_FIELDS,
+  type MetaGraphPixel,
+  readMetaPixels,
+} from '@api/services/integrations/meta-ads/utils/meta-pixel.util';
+import type {
+  MetaAdPixel,
+  MetaDraftDefaults,
+} from '@genfeedai/contracts/interfaces';
 import { sleep } from '@genfeedai/helpers/async/sleep';
 import {
   getIntegrationProviderDefinition,
@@ -240,6 +248,25 @@ export class MetaAdsService {
         getMetaBudgetOffset(account.currency),
       ),
     };
+  }
+
+  /** Every pixel this ad account can use for its ads. */
+  async listAdPixels(
+    accessToken: string,
+    adAccountId: string,
+  ): Promise<MetaAdPixel[]> {
+    try {
+      const pixels = await this.listGraphPages<MetaGraphPixel>(
+        accessToken,
+        `${adAccountId}/adspixels`,
+        { fields: META_PIXEL_FIELDS, limit: 100 },
+        true,
+      );
+      return readMetaPixels(pixels);
+    } catch (error: unknown) {
+      this.loggerService.error('Meta pixels could not be read', error);
+      throw error;
+    }
   }
 
   async getAdAccounts(accessToken: string): Promise<MetaAdAccount[]> {
@@ -819,6 +846,12 @@ export class MetaAdsService {
         data,
         await this.buildAccountBudget(accessToken, adAccountId, params),
       );
+      if (params.promotedObject) {
+        data.promoted_object = JSON.stringify({
+          custom_event_type: params.promotedObject.customEventType,
+          pixel_id: params.promotedObject.pixelId,
+        });
+      }
       if (params.startTime) {
         data.start_time = params.startTime;
       }

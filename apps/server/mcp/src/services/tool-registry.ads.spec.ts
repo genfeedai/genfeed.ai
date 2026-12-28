@@ -104,6 +104,8 @@ describe('Meta MCP changes', () => {
       adAccountId: 'act_1',
       name: 'Draft',
       specialAdCategories: ['HOUSING'],
+      goal: 'SALES',
+      pixelId: '111',
       assetIds: ['one', 'two'],
       headline: 'Headline',
       body: 'Copy',
@@ -113,6 +115,14 @@ describe('Meta MCP changes', () => {
     expect(approvalFacts(pending)).toContainEqual({
       label: 'Special ad category',
       value: 'Housing',
+    });
+    expect(approvalFacts(pending)).toContainEqual({
+      label: 'Goal',
+      value: 'Sales',
+    });
+    expect(approvalFacts(pending)).toContainEqual({
+      label: 'Pixel',
+      value: '111',
     });
     expect(JSON.stringify(pending.content)).toContain(
       'Special ad category: Housing',
