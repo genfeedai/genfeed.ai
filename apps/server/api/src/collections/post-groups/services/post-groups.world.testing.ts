@@ -159,10 +159,16 @@ export function createPostGroupsWorld() {
     onEnqueue: (_job: Row): void => {},
     /** The brand policy check of a post; throw to refuse the post. */
     onPolicyCheck: async (_post: Row): Promise<void> => {},
+    /** Answers the SQL of the release list and of the post numbers. */
+    onRawQuery: (_statement: { sql: string; values: unknown[] }): Row[] => [],
   };
 
   const client = createInMemoryPrisma(tables, {
-    methods: { $executeRaw: async () => 0, $queryRaw: async () => [] },
+    methods: {
+      $executeRaw: async () => 0,
+      $queryRaw: async (statement: { sql: string; values: unknown[] }) =>
+        world.onRawQuery(statement),
+    },
   }) as { $transaction: (work: unknown) => Promise<unknown> } & Row;
   const prisma = new Proxy(client, {
     get: (known, name: string) =>
