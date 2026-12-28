@@ -1,10 +1,8 @@
 import { ConfigService } from '@files/config/config.service';
 import { FilesProcessingController } from '@files/controllers/files-processing.controller';
-import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import { FilesService } from '@files/services/files/files.service';
 import { ImagesSplitService } from '@files/services/images/images-split.service';
 import { VideoThumbnailService } from '@files/services/thumbnails/video-thumbnail.service';
-import { UploadService } from '@files/services/upload/upload.service';
 import type { StorageProvider } from '@genfeedai/storage';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpException, HttpStatus } from '@nestjs/common';
@@ -41,7 +39,6 @@ describe('FilesProcessingController direct-to-S3 split-image', () => {
     getUrl: ReturnType<typeof vi.fn>;
     upload: ReturnType<typeof vi.fn>;
   };
-  let uploadService: { uploadToS3: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -53,21 +50,18 @@ describe('FilesProcessingController direct-to-S3 split-image', () => {
       getUrl: vi.fn((key: string) => `https://cdn.genfeed.ai/${key}`),
       upload: vi.fn(async (_buf: Buffer, key: string) => key),
     };
-    uploadService = { uploadToS3: vi.fn() };
 
     controller = new FilesProcessingController(
       {} as ConfigService,
-      {} as FFmpegService,
       {} as FilesService,
       new ImagesSplitService(logger),
       logger,
-      uploadService as unknown as UploadService,
       {} as VideoThumbnailService,
       storage as unknown as StorageProvider,
     );
   });
 
-  it('crops a real contact sheet once and uploads JPEG frames directly to storage without base64 bounce-back or UploadService re-encoding', async () => {
+  it('crops a real contact sheet once and uploads JPEG frames directly to storage without base64 bounce-back', async () => {
     const sheetBuffer = await createContactSheetBuffer(400, 400);
     downloadPublicMedia.mockResolvedValueOnce(sheetBuffer);
 
@@ -90,7 +84,6 @@ describe('FilesProcessingController direct-to-S3 split-image', () => {
       uploadType: 'images',
     });
 
-    expect(uploadService.uploadToS3).not.toHaveBeenCalled();
     expect(result.count).toBe(4);
     expect(result.gridRows).toBe(2);
     expect(result.gridCols).toBe(2);

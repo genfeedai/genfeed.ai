@@ -8,6 +8,7 @@ import { FilesMetadataController } from '@files/controllers/files-metadata.contr
 import { FilesProcessingController } from '@files/controllers/files-processing.controller';
 import { FilesStorageController } from '@files/controllers/files-storage.controller';
 import { FilesTrendPlaybackController } from '@files/controllers/files-trend-playback.controller';
+import { FilesVideoQaController } from '@files/controllers/files-video-qa.controller';
 import { TempFileCleanupCron } from '@files/cron/temp-file-cleanup.cron';
 import { EditorRenderQueueService } from '@files/queues/editor-render-queue.service';
 import { FileQueueService } from '@files/queues/file-queue.service';
@@ -93,6 +94,7 @@ describe('FilesController', () => {
   type TestFilesController = PublicController<FilesController> &
     PublicController<FilesMetadataController> &
     PublicController<FilesProcessingController> &
+    PublicController<FilesVideoQaController> &
     PublicController<FilesStorageController> &
     PublicController<FilesTrendPlaybackController>;
 
@@ -387,6 +389,7 @@ describe('FilesController', () => {
         FilesProcessingController,
         FilesStorageController,
         FilesTrendPlaybackController,
+        FilesVideoQaController,
       ],
       providers: [
         { provide: ConfigService, useValue: mockConfigService },
@@ -417,6 +420,9 @@ describe('FilesController', () => {
     );
     const processingController = module.get<FilesProcessingController>(
       FilesProcessingController,
+    );
+    const videoQaController = module.get<FilesVideoQaController>(
+      FilesVideoQaController,
     );
     const trendPlaybackController = module.get<FilesTrendPlaybackController>(
       FilesTrendPlaybackController,
@@ -450,7 +456,7 @@ describe('FilesController', () => {
       getQueueStats: jobsController.getQueueStats.bind(jobsController),
       getTempFile: metadataController.getTempFile.bind(metadataController),
       inspectVideoQa:
-        processingController.inspectVideoQa.bind(processingController),
+        videoQaController.inspectVideoQa.bind(videoQaController),
       processFile: jobsController.processFile.bind(jobsController),
       processHookRemix: jobsController.processHookRemix.bind(jobsController),
       processImage: jobsController.processImage.bind(jobsController),
