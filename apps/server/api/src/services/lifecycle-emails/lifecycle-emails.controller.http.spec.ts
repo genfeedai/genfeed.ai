@@ -1,4 +1,4 @@
-import { createLegacyEmailLinkRewrite } from '@api/common/middleware/legacy-email-link.middleware';
+import { createLegacyUnsubscribeLinkRewrite } from '@api/common/middleware/legacy-unsubscribe-link.middleware';
 import { LifecycleEmailDeliveryService } from '@api/services/lifecycle-emails/lifecycle-email-delivery.service';
 import { LifecycleEmailsController } from '@api/services/lifecycle-emails/lifecycle-emails.controller';
 import type { INestApplication } from '@nestjs/common';
@@ -20,7 +20,7 @@ describe('lifecycle email unsubscribe link over HTTP', () => {
 
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix('v1');
-    app.use(createLegacyEmailLinkRewrite('v1'));
+    app.use(createLegacyUnsubscribeLinkRewrite('v1'));
     await app.init();
   });
 

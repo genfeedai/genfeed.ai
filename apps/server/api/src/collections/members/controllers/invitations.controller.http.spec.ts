@@ -1,6 +1,6 @@
 import { InvitationsController } from '@api/collections/members/controllers/invitations.controller';
 import { InvitationService } from '@api/collections/members/services/invitation.service';
-import { createLegacyEmailLinkRewrite } from '@api/common/middleware/legacy-email-link.middleware';
+import { createLegacyUnsubscribeLinkRewrite } from '@api/common/middleware/legacy-unsubscribe-link.middleware';
 import { asConfigService } from '@libs/config/config.mock';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -32,7 +32,7 @@ describe('invitation email link over HTTP', () => {
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix('v1');
     if (rewriteLegacyLinks) {
-      app.use(createLegacyEmailLinkRewrite('v1'));
+      app.use(createLegacyUnsubscribeLinkRewrite('v1'));
     }
     await app.init();
 

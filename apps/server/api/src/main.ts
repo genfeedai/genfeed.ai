@@ -29,7 +29,7 @@ import {
 import { createLazyBullBoardRouter } from '@api/bull-board/lazy-bull-board-router';
 import { RedisCacheInterceptor } from '@api/cache/redis/redis-cache.interceptor';
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
-import { createLegacyEmailLinkRewrite } from '@api/common/middleware/legacy-email-link.middleware';
+import { createLegacyUnsubscribeLinkRewrite } from '@api/common/middleware/legacy-unsubscribe-link.middleware';
 import { createShortLinkHostRewrite } from '@api/common/middleware/short-link-host.middleware';
 import { BULL_BOARD_QUEUE_NAMES } from '@api/config/bull-board-queue-names';
 import { DocsService } from '@api/endpoints/docs/docs.service';
@@ -263,7 +263,7 @@ async function main() {
         API_GLOBAL_PREFIX,
       ),
     );
-    app.use(createLegacyEmailLinkRewrite(API_GLOBAL_PREFIX));
+    app.use(createLegacyUnsubscribeLinkRewrite(API_GLOBAL_PREFIX));
 
     // Internal routes are reachable only over the private network; anything the
     // public ALB forwarded to them is refused before any parsing or auth.
