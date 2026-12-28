@@ -3,13 +3,19 @@ import { MergeCharacterDto } from '@api/collections/personas/dto/character-lifec
 import { CharacterReferenceBrandDto } from '@api/collections/personas/dto/character-references.dto';
 import { CharacterLifecycleService } from '@api/collections/personas/services/character-lifecycle.service';
 import { PersonaReferencesService } from '@api/collections/personas/services/persona-references.service';
-import { toPersonaReferenceScope } from '@api/collections/personas/utils/persona-reference-scope.util';
+import {
+  toPersonaReferenceReadScope,
+  toPersonaReferenceScope,
+} from '@api/collections/personas/utils/persona-reference-scope.util';
+import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { API_KEY_BRAND_EDIT_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
 import { EntityIdUtil } from '@api/helpers/utils/entity-id/entity-id.util';
+import { MemberRole } from '@genfeedai/contracts';
 import type {
   CharacterMergePreview,
   CharacterReferenceItem,
@@ -42,6 +48,7 @@ export class CharacterLifecycleController {
   ) {}
 
   @Get(':id/usage')
+  @TenantReadPolicy('selected')
   @RequiredScopes(...API_KEY_BRAND_EDIT_SCOPES)
   async getUsage(
     @Req() request: Request,
@@ -51,13 +58,14 @@ export class CharacterLifecycleController {
   ): Promise<{ data: CharacterUsage }> {
     return {
       data: await this.lifecycle.getUsage({
-        ...toPersonaReferenceScope(request, user, query.brandId),
+        ...toPersonaReferenceReadScope(request, user, query.brandId),
         personaId: EntityIdUtil.validate(id, 'personaId'),
       }),
     };
   }
 
   @Get(':id/merge')
+  @TenantReadPolicy('selected')
   @RequiredScopes(...API_KEY_BRAND_EDIT_SCOPES)
   async previewMerge(
     @Req() request: Request,
@@ -67,7 +75,7 @@ export class CharacterLifecycleController {
   ): Promise<{ data: CharacterMergePreview }> {
     return {
       data: await this.lifecycle.previewMerge({
-        ...toPersonaReferenceScope(request, user, query.brandId),
+        ...toPersonaReferenceReadScope(request, user, query.brandId),
         duplicateId: query.duplicateId,
         personaId: EntityIdUtil.validate(id, 'personaId'),
       }),
@@ -76,6 +84,12 @@ export class CharacterLifecycleController {
 
   /** Returns the kept character's pictures in their new order. */
   @Post(':id/merge')
+  @RolesDecorator(
+    MemberRole.OWNER,
+    MemberRole.ADMIN,
+    MemberRole.CREATOR,
+    MemberRole.USER,
+  )
   @RequiredScopes(...API_KEY_BRAND_EDIT_SCOPES)
   @HttpCode(HttpStatus.OK)
   async merge(

@@ -10,6 +10,7 @@ import { PersonaGrantReadService } from '@api/collections/personas/services/pers
 import { PersonaReferencesService } from '@api/collections/personas/services/persona-references.service';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import { BrandLimitInterceptor } from '@api/helpers/interceptors/brand-limit/brand-limit.interceptor';
+import { runWithTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   IngredientCategory,
@@ -82,6 +83,7 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
           : {}),
         brandId: brandB,
         id,
+        isSuperAdmin: Boolean(req.headers['x-open-organization']),
         organizationId: org,
         userId: id,
       } as AuthenticatedUser;
@@ -91,10 +93,25 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
 
   @Injectable()
   class TenantInterceptor implements NestInterceptor {
-    intercept(_: ExecutionContext, next: CallHandler): Observable<unknown> {
+    // A platform admin's read runs in the organization they opened.
+    intercept(
+      context: ExecutionContext,
+      next: CallHandler,
+    ): Observable<unknown> {
+      const { headers } = context.switchToHttp().getRequest();
+      const opened = headers['x-open-organization'];
       return new Observable((subscriber) =>
-        runWithTenantContext({ organizationId: org }, () =>
-          next.handle().subscribe(subscriber),
+        runWithTenantContext({ organizationId: opened ?? org }, () =>
+          opened
+            ? runWithTenantReadScope(
+                {
+                  brandId: otherBrand,
+                  isOrganizationOverride: true,
+                  organizationId: opened,
+                },
+                () => next.handle().subscribe(subscriber),
+              )
+            : next.handle().subscribe(subscriber),
         ),
       );
     }
@@ -405,6 +422,37 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
     });
   });
 
+  it('leads every earlier merge to the kept character, however many there are', async () => {
+    const duplicate = await createCharacter({ handle: 'anna-2' });
+    const kept = await createCharacter({ handle: 'anna' });
+    const earlierMergeCount = 201;
+    await raw.persona.createMany({
+      data: Array.from({ length: earlierMergeCount }, (_, index) => ({
+        brandId: brandB,
+        config: { mergedInto: duplicate.id },
+        handle: `anna-old-${index}`,
+        isDeleted: true,
+        label: 'Anna',
+        organizationId: org,
+        userId: member,
+      })),
+    });
+
+    await call(member, 'post', `/personas/${kept.id}/merge`)
+      .send({ duplicateId: duplicate.id })
+      .expect(200);
+
+    const countLeadingTo = (id: string) =>
+      raw.persona.count({
+        where: {
+          config: { equals: id, path: ['mergedInto'] },
+          organizationId: org,
+        },
+      });
+    await expect(countLeadingTo(duplicate.id)).resolves.toBe(0);
+    await expect(countLeadingTo(kept.id)).resolves.toBe(earlierMergeCount + 1);
+  });
+
   it('keeps the first pictures up to the cap and names the rest', async () => {
     const kept = await createCharacter({
       handle: 'anna',
@@ -524,8 +572,11 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
     await call(owner, 'post', `/personas/${mine.id}/merge`)
       .send({ duplicateId: foreign.id })
       .expect(404);
-    for (const brandId of [brandA, otherBrand]) {
-      const other = await createCharacter({ handle: `bob-${brandId[0]}` });
+    for (const [handle, brandId] of [
+      ['bob', brandA],
+      ['bob-2', otherBrand],
+    ]) {
+      const other = await createCharacter({ handle });
       const response = await call(
         member,
         'post',
@@ -567,6 +618,29 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
     await call(owner, 'post', `/personas/${duplicate.id}/merge`)
       .send({ duplicateId: kept.id })
       .expect(200);
+  });
+
+  it('reads the organization a platform admin opened, not their own', async () => {
+    const fields = { brandId: otherBrand, organizationId: otherOrg };
+    const kept = await createCharacter({ ...fields, handle: 'anna' });
+    const duplicate = await createCharacter({ ...fields, handle: 'anna-2' });
+
+    const usage = await call(owner, 'get', `/personas/${kept.id}/usage`)
+      .set('x-open-organization', otherOrg)
+      .expect(200);
+    expect(usage.body.data.pictureCount).toBe(1);
+
+    const preview = await call(
+      owner,
+      'get',
+      `/personas/${kept.id}/merge?duplicateId=${duplicate.id}`,
+    )
+      .set('x-open-organization', otherOrg)
+      .expect(200);
+    expect(preview.body.data.referenceIngredientIds).toEqual([
+      ...kept.pictures,
+      ...duplicate.pictures,
+    ]);
   });
 
   it('deletes a character and leaves its pictures in the Library', async () => {

@@ -8,6 +8,7 @@ import { scopedWhere } from '@api/tenancy/scoped-where';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import { MAX_CHARACTER_REFERENCES } from '@genfeedai/contracts/constants';
 import { getFullBrandLimit } from '@libs/prisma/brand-limit.context';
+import { traced } from '@libs/tracing/traced';
 
 /**
  * `references` select for a persona read: position order, with the
@@ -179,27 +180,30 @@ export async function loadOrderedReferenceIds(
  * Which of the files are pictures of a Library element the brand may use. None
  * for work a limited key saved before keys could use shared elements.
  */
-export async function findSharedElementImageIds(
-  client: Pick<PrismaService, 'libraryElementReference'>,
-  organizationId: string,
-  brandId: string | null | undefined,
-  ingredientIds: readonly string[],
-): Promise<string[]> {
-  const limit = getFullBrandLimit();
-  if (!brandId || (limit && !limit.sharedCharactersIn)) {
-    return [];
-  }
-  const references = await client.libraryElementReference.findMany({
-    distinct: ['ingredientId'],
-    select: { ingredientId: true },
-    take: ingredientIds.length,
-    where: {
-      element: {
-        is: scopedWhere(organizationId, brandAvailabilityWhere(brandId)),
+export const findSharedElementImageIds = traced(
+  'findSharedElementImageIds',
+  async (
+    client: Pick<PrismaService, 'libraryElementReference'>,
+    organizationId: string,
+    brandId: string | null | undefined,
+    ingredientIds: readonly string[],
+  ): Promise<string[]> => {
+    const limit = getFullBrandLimit();
+    if (!brandId || (limit && !limit.sharedCharactersIn)) {
+      return [];
+    }
+    const references = await client.libraryElementReference.findMany({
+      distinct: ['ingredientId'],
+      select: { ingredientId: true },
+      take: ingredientIds.length,
+      where: {
+        element: {
+          is: scopedWhere(organizationId, brandAvailabilityWhere(brandId)),
+        },
+        ingredientId: { in: [...ingredientIds] },
+        organizationId,
       },
-      ingredientId: { in: [...ingredientIds] },
-      organizationId,
-    },
-  });
-  return references.map((reference) => reference.ingredientId);
-}
+    });
+    return references.map((reference) => reference.ingredientId);
+  },
+);

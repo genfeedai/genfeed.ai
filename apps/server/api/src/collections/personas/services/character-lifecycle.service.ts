@@ -39,6 +39,9 @@ import { runSharedCharacterCheck } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
+/** Earlier merges redirected per read; reads repeat until none are left. */
+const EARLIER_MERGES_PER_READ = 100;
+
 function hasVoice(
   persona: Pick<MergePersonaRow, 'voiceExternalId' | 'voiceIngredientId'>,
 ): boolean {
@@ -351,25 +354,30 @@ export class CharacterLifecycleService {
       },
       where: scopedWhere(organizationId, { id: duplicate.id }),
     });
-    // What was merged into the duplicate before now leads to the kept one.
-    const earlier = await tx.persona.findMany({
-      select: { config: true, id: true },
-      where: scopedWhere(organizationId, {
-        config: { equals: duplicate.id, path: [MERGED_INTO_KEY] },
-        isDeleted: true,
-      }),
-    });
-    for (const row of earlier) {
-      await tx.persona.update({
-        data: {
-          config: {
-            ...readPersonaConfig(row.config),
-            [MERGED_INTO_KEY]: personaId,
-          } as Prisma.InputJsonObject,
-        },
-        where: scopedWhere(organizationId, { id: row.id, isDeleted: true }),
+    // What was merged into the duplicate before now leads to the kept one. A
+    // moved row no longer matches, so each read returns the next ones.
+    let earlier: { config: unknown; id: string }[];
+    do {
+      earlier = await tx.persona.findMany({
+        select: { config: true, id: true },
+        take: EARLIER_MERGES_PER_READ,
+        where: scopedWhere(organizationId, {
+          config: { equals: duplicate.id, path: [MERGED_INTO_KEY] },
+          isDeleted: true,
+        }),
       });
-    }
+      for (const row of earlier) {
+        await tx.persona.update({
+          data: {
+            config: {
+              ...readPersonaConfig(row.config),
+              [MERGED_INTO_KEY]: personaId,
+            } as Prisma.InputJsonObject,
+          },
+          where: scopedWhere(organizationId, { id: row.id, isDeleted: true }),
+        });
+      }
+    } while (earlier.length === EARLIER_MERGES_PER_READ);
   }
 
   /** Name, handle and own details stay; only gaps are filled. */

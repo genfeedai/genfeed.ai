@@ -7,6 +7,7 @@ import type {
   CharacterAvailability,
   PersonaAvailabilityFields,
 } from '@genfeedai/contracts/interfaces';
+import { traced } from '@libs/tracing/traced';
 
 /**
  * `Persona.config` key of a deleted duplicate, naming the character it was
@@ -22,7 +23,7 @@ export function readPersonaConfig(config: unknown): Record<string, unknown> {
     : {};
 }
 
-export function readMergedInto(config: unknown): string | null {
+function readMergedInto(config: unknown): string | null {
   const id = readPersonaConfig(config)[MERGED_INTO_KEY];
   return typeof id === 'string' && id ? id : null;
 }
@@ -63,17 +64,20 @@ export function mergedAvailability(
 }
 
 /** The character an id stands for now; the same id when it was never merged. */
-export async function followMergedPersonaId(
-  client: PersonaReader,
-  organizationId: string,
-  personaId: string,
-): Promise<string> {
-  const merged = await client.persona.findFirst({
-    select: { config: true },
-    where: scopedWhere(organizationId, { id: personaId, isDeleted: true }),
-  });
-  return (merged && readMergedInto(merged.config)) || personaId;
-}
+export const followMergedPersonaId = traced(
+  'followMergedPersonaId',
+  async (
+    client: PersonaReader,
+    organizationId: string,
+    personaId: string,
+  ): Promise<string> => {
+    const merged = await client.persona.findFirst({
+      select: { config: true },
+      where: scopedWhere(organizationId, { id: personaId, isDeleted: true }),
+    });
+    return (merged && readMergedInto(merged.config)) || personaId;
+  },
+);
 
 /**
  * Which character each handle of a merged duplicate stands for, in the brands
@@ -113,61 +117,67 @@ async function findMergedHandles(
  * before the merge still finds the person. The kept character must itself be
  * active and usable by the brand.
  */
-export async function findMergedHandleRows(
-  client: PersonaReader,
-  params: {
-    brandId: string;
-    handles: readonly string[];
-    organizationId: string;
-  },
-) {
-  const keptIdByHandle = await findMergedHandles(client, params);
-  if (keptIdByHandle.size === 0) {
-    return [];
-  }
-  const kept = await client.persona.findMany({
-    select: {
-      avatarIngredientId: true,
-      id: true,
-      references: PERSONA_REFERENCES_SELECT,
+export const findMergedHandleRows = traced(
+  'findMergedHandleRows',
+  async (
+    client: PersonaReader,
+    params: {
+      brandId: string;
+      handles: readonly string[];
+      organizationId: string;
     },
-    where: scopedWhere(params.organizationId, {
-      AND: [brandAvailabilityWhere(params.brandId)],
-      id: { in: [...new Set(keptIdByHandle.values())] },
-      status: PersonaStatus.ACTIVE,
-    }),
-  });
-  return [...keptIdByHandle].flatMap(([handle, keptId]) => {
-    const row = kept.find((candidate) => candidate.id === keptId);
-    return row ? [{ ...row, handle }] : [];
-  });
-}
+  ) => {
+    const keptIdByHandle = await findMergedHandles(client, params);
+    if (keptIdByHandle.size === 0) {
+      return [];
+    }
+    const kept = await client.persona.findMany({
+      select: {
+        avatarIngredientId: true,
+        id: true,
+        references: PERSONA_REFERENCES_SELECT,
+      },
+      where: scopedWhere(params.organizationId, {
+        AND: [brandAvailabilityWhere(params.brandId)],
+        id: { in: [...new Set(keptIdByHandle.values())] },
+        status: PersonaStatus.ACTIVE,
+      }),
+    });
+    return [...keptIdByHandle].flatMap(([handle, keptId]) => {
+      const row = kept.find((candidate) => candidate.id === keptId);
+      return row ? [{ ...row, handle }] : [];
+    });
+  },
+);
 
 /** The duplicates merged into each of the given characters. */
-export async function findMergedDuplicates(
-  client: PersonaReader,
-  organizationId: string,
-  keptIds: readonly string[],
-): Promise<Map<string, { handle: string | null; id: string }[]>> {
-  const byKeptId = new Map<string, { handle: string | null; id: string }[]>();
-  if (keptIds.length === 0) {
-    return byKeptId;
-  }
-  const rows = await client.persona.findMany({
-    orderBy: { updatedAt: 'asc' },
-    select: { config: true, handle: true, id: true },
-    where: scopedWhere(organizationId, {
-      isDeleted: true,
-      OR: keptIds.map((id) => ({
-        config: { equals: id, path: [MERGED_INTO_KEY] },
-      })),
-    }),
-  });
-  for (const { config, handle, id } of rows) {
-    const keptId = readMergedInto(config);
-    if (keptId) {
-      byKeptId.set(keptId, [...(byKeptId.get(keptId) ?? []), { handle, id }]);
+export const findMergedDuplicates = traced(
+  'findMergedDuplicates',
+  async (
+    client: PersonaReader,
+    organizationId: string,
+    keptIds: readonly string[],
+  ): Promise<Map<string, { handle: string | null; id: string }[]>> => {
+    const byKeptId = new Map<string, { handle: string | null; id: string }[]>();
+    if (keptIds.length === 0) {
+      return byKeptId;
     }
-  }
-  return byKeptId;
-}
+    const rows = await client.persona.findMany({
+      orderBy: { updatedAt: 'asc' },
+      select: { config: true, handle: true, id: true },
+      where: scopedWhere(organizationId, {
+        isDeleted: true,
+        OR: keptIds.map((id) => ({
+          config: { equals: id, path: [MERGED_INTO_KEY] },
+        })),
+      }),
+    });
+    for (const { config, handle, id } of rows) {
+      const keptId = readMergedInto(config);
+      if (keptId) {
+        byKeptId.set(keptId, [...(byKeptId.get(keptId) ?? []), { handle, id }]);
+      }
+    }
+    return byKeptId;
+  },
+);
