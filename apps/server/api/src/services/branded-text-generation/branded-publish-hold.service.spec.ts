@@ -1,3 +1,4 @@
+import { BRAND_POLICY_TEXT_TOO_LONG_DETAIL } from '@api/services/brand-publish-policy/brand-policy-check.constants';
 import type {
   BrandPolicyDraftFacts,
   BrandPostCapScope,
@@ -130,6 +131,21 @@ describe('BrandedPublishHoldService', () => {
       detail: expect.stringContaining('Resume the existing release'),
     });
     expect(JSON.stringify(error.getResponse())).not.toContain('private text');
+  });
+
+  it('says a draft is too long for the check instead of asking to try again', () => {
+    const error = new BrandedPublishHoldException({
+      brandId: 'brand-1',
+      reason: 'policy_violation',
+      violations: [
+        {
+          detail: BRAND_POLICY_TEXT_TOO_LONG_DETAIL,
+          rule: 'policy_judge_unavailable',
+        },
+      ],
+    });
+
+    expect(error.message).toContain('too long for the brand Policy check');
   });
 
   it.each([
