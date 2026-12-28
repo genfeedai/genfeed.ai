@@ -26,6 +26,7 @@ import { Input, type InputProps } from '@ui/primitives/input';
 import { Textarea } from '@ui/primitives/textarea';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useRef, useState } from 'react';
+import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 
 /**
  * A read-only value with its copy button. `Field` hands its id and help text
@@ -163,6 +164,10 @@ export default function FacebookLiveDialog({
   return (
     <Dialog onOpenChange={handleOpenChange} open={open}>
       <DialogContent>
+        <UnsavedChanges
+          isDirty={isBusy || live?.state === 'live'}
+          kind="live"
+        />
         <DialogHeader>
           <DialogTitle>{translate('title')}</DialogTitle>
           <DialogDescription>

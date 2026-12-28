@@ -202,8 +202,12 @@ export interface ApiKeyConnectFormFields {
 
 export interface ApiKeyConnectDialogProps {
   brandId: string;
-  /** Runs after the credential is stored, to reload the brand's accounts. */
-  onConnected: () => void | Promise<void>;
+  /**
+   * Runs after the credential is stored, to reload the brand's accounts.
+   * `isFormCurrent` is false when the member had already left that form: what
+   * they opened since must stay open.
+   */
+  onConnected: (isFormCurrent: boolean) => void | Promise<void>;
   onOpenChange: (open: boolean) => void;
   open: boolean;
   /** Kept after close so the form does not change while it animates out. */

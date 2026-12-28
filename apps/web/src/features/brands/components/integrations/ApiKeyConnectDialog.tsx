@@ -129,13 +129,14 @@ export default function ApiKeyConnectDialog({
           ? { publicationId: trimmedPublicationId }
           : {}),
       });
-      if (isCurrent()) {
+      const isFormCurrent = isCurrent();
+      if (isFormCurrent) {
         NotificationsService.getInstance().success(
           translate(`${messages}.connected`),
         );
         handleOpenChange(false);
       }
-      await onConnected();
+      await onConnected(isFormCurrent);
     } catch (error) {
       logger.error(`Failed to connect ${target.servicePath}`, error);
       if (isCurrent()) {

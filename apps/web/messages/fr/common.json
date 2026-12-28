@@ -341,7 +341,13 @@
       "title": "Quitter sans enregistrer ?",
       "message": "Vos modifications sur cette page ne sont pas enregistrées. Elles seront perdues.",
       "stay": "Continuer la modification",
-      "discard": "Quitter sans enregistrer"
+      "discard": "Quitter sans enregistrer",
+      "live": {
+        "title": "Quitter cette vidéo en direct ?",
+        "message": "Vous perdrez sa clé de diffusion et ne pourrez plus l’arrêter d’ici. Elle reste en direct sur Facebook jusqu’à ce que vous l’arrêtiez là-bas.",
+        "stay": "Rester",
+        "discard": "Quitter"
+      }
     },
     "scope": {
       "switchOrganization": "Changer d’organisation, {name}",

@@ -341,7 +341,13 @@
       "title": "Ohne Speichern verlassen?",
       "message": "Ihre Änderungen auf dieser Seite sind nicht gespeichert. Sie gehen verloren.",
       "stay": "Weiter bearbeiten",
-      "discard": "Ohne Speichern verlassen"
+      "discard": "Ohne Speichern verlassen",
+      "live": {
+        "title": "Dieses Live-Video verlassen?",
+        "message": "Der Streamschlüssel geht verloren und Sie können das Video hier nicht mehr beenden. Es bleibt auf Facebook live, bis Sie es dort beenden.",
+        "stay": "Bleiben",
+        "discard": "Verlassen"
+      }
     },
     "scope": {
       "switchOrganization": "Organisation wechseln, {name}",

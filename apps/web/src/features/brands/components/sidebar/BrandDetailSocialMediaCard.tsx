@@ -409,8 +409,10 @@ export default function BrandDetailSocialMediaCard({
       />
       <ApiKeyConnectDialog
         brandId={brandId}
-        onConnected={async () => {
-          setIsConnectAccountModalOpen(false);
+        onConnected={async (isFormCurrent) => {
+          if (isFormCurrent) {
+            setIsConnectAccountModalOpen(false);
+          }
           await Promise.all([onRefresh?.(), refreshBrands()]);
         }}
         onOpenChange={setIsApiKeyConnectOpen}

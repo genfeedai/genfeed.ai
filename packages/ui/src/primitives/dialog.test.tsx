@@ -269,6 +269,54 @@ describe('DialogWindow', () => {
     expect(onWindowChange).toHaveBeenCalledExactlyOnceWith(false);
   });
 
+  it('hands focus back to the opener inside the dialog under it', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Rotate' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(screen.getByRole('button', { name: 'No' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Continue' })).toHaveFocus(),
+    );
+  });
+
+  it('lets a dialog keep itself open on Escape, as in a modal', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    const onWindowChange = vi.fn();
+    render(
+      <Dialog onOpenChange={onWindowChange} open>
+        <DialogContent>
+          <DialogTitle>Settings</DialogTitle>
+          <DialogWindow backLabel="Back">
+            <Dialog onOpenChange={onOpenChange} open>
+              <DialogContent
+                onEscapeKeyDown={(event) => {
+                  if (event.target instanceof HTMLInputElement) {
+                    event.preventDefault();
+                  }
+                }}
+              >
+                <DialogTitle>Edit caption</DialogTitle>
+                <input aria-label="Caption" />
+              </DialogContent>
+            </Dialog>
+          </DialogWindow>
+        </DialogContent>
+      </Dialog>,
+    );
+
+    await user.click(await screen.findByLabelText('Caption'));
+    await user.keyboard('{Escape}');
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('heading', { name: 'Edit caption' }));
+    await user.keyboard('{Escape}');
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+    expect(onWindowChange).not.toHaveBeenCalled();
+  });
+
   it('closes from a close control inside the dialog', async () => {
     const user = userEvent.setup();
     render(<App />);

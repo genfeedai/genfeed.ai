@@ -29,7 +29,7 @@ import { Button } from './button';
 interface DialogWindowSlot {
   outlet: HTMLElement;
   /** Shows a dialog over the page. Returns what takes it off again. */
-  show: (id: string, close: () => void) => () => void;
+  show: (id: string, onEscape: (event: KeyboardEvent) => void) => () => void;
 }
 
 /**
@@ -56,11 +56,11 @@ const WindowDialogContext = createContext<{
 } | null>(null);
 
 /**
- * Set by the window inside a modal: closes its top dialog and says whether
- * there was one, so Escape reaches the modal itself only once none is open.
+ * Set by the window inside a modal: hands Escape to its top dialog and says
+ * whether there was one, so Escape reaches the modal itself only once none is open.
  */
 const CloseTopDialogContext = createContext<RefObject<
-  (() => boolean) | null
+  ((event: KeyboardEvent) => boolean) | null
 > | null>(null);
 
 /** The mounted window, for dialogs whose React tree sits outside it. */
@@ -99,33 +99,35 @@ function DialogWindow({
   children: ReactNode;
 }) {
   const [outlet, setOutlet] = useState<HTMLElement | null>(null);
-  const [dialogs, setDialogs] = useState<{ close: () => void; id: string }[]>(
-    [],
-  );
-  const windowRef = useRef<HTMLDivElement>(null);
+  const [dialogs, setDialogs] = useState<
+    { id: string; onEscape: (event: KeyboardEvent) => void }[]
+  >([]);
   const closeTopRef = use(CloseTopDialogContext);
   const topDialog = dialogs.at(-1);
   const topId = topDialog?.id ?? null;
 
-  const show = useCallback((id: string, close: () => void) => {
-    const opener = document.activeElement;
-    setDialogs((current) => [...current, { close, id }]);
-    return () => {
-      setDialogs((current) => current.filter((dialog) => dialog.id !== id));
-      // Once the page is interactive again: an inert element takes no focus.
-      // Only while focus fell back to something around the window, not when an
-      // action already moved it.
-      requestAnimationFrame(() => {
-        if (
-          opener instanceof HTMLElement &&
-          opener.isConnected &&
-          document.activeElement?.contains(windowRef.current)
-        ) {
-          opener.focus({ preventScroll: true });
-        }
-      });
-    };
-  }, []);
+  const show = useCallback(
+    (id: string, onEscape: (event: KeyboardEvent) => void) => {
+      const opener = document.activeElement;
+      setDialogs((current) => [...current, { id, onEscape }]);
+      return () => {
+        setDialogs((current) => current.filter((dialog) => dialog.id !== id));
+        // Once the page is interactive again: an inert element takes no focus.
+        // Only while focus fell back to something around the opener (the modal,
+        // or the dialog now on top), not when an action already moved it.
+        requestAnimationFrame(() => {
+          if (
+            opener instanceof HTMLElement &&
+            opener.isConnected &&
+            document.activeElement?.contains(opener)
+          ) {
+            opener.focus({ preventScroll: true });
+          }
+        });
+      };
+    },
+    [],
+  );
   const slot = useMemo(
     () => (outlet ? { outlet, show } : null),
     [outlet, show],
@@ -150,8 +152,8 @@ function DialogWindow({
   // use-effect-audit: ignore hands Escape of the surrounding modal to the top dialog
   useLayoutEffect(() => {
     if (!closeTopRef) return;
-    closeTopRef.current = () => {
-      topDialog?.close();
+    closeTopRef.current = (event) => {
+      topDialog?.onEscape(event);
       return Boolean(topDialog);
     };
     return () => {
@@ -162,10 +164,7 @@ function DialogWindow({
   return (
     <DialogWindowContext value={slot}>
       <TopWindowDialogContext value={top}>
-        <div
-          className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden"
-          ref={windowRef}
-        >
+        <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
           <div
             className={cn(
               'flex min-h-0 min-w-0 flex-1',
@@ -341,6 +340,7 @@ function DialogContent({
         aria-labelledby={windowDialog.titleId}
         data-testid={(props as { 'data-testid'?: string })['data-testid']}
         dialog={windowDialog}
+        onEscapeKeyDown={props.onEscapeKeyDown}
         size={size}
       >
         {children}
@@ -373,23 +373,33 @@ function focusDialog(section: HTMLElement | null): void {
 function WindowDialogContent({
   children,
   dialog,
+  onEscapeKeyDown,
   size,
   ...props
 }: HTMLAttributes<HTMLElement> & {
   'data-testid'?: string;
   dialog: { close: () => void; id: string };
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
   size: DialogSize;
 }) {
   const slot = use(DialogWindowContext);
   const top = use(TopWindowDialogContext);
-  const closeRef = useRef(dialog.close);
-  closeRef.current = dialog.close;
+  const escapeRef = useRef<(event: KeyboardEvent) => void>(null);
+  escapeRef.current = (event) => {
+    onEscapeKeyDown?.(event);
+    if (!event.defaultPrevented) {
+      dialog.close();
+    }
+  };
   const { id } = dialog;
   const show = slot?.show;
   const isOnTop = top.id === id;
 
   // use-effect-audit: ignore takes over the window while mounted
-  useLayoutEffect(() => show?.(id, () => closeRef.current()), [id, show]);
+  useLayoutEffect(
+    () => show?.(id, (event) => escapeRef.current?.(event)),
+    [id, show],
+  );
 
   if (!slot) {
     return null;
@@ -433,7 +443,7 @@ function ModalDialogContent({
   ...props
 }: DialogContentProps) {
   useModalContentGlobalSideEffectCleanup();
-  const closeTopRef = useRef<(() => boolean) | null>(null);
+  const closeTopRef = useRef<((event: KeyboardEvent) => boolean) | null>(null);
 
   return (
     <DialogPortal>
@@ -453,7 +463,7 @@ function ModalDialogContent({
           {...props}
           onEscapeKeyDown={(event) => {
             props.onEscapeKeyDown?.(event);
-            if (!event.defaultPrevented && closeTopRef.current?.()) {
+            if (!event.defaultPrevented && closeTopRef.current?.(event)) {
               event.preventDefault();
             }
           }}

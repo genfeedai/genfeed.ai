@@ -61,6 +61,7 @@ vi.mock(
 );
 
 const getToken = vi.fn(async () => 'token-123');
+const postConnectWithApiKey = vi.fn(async () => {});
 const postConnect = vi.fn(async () => ({
   url: 'https://oauth.example/connect',
 }));
@@ -113,6 +114,7 @@ vi.mock('@services/external/services.service', () => ({
     }
 
     postConnect = postConnect;
+    postConnectWithApiKey = postConnectWithApiKey;
   },
 }));
 
@@ -654,6 +656,38 @@ describe('BrandDetailSocialMediaCard', () => {
     expect(
       screen.getByRole('dialog', { name: 'Connect Ghost' }),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['closes once the account is connected', false],
+    ['stays open when a key form left earlier connects', true],
+  ])('%s, run on its own', async (_name, hasMovedOn) => {
+    const user = userEvent.setup();
+    let connect = () => {};
+    postConnectWithApiKey.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          connect = resolve;
+        }),
+    );
+    render(<ConnectHost />);
+    await user.click(screen.getByText('Ghost'));
+    await user.type(screen.getByLabelText(/Site URL/), 'https://blog.test');
+    await user.type(screen.getByLabelText(/Admin API key/), 'abc:def');
+    await user.click(screen.getByRole('button', { name: 'Connect Ghost' }));
+    await waitFor(() => expect(postConnectWithApiKey).toHaveBeenCalledOnce());
+
+    if (hasMovedOn) {
+      await user.keyboard('{Escape}');
+      await user.click(await screen.findByText('dev.to'));
+    }
+    await act(async () => connect());
+
+    if (hasMovedOn) {
+      expect(screen.getByRole('dialog', { name: /dev\.to/i })).toBeVisible();
+    } else {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    }
   });
 
   it('offers Fanvue under Creator in the connect modal and omits unavailable X Ads', () => {

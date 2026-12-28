@@ -12,6 +12,13 @@ import { DialogWindow } from '@ui/primitives/dialog';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import FacebookLiveDialog from '@/features/brands/components/integrations/FacebookLiveDialog';
+import { useLeaveConfirmation } from '@/features/settings/modal/use-leave-confirmation';
+
+const openConfirm = vi.hoisted(() => vi.fn());
+vi.mock(
+  '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
+  () => ({ useConfirmModal: () => ({ openConfirm }) }),
+);
 
 const startLive = vi.fn();
 const endLive = vi.fn();
@@ -79,6 +86,16 @@ function SettingsPage() {
   );
 }
 
+/** The Settings menu, which stays usable next to an open dialog. */
+function SettingsMenu({ onLeave }: { onLeave: () => void }) {
+  const confirmLeave = useLeaveConfirmation();
+  return (
+    <button onClick={() => confirmLeave(onLeave)} type="button">
+      Members
+    </button>
+  );
+}
+
 const otherConnection = {
   credentialId: 'cred-2',
   name: 'Second Page',
@@ -114,6 +131,7 @@ function TwoPages() {
 
 describe('FacebookLiveDialog', () => {
   beforeEach(() => {
+    openConfirm.mockReset();
     startLive.mockReset();
     endLive.mockReset();
   });
@@ -144,6 +162,48 @@ describe('FacebookLiveDialog', () => {
       await screen.findByRole('button', { name: 'Copied' }),
     ).toBeInTheDocument();
     expect(copyToClipboard).toHaveBeenCalledWith('KEY-1');
+  });
+
+  it('asks before the Settings menu leaves a live video, from Start until it ended', async () => {
+    let start = (_live: IFacebookLiveVideo) => {};
+    startLive.mockReturnValue(
+      new Promise<IFacebookLiveVideo>((resolve) => {
+        start = resolve;
+      }),
+    );
+    endLive.mockResolvedValue({ postId: 'post-1', state: 'ended' });
+    const onLeave = vi.fn();
+    render(
+      <div aria-label="Settings" role="dialog">
+        <SettingsMenu onLeave={onLeave} />
+        <SettingsPage />
+      </div>,
+    );
+    const leave = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Members' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Go live' }));
+    leave();
+    expect(onLeave).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(screen.getByLabelText(/Title/), {
+      target: { value: 'Launch' },
+    });
+    fireEvent.submit(screen.getByLabelText(/Title/));
+    leave();
+    await act(async () => start(started));
+    leave();
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(openConfirm).toHaveBeenCalledTimes(2);
+    expect(openConfirm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ label: 'Leave this live video?' }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /^End/ }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^End/ })).toBeNull(),
+    );
+    leave();
+    expect(onLeave).toHaveBeenCalledTimes(2);
   });
 
   it('ends the live video and drops the key from the screen', async () => {
