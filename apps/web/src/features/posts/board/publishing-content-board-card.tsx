@@ -9,6 +9,7 @@ import { Checkbox } from '@ui/primitives/checkbox';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
+import { MetaLine } from '@ui/typography/meta-line';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
@@ -86,13 +87,15 @@ function CardOutcome({ item }: { item: PublishingContentLibraryItem }) {
   const { failed, pending, published } = outcome;
   return (
     <Badge variant="outline">
-      {[
-        published > 0 && translate('published', { count: published }),
-        failed > 0 && translate('failed', { count: failed }),
-        pending > 0 && translate('pending', { count: pending }),
-      ]
-        .filter(Boolean)
-        .join(' · ')}
+      <MetaLine
+        as="span"
+        isInline
+        items={[
+          published > 0 && translate('published', { count: published }),
+          failed > 0 && translate('failed', { count: failed }),
+          pending > 0 && translate('pending', { count: pending }),
+        ]}
+      />
     </Badge>
   );
 }
@@ -148,14 +151,14 @@ export default function PublishingContentBoardCard({
     <Card
       as="article"
       className={cn(
-        // The browser copies the card for the pointer before the fade starts.
-        'group transition-[border-color,opacity] hover:border-border-strong',
-        'has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring has-[a:focus-visible]:ring-offset-2 has-[a:focus-visible]:ring-offset-background',
+        'group',
         isDraggable && 'cursor-grab',
+        // The browser copies the card for the pointer before the fade starts.
         isDragging && 'opacity-40',
       )}
       draggable={isDraggable}
       gap={CardGap.SM}
+      isInteractive
       isSelected={isSelected}
       onDragEnd={onDragEnd}
       onDragStart={(event) => {

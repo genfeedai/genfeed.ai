@@ -29,15 +29,15 @@ function ChannelMark({
   return issue ? (
     <span className="relative inline-flex">
       {children}
-      <Badge
+      <span
         aria-hidden="true"
         className={cn(
-          'absolute -right-0.5 z-10 ring-2 ring-popover',
+          'absolute -right-0.5 z-10 flex rounded-full ring-2 ring-popover',
           className,
         )}
-        isDot
-        variant={issue.tone}
-      />
+      >
+        <Badge isDot variant={issue.tone} />
+      </span>
     </span>
   ) : (
     children

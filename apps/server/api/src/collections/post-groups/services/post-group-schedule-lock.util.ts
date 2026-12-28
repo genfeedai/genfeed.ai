@@ -49,8 +49,8 @@ export function assertReleaseEditKeepsSchedule(
  * waits for a review decision is refused, so nobody approves it by moving it:
  * the decision belongs to Approvals, which checks who may make it.
  */
-export const assertNoTargetAwaitsReview = traced(
-  'assertNoTargetAwaitsReview',
+export const assertNotAwaitingReview = traced(
+  'assertNotAwaitingReview',
   async (
     tx: Pick<SchedulerTx, 'post'>,
     organizationId: string,
