@@ -58,6 +58,15 @@ const selection: AdMultiplierSelection = {
   sourceVideoId: 'source',
 };
 
+/** A promise that a test settles by hand. */
+function signal() {
+  let resolve = () => {};
+  const promise = new Promise<void>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+}
+
 function setup() {
   const world = {
     assets: new Map<string, Asset>(),
@@ -345,8 +354,8 @@ describe('AdMultiplierRunsService', () => {
 
   it('lets go of a hold that was saved after the cron read the version', async () => {
     const { service, start, total, version, world } = setup();
-    const cronIsAboutToClaim = Promise.withResolvers<void>();
-    const holdIsSaved = Promise.withResolvers<void>();
+    const cronIsAboutToClaim = signal();
+    const holdIsSaved = signal();
     let cron: Promise<AdMultiplierRun> | undefined;
     world.onHold = async () => {
       let reads = 0;
