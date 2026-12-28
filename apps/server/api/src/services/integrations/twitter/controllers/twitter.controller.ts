@@ -14,7 +14,6 @@ import {
   verifiedOAuthState,
 } from '@api/collections/credentials/utils/oauth-verify-claim.util';
 import { SocialSourceHistoryImportService } from '@api/collections/social-sources/services/social-source-history-import.service';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -60,7 +59,6 @@ import type { Request } from 'express';
 import { TwitterApi, type TwitterApiOAuth2Init } from 'twitter-api-v2';
 
 @AutoSwagger()
-@AssignedBrandsOnly('content')
 @Controller('services/twitter')
 export class TwitterController {
   private readonly constructorName: string = String(this.constructor.name);

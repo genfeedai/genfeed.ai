@@ -2,6 +2,7 @@ import { AdminAccessGuard } from '@api/endpoints/admin/guards/admin-access.guard
 import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
 import { OrganizationsReportQueryDto } from '@api/endpoints/admin/organizations-report/dto/organizations-report-query.dto';
 import { OrganizationsReportService } from '@api/endpoints/admin/organizations-report/organizations-report.service';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { resolvePageWindow } from '@api/helpers/dto/pagination-query.dto';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
@@ -13,6 +14,7 @@ import type { Request } from 'express';
 @ApiTags('Admin / Organizations')
 @Controller('admin/organizations')
 @UseGuards(AdminAccessGuard)
+@WithoutBrandLimit('platform-operator')
 export class OrganizationsReportController {
   constructor(private readonly reportService: OrganizationsReportService) {}
 

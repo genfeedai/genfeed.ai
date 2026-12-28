@@ -12,6 +12,7 @@ import {
 import { resolveKnowledgeActor } from '@api/collections/contexts/utils/knowledge-actor.util';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -49,6 +50,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 
+@WithoutBrandLimit('activity-feed')
 @AutoSwagger()
 @Controller('activities')
 @UseGuards(RolesGuard)

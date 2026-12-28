@@ -10,7 +10,6 @@ import {
   claimOAuthVerifyCredential,
   verifiedOAuthState,
 } from '@api/collections/credentials/utils/oauth-verify-claim.util';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -40,7 +39,6 @@ import {
 import type { Request } from 'express';
 
 @AutoSwagger()
-@AssignedBrandsOnly('content')
 @Controller('services/bluesky')
 export class BlueskyController {
   constructor(

@@ -9,7 +9,6 @@ import { UpdateTagDto } from '@api/collections/tags/dto/update-tag.dto';
 import type { TagDocument } from '@api/collections/tags/schemas/tag.schema';
 import { TagsService } from '@api/collections/tags/services/tags.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -61,7 +60,6 @@ const TAG_SORT_FIELDS: readonly string[] = [
 ];
 
 @AutoSwagger()
-@AssignedBrandsOnly('content')
 @Controller('tags')
 export class TagsController extends BaseCRUDController<
   TagDocument,

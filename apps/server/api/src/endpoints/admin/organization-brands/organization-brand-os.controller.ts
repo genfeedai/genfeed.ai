@@ -4,6 +4,7 @@ import { AdminAccessGuard } from '@api/endpoints/admin/guards/admin-access.guard
 import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
 import { findBlockingBrandOsRevision } from '@api/endpoints/admin/organization-brands/organization-brand-os.util';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { hashBrandGenerationRulesReviewV1 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
@@ -59,6 +60,7 @@ const approveBrandOsSchema = z
  */
 @Controller('admin/organizations/:organizationId/brands/:brandId/brand-os')
 @UseGuards(AdminAccessGuard)
+@WithoutBrandLimit('platform-operator')
 export class AdminOrganizationBrandOsController {
   constructor(
     private readonly brandsService: BrandsService,

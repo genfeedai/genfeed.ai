@@ -4,7 +4,6 @@ import type { AgentPublishAuditScope } from '@api/collections/agent-publish-audi
 import { AgentPublishAuditsService } from '@api/collections/agent-publish-audits/services/agent-publish-audits.service';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
@@ -24,7 +23,6 @@ import type { Request } from 'express';
 @AutoSwagger()
 @ApiTags('AgentPublishAudits')
 @FeatureFlag('agent')
-@AssignedBrandsOnly()
 @Controller('agent-publish-audits')
 export class AgentPublishAuditsController {
   constructor(

@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { SendCreatorTipDto } from '@api/collections/creator-payments/dto/send-creator-tip.dto';
 import { CreatorTipsService } from '@api/collections/creator-payments/services/creator-tips.service';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { extractRequestContext } from '@api/helpers/utils/auth/auth.util';
@@ -13,6 +14,7 @@ import type {
 } from '@genfeedai/contracts/interfaces/billing';
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 
+@WithoutBrandLimit('own-account')
 @AutoSwagger()
 @Controller('creator-payments/tips')
 export class CreatorTipsController {

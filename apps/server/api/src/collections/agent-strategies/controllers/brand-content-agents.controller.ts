@@ -8,7 +8,6 @@ import { OrganizationModule } from '@api/common/organization-modules/organizatio
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { SkipRoles } from '@api/helpers/decorators/roles/roles.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -46,7 +45,6 @@ function toSummary(agent: AgentStrategyDocument) {
  */
 @AutoSwagger()
 @OrganizationModule('automation')
-@AssignedBrandsOnly('content')
 @Controller('brands/:brandId/content-agents')
 export class BrandContentAgentsController {
   constructor(

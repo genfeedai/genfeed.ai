@@ -1,4 +1,3 @@
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
@@ -32,7 +31,6 @@ import { Controller, Get, Param, Query, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 
 @AutoSwagger()
-@AssignedBrandsOnly('content')
 @Controller('videos')
 @UseGuards(RolesGuard)
 export class VideosRelationshipsController {
@@ -72,7 +70,6 @@ export class VideosRelationshipsController {
   }
 
   @TenantReadPolicy('owner')
-  @AssignedBrandsOnly()
   @Get(':videoId/posts')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @RequiredScopes(ApiKeyScope.VIDEOS_READ)

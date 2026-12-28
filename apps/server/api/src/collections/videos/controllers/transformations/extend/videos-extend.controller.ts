@@ -5,7 +5,6 @@ import { VideosService } from '@api/collections/videos/services/videos.service';
 import type { RequestWithContext as Request } from '@api/common/middleware/request-context.middleware';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -39,7 +38,6 @@ import {
 
 @AutoSwagger()
 @UseInterceptors(RunCreditsInterceptor)
-@AssignedBrandsOnly('content')
 @Controller('videos')
 @OrganizationModule('playground')
 export class VideosExtendController {

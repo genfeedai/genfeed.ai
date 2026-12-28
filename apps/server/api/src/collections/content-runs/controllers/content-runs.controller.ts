@@ -27,7 +27,6 @@ import {
   Credits,
   DeferCreditsUntilModelResolution,
 } from '@api/helpers/decorators/credits/credits.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import {
@@ -66,7 +65,6 @@ import {
 import { ApiQuery } from '@nestjs/swagger';
 
 @UseInterceptors(RunCreditsInterceptor)
-@AssignedBrandsOnly('content')
 @Controller()
 @OrganizationModule('playground')
 export class ContentRunsController {

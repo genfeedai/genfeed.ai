@@ -4,7 +4,6 @@ import { EmailDigestWorkflowService } from '@api/collections/content-performance
 import { AnalyticsSyncWorkflowService } from '@api/collections/workflows/services/analytics-sync-workflow.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -44,7 +43,6 @@ export class TriggerDigestDto {
 
 @AutoSwagger()
 @OrganizationModule('analytics')
-@AssignedBrandsOnly()
 @Controller('content-performance/analytics-sync')
 @UseGuards(RolesGuard)
 export class AnalyticsSyncController {

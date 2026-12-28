@@ -9,6 +9,7 @@ import { UpdateElementSoundDto } from '@api/collections/elements/sounds/dto/upda
 import { ElementsSoundsService } from '@api/collections/elements/sounds/services/sounds.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
@@ -34,6 +35,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
+@WithoutBrandLimit('shared-catalog')
 @Controller('elements/sounds')
 @ApiTags('sounds')
 @ApiBearerAuth()

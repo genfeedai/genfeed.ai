@@ -13,7 +13,6 @@ import { BrandOsRevisionsService } from '@api/collections/brands/services/brand-
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { HarnessProfilesService } from '@api/collections/harness-profiles/services/harness-profiles.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -58,7 +57,6 @@ interface AgentConfigSave {
 }
 
 @AutoSwagger()
-@AssignedBrandsOnly('content')
 @Controller('brands/:id/brand-kit')
 export class BrandKitEditsController {
   constructor(

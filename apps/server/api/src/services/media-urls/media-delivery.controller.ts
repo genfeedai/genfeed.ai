@@ -1,7 +1,6 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -41,7 +40,6 @@ export class MediaDeliveryController {
     private readonly preparation: MediaDerivativePreparationService,
   ) {}
 
-  @AssignedBrandsOnly('content')
   @Post(':id/original-grant')
   @ApiKeyReadAccess()
   @Header('Cache-Control', 'no-store')
@@ -59,7 +57,6 @@ export class MediaDeliveryController {
   }
 
   @TenantReadPolicy('owner')
-  @AssignedBrandsOnly('content')
   @Get(':id/original-download')
   @Header('Cache-Control', 'no-store')
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
@@ -75,7 +72,6 @@ export class MediaDeliveryController {
     return streamRemoteAttachment(grant.url, id, res);
   }
 
-  @AssignedBrandsOnly('content')
   @Post(':id/public-derivative')
   @RequiredScopes(...API_KEY_MEDIA_WRITE_SCOPES)
   @RateLimit({ limit: 10, scope: 'user', windowMs: 60_000 })

@@ -7,7 +7,6 @@ import { ClipperGenerationDispatchService } from '@api/collections/clipper-proje
 import { HookClipApprovalService } from '@api/collections/clipper-projects/services/hook-clipper-approval.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -41,7 +40,6 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 @ApiTags('clipper-projects')
 @ApiBearerAuth()
 @OrganizationModule('clipper')
-@AssignedBrandsOnly('content')
 @Controller('clipper-projects')
 @UseGuards(RolesGuard)
 export class ClipperProjectGenerationController {

@@ -10,7 +10,6 @@ import {
   claimOAuthVerifyCredential,
   verifiedOAuthState,
 } from '@api/collections/credentials/utils/oauth-verify-claim.util';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -46,7 +45,6 @@ const REDDIT_OAUTH_PLACEHOLDER_PATTERN =
   /(?:^|[_-])TODO(?:[_-]|$)|your_reddit_client_(?:id|secret)/i;
 
 @AutoSwagger()
-@AssignedBrandsOnly('content')
 @Controller('services/reddit')
 export class RedditController {
   private readonly constructorName: string = String(this.constructor.name);
