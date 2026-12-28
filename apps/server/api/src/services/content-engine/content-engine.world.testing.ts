@@ -133,7 +133,7 @@ export function createContentEngineWorld({ balance = 100 } = {}) {
   const ledger = createStepChargeLedger({ balance });
   const locks = new Set<string>();
   const written: { params: Row; skill: string; voice: string }[] = [];
-  const drawn: { prompt?: string; step: PipelineStep }[] = [];
+  const drawn: { from?: string; prompt?: string; step: PipelineStep }[] = [];
   const providers = {
     /** The model that draws, films and speaks; throw to make it fail. */
     draw: async (_step: PipelineStep): Promise<StepResult> => ({
@@ -231,7 +231,11 @@ export function createContentEngineWorld({ balance = 100 } = {}) {
     {
       execute: (step: PipelineStep, context: StepExecutionContext) =>
         ledger.workCharge.run(work(context, MEDIA_CREDITS), () => {
-          drawn.push({ prompt: context.globalPrompt, step });
+          drawn.push({
+            from: context.previousResult?.url,
+            prompt: context.globalPrompt,
+            step,
+          });
           return providers.draw(step);
         }),
     } as unknown as ConstructorParameters<

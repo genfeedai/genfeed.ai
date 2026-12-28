@@ -432,7 +432,6 @@ describe('Content plans', () => {
         {
           aspectRatio: '9:16',
           duration: 5,
-          imageUrl: 'https://elsewhere.example.com/start.png',
           model: 'higgsfield',
           prompt: 'Slow pan',
           type: 'image-to-video',
@@ -451,11 +450,15 @@ describe('Content plans', () => {
         {
           aspectRatio: '9:16',
           duration: 5,
-          imageUrl: 'https://elsewhere.example.com/start.png',
           model: 'higgsfield',
           prompt: 'Slow pan',
           type: 'image-to-video',
         },
+      ]);
+      // The video starts from the picture that was just drawn.
+      expect(world.drawn.map(({ from }) => from)).toEqual([
+        undefined,
+        'https://cdn.example.com/a.png',
       ]);
       expect(livePosts()[0].targetAttachments).toEqual([
         'https://cdn.example.com/a.png',
@@ -601,8 +604,10 @@ describe('Content plans', () => {
       const item = world.row('contentPlanItem', itemId);
       item.status = ContentPlanItemStatus.EXECUTING;
       item.data = { ...(item.data as Row), postId: undefined };
+      world.row('contentPlan', planId).executedCount = 0;
 
       expect(await world.runItem(itemId)).toMatchObject({ postId: post.id });
+      expect((await planOf(planId)).executedCount).toBe(1);
       expect(livePosts()).toEqual([post]);
       expect(world.written).toHaveLength(1);
       expect((await itemsOf(planId))[0]).toMatchObject({
