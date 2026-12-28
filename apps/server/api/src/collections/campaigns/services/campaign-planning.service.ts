@@ -189,7 +189,9 @@ export class CampaignPlanningService {
       topic,
       userId,
     });
-    const formatted = this.harnessGenerationService.formatBrief(brief).trim();
+    const formatted = this.harnessGenerationService
+      .formatBriefWithinBudget(brief, BRAND_CONTEXT_CHARACTER_BUDGET)
+      .trim();
     if (
       !brief ||
       !formatted ||

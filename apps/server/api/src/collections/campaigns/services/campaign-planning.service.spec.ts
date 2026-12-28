@@ -75,6 +75,8 @@ function createWorld() {
     brandReadFaults: [] as Error[],
     canComposeRules: true,
     guardrails: ['Never promise a delivery date'],
+    /** Saved reference notes that match the campaign. */
+    notes: [] as { content: string; id: string; relevance: number }[],
     model: { cost: PLAN_COST, pricingType: 'fixed' } as Row | null,
     requests: [] as OpenRouterChatCompletionParams[],
   };
@@ -105,7 +107,7 @@ function createWorld() {
   } as unknown as BrandsService;
   const none = async () => [];
   const knowledge = {
-    retrieveBrandContentMemory: none,
+    retrieveBrandContentMemory: async () => world.notes,
     retrieveBrandKnowledge: none,
     retrieveOrgAndPersonalContentMemory: none,
   };
@@ -438,6 +440,26 @@ describe('CampaignPlanningService', () => {
         ServiceUnavailableException,
       );
       expectNoPlan(w);
+    });
+
+    it('leaves saved notes out when they do not fit next to the rules', async () => {
+      const w = createWorld();
+      const rules = Array.from(
+        { length: 27 },
+        (_, index) => `Rule ${index}: ${'x'.repeat(80)}`,
+      );
+      w.guardrails = rules;
+      w.notes = Array.from({ length: 5 }, (_, index) => ({
+        content: `Saved note ${index} ${'y'.repeat(400)}`,
+        id: `note-${index}`,
+        relevance: 0.9,
+      }));
+
+      await w.generate();
+
+      expect(w.systemPrompt()).toContain(rules[26]);
+      expect(w.systemPrompt()).not.toContain('Saved note 4');
+      expect(w.campaigns).toEqual([expect.objectContaining(PLAN)]);
     });
 
     it('stops with a retryable error before paid work when they are too long', async () => {
