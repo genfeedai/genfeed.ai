@@ -4,7 +4,6 @@ import { verifyBrandAccess } from '@api/collections/brands/controllers/brand-acc
 import { BrandsController } from '@api/collections/brands/controllers/brands.controller';
 import { BrandsRelationshipsController } from '@api/collections/brands/controllers/relationships/brands-relationships.controller';
 import type { BrandDocument } from '@api/collections/brands/schemas/brand.schema';
-import type { BrandsService } from '@api/collections/brands/services/brands.service';
 import { CredentialsPublishingController } from '@api/collections/credentials/controllers/credentials-publishing.controller';
 import { AccountHealthService } from '@api/collections/credentials/services/account-health.service';
 import { CreditsController } from '@api/collections/credits/controllers/credits.controller';
@@ -27,6 +26,8 @@ import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-conte
 import { buildPaginatedResult } from '@api/helpers/utils/paginated-result/paginated-result.util';
 import { BrandedGenerationReceiptAccessService } from '@api/services/branded-generation-receipts/branded-generation-receipt-access.service';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
+import { findStoredBrand } from '@api/shared/testing/brand-store.fixture';
+import { createInMemoryTables } from '@api/shared/testing/in-memory-tables';
 import { CredentialPlatform, MemberRole } from '@genfeedai/contracts';
 import type { ImportedSourceSnapshotInput } from '@genfeedai/contracts/api-types/contracts/imported-source.contract';
 import type { JsonApiCollectionResponse } from '@genfeedai/contracts/interfaces';
@@ -237,32 +238,18 @@ describe('account selected data and original authorization', () => {
           label: 'selected',
         },
       ] as BrandDocument[];
-      const findOne = vi.fn(
-        async (where: { organizationId?: string; id?: string }) =>
-          rows.find(
-            (r) =>
-              r.organizationId === where.organizationId &&
-              (!where.id || r.id === where.id),
-          ) ?? null,
-      );
-      const findOneBySlug = vi.fn(
-        async (where: { organizationId?: string; slug?: string }) =>
-          rows.find(
-            (r) =>
-              r.organizationId === where.organizationId &&
-              r.slug === where.slug,
-          ) ?? null,
-      );
+      const find = (where: object) => findStoredBrand(rows, where);
       const assets = vi.fn(async (brands: BrandDocument[]) => brands);
       const credentials = vi.fn(async () => []);
       const links = vi.fn(async () => []);
       const controller = instance(BrandsController.prototype, {
         brandsService: {
-          findOne,
-          findOneBySlug,
+          brandAccessService: brandAccessFixture(),
+          findOne: find,
+          findOneBySlug: find,
           attachBrandKitAssetRelations: assets,
         },
-        service: { findOne },
+        service: { findOne: find },
         credentialsService: { find: credentials },
         entityName: 'Brand',
         linksService: { find: links },
@@ -277,11 +264,6 @@ describe('account selected data and original authorization', () => {
       // By-id uses the real BaseCRUD serializer field; slug uses the existing Brand serializer.
       const id = 'id' in result ? result.id : result.data?.id;
       expect(id).toBe(selectedBrand);
-      expect(
-        findOne.mock.calls.every(
-          ([where]) => where.organizationId === selectedOrg,
-        ),
-      ).toBe(true);
       expect(assets).toHaveBeenCalledWith([rows[1]], selectedOrg);
       expect(credentials).toHaveBeenCalledWith({
         brandId: selectedBrand,
@@ -296,29 +278,26 @@ describe('account selected data and original authorization', () => {
     },
   );
   it('the shared helper keeps default write callers on original identity inside selected ALS', async () => {
-    const findOne = vi.fn<BrandsService['findOne']>().mockResolvedValue({
-      id: user.brandId,
-      organizationId: originalOrg,
-    } as BrandDocument);
-    await selected(BrandsController.prototype.findOne, () =>
-      verifyBrandAccess(
-        { findOne, brandAccessService: brandAccessFixture() },
-        user.brandId,
-        user,
-      ),
-    );
-    expect(findOne).toHaveBeenCalledWith({
-      id: user.brandId,
-      organizationId: originalOrg,
-      isDeleted: false,
-    });
+    const own = { id: user.brandId, organizationId: originalOrg };
+    const target = { id: selectedBrand, organizationId: selectedOrg };
+    const brands = [own, target] as BrandDocument[];
+    const service: Parameters<typeof verifyBrandAccess>[0] = {
+      brandAccessService: brandAccessFixture(),
+      findOne: (where) => findStoredBrand(brands, where),
+    };
+    const reach = (brandId: string) =>
+      selected(BrandsController.prototype.findOne, () =>
+        verifyBrandAccess(service, brandId, user),
+      );
+    await expect(reach(user.brandId)).resolves.toBe(own);
+    await expect(reach(selectedBrand)).rejects.toMatchObject({ status: 404 });
   });
   it('relationships analytics constrains brand, credential and aggregate queries to target rows', async () => {
-    const findOne = vi.fn(async (where: { organizationId?: string }) =>
-      where.organizationId === selectedOrg
-        ? { id: selectedBrand, organizationId: selectedOrg }
-        : null,
-    );
+    const findOne = (where: object) =>
+      findStoredBrand(
+        [{ id: selectedBrand, organizationId: selectedOrg }],
+        where,
+      );
     const countConnected = vi.fn(async (org: string, brand: string) =>
       org === selectedOrg && brand === selectedBrand ? 2 : 99,
     );
@@ -562,12 +541,39 @@ describe('imported source explicit read scope', () => {
 });
 
 describe('ordinary account owner and mutation behavior', () => {
-  it('receipt list still executes actual active-member checks and refuses a missing membership', async () => {
-    const member = vi.fn(async () => null);
+  it('receipt list still executes actual active-member checks and refuses an inactive membership', async () => {
+    const tables = createInMemoryTables({
+      relations: {
+        member: {
+          brands: { from: 'id', isMany: true, table: 'brand', to: 'memberId' },
+          organization: {
+            from: 'organizationId',
+            table: 'organization',
+            to: 'id',
+          },
+          role: { from: 'roleId', table: 'role', to: 'id' },
+        },
+      },
+    });
+    const membership = {
+      isActive: false,
+      isDeleted: false,
+      organizationId: originalOrg,
+      roleId: 'admin',
+      userId: user.userId,
+    };
+    tables.insert('organization', { id: originalOrg, isDeleted: false });
+    tables.insert('brand', {
+      id: user.brandId,
+      isDeleted: false,
+      organizationId: originalOrg,
+    });
+    tables.insert('role', { id: 'admin', isDeleted: false, key: 'admin' });
+    tables.insert('member', membership);
     const tx = {
-      organization: { findFirst: vi.fn(async () => ({ id: originalOrg })) },
-      brand: { findFirst: vi.fn(async () => ({ id: user.brandId })) },
-      member: { findFirst: member },
+      organization: tables.model('organization'),
+      brand: tables.model('brand'),
+      member: tables.model('member'),
     };
     const access = new BrandedGenerationReceiptAccessService(
       brandAccessFixture(),
@@ -588,23 +594,16 @@ describe('ordinary account owner and mutation behavior', () => {
     const controller = instance(BrandedGenerationReceiptsController.prototype, {
       receipts: { list },
     });
-    await expect(
+    const listReceipts = () =>
       selected(
         BrandedGenerationReceiptsController.prototype.list,
         () =>
           controller.list(requestFor({}), user, user.brandId, { limit: 10 }),
         requestFor({}),
-      ),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(member).toHaveBeenCalledWith({
-      where: {
-        userId: user.userId,
-        organizationId: originalOrg,
-        isDeleted: false,
-        isActive: true,
-      },
-      include: { role: true, brands: { select: { id: true } } },
-    });
+      );
+    await expect(listReceipts()).rejects.toBeInstanceOf(ForbiddenException);
+    tables.insert('member', { ...membership, isActive: true });
+    await expect(listReceipts()).resolves.toBeDefined();
   });
   it('ordinary credit baseline still invokes original get-or-create service behavior', async () => {
     const getOrCreateBalance = vi.fn(async (org: string) => ({
