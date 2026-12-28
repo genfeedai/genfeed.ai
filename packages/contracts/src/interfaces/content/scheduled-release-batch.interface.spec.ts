@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { readScheduledReleaseBatch } from './scheduled-release-batch.interface';
+import {
+  readScheduledReleaseBatch,
+  readScheduledReleases,
+} from './scheduled-release-batch.interface';
 
 describe('readScheduledReleaseBatch', () => {
   it.each([
@@ -21,5 +24,24 @@ describe('readScheduledReleaseBatch', () => {
     ['list arguments', 'create_scheduled_release', [{}]],
   ])('is null for %s', (_label, toolName, args) => {
     expect(readScheduledReleaseBatch(toolName, args)).toBeNull();
+  });
+});
+
+describe('readScheduledReleases', () => {
+  const release = { title: 'a' };
+
+  it.each([
+    ['one release', 'create_scheduled_release', { release }, [release]],
+    [
+      'a batch',
+      'create_scheduled_release',
+      { releases: [release, release] },
+      [release, release],
+    ],
+    ['another tool', 'create_post', { release }, []],
+    ['a call with neither', 'create_scheduled_release', {}, []],
+    ['no arguments', 'create_scheduled_release', null, []],
+  ])('reads %s', (_label, toolName, args, expected) => {
+    expect(readScheduledReleases(toolName, args)).toEqual(expected);
   });
 });
