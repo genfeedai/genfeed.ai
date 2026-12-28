@@ -144,6 +144,7 @@ describe('planPreflight', () => {
     base: 'abc123',
     changedFiles: ['apps/server/api/src/a.service.spec.ts'],
     hasGitleaks: false,
+    scriptSources: [] as string[],
     specBuildFilters: [] as string[],
     specWorkspaces: ['api'],
     touchedFiles: ['apps/server/api/src/a.service.spec.ts'],
@@ -241,6 +242,34 @@ describe('planPreflight', () => {
         name,
       ).toBe(selected.includes(name));
     }
+  });
+
+  it('selects the script suite for a product file that a script names', () => {
+    const scriptSources = [
+      "Bun.file('../../../apps/server/workers/src/metric.service.ts')",
+      "import { schema } from '@api/collections/response.schema';",
+      "import { icons } from '../../apps/server/mcp/src/icons';",
+    ];
+    const selectsScripts = (...touchedFiles: string[]) =>
+      planPreflight({
+        ...base,
+        scriptSources,
+        stages: ['contracts'],
+        touchedFiles,
+      }).steps.some((step) => step.id === 'contracts-scripts');
+
+    for (const file of [
+      'apps/server/workers/src/metric.service.ts',
+      'apps/server/api/src/collections/response.schema.ts',
+      'apps/server/mcp/src/icons.ts',
+    ]) {
+      expect(selectsScripts(file), file).toBe(true);
+      expect(selectsScripts('apps/web/src/menu.tsx', file), file).toBe(true);
+    }
+    expect(selectsScripts('apps/server/workers/src/job.ts')).toBe(false);
+    expect(
+      selectsScripts('apps/server/workers/src/collections/response.schema.ts'),
+    ).toBe(false);
   });
 
   it('unions both sides of renames', () => {
@@ -493,6 +522,7 @@ describe('local contract scheduling', () => {
     full: true,
     changedFiles: ['apps/server/api/src/service.ts'],
     hasGitleaks: false,
+    scriptSources: [],
     specBuildFilters: [],
     specWorkspaces: ['api'],
     touchedFiles: ['apps/server/api/src/service.ts'],

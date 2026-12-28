@@ -207,6 +207,20 @@ function readChangedFiles(base: string): {
   return { existing: touched.filter((file) => existsSync(file)), touched };
 }
 
+const SCRIPT_SOURCE = /\.[cm]?[jt]sx?$/u;
+const BASELINE = /\.baseline\.ts$/u;
+
+/** Baselines list known violations for the guards; they are not test inputs. */
+function readScriptSources(): string[] {
+  return git(['ls-files', '-z', '--', 'scripts'])
+    .split('\0')
+    .filter(
+      (file) =>
+        SCRIPT_SOURCE.test(file) && !BASELINE.test(file) && existsSync(file),
+    )
+    .map((file) => readFileSync(file, 'utf8'));
+}
+
 function readInventory(rootDir: string): SpecWorkspaceInventory {
   const rootByName = discoverSpecWorkspacesAcrossRoots(
     rootDir,
@@ -491,6 +505,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     full: options.full,
     hasGitleaks: hasBinary('gitleaks'),
     hasLint: options.hasLint,
+    scriptSources: stages.includes('contracts') ? readScriptSources() : [],
     specBuildFilters: specScope.buildFilters,
     specWorkspaces: specScope.workspaces,
     stages,

@@ -156,6 +156,8 @@ export type PreflightPlanInput = {
   hasGitleaks: boolean;
   /** Packages to build before the spec ratchet; empty builds every package. */
   specBuildFilters: readonly string[];
+  /** Text of every script, to find the changed files the script tests read. */
+  scriptSources: readonly string[];
   /** Resolved spec typecheck workspaces; empty skips the ratchet. */
   specWorkspaces: readonly string[];
   stages?: readonly PreflightStage[];
@@ -495,6 +497,30 @@ const SERVER_GUARDS = [
   'token-refresh disconnect helper',
 ];
 
+const API_SOURCE_ROOT = 'apps/server/api/src/';
+
+/**
+ * Changed files that a script names, by path or by `@api/` import. Script tests
+ * pin product files this way: the deploy contract reads the workers' metric
+ * publisher. A script that finds files with a glob names none of them; the
+ * repository guard for that script covers those.
+ */
+function selectFilesNamedByScripts(
+  files: readonly string[],
+  scriptSources: readonly string[],
+): string[] {
+  return files.filter((file) => {
+    // Imports leave the extension out.
+    const name = file.replace(SOURCE_EXTENSION, '');
+    const names = name.startsWith(API_SOURCE_ROOT)
+      ? [name, `@api/${name.slice(API_SOURCE_ROOT.length)}`]
+      : [name];
+    return scriptSources.some((source) =>
+      names.some((candidate) => source.includes(candidate)),
+    );
+  });
+}
+
 function planContracts(input: PreflightPlanInput) {
   const scope = input.full ? null : contractScope(input.touchedFiles);
   const steps: PreflightStep[] = [];
@@ -505,6 +531,10 @@ function planContracts(input: PreflightPlanInput) {
     else steps.push(step);
   }
 
+  const namedByScripts = selectFilesNamedByScripts(
+    input.touchedFiles,
+    input.scriptSources,
+  );
   // sync-product-skills.test.ts imports the API skill catalog. Tooling scans
   // API model callers and verifies the web DOM test inventory. Readers can
   // reach across app trees, so always run both surfaces together.
@@ -513,8 +543,8 @@ function planContracts(input: PreflightPlanInput) {
       id: 'scripts',
       label: 'Script contracts',
       reason:
-        scope && !scope.skillCatalog
-          ? 'no scripts or skill catalog changes'
+        scope && !scope.skillCatalog && !namedByScripts.length
+          ? 'no scripts, skill catalog or files that scripts read changed'
           : undefined,
     },
     {

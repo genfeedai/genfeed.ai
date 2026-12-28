@@ -1,5 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
@@ -28,6 +34,14 @@ it('lists a clean full run, local skips and deleted check inputs from Git', () =
     const check = path.join(cwd, 'scripts/ci/source-contracts.mjs');
     mkdirSync(path.dirname(check), { recursive: true });
     writeFileSync(check, '');
+    // The live deploy contract, so the selection follows what it really reads.
+    const contract =
+      'scripts/deploy/hosted-saas/deploy-workflow-contract.test.ts';
+    mkdirSync(path.dirname(path.join(cwd, contract)), { recursive: true });
+    copyFileSync(
+      path.resolve(import.meta.dirname, '../..', contract),
+      path.join(cwd, contract),
+    );
     git('add', '.');
     git(
       '-c',
@@ -54,6 +68,19 @@ it('lists a clean full run, local skips and deleted check inputs from Git', () =
     expect(scoped).toContain('repository-main');
     expect(scoped).toContain('Skipped locally: Web and API source readers');
     expect(scoped).not.toContain('test:executable-contracts:static:readers');
+
+    const monitoring = path.join(cwd, 'apps/server/workers/src/monitoring');
+    mkdirSync(monitoring, { recursive: true });
+    writeFileSync(path.join(monitoring, 'unread.service.ts'), '');
+    expect(list('--only', 'contracts')).toContain(
+      'Skipped locally: Script contracts',
+    );
+    const publisher = path.join(monitoring, 'editor-render-backlog.service.ts');
+    writeFileSync(publisher, '');
+    const read = list('--only', 'contracts');
+    expect(read).toContain('test:executable-contracts:static:scripts');
+    expect(read).not.toContain('Skipped locally: Script contracts');
+    rmSync(publisher);
 
     rmSync(check);
     const widened = list('--only', 'contracts');
