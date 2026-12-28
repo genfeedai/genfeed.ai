@@ -210,6 +210,54 @@ describe('in-memory tables', () => {
     expect(await createWorld().ids(page)).toEqual(['b']);
   });
 
+  it('returns the first row of each group', async () => {
+    const tables = createInMemoryTables();
+    const prisma = createInMemoryPrisma(tables) as Client;
+    for (const [id, status] of [
+      ['a', 'draft'],
+      ['b', 'draft'],
+      ['c', 'sent'],
+    ])
+      tables.insert('post', { id, status });
+
+    expect(
+      await prisma.post.findMany({
+        distinct: ['status'],
+        orderBy: { id: 'desc' },
+        select: { id: true },
+      }),
+    ).toEqual([{ id: 'c' }, { id: 'b' }]);
+  });
+
+  it('finds a row by a unique key of one column', async () => {
+    const tables = createInMemoryTables({ unique: { post: ['slug'] } });
+    const prisma = createInMemoryPrisma(tables) as Client;
+    tables.insert('post', { id: 'a', slug: 'one' });
+
+    const find = (slug: string) => prisma.post.findMany({ where: { slug } });
+    expect(await find('one')).toHaveLength(1);
+    expect(await find('two')).toEqual([]);
+  });
+
+  it('takes back what a client method wrote in a failed transaction', async () => {
+    const tables = createInMemoryTables();
+    const prisma = createInMemoryPrisma(tables, {
+      methods: (client) => ({
+        $executeRaw: () => (client as Client).post.create({ data: {} }),
+      }),
+    }) as Client & { $executeRaw: () => Promise<unknown> };
+
+    await prisma.$executeRaw();
+    await expect(
+      prisma.$transaction(async (tx) => {
+        await (tx as typeof prisma).$executeRaw();
+        throw new Error('rolled back');
+      }),
+    ).rejects.toThrow('rolled back');
+
+    expect(tables.table('post')).toHaveLength(1);
+  });
+
   it('says so when the row to update is not there', async () => {
     const { prisma } = createWorld();
     await expect(
