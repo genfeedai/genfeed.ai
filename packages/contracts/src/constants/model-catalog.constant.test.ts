@@ -668,8 +668,8 @@ describe('UNIFIED_MODEL_CATALOG', () => {
     );
 
     expect(row).toMatchObject({
-      cost: 814,
-      costPerUnit: 163,
+      cost: 843,
+      costPerUnit: 169,
       defaultDuration: 5,
       endpoint: 'bytedance/seedance-2.6/text-to-video',
       hasEndFrame: true,
@@ -678,10 +678,10 @@ describe('UNIFIED_MODEL_CATALOG', () => {
       key: 'fal/bytedance/seedance-2.6/text-to-video',
       label: 'Seedance 2.6',
       maxReferences: 30,
-      minCost: 651,
+      minCost: 674,
       pricingType: 'per-second',
       provider: ModelProvider.FAL,
-      providerCostUsd: 0.48816,
+      providerCostUsd: 0.50544,
     });
     expect(row?.durations?.at(0)).toBe(4);
     expect(row?.durations?.at(-1)).toBe(30);

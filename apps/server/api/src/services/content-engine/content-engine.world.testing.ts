@@ -1,4 +1,5 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { ContentPlanItemsService } from '@api/collections/content-plan-items/services/content-plan-items.service';
 import { ContentPlansService } from '@api/collections/content-plans/services/content-plans.service';
 import {
@@ -271,6 +272,7 @@ export function createContentEngineWorld({ balance = 100 } = {}) {
   const posts = new PostsService(prisma, logger, {
     completeMissions: async () => [],
   } as unknown as ConstructorParameters<typeof PostsService>[2]);
+  const brandAccess = new BrandAccessService(prisma);
   const execution = new ContentExecutionService(
     plans,
     items,
@@ -280,13 +282,26 @@ export function createContentEngineWorld({ balance = 100 } = {}) {
     skills,
     orchestration,
     {
-      assembleContext: async ({ brandId }: Row) =>
-        providers.voice && {
-          brandId,
-          brandName: 'Acme',
-          layersUsed: ['brandIdentity'],
-          voice: providers.voice,
-        },
+      // Only somebody who may open the brand gets its voice, as in the app.
+      assembleContext: async ({
+        brandId,
+        organizationId,
+        userId = '',
+      }: {
+        brandId: string;
+        organizationId: string;
+        userId?: string;
+      }) => {
+        await brandAccess.assert({ organizationId, userId }, brandId);
+        return (
+          providers.voice && {
+            brandId,
+            brandName: 'Acme',
+            layersUsed: ['brandIdentity'],
+            voice: providers.voice,
+          }
+        );
+      },
     } as unknown as ConstructorParameters<typeof ContentExecutionService>[5],
     logger,
   );

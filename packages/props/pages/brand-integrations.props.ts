@@ -170,11 +170,6 @@ export interface ConnectAccountPlatformGroup {
 
 export interface ConnectAccountModalProps {
   connectingPlatform: string | null;
-  /**
-   * Render the list in place, as a page inside a modal, instead of a dialog.
-   * `open` and `onOpenChange` are then the caller's to honour.
-   */
-  inline?: boolean;
   onConnect: (item: ConnectAccountPlatform) => void;
   onOpenChange: (open: boolean) => void;
   open: boolean;
@@ -207,10 +202,12 @@ export interface ApiKeyConnectFormFields {
 
 export interface ApiKeyConnectDialogProps {
   brandId: string;
-  /** A page in place (inside the Settings modal) instead of a dialog. */
-  inline?: boolean;
-  /** Runs after the credential is stored, to reload the brand's accounts. */
-  onConnected: () => void | Promise<void>;
+  /**
+   * Runs after the credential is stored, to reload the brand's accounts.
+   * `isFormCurrent` is false when the member had already left that form: what
+   * they opened since must stay open.
+   */
+  onConnected: (isFormCurrent: boolean) => void | Promise<void>;
   onOpenChange: (open: boolean) => void;
   open: boolean;
   /** Kept after close so the form does not change while it animates out. */

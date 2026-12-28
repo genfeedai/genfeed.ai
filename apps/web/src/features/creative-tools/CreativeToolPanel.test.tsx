@@ -28,17 +28,12 @@ vi.mock('@/components/workspace-shell/WorkspaceContextSidebar', () => ({
 import CreativeToolPanel from './CreativeToolPanel';
 
 describe('CreativeToolPanel', () => {
-  it('keeps only the tool title and Close in the top bar; the rest is in a toolbar', () => {
+  it('adds one toolbar and no close control: the side panel tab closes it', () => {
     render(<CreativeToolPanel />);
 
-    const close = screen.getByRole('button', { name: 'Close' });
-    const topBar = close.parentElement;
-    const fullPage = screen.getByRole('link', { name: 'Open full page' });
-    const toolbar = screen.getByTestId('creative-tool-panel-toolbar');
-
-    expect(topBar?.querySelectorAll('button, a')).toHaveLength(1);
-    expect(topBar).not.toContainElement(fullPage);
-    expect(toolbar).toContainElement(fullPage);
-    expect(topBar?.nextElementSibling).toBe(toolbar);
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    expect(screen.getByTestId('creative-tool-panel-toolbar')).toContainElement(
+      screen.getByRole('link', { name: 'Open Full Page' }),
+    );
   });
 });

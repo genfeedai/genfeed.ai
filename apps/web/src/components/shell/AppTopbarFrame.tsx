@@ -17,6 +17,7 @@ export default function AppTopbarFrame({
   isBesideMenu = false,
   isBreadcrumbOnPhone = false,
   isMenuOpen,
+  isPageCovered = false,
   onMenuToggle,
   panel,
   scope,
@@ -31,6 +32,7 @@ export default function AppTopbarFrame({
         className={cn(
           'flex h-full w-full items-center gap-1 px-2 md:gap-0',
           panel && 'md:pr-0',
+          isPageCovered && 'md:justify-end',
           // Beside the open menu it lines up with the page's own title.
           isBesideMenu ? 'md:pl-6' : 'md:pl-1',
         )}
@@ -39,9 +41,10 @@ export default function AppTopbarFrame({
           className={cn(
             'flex h-full min-w-0 flex-1 items-center gap-1 md:gap-3',
             // The open panel's header starts right after this row. While it is
-            // shut the panel toggles just continue the row.
+            // shut the panel toggle just continues the row.
             panel &&
-              'md:pr-[min(0.75rem,max(var(--workspace-inspector-width,0px),var(--shell-page-panel-width,0px)))]',
+              'md:pr-[min(0.75rem,var(--workspace-inspector-width,0px))]',
+            isPageCovered && 'md:hidden',
           )}
           data-testid="app-protected-topbar-page"
         >

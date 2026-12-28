@@ -10,6 +10,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogWindow,
 } from '@ui/primitives/dialog';
 import {
   PageHeaderSlotContext,
@@ -86,7 +87,9 @@ interface SettingsModalFrameProps {
  * holds the scope's name, a search field and the menu at full height, and
  * whose page area carries the title bar. The window is a raised surface over a
  * light scrim, the menu a lifted column on it. Pages keep their own width and
- * padding, so a list is as wide here as on any other page of the app.
+ * padding, so a list is as wide here as on any other page of the app. A dialog
+ * opened from here takes over the page area, with Back: never a second modal,
+ * never a form under the page's table.
  */
 export default function SettingsModalFrame({
   aside,
@@ -169,17 +172,19 @@ export default function SettingsModalFrame({
           className="flex min-w-0 overflow-hidden md:col-start-2 md:row-start-2"
           scrollable={false}
         >
-          <PageHeaderSlotContext.Provider value={slot}>
-            {/* Isolated, so no control of the page paints over the row detail
+          <DialogWindow backLabel={iconTranslate('back')}>
+            <PageHeaderSlotContext.Provider value={slot}>
+              {/* Isolated, so no control of the page paints over the row detail
                 that covers it on a phone. */}
-            <div
-              className="isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
-              data-testid="settings-modal-page"
-            >
-              {children}
-            </div>
-          </PageHeaderSlotContext.Provider>
-          {aside}
+              <div
+                className="isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+                data-testid="settings-modal-page"
+              >
+                {children}
+              </div>
+            </PageHeaderSlotContext.Provider>
+            {aside}
+          </DialogWindow>
         </DialogBody>
       </DialogContent>
     </Dialog>

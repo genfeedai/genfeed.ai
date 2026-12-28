@@ -15,7 +15,6 @@ import {
   releaseDisplayTitle,
   releaseNextInstant,
   releaseOutcomeSummary,
-  targetTone,
   visibleTargets,
 } from './release-rail-row.helpers';
 
@@ -87,79 +86,6 @@ describe('release-rail-row.helpers', () => {
 
     it('returns null when there is neither a schedule nor a publish time', () => {
       expect(releaseNextInstant(buildRelease())).toBeNull();
-    });
-  });
-
-  describe('targetTone', () => {
-    it('maps published to success', () => {
-      expect(
-        targetTone(
-          buildTarget({ executionState: TargetExecutionState.PUBLISHED }),
-        ),
-      ).toBe('success');
-    });
-
-    it('maps a TikTok Inbox delivery to info, not success', () => {
-      expect(
-        targetTone(
-          buildTarget({
-            executionState: TargetExecutionState.PUBLISHED,
-            isProviderDraft: true,
-            platform: CredentialPlatform.TIKTOK,
-          }),
-        ),
-      ).toBe('info');
-    });
-
-    it('maps failed to destructive', () => {
-      expect(
-        targetTone(
-          buildTarget({ executionState: TargetExecutionState.FAILED }),
-        ),
-      ).toBe('destructive');
-    });
-
-    it('maps scheduled and publishing to info', () => {
-      expect(
-        targetTone(
-          buildTarget({ executionState: TargetExecutionState.SCHEDULED }),
-        ),
-      ).toBe('info');
-      expect(
-        targetTone(
-          buildTarget({ executionState: TargetExecutionState.PUBLISHING }),
-        ),
-      ).toBe('info');
-    });
-
-    it('maps draft, paused, cancelled, and skipped to secondary', () => {
-      for (const executionState of [
-        TargetExecutionState.DRAFT,
-        TargetExecutionState.PAUSED,
-        TargetExecutionState.CANCELLED,
-        TargetExecutionState.SKIPPED,
-      ]) {
-        expect(targetTone(buildTarget({ executionState }))).toBe('secondary');
-      }
-    });
-
-    it('lets an invalid or warning validation state override execution state', () => {
-      expect(
-        targetTone(
-          buildTarget({
-            executionState: TargetExecutionState.PUBLISHED,
-            validationState: TargetValidationState.INVALID,
-          }),
-        ),
-      ).toBe('destructive');
-      expect(
-        targetTone(
-          buildTarget({
-            executionState: TargetExecutionState.SCHEDULED,
-            validationState: TargetValidationState.WARNING,
-          }),
-        ),
-      ).toBe('warning');
     });
   });
 

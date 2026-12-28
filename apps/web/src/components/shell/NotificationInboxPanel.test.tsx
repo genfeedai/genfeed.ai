@@ -1,6 +1,6 @@
 import { ActivityKey, ActivitySource } from '@genfeedai/contracts';
 import type { INotificationInboxItem } from '@genfeedai/contracts/interfaces';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -67,7 +67,7 @@ beforeEach(() => {
 });
 function open() {
   const user = userEvent.setup();
-  render(<NotificationInboxPanel isActive />);
+  render(<NotificationInboxPanel />);
   return user;
 }
 describe('NotificationInboxPanel', () => {
@@ -153,7 +153,7 @@ describe('NotificationInboxPanel', () => {
   it('shows alerts only, with no activity tab or live activity', async () => {
     open();
     expect(
-      screen.getByRole('heading', { name: 'Notifications' }),
+      screen.getByRole('region', { name: 'Notifications' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
@@ -162,7 +162,7 @@ describe('NotificationInboxPanel', () => {
     ).toBeInTheDocument();
   });
   it('fades the alerts at both ends of the list', () => {
-    const { container } = render(<NotificationInboxPanel isActive />);
+    const { container } = render(<NotificationInboxPanel />);
 
     expect(container.querySelector('.overflow-y-auto')).toHaveClass(
       'scroll-fade-y',
@@ -242,7 +242,11 @@ describe('NotificationInboxPanel', () => {
 
   it('exposes unread state, source link, read actions, and older pages', async () => {
     const user = open();
-    expect(screen.getByText('Unread')).toBeInTheDocument();
+    expect(
+      within(screen.getAllByTestId('notification-inbox-row')[0]).getByText(
+        'Unread',
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /My task/ })).toHaveAttribute(
       'href',
       item.sourceHref,
@@ -395,7 +399,11 @@ describe('NotificationInboxPanel', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Could not mark notifications read',
     );
-    expect(screen.getByText('Unread')).toBeInTheDocument();
+    expect(
+      within(screen.getAllByTestId('notification-inbox-row')[0]).getByText(
+        'Unread',
+      ),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(current.read.mutate).toHaveBeenCalledWith(['item-1']);
   });
@@ -411,13 +419,13 @@ describe('NotificationInboxPanel', () => {
   });
   it('removes newly read alerts and keeps them available in history', async () => {
     const user = userEvent.setup();
-    const view = render(<NotificationInboxPanel isActive />);
+    const view = render(<NotificationInboxPanel />);
     expect(screen.getByText('My task')).toBeVisible();
     current.history.data.pages[0].items = [
       { ...item, readAt: '2026-09-05T11:00:00Z' },
     ];
     current.count.data.unreadCount = 0;
-    view.rerender(<NotificationInboxPanel isActive />);
+    view.rerender(<NotificationInboxPanel />);
     expect(screen.queryByText('My task')).toBeNull();
     expect(screen.getByText(/You are all caught up/)).toBeVisible();
     expect(screen.queryByText('Load older notifications')).toBeNull();
@@ -434,12 +442,12 @@ describe('NotificationInboxPanel', () => {
     current.history.isLoading = true;
     current.history.data.pages = [];
     current.history.hasNextPage = false;
-    const view = render(<NotificationInboxPanel isActive />);
+    const view = render(<NotificationInboxPanel />);
     expect(screen.getByRole('status')).toHaveTextContent(
       'Loading notifications',
     );
     current.history.isLoading = false;
-    view.rerender(<NotificationInboxPanel isActive />);
+    view.rerender(<NotificationInboxPanel />);
     expect(screen.getByText(/You are all caught up/)).toBeInTheDocument();
   });
   it('shows load failure and allows retry', async () => {
@@ -494,29 +502,7 @@ describe('NotificationInboxPanel', () => {
     open();
     expect(screen.getByText(/turn it back on/)).toHaveClass('line-clamp-5');
   });
-  it('loads history only while its view is on screen', () => {
-    const view = render(<NotificationInboxPanel isActive={false} />);
-    expect(hook).toHaveBeenLastCalledWith(false);
-    expect(screen.queryByRole('heading', { name: 'Notifications' })).toBeNull();
-    view.rerender(<NotificationInboxPanel isActive />);
-    expect(hook).toHaveBeenLastCalledWith(true);
-    expect(
-      screen.getByRole('heading', { name: 'Notifications' }),
-    ).toBeInTheDocument();
-  });
-  it('has no close control: the topbar bell closes it', () => {
-    open();
-    expect(screen.queryByRole('button', { name: /close/i })).toBeNull();
-  });
-  it('tells its host when a notification opens', async () => {
-    const onNavigate = vi.fn();
-    const user = userEvent.setup();
-    render(<NotificationInboxPanel isActive onNavigate={onNavigate} />);
-    await user.click(screen.getByRole('link', { name: /My task/ }));
-    expect(onNavigate).toHaveBeenCalledTimes(1);
-  });
   it('offers a breakout repurpose as its own link beside the row link', async () => {
-    const onNavigate = vi.fn();
     current.history.data.pages[0].items = [
       {
         ...item,
@@ -533,7 +519,7 @@ describe('NotificationInboxPanel', () => {
       },
     ];
     const user = userEvent.setup();
-    render(<NotificationInboxPanel isActive onNavigate={onNavigate} />);
+    render(<NotificationInboxPanel />);
 
     const action = screen.getByRole('link', { name: 'Repurpose to LinkedIn' });
     expect(action).toHaveAttribute(
@@ -551,7 +537,6 @@ describe('NotificationInboxPanel', () => {
     action.addEventListener('click', (event) => event.preventDefault());
     await user.click(action);
     expect(current.read.mutate).toHaveBeenCalledWith(['item-1']);
-    expect(onNavigate).toHaveBeenCalledTimes(1);
   });
   it('shows no repurpose link for a notification without an action', () => {
     open();

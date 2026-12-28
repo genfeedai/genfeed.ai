@@ -617,7 +617,7 @@ export class FFmpegEffectsService {
       '-c:v',
       'libx264',
       '-preset',
-      'fast',
+      'veryfast',
       '-crf',
       '20',
       '-pix_fmt',

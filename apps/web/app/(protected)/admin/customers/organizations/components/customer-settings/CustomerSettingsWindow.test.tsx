@@ -3,6 +3,8 @@ import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Dialog, DialogContent, DialogTitle } from '@ui/primitives/dialog';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CustomerSettingsWindow from './CustomerSettingsWindow';
 
@@ -41,9 +43,28 @@ vi.mock('@services/core/notifications.service', () => ({
 }));
 vi.mock('./CustomerModelsPage', () => ({
   default: ({ organizationId }: { organizationId: string }) => (
-    <p>Models of {organizationId}</p>
+    <>
+      <p>Models of {organizationId}</p>
+      <ModelLimitsDialog />
+    </>
   ),
 }));
+
+function ModelLimitsDialog() {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <button onClick={() => setIsOpen(true)} type="button">
+        Edit model
+      </button>
+      <Dialog onOpenChange={setIsOpen} open={isOpen}>
+        <DialogContent>
+          <DialogTitle>Model limits</DialogTitle>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
 
 let stored: Record<string, unknown>;
 
@@ -200,6 +221,21 @@ describe('CustomerSettingsWindow', () => {
     renderWindow('customer/models');
 
     expect(screen.getByText('Models of customer-1')).toBeInTheDocument();
+  });
+
+  it('shows a dialog of a page in place of the page, with Back', () => {
+    renderWindow('customer/models');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit model' }));
+
+    const title = screen.getByRole('heading', { name: 'Model limits' });
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByTestId('settings-modal-page')).not.toContainElement(
+      title,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.queryByText('Model limits')).not.toBeInTheDocument();
+    expect(modal.close).not.toHaveBeenCalled();
   });
 
   it('offers a retry when the settings cannot be loaded', async () => {

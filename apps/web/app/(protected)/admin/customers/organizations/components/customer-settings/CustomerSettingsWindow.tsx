@@ -14,7 +14,6 @@ import { useOrganizationSettings } from '@protected/customers/organizations/hook
 import Loading from '@ui/loading/default/Loading';
 import { Alert, AlertActions, AlertDescription } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
-import { DialogInlineProvider } from '@ui/primitives/dialog';
 import {
   Cpu,
   Grip,
@@ -160,18 +159,16 @@ export default function CustomerSettingsWindow({
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <div className="mx-auto w-full max-w-[1280px]">
             <ModalPageToolbar refs={refs} />
-            <DialogInlineProvider>
-              {page === 'models' ? (
-                <CustomerModelsPage organizationId={organizationId} />
-              ) : (
-                <div className="p-5 sm:p-6">
-                  <StoredSettingsPage
-                    organizationId={organizationId}
-                    page={page}
-                  />
-                </div>
-              )}
-            </DialogInlineProvider>
+            {page === 'models' ? (
+              <CustomerModelsPage organizationId={organizationId} />
+            ) : (
+              <div className="p-5 sm:p-6">
+                <StoredSettingsPage
+                  organizationId={organizationId}
+                  page={page}
+                />
+              </div>
+            )}
           </div>
         </div>
       </SettingsModalFrame>

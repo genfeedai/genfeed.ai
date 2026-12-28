@@ -239,7 +239,9 @@
         "removeFailed": "Impossible de supprimer la référence. Réessayez.",
         "removeLast": "Un personnage a besoin d'au moins une image de référence.",
         "reorderFailed": "Impossible d'enregistrer le nouvel ordre. Réessayez.",
-        "title": "Images de référence de {name}"
+        "title": "Images de référence de {name}",
+        "manageShort": "Gérer",
+        "addFor": "Ajouter des références pour {name}"
       },
       "saveExisting": {
         "action": "Enregistrer comme personnage",
@@ -262,6 +264,14 @@
         "intro": "Cette ressource est une image de référence pour :",
         "item": "Référence pour {name}",
         "outro": "La supprimer la retire de ces personnages."
+      },
+      "madeWith": {
+        "title": "Créé avec {name}",
+        "viewAll": "Tout voir ({count})",
+        "loading": "Chargement des ressources",
+        "empty": "Rien n’a encore été créé avec ce personnage.",
+        "loadFailed": "Impossible de charger ces ressources.",
+        "retry": "Réessayer"
       }
     },
     "organizationModules": {
@@ -341,7 +351,13 @@
       "title": "Quitter sans enregistrer ?",
       "message": "Vos modifications sur cette page ne sont pas enregistrées. Elles seront perdues.",
       "stay": "Continuer la modification",
-      "discard": "Quitter sans enregistrer"
+      "discard": "Quitter sans enregistrer",
+      "live": {
+        "title": "Quitter cette vidéo en direct ?",
+        "message": "Vous perdrez sa clé de diffusion et ne pourrez plus l’arrêter d’ici. Elle reste en direct sur Facebook jusqu’à ce que vous l’arrêtiez là-bas.",
+        "stay": "Rester",
+        "discard": "Quitter"
+      }
     },
     "scope": {
       "switchOrganization": "Changer d’organisation, {name}",
@@ -1291,14 +1307,11 @@
       "techniques": "Techniques",
       "title": "Que voulez-vous créer ?",
       "trendPrompt": "Crée une publication sur la tendance « {topic} »."
-    },
-    "hideOutputs": "Masquer les résultats",
-    "showOutputs": "Afficher les résultats"
+    }
   },
   "agentOutput": {
     "agent": "Agent",
     "collapseOutput": "Afficher l'agent",
-    "context": "Contexte",
     "expandOutput": "Pleine taille",
     "newThread": "Nouveau fil",
     "openFullPage": "Ouvrir en pleine page",
@@ -1307,19 +1320,11 @@
     "threads": "Fils"
   },
   "agentDock": {
-    "close": "Fermer l'agent",
-    "description": "Discutez avec l'agent sans quitter cette page.",
-    "label": "Agent",
-    "newThread": "Nouveau fil",
     "noThreads": "Aucun fil pour l'instant",
-    "open": "Ouvrir l'agent",
-    "openFullPage": "Ouvrir en pleine page",
     "orchestratorThread": "Orchestrateur",
     "threadOpenFailed": "Impossible d'ouvrir le fil. Veuillez réessayer.",
-    "threads": "Fils",
     "threadsLoading": "Chargement des fils",
-    "untitledThread": "Sans titre",
-    "title": "Agent"
+    "untitledThread": "Sans titre"
   },
   "agentThreads": {
     "actions": "Actions pour {title}",
@@ -1430,31 +1435,68 @@
     "copyStepId": "Copier l’identifiant de l’étape {name}",
     "removedStep": "Cette étape ne fait plus partie du workflow",
     "stepNumber": "Étape {number}",
-    "close": "Fermer les détails",
     "collapse": "Réduire les détails",
-    "drawerDescription": "Détails de l'élément sélectionné.",
     "empty": "Sélectionnez un élément pour voir les détails",
-    "label": "Détails de la sélection",
-    "resize": "Redimensionner les détails",
     "runWorkflow": "Exécuter le workflow",
     "workflow": "Workflow",
     "workflowRun": "Exécution de workflow"
   },
   "sidePanel": {
-    "agent": "Agent",
-    "backToChat": "Retour au chat",
-    "closeContext": "Fermer le contexte",
-    "details": "Détails",
     "label": "Panneau latéral",
-    "newThread": "Nouveau fil",
-    "contextUnavailable": "Aucune barre latérale disponible sur cette page.",
-    "openContext": "Ouvrir le contexte",
-    "openFullPage": "Ouvrir en pleine page",
-    "chat": "Chat",
-    "context": "Contexte",
+    "description": "Détails, chat et autres onglets qui restent ouverts quand vous changez de page.",
+    "tabList": "Onglets ouverts",
+    "openTab": "Ouvrir un onglet",
+    "closeTab": "Fermer {name}",
+    "open": "Ouvrir le panneau latéral",
+    "openUnread": "Ouvrir le panneau latéral, {count, plural, one {# notification non lue} other {# notifications non lues}}",
+    "close": "Fermer le panneau latéral",
+    "unavailable": "Rien à ouvrir sur cette page",
+    "fullWidth": "Pleine largeur",
+    "exitFullWidth": "Quitter la pleine largeur",
+    "resize": "Redimensionner le panneau latéral",
+    "newest": "Plus récents",
+    "loading": "Chargement",
+    "loadFailed": "Impossible de charger cette liste.",
+    "retry": "Réessayer",
+    "openPost": "Ouvrir la publication",
+    "untitledPost": "Publication sans titre",
+    "backToPosts": "Toutes les publications",
+    "backToReferences": "Toutes les références",
+    "details": "Détails",
     "history": "Historique",
-    "selection": "Sélection",
-    "noSelection": "Sélectionnez un enregistrement sur la page pour l'inclure dans la conversation."
+    "backToChat": "Retour au chat",
+    "newThread": "Nouveau fil",
+    "openFullPage": "Ouvrir en pleine page",
+    "tabs": {
+      "chat": "Chat",
+      "assets": "Ressources",
+      "references": "Références",
+      "post": "Publication",
+      "storyboard": "Storyboard",
+      "workflow-runs": "Exécutions",
+      "notifications": "Notifications"
+    },
+    "blocked": {
+      "loading": "Chargement",
+      "needsBrand": "Choisissez d’abord une marque",
+      "noPermission": "Vous n’avez pas accès",
+      "onThisPage": "La conversation est déjà sur cette page",
+      "switchedOff": "Désactivé pour cette organisation"
+    },
+    "empty": {
+      "assets": "Aucune ressource pour le moment",
+      "references": "Aucune référence pour le moment",
+      "post": "Aucune publication pour le moment",
+      "storyboard": "Aucun storyboard pour le moment",
+      "workflow-runs": "Aucune exécution pour le moment"
+    },
+    "viewAll": {
+      "library": "Ouvrir la bibliothèque",
+      "posts": "Ouvrir les publications",
+      "references": "Ouvrir les références",
+      "runs": "Ouvrir les exécutions",
+      "storyboard": "Ouvrir Storyboard"
+    }
   },
   "desktop": {
     "server": {
@@ -2138,11 +2180,6 @@
       "publishing": "Il y a une mise à jour de votre activité de publication."
     },
     "title": "Notifications",
-    "description": "Alertes sur vos exécutions, vos publications, vos crédits et les réponses à vos publications.",
-    "open": "Ouvrir les notifications",
-    "openCount": "Ouvrir les notifications, {count} non lues",
-    "close": "Fermer les notifications",
-    "closeCount": "Fermer les notifications, {count} non lues",
     "showRead": "Afficher les notifications lues",
     "hideRead": "Masquer les notifications lues",
     "readAll": "Tout marquer comme lu",
