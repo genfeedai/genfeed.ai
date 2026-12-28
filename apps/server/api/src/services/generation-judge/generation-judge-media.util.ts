@@ -59,8 +59,9 @@ export function shapeCheck(
 ): GenerationJudgeCheck | undefined {
   if (!height || !width || !requested?.height || !requested.width)
     return undefined;
-  const drift =
-    Math.abs(width / height / (requested.width / requested.height) - 1);
+  const drift = Math.abs(
+    width / height / (requested.width / requested.height) - 1,
+  );
   const passed = drift <= SHAPE_TOLERANCE_SHARE;
   return {
     code: 'shape',
@@ -110,9 +111,8 @@ export function buildImageVerdict(
   requested: GenerationRequestedMedia | undefined,
   checkedAt: string,
 ): GenerationJudgeVerdict {
-  const hasPicture = report.streams.some(
-    (stream) => stream.codecType === 'video',
-  );
+  // A file that is no picture is still listed as one, without a size.
+  const hasPicture = Boolean(report.width && report.height);
   const isBlank = isBlankPicture(detectLog);
   const shape = shapeCheck(report, requested);
   return toJudgeVerdict(

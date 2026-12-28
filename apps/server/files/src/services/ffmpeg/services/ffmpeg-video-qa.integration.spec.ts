@@ -285,9 +285,13 @@ describeRealFFmpeg('real FFmpeg video QA for the judge pass', () => {
   });
 
   it('reports a file that does not open instead of failing', async () => {
-    expect(await inspect('broken.png', true)).toMatchObject({
-      decodeOk: false,
-      probeJson: '{}',
-    });
+    const broken = await inspect('broken.png', true);
+    expect(broken.decodeOk).toBe(false);
+    expect(
+      buildVideoQaReport({
+        contract: { loudnessTargetLufs: -16, loudnessToleranceLufs: 20 },
+        inspection: { ...broken, contactSheetUrl: null },
+      }).width,
+    ).toBeFalsy();
   });
 });
