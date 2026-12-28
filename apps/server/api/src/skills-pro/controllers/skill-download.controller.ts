@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { OptionalAuth } from '@api/helpers/decorators/optional-auth.decorator';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { API_KEY_MCP_ACTION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
@@ -34,6 +35,7 @@ export class SkillDownloadController {
   constructor(private readonly skillDownloadService: SkillDownloadService) {}
 
   @OptionalAuth()
+  @WithoutBrandLimit('receipt')
   @Post('verify')
   @ApiKeyReadAccess()
   @ApiOperation({
@@ -56,6 +58,7 @@ export class SkillDownloadController {
   }
 
   @OptionalAuth()
+  @WithoutBrandLimit('receipt')
   @Post('download')
   @ApiKeyReadAccess()
   @ApiOperation({

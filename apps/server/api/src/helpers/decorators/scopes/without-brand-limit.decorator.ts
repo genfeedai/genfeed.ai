@@ -14,8 +14,13 @@ export type BrandLimitExemption =
   | 'brand-setup'
   /** Entries without a brand that everybody shares. */
   | 'shared-catalog'
-  /** The organization's plan and invoices, behind a billing role. */
+  /** The organization's plan, payments and invoices, behind a check on who may pay or manage them. */
   | 'billing'
+  /**
+   * The secret of a purchase receipt grants access here, signed in or not. A
+   * named exception to checking the person, not an example for other routes.
+   */
+  | 'receipt'
   /** Reads no record of the organization. */
   | 'no-record'
   /** Kept as it is until #13931 decides it. */
@@ -25,8 +30,8 @@ export const WITHOUT_BRAND_LIMIT_KEY = 'withoutBrandLimit';
 
 /**
  * Takes a route or controller out of the brand limit every other signed-in
- * route follows. It must check the person or their role itself, and return
- * nothing that belongs to a brand. `assigned-brands.exemptions.spec.ts` keeps
+ * route follows. It must check the person or their role itself, except for
+ * `receipt`, and return nothing that belongs to a brand. `assigned-brands.exemptions.spec.ts` keeps
  * the full list. See `AssignedBrandsGuard`.
  */
 export const WithoutBrandLimit = (reason: BrandLimitExemption) =>

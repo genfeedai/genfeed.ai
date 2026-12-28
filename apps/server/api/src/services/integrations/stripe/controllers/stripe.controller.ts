@@ -141,6 +141,7 @@ export class StripeController {
     });
   }
 
+  @WithoutBrandLimit('billing')
   @RateLimit(RateLimitPresets.checkout)
   @Post('checkout')
   @RequiredScopes(ApiKeyScope.ADMIN)
@@ -240,6 +241,7 @@ export class StripeController {
     }
   }
 
+  @WithoutBrandLimit('billing')
   @RateLimit(RateLimitPresets.checkout)
   @Post('credits/checkout')
   @RequiredScopes(

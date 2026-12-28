@@ -172,8 +172,15 @@ const EXEMPT: Record<BrandLimitExemption, ExemptRoutes> = {
       'changePlan',
       'previewChange',
     ],
-    'services/integrations/stripe/controllers/stripe': ['getBillingPortalUrl'],
+    'services/integrations/stripe/controllers/stripe': [
+      'createCheckoutSession',
+      'createCreditsCheckoutSession',
+      'getBillingPortalUrl',
+    ],
     'services/integrations/stripe/controllers/user-stripe': 'every route',
+  },
+  receipt: {
+    'skills-pro/controllers/skill-download': ['verifyReceipt', 'downloadSkill'],
   },
   'no-record': {
     'collections/outreach-campaigns/controllers/outreach-campaign-targets': [
