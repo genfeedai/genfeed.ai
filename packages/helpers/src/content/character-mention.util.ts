@@ -182,16 +182,6 @@ export function applyCharacterMentionsToSubmit(
   params: CharacterMentionSubmitInput,
 ): CharacterMentionSubmitResult {
   const chipTokens = extractCharacterMentionTokens(params.document);
-  // A chip's own handle is the chip. Another handle of the same character, one
-  // of a merged duplicate, still has to become a name in the text.
-  const typedTokens = findTypedCharacterMentions(
-    params.text,
-    params.catalog,
-  ).filter(
-    ({ handle }) =>
-      !chipTokens.some((chip) => chip.handle.toLowerCase() === handle),
-  );
-  const tokens = [...chipTokens, ...typedTokens];
   const catalogById = new Map(
     params.catalog.flatMap((item) =>
       [item.id, ...(item.mergedFrom ?? []).map(({ id }) => id)].map(
@@ -199,6 +189,21 @@ export function applyCharacterMentionsToSubmit(
       ),
     ),
   );
+  // A chip's own handle is the chip. Another handle of the same character, one
+  // of a merged duplicate, still has to become a name in the text. So does the
+  // chip's handle when somebody else has it now.
+  const typedTokens = findTypedCharacterMentions(
+    params.text,
+    params.catalog,
+  ).filter(
+    ({ handle, id }) =>
+      !chipTokens.some(
+        (chip) =>
+          chip.handle.toLowerCase() === handle &&
+          (catalogById.get(chip.id)?.id ?? chip.id) === id,
+      ),
+  );
+  const tokens = [...chipTokens, ...typedTokens];
   const seenCharacterIds = new Set<string>();
   const groups: CharacterPictureGroup[] = [];
   const notices: string[] = [];

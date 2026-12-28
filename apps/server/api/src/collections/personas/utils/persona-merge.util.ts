@@ -68,36 +68,42 @@ export function mergedAvailability(
 /**
  * Merged duplicates, for telling which character they stand for. A limit hides
  * a deleted character of another brand, also one that was shared with the
- * caller's brand and used there. So this reads past it, and callers either name
- * the id themselves or filter on a brand the caller has. The kept character is
- * always read under the limit.
+ * caller's brand and used there. So this reads past it, held to the duplicates
+ * one brand of the caller could use. The kept character is always read under
+ * the limit.
  */
 function readMergedRows(
   client: PersonaReader,
-  organizationId: string,
+  params: { brandId: string; organizationId: string },
   where: Prisma.PersonaWhereInput,
 ) {
   return runSharedCharacterCheck(() =>
     client.persona.findMany({
       orderBy: { updatedAt: 'asc' },
       select: { config: true, handle: true, id: true },
-      where: scopedWhere(organizationId, { ...where, isDeleted: true }),
+      where: scopedWhere(params.organizationId, {
+        ...where,
+        AND: [brandAvailabilityWhere(params.brandId)],
+        isDeleted: true,
+      }),
     }),
   );
 }
 
-/** The character an id stands for now; the same id when it was never merged. */
+/**
+ * The character an id stands for now in a brand that could use it; the same id
+ * when it was never merged, or the brand never had it.
+ */
 export const followMergedPersonaId = traced(
   'followMergedPersonaId',
   async (
     client: PersonaReader,
-    organizationId: string,
-    personaId: string,
+    params: { brandId: string; organizationId: string; personaId: string },
   ): Promise<string> => {
-    const [merged] = await readMergedRows(client, organizationId, {
-      id: personaId,
+    const [merged] = await readMergedRows(client, params, {
+      id: params.personaId,
     });
-    return (merged && readMergedInto(merged.config)) || personaId;
+    return (merged && readMergedInto(merged.config)) || params.personaId;
   },
 );
 
@@ -117,8 +123,7 @@ async function findMergedHandles(
   if (params.handles.length === 0) {
     return new Map();
   }
-  const rows = await readMergedRows(client, params.organizationId, {
-    AND: [brandAvailabilityWhere(params.brandId)],
+  const rows = await readMergedRows(client, params, {
     handle: { in: [...params.handles] },
   });
   return new Map(
@@ -185,8 +190,7 @@ export const findMergedDuplicates = traced(
     if (params.keptIds.length === 0) {
       return byKeptId;
     }
-    const rows = await readMergedRows(client, params.organizationId, {
-      AND: [brandAvailabilityWhere(params.brandId)],
+    const rows = await readMergedRows(client, params, {
       OR: params.keptIds.map((id) => ({
         config: { equals: id, path: [MERGED_INTO_KEY] },
       })),
