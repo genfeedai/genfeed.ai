@@ -431,10 +431,12 @@ describe('PostGroupsService reading and editing the posts of a release', () => {
       it('stays as it is for a post that already was scheduled', async () => {
         const created = await createScheduled();
         const before = structuredClone(world.rows('publishApproval'));
+        refuse();
 
         await setState(created, SCHEDULED);
 
         expect(world.rows('publishApproval')).toEqual(before);
+        expect(created.posts[0].targetExecutionState).toBe(SCHEDULED);
       });
 
       it('stays when a paused post only moves in the list', async () => {

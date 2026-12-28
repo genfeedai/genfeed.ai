@@ -102,19 +102,14 @@ export function changesApprovedVersion(
   );
 }
 
-/**
- * Whether an update schedules a post that was not scheduled. A manual retry
- * brings its own approval.
- */
+/** Whether an update schedules a post that was not scheduled. */
 export function startsSchedule(
   input: UpdateChannelTargetInput,
   previousState: string,
-  isManualRetry: boolean,
 ): boolean {
   return (
     input.executionState === TargetExecutionState.SCHEDULED &&
-    previousState !== TargetExecutionState.SCHEDULED &&
-    !isManualRetry
+    previousState !== TargetExecutionState.SCHEDULED
   );
 }
 

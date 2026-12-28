@@ -597,9 +597,8 @@ export async function updatePostGroupTarget(
   const result = await dependencies.prisma.$transaction((tx) =>
     updateTargetInTransaction(tx, { ...params, groupId }, input, dependencies),
   );
-  const manualRetry = Boolean(result.manualRetryApproval);
   const isEdit = changesApprovedVersion(input);
-  if (isEdit || startsSchedule(input, result.previousState, manualRetry)) {
+  if (isEdit || startsSchedule(input, result.previousState)) {
     await reapproveAndRecordPause(
       {
         postLifecycleService: dependencies.postLifecycleService,
@@ -608,7 +607,7 @@ export async function updatePostGroupTarget(
       {
         groupId,
         isEdit,
-        manualRetry,
+        manualRetry: Boolean(result.manualRetryApproval),
         organizationId: params.organizationId,
         release: result.release,
         targetId: params.targetId,
