@@ -1591,7 +1591,7 @@ describe('compileRemainingVideoGenerationBrief', () => {
     });
 
     expect(result.dispatch).toMatchObject({ image_urls: ['main', 'side'] });
-    expect(result.omittedSignals).toBeUndefined();
+    expect(result.evidence.omittedSignals).toEqual([]);
   });
 
   it('matches the requested resolution to the catalog spelling in any case', () => {
