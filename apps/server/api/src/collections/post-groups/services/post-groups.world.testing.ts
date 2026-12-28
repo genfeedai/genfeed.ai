@@ -102,6 +102,11 @@ const RELATIONS = {
       table: 'postIngredient',
       to: 'postId',
     },
+    publishApproval: {
+      from: 'publishApprovalId',
+      table: 'publishApproval',
+      to: 'id',
+    },
     publishApprovals: {
       from: 'id',
       isMany: true,
@@ -145,13 +150,32 @@ export function createPostGroupsWorld() {
   });
   const jobs: Row[] = [];
   const alerts: RecordActivityInput[] = [];
+  let openTransactions = 0;
   const world = {
+    balance: 1000,
+    /** Whether a query outside the open transaction waits forever. */
+    isPoolFull: false,
+    /** Runs before a post is put in the publish queue. */
+    onEnqueue: (_job: Row): void => {},
     /** The brand policy check of a post; throw to refuse the post. */
     onPolicyCheck: async (_post: Row): Promise<void> => {},
   };
 
-  const prisma = createInMemoryPrisma(tables, {
+  const client = createInMemoryPrisma(tables, {
     methods: { $executeRaw: async () => 0, $queryRaw: async () => [] },
+  }) as { $transaction: (work: unknown) => Promise<unknown> } & Row;
+  const prisma = new Proxy(client, {
+    get: (known, name: string) =>
+      name === '$transaction'
+        ? async (work: unknown) => {
+            openTransactions += 1;
+            try {
+              return await known.$transaction(work);
+            } finally {
+              openTransactions -= 1;
+            }
+          }
+        : known[name],
   }) as unknown as PrismaService;
   const logger = createMockLogger();
   const config = {
@@ -172,7 +196,15 @@ export function createPostGroupsWorld() {
       prisma,
     ),
     new XPostingBillingGate({
-      checkOrganizationCreditsAvailable: async () => true,
+      checkOrganizationCreditsAvailable: async (
+        _organizationId: string,
+        cost: number,
+        tx?: unknown,
+      ) => {
+        if (world.isPoolFull && openTransactions > 0 && !tx)
+          throw new Error('Timed out waiting for a database connection');
+        return world.balance >= cost;
+      },
     } as unknown as CreditsUtilsService),
     config,
   );
@@ -186,6 +218,7 @@ export function createPostGroupsWorld() {
     logger,
     {
       enqueue: async (job: Row) => {
+        world.onEnqueue(job);
         jobs.push(job);
       },
     } as unknown as ScheduledPostWorkflowQueueService,
@@ -251,6 +284,7 @@ export function createPostGroupsWorld() {
   return {
     alerts,
     connect,
+    isInTransaction: () => openTransactions > 0,
     jobs,
     row,
     /** The rows of a table, oldest first. */
