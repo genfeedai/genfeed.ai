@@ -1,4 +1,13 @@
 import assert from 'node:assert/strict';
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 
 import {
@@ -12,6 +21,7 @@ import {
   isUnitTestFile,
   parseNameStatus,
   planRevert,
+  putBackDeletedFile,
 } from './fix-tests-fail-without-fix.mjs';
 
 describe('fix-tests-fail-without-fix', () => {
@@ -25,6 +35,30 @@ describe('fix-tests-fail-without-fix', () => {
   it('honours the opt-out trailer only with a reason', () => {
     assert.equal(hasOptOut('fix: x\n\nFix-Tests: none - migration only'), true);
     assert.equal(hasOptOut('fix: x\n\nFix-Tests: none'), false);
+  });
+
+  it('puts back a deleted file whose folder went with it, then removes both', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'put-back-'));
+    try {
+      const file = path.join(root, 'listeners/nested/old.ts');
+      const undo = putBackDeletedFile(file, 'old');
+      assert.equal(readFileSync(file, 'utf8'), 'old');
+      undo();
+      assert.deepEqual(readdirSync(root), []);
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
+  it('keeps the other files of a folder that still exists', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'put-back-'));
+    try {
+      writeFileSync(path.join(root, 'kept.ts'), 'kept');
+      putBackDeletedFile(path.join(root, 'old.ts'), 'old')();
+      assert.deepEqual(readdirSync(root), ['kept.ts']);
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
   });
 
   it('splits renames into a removed and an added file', () => {
