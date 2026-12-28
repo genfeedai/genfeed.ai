@@ -29,9 +29,9 @@ export function crowdedBriefHarness({
     sources: Array.from({ length: 5 }, (_, index) => ({
       content: `${SAVED_NOTE} ${'y'.repeat(100)}`,
       id: `note-${index}`,
-      kind: 'knowledge',
+      kind: 'brand_example' as const,
       metadata: { citation: { purpose: 'RESEARCH' } },
-    })) as ContentHarnessBrief['sources'],
+    })),
     styleDirectives: [],
     systemDirectives: [],
   };
