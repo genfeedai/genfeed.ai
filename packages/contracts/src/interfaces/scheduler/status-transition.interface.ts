@@ -19,4 +19,6 @@ export interface IScheduleStatusTransition {
   actorId?: string | null;
   /** Optional human/agent-readable reason (e.g. provider error, manual pause). */
   reason?: string | null;
+  /** The one post this moved, when the rest of the release may stay as it is. */
+  targetId?: string;
 }

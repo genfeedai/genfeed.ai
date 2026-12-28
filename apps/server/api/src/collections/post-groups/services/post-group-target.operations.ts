@@ -6,6 +6,7 @@ import type {
 } from '@api/collections/post-groups/services/post-group.types';
 import {
   assertRecoverySchedule,
+  reapproveEditedTarget,
   resolveManualRetry,
 } from '@api/collections/post-groups/services/post-group-approvals.util';
 import {
@@ -19,7 +20,6 @@ import {
 } from '@api/collections/post-groups/services/post-group-mark-published.util';
 import type { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
 import type { PostGroupReadinessService } from '@api/collections/post-groups/services/post-group-readiness.service';
-import { reapproveAndRecordPause } from '@api/collections/post-groups/services/post-group-release-transition.util';
 import {
   assertFailedRescheduleSafe,
   assertTargetAttachmentsEditable,
@@ -602,7 +602,7 @@ export async function updatePostGroupTarget(
     input.timezone !== undefined ||
     input.visibility !== undefined
   ) {
-    await reapproveAndRecordPause(
+    await reapproveEditedTarget(
       {
         postLifecycleService: dependencies.postLifecycleService,
         publishApprovalsService: dependencies.publishApprovalsService,
@@ -615,7 +615,6 @@ export async function updatePostGroupTarget(
         targetId: params.targetId,
         userId: params.userId,
       },
-      dependencies,
     );
   }
   if (result.manualRetryApproval) {

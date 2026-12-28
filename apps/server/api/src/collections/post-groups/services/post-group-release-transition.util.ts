@@ -1,20 +1,19 @@
 import type { SchedulerTx } from '@api/collections/post-groups/services/post-group.types';
-import { reapproveEditedTarget } from '@api/collections/post-groups/services/post-group-approvals.util';
 import type { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
-import type { PostGroupTargetOperationDependencies } from '@api/collections/post-groups/services/post-group-target.operations';
+import { describeScheduleRefusal } from '@api/collections/posts/services/post-schedule-refusal.util';
 import { scopedWhere } from '@api/index';
+import { ReleaseStatus } from '@genfeedai/contracts';
 import { releaseRollupTargetState } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type {
   IReleaseGroup,
   IScheduleStatusTransition,
 } from '@genfeedai/contracts/interfaces';
 import { traced } from '@libs/tracing/traced';
-import { HttpException } from '@nestjs/common';
 
 /**
  * Writes one entry on the release's `statusTransitions`, with who moved it
  * and why. The release status is derived from its targets, so without this a
- * pause that nobody asked for leaves no trace on the release at all.
+ * resume or a cancel leaves no trace on the release at all.
  */
 const recordReleaseStatusTransition = traced(
   'recordReleaseStatusTransition',
@@ -77,52 +76,8 @@ export function trackStatus(
     withRecordedStatusChange(tx, contractService, moved, { ...change, from });
 }
 
-const APPROVAL_FAILURE_REASON_LIMIT = 600;
-
-interface HeldApprovalBody {
-  detail?: unknown;
-  holdReason: string;
-  violations?: unknown;
-}
-
-function readHeldApprovalBody(error: Error): HeldApprovalBody | null {
-  if (!(error instanceof HttpException)) return null;
-  const body = error.getResponse();
-  if (body === null || typeof body !== 'object') return null;
-  return typeof (body as HeldApprovalBody).holdReason === 'string'
-    ? (body as HeldApprovalBody)
-    : null;
-}
-
-/**
- * A publish hold's message says why the post is held but not which Policy rules
- * it broke. The release history names both.
- */
-function describeApprovalFailure(error: unknown): string {
-  if (!(error instanceof Error)) return 'unknown error';
-  const hold = readHeldApprovalBody(error);
-  if (!hold) return error.message;
-  const rules = Array.isArray(hold.violations)
-    ? hold.violations
-        .map((violation: { detail?: unknown; rule?: unknown }) =>
-          [violation?.rule, violation?.detail]
-            .filter((part): part is string => typeof part === 'string')
-            .join(': '),
-        )
-        .filter((rule) => rule.length > 0)
-    : [];
-  const detail = typeof hold.detail === 'string' ? hold.detail : error.message;
-  return [
-    `held for review (${hold.holdReason})`,
-    detail,
-    ...(rules.length > 0 ? [`Rules: ${rules.join('; ')}`] : []),
-  ]
-    .join(' ')
-    .slice(0, APPROVAL_FAILURE_REASON_LIMIT);
-}
-
 export function approvalFailureReason(error: unknown): string {
-  return `Approval of the release failed: ${describeApprovalFailure(error)}`;
+  return `Approval of the release failed: ${describeScheduleRefusal(error)}`;
 }
 
 /**
@@ -140,7 +95,10 @@ const withRecordedStatusChange = traced(
     moved: IReleaseGroup,
     change: { actorId: string; from: string; reason: string },
   ): Promise<IReleaseGroup> => {
-    if (moved.status === change.from) return moved;
+    // `recordReleasePause` has already written each pause with its reason.
+    if (moved.status === change.from || moved.status === ReleaseStatus.PAUSED) {
+      return moved;
+    }
     const transitions = await recordReleaseStatusTransition(
       tx,
       contractService,
@@ -152,41 +110,5 @@ const withRecordedStatusChange = traced(
       },
     );
     return transitions ? { ...moved, statusTransitions: transitions } : moved;
-  },
-);
-
-/**
- * `reapproveEditedTarget` pauses the edited target when its re-approval fails.
- * The release status is derived, so the pause is also written on the release,
- * with its reason, or nothing would say why the post left the queue.
- */
-export const reapproveAndRecordPause = traced(
-  'reapproveAndRecordPause',
-  async (
-    deps: Parameters<typeof reapproveEditedTarget>[0],
-    params: Parameters<typeof reapproveEditedTarget>[1],
-    operations: PostGroupTargetOperationDependencies,
-  ): Promise<void> => {
-    try {
-      await reapproveEditedTarget(deps, params);
-    } catch (error: unknown) {
-      const after =
-        await operations.persistenceService.hydrateWithDerivedStatus(
-          operations.prisma,
-          params.organizationId,
-          params.groupId,
-        );
-      await withRecordedStatusChange(
-        operations.prisma,
-        operations.contractService,
-        after,
-        {
-          actorId: params.userId,
-          from: params.release.status,
-          reason: 'Re-approval of the edited channel target failed',
-        },
-      );
-      throw error;
-    }
   },
 );
