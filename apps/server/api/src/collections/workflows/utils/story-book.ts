@@ -83,16 +83,18 @@ export const pictureBook = traced(
         Math.floor((i * scenes.length) / length),
         Math.floor(((i + 1) * scenes.length) / length),
       );
+      // A scene is square: one fills the page, two stand side by side.
+      const side = section.length === 1 ? 960 : 540;
       const art = [];
       for (const [j, scene] of section.entries()) {
-        const image = await storyImage(files, await scene.read(), 540, 960);
+        const image = await storyImage(files, await scene.read(), side, side);
         art.push(
           embeddedImage(
             image,
-            section.length === 1 ? 330 : 50 + 560 * j,
-            140,
-            540,
-            960,
+            section.length === 1 ? 120 : 50 + 560 * j,
+            140 + (960 - side) / 2,
+            side,
+            side,
           ),
         );
       }

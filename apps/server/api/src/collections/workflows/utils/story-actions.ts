@@ -159,9 +159,6 @@ export function registerStoryActions(
         }
         default: {
           const clips = shotsSchema.parse(input.clips);
-          const wideClips = shotsSchema
-            .length(clips.length)
-            .parse(input.wideClips);
           const voices = z
             .array(
               z.object({
@@ -221,18 +218,14 @@ export function registerStoryActions(
               audio,
               Math.ceil(result.duration * 1000),
             );
-          for (const [kind, shots] of [
-            ['clip', clips],
-            ['wideClip', wideClips],
-          ] as const)
-            for (const [i, { result }] of shots.entries())
-              await add(
-                kind,
-                i,
-                result.videoUrl,
-                [IngredientCategory.VIDEO],
-                await shotLength(result.videoUrl),
-              );
+          for (const [i, { result }] of clips.entries())
+            await add(
+              'clip',
+              i,
+              result.videoUrl,
+              [IngredientCategory.VIDEO],
+              await shotLength(result.videoUrl),
+            );
           await add('music', 0, input.musicUrl, audio);
           if (input.songUrl) await add('song', 0, input.songUrl, audio, 30000);
           const render = async (kind: string) => {

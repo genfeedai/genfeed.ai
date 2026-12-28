@@ -2,7 +2,7 @@
   "key": "story-film-render",
   "label": "Story Film Render",
   "category": "generation",
-  "description": "Film every approved storyboard picture as its own shot, once upright for phones and once in widescreen for TV, and never show a still. The title appears over the opening shot. Lay the narration over the shots, then add a letter if supplied, name credits, an optional song and the Genfeed slate. Export portrait and TV films.",
+  "description": "Film every approved storyboard picture once as its own square shot, and never show a still. Crop the same shots upright for phones and wide for TV. The title appears over the opening shot. Lay the narration over the shots, then add a letter if supplied, name credits, an optional song and the Genfeed slate. Export portrait and TV films.",
   "icon": "film",
   "inputVariables": [
     {
@@ -10,13 +10,6 @@
       "label": "Ordered approved scenes with imageUrl, imagePrompt and motionPrompt",
       "type": "json",
       "required": true
-    },
-    {
-      "key": "art",
-      "label": "Shared art direction",
-      "type": "json",
-      "required": true,
-      "description": "An object with brandId, characters, style and optional referenceImage. Use one cast sheet for separate portraits."
     },
     {
       "key": "lines",
@@ -120,27 +113,6 @@
       }
     },
     {
-      "id": "widen",
-      "type": "genfeedAction",
-      "position": {
-        "x": 350,
-        "y": -170
-      },
-      "data": {
-        "label": "Film every scene in widescreen for TV",
-        "config": {
-          "actionId": "workflow.for-each",
-          "parameters": {
-            "childWorkflowId": "story-film-widescreen",
-            "itemInputKey": "scene",
-            "mode": "await",
-            "failureMode": "fail-fast",
-            "maxConcurrency": 3
-          }
-        }
-      }
-    },
-    {
       "id": "animate",
       "type": "genfeedAction",
       "position": {
@@ -148,7 +120,7 @@
         "y": 0
       },
       "data": {
-        "label": "Film every scene upright for phones",
+        "label": "Film every scene once",
         "config": {
           "actionId": "workflow.for-each",
           "parameters": {
@@ -238,7 +210,7 @@
         "y": 235
       },
       "data": {
-        "label": "Join the shots and mix both films",
+        "label": "Join the shots, crop and mix both films",
         "config": {
           "actionId": "story.compose-film",
           "parameters": {
@@ -274,22 +246,6 @@
         "config": {
           "actionId": "workflow.collect-output",
           "parameters": {}
-        }
-      }
-    },
-    {
-      "id": "art",
-      "type": "workflowInput",
-      "position": {
-        "x": 0,
-        "y": 0
-      },
-      "data": {
-        "label": "Shared art direction",
-        "config": {
-          "inputName": "art",
-          "inputType": "json",
-          "required": true
         }
       }
     }
@@ -365,25 +321,6 @@
       "sourceHandle": "tvVideoUrl",
       "target": "output",
       "targetHandle": "tvVideoUrl"
-    },
-    {
-      "id": "scenes-widen-items",
-      "source": "scenes",
-      "target": "widen",
-      "targetHandle": "items"
-    },
-    {
-      "id": "art-widen-baseInput",
-      "source": "art",
-      "target": "widen",
-      "targetHandle": "baseInput"
-    },
-    {
-      "id": "widen-results-compose-wideClips",
-      "source": "widen",
-      "sourceHandle": "results",
-      "target": "compose",
-      "targetHandle": "wideClips"
     }
   ]
 }

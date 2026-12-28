@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { ProviderGenerationFailedError } from '@api/collections/ingredients/errors/provider-generation-failed.error';
 import {
   fitScore,
   radioMix,
@@ -7,7 +6,6 @@ import {
 import { pictureBook } from '@api/collections/workflows/utils/story-book';
 import { exportStory } from '@api/collections/workflows/utils/story-export';
 import { eventEmailLocale } from '@api/events/event-email.copy';
-import { classifyEventFailure } from '@api/events/event-failure-kind.util';
 import { EventFilmCastService } from '@api/events/event-film-cast.service';
 import {
   filmScore,
@@ -201,15 +199,9 @@ export class EventFilmMediaService {
   /**
    * What a picture is drawn from. The poster starts from the buyer's photos. A
    * scene copies the characters of that poster, so the film shows the people the
-   * buyer paid for. A widescreen frame redraws its own approved scene, with the
-   * poster for whoever the wider view brings into the picture.
+   * buyer paid for.
    */
-  private async sources(order: FilmOrder, kind: string, position: number) {
-    if (kind === 'wide')
-      return [
-        await this.sign(this.approvedScene(order, position)),
-        await this.sign(this.stored(order, 'cover')),
-      ];
+  private async sources(order: FilmOrder, kind: string) {
     const photos = await this.reference(order);
     return [
       ...(kind === 'still'
@@ -225,19 +217,15 @@ export class EventFilmMediaService {
     const checkpoint = this.checkpoints.run.bind(this.checkpoints, order, step);
     switch (step.action) {
       case 'imageGen': {
-        const isWide = step.workflowKey === 'story-film-widescreen';
         const scene =
           film.phase === 'scenes' ? this.scene(order, position) : null;
-        const kind = isWide ? 'wide' : scene ? 'still' : 'cover';
+        const kind = scene ? 'still' : 'cover';
         const model = isTestOrder(order)
           ? MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3
           : z.string().parse(input.model);
-        const paint: Parameters<typeof checkpoint>[1] = async (
-          item,
-          onSubmitted,
-        ) => {
+        const raw = await checkpoint(kind, async (item, onSubmitted) => {
           const prompt = z.string().min(1).parse(input.prompt);
-          const sourceUrls = await this.sources(order, kind, position);
+          const sourceUrls = await this.sources(order, kind);
           const draw = async (
             text: string,
             resumeExternalId: string | null,
@@ -249,7 +237,8 @@ export class EventFilmMediaService {
             storageKey: await this.store(
               await this.media.generateImage({
                 input: eventImageInput({
-                  aspectRatio: isWide ? '16:9' : '9:16',
+                  // A scene is square: both films are cropped from its shot.
+                  aspectRatio: scene ? '1:1' : '9:16',
                   prompt: text,
                   sourceUrls,
                 }),
@@ -274,24 +263,6 @@ export class EventFilmMediaService {
               (correction) => draw(`${prompt} ${correction}`, null),
             )),
           };
-        };
-        const raw = await checkpoint(kind, async (item, onSubmitted) => {
-          try {
-            return await paint(item, onSubmitted);
-          } catch (error) {
-            const isRefused =
-              classifyEventFailure(
-                error instanceof Error ? error.message : String(error),
-              ) === 'photo';
-            // The buyer cannot change a widescreen frame, and the scene it
-            // redraws was accepted before, so a refusal is tried again.
-            if (isWide && isRefused)
-              throw new ProviderGenerationFailedError(
-                item.predictionId ?? '',
-                'Widescreen frame was not drawn',
-              );
-            throw error;
-          }
         });
         return {
           id: raw.id,
@@ -341,11 +312,9 @@ export class EventFilmMediaService {
       case 'story.poster-overlay':
         return this.illustrate(order, step);
       case 'videoGen': {
-        // The storyboard picture that opens the shot, in the format of the film.
-        const isWide = step.workflowKey === 'story-film-widescreen';
+        // The storyboard picture that opens the shot.
         const frame = film.items.find(
-          (i) =>
-            i.kind === (isWide ? 'wide' : 'still') && i.position === position,
+          (i) => i.kind === 'still' && i.position === position,
         );
         if (
           !frame?.storageKey ||
@@ -354,38 +323,35 @@ export class EventFilmMediaService {
           throw new Error('Invalid motion scene');
         const isTest = isTestOrder(order);
         const model = isTest ? LOWEST_COST_VIDEO_MODEL_KEY : input.model;
-        const clip = await checkpoint(
-          isWide ? 'wideClip' : 'clip',
-          async (item, onSubmitted) => {
-            const seconds =
-              position === 0
-                ? OPENING_SECONDS
-                : z.number().int().min(1).max(10).parse(input.duration);
-            const data = await this.media.generateVideo({
-              input: {
-                duration: seconds,
-                prompt: filmMotionPrompt(
-                  film.answers,
-                  z.string().min(1).parse(input.prompt),
-                ),
-                ...(isTest
-                  ? { draft: true, image: await this.url(frame) }
-                  : { start_image: await this.url(frame) }),
-              },
-              model,
-              onSubmitted,
-              requestId: order.id,
-              resumeExternalId: item.predictionId,
-            });
-            return {
-              durationMs: seconds * 1000,
-              costCents: Math.ceil(
-                seconds * (isTest ? TEST_SHOT_CENTS : SHOT_CENTS),
+        const clip = await checkpoint('clip', async (item, onSubmitted) => {
+          const seconds =
+            position === 0
+              ? OPENING_SECONDS
+              : z.number().int().min(1).max(10).parse(input.duration);
+          const data = await this.media.generateVideo({
+            input: {
+              duration: seconds,
+              prompt: filmMotionPrompt(
+                film.answers,
+                z.string().min(1).parse(input.prompt),
               ),
-              storageKey: await this.store(data, 'videos', 'video/mp4', 'mp4'),
-            };
-          },
-        );
+              ...(isTest
+                ? { draft: true, image: await this.url(frame) }
+                : { start_image: await this.url(frame) }),
+            },
+            model,
+            onSubmitted,
+            requestId: order.id,
+            resumeExternalId: item.predictionId,
+          });
+          return {
+            durationMs: seconds * 1000,
+            costCents: Math.ceil(
+              seconds * (isTest ? TEST_SHOT_CENTS : SHOT_CENTS),
+            ),
+            storageKey: await this.store(data, 'videos', 'video/mp4', 'mp4'),
+          };
+        });
         return {
           id: clip.id,
           model,
@@ -544,13 +510,6 @@ export class EventFilmMediaService {
     return storySchema(orderSceneCount(order)).parse(
       JSON.parse(item?.narration ?? ''),
     ).scenes[position];
-  }
-  private approvedScene(order: FilmOrder, position: number) {
-    const key = order.film.items.find(
-      (item) => item.kind === 'still' && item.position === position,
-    )?.storageKey;
-    if (!key) throw new Error('Missing approved scene');
-    return key;
   }
   private stored(order: FilmOrder, kind: string) {
     const key = order.film.items.find((i) => i.kind === kind)?.storageKey;

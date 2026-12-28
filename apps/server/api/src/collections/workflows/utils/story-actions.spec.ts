@@ -41,7 +41,7 @@ const tone = (seconds: number): Buffer => {
 describe('reusable story actions', () => {
   it('embeds every scene in a flattened twelve-page book with a valid cross-reference table', async () => {
     const art = await sharp({
-      create: { width: 54, height: 96, channels: 3, background: 'red' },
+      create: { width: 96, height: 96, channels: 3, background: 'red' },
     })
       .jpeg()
       .toBuffer();
@@ -65,10 +65,16 @@ describe('reusable story actions', () => {
     }
     const first = bytes.indexOf('stream\n') + 7;
     const image = pdf.subarray(first, bytes.indexOf('\nendstream', first));
-    const color = await sharp(image)
-      .extract({ left: 140, top: 460, width: 6, height: 6 })
-      .stats();
-    expect(color.channels[0].mean).toBeGreaterThan(color.channels[1].mean);
+    const colorAt = async (left: number, top: number) => [
+      ...(await sharp(image)
+        .extract({ left, top, width: 1, height: 1 })
+        .raw()
+        .toBuffer()),
+    ];
+    const [red, green] = await colorAt(140, 460);
+    expect(red - green).toBeGreaterThan(200);
+    // The paper shows above a square scene, never a black bar.
+    expect(Math.min(...(await colorAt(140, 180)))).toBeGreaterThan(200);
   }, 30000);
   it('validates encoder availability and mixes real MP3 with a repeating score when installed', async () => {
     if (!(await storyEncoder())) {
@@ -219,7 +225,6 @@ describe('reusable story actions', () => {
                 })),
                 clips: each((i) => ({ result: { videoUrl: `shot-${i}` } })),
                 title: 'Our story',
-                wideClips: each((i) => ({ result: { videoUrl: `wide-${i}` } })),
               },
             },
           },
@@ -229,7 +234,7 @@ describe('reusable story actions', () => {
     );
     expect(result.error).toBeUndefined();
     expect(films).toEqual({
-      landscape: each((i) => `wide-${i}`),
+      landscape: each((i) => `shot-${i}`),
       portrait: each((i) => `shot-${i}`),
     });
   });
