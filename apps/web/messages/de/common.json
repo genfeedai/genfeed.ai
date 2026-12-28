@@ -93,6 +93,7 @@
     "lowCtr": "Suchvorschau verbessern"
   },
   "settings": {
+    "adminOnly": "Nur Inhaber und Admins können diese Einstellungen ändern.",
     "creditsBalance": {
       "marketplaceLabel": "Mitglieder können auf dem Marktplatz einkaufen",
       "marketplaceDescription": "Mitglieder geben Credits dieses Arbeitsbereichs ohne Rückfrage aus. Andernfalls senden sie dir eine Anfrage.",

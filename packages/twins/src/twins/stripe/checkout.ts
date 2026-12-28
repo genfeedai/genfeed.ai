@@ -79,6 +79,7 @@ export function createSession(
   );
   const id = nextId(state, 'session');
   const session: StripeObject = {
+    amount_subtotal: mode === 'setup' ? null : amountTotal,
     amount_total: mode === 'setup' ? null : amountTotal,
     cancel_url: asString(form.cancel_url) ?? null,
     client_reference_id: asString(form.client_reference_id) ?? null,

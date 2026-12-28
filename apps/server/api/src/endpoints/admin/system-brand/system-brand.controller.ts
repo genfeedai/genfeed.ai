@@ -46,6 +46,7 @@ export class SystemBrandController {
   ) {}
 
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({
     summary: 'Get the Genfeed system brand revision, creating it on first use',
   })

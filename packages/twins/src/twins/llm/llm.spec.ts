@@ -70,6 +70,21 @@ describe('LLM twin: chat shapes', () => {
     );
   });
 
+  it('writes a post when the API asks for one', async () => {
+    const response = await post(
+      'https://openrouter.ai/api/v1/chat/completions',
+      chat(
+        'Write one twitter post.\nReturn only the finished post text, without explanations.',
+      ),
+    );
+
+    const { content } = JSON.parse(response.body).choices[0].message;
+    expect(content).not.toContain('Return only');
+    // LinkedIn's shortest accepted first post, and the longest one X shows whole.
+    expect(content.length).toBeGreaterThanOrEqual(200);
+    expect(content.length).toBeLessThanOrEqual(280);
+  });
+
   it('echoes the user text when no rule matches', async () => {
     const response = await post(
       'https://api.openai.com/v1/chat/completions',

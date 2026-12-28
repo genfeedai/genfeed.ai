@@ -310,6 +310,7 @@ describe('PublishApprovalsService', () => {
 
       it('approves it again, as a new approval', async () => {
         const { first } = await approveAndReplace();
+        approvals()[0].executedAt = new Date();
 
         const again = await approve({ provenance: { surface: 'again' } });
 
@@ -322,6 +323,7 @@ describe('PublishApprovalsService', () => {
         });
         expect(statuses()).toEqual([APPROVED, INVALIDATED]);
         expect(approvals()[0]).toMatchObject({
+          executedAt: null,
           invalidatedAt: null,
           invalidationReason: null,
           lastError: null,

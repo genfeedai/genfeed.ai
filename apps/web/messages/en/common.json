@@ -554,6 +554,7 @@
     "onThisPage": "On this page"
   },
   "settings": {
+    "adminOnly": "Only owners and admins can change these settings.",
     "creditsBalance": {
       "marketplaceLabel": "Members can buy on the marketplace",
       "marketplaceDescription": "Members spend this workspace's credits without asking. When off, they send you a request.",

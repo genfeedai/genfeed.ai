@@ -28,6 +28,8 @@ export type ReplicateVideoGenerationParams = Pick<
   | 'onProviderSubmissionStarted'
   | 'promptParams'
 > & {
+  /** The workflow step the completion webhook names. */
+  workflowContinuationId?: string;
   /** The caller waits for the output itself, so no completion webhook is set. */
   isCompletionAwaitedByCaller?: boolean;
 };
@@ -68,6 +70,8 @@ export interface DispatchVideoGenerationParams {
   prompt: string;
   promptParams: Record<string, unknown>;
   width: number;
+  /** The workflow step waiting for this video; a completion webhook names it. */
+  workflowContinuationId?: string;
 }
 
 type VideoGenerationProvider =

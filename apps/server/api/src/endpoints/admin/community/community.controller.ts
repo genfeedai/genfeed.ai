@@ -41,6 +41,7 @@ export class AdminCommunityController {
   constructor(private readonly communityService: AdminCommunityService) {}
 
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({
     summary: "The organization's public creators and media on community",
   })

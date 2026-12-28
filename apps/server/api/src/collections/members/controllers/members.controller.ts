@@ -134,6 +134,7 @@ export class MembersController {
    */
   @TenantReadPolicy('selected')
   @Get('invitations')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async listInvitations(

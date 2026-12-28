@@ -1,10 +1,12 @@
 import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import { findReviewedReplicateOutputContract } from '@api/collections/models/utils/model-reviewed-replicate-output-contract.util';
+import { prepareRoutedVideoInput } from '@api/collections/videos/services/video-generation-routed-offer.util';
 import { WorkflowMediaCredentialRouteService } from '@api/collections/workflows/services/workflow-media-credential-route.service';
 import type { WorkflowMediaProviderPlan } from '@api/collections/workflows/services/workflow-media-provider-plan.interface';
 import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
 import { pendingGuideEvidence } from '@api/collections/workflows/utils/workflow-pending-guide.util';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
+import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
 import { normalizeModelProviderQuoteRequest } from '@api/helpers/utils/credits/model-provider-quote-request.util';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import {
@@ -22,7 +24,10 @@ import {
 import type { ResolvedByokCredential } from '@api/services/byok/byok-credential-identity.interface';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ByokProvider } from '@genfeedai/contracts';
-import type { ProviderQuoteDimensions } from '@genfeedai/contracts/interfaces';
+import type {
+  ModelBillableQuoteSnapshot,
+  ProviderQuoteDimensions,
+} from '@genfeedai/contracts/interfaces';
 import type {
   WorkflowExecutionGenerationBilling,
   WorkflowGenerationDispatch,
@@ -66,6 +71,8 @@ export interface ValidatedWorkflowMediaDispatch {
   prepared: WorkflowMediaProviderPlan;
   credential?: ResolvedByokCredential;
   dispatchFingerprint: string;
+  /** Frozen platform price, with the supplier route it was made for. */
+  quote?: ModelBillableQuoteSnapshot;
 }
 function unavailable(detail: string): never {
   throw new BusinessLogicException(detail);
@@ -316,14 +323,14 @@ export class WorkflowMediaBillingPlanService {
       } = normalizeModelProviderQuoteRequest(
         frozen.quote.pricingProfile,
         prepared.model,
-        {
+        await this.quotedRequest(prepared, frozen.quote, {
           ...projection.dimensions,
           ...referenceQuoteEvidence(prepared),
           requests: 1,
           outputs: 1,
           provider: prepared.provider,
           providerInput: prepared.input,
-        },
+        }),
         prepared.provider === 'fal'
           ? prepared.nativeOutputQuoteEvidence
           : undefined,
@@ -374,6 +381,31 @@ export class WorkflowMediaBillingPlanService {
       prepared,
       credential,
       dispatchFingerprint: frozen.dispatch.billableFingerprint,
+      ...(frozen.quote ? { quote: frozen.quote } : {}),
     };
+  }
+
+  /** The request as the quoted offer receives it, the way its quote was made. */
+  private async quotedRequest(
+    prepared: WorkflowMediaProviderPlan,
+    quote: ModelBillableQuoteSnapshot,
+    request: ModelCreditQuoteInput & { providerInput: Record<string, unknown> },
+  ): Promise<ModelCreditQuoteInput> {
+    const routed = quote.routedDispatch;
+    if (
+      prepared.actionId !== 'videoGen' ||
+      !routed ||
+      routed.executionModelKey === prepared.model
+    )
+      return request;
+    const { input } = await prepareRoutedVideoInput({
+      model: prepared.model,
+      organizationId: prepared.output.organizationId,
+      prisma: this.prisma,
+      quoteRateVersion: quote.rateVersion,
+      request,
+      target: routed,
+    });
+    return { ...request, provider: routed.provider, providerInput: input };
   }
 }

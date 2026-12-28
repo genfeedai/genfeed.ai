@@ -67,6 +67,7 @@ describe.skipIf(!connectionString)('assets of the current organization', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
     await database().user.create({ data: { handle: userId, id: userId } });
     for (const key of ['a', 'b'] as const) {

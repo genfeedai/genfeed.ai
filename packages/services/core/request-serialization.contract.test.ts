@@ -1,4 +1,5 @@
 import { IngredientCategory } from '@genfeedai/contracts';
+import type { CreateCheckoutSessionDto } from '@genfeedai/contracts/interfaces';
 import {
   axiosResponse,
   installMockHttp,
@@ -107,6 +108,24 @@ describe('canonical request wire bodies', () => {
     } finally {
       serializer.opts = previous;
     }
+  });
+
+  it('sends every field of a checkout, so the offer and the shown organization reach the API', async () => {
+    const { serializeRequest } = await import(
+      '@services/core/request-serializers'
+    );
+    const checkout: Required<CreateCheckoutSessionDto> = {
+      cancelUrl: 'https://app.test/cancel',
+      offer: 'onboarding-starter',
+      organizationId: 'org-1',
+      quantity: 500,
+      stripePriceId: 'price_1',
+      successUrl: 'https://app.test/success',
+    };
+
+    expect(
+      await serializeRequest('StripeCheckoutSerializer', checkout),
+    ).toMatchObject({ data: { attributes: checkout } });
   });
 
   it('preserves null, missing relationships and array wire behavior for all 21 serializers', async () => {

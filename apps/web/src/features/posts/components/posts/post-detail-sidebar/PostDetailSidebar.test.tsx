@@ -547,7 +547,7 @@ describe('PostDetailSidebar', () => {
         channelOptions={
           [
             {
-              externalHandle: 'vitaeai',
+              externalHandle: 'northwindai',
               id: 'cred-li',
               platform: CredentialPlatform.LINKEDIN,
             },
@@ -565,7 +565,7 @@ describe('PostDetailSidebar', () => {
     );
 
     await userEvent.click(
-      screen.getByRole('radio', { name: '@vitaeai, LinkedIn' }),
+      screen.getByRole('radio', { name: '@northwindai, LinkedIn' }),
     );
 
     expect(onSelectChannel).toHaveBeenCalledWith('cred-li');

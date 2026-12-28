@@ -29,6 +29,7 @@ export class AdminSystemNotificationsController {
     private readonly destinations: SystemNotificationDestinationsService,
   ) {}
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   async overview(@Req() request: Request) {
     return serializeSingle(
       request,

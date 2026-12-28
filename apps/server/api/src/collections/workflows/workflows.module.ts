@@ -118,6 +118,7 @@ import { WorkflowTemplateSeederService } from '@api/collections/workflows/servic
 import { WorkflowTemplateSummaryService } from '@api/collections/workflows/services/workflow-template-summary.service';
 import { WorkflowTrendPublishExecutorRegistrarService } from '@api/collections/workflows/services/workflow-trend-publish-executor-registrar.service';
 import { WorkflowUpscaleFundingService } from '@api/collections/workflows/services/workflow-upscale-funding.service';
+import { WorkflowVideoDispatchService } from '@api/collections/workflows/services/workflow-video-dispatch.service';
 import { WorkflowVideoEffectExecutorRegistrarService } from '@api/collections/workflows/services/workflow-video-effect-executor-registrar.service';
 import { WorkflowWebhookService } from '@api/collections/workflows/services/workflow-webhook.service';
 import { YoutubeLongFormWorkflowService } from '@api/collections/workflows/services/youtube-long-form-workflow.service';
@@ -130,6 +131,7 @@ import {
 } from '@api/collections/workflows/workflows.tokens';
 import { WorkflowsCoreModule } from '@api/collections/workflows/workflows-core.module';
 import { MarketplaceIntegrationModule } from '@api/marketplace-integration/marketplace-integration.module';
+import { QueuesModule } from '@api/queues/core/queues.module';
 import { HeygenPollQueueService } from '@api/queues/heygen-poll/heygen-poll-queue.service';
 import { AutonomousPublishingModule } from '@api/services/autonomous-publishing/autonomous-publishing.module';
 import { ContentEngineModule } from '@api/services/content-engine/content-engine.module';
@@ -260,6 +262,7 @@ import { Module } from '@nestjs/common';
     LlmDispatcherModule,
     PostsModule,
     PromptBuilderModule,
+    QueuesModule,
     ReplicateModule,
     ReplyBotConfigsModule,
     ReplyBotModule,
@@ -283,6 +286,7 @@ import { Module } from '@nestjs/common';
   ],
   providers: [
     WorkflowFalOutputFinalizationService,
+    WorkflowVideoDispatchService,
     DailyPublishingService,
     AdAutomationWorkflowService,
     TwitterSocialAdapter,

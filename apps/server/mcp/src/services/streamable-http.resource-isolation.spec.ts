@@ -3,7 +3,7 @@ import { StreamableHttpService } from '@mcp/services/streamable-http.service';
 
 interface FakeAxiosInstance {
   defaults: { headers: Record<string, string> };
-  get: (url: string) => Promise<{ data: { data: Record<string, unknown> } }>;
+  get: (url: string) => Promise<{ data: { data: unknown[] } }>;
 }
 
 /**
@@ -23,7 +23,7 @@ describe('StreamableHttpService.createToolRegistry', () => {
               // Yield so a concurrent caller can overwrite a shared header.
               await new Promise((resolve) => setImmediate(resolve));
               callerSeenByApi.push(instance.defaults.headers.Authorization);
-              return { data: { data: {} } };
+              return { data: { data: [] } };
             },
           };
           instances.push(instance);
