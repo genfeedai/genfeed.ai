@@ -50,6 +50,27 @@ async function mockCampaign(page: Page) {
   });
 }
 
+const releaseWithText = {
+  data: [
+    {
+      attributes: {
+        baseContent: 'Every post starts with one clear thought.',
+        createdAt: '2026-08-08T10:00:00.000Z',
+        status: 'draft',
+        title: 'Notes for the week',
+      },
+      id: 'release-with-text',
+      type: 'release-group',
+    },
+  ],
+  meta: { page: 1, pageSize: 1, totalCount: 1 },
+};
+
+const mockReleaseWithText = (page: Page) =>
+  page.route(/\/v1\/post-groups(?:\?.*)?$/, (route) =>
+    route.fulfill({ json: releaseWithText }),
+  );
+
 const columnBox = async (page: Page, name: string) => {
   const box = await page
     .getByRole('region', { exact: true, name })
@@ -85,6 +106,44 @@ test.describe('Posts board', () => {
     expect(last.x + last.width - boxes[0].x).toBeGreaterThan(
       (main?.width ?? 0) * 0.85,
     );
+  });
+
+  test('scrolls a long column by itself, with its title in place', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1600 });
+    await mockCalendarPosts(page, []);
+    await mockPostsList(
+      page,
+      Array.from({ length: 20 }, (_, index) => ({
+        ...drafts[0],
+        id: `board-long-${index}`,
+      })),
+    );
+    await page.goto(POSTS_PATH);
+    const column = page.getByRole('region', { exact: true, name: 'Draft' });
+    const title = column.getByRole('heading', { name: 'Draft' });
+    const last = column.getByRole('article').last();
+    await expect(last).toBeAttached();
+    await expect(last).not.toBeInViewport();
+    const before = await title.boundingBox();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    expect((await title.boundingBox())?.y).toBe(before?.y);
+  });
+
+  test('leaves the text of a post to the preview where a mouse can open it', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1600 });
+    await mockPostsList(page, []);
+    await mockReleaseWithText(page);
+    await page.goto(POSTS_PATH);
+    const card = page.getByRole('article');
+    await expect(card).toContainText('Notes for the week');
+    await expect(
+      card.getByText('Every post starts with one clear thought.'),
+    ).toBeHidden();
   });
 
   test('shows a card’s actions on hover and on keyboard focus', async ({
@@ -166,5 +225,18 @@ test.describe('Posts board on a touch screen', () => {
     expect(box.x >= text.x + text.width || box.y >= text.y + text.height).toBe(
       true,
     );
+  });
+
+  test('shows the start of the text, because nothing can hover here', async ({
+    authenticatedPage: page,
+  }) => {
+    await mockPostsList(page, []);
+    await mockReleaseWithText(page);
+    await page.goto(POSTS_PATH);
+    await expect(
+      page
+        .getByRole('article')
+        .getByText('Every post starts with one clear thought.'),
+    ).toBeVisible();
   });
 });

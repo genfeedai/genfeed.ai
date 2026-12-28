@@ -37,7 +37,7 @@ export interface PublishingContentBoardCardProps {
   actions: ReactNode;
   column: PublishingBoardColumnId;
   isDragging: boolean;
-  /** Can be dragged and selected; false where the API would refuse it. */
+  /** A release the API can change; a lone post has none of its own. */
   isMovable: boolean;
   isSelected: boolean;
   item: PublishingContentLibraryItem;

@@ -203,7 +203,7 @@ export function publishingBoardFailure(
   };
 }
 
-export type PublishingBoardChannelState = 'failed' | 'invalid' | 'warning';
+type PublishingBoardChannelState = 'failed' | 'invalid' | 'warning';
 
 /**
  * The channels of a post that failed or whose settings need a look, by account

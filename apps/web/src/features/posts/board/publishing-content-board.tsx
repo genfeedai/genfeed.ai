@@ -149,7 +149,7 @@ export default function PublishingContentBoard({
                 moves.drop(column);
               }}
             >
-              <div className="flex h-10 shrink-0 items-center gap-2 pr-1.5 pl-3">
+              <div className="relative flex h-10 shrink-0 items-center gap-2 pr-1.5 pl-3">
                 {/* The title says it in the reader's language. */}
                 <span aria-hidden="true" className="flex">
                   <StatusIcon status={COLUMN_STATUS[column]} />
@@ -179,7 +179,7 @@ export default function PublishingContentBoard({
                 ) : null}
               </div>
               {/* The room on top is for the actions that float over a card. */}
-              <div className="flex min-h-0 flex-1 flex-col gap-1.5 px-1.5 pt-1 pb-1.5 @lg:overflow-y-auto">
+              <div className="flex -mt-2 min-h-0 flex-1 flex-col gap-1.5 px-1.5 pt-3 pb-1.5 @lg:overflow-y-auto">
                 {isPending ? (
                   <SkeletonCard
                     label={translate('loading')}

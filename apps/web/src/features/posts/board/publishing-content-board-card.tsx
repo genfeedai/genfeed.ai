@@ -32,6 +32,7 @@ import PublishingPostHoverPreview from '@/features/posts/library/publishing-post
 import type { PublishingContentBoardCardProps } from '@/features/posts/props/publishing-content-board.props';
 import type { PublishingContentChannelIssue } from '@/features/posts/props/publishing-content-entry.props';
 import RemovedPostBadge from '@/features/posts/shared/RemovedPostBadge';
+import { isReleaseDraggable } from '@/features/posts/shared/release-status.helpers';
 import UnreachablePostBadge from '@/features/posts/shared/UnreachablePostBadge';
 
 /** Further away than this, a date in another year says its year. */
@@ -110,6 +111,9 @@ export default function PublishingContentBoardCard({
   titleHref,
 }: PublishingContentBoardCardProps) {
   const translate = useTranslations('pages.posts.board');
+  const isDraggable =
+    isMovable && item.release !== undefined && isReleaseDraggable(item.release);
+  const channels = item.channels ?? [item.channel];
   const channelStates = publishingBoardChannelStates(item);
   const issues = new Map(
     [...channelStates].map(
@@ -138,7 +142,7 @@ export default function PublishingContentBoardCard({
   );
   const previewLine = publishingBoardPreviewLine(item);
   const titleClassName =
-    'line-clamp-2 break-words text-sm font-medium text-foreground outline-hidden';
+    'line-clamp-2 break-words text-sm leading-snug font-medium text-foreground outline-hidden';
 
   return (
     <Card
@@ -147,10 +151,10 @@ export default function PublishingContentBoardCard({
         // The browser copies the card for the pointer before the fade starts.
         'group transition-[border-color,opacity] hover:border-border-strong',
         'has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring has-[a:focus-visible]:ring-offset-2 has-[a:focus-visible]:ring-offset-background',
-        isMovable && 'cursor-grab',
+        isDraggable && 'cursor-grab',
         isDragging && 'opacity-40',
       )}
-      draggable={isMovable}
+      draggable={isDraggable}
       gap={CardGap.SM}
       isSelected={isSelected}
       onDragEnd={onDragEnd}
@@ -204,12 +208,12 @@ export default function PublishingContentBoardCard({
       ) : item.needsLiveCheck ? (
         <UnreachablePostBadge className="self-start" />
       ) : null}
-      <div className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1">
+      <div className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1">
         {hasPublishingChannel(item) ? (
           <PublishingContentChannels
             accounts={item.accounts}
-            channels={item.channels ?? [item.channel]}
-            issues={issues}
+            channels={channels}
+            issues={channels.length > 1 ? issues : undefined}
             size="sm"
           />
         ) : (
@@ -217,8 +221,8 @@ export default function PublishingContentBoardCard({
             {translate('noChannel')}
           </InlineMessage>
         )}
-        <PublishingContentBoardStatus column={column} item={item} />
         {column === 'attention' ? null : <CardTime item={item} />}
+        <PublishingContentBoardStatus column={column} item={item} />
         <CardOutcome item={item} />
         {uncheckedNames.size > 0 ? (
           <Badge
@@ -244,6 +248,7 @@ export default function PublishingContentBoardCard({
             '[@media(hover:hover)]:absolute [@media(hover:hover)]:-top-3 [@media(hover:hover)]:right-2 [@media(hover:hover)]:rounded-md [@media(hover:hover)]:bg-popover [@media(hover:hover)]:px-1 [@media(hover:hover)]:shadow-dropdown',
             hoverRevealClassName({ isOpen: isSelected }),
             '[@media(hover:hover)]:has-[[data-state=open]]:opacity-100',
+            isDragging && 'invisible',
           )}
         >
           {isMovable ? (

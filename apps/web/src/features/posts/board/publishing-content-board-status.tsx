@@ -39,7 +39,7 @@ export default function PublishingContentBoardStatus({
     return (
       <InlineMessage
         as="span"
-        className="line-clamp-2 min-w-0 flex-1"
+        className="line-clamp-2 min-w-24 flex-1"
         role="none"
         size="xs"
         title={reason}

@@ -31,7 +31,10 @@ function ChannelMark({
       {children}
       <Badge
         aria-hidden="true"
-        className={cn('absolute -right-1 z-10 ring-2 ring-popover', className)}
+        className={cn(
+          'absolute -right-0.5 z-10 ring-2 ring-popover',
+          className,
+        )}
         isDot
         variant={issue.tone}
       />
@@ -69,7 +72,7 @@ export default function PublishingContentChannels({
           const issue = issues?.get(account.id);
           return (
             // An avatar already carries its platform in the lower corner.
-            <ChannelMark className="-top-1" issue={issue} key={account.id}>
+            <ChannelMark className="-top-0.5" issue={issue} key={account.id}>
               <ConnectedAccountAvatar account={account} size={avatarSize} />
               {issue ? <span className="sr-only">{issue.label}</span> : null}
             </ChannelMark>
@@ -98,7 +101,7 @@ export default function PublishingContentChannels({
         return (
           <SimpleTooltip key={channel} label={label}>
             <span role="img" aria-label={label} className={frameClassName}>
-              <ChannelMark className="-bottom-1" issue={issue}>
+              <ChannelMark className="-bottom-0.5" issue={issue}>
                 <Icon className={isSmall ? 'size-3.5' : 'size-4'} />
               </ChannelMark>
             </span>
