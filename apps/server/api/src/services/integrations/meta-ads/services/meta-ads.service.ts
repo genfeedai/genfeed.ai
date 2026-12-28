@@ -30,6 +30,7 @@ import {
 } from '@api/services/integrations/meta-ads/utils/meta-ad-creative-read.util';
 import { readMetaAdImageBytes } from '@api/services/integrations/meta-ads/utils/meta-ad-image.util';
 import {
+  buildMetaAdSet,
   META_AD_SET_FIELDS,
   readMetaAdSet,
 } from '@api/services/integrations/meta-ads/utils/meta-ad-set.util';
@@ -833,32 +834,10 @@ export class MetaAdsService {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const data: Record<string, unknown> = {
-        billing_event: params.billingEvent,
-        campaign_id: params.campaignId,
-        name: params.name,
-        optimization_goal: params.optimizationGoal,
-        status: 'PAUSED',
-        targeting: buildMetaAdSetTargeting(params.targeting, true),
-      };
-
-      Object.assign(
-        data,
+      const data = buildMetaAdSet(
+        params,
         await this.buildAccountBudget(accessToken, adAccountId, params),
       );
-      if (params.promotedObject) {
-        data.promoted_object = JSON.stringify({
-          custom_event_type: params.promotedObject.customEventType,
-          pixel_id: params.promotedObject.pixelId,
-        });
-      }
-      if (params.startTime) {
-        data.start_time = params.startTime;
-      }
-      if (params.endTime) {
-        data.end_time = params.endTime;
-      }
-
       const response = await this.makePostRequest<{ id: string }>(
         accessToken,
         `${adAccountId}/adsets`,
