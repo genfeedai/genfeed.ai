@@ -1,4 +1,5 @@
 import { AiInfluencerService } from '@api/services/ai-influencer/ai-influencer.service';
+import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { FileInputType, IngredientStatus } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +19,7 @@ describe('AiInfluencerService.createIngredientRecord', () => {
   const service = new AiInfluencerService(
     {} as never,
     ingredientsService as never,
+    {} as never,
     {} as never,
     {} as never,
     {} as never,
@@ -113,6 +115,7 @@ describe('AiInfluencerService.generateCaption brand rules', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
       openRouter as never,
       {} as never,
       {} as never,
@@ -167,5 +170,41 @@ describe('AiInfluencerService.generateCaption brand rules', () => {
 
     expect(harness.resolveTextBrief.mock.calls).toHaveLength(0);
     expect(openRouter.chatCompletion.mock.calls).toHaveLength(1);
+  });
+});
+
+describe('AiInfluencerService.generateImage', () => {
+  it("draws the persona's picture on Replicate when our fal account is empty", async () => {
+    const service = new AiInfluencerService(
+      {} as never,
+      {} as never,
+      {
+        generateImage: vi
+          .fn()
+          .mockRejectedValue(new FalOutOfCreditError({ isCustomerKey: false })),
+      } as never,
+      {
+        getPrediction: vi.fn().mockResolvedValue({
+          output: ['https://replicate.example/mika.png'],
+          status: 'succeeded',
+        }),
+        runModel: vi.fn().mockResolvedValue('prediction-1'),
+      } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { error: vi.fn(), log: vi.fn(), warn: vi.fn() } as never,
+      testTextTaskModel(),
+    );
+
+    await expect(
+      service.generateImage({
+        height: 1024,
+        loraPath: 'https://files.example/mika.safetensors',
+        prompt: 'a photo of mika',
+        width: 1024,
+      }),
+    ).resolves.toBe('https://replicate.example/mika.png');
   });
 });
