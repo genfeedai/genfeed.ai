@@ -21,6 +21,7 @@ import {
 import { PUBLISH_DESTINATION_DISCONNECTED_MESSAGE } from '@api/publish-approvals/publish-destination-disconnected.constants';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { isDatabaseClientText } from '@api/services/agent-orchestrator/tools/agent-tool-failure.util';
+import { BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE } from '@api/services/brand-publish-policy/brand-policy-check.constants';
 import { EmailMediaUrlService } from '@api/services/email-media/email-media-url.service';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
 import {
@@ -47,6 +48,7 @@ import { ScheduledPostDeliveryService } from '@workers/services/scheduled-post-d
 import { ScheduledPostDiscoveryService } from '@workers/services/scheduled-post-discovery.service';
 import { ScheduledPostExecutionGuardService } from '@workers/services/scheduled-post-execution-guard.service';
 import { ScheduledPostFailureService } from '@workers/services/scheduled-post-failure.service';
+import { retryPolicyCheck } from '@workers/services/scheduled-post-policy-check';
 import { deferKeptUnsettledApproval } from '@workers/services/scheduled-post-unsettled-approval';
 
 type ScheduledPostClaim = {
@@ -602,6 +604,18 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
         postId: request.postId,
       });
       return { reason: 'not_eligible', skipped: true };
+    }
+    if (reason === BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE) {
+      return retryPolicyCheck(
+        {
+          delivery: this.deliveryService,
+          failures: this.postFailureService,
+          logger: this.logger,
+          prisma: this.prisma,
+        },
+        post,
+        new Error(reason),
+      );
     }
     return this.deliveryService.failTerminalValidation(
       post,
