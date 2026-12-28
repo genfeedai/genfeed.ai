@@ -547,7 +547,7 @@ lifted and Light values darkened so both sides clear AA:
 | role      | dark      | contrast | light     | contrast |
 |-----------|-----------|----------|-----------|----------|
 | `success` | `#10B981` | 7.80:1   | `#047857` | 5.48:1   |
-| `warning` | `#F59E0B` | 9.22:1   | `#B45309` | 5.02:1   |
+| `warning` | `#F59E0B` | 9.22:1   | `#A54C09` | 5.77:1   |
 | `destructive` | `#FF6166` | 6.74:1 | `#DC2626` | 4.83:1 |
 | `info`    | `#52A8FF` | 7.92:1   | `#0060DF` | 5.62:1   |
 

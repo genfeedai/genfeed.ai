@@ -44,7 +44,7 @@ export default function CampaignContentBoard({
     ReleaseGroupsService.getInstance(token),
   );
   const {
-    data: posts = NO_POSTS,
+    data: loadedPosts,
     error: postsError,
     refetch: refetchPosts,
   } = useQuery<IPost[]>({
@@ -57,6 +57,7 @@ export default function CampaignContentBoard({
     // `posts-list` is one of the lists a delete reads again.
     queryKey: ['posts-list', 'campaign', organizationId, brandId, campaignId],
   });
+  const posts = loadedPosts ?? NO_POSTS;
   const refetchBoard = () => Promise.all([onRefetch(), refetchPosts()]);
 
   const postsById = useMemo(
@@ -101,8 +102,12 @@ export default function CampaignContentBoard({
       }}
       hasError={hasError || Boolean(postsError)}
       isLoading={isLoading}
+      isMoveDisabled={!loadedPosts}
       items={items}
-      onReleaseChanged={(_releaseId, updated) => onReleaseChanged(updated)}
+      onReleaseChanged={async (_releaseId, updated) => {
+        onReleaseChanged(updated);
+        await refetchPosts();
+      }}
       onRetry={refetchBoard}
       postsById={postsById}
       renderActions={renderItemActions}

@@ -5,7 +5,11 @@
       "clearSelection": "Clear selection",
       "scheduleNextSlot": "Schedule at next slot",
       "scheduleNextSlotError": "Couldn't schedule that release at the next available slot",
-      "selectedCount": "{count, plural, one {# selected} other {# selected}}"
+      "selectedCount": "{count, plural, one {# selected} other {# selected}}",
+      "cancelKeep": "{count, plural, one {Keep post} other {Keep posts}}",
+      "cancelConfirm": "{count, plural, one {Cancel post} other {Cancel # posts}}",
+      "cancelTitle": "{count, plural, one {Cancel this post?} other {Cancel # posts?}}",
+      "cancelMessage": "{count, plural, one {It won't go out. You can reopen it later.} other {They won't go out. You can reopen them later.}}"
     },
     "columns": {
       "attention": "Needs you",
@@ -57,9 +61,13 @@
     "saveError": "We couldn't save that change",
     "loading": "Loading posts",
     "noChannel": "No channel yet",
-    "channelIssue": "Check channel",
+    "channelIssue": "Check {channels}",
     "openPost": "Open {title}",
-    "selectPost": "Select {title}"
+    "selectPost": "Select {title}",
+    "dropNeedsDate": "Pick a new date for that post first",
+    "dropNeedsReview": "That post is waiting for approval. Approve it first",
+    "channelFailed": "{channel}: failed",
+    "channelCheck": "{channel}: needs a check"
   },
   "composer": {
     "account": "Publishing account",

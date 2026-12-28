@@ -5,7 +5,11 @@
       "clearSelection": "Auswahl aufheben",
       "scheduleNextSlot": "Zum nächsten Slot planen",
       "scheduleNextSlotError": "Diese Veröffentlichung konnte nicht für den nächsten verfügbaren Slot geplant werden",
-      "selectedCount": "{count, plural, one {# ausgewählt} other {# ausgewählt}}"
+      "selectedCount": "{count, plural, one {# ausgewählt} other {# ausgewählt}}",
+      "cancelKeep": "{count, plural, one {Beitrag behalten} other {Beiträge behalten}}",
+      "cancelConfirm": "{count, plural, one {Beitrag abbrechen} other {# Beiträge abbrechen}}",
+      "cancelTitle": "{count, plural, one {Diesen Beitrag abbrechen?} other {# Beiträge abbrechen?}}",
+      "cancelMessage": "{count, plural, one {Er wird nicht veröffentlicht. Du kannst ihn später wieder öffnen.} other {Sie werden nicht veröffentlicht. Du kannst sie später wieder öffnen.}}"
     },
     "columns": {
       "attention": "Braucht Sie",
@@ -57,9 +61,13 @@
     "saveError": "Diese Änderung konnte nicht gespeichert werden",
     "loading": "Beiträge werden geladen",
     "noChannel": "Noch kein Kanal",
-    "channelIssue": "Kanal prüfen",
+    "channelIssue": "{channels} prüfen",
     "openPost": "{title} öffnen",
-    "selectPost": "{title} auswählen"
+    "selectPost": "{title} auswählen",
+    "dropNeedsDate": "Wähle zuerst ein neues Datum für diesen Beitrag",
+    "dropNeedsReview": "Dieser Beitrag wartet auf Freigabe. Gib ihn zuerst frei",
+    "channelFailed": "{channel}: fehlgeschlagen",
+    "channelCheck": "{channel}: bitte prüfen"
   },
   "composer": {
     "account": "Veröffentlichungskonto",

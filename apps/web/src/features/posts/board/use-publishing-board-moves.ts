@@ -1,3 +1,5 @@
+import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
+import { ReleaseStatus } from '@genfeedai/contracts';
 import type { IReleaseGroup } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { ReleaseGroupsService } from '@services/content/release-groups.service';
@@ -7,7 +9,11 @@ import { NotificationsService } from '@services/core/notifications.service';
 import { CredentialsService } from '@services/organization/credentials.service';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
-import { publishingBoardColumn } from '@/features/posts/board/publishing-content-board.helpers';
+import {
+  publishingBoardColumn,
+  publishingBoardDropRefusal,
+  publishingBoardSlotRefusal,
+} from '@/features/posts/board/publishing-content-board.helpers';
 import type {
   PublishingBoardColumnId,
   PublishingBoardMovesOptions,
@@ -16,7 +22,6 @@ import { useReleasePendingActions } from '@/features/posts/release/use-release-p
 import { CALENDAR_REPUBLISH_ACTION } from '@/features/posts/shared/calendar-republish-dialog';
 import {
   isReleaseDragConfirmRequired,
-  isReleaseDraggable,
   releaseScheduledInstant,
 } from '@/features/posts/shared/release-status.helpers';
 
@@ -41,6 +46,7 @@ export function usePublishingBoardMoves({
   onReleaseChanged,
 }: PublishingBoardMovesOptions) {
   const translate = useTranslations('pages.posts.board');
+  const { openConfirm } = useConfirmModal();
   const notificationsService = useMemo(
     () => NotificationsService.getInstance(),
     [],
@@ -125,13 +131,10 @@ export function usePublishingBoardMoves({
       notificationsService.error(translate('dropRefused'));
       return;
     }
-    if (!isReleaseDraggable(release)) {
-      notificationsService.error(translate('dropBlocked'));
-      return;
-    }
+    const refusal = publishingBoardDropRefusal(item);
     const scheduledDate = releaseScheduledInstant(release);
-    if (!scheduledDate) {
-      notificationsService.error(translate('dropMissingSchedule'));
+    if (refusal || !scheduledDate) {
+      notificationsService.error(translate(refusal ?? 'dropMissingSchedule'));
       return;
     }
     if (isReleaseDragConfirmRequired(release)) {
@@ -140,7 +143,9 @@ export function usePublishingBoardMoves({
     }
     void changeReleases([release], SCHEDULE_MOVE_ACTION, async () => {
       const service = await getReleaseGroupsService();
-      return ({ id }) => service.update(id, { scheduledDate });
+      // A date alone moves nothing: the status is what schedules a draft.
+      return ({ id }) =>
+        service.update(id, { scheduledDate, status: ReleaseStatus.SCHEDULED });
     });
   };
 
@@ -172,6 +177,12 @@ export function usePublishingBoardMoves({
         getReleaseGroupsService(),
       ]);
       return async (release) => {
+        const item = items.find(({ id }) => id === release.id);
+        const refusal = item ? publishingBoardSlotRefusal(item) : 'dropBlocked';
+        if (refusal) {
+          notificationsService.error(translate(refusal));
+          return null;
+        }
         const credentialId = release.targets?.[0]?.credentialId;
         const slot = credentialId
           ? await credentialsService.findNextSlot(credentialId)
@@ -182,15 +193,30 @@ export function usePublishingBoardMoves({
         }
         return releaseGroupsService.update(release.id, {
           scheduledDate: slot.instant,
+          // The API restores a failed post itself, but only for a new date
+          // sent on its own.
+          ...(release.status === ReleaseStatus.FAILED
+            ? {}
+            : { status: ReleaseStatus.SCHEDULED }),
         });
       };
     });
 
-  const cancelSelected = () =>
-    changeSelected(CANCEL_ACTION, async () => {
-      const service = await getReleaseGroupsService();
-      return ({ id }) => service.cancel(id);
+  const cancelSelected = () => {
+    const count = selectedReleases.length;
+    openConfirm({
+      cancelLabel: translate('bulk.cancelKeep', { count }),
+      confirmLabel: translate('bulk.cancelConfirm', { count }),
+      isError: true,
+      label: translate('bulk.cancelTitle', { count }),
+      message: translate('bulk.cancelMessage', { count }),
+      onConfirm: () =>
+        changeSelected(CANCEL_ACTION, async () => {
+          const service = await getReleaseGroupsService();
+          return ({ id }) => service.cancel(id);
+        }),
     });
+  };
 
   const toggleSelected = (itemId: string) =>
     setSelectedIds((current) => {
@@ -209,7 +235,17 @@ export function usePublishingBoardMoves({
     drop,
     endDrag: () => setDraggingId(null),
     isBusy: pendingActions.size > 0,
-    isDragging: draggingId !== null,
+    /** Dropping the dragged card here schedules it, so the column lights up. */
+    canDropOn: (column: PublishingBoardColumnId) => {
+      const item = items.find(({ id }) => id === draggingId);
+      return (
+        column === 'scheduled' &&
+        item !== undefined &&
+        publishingBoardColumn(item) !== column &&
+        publishingBoardDropRefusal(item) === null
+      );
+    },
+    draggingId,
     isRepublishOpen: pendingRepublish !== null,
     republishAction: pendingRepublish
       ? (pendingActions.get(pendingRepublish.release.id) ?? null)

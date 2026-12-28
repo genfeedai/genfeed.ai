@@ -1,11 +1,6 @@
 'use client';
 
-import {
-  CardGap,
-  CardPadding,
-  CardVariant,
-  TargetValidationState,
-} from '@genfeedai/contracts';
+import { CardGap, CardPadding, CardVariant } from '@genfeedai/contracts';
 import { useViewerTimeZone } from '@genfeedai/hooks/ui/use-viewer-time-zone/use-viewer-time-zone';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import Card from '@ui/card/Card';
@@ -14,17 +9,20 @@ import { Checkbox } from '@ui/primitives/checkbox';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
-import { MetaLine } from '@ui/typography/meta-line';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
 import {
   hasPublishingChannel,
+  publishingBoardChannelStates,
+  publishingBoardOutcome,
+  publishingBoardPreviewLine,
   publishingBoardStatus,
 } from '@/features/posts/board/publishing-content-board.helpers';
 import PublishingContentBoardStatus from '@/features/posts/board/publishing-content-board-status';
 import { usePublishingContentTime } from '@/features/posts/hooks/use-publishing-content-time/use-publishing-content-time';
 import PublishingContentChannels from '@/features/posts/library/publishing-content-channels';
 import {
+  formatPublishingContentChannel,
   formatPublishingContentFormat,
   type PublishingContentLibraryItem,
   sharedPlatform,
@@ -32,13 +30,12 @@ import {
 import PublishingContentThumbnail from '@/features/posts/library/publishing-content-thumbnail';
 import PublishingPostHoverPreview from '@/features/posts/library/publishing-post-hover-preview';
 import type { PublishingContentBoardCardProps } from '@/features/posts/props/publishing-content-board.props';
-import { releaseOutcomeSummary } from '@/features/posts/rail/release-rail-row.helpers';
+import type { PublishingContentChannelIssue } from '@/features/posts/props/publishing-content-entry.props';
 import RemovedPostBadge from '@/features/posts/shared/RemovedPostBadge';
-import {
-  isReleaseDraggable,
-  releaseTargets,
-} from '@/features/posts/shared/release-status.helpers';
 import UnreachablePostBadge from '@/features/posts/shared/UnreachablePostBadge';
+
+/** Further away than this, a date in another year says its year. */
+const NEARBY_MS = 180 * 24 * 60 * 60 * 1000;
 
 /** The day and time; the full sentence is on hover and for screen readers. */
 function CardTime({ item }: { item: PublishingContentLibraryItem }) {
@@ -52,7 +49,10 @@ function CardTime({ item }: { item: PublishingContentLibraryItem }) {
   if (!time) {
     return null;
   }
-  const isThisYear = time.date.getFullYear() === new Date().getFullYear();
+  const now = new Date();
+  const needsYear =
+    time.date.getFullYear() !== now.getFullYear() &&
+    Math.abs(time.date.getTime() - now.getTime()) > NEARBY_MS;
   const isPlanned = publishingBoardStatus(item) === 'scheduled';
   return (
     <SimpleTooltip
@@ -64,11 +64,11 @@ function CardTime({ item }: { item: PublishingContentLibraryItem }) {
       >
         {format.dateTime(time.date, {
           day: 'numeric',
-          hour: '2-digit',
+          hour: 'numeric',
           minute: '2-digit',
           month: 'short',
           timeZone,
-          ...(isThisYear ? { weekday: 'short' } : { year: 'numeric' }),
+          ...(needsYear ? { year: 'numeric' } : {}),
         })}
       </time>
     </SimpleTooltip>
@@ -78,35 +78,20 @@ function CardTime({ item }: { item: PublishingContentLibraryItem }) {
 /** Channels of one release that ended differently: "2 published · 1 failed". */
 function CardOutcome({ item }: { item: PublishingContentLibraryItem }) {
   const translate = useTranslations('pages.posts.list.rail.outcome');
-  if (!item.release) {
+  const outcome = publishingBoardOutcome(item);
+  if (!outcome) {
     return null;
   }
-  const { failed, pending, published } = releaseOutcomeSummary(item.release);
-  const outcomes = [failed, pending, published].filter((count) => count > 0);
-  return outcomes.length > 1 ? (
-    <MetaLine
-      items={[
+  const { failed, pending, published } = outcome;
+  return (
+    <Badge variant="outline">
+      {[
         published > 0 && translate('published', { count: published }),
         failed > 0 && translate('failed', { count: failed }),
         pending > 0 && translate('pending', { count: pending }),
-      ]}
-    />
-  ) : null;
-}
-
-/** A channel whose settings the server marked as invalid or worth a look. */
-function CardChannelIssue({ item }: { item: PublishingContentLibraryItem }) {
-  const translate = useTranslations('pages.posts.board');
-  const states = releaseTargets(item.release).map(
-    ({ validationState }) => validationState,
-  );
-  const isInvalid = states.includes(TargetValidationState.INVALID);
-  if (!isInvalid && !states.includes(TargetValidationState.WARNING)) {
-    return null;
-  }
-  return (
-    <Badge variant={isInvalid ? 'destructive' : 'warning'}>
-      {translate('channelIssue')}
+      ]
+        .filter(Boolean)
+        .join(' · ')}
     </Badge>
   );
 }
@@ -114,6 +99,8 @@ function CardChannelIssue({ item }: { item: PublishingContentLibraryItem }) {
 export default function PublishingContentBoardCard({
   actions,
   column,
+  isDragging,
+  isMovable,
   isSelected,
   item,
   onDragEnd,
@@ -123,16 +110,47 @@ export default function PublishingContentBoardCard({
   titleHref,
 }: PublishingContentBoardCardProps) {
   const translate = useTranslations('pages.posts.board');
-  const isDraggable = item.release ? isReleaseDraggable(item.release) : false;
-  const isOpenColumn = column !== 'published' && column !== 'cancelled';
+  const channelStates = publishingBoardChannelStates(item);
+  const issues = new Map(
+    [...channelStates].map(
+      ([key, { platform, state }]): [string, PublishingContentChannelIssue] => {
+        const channel = formatPublishingContentChannel(platform);
+        return [
+          key,
+          {
+            label: translate(
+              state === 'failed' ? 'channelFailed' : 'channelCheck',
+              { channel },
+            ),
+            tone: state === 'warning' ? 'warning' : 'destructive',
+          },
+        ];
+      },
+    ),
+  );
+  // A failed channel has its own words on the card; the badge names the ones
+  // whose settings need a look.
+  const unchecked = [...channelStates.values()].filter(
+    ({ state }) => state !== 'failed',
+  );
+  const uncheckedNames = new Set(
+    unchecked.map(({ platform }) => formatPublishingContentChannel(platform)),
+  );
+  const previewLine = publishingBoardPreviewLine(item);
   const titleClassName =
-    'line-clamp-2 min-w-0 flex-1 break-words text-sm font-medium text-foreground';
+    'line-clamp-2 break-words text-sm font-medium text-foreground outline-hidden';
 
   return (
     <Card
       as="article"
-      className={cn('group', isDraggable && 'cursor-grab')}
-      draggable={isDraggable}
+      className={cn(
+        // The browser copies the card for the pointer before the fade starts.
+        'group transition-[border-color,opacity] hover:border-border-strong',
+        'has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring has-[a:focus-visible]:ring-offset-2 has-[a:focus-visible]:ring-offset-background',
+        isMovable && 'cursor-grab',
+        isDragging && 'opacity-40',
+      )}
+      draggable={isMovable}
       gap={CardGap.SM}
       isSelected={isSelected}
       onDragEnd={onDragEnd}
@@ -141,7 +159,7 @@ export default function PublishingContentBoardCard({
         onDragStart(item.id);
       }}
       padding={CardPadding.SM}
-      variant={CardVariant.BORDERED}
+      variant={CardVariant.RAISED}
     >
       {item.release?.firstTagColor ? (
         <span
@@ -151,21 +169,29 @@ export default function PublishingContentBoardCard({
         />
       ) : null}
       <PublishingPostHoverPreview isBeside post={post} release={item.release}>
-        <div className="flex items-start gap-2">
-          {titleHref ? (
-            <Link
-              aria-label={translate('openPost', { title: item.title })}
-              className={cn(titleClassName, 'hover:underline')}
-              draggable={false}
-              href={titleHref}
-            >
-              {item.title}
-            </Link>
-          ) : (
-            <p className={titleClassName}>{item.title}</p>
-          )}
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            {titleHref ? (
+              <Link
+                aria-label={translate('openPost', { title: item.title })}
+                className={cn(titleClassName, 'hover:underline')}
+                draggable={false}
+                href={titleHref}
+              >
+                {item.title}
+              </Link>
+            ) : (
+              <p className={titleClassName}>{item.title}</p>
+            )}
+            {/* Without a pointer there is no preview to read the text in. */}
+            {previewLine ? (
+              <p className="mt-0.5 truncate text-xs text-muted-foreground [@media(hover:hover)]:hidden">
+                {previewLine}
+              </p>
+            ) : null}
+          </div>
           {item.media ? (
-            <PublishingContentThumbnail media={item.media} />
+            <PublishingContentThumbnail media={item.media} size="sm" />
           ) : null}
         </div>
       </PublishingPostHoverPreview>
@@ -183,6 +209,7 @@ export default function PublishingContentBoardCard({
           <PublishingContentChannels
             accounts={item.accounts}
             channels={item.channels ?? [item.channel]}
+            issues={issues}
             size="sm"
           />
         ) : (
@@ -193,19 +220,33 @@ export default function PublishingContentBoardCard({
         <PublishingContentBoardStatus column={column} item={item} />
         {column === 'attention' ? null : <CardTime item={item} />}
         <CardOutcome item={item} />
-        {isOpenColumn ? <CardChannelIssue item={item} /> : null}
+        {uncheckedNames.size > 0 ? (
+          <Badge
+            variant={
+              unchecked.some(({ state }) => state === 'invalid')
+                ? 'destructive'
+                : 'warning'
+            }
+          >
+            {translate('channelIssue', {
+              channels: [...uncheckedNames].join(', '),
+            })}
+          </Badge>
+        ) : null}
         {item.format ? (
-          <Badge>{formatPublishingContentFormat(item.format)}</Badge>
+          <Badge variant="outline">
+            {formatPublishingContentFormat(item.format)}
+          </Badge>
         ) : null}
         <div
           className={cn(
-            'ml-auto flex items-center gap-1 rounded-md bg-card pl-1',
-            '[@media(hover:hover)]:absolute [@media(hover:hover)]:right-2 [@media(hover:hover)]:bottom-2',
-            hoverRevealClassName(),
+            'ml-auto flex items-center gap-1',
+            '[@media(hover:hover)]:absolute [@media(hover:hover)]:-top-3 [@media(hover:hover)]:right-2 [@media(hover:hover)]:rounded-md [@media(hover:hover)]:bg-popover [@media(hover:hover)]:px-1 [@media(hover:hover)]:shadow-dropdown',
+            hoverRevealClassName({ isOpen: isSelected }),
             '[@media(hover:hover)]:has-[[data-state=open]]:opacity-100',
           )}
         >
-          {item.release ? (
+          {isMovable ? (
             <Checkbox
               aria-label={translate('selectPost', { title: item.title })}
               isChecked={isSelected}

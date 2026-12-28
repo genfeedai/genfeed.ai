@@ -20,6 +20,7 @@ const INTERACTIVE_VARIANT_CLASSES: Record<CardVariant, string> = {
   [CardVariant.DEFAULT]: 'hover:shadow-border-strong',
   [CardVariant.BORDERED]: 'hover:border-border-strong',
   [CardVariant.INSET]: 'hover:bg-muted',
+  [CardVariant.RAISED]: 'hover:border-border-strong',
 };
 
 const PADDING_CLASSES: Record<CardPadding, string> = {

@@ -1,4 +1,8 @@
-import { TargetExecutionState } from '@genfeedai/contracts';
+import {
+  ReleaseStatus,
+  TargetExecutionState,
+  TargetValidationState,
+} from '@genfeedai/contracts';
 import { isRefusedSchedule } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { publishRecovery } from '@helpers/publisher/publish-recovery.helper';
 import {
@@ -6,7 +10,15 @@ import {
   type PublishingContentLibraryItem,
 } from '@/features/posts/library/publishing-content-library.helpers';
 import type { PublishingBoardColumnId } from '@/features/posts/props/publishing-content-board.props';
-import { releaseTargets } from '@/features/posts/shared/release-status.helpers';
+import { releaseOutcomeSummary } from '@/features/posts/rail/release-rail-row.helpers';
+import {
+  hasLivePublishedTarget,
+  isPastScheduleInstant,
+  isReleaseDraggable,
+  isReleaseReschedulable,
+  releaseScheduledInstant,
+  releaseTargets,
+} from '@/features/posts/shared/release-status.helpers';
 
 const PUBLISHING_BOARD_COLUMNS: readonly PublishingBoardColumnId[] = [
   'attention',
@@ -109,6 +121,65 @@ export function groupPublishingBoardItems(
   return groups;
 }
 
+/**
+ * Whether the board can change this post at all. The API lists a post without
+ * a release as one under the post's own id, and has no release to change there.
+ */
+export function isPublishingBoardMovable(
+  item: PublishingContentLibraryItem,
+): boolean {
+  return (
+    item.release !== undefined &&
+    !releaseTargets(item.release).some(({ id }) => id === item.release?.id)
+  );
+}
+
+type PublishingBoardRefusal =
+  | 'dropBlocked'
+  | 'dropMissingSchedule'
+  | 'dropNeedsDate'
+  | 'dropNeedsReview';
+
+/** Why a post cannot be dropped on Scheduled, or `null` when it can. */
+export function publishingBoardDropRefusal({
+  isAwaitingReview,
+  release,
+}: PublishingContentLibraryItem): PublishingBoardRefusal | null {
+  if (!release || !isReleaseDraggable(release)) {
+    return 'dropBlocked';
+  }
+  const isLive = hasLivePublishedTarget(release);
+  // Scheduling approves a post, so one that waits for review never moves.
+  if (isAwaitingReview && !isLive) {
+    return 'dropNeedsReview';
+  }
+  const scheduledDate = releaseScheduledInstant(release);
+  if (!scheduledDate) {
+    return 'dropMissingSchedule';
+  }
+  // A drop keeps the date. A failed post needs another one to go out again,
+  // and a draft whose date has passed would go out at once.
+  if (
+    release.status === ReleaseStatus.FAILED ||
+    (release.status === ReleaseStatus.DRAFT &&
+      isPastScheduleInstant(scheduledDate))
+  ) {
+    return 'dropNeedsDate';
+  }
+  return null;
+}
+
+/** Why a post cannot take its next free slot, or `null` when it can. */
+export function publishingBoardSlotRefusal({
+  isAwaitingReview,
+  release,
+}: PublishingContentLibraryItem): PublishingBoardRefusal | null {
+  if (!release || !isReleaseReschedulable(release)) {
+    return 'dropBlocked';
+  }
+  return isAwaitingReview ? 'dropNeedsReview' : null;
+}
+
 interface PublishingBoardFailure {
   message?: string;
   platform: string;
@@ -130,6 +201,85 @@ export function publishingBoardFailure(
     platform: target?.platform ?? item.channel,
     recovery: publishRecovery(error),
   };
+}
+
+export type PublishingBoardChannelState = 'failed' | 'invalid' | 'warning';
+
+/**
+ * The channels of a post that failed or whose settings need a look, by account
+ * and by platform, because a card shows accounts only when it knows them.
+ */
+export function publishingBoardChannelStates(
+  item: PublishingContentLibraryItem,
+): Map<string, { platform: string; state: PublishingBoardChannelState }> {
+  const states = new Map<
+    string,
+    { platform: string; state: PublishingBoardChannelState }
+  >();
+  for (const target of releaseTargets(item.release)) {
+    const state =
+      target.executionState === TargetExecutionState.FAILED
+        ? 'failed'
+        : target.executionState === TargetExecutionState.PUBLISHED ||
+            target.executionState === TargetExecutionState.CANCELLED
+          ? null
+          : target.validationState === TargetValidationState.INVALID
+            ? 'invalid'
+            : target.validationState === TargetValidationState.WARNING
+              ? 'warning'
+              : null;
+    if (!state) {
+      continue;
+    }
+    for (const key of [target.credentialId, target.platform]) {
+      if (key && states.get(key)?.state !== 'failed') {
+        states.set(key, { platform: target.platform, state });
+      }
+    }
+  }
+  return states;
+}
+
+/**
+ * How many channels are live, failed or still to go, once they ended
+ * differently. `null` while they all agree: the column says it then.
+ */
+export function publishingBoardOutcome(item: PublishingContentLibraryItem) {
+  if (!item.release) {
+    return null;
+  }
+  const outcome = releaseOutcomeSummary(item.release);
+  const { failed, pending, published } = outcome;
+  return [failed, pending, published].filter((count) => count > 0).length > 1
+    ? outcome
+    : null;
+}
+
+const TITLE_CUT_PATTERN = /(?:\.{3}|…)$/;
+const LEADING_WORD_PATTERN = /^[\p{L}\p{N}'’_-]+/u;
+const LEADING_GAP_PATTERN = /^[\s.,:;!?…–—-]+/;
+
+/**
+ * The text of a post below its title, for screens without a hover preview.
+ * Many titles are the start of the text, so that part is not said twice.
+ */
+export function publishingBoardPreviewLine({
+  summary,
+  title,
+}: Pick<PublishingContentLibraryItem, 'summary' | 'title'>): string {
+  const text = summary?.trim() ?? '';
+  const start = title.replace(TITLE_CUT_PATTERN, '').trim();
+  if (!start || !text.startsWith(start)) {
+    return text;
+  }
+  const rest = text.slice(start.length);
+  const isCutInsideWord = LEADING_WORD_PATTERN.test(rest);
+  if (isCutInsideWord && !TITLE_CUT_PATTERN.test(title)) {
+    return text;
+  }
+  return rest
+    .replace(LEADING_WORD_PATTERN, '')
+    .replace(LEADING_GAP_PATTERN, '');
 }
 
 /** Whether the post names no channel at all, only the generic placeholder. */

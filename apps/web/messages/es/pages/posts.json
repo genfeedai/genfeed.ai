@@ -5,7 +5,11 @@
       "clearSelection": "Quitar la selección",
       "scheduleNextSlot": "Programar en el próximo hueco",
       "scheduleNextSlotError": "No se pudo programar esa publicación en el próximo hueco disponible",
-      "selectedCount": "{count, plural, one {# seleccionado} other {# seleccionados}}"
+      "selectedCount": "{count, plural, one {# seleccionado} other {# seleccionados}}",
+      "cancelKeep": "{count, plural, one {Conservar la publicación} other {Conservar las publicaciones}}",
+      "cancelConfirm": "{count, plural, one {Cancelar publicación} other {Cancelar # publicaciones}}",
+      "cancelTitle": "{count, plural, one {¿Cancelar esta publicación?} other {¿Cancelar # publicaciones?}}",
+      "cancelMessage": "{count, plural, one {No se publicará. Puedes volver a abrirla más tarde.} other {No se publicarán. Puedes volver a abrirlas más tarde.}}"
     },
     "columns": {
       "attention": "Te necesita",
@@ -57,9 +61,13 @@
     "saveError": "No pudimos guardar ese cambio",
     "loading": "Cargando publicaciones",
     "noChannel": "Sin canal todavía",
-    "channelIssue": "Revisa el canal",
+    "channelIssue": "Revisar {channels}",
     "openPost": "Abrir {title}",
-    "selectPost": "Seleccionar {title}"
+    "selectPost": "Seleccionar {title}",
+    "dropNeedsDate": "Elige primero una fecha nueva para esa publicación",
+    "dropNeedsReview": "Esa publicación está pendiente de aprobación. Apruébala primero",
+    "channelFailed": "{channel}: ha fallado",
+    "channelCheck": "{channel}: necesita revisión"
   },
   "composer": {
     "account": "Cuenta de publicación",

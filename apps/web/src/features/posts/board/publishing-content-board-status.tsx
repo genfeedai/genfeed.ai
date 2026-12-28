@@ -1,11 +1,13 @@
 'use client';
 
 import { formatPlatformLabel } from '@genfeedai/contracts';
+import { Badge } from '@ui/primitives/badge';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import {
   publishingBoardCardStatus,
   publishingBoardFailure,
+  publishingBoardOutcome,
 } from '@/features/posts/board/publishing-content-board.helpers';
 import {
   formatPublishingContentStatus,
@@ -50,14 +52,18 @@ export default function PublishingContentBoardStatus({
 
   if (item.isProviderDraft) {
     return (
-      <InlineMessage as="span" role="none" size="xs" tone="muted">
+      <Badge variant="outline">
         {providerDraftLabel(sharedPlatform(item))}
-      </InlineMessage>
+      </Badge>
     );
   }
 
   const status = publishingBoardCardStatus(item, column);
-  if (!status) {
+  // The channel counts on the card already say "partially".
+  if (
+    !status ||
+    (status === 'partially-published' && publishingBoardOutcome(item))
+  ) {
     return null;
   }
   const labels = new Map([
@@ -74,14 +80,13 @@ export default function PublishingContentBoardStatus({
     ['unlisted', translate('statuses.unlisted')],
     ['archived', translate('statuses.archived')],
   ]);
-  return (
-    <InlineMessage
-      as="span"
-      role="none"
-      size="xs"
-      tone={status === 'paused' ? 'warning' : 'muted'}
-    >
-      {labels.get(status) ?? formatPublishingContentStatus(status)}
-    </InlineMessage>
+  const label = labels.get(status) ?? formatPublishingContentStatus(status);
+  if (status === 'paused') {
+    return <Badge status="paused">{label}</Badge>;
+  }
+  return status === 'publishing' || status === 'processing' ? (
+    <Badge status="running">{label}</Badge>
+  ) : (
+    <Badge variant="outline">{label}</Badge>
   );
 }

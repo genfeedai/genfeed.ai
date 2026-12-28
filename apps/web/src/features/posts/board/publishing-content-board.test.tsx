@@ -5,10 +5,12 @@ import {
   PostStatus,
   ReleaseStatus,
   TargetExecutionState,
+  TargetValidationState,
 } from '@genfeedai/contracts';
 import type { IPost, IReleaseGroup } from '@genfeedai/contracts/interfaces';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -22,6 +24,10 @@ import ReleasePostsList from '@/features/posts/list/release-posts-list';
 
 /** What the API holds. Every assertion reads the board or this, never a call. */
 const server = vi.hoisted(() => ({
+  confirm: null as {
+    label: string;
+    onConfirm: () => void | Promise<void>;
+  } | null,
   isDown: false,
   notices: [] as string[],
   posts: [] as unknown[],
@@ -69,11 +75,11 @@ vi.mock('@services/content/release-groups.service', () => {
             server.releases = [copy, ...server.releases];
             return copy;
           },
-          update: (id: string, body: { scheduledDate: string }) =>
-            change(id, {
-              scheduledAt: body.scheduledDate,
-              status: 'scheduled',
-            }),
+          // Like the API: a date alone never changes the status.
+          update: (
+            id: string,
+            { scheduledDate, ...rest }: { scheduledDate: string },
+          ) => change(id, { ...rest, scheduledAt: scheduledDate }),
         };
       },
     },
@@ -141,7 +147,13 @@ vi.mock('@contexts/posts/posts-layout-context', () => {
 });
 vi.mock(
   '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
-  () => ({ useConfirmModal: () => ({ openConfirm: () => undefined }) }),
+  () => ({
+    useConfirmModal: () => ({
+      openConfirm: (config: NonNullable<typeof server.confirm>) => {
+        server.confirm = config;
+      },
+    }),
+  }),
 );
 vi.mock(
   '@/features/posts/hooks/use-confirm-post-removal/use-confirm-post-removal',
@@ -249,6 +261,7 @@ const PAGES: [string, () => ReactNode][] = [
 ];
 
 beforeEach(() => {
+  server.confirm = null;
   server.isDown = false;
   server.notices = [];
   server.posts = [];
@@ -310,11 +323,30 @@ describe.each(PAGES)('Posts board on the %s', (_name, page) => {
     expect(screen.queryByRole('region', { name: 'Cancelled' })).toBeNull();
   });
 
-  it('leaves the text of a post to the preview', async () => {
-    server.releases = [release()];
+  it('names the channel that needs a check, on its own icon too', async () => {
+    const [target] = release().targets ?? [];
+    server.releases = [
+      release({
+        targets: [
+          { ...target, validationState: TargetValidationState.VALID },
+          {
+            ...target,
+            credentialId: 'credential-2',
+            id: 'target-2',
+            platform: CredentialPlatform.LINKEDIN,
+            validationState: TargetValidationState.WARNING,
+          },
+        ] as IReleaseGroup['targets'],
+      }),
+    ];
     renderPage(page());
     await screen.findByText('Launch post');
-    expect(card('Launch post')).not.toHaveTextContent('First line of copy');
+    const shown = within(card('Launch post'));
+    expect(shown.getByText('Check LinkedIn')).toBeVisible();
+    expect(
+      shown.getByRole('img', { name: 'LinkedIn: needs a check' }),
+    ).toBeVisible();
+    expect(shown.getByRole('img', { name: 'Instagram' })).toBeVisible();
   });
 
   it('schedules a draft dropped on Scheduled at the date it already has', async () => {
@@ -411,8 +443,16 @@ describe.each(PAGES)('Posts board on the %s', (_name, page) => {
       ),
     );
     expect(server.releases).toMatchObject([
-      { id: 'release-1', scheduledAt: '2031-01-01T09:00:00.000Z' },
-      { id: 'release-2', scheduledAt: '2031-01-02T09:00:00.000Z' },
+      {
+        id: 'release-1',
+        scheduledAt: '2031-01-01T09:00:00.000Z',
+        status: 'scheduled',
+      },
+      {
+        id: 'release-2',
+        scheduledAt: '2031-01-02T09:00:00.000Z',
+        status: 'scheduled',
+      },
     ]);
     await waitFor(() => expect(screen.queryByText('2 selected')).toBeNull());
   });
@@ -434,6 +474,129 @@ describe.each(PAGES)('Posts board on the %s', (_name, page) => {
     expect(server.releases).toMatchObject([{ status: 'draft' }]);
   });
 
+  it('starts a paused post again at its next free slot', async () => {
+    server.slots = { 'credential-1': '2031-01-01T09:00:00.000Z' };
+    server.releases = [release({ status: ReleaseStatus.PAUSED })];
+    renderPage(page());
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: 'Select Launch post' }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Schedule at next slot' }),
+    );
+    await waitFor(() =>
+      expect(server.releases).toMatchObject([
+        { scheduledAt: '2031-01-01T09:00:00.000Z', status: 'scheduled' },
+      ]),
+    );
+  });
+
+  it('never schedules a post that waits for approval', async () => {
+    server.slots = { 'credential-1': '2031-01-01T09:00:00.000Z' };
+    server.releases = [release()];
+    server.posts = [
+      {
+        createdAt: '2026-08-08T10:00:00.000Z',
+        groupId: 'release-1',
+        id: 'target-1',
+        reviewItemId: 'review-1',
+        status: PostStatus.DRAFT,
+      },
+    ];
+    renderPage(page());
+    await screen.findByText('Launch post');
+    await waitFor(() =>
+      expect(column('Review')).toContainElement(card('Launch post')),
+    );
+    drag('Launch post', 'Scheduled');
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Select Launch post' }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Schedule at next slot' }),
+    );
+    await waitFor(() =>
+      expect(server.notices).toEqual([
+        'That post is waiting for approval. Approve it first',
+        'That post is waiting for approval. Approve it first',
+      ]),
+    );
+    expect(server.releases).toMatchObject([
+      { scheduledAt: '2030-12-12T10:00:00.000Z', status: 'draft' },
+    ]);
+  });
+
+  it.each([
+    [
+      'a draft whose date has passed',
+      { scheduledAt: '2020-01-01T10:00:00.000Z' },
+    ],
+    ['a failed post', { status: ReleaseStatus.FAILED }],
+  ])(
+    'asks for a new date before %s is scheduled by a drag',
+    async (_case, overrides) => {
+      server.releases = [release(overrides)];
+      renderPage(page());
+      await screen.findByText('Launch post');
+      drag('Launch post', 'Scheduled');
+      expect(server.notices).toEqual(['Pick a new date for that post first']);
+      expect(server.releases).toEqual([release(overrides)]);
+    },
+  );
+
+  it('does not give a cancelled post a new slot', async () => {
+    server.slots = { 'credential-1': '2031-01-01T09:00:00.000Z' };
+    server.releases = [release({ status: ReleaseStatus.CANCELLED })];
+    renderPage(page());
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: 'Select Launch post' }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Schedule at next slot' }),
+    );
+    await waitFor(() =>
+      expect(server.notices).toEqual(["That release can't be moved right now"]),
+    );
+    expect(server.releases).toMatchObject([
+      { scheduledAt: '2030-12-12T10:00:00.000Z', status: 'cancelled' },
+    ]);
+  });
+
+  it('offers no move for a post without a release of its own', async () => {
+    // The API lists such a post as a release under the post's own id.
+    const lone = release({ id: 'target-1' });
+    server.releases = [lone];
+    renderPage(page());
+    await screen.findByText('Launch post');
+    expect(card('Launch post')).toHaveAttribute('draggable', 'false');
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('asks before it cancels, and names how many posts', async () => {
+    server.releases = [
+      release(),
+      release({ id: 'release-2', title: 'Second post' }),
+    ];
+    renderPage(page());
+    for (const title of ['Launch post', 'Second post']) {
+      fireEvent.click(
+        await screen.findByRole('checkbox', { name: `Select ${title}` }),
+      );
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel posts' }));
+    expect(server.confirm?.label).toBe('Cancel 2 posts?');
+    expect(server.releases).toMatchObject([
+      { status: 'draft' },
+      { status: 'draft' },
+    ]);
+    await act(async () => server.confirm?.onConfirm());
+    await waitFor(() =>
+      expect(within(column('Cancelled')).getAllByRole('article')).toHaveLength(
+        2,
+      ),
+    );
+  });
+
   it('cancels the selected posts, which keeps them under Cancelled', async () => {
     server.releases = [release({ status: ReleaseStatus.SCHEDULED })];
     renderPage(page());
@@ -442,6 +605,7 @@ describe.each(PAGES)('Posts board on the %s', (_name, page) => {
     );
     expect(screen.queryByRole('region', { name: 'Cancelled' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel posts' }));
+    await act(async () => server.confirm?.onConfirm());
     await waitFor(() =>
       expect(column('Cancelled')).toContainElement(card('Launch post')),
     );
@@ -455,6 +619,7 @@ describe.each(PAGES)('Posts board on the %s', (_name, page) => {
     );
     server.isDown = true;
     fireEvent.click(screen.getByRole('button', { name: 'Cancel posts' }));
+    act(() => void server.confirm?.onConfirm());
     expect(screen.getByRole('button', { name: 'Cancel posts' })).toBeDisabled();
     await waitFor(() =>
       expect(

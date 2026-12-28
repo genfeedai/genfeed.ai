@@ -7,6 +7,7 @@ import {
   publishingBoardCardStatus,
   publishingBoardColumn,
   publishingBoardFailure,
+  publishingBoardPreviewLine,
 } from '@/features/posts/board/publishing-content-board.helpers';
 import type { PublishingContentLibraryItem } from '@/features/posts/library/publishing-content-library.helpers';
 
@@ -139,5 +140,22 @@ describe('hasPublishingChannel', () => {
     expect(
       hasPublishingChannel(item({ channel: 'social', channels: ['twitter'] })),
     ).toBe(true);
+  });
+});
+
+describe('publishingBoardPreviewLine', () => {
+  it.each([
+    ['Launch post', 'First line of copy', 'First line of copy'],
+    ['Three habits', 'Three habits. Write every day.', 'Write every day.'],
+    [
+      'Three habits that ma...',
+      'Three habits that make a week easier',
+      'a week easier',
+    ],
+    ['Three habits that…', 'Three habits that make a week', 'make a week'],
+    ['Launch', 'Launching today', 'Launching today'],
+    ['Same text', 'Same text', ''],
+  ])('under "%s" says the rest of "%s"', (title, summary, line) => {
+    expect(publishingBoardPreviewLine({ summary, title })).toBe(line);
   });
 });

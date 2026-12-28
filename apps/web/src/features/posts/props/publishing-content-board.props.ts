@@ -18,6 +18,8 @@ export interface PublishingContentBoardProps {
   getTitleHref: (item: PublishingContentLibraryItem) => string | undefined;
   hasError: boolean;
   isLoading: boolean;
+  /** Set while it is unknown which posts still wait for approval. */
+  isMoveDisabled?: boolean;
   items: PublishingContentLibraryItem[];
   /** A board move was saved. A republish answers with a new release's id. */
   onReleaseChanged: (
@@ -34,6 +36,9 @@ export interface PublishingContentBoardProps {
 export interface PublishingContentBoardCardProps {
   actions: ReactNode;
   column: PublishingBoardColumnId;
+  isDragging: boolean;
+  /** Can be dragged and selected; false where the API would refuse it. */
+  isMovable: boolean;
   isSelected: boolean;
   item: PublishingContentLibraryItem;
   onDragEnd: () => void;
