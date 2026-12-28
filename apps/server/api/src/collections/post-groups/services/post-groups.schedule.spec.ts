@@ -8,11 +8,25 @@ import {
   type PostGroupsWorld,
   target,
 } from '@api/collections/post-groups/services/post-groups.world.testing';
-import { CredentialPlatform, TargetExecutionState } from '@genfeedai/contracts';
+import type { Row } from '@api/shared/testing/in-memory-tables';
+import {
+  CredentialPlatform,
+  IngredientCategory,
+  PublishApprovalStatus,
+  TargetExecutionState,
+  TargetValidationState,
+} from '@genfeedai/contracts';
+import type { PostGroupCreateProvenance } from '@genfeedai/contracts/interfaces';
+import { BadRequestException } from '@nestjs/common';
 
 vi.unmock('@genfeedai/prisma');
 
-const { DRAFT, SCHEDULED } = TargetExecutionState;
+const { CANCELLED, DRAFT, SCHEDULED } = TargetExecutionState;
+const AGENT = {
+  agentContextSource: 'explicit',
+  agentContextVersion: 3,
+  agentThreadId: 'thread-1',
+} as const;
 /** Threads takes 500 characters. */
 const TOO_LONG = 'a'.repeat(501);
 
@@ -84,6 +98,315 @@ describe('PostGroupsService sending a draft post', () => {
         },
       });
       expect(post.targetExecutionState).toBe(DRAFT);
+      expect(world.jobs).toEqual([]);
+    });
+  });
+
+  const createDraft = async (body: Row = {}) => {
+    const { id } = await world.service.create(ORG, MEMBER, draft(body));
+    return { id, post: world.rows('post')[0] };
+  };
+  const schedule = (
+    { id, post }: { id: string; post: Row },
+    at = DUE,
+    provenance?: PostGroupCreateProvenance,
+  ) =>
+    world.service.scheduleTarget(
+      ORG,
+      MEMBER,
+      id,
+      String(post.id),
+      at,
+      provenance,
+    );
+  const createTikTokDraft = (settings: Row = {}) => {
+    world.connect('cred-tiktok', { platform: CredentialPlatform.TIKTOK });
+    world.seed('ingredient', {
+      category: IngredientCategory.VIDEO,
+      id: 'video-1',
+      organizationId: ORG,
+    });
+    return createDraft({
+      media: [{ assetId: 'video-1', kind: 'video' }],
+      targets: [
+        target({
+          credentialId: 'cred-tiktok',
+          platform: CredentialPlatform.TIKTOK,
+          settings: {
+            musicUsageAccepted: true,
+            privacyLevel: 'public',
+            ...settings,
+          },
+        }),
+      ],
+    });
+  };
+
+  it('schedules one post with its approval and leaves the others a draft', async () => {
+    const { id, post } = await createDraft({ targets: [target(), target()] });
+
+    // What the draft stored about its channel may be out of date by now.
+    post.targetReadiness = null;
+    post.targetValidationState = TargetValidationState.INVALID;
+
+    const release = await schedule({ id, post }, DUE, AGENT);
+
+    expect(release.targets).toMatchObject([
+      { executionState: SCHEDULED, id: post.id, scheduledAt: DUE },
+      { executionState: DRAFT },
+    ]);
+    expect(post).toMatchObject({
+      ...AGENT,
+      scheduledDate: new Date(DUE),
+      targetExecutionState: SCHEDULED,
+      targetReadiness: {
+        canSchedule: true,
+        credentialId: 'cred-x',
+        state: 'publish_capable',
+      },
+      targetValidationState: TargetValidationState.VALID,
+    });
+    expect(world.rows('publishApproval')).toEqual([
+      expect.objectContaining({
+        actorUserId: MEMBER,
+        id: post.publishApprovalId,
+        postId: post.id,
+        provenance: expect.objectContaining({
+          releaseId: id,
+          surface: 'agent-schedule-post',
+        }),
+        scheduleIntent: {
+          kind: 'scheduled',
+          scheduledAt: DUE,
+          timezone: 'UTC',
+        },
+        status: PublishApprovalStatus.APPROVED,
+      }),
+    ]);
+    // The sweep sends it when it is due.
+    expect(world.jobs).toEqual([]);
+  });
+
+  it('publishes one post now at the time of the server and queues only that post', async () => {
+    const { id, post } = await createDraft({ targets: [target(), target()] });
+    const sibling = world.rows('post')[1];
+    await schedule({ id, post: sibling });
+
+    await world.service.publishTargetNow(ORG, MEMBER, id, String(post.id), {
+      source: 'post-desk',
+    });
+
+    expect(post).toMatchObject({
+      scheduledDate: NOW,
+      targetExecutionState: SCHEDULED,
+    });
+    const approval = world.row(
+      'publishApproval',
+      String(post.publishApprovalId),
+    );
+    expect(approval).toMatchObject({
+      provenance: { releaseId: id, surface: 'post-desk-schedule' },
+      scheduleIntent: { kind: 'immediate' },
+    });
+    expect(world.jobs).toEqual([
+      expect.objectContaining({
+        approvalId: approval.id,
+        postId: post.id,
+        source: 'publish_now',
+      }),
+    ]);
+  });
+
+  it('sends a TikTok video to the TikTok app until it is published another way', async () => {
+    const { id, post } = await createTikTokDraft();
+    const settings = { musicUsageAccepted: true, privacyLevel: 'public' };
+
+    await world.service.publishTargetViaTikTokApp(
+      ORG,
+      MEMBER,
+      id,
+      String(post.id),
+    );
+
+    expect(post.targetSettings).toEqual({
+      ...settings,
+      deliveryMode: 'tiktok_app',
+    });
+    expect(world.jobs).toMatchObject([
+      { postId: post.id, source: 'tiktok_app' },
+    ]);
+
+    await schedule({ id, post });
+    expect(post.targetSettings).toEqual(settings);
+  });
+
+  it('refuses to send another channel to the TikTok app', async () => {
+    const { id, post } = await createDraft();
+
+    await expect(
+      world.service.publishTargetViaTikTokApp(ORG, MEMBER, id, String(post.id)),
+    ).rejects.toThrow(
+      'Publish via TikTok App is only available for TikTok videos.',
+    );
+    expect(post.targetExecutionState).toBe(DRAFT);
+    expect(world.jobs).toEqual([]);
+  });
+
+  it('changes nothing when the same schedule is asked for twice', async () => {
+    const created = await createDraft();
+    await schedule(created, DUE, AGENT);
+    const { updatedAt: _written, ...before } = created.post;
+    const alerts = world.alerts.length;
+    vi.setSystemTime(NOW.getTime() + 60_000);
+
+    await schedule(created, DUE, AGENT);
+
+    expect(created.post).toMatchObject(before);
+    expect(world.alerts).toHaveLength(alerts);
+    expect(world.rows('publishApproval')).toHaveLength(1);
+  });
+
+  it('moves a scheduled post to another time with a new approval', async () => {
+    const created = await createDraft();
+    await schedule(created);
+    const later = '2026-07-10T12:00:00.000Z';
+
+    await schedule(created, later);
+
+    expect(created.post.scheduledDate).toEqual(new Date(later));
+    expect(
+      world
+        .rows('publishApproval')
+        .filter(({ status }) => status === PublishApprovalStatus.APPROVED),
+    ).toMatchObject([{ scheduleIntent: { scheduledAt: later } }]);
+  });
+
+  describe('changes nothing when', () => {
+    const credential = () => world.row('credential', 'cred-x');
+
+    it.each<
+      [string, string | RegExp, (created: { id: string; post: Row }) => void]
+    >([
+      [
+        'the channel belongs to another organization',
+        'not connected to this organization',
+        () => {
+          credential().organizationId = 'org-2';
+        },
+      ],
+      [
+        'the channel is disconnected',
+        'is not connected.',
+        () => {
+          credential().isConnected = false;
+        },
+      ],
+      [
+        'the access to the channel ran out',
+        'expired',
+        () => {
+          credential().accessTokenExpiry = new Date('2026-07-01T00:00:00.000Z');
+        },
+      ],
+      [
+        'the channel belongs to another brand',
+        'belongs to a different brand',
+        () => {
+          credential().brandId = 'brand-2';
+        },
+      ],
+      [
+        'the platform is unknown',
+        'not supported',
+        ({ post }) => {
+          post.platform = 'unsupported-platform';
+        },
+      ],
+      [
+        'the release has no brand',
+        'missing a brand assignment',
+        ({ id }) => {
+          world.row('postGroup', id).brandId = null;
+        },
+      ],
+      [
+        'the post is of another brand than its release',
+        'does not match its canonical release',
+        ({ post }) => {
+          post.brandId = 'brand-2';
+        },
+      ],
+      [
+        'the post was cancelled',
+        'cannot be scheduled from cancelled',
+        ({ post }) => {
+          post.targetExecutionState = CANCELLED;
+        },
+      ],
+      [
+        'the approval is refused',
+        'Needs approval.',
+        () => {
+          world.world.onPolicyCheck = async () => {
+            throw new BadRequestException('Needs approval.');
+          };
+        },
+      ],
+    ])('%s', async (_name, message, change) => {
+      const created = await createDraft();
+      change(created);
+      const before = { ...created.post };
+      const release = { ...world.row('postGroup', created.id) };
+
+      await expect(schedule(created)).rejects.toThrow(message);
+
+      expect(created.post).toEqual(before);
+      expect(world.row('postGroup', created.id)).toEqual(release);
+      expect(world.rows('publishApproval')).toEqual([]);
+      expect(world.jobs).toEqual([]);
+    });
+
+    it.each([
+      ['not-a-date', 'valid ISO 8601'],
+      ['2026-07-08T22:25:11.000Z', 'must be now or in the future'],
+      ['2026-07-09T12:00:00', 'explicit UTC offset'],
+    ])('the time is %s', async (at, message) => {
+      const created = await createDraft();
+      const before = { ...created.post };
+
+      await expect(schedule(created, at)).rejects.toThrow(message);
+
+      expect(created.post).toEqual(before);
+    });
+
+    it('the caption of the post is empty, whatever the shared text says', async () => {
+      const created = await createDraft();
+      created.post.description = '';
+
+      await expect(schedule(created)).rejects.toMatchObject({
+        response: { detail: expect.stringContaining('requires caption text') },
+      });
+
+      expect(created.post.targetExecutionState).toBe(DRAFT);
+      expect(world.rows('publishApproval')).toEqual([]);
+    });
+
+    it('someone else changes the post at the same moment', async () => {
+      const { id, post } = await createDraft();
+      // The wallet is read after the post and before it is written.
+      Object.defineProperty(world.world, 'balance', {
+        get: () => {
+          post.updatedAt = new Date(NOW.getTime() + 1);
+          return 1000;
+        },
+      });
+
+      await expect(
+        world.service.publishTargetNow(ORG, MEMBER, id, String(post.id)),
+      ).rejects.toThrow('changed while scheduling');
+
+      expect(post.targetExecutionState).toBe(DRAFT);
+      expect(world.rows('publishApproval')).toEqual([]);
       expect(world.jobs).toEqual([]);
     });
   });
