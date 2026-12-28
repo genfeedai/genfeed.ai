@@ -262,6 +262,7 @@ export class ContentProductionWorkflowService {
     const result = await this.contentExecutionService.executeSingleItem(
       organizationId,
       this.requiredString(input.brandId, 'brandId'),
+      this.requiredString(input.planId, 'planId'),
       this.requiredString(input.userId, 'userId'),
       this.requiredString(item.id, 'item.id'),
     );

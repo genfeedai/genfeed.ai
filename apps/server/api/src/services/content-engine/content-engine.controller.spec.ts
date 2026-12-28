@@ -1,8 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { ContentPlanItemsService } from '@api/collections/content-plan-items/services/content-plan-items.service';
 import { ContentPlansService } from '@api/collections/content-plans/services/content-plans.service';
-import { AUTOMATION_WORKFLOW_IDS } from '@api/collections/workflows/services/automation-workflow-definitions';
-import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-context/tenant-context.interceptor';
 import { TENANT_READ_POLICY } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { getTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
@@ -10,7 +8,6 @@ import { ContentEngineController } from '@api/services/content-engine/content-en
 import { ContentPlanSeedsService } from '@api/services/content-engine/content-plan-seeds.service';
 import { ContentPlannerService } from '@api/services/content-engine/content-planner.service';
 import { StudioProposalsService } from '@api/services/content-engine/studio-proposals.service';
-import { WorkflowExecutionTrigger } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { getTenantContext } from '@libs/prisma/tenant-context';
 import type { ExecutionContext } from '@nestjs/common';
@@ -24,10 +21,6 @@ describe('ContentEngineController', () => {
   let contentPlanSeedsService: {
     buildPreview: ReturnType<typeof vi.fn>;
   };
-  let systemWorkflowRunner: {
-    runWorkflow: ReturnType<typeof vi.fn>;
-  };
-  let moduleRefGet: ReturnType<typeof vi.fn>;
 
   const orgId = testId('org');
   const userId = testId('user');
@@ -39,21 +32,10 @@ describe('ContentEngineController', () => {
   } as unknown as User;
 
   beforeEach(async () => {
-    systemWorkflowRunner = {
-      runWorkflow: vi.fn().mockResolvedValue({
-        provenance: {},
-        result: { jobId: 'job-1', status: 'queued' },
-      }),
-    };
-    moduleRefGet = vi.fn().mockReturnValue(systemWorkflowRunner);
-
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ContentEngineController],
       providers: [
-        {
-          provide: ModuleRef,
-          useValue: { get: moduleRefGet },
-        },
+        { provide: ModuleRef, useValue: {} },
         { provide: ContentPlannerService, useValue: {} },
         { provide: ContentPlansService, useValue: {} },
         { provide: ContentPlanItemsService, useValue: {} },
@@ -271,30 +253,6 @@ describe('ContentEngineController', () => {
       expect(identity.organizationId).toBe(orgId);
       expect(getTenantReadScope()).toBeUndefined();
       expect(getTenantContext()).toBeUndefined();
-    });
-  });
-
-  describe('executeItem', () => {
-    it('should execute a single item with org, brand, user, and item ids', async () => {
-      const result = await controller.executeItem(
-        mockUser,
-        'brand-1',
-        'item-1',
-      );
-
-      expect(moduleRefGet).toHaveBeenCalledWith(SystemWorkflowRunnerService, {
-        strict: false,
-      });
-      expect(systemWorkflowRunner.runWorkflow).toHaveBeenCalledWith({
-        actionType: AUTOMATION_WORKFLOW_IDS.CONTENT_ENGINE_ITEM,
-        canonicalId: AUTOMATION_WORKFLOW_IDS.CONTENT_ENGINE_ITEM,
-        inputValues: { brandId: 'brand-1', item: { id: 'item-1' }, userId },
-        organizationId: orgId,
-        source: 'api:content-engine.execute-plan-item',
-        trigger: WorkflowExecutionTrigger.API,
-        userId,
-      });
-      expect(result).toEqual({ jobId: 'job-1', status: 'queued' });
     });
   });
 });

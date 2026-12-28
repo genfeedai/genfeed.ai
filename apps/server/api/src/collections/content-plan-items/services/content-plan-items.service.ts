@@ -118,9 +118,13 @@ export class ContentPlanItemsService {
   async getByIdOrFail(
     organizationId: string,
     itemId: string,
+    planId?: string,
   ): Promise<ContentPlanItemDocument> {
     const item = await this.prisma.contentPlanItem.findFirst({
-      where: scopedWhere(organizationId, { id: itemId }),
+      where: scopedWhere(organizationId, {
+        id: itemId,
+        ...(planId ? { planId } : {}),
+      }),
     });
 
     if (!item) {
