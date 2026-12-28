@@ -63,6 +63,7 @@ describe('generation default model logos', () => {
       const user = userEvent.setup();
       render(
         <OrganizationGenerationDefaultsTextSection
+          isReadOnly={false}
           onChange={vi.fn()}
           textModelOptions={TEXT_OPTIONS}
           values={{ ...NO_TEXT_DEFAULTS, defaultModel: key }}
@@ -88,6 +89,7 @@ describe('generation default model logos', () => {
     const user = userEvent.setup();
     render(
       <OrganizationGenerationDefaultsTextSection
+        isReadOnly={false}
         onChange={vi.fn()}
         textModelOptions={[{ label: 'Gemini', value: draftModelKey }]}
         values={{
@@ -125,6 +127,7 @@ describe('generation default model logos', () => {
           defaultVideoModel: [kling],
           defaultVoiceModel: [],
         }}
+        isReadOnly={false}
         onChange={vi.fn()}
         values={{ ...NO_MEDIA_DEFAULTS, defaultVideoModel: kling.key }}
       />,
@@ -139,6 +142,7 @@ describe('generation default model logos', () => {
   it('shows a saved image-reading model as unset', () => {
     render(
       <OrganizationGenerationDefaultsTextSection
+        isReadOnly={false}
         onChange={vi.fn()}
         textModelOptions={TEXT_OPTIONS}
         values={{ ...NO_TEXT_DEFAULTS, defaultModel: 'vendor/ocr' }}
@@ -154,6 +158,7 @@ describe('generation default model logos', () => {
     const user = userEvent.setup();
     render(
       <OrganizationGenerationDefaultsTextSection
+        isReadOnly={false}
         onChange={vi.fn()}
         textModelOptions={TEXT_OPTIONS}
         values={NO_TEXT_DEFAULTS}

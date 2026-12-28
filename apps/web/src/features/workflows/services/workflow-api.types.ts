@@ -71,11 +71,6 @@ export interface WorkflowSummary {
   thumbnailNodeId?: string | null;
   updatedAt: string;
   createdAt: string;
-  cloudSync?: {
-    lastSyncedAt: string;
-    remoteId: string;
-    syncDirection: 'push' | 'pull';
-  } | null;
   metadata?: WorkflowMetadata;
   schedule?: string;
   timezone?: string;

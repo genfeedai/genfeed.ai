@@ -2,7 +2,9 @@ import { BrandAccessService } from '@api/authorization/brand-access/brand-access
 import { resolveRunBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { WorkflowSchedulerService } from '@api/collections/workflows/services/workflow-scheduler.service';
+import { AD_AUTOMATION_WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/ad-automation-workflows.template';
 import { ANALYTICS_SYNC_WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/analytics-sync-workflows.template';
+import { CONTENT_LOOP_AUTOPILOT_WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/content-loop-autopilot-workflows.template';
 import { getPlatformSeedContentHash } from '@api/collections/workflows/utils/workflow-platform-seed.util';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { getOrganizationModuleExecutionContext } from '@api/common/organization-modules/organization-module-execution.context';
@@ -29,7 +31,7 @@ const CRON_ID = `workflow-schedule:${WORKFLOW}`;
 const EVERY_MORNING = '0 7 * * *';
 const NOW = new Date('2026-10-05T07:00:00.000Z');
 
-const [TEMPLATE, OTHER_TEMPLATE] = ANALYTICS_SYNC_WORKFLOW_TEMPLATES;
+const [TEMPLATE, OTHER_TEMPLATE] = AD_AUTOMATION_WORKFLOW_TEMPLATES;
 const CANONICAL_HASH = getPlatformSeedContentHash(TEMPLATE);
 
 type Row = Record<string, unknown>;
@@ -1329,6 +1331,33 @@ describe('WorkflowSchedulerService', () => {
       scheduleInitiatingActor: null,
       userId: 'seed-user',
     };
+
+    it.each(
+      [
+        ...ANALYTICS_SYNC_WORKFLOW_TEMPLATES,
+        ...CONTENT_LOOP_AUTOPILOT_WORKFLOW_TEMPLATES,
+      ].map((template) => [template.id, template] as const),
+    )(
+      'does not run a copy of %s, which the platform runs itself (#14875)',
+      async (id, template) => {
+        const world = createWorld();
+        world.addWorkflow({
+          ...seeded,
+          contentHash: getPlatformSeedContentHash(template),
+          platformSeedKey: id,
+        });
+
+        await world.fire();
+
+        expect(world.runs).toEqual([]);
+        expect(world.failedRuns).toEqual([]);
+        expect(world.crons.has(CRON_ID)).toBe(false);
+        expect(world.workflows[0]).toMatchObject({
+          executionCount: 0,
+          isScheduleEnabled: true,
+        });
+      },
+    );
 
     it('has a template with a cron to compare with', () => {
       expect(TEMPLATE.schedule).toBeTruthy();

@@ -2,13 +2,18 @@ import {
   findBillingRole,
   isOwnerOrAdmin,
 } from '@api/collections/billing-accounts/services/billing-role.util';
+import { marketplaceAccess } from '@api/marketplace-integration/marketplace-access';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   BillingAccountMemberRole,
   billingAccountRoleSatisfies,
 } from '@genfeedai/contracts';
 import { Traced } from '@libs/tracing/traced';
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 
 const OWNER_OR_ADMIN_MESSAGE =
   'An owner or admin of this workspace can do this.';
@@ -20,14 +25,27 @@ export class BillingPayerService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Who may spend an organization's credits on the marketplace: its owners and
-   * admins. A key is checked as the member it belongs to.
+   * A direct purchase follows the workspace switch. An approval always requires
+   * a manager and a requester who still has access and still needs permission.
    */
   async requirePurchaser(
     organizationId: string,
     userId: string,
+    requesterId?: string,
   ): Promise<void> {
-    if (!(await isOwnerOrAdmin(this.prisma, organizationId, userId))) {
+    const actor = await marketplaceAccess(this.prisma, organizationId, userId);
+    if (requesterId) {
+      if (!actor.canManage)
+        throw new ForbiddenException(OWNER_OR_ADMIN_MESSAGE);
+      const requester = await marketplaceAccess(
+        this.prisma,
+        organizationId,
+        requesterId,
+      );
+      if (requester.canBuy) {
+        throw new ConflictException('This member can now buy directly.');
+      }
+    } else if (!actor.canBuy) {
       throw new ForbiddenException(OWNER_OR_ADMIN_MESSAGE);
     }
   }

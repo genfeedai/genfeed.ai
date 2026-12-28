@@ -54,7 +54,6 @@ function buildDraft(
     isDefault: true,
     label: 'Cash Design expert voice',
     metadata: { source: 'expert-positioning' },
-    platforms: ['linkedin'],
     positioning: SCORE,
     scope: 'founder',
     status: 'active',
@@ -132,7 +131,6 @@ describe('HarnessProfilesService', () => {
         content: {
           audience: ['Operators'],
           guardrails: ['Operator guardrail'],
-          platforms: ['x'],
           thesis: {
             beliefs: ['Operator belief'],
             bigDomino: ['Stale domino'],

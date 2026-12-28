@@ -2,10 +2,7 @@
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import type {
-  ICreateHarnessProfilePayload,
-  IHarnessProfile,
-} from '@genfeedai/contracts/interfaces';
+import type { IHarnessProfile } from '@genfeedai/contracts/interfaces';
 import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { HarnessProfilesService } from '@genfeedai/services/ai/harness-profiles.service';
 import { logger } from '@genfeedai/services/core/logger.service';
@@ -23,16 +20,23 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
-import type { SavedProfileRef } from '@/features/settings/props/content-rules.props';
+import type {
+  ContentRulesDraft,
+  HarnessRuleRowsChange,
+  SavedProfileRef,
+} from '@/features/settings/props/content-rules.props';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
 import ContentRulesDeliverySection from './content-rules-delivery-section';
 import ContentRulesExamplesSection from './content-rules-examples-section';
 import ContentRulesIdentitySection from './content-rules-identity-section';
 import ContentRulesPositioningScorecard from './content-rules-positioning-scorecard';
+import {
+  toContentRulesDraft,
+  toHarnessProfilePayload,
+} from './content-rules-rows.helpers';
 import ContentRulesStructureSection from './content-rules-structure-section';
 import ContentRulesThesisSection from './content-rules-thesis-section';
 
-const DEFAULT_PLATFORMS = ['x', 'linkedin', 'instagram', 'tiktok'];
 const DEFAULT_SHORT_FORM = [
   'Hook',
   'One idea per line',
@@ -97,16 +101,16 @@ function createDraft(
   brandId: string,
   label: string,
   existing?: IHarnessProfile | null,
-): ICreateHarnessProfilePayload {
+): ContentRulesDraft {
   if (existing) {
-    return {
+    return toContentRulesDraft({
       ...existing,
       brandId,
       label: existing.label,
-    };
+    });
   }
 
-  return {
+  return toContentRulesDraft({
     audience: ['devs', 'AI builders'],
     brandId,
     examples: {
@@ -120,7 +124,6 @@ function createDraft(
     handles: {},
     isDefault: true,
     label: `${label} Content rules`,
-    platforms: DEFAULT_PLATFORMS,
     profileType: 'harness',
     scope: 'brand',
     status: 'active',
@@ -145,7 +148,7 @@ function createDraft(
       tone: 'direct',
       vocabulary: [],
     },
-  };
+  });
 }
 
 export default function BrandContentRulesPage() {
@@ -188,7 +191,7 @@ export default function BrandContentRulesPage() {
   );
 
   const brandLabel = brand?.label;
-  const [draft, setDraft] = useState<ICreateHarnessProfilePayload>(() =>
+  const [draft, setDraft] = useState<ContentRulesDraft>(() =>
     createDraft(brandId, brandLabel ?? 'Brand', editedProfile),
   );
   const [hasEdits, setHasEdits] = useState(false);
@@ -270,6 +273,14 @@ export default function BrandContentRulesPage() {
     [],
   );
 
+  const updateRuleRows = useCallback<HarnessRuleRowsChange>((field, rows) => {
+    setHasEdits(true);
+    setDraft((current) => ({
+      ...current,
+      ruleRows: { ...current.ruleRows, [field]: rows },
+    }));
+  }, []);
+
   const handleSave = useCallback(async () => {
     if (!brandId) {
       return;
@@ -279,13 +290,12 @@ export default function BrandContentRulesPage() {
     try {
       const service = await getHarnessProfilesService();
       const payload = {
-        ...draft,
+        ...toHarnessProfilePayload(draft),
         brandId,
         isDefault: draft.isDefault ?? true,
         label: draft.label || `${brand?.label ?? 'Brand'} Harness`,
         profileType: 'harness' as const,
-        // Brand settings harness is always brand-scoped (channel/founder profiles later).
-        scope: 'brand' as const,
+        scope: draft.scope ?? 'brand',
         status: draft.status ?? 'active',
       };
       const saved: IHarnessProfile = editedProfile?.id
@@ -397,11 +407,6 @@ export default function BrandContentRulesPage() {
     >
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <UnsavedChanges isDirty={hasEdits} />
-        <Badge variant="outline">
-          {translate('badges.scopePrefix', {
-            scope: draft.scope ?? 'brand',
-          })}
-        </Badge>
         <Badge variant={draft.status === 'active' ? 'success' : 'warning'}>
           {draft.status ?? 'active'}
         </Badge>
@@ -419,8 +424,14 @@ export default function BrandContentRulesPage() {
           onDraftChange={updateDraft}
           splitLines={splitLines}
         />
-        <ContentRulesStructureSection draft={draft} onListChange={updateList} />
+        <ContentRulesStructureSection
+          draft={draft}
+          onListChange={updateList}
+          onRuleRowsChange={updateRuleRows}
+        />
         <ContentRulesDeliverySection
+          bannedPhraseRows={draft.ruleRows.bannedPhrases}
+          onRuleRowsChange={updateRuleRows}
           onVoiceChange={updateVoice}
           splitLines={splitLines}
           voice={draft.voice}
@@ -428,9 +439,8 @@ export default function BrandContentRulesPage() {
         <ContentRulesThesisSection draft={draft} onListChange={updateList} />
         <ContentRulesExamplesSection
           draft={draft}
-          onDraftChange={updateDraft}
           onListChange={updateList}
-          splitLines={splitLines}
+          onRuleRowsChange={updateRuleRows}
         />
       </div>
     </Container>

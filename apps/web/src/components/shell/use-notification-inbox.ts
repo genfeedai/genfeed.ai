@@ -1,4 +1,5 @@
 import type { INotificationInboxPage } from '@genfeedai/contracts/interfaces';
+import { MarketplacePurchasesService } from '@genfeedai/services/billing/marketplace-purchases.service';
 import { UsersService } from '@genfeedai/services/organization/users.service';
 import { updateCachedQueries } from '@hooks/auth/update-cached-queries/update-cached-queries';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
@@ -30,6 +31,9 @@ export function useNotificationInbox(open: boolean) {
   const { userId, isSignedIn } = useAuthIdentity();
   const getService = useAuthedService((token: string) =>
     UsersService.getInstance(token),
+  );
+  const getPurchases = useAuthedService((token: string) =>
+    MarketplacePurchasesService.getInstance(token),
   );
   const client = useQueryClient();
   const {
@@ -139,5 +143,17 @@ export function useNotificationInbox(open: boolean) {
       client.setQueryData([...key, 'count'], count);
     },
   });
-  return { count, history, read, organizationId };
+  const decision = useMutation({
+    mutationKey: [...key, 'marketplace'],
+    retry: false,
+    mutationFn: async ({
+      id,
+      action,
+    }: {
+      id: string;
+      action: 'buy' | 'decline';
+    }) => (await getPurchases()).decide(organizationId, id, action),
+    onSettled: () => client.invalidateQueries({ queryKey: key }),
+  });
+  return { count, history, read, organizationId, decision };
 }

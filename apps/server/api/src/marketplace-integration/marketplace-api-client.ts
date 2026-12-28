@@ -59,7 +59,13 @@ export type MarketplaceInstallPayloadResult =
 
 /** The price a buyer pays in credits, as the marketplace states it. */
 export type MarketplaceCreditQuoteResult =
-  | { status: 'ok'; creditPrice: number }
+  | {
+      status: 'ok';
+      creditPrice: number;
+      title?: string;
+      slug?: string;
+      revision?: string;
+    }
   | { status: 'not-payable' }
   | { status: 'not-found' }
   | { status: 'unavailable' };
@@ -76,6 +82,7 @@ export type MarketplaceCreditRefundResult =
   | { status: 'unavailable' };
 
 export interface MarketplaceCreditPurchaseInput {
+  listingRevision?: string;
   buyerId: string;
   creditsPaid: number;
   idempotencyKey: string;
@@ -386,13 +393,19 @@ export class MarketplaceApiClient {
       const body: unknown = await response.json();
       const resource = isRecord(body) ? toResource(body.data) : null;
       const creditPrice = resource?.attributes.creditPrice;
-      if (!resource || creditPrice === undefined) {
+      if (!resource || resource.id !== listingId || creditPrice === undefined) {
         return { status: 'unavailable' };
       }
       if (typeof creditPrice !== 'number' || creditPrice <= 0) {
         return { status: 'not-payable' };
       }
-      return { creditPrice, status: 'ok' };
+      return {
+        creditPrice,
+        status: 'ok',
+        title: readString(resource.attributes.title),
+        slug: readString(resource.attributes.slug),
+        revision: readString(resource.attributes.purchaseRevision),
+      };
     } catch (error: unknown) {
       this.logger.warn(
         `MarketplaceApiClient getCreditQuote error: ${(error as Error).message}`,
@@ -482,14 +495,15 @@ export class MarketplaceApiClient {
     serviceToken: string,
     options: { keepCompleted?: boolean } = {},
   ): Promise<MarketplaceCreditRefundResult> {
+    const { listingRevision: _revision, ...attempt } = purchase;
     try {
       const response = await safeFetch(
         `${this.baseUrl}/marketplace/service/purchases/refund`,
         {
           body: JSON.stringify(
             options.keepCompleted
-              ? { ...purchase, keepCompleted: true }
-              : purchase,
+              ? { ...attempt, keepCompleted: true }
+              : attempt,
           ),
           headers: {
             Accept: 'application/json',

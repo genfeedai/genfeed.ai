@@ -70,6 +70,7 @@ describe('WorkflowLipSyncFundingService', () => {
   let releasedPools: string[];
   let errors: string[];
   let isWalletDown: boolean;
+  let probedSeconds: number | undefined;
   let prisma: PrismaService;
   let service: WorkflowLipSyncFundingService;
 
@@ -79,6 +80,12 @@ describe('WorkflowLipSyncFundingService', () => {
         id: 'voice-1',
         isDeleted: false,
         metadata: { duration: 4.2 },
+        organizationId: 'org-1',
+      },
+      {
+        id: 'clip-1',
+        isDeleted: false,
+        metadata: { duration: 9.4 },
         organizationId: 'org-1',
       },
     ];
@@ -93,6 +100,7 @@ describe('WorkflowLipSyncFundingService', () => {
     releasedPools = [];
     errors = [];
     isWalletDown = false;
+    probedSeconds = undefined;
 
     prisma = asPrismaService({
       ingredient: {
@@ -164,7 +172,9 @@ describe('WorkflowLipSyncFundingService', () => {
         byok,
         heygen,
         prisma,
-        {} as never,
+        {
+          probeMediaFromUrl: async () => ({ durationSeconds: probedSeconds }),
+        } as never,
       ),
       generationBilling,
       modelQuotes,
@@ -193,6 +203,21 @@ describe('WorkflowLipSyncFundingService', () => {
         ),
       ).resolves.toBe(65);
       expect(pools).toEqual([]);
+    });
+
+    it.each([
+      ['a longer clip', { source: 'clip-1' }, 10],
+      ['a shorter clip', { seconds: 2 }, 4],
+    ])('prices the longer of the voice and %s', async (_case, clip, billed) => {
+      await expect(
+        service.estimateCredits({ ...video, clip, seconds: 4 }, 'org-1'),
+      ).resolves.toBe(lipSyncSnapshot(billed).credits);
+    });
+
+    it('has no price while the length of a billed clip is unknown', async () => {
+      await expect(
+        service.estimateCredits({ ...video, clip: {}, seconds: 4 }, 'org-1'),
+      ).resolves.toBeNull();
     });
 
     it('measures saved media of the same organization only', async () => {
@@ -336,9 +361,82 @@ describe('WorkflowLipSyncFundingService', () => {
   });
 
   describe('video lip-sync', () => {
-    const lipSync = { ...input, model: 'sync/lipsync-2' };
+    const lipSync = {
+      ...input,
+      model: 'sync/lipsync-2',
+      syncMode: 'loop',
+      videoIngredientId: 'clip-1',
+      videoUrl: 'https://storage.test/clip-1.mp4',
+    };
+    const silence = { ...lipSync, syncMode: 'silence' };
 
-    it('holds the lip-sync tariff at the measured length and binds a per-second quote', async () => {
+    /** Holds, binds and settles one job whose finished video has this length. */
+    async function charge(
+      job: Parameters<typeof service.fundVideoLipSync>[0],
+      durationSeconds: number,
+    ) {
+      await (await service.fundVideoLipSync(job)).bind('output-1');
+      const charges: QueuedCreditChargeData[] = [];
+      await queueHoldSettlement(
+        {
+          logger: createMockLogger(),
+          prisma,
+          queue: {
+            queueDeduction: async (item: QueuedCreditChargeData) => {
+              charges.push(item);
+            },
+          } as unknown as CreditDeductionQueueService,
+        },
+        {
+          amount: boundOutputs[0]?.credits,
+          id: 'hold-1',
+          metadata: boundOutputs[0]?.metadata,
+        } as unknown as ICreditReservation,
+        { ingredientId: 'output-1', organizationId: 'org-1', userId: 'user-1' },
+        { durationSeconds },
+      );
+      return {
+        charged: charges.map(({ amount }) => amount),
+        held: pools[0]?.credits,
+      };
+    }
+
+    it('holds a clip longer than the voice in full, so nothing is charged on top', async () => {
+      await expect(charge(silence, 9.4)).resolves.toEqual({
+        charged: [lipSyncSnapshot(9.4).credits],
+        held: lipSyncSnapshot(10).credits,
+      });
+    });
+
+    it('gives back what a shorter finished video did not use', async () => {
+      const { charged, held } = await charge(silence, 4.2);
+
+      expect(charged).toEqual([lipSyncSnapshot(4.2).credits]);
+      expect(charged[0]).toBeLessThan(Number(held));
+    });
+
+    it('holds the voice when it is longer than the clip', async () => {
+      voices[1] = { ...voices[1], metadata: { duration: 2 } };
+
+      await service.fundVideoLipSync(silence);
+
+      expect(pools[0]?.credits).toBe(lipSyncSnapshot(5).credits);
+    });
+
+    it('reads the length of a clip that was stored without one, or refuses it', async () => {
+      voices[1] = { ...voices[1], metadata: { duration: null } };
+
+      await expect(service.fundVideoLipSync(silence)).rejects.toThrow(
+        'The video length could not be measured, so this lip-sync cannot be priced.',
+      );
+      expect(pools).toEqual([]);
+
+      probedSeconds = 7.1;
+      await service.fundVideoLipSync(silence);
+      expect(pools[0]?.credits).toBe(lipSyncSnapshot(8).credits);
+    });
+
+    it('holds a mode that follows the voice at the voice length and binds a per-second quote', async () => {
       const funding = await service.fundVideoLipSync(lipSync);
       await funding.bind('output-1');
 

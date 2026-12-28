@@ -1,5 +1,6 @@
 import type { BrandOsRevisionsService } from '@api/collections/brands/services/brand-os-revisions.service';
 import { KnowledgeSelectionService } from '@api/collections/contexts/services/knowledge-selection.service';
+import { HarnessProfilesService } from '@api/collections/harness-profiles/services/harness-profiles.service';
 import { fitRequiredBrandContextToBudgetWithReport } from '@api/services/agent-context-assembly/brand-context-budget.util';
 import { hashBrandedGenerationTextV1 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
 import { encodeBrandedGenerationCompilerRecipeV1 } from '@api/services/branded-generation-receipts/branded-generation-recompile-codec.util';
@@ -14,6 +15,7 @@ import {
   brandAccessFixture,
   snapshotInitiatingActor,
 } from '@api/shared/testing/brand-access.fixture';
+import { createHarnessProfileStore } from '@api/shared/testing/harness-profile-store';
 import {
   brandedGenerationResolutionV1Schema,
   brandLearningApplicationV1Schema,
@@ -23,6 +25,7 @@ import {
   ContentLearningMode,
   KnowledgeSourceKind,
   KnowledgeSourcePurpose,
+  ReviewRejectionReason,
 } from '@genfeedai/contracts/enums';
 import type {
   BrandedGenerationInputV1,
@@ -39,6 +42,7 @@ import {
   TIKTOK_PLATFORM_HARNESS_PACK,
 } from '@genfeedai/harness';
 import { buildBrandKitDraftFromManualInput } from '@genfeedai/helpers';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 const BRAND = {
@@ -1058,6 +1062,68 @@ describe('HarnessGenerationService#resolveSnapshotBrief', () => {
     },
   );
 
+  it.each([
+    ['a brand that just signed up', []],
+    [
+      'a brand whose visuals were refused twice',
+      ['one', 'two'].map((content) => ({
+        addedAt: new Date().toISOString(),
+        content,
+        rejectionReason: ReviewRejectionReason.WEAK_VISUAL,
+        source: 'review',
+      })),
+    ],
+  ])('writes text with the saved profile of %s', async (_case, refusals) => {
+    const { service, profile, formatter } = snapshotService();
+    const store = createHarnessProfileStore({ brand: 'org' });
+    store.profiles.push({
+      brandId: 'brand',
+      content: {
+        avoidFeedback: refusals,
+        guardrails: ['Never invent statistics.'],
+      },
+      createdAt: new Date(),
+      createdById: null,
+      currentVersion: 1,
+      description: null,
+      id: 'profile',
+      isDefault: true,
+      isDeleted: false,
+      label: 'Starter harness',
+      organizationId: 'org',
+      scope: 'brand',
+      status: 'active',
+      updatedAt: new Date(),
+    });
+    const profiles = new HarnessProfilesService(
+      store.prisma,
+      createMockLogger(),
+    );
+    profile.resolveContributionForBrand.mockImplementation(
+      profiles.resolveContributionForBrand.bind(profiles),
+    );
+    const input = generationInput();
+
+    const result = await service.resolveSnapshotBrief(
+      input,
+      snapshot(),
+      [],
+      [],
+      formatter,
+      baselineLearning(),
+      {},
+      snapshotInitiatingActor(input),
+    );
+
+    expect(result.status).toBe('resolved');
+    expect(
+      result.layers.find((layer) => layer.kind === 'harness_profile'),
+    ).toMatchObject({ id: 'profile', status: 'applied' });
+    const brief = JSON.stringify(result);
+    expect(brief).toContain('Never invent statistics.');
+    expect(brief).not.toContain('visualDirections');
+  });
+
   it('rejects a pack accessor before it can read private data while stripping rule marks', async () => {
     const { service, packs, formatter } = snapshotService();
     const input = generationInput();
@@ -1120,6 +1186,7 @@ describe('HarnessGenerationService#resolveSnapshotBrief', () => {
     expect(profile.resolveContributionForBrand).toHaveBeenCalledExactlyOnceWith(
       'org',
       'brand',
+      'linkedin',
     );
     expect(packs.composeBriefLayers).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({

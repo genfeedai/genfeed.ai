@@ -1,783 +1,837 @@
-import type { AgentMemoryDocument } from '@api/collections/agent-memories/schemas/agent-memory.schema';
-import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { KnowledgeMemoryScope } from '@genfeedai/contracts';
-import { createMockLogger } from '@libs/logger/logger.mock';
-import { asPrismaService } from '@libs/prisma/prisma.mock';
-import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import {
-  assertTenantScopedQuery,
-  TenantIsolationError,
-} from '@libs/prisma/tenant-guard';
+  AUTHOR,
+  BRAND,
+  createAgentMemoriesWorld,
+  ORG,
+  OTHER_BRAND,
+  OTHER_ORG,
+  TEAMMATE,
+} from '@api/collections/agent-memories/services/agent-memories.world.testing';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
+import type { Row } from '@api/shared/testing/in-memory-tables';
+import { KnowledgeMemoryScope } from '@genfeedai/contracts';
+import { TenantIsolationError } from '@libs/prisma/tenant-guard';
 import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AgentMemoriesService } from './agent-memories.service';
+vi.unmock('@genfeedai/prisma');
 
-const billingMock = vi.hoisted(() => ({ isEnabled: false }));
-
-vi.mock('@genfeedai/config', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@genfeedai/config')>()),
-  hasOrganizationBilling: () => billingMock.isEnabled,
-}));
+const NOW = new Date('2026-07-06T08:00:00.000Z');
+const { BRAND: BRAND_SCOPE, ORG: ORG_SCOPE, PERSONAL } = KnowledgeMemoryScope;
 
 describe('AgentMemoriesService', () => {
-  let service: AgentMemoriesService;
-  let agentMemoryDelegate: {
-    count: ReturnType<typeof vi.fn>;
-    create: ReturnType<typeof vi.fn>;
-    findFirst: ReturnType<typeof vi.fn>;
-    findMany: ReturnType<typeof vi.fn>;
-    update: ReturnType<typeof vi.fn>;
-    updateMany: ReturnType<typeof vi.fn>;
-  };
-  let agentMemoryRevisionDelegate: { create: ReturnType<typeof vi.fn> };
-  let contextEmbeddingJobDelegate: { updateMany: ReturnType<typeof vi.fn> };
-  let contextEntryDelegate: {
-    groupBy: ReturnType<typeof vi.fn>;
-    updateMany: ReturnType<typeof vi.fn>;
-  };
-  let skillDelegate: {
-    create: ReturnType<typeof vi.fn>;
-  };
-  let brandDelegate: {
-    findFirst: ReturnType<typeof vi.fn>;
-  };
-  let referenceDelegates: Record<
-    'agentCampaign' | 'agentMessage' | 'ingredient' | 'post',
-    { findFirst: ReturnType<typeof vi.fn> }
-  >;
+  let world: ReturnType<typeof createAgentMemoriesWorld>;
+  type Service = typeof world.memories;
+  type Payload = Parameters<Service['createMemory']>[2];
 
-  const orgId = 'org-1';
-  const userId = 'user-1';
-  const brandId = 'brand-1';
+  const create = (
+    payload: Partial<Payload> = {},
+    userId = AUTHOR,
+    options?: Parameters<Service['createMemory']>[3],
+  ) =>
+    world.as(ORG, () =>
+      world.memories.createMemory(
+        userId,
+        ORG,
+        { content: 'Keep hooks short', ...payload },
+        options,
+      ),
+    );
+  /** A stored memory, as old or as foreign as a spec needs it. */
+  const seed = (id: string, columns: Row = {}): Row =>
+    world.seed('agentMemory', {
+      content: id,
+      id,
+      organizationId: ORG,
+      scope: PERSONAL,
+      userId: AUTHOR,
+      ...columns,
+    });
+  const daysAgo = (days: number): Date =>
+    new Date(NOW.getTime() - days * 86_400_000);
+  const ids = (found: ReadonlyArray<{ id: string }>): string[] =>
+    found.map(({ id }) => id);
 
   beforeEach(() => {
-    billingMock.isEnabled = false;
-    agentMemoryDelegate = {
-      count: vi.fn().mockResolvedValue(0),
-      create: vi.fn(),
-      findFirst: vi.fn(),
-      findMany: vi.fn(),
-      update: vi.fn(),
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-    };
-    agentMemoryRevisionDelegate = {
-      create: vi.fn().mockResolvedValue({ id: 'revision-1' }),
-    };
-    contextEmbeddingJobDelegate = {
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-    };
-    contextEntryDelegate = {
-      groupBy: vi
-        .fn()
-        .mockResolvedValue([{ contextBaseId: 'base', _count: { _all: 1 } }]),
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-    };
-    skillDelegate = {
-      create: vi.fn(),
-    };
-    brandDelegate = {
-      findFirst: vi.fn().mockResolvedValue({ id: 'brand-1' }),
-    };
-
-    referenceDelegates = {
-      agentCampaign: { findFirst: vi.fn().mockResolvedValue({ id: 'c' }) },
-      agentMessage: { findFirst: vi.fn().mockResolvedValue({ id: 'm' }) },
-      ingredient: { findFirst: vi.fn().mockResolvedValue(null) },
-      post: { findFirst: vi.fn().mockResolvedValue({ id: 'p' }) },
-    };
-
-    const prisma = {
-      ...referenceDelegates,
-      $transaction: vi.fn(async (callback: (tx: unknown) => unknown) =>
-        callback({
-          agentMemory: agentMemoryDelegate,
-          agentMemoryRevision: agentMemoryRevisionDelegate,
-          contextEntry: contextEntryDelegate,
-          contextEmbeddingJob: contextEmbeddingJobDelegate,
-          $queryRaw: vi.fn().mockResolvedValue([]),
-          $executeRaw: vi.fn().mockResolvedValue(1),
-          skill: skillDelegate,
-        }),
-      ),
-      agentMemory: agentMemoryDelegate,
-      brand: brandDelegate,
-      contextEntry: contextEntryDelegate,
-      skill: skillDelegate,
-    };
-
-    service = new AgentMemoriesService(
-      asPrismaService(prisma),
-      createMockLogger(),
-    );
+    vi.useFakeTimers({ now: NOW });
+    vi.stubEnv('GENFEED_CLOUD', '1');
+    world = createAgentMemoriesWorld();
   });
 
-  it('ranks generation feedback by platform, content type, confidence, recency, and performance relevance', async () => {
-    const now = Date.now();
-    agentMemoryDelegate.findMany.mockResolvedValue([
-      buildMemory({
-        brandId,
-        confidence: 0.92,
-        content:
-          'Launch posts win when the first line names the customer pain.',
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  describe('saving a memory', () => {
+    it('stores it with its first revision, which stays the current one', async () => {
+      world.seed('post', { id: 'post-1', organizationId: ORG });
+      const source = {
+        sourceContentId: 'post-1',
+        sourceType: 'agent-save',
+        sourceUrl: 'https://example.com/post-1',
+      };
+
+      const memory = await create({
+        ...source,
+        brandId: BRAND,
+        confidence: 0.9,
         contentType: 'post',
-        createdAt: new Date(now - 2 * 86_400_000),
-        id: 'winner-memory',
         importance: 0.8,
         kind: 'winner',
         performanceSnapshot: { isWinner: true },
         platform: 'linkedin',
-        summary: 'Lead with customer pain before the product claim.',
-        tags: ['launch', 'hook'],
-      }),
-      buildMemory({
-        confidence: 0.95,
-        content: 'Old generic writing advice.',
+        summary: 'Short hooks',
+        tags: ['hooks'],
+      });
+
+      expect(world.live('agentMemory')).toEqual([
+        expect.objectContaining({
+          ...source,
+          brandId: BRAND,
+          confidence: 0.9,
+          content: 'Keep hooks short',
+          contentType: 'post',
+          importance: 0.8,
+          kind: 'winner',
+          organizationId: ORG,
+          performanceSnapshot: { isWinner: true },
+          platform: 'linkedin',
+          scope: PERSONAL,
+          summary: 'Short hooks',
+          tags: ['hooks'],
+          userId: AUTHOR,
+        }),
+      ]);
+      expect(world.live('agentMemoryRevision')).toEqual([
+        expect.objectContaining({
+          confidence: 0.9,
+          content: 'Keep hooks short',
+          id: memory.currentRevisionId,
+          importance: 0.8,
+          kind: 'original',
+          memoryId: memory.id,
+          organizationId: ORG,
+          originalCreatedAt: NOW,
+          originalOwnerUserId: AUTHOR,
+          provenance: source,
+          revision: 1,
+          summary: 'Short hooks',
+          tags: ['hooks'],
+        }),
+      ]);
+    });
+
+    it('fills in what the caller left out and holds scores between 0 and 1', async () => {
+      expect(await create({ confidence: 7, importance: -1 })).toMatchObject({
+        confidence: 1,
         contentType: 'generic',
-        createdAt: new Date(now - 120 * 86_400_000),
-        id: 'generic-memory',
-        importance: 0.9,
+        importance: 0,
         kind: 'instruction',
-        platform: 'twitter',
-      }),
-    ]);
+        scope: PERSONAL,
+        tags: [],
+      });
+      expect(
+        await create({
+          contentType: 'poem' as Payload['contentType'],
+          importance: Number.NaN,
+          kind: 'rumour' as Payload['kind'],
+        }),
+      ).toMatchObject({
+        confidence: 0.5,
+        contentType: 'generic',
+        importance: 0.5,
+        kind: 'instruction',
+      });
+    });
 
-    const result = await service.getFeedbackMemoriesForGeneration(
-      userId,
-      orgId,
-      {
-        brandId,
-        contentType: 'post',
-        platform: 'linkedin',
-        query: 'Write a LinkedIn launch post with a sharp hook',
+    it.each(['agentMemoryRevision.create', 'agentMemory.update'])(
+      'stores nothing when %s fails',
+      async (statement) => {
+        world.failures.set(statement, new Error('Database is away'));
+
+        await expect(create()).rejects.toThrow('Database is away');
+
+        expect(world.rows('agentMemory')).toEqual([]);
+        expect(world.rows('agentMemoryRevision')).toEqual([]);
       },
     );
-
-    expect(result).toHaveLength(2);
-    expect(result[0].id).toBe('winner-memory');
-    expect(result[0].generationInfluence.score).toBeGreaterThan(
-      result[1].generationInfluence.score,
-    );
-    expect(result[0].generationInfluence.rankingFactors).toMatchObject({
-      contentType: 7,
-      performance: 5,
-      platform: 8,
-    });
-    expect(result[0].generationInfluence.reasons).toEqual(
-      expect.arrayContaining([
-        'Matches the requested platform linkedin',
-        'Matches requested content type post',
-        'Prior winning pattern',
-        'Performance snapshot marks this as a winner',
-      ]),
-    );
-    expect(result[0].generationInfluence.matchedPromptTerms).toEqual(
-      expect.arrayContaining(['linkedin', 'launch', 'post', 'hook']),
-    );
-  });
-
-  it('returns an empty list when no feedback memory exists', async () => {
-    agentMemoryDelegate.findMany.mockResolvedValue([]);
-
-    await expect(
-      service.getFeedbackMemoriesForGeneration(userId, orgId, {
-        query: 'Generate a post from scratch',
-      }),
-    ).resolves.toEqual([]);
-  });
-
-  it("lists a user's live memories with tenant and soft-delete filters", async () => {
-    agentMemoryDelegate.findMany.mockResolvedValue([]);
-
-    await service.listForUser(userId, orgId);
-
-    expect(agentMemoryDelegate.findMany).toHaveBeenCalledWith({
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-      where: {
-        isDeleted: false,
-        organizationId: orgId,
-        userId,
-      },
-    });
-  });
-
-  it('omits personal memories from the org-wide listing', async () => {
-    billingMock.isEnabled = true;
-    agentMemoryDelegate.findMany.mockResolvedValue([]);
-
-    await service.listForOrganization(orgId, { limit: 15, page: 1, skip: 0 });
-
-    expect(agentMemoryDelegate.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          isDeleted: false,
-          organizationId: orgId,
-          scope: {
-            in: [KnowledgeMemoryScope.BRAND, KnowledgeMemoryScope.ORG],
-          },
-        },
-      }),
-    );
-  });
-
-  it('pages the org-wide listing and reports the tenant-scoped total', async () => {
-    billingMock.isEnabled = true;
-    agentMemoryDelegate.findMany.mockResolvedValue([{ id: 'm1' }]);
-    agentMemoryDelegate.count.mockResolvedValue(31);
-
-    const result = await service.listForOrganization(orgId, {
-      limit: 15,
-      page: 3,
-      skip: 30,
-    });
-
-    const where = {
-      isDeleted: false,
-      organizationId: orgId,
-      scope: { in: [KnowledgeMemoryScope.BRAND, KnowledgeMemoryScope.ORG] },
-    };
-    expect(agentMemoryDelegate.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        skip: 30,
-        take: 15,
-        where,
-      }),
-    );
-    expect(agentMemoryDelegate.count).toHaveBeenCalledWith({ where });
-    expect(result).toMatchObject({
-      docs: [{ id: 'm1' }],
-      hasNextPage: false,
-      limit: 15,
-      page: 3,
-      totalDocs: 31,
-      totalPages: 3,
-    });
-  });
-
-  it('refuses org-wide listing when organization billing is off', async () => {
-    await expect(
-      service.listForOrganization(orgId, { limit: 15, page: 1, skip: 0 }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(agentMemoryDelegate.findMany).not.toHaveBeenCalled();
-  });
-
-  it('maps legacy user and campaign scopes onto personal and brand', async () => {
-    agentMemoryDelegate.create.mockResolvedValue({ id: 'memory-1' });
-
-    await service.createMemory(userId, orgId, {
-      content: 'Personal preference',
-      scope: 'user' as never,
-    });
-    await service.createMemory(userId, orgId, {
-      brandId,
-      content: 'Campaign pattern',
-      scope: 'campaign' as never,
-    });
-
-    expect(agentMemoryDelegate.create).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({
-        data: expect.objectContaining({
-          scope: KnowledgeMemoryScope.PERSONAL,
-        }),
-      }),
-    );
-    expect(agentMemoryDelegate.create).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({
-        data: expect.objectContaining({
-          brandId,
-          scope: KnowledgeMemoryScope.BRAND,
-        }),
-      }),
-    );
-  });
-
-  it('records the first revision of a new memory and points the memory at it', async () => {
-    agentMemoryDelegate.create.mockResolvedValue({
-      confidence: 0.5,
-      content: 'Keep hooks short',
-      createdAt: new Date('2026-10-27T07:00:00Z'),
-      id: 'memory-1',
-      importance: 0.5,
-      sourceType: 'agent-save',
-      summary: null,
-      tags: ['hooks'],
-    });
-
-    await service.createMemory(userId, orgId, {
-      content: 'Keep hooks short',
-      sourceType: 'agent-save',
-      tags: ['hooks'],
-    });
-
-    expect(agentMemoryRevisionDelegate.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        content: 'Keep hooks short',
-        kind: 'original',
-        memoryId: 'memory-1',
-        organizationId: orgId,
-        originalOwnerUserId: userId,
-        provenance: { sourceType: 'agent-save' },
-        revision: 1,
-      }),
-    });
-    expect(agentMemoryDelegate.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { currentRevisionId: 'revision-1' } }),
-    );
-  });
-
-  it('rejects unknown scopes and brand writes without a brandId', async () => {
-    await expect(
-      service.createMemory(userId, orgId, {
-        content: 'Invalid',
-        scope: 'team' as never,
-      }),
-    ).rejects.toBeInstanceOf(BadRequestException);
-
-    await expect(
-      service.createMemory(userId, orgId, {
-        content: 'Brand without brand',
-        scope: KnowledgeMemoryScope.BRAND,
-      }),
-    ).rejects.toBeInstanceOf(BadRequestException);
-
-    expect(agentMemoryDelegate.create).not.toHaveBeenCalled();
-  });
-
-  describe('ids of another organization', () => {
-    const references = {
-      brandId: 'brand-of-another-org',
-      campaignId: 'campaign-of-another-org',
-      sourceContentId: 'content-of-another-org',
-      sourceMessageId: 'message-of-another-org',
-    } as const;
 
     it.each([
-      ['brand', 'brandId', () => brandDelegate],
-      ['campaign', 'campaignId', () => referenceDelegates.agentCampaign],
-      ['message', 'sourceMessageId', () => referenceDelegates.agentMessage],
-    ] as const)(
-      'refuses a %s of another organization and stores nothing',
-      async (_label, field, delegate) => {
-        delegate().findFirst.mockResolvedValue(null);
+      ['user', PERSONAL],
+      ['campaign', BRAND_SCOPE],
+      [PERSONAL, PERSONAL],
+      [BRAND_SCOPE, BRAND_SCOPE],
+      [ORG_SCOPE, ORG_SCOPE],
+    ])('reads the scope "%s" as %s', async (scope, stored) => {
+      const memory = await create({
+        brandId: BRAND,
+        scope: scope as Payload['scope'],
+      });
 
-        await expect(
-          service.createMemory(
-            userId,
-            orgId,
-            { content: 'Keep hooks short', [field]: references[field] },
-            { verifyProvenance: true },
-          ),
-        ).rejects.toBeInstanceOf(NotFoundException);
+      expect(memory.scope).toBe(stored);
+    });
 
-        expect(delegate().findFirst).toHaveBeenCalledWith({
-          select: { id: true },
-          where: expect.objectContaining({
-            id: references[field],
-            organizationId: orgId,
-          }),
-        });
-        expect(agentMemoryDelegate.create).not.toHaveBeenCalled();
-      },
-    );
-
-    it('refuses content that is no post, ingredient or campaign of the organization', async () => {
-      referenceDelegates.post.findFirst.mockResolvedValue(null);
-      referenceDelegates.agentCampaign.findFirst.mockResolvedValue(null);
-
+    it('refuses an unknown scope and a brand memory without a brand', async () => {
       await expect(
-        service.createMemory(
-          userId,
-          orgId,
-          {
-            content: 'Keep hooks short',
-            sourceContentId: references.sourceContentId,
-          },
-          { verifyProvenance: true },
-        ),
+        create({ scope: 'team' as Payload['scope'] }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(create({ scope: BRAND_SCOPE })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      await expect(create({ campaignId: '  ' })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+
+      expect(world.rows('agentMemory')).toEqual([]);
+    });
+
+    it('shares a memory with the whole organization only with organization billing', async () => {
+      vi.stubEnv('GENFEED_CLOUD', '0');
+      await expect(create({ scope: ORG_SCOPE })).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(world.rows('agentMemory')).toEqual([]);
+
+      vi.stubEnv('GENFEED_CLOUD', '1');
+      await expect(create({ scope: ORG_SCOPE })).resolves.toMatchObject({
+        scope: ORG_SCOPE,
+      });
+    });
+  });
+
+  describe('what a memory points at', () => {
+    beforeEach(() => {
+      for (const [suffix, organizationId] of [
+        ['ours', ORG],
+        ['theirs', OTHER_ORG],
+      ])
+        for (const table of [
+          'agentCampaign',
+          'agentMessage',
+          'ingredient',
+          'post',
+        ])
+          world.seed(table, { id: `${table}-${suffix}`, organizationId });
+    });
+
+    it.each([
+      ['brand', { brandId: OTHER_BRAND }],
+      ['campaign', { campaignId: 'agentCampaign-theirs' }],
+      ['message', { sourceMessageId: 'agentMessage-theirs' }],
+      ['post', { sourceContentId: 'post-theirs' }],
+      ['ingredient', { sourceContentId: 'ingredient-theirs' }],
+      ['campaign as content', { sourceContentId: 'agentCampaign-theirs' }],
+    ])('refuses a %s of another organization', async (_label, reference) => {
+      await expect(
+        create(reference, AUTHOR, { verifyProvenance: true }),
       ).rejects.toBeInstanceOf(NotFoundException);
 
-      for (const name of ['post', 'ingredient', 'agentCampaign'] as const) {
-        expect(referenceDelegates[name].findFirst).toHaveBeenCalledWith({
-          select: { id: true },
-          where: expect.objectContaining({
-            id: references.sourceContentId,
-            organizationId: orgId,
-          }),
-        });
-      }
-      expect(agentMemoryDelegate.create).not.toHaveBeenCalled();
+      expect(world.rows('agentMemory')).toEqual([]);
     });
 
-    it('leaves the source labels unchecked for a background write', async () => {
-      agentMemoryDelegate.create.mockResolvedValue({
-        id: 'memory-1',
-        createdAt: new Date('2026-10-27T07:00:00Z'),
-      });
-      referenceDelegates.agentMessage.findFirst.mockResolvedValue(null);
+    it.each([
+      { brandId: BRAND },
+      { campaignId: 'agentCampaign-ours' },
+      { sourceMessageId: 'agentMessage-ours' },
+      { sourceContentId: 'post-ours' },
+      { sourceContentId: 'ingredient-ours' },
+      { sourceContentId: 'agentCampaign-ours' },
+    ])('accepts %o of its own organization', async (reference) => {
+      await expect(
+        create(reference, AUTHOR, { verifyProvenance: true }),
+      ).resolves.toMatchObject(reference);
+    });
 
-      await service.createMemory(userId, orgId, {
-        content: 'Keep hooks short',
-        sourceContentId: references.sourceContentId,
-        sourceMessageId: references.sourceMessageId,
-      });
+    it('refuses a brand that was deleted', async () => {
+      Object.assign(world.row('brand', BRAND), { isDeleted: true });
 
-      expect(referenceDelegates.agentMessage.findFirst).not.toHaveBeenCalled();
-      expect(referenceDelegates.post.findFirst).not.toHaveBeenCalled();
-      expect(agentMemoryDelegate.create).toHaveBeenCalledTimes(1);
+      await expect(create({ brandId: BRAND })).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+
+    it('lets a background job name any source, but no foreign brand or campaign', async () => {
+      const labels = { sourceContentId: 'task-7', sourceMessageId: 'approved' };
+
+      await expect(create(labels)).resolves.toMatchObject(labels);
+      await expect(
+        create({ ...labels, brandId: OTHER_BRAND }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        create({ ...labels, campaignId: 'agentCampaign-theirs' }),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 
-  it('refuses org-wide writes without billing and persists them when billing is on', async () => {
-    await expect(
-      service.createMemory(userId, orgId, {
-        content: 'Shared pattern',
-        scope: KnowledgeMemoryScope.ORG,
-      }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-
-    billingMock.isEnabled = true;
-    agentMemoryDelegate.create.mockResolvedValue({ id: 'org-memory' });
-
-    await service.createMemory(userId, orgId, {
-      content: 'Shared pattern',
-      scope: KnowledgeMemoryScope.ORG,
+  describe('reading memories', () => {
+    beforeEach(() => {
+      seed('mine-old', { createdAt: daysAgo(3) });
+      seed('mine-brand', {
+        brandId: BRAND,
+        createdAt: daysAgo(2),
+        scope: BRAND_SCOPE,
+      });
+      seed('mine-new', { createdAt: daysAgo(1) });
+      seed('mine-deleted', { isDeleted: true });
+      seed('teammate', { createdAt: daysAgo(4), userId: TEAMMATE });
+      seed('teammate-brand', {
+        brandId: BRAND,
+        createdAt: daysAgo(5),
+        scope: BRAND_SCOPE,
+        userId: TEAMMATE,
+      });
+      seed('teammate-org', {
+        createdAt: daysAgo(6),
+        scope: ORG_SCOPE,
+        userId: TEAMMATE,
+      });
+      seed('second-brand', {
+        brandId: 'brand-2',
+        createdAt: daysAgo(7),
+        scope: BRAND_SCOPE,
+        userId: TEAMMATE,
+      });
+      seed('foreign', { organizationId: OTHER_ORG, scope: ORG_SCOPE });
     });
 
-    expect(agentMemoryDelegate.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          isDeleted: false,
-          scope: KnowledgeMemoryScope.ORG,
+    it('lists the memories of one person, newest first', async () => {
+      const list = (limit?: number) =>
+        world.as(ORG, () =>
+          world.memories.listForUser(AUTHOR, ORG, limit ? { limit } : {}),
+        );
+
+      expect(ids(await list())).toEqual(['mine-new', 'mine-brand', 'mine-old']);
+      expect(ids(await list(1))).toEqual(['mine-new']);
+    });
+
+    it('lists only the private ones as personal', async () => {
+      const list = (limit?: number) =>
+        world.as(ORG, () =>
+          world.memories.listPersonalForUser(
+            AUTHOR,
+            ORG,
+            limit ? { limit } : {},
+          ),
+        );
+
+      expect(ids(await list())).toEqual(['mine-new', 'mine-old']);
+      expect(ids(await list(1))).toEqual(['mine-new']);
+    });
+
+    it('lists the shared memories of a brand of the organization', async () => {
+      seed('mine-private-about-the-brand', { brandId: BRAND });
+      const list = (brandId: string, limit?: number) =>
+        world.as(ORG, () =>
+          world.memories.listForBrand(brandId, ORG, limit ? { limit } : {}),
+        );
+
+      expect(ids(await list(BRAND))).toEqual(['mine-brand', 'teammate-brand']);
+      expect(ids(await list(BRAND, 1))).toEqual(['mine-brand']);
+      await expect(list(OTHER_BRAND)).rejects.toMatchObject({ status: 404 });
+      world.row('brand', BRAND).isDeleted = true;
+      await expect(list(BRAND)).rejects.toMatchObject({ status: 404 });
+    });
+
+    it('pages through everything shared, with its author', async () => {
+      const page = await world.as(ORG, () =>
+        world.memories.listForOrganization(ORG, {
+          limit: 2,
+          page: 2,
+          skip: 2,
         }),
-      }),
-    );
-  });
+      );
 
-  it('loads campaign memories by campaignId, not a retired campaign scope', async () => {
-    agentMemoryDelegate.findMany.mockResolvedValue([]);
-
-    await service.getCampaignMemories('campaign-1', orgId);
-
-    expect(agentMemoryDelegate.findMany).toHaveBeenCalledWith({
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-      where: {
-        campaignId: 'campaign-1',
-        isDeleted: false,
-        organizationId: orgId,
-      },
-    });
-  });
-
-  it("retrieves generation memory across personal, brand, and org scopes without other users' personal entries", async () => {
-    billingMock.isEnabled = true;
-    agentMemoryDelegate.findMany.mockResolvedValue([]);
-
-    await service.getFeedbackMemoriesForGeneration(userId, orgId, {
-      brandId,
-      query: 'launch post',
-    });
-
-    expect(agentMemoryDelegate.findMany).toHaveBeenCalledWith({
-      orderBy: { createdAt: 'desc' },
-      take: 200,
-      where: {
-        isDeleted: false,
-        organizationId: orgId,
-        OR: [
-          { scope: KnowledgeMemoryScope.PERSONAL, userId },
-          { brandId, scope: KnowledgeMemoryScope.BRAND },
-          { scope: KnowledgeMemoryScope.ORG },
-        ],
-      },
-    });
-  });
-
-  it('soft-deletes a user memory instead of hard-deleting it', async () => {
-    agentMemoryDelegate.findFirst.mockResolvedValue({ id: 'memory-1' });
-    agentMemoryDelegate.update.mockResolvedValue({
-      id: 'memory-1',
-      isDeleted: true,
-    });
-
-    await service.removeMemory('memory-1', userId, orgId);
-
-    expect(agentMemoryDelegate.findFirst).toHaveBeenCalledWith({
-      where: {
-        id: 'memory-1',
-        isDeleted: false,
-        organizationId: orgId,
-        userId,
-      },
-    });
-    expect(agentMemoryDelegate.update).toHaveBeenCalledWith({
-      data: { isDeleted: true },
-      where: {
-        id: 'memory-1',
-        isDeleted: false,
-        organizationId: orgId,
-        userId,
-      },
-    });
-  });
-
-  it('soft-deletes a user memory under the CLOUD tenant guard', async () => {
-    const guard = (operation: string, args: unknown) =>
-      assertTenantScopedQuery({
-        args,
-        isCloud: true,
-        model: 'AgentMemory',
-        operation,
-        tenantModelNames: new Set(['AgentMemory']),
-      });
-    agentMemoryDelegate.findFirst.mockImplementation(async (args: unknown) => {
-      guard('findFirst', args);
-      return { id: 'memory-1' };
-    });
-    agentMemoryDelegate.update.mockImplementation(async (args: unknown) => {
-      guard('update', args);
-      return { id: 'memory-1', isDeleted: true };
-    });
-
-    await runWithTenantContext({ organizationId: orgId }, () =>
-      service.removeMemory('memory-1', userId, orgId),
-    );
-
-    expect(agentMemoryDelegate.update).toHaveBeenCalledTimes(1);
-
-    await expect(
-      runWithTenantContext({ organizationId: 'org-other' }, () =>
-        service.removeMemory('memory-1', userId, orgId),
-      ),
-    ).rejects.toBeInstanceOf(TenantIsolationError);
-    expect(agentMemoryDelegate.update).toHaveBeenCalledTimes(1);
-  });
-
-  it('archives org-visible memory and refuses personal rows', async () => {
-    billingMock.isEnabled = true;
-    agentMemoryDelegate.findFirst.mockResolvedValue({ id: 'brand-memory' });
-    agentMemoryDelegate.update.mockResolvedValue({
-      id: 'brand-memory',
-      isDeleted: true,
-    });
-
-    await service.archiveMemory('brand-memory', orgId);
-
-    expect(agentMemoryDelegate.findFirst).toHaveBeenCalledWith({
-      where: {
-        id: 'brand-memory',
-        isDeleted: false,
-        organizationId: orgId,
-        scope: {
-          in: [KnowledgeMemoryScope.BRAND, KnowledgeMemoryScope.ORG],
-        },
-      },
-    });
-    expect(agentMemoryDelegate.updateMany).toHaveBeenCalledWith({
-      data: { isDeleted: true },
-      where: {
-        id: 'brand-memory',
-        isDeleted: false,
-        organizationId: orgId,
-      },
-    });
-    expect(contextEntryDelegate.updateMany).toHaveBeenCalledWith({
-      data: { isDeleted: true, embeddingGeneration: { increment: 1 } },
-      where: {
-        isDeleted: false,
-        organizationId: orgId,
-        OR: [
-          { sourceAgentMemoryId: 'brand-memory' },
+      expect(page).toMatchObject({
+        docs: [
           {
-            data: {
-              equals: 'brand-memory',
-              path: ['metadata', 'sourceId'],
-            },
+            id: 'teammate-org',
+            user: { email: 'user-2@example.com', id: TEAMMATE, name: TEAMMATE },
           },
+          { id: 'second-brand' },
         ],
+        hasNextPage: false,
+        limit: 2,
+        page: 2,
+        totalDocs: 4,
+        totalPages: 2,
+      });
+    });
+
+    it('refuses the shared list without organization billing', async () => {
+      vi.stubEnv('GENFEED_CLOUD', '0');
+
+      await expect(
+        world.as(ORG, () =>
+          world.memories.listForOrganization(ORG, {
+            limit: 2,
+            page: 1,
+            skip: 0,
+          }),
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('lists what a campaign taught, for one content type when asked', async () => {
+      const campaign = { campaignId: 'campaign-1', scope: BRAND_SCOPE };
+      seed('tweet', { ...campaign, contentType: 'tweet', userId: TEAMMATE });
+      seed('article', {
+        ...campaign,
+        contentType: 'article',
+        createdAt: daysAgo(1),
+      });
+      seed('forgotten', { ...campaign, isDeleted: true });
+      seed('other-campaign', { ...campaign, campaignId: 'campaign-2' });
+      seed('foreign-campaign', { ...campaign, organizationId: OTHER_ORG });
+      const list = (
+        contentType?: Parameters<Service['getCampaignMemories']>[2],
+      ) =>
+        world.as(ORG, () =>
+          world.memories.getCampaignMemories('campaign-1', ORG, contentType),
+        );
+
+      expect(ids(await list())).toEqual(['tweet', 'article']);
+      expect(ids(await list('article'))).toEqual(['article']);
+      await expect(
+        world.as(ORG, () => world.memories.getCampaignMemories(' ', ORG)),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('saves a campaign memory for the brand of the campaign', async () => {
+      world.seed('agentCampaign', { id: 'campaign-1', organizationId: ORG });
+
+      await world.as(ORG, () =>
+        world.memories.saveCampaignMemory(AUTHOR, ORG, 'campaign-1', {
+          brandId: BRAND,
+          content: 'Mondays work',
+        }),
+      );
+
+      const [memory] = await world.as(ORG, () =>
+        world.memories.getCampaignMemories('campaign-1', ORG),
+      );
+      expect(memory).toMatchObject({
+        brandId: BRAND,
+        content: 'Mondays work',
+        scope: BRAND_SCOPE,
+      });
+    });
+
+    describe('for a generation', () => {
+      type Options = Parameters<Service['getFeedbackMemoriesForGeneration']>[2];
+      const recall = (options: Options = {}) =>
+        world.as(ORG, () =>
+          world.memories.getMemoriesForPrompt(AUTHOR, ORG, options),
+        );
+      const recalled = async (options?: Options) =>
+        ids(await recall(options)).sort();
+
+      it("uses own, brand and shared memories, never a colleague's private ones", async () => {
+        expect(await recalled({ brandId: BRAND })).toEqual([
+          'mine-brand',
+          'mine-new',
+          'mine-old',
+          'teammate-brand',
+          'teammate-org',
+        ]);
+        expect(await recalled()).toEqual([
+          'mine-new',
+          'mine-old',
+          'teammate-org',
+        ]);
+      });
+
+      it('leaves out organization memories without organization billing', async () => {
+        vi.stubEnv('GENFEED_CLOUD', '0');
+
+        expect(await recalled()).toEqual(['mine-new', 'mine-old']);
+      });
+
+      it('adds what the campaign taught', async () => {
+        Object.assign(world.row('agentMemory', 'second-brand'), {
+          campaignId: 'campaign-1',
+        });
+
+        expect(await recalled({ campaignId: 'campaign-1' })).toContain(
+          'second-brand',
+        );
+        await expect(recall({ campaignId: ' ' })).rejects.toBeInstanceOf(
+          BadRequestException,
+        );
+      });
+
+      it('gives at most eight, or as many as asked', async () => {
+        for (let index = 0; index < 9; index += 1) seed(`extra-${index}`);
+
+        expect(await recall()).toHaveLength(8);
+        expect(await recall({ limit: 3 })).toHaveLength(3);
+      });
+
+      it('puts a pinned memory first', async () => {
+        expect(ids(await recall())[0]).toBe('mine-new');
+        const [first] = await world.as(ORG, () =>
+          world.memories.getFeedbackMemoriesForGeneration(AUTHOR, ORG, {
+            pinnedMemoryIds: ['mine-old'],
+          }),
+        );
+
+        expect(first.id).toBe('mine-old');
+        expect(first.generationInfluence.reasons).toContain(
+          'Pinned to this thread',
+        );
+      });
+
+      it('puts the newer of two equal memories first', async () => {
+        const createdAt = daysAgo(200);
+        Object.assign(world.row('agentMemory', 'mine-old'), { createdAt });
+        Object.assign(world.row('agentMemory', 'mine-new'), {
+          createdAt: daysAgo(100),
+        });
+        Object.assign(world.row('agentMemory', 'teammate-org'), {
+          isDeleted: true,
+        });
+
+        expect(ids(await recall())).toEqual(['mine-new', 'mine-old']);
+      });
+
+      it('ranks what fits the request and proved itself, and says why', async () => {
+        seed('winner', {
+          brandId: BRAND,
+          confidence: 0.92,
+          content: 'Lead with the customer pain.',
+          contentType: 'post',
+          createdAt: daysAgo(2),
+          importance: 0.8,
+          kind: 'winner',
+          performanceSnapshot: { isWinner: true },
+          platform: 'LinkedIn',
+          scope: BRAND_SCOPE,
+          tags: ['launch', 'hook'],
+        });
+        seed('advice', {
+          confidence: 0.95,
+          content: 'Old writing advice.',
+          contentType: 'generic',
+          createdAt: daysAgo(120),
+          importance: 0.9,
+          platform: 'twitter',
+        });
+
+        const found = await world.as(ORG, () =>
+          world.memories.getFeedbackMemoriesForGeneration(AUTHOR, ORG, {
+            brandId: BRAND,
+            contentType: 'post',
+            platform: 'linkedin',
+            query: 'Write a LinkedIn launch post, sharp HOOK in it',
+          }),
+        );
+
+        const [winner] = found;
+        const advice = found.find(({ id }) => id === 'advice');
+        expect(winner).toMatchObject({
+          generationInfluence: {
+            matchedPromptTerms: ['linkedin', 'launch', 'hook'],
+            rankingFactors: {
+              brand: 6,
+              contentType: 7,
+              kind: 7,
+              performance: 5,
+              platform: 8,
+              query: 9,
+            },
+            reasons: [
+              'Matches the selected brand',
+              'Matches the requested platform linkedin',
+              'Matches requested content type post',
+              'Prior winning pattern',
+              'High confidence feedback (0.92)',
+              'Recent feedback',
+              'Performance snapshot marks this as a winner',
+              'Matches prompt terms: linkedin, launch, hook',
+            ],
+          },
+          id: 'winner',
+        });
+        expect(advice?.generationInfluence.rankingFactors).toEqual({
+          confidence: 3.8,
+          contentType: 1,
+          importance: 2.7,
+          kind: 3,
+        });
+      });
+    });
+  });
+
+  describe('forgetting a memory', () => {
+    const save = (payload: Row = {}) =>
+      world.capture({
+        brandId: BRAND,
+        content: 'Short hooks win',
+        kind: 'reference',
+        ...payload,
+      });
+    const forget = {
+      archiveMemory: (id: string) => world.memories.archiveMemory(id, ORG),
+      archivePersonalMemory: (id: string, userId = AUTHOR) =>
+        world.memories.archivePersonalMemory(id, userId, ORG),
+      removeMemory: (id: string, userId = AUTHOR) =>
+        world.memories.removeMemory(id, userId, ORG),
+    };
+    const library = () => world.live('contextBase')[0].data;
+
+    it.each([
+      ['archiveMemory', BRAND_SCOPE],
+      ['archivePersonalMemory', PERSONAL],
+      ['removeMemory', PERSONAL],
+      ['removeMemory', BRAND_SCOPE],
+    ] as const)(
+      '%s takes a %s memory out of the knowledge library as well',
+      async (method, scope) => {
+        const { memory } = await save({ scope });
+        await save({ content: 'Long hooks lose', scope });
+        expect(library()).toMatchObject({ entryCount: 2 });
+
+        await world.as<unknown>(ORG, () => forget[method](memory.id));
+
+        expect(world.live('agentMemory')).toEqual([
+          expect.objectContaining({ content: 'Long hooks lose' }),
+        ]);
+        expect(world.row('agentMemory', memory.id).isDeleted).toBe(true);
+        expect(world.live('contextEntry')).toEqual([
+          expect.objectContaining({
+            data: expect.objectContaining({ content: 'Long hooks lose' }),
+          }),
+        ]);
+        expect(world.rows('contextEmbeddingJob')).toEqual([
+          expect.objectContaining({
+            safeFailureCode: 'SOURCE_RETIRED',
+            status: 'CANCELLED',
+          }),
+          expect.objectContaining({ status: 'PENDING' }),
+        ]);
+        expect(library()).toMatchObject({ entryCount: 1 });
       },
-    });
-    expect(contextEmbeddingJobDelegate.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          organizationId: orgId,
-          isDeleted: false,
-          status: { in: ['PENDING', 'RETRYABLE', 'PROCESSING'] },
-        }),
-        data: {
-          status: 'CANCELLED',
-          leaseToken: null,
-          leaseExpiresAt: null,
-          safeFailureCode: 'SOURCE_RETIRED',
-        },
-      }),
-    );
-  });
-
-  it('promotes a memory into a skill exactly once', async () => {
-    billingMock.isEnabled = true;
-    agentMemoryDelegate.findFirst.mockResolvedValue({
-      content: 'Lead with the pain',
-      id: 'memory-1',
-      summary: 'Pain-first hooks',
-    });
-    skillDelegate.create.mockResolvedValue({ id: 'skill-1' });
-    agentMemoryDelegate.update.mockResolvedValue({
-      id: 'memory-1',
-      promotedSkillId: 'skill-1',
-    });
-
-    await service.promoteMemory('memory-1', orgId, userId);
-
-    expect(skillDelegate.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          label: 'Pain-first hooks',
-          organizationId: orgId,
-        }),
-      }),
-    );
-    expect(agentMemoryDelegate.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          promotedByUserId: userId,
-          promotedSkillId: 'skill-1',
-        }),
-        where: expect.objectContaining({
-          id: 'memory-1',
-          promotedSkillId: null,
-        }),
-      }),
     );
 
-    agentMemoryDelegate.findFirst.mockResolvedValue({
-      id: 'memory-1',
-      promotedSkillId: 'skill-1',
-    });
-    await expect(
-      service.promoteMemory('memory-1', orgId, userId),
-    ).rejects.toBeInstanceOf(ConflictException);
-  });
+    it('answers with the archived memory', async () => {
+      const { memory } = await save();
 
-  it('rejects promotion without writing', async () => {
-    billingMock.isEnabled = true;
-    agentMemoryDelegate.findFirst.mockResolvedValue({ id: 'memory-1' });
-
-    await expect(
-      service.rejectMemoryPromotion('memory-1', orgId),
-    ).resolves.toEqual({ id: 'memory-1' });
-    expect(skillDelegate.create).not.toHaveBeenCalled();
-    expect(agentMemoryDelegate.update).not.toHaveBeenCalled();
-  });
-
-  it('lists only the requesting user personal memories', async () => {
-    agentMemoryDelegate.findMany.mockResolvedValue([{ id: 'memory-1' }]);
-
-    await expect(service.listPersonalForUser(userId, orgId)).resolves.toEqual([
-      { id: 'memory-1' },
-    ]);
-    expect(agentMemoryDelegate.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          isDeleted: false,
-          organizationId: orgId,
-          scope: KnowledgeMemoryScope.PERSONAL,
-          userId,
-        },
-      }),
-    );
-  });
-
-  it('lists brand-scope memories only for a brand in the caller organization', async () => {
-    agentMemoryDelegate.findMany.mockResolvedValue([{ id: 'memory-2' }]);
-
-    await service.listForBrand(brandId, orgId);
-
-    expect(brandDelegate.findFirst).toHaveBeenCalledWith({
-      select: { id: true },
-      where: { id: brandId, isDeleted: false, organizationId: orgId },
-    });
-    expect(agentMemoryDelegate.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          brandId,
-          isDeleted: false,
-          organizationId: orgId,
-          scope: KnowledgeMemoryScope.BRAND,
-        },
-      }),
-    );
-
-    brandDelegate.findFirst.mockResolvedValueOnce(null);
-    await expect(
-      service.listForBrand('foreign-brand', orgId),
-    ).rejects.toMatchObject({ status: 404 });
-  });
-
-  it('archives only the caller own personal memory and its derived context entries', async () => {
-    agentMemoryDelegate.findFirst.mockResolvedValue({
-      id: 'memory-1',
-      scope: KnowledgeMemoryScope.PERSONAL,
-      userId,
+      await expect(
+        world.as(ORG, () => forget.archivePersonalMemory(memory.id)),
+      ).resolves.toMatchObject({ id: memory.id, isDeleted: true });
+      const shared = await save({ scope: BRAND_SCOPE });
+      await expect(
+        world.as(ORG, () => forget.archiveMemory(shared.memory.id)),
+      ).resolves.toMatchObject({ id: shared.memory.id, isDeleted: true });
     });
 
-    await expect(
-      service.archivePersonalMemory('memory-1', userId, orgId),
-    ).resolves.toMatchObject({ id: 'memory-1', isDeleted: true });
+    it.each<[string, (entry: Row) => void]>([
+      [
+        'only carry the id of the memory',
+        (entry) => Object.assign(entry, { sourceAgentMemoryId: null }),
+      ],
+      [
+        'are only linked to the memory',
+        (entry) => Object.assign(entry, { data: { metadata: {} } }),
+      ],
+    ])('also takes out entries that %s', async (_which, change) => {
+      const { memory } = await save();
+      change(world.live('contextEntry')[0]);
 
-    expect(agentMemoryDelegate.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          id: 'memory-1',
-          isDeleted: false,
-          organizationId: orgId,
-          scope: KnowledgeMemoryScope.PERSONAL,
-          userId,
-        },
-      }),
-    );
-    expect(agentMemoryDelegate.updateMany).toHaveBeenCalledWith({
-      data: { isDeleted: true },
-      where: {
-        id: 'memory-1',
-        isDeleted: false,
-        organizationId: orgId,
-        userId,
+      await world.as(ORG, () => forget.removeMemory(memory.id));
+
+      expect(world.live('contextEntry')).toEqual([]);
+    });
+
+    it.each(['archivePersonalMemory', 'removeMemory'] as const)(
+      '%s leaves the memory of somebody else alone',
+      async (method) => {
+        const { memory } = await save();
+
+        await expect(
+          world.as<unknown>(ORG, () => forget[method](memory.id, TEAMMATE)),
+        ).rejects.toBeInstanceOf(NotFoundException);
+
+        expect(world.live('agentMemory')).toHaveLength(1);
+        expect(world.live('contextEntry')).toHaveLength(1);
       },
+    );
+
+    it('keeps private and shared memories on their own way out', async () => {
+      const { memory: personal } = await save();
+      const { memory: shared } = await save({ scope: BRAND_SCOPE });
+
+      await expect(
+        world.as(ORG, () => forget.archiveMemory(personal.id)),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        world.as(ORG, () => forget.archivePersonalMemory(shared.id)),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      vi.stubEnv('GENFEED_CLOUD', '0');
+      await expect(
+        world.as(ORG, () => forget.archiveMemory(shared.id)),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(world.live('agentMemory')).toHaveLength(2);
     });
-    expect(contextEntryDelegate.updateMany).toHaveBeenCalled();
+
+    it.each([
+      ['archiveMemory', BRAND_SCOPE],
+      ['archivePersonalMemory', PERSONAL],
+      ['removeMemory', PERSONAL],
+    ] as const)(
+      '%s keeps the memory when its knowledge cannot be taken out',
+      async (method, scope) => {
+        const { memory } = await save({ scope });
+        world.failures.set(
+          'contextEntry.updateMany',
+          new Error('Database is away'),
+        );
+
+        await expect(
+          world.as<unknown>(ORG, () => forget[method](memory.id)),
+        ).rejects.toThrow('Database is away');
+
+        expect(world.live('agentMemory')).toHaveLength(1);
+        expect(world.rows('contextEmbeddingJob')).toEqual([
+          expect.objectContaining({ status: 'PENDING' }),
+        ]);
+      },
+    );
+
+    it('cannot be reached while signed in to another organization', async () => {
+      const { memory } = await save();
+
+      await expect(
+        world.as(OTHER_ORG, () => forget.removeMemory(memory.id)),
+      ).rejects.toBeInstanceOf(TenantIsolationError);
+
+      expect(world.live('agentMemory')).toHaveLength(1);
+    });
   });
 
-  it('refuses to archive a personal memory the caller does not own', async () => {
-    agentMemoryDelegate.findFirst.mockResolvedValue(null);
+  describe('turning a memory into a skill', () => {
+    const promote = (id: string) =>
+      world.as(ORG, () => world.memories.promoteMemory(id, ORG, TEAMMATE));
+    const reject = (id: string) =>
+      world.as(ORG, () => world.memories.rejectMemoryPromotion(id, ORG));
 
-    await expect(
-      service.archivePersonalMemory('memory-9', userId, orgId),
-    ).rejects.toThrow();
-    expect(agentMemoryDelegate.updateMany).not.toHaveBeenCalled();
+    it('writes a published skill from it and remembers which revision it came from', async () => {
+      const { currentRevisionId, id } = await create({
+        brandId: BRAND,
+        content: 'Lead with the pain',
+        scope: BRAND_SCOPE,
+        summary: 'Pain-first hooks',
+      });
+
+      const promoted = await promote(id);
+
+      const [skill] = world.live('skill');
+      expect(skill).toMatchObject({
+        config: {
+          defaultInstructions: 'Lead with the pain',
+          description: 'Pain-first hooks',
+          isEnabled: true,
+          name: 'Pain-first hooks',
+          promotedAt: NOW.toISOString(),
+          promotedByUserId: TEAMMATE,
+          slug: `memory-${id}`,
+          source: 'custom',
+          sourceMemoryId: id,
+          status: 'published',
+        },
+        label: 'Pain-first hooks',
+        organizationId: ORG,
+      });
+      expect(promoted).toMatchObject({
+        id,
+        promotedAt: NOW,
+        promotedByUserId: TEAMMATE,
+        promotedRevisionId: currentRevisionId,
+        promotedSkillId: skill.id,
+      });
+    });
+
+    it.each([
+      [
+        { content: ' Lead with the pain ', summary: '  ' },
+        'Lead with the pain',
+      ],
+      [{ content: 'x'.repeat(200), summary: null }, 'x'.repeat(140)],
+      [{ content: 'Long', summary: 'y'.repeat(200) }, 'y'.repeat(140)],
+      [{ content: null, summary: null }, 'Promoted memory shared'],
+    ])('names the skill after %o', async (columns, label) => {
+      seed('shared', { scope: ORG_SCOPE, ...columns });
+
+      await promote('shared');
+
+      expect(world.live('skill')).toEqual([
+        expect.objectContaining({
+          config: expect.objectContaining({
+            defaultInstructions: columns.content ?? label,
+          }),
+          label,
+        }),
+      ]);
+    });
+
+    it('makes one skill, also when two admins press the button together', async () => {
+      seed('shared', { scope: ORG_SCOPE });
+
+      const answers = await Promise.allSettled([
+        promote('shared'),
+        promote('shared'),
+      ]);
+
+      expect(answers.map(({ status }) => status)).toEqual([
+        'fulfilled',
+        'rejected',
+      ]);
+      await expect(promote('shared')).rejects.toBeInstanceOf(ConflictException);
+      expect(world.live('skill')).toHaveLength(1);
+    });
+
+    it('leaves no skill behind when the memory cannot be marked', async () => {
+      seed('shared', { scope: ORG_SCOPE });
+      world.failures.set(
+        'agentMemory.updateMany',
+        new Error('Database is away'),
+      );
+
+      await expect(promote('shared')).rejects.toThrow('Database is away');
+
+      expect(world.rows('skill')).toEqual([]);
+    });
+
+    it('is offered for shared memories of the organization only, with organization billing', async () => {
+      seed('private');
+      seed('foreign', { organizationId: OTHER_ORG, scope: ORG_SCOPE });
+      seed('deleted', { isDeleted: true, scope: ORG_SCOPE });
+      seed('shared', { scope: ORG_SCOPE });
+
+      for (const id of ['private', 'foreign', 'deleted'])
+        for (const answer of [promote, reject])
+          await expect(answer(id)).rejects.toBeInstanceOf(NotFoundException);
+      vi.stubEnv('GENFEED_CLOUD', '0');
+      for (const answer of [promote, reject])
+        await expect(answer('shared')).rejects.toBeInstanceOf(
+          ForbiddenException,
+        );
+
+      expect(world.rows('skill')).toEqual([]);
+    });
+
+    it('changes nothing when the promotion is turned down', async () => {
+      const before = { ...seed('shared', { scope: ORG_SCOPE }) };
+
+      await expect(reject('shared')).resolves.toMatchObject({ id: 'shared' });
+
+      expect(world.row('agentMemory', 'shared')).toEqual(before);
+      expect(world.rows('skill')).toEqual([]);
+    });
   });
-
-  function buildMemory(
-    overrides: Partial<AgentMemoryDocument>,
-  ): AgentMemoryDocument {
-    return {
-      _id: overrides.id ?? 'memory-1',
-      content: '',
-      createdAt: new Date(),
-      id: overrides.id ?? 'memory-1',
-      organization: orgId,
-      organizationId: orgId,
-      updatedAt: new Date(),
-      user: userId,
-      userId,
-      ...overrides,
-    } as AgentMemoryDocument;
-  }
 });

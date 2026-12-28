@@ -400,6 +400,86 @@ describe('ReviewInboxService', () => {
       });
     });
 
+    it('shows the text, brand, account and time of one scheduled post', async () => {
+      prisma.credential.findMany.mockResolvedValue([
+        {
+          brandId: 'brand-1',
+          externalHandle: '@acme',
+          externalName: 'Acme',
+          id: 'cred-own',
+        },
+      ]);
+      prisma.mcpApproval.findMany.mockResolvedValue([
+        {
+          arguments: {
+            confirmed: false,
+            release: {
+              baseContent: 'One post to read',
+              scheduledDate: '2099-06-30T08:00:00.000Z',
+              status: 'scheduled',
+              targets: [{ credentialId: 'cred-own', platform: 'twitter' }],
+              timezone: 'Europe/Malta',
+              title: 'One post',
+            },
+          },
+          createdAt: new Date('2026-10-02T00:00:00.000Z'),
+          id: 'apr-one',
+          pricingQuote: null,
+          toolName: 'create_scheduled_release',
+          user: { email: null, firstName: 'Vincent', lastName: null },
+        },
+      ]);
+
+      const items = await service.listPending(
+        { organizationId: 'org-1' },
+        ownerAccess,
+      );
+
+      expect(items[0]).toMatchObject({
+        actionTitle: 'Schedule 1 post',
+        batchCount: null,
+        brandId: 'brand-1',
+        brandLabel: 'Acme',
+        preview: { caption: 'One post to read' },
+      });
+      expect(items[0].actionDetails).toContain('@acme');
+      expect(items[0].actionDetails).toContain(
+        '30 Jun 2099, 10:00 (Europe/Malta)',
+      );
+      expect(items[0].actionSummary).not.toContain('Confirmed');
+    });
+
+    it('hides one scheduled post from a member who cannot see its brand or account', async () => {
+      prisma.credential.findMany.mockResolvedValue([
+        { brandId: 'brand-1', id: 'cred-own' },
+        { brandId: 'brand-2', id: 'cred-other' },
+      ]);
+      const single = (id: string, release: Record<string, unknown>) => ({
+        arguments: { release: { baseContent: id, ...release } },
+        createdAt: new Date('2026-10-02T00:00:00.000Z'),
+        id,
+        pricingQuote: null,
+        toolName: 'create_scheduled_release',
+      });
+      prisma.mcpApproval.findMany.mockResolvedValue([
+        single('apr-other-brand', { brandId: 'brand-2' }),
+        single('apr-other-account', {
+          targets: [{ credentialId: 'cred-other' }],
+        }),
+        single('apr-own', {
+          brandId: 'brand-1',
+          targets: [{ credentialId: 'cred-own' }],
+        }),
+      ]);
+
+      const items = await service.listPending(
+        { organizationId: 'org-1' },
+        { ...ownerAccess, brandIds: ['brand-1'] },
+      );
+
+      expect(items.map((item) => item.approvalId)).toEqual(['apr-own']);
+    });
+
     it('closes stale pending approvals before listing', async () => {
       await service.listPending({ organizationId: 'org-1' }, ownerAccess);
 

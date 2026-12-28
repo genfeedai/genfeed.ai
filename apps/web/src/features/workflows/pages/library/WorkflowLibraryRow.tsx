@@ -15,7 +15,6 @@ export default function WorkflowLibraryRow({
   openHref,
   isSelected,
   isSystemWorkflow,
-  isCloudStateVisible,
   overflowActions,
   onToggleSelected,
   onToggleSchedule,
@@ -64,7 +63,6 @@ export default function WorkflowLibraryRow({
         ) : null}
       </div>
       <WorkflowStatusBadges
-        isCloudStateVisible={isCloudStateVisible}
         isSystemWorkflow={isSystemWorkflow}
         workflow={workflow}
       />

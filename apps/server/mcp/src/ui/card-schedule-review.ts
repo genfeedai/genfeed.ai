@@ -161,6 +161,7 @@ export function scheduleReviewSummary(
         ? 'Nothing is scheduled until you approve. Approve schedules exactly what you see here, once.'
         : `Nothing is scheduled yet. Read every post in Genfeed and approve there; Genfeed then schedules all ${total}.`,
       id: approvalId,
+      isOnlyWhilePending: true,
       ...(issues.length ? { issues } : {}),
       linkLabel:
         omitted > 0 ? `Review all ${total} in Genfeed` : 'Review in Genfeed',

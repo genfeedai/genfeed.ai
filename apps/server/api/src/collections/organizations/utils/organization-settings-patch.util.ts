@@ -1,3 +1,4 @@
+import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import type { UpdateOrganizationSettingDto } from '@api/collections/organization-settings/dto/update-organization-setting.dto';
 import {
   PUBLISHING_QUOTA_KEYS,
@@ -5,6 +6,7 @@ import {
   type PublishingQuotaTier,
   resolvePublishingQuotaCeiling,
 } from '@genfeedai/contracts/constants';
+import { traced } from '@libs/tracing/traced';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 
 /**
@@ -90,3 +92,25 @@ export function assertPublishingQuotaPatchAllowed(
     }
   }
 }
+
+export const validateDefaultAvatarIngredient = traced(
+  'validateDefaultAvatarIngredient',
+  async (
+    ingredientsService: Pick<IngredientsService, 'findAvatarImageById'>,
+    organizationId: string,
+    defaultAvatarIngredientId?: string | null,
+  ): Promise<void> => {
+    if (defaultAvatarIngredientId == null) return;
+
+    const avatarIngredient = await ingredientsService.findAvatarImageById(
+      defaultAvatarIngredientId,
+      organizationId,
+    );
+
+    if (!avatarIngredient) {
+      throw new BadRequestException(
+        'Default avatar must reference an avatar image ingredient in this organization',
+      );
+    }
+  },
+);

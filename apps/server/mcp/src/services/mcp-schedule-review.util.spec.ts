@@ -211,6 +211,14 @@ describe('the scheduling review (#13003)', () => {
     ]);
   });
 
+  it('never calls a waiting post scheduled, but names any other status', () => {
+    const settingsFor = (status: string) =>
+      scheduleReviewDetails([{ status, targets: [] }])[0]?.settings;
+
+    expect(settingsFor('scheduled')).toEqual([]);
+    expect(settingsFor('draft')).toEqual(['status: draft']);
+  });
+
   it('spells out release settings and nested channel settings', () => {
     expect(
       scheduleReviewDetails([

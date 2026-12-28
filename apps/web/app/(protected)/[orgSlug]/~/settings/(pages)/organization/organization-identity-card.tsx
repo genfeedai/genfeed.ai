@@ -25,6 +25,7 @@ import { ImagePlus, Upload } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCanManageOrganization } from '@/features/settings/access/use-can-manage-organization';
 import type {
   OrganizationIdentityCardProps,
   OrganizationIdentityEditorProps,
@@ -182,6 +183,7 @@ function OrganizationIdentityEditor({
     };
   }, []);
 
+  const canManageLogo = useCanManageOrganization();
   // The existing organization PATCH authorizes the scalar owner, not every member.
   const canEdit = organization.isOwner === true;
 
@@ -258,32 +260,33 @@ function OrganizationIdentityEditor({
           size="2xl"
           src={logoUrl}
         >
-          <div
-            className={cn(
-              'absolute inset-0 flex items-center justify-center bg-black/50 transition-opacity' /* design-system-allow-content-color -- scrim over the uploaded logo */,
-              hoverRevealClassName({ focus: 'within' }),
-            )}
-          >
-            <div className="flex gap-1.5">
-              <Button
-                ariaLabel={translate('uploadLogo')}
-                icon={<Upload className="size-3.5" />}
-                isDisabled={isGeneratingLogo}
-                onClick={onUploadLogo}
-                size={ButtonSize.ICON}
-                variant={ButtonVariant.DEFAULT}
-              />
-              <Button
-                ariaLabel={translate('generateLogo')}
-                icon={<ImagePlus className="size-3.5" />}
-                isDisabled={!canEdit}
-                isLoading={isGeneratingLogo}
-                onClick={onGenerateLogo}
-                size={ButtonSize.ICON}
-                variant={ButtonVariant.SECONDARY}
-              />
+          {canManageLogo ? (
+            <div
+              className={cn(
+                'absolute inset-0 flex items-center justify-center bg-black/50 transition-opacity' /* design-system-allow-content-color -- scrim over the uploaded logo */,
+                hoverRevealClassName({ focus: 'within' }),
+              )}
+            >
+              <div className="flex gap-1.5">
+                <Button
+                  ariaLabel={translate('uploadLogo')}
+                  icon={<Upload className="size-3.5" />}
+                  isDisabled={isGeneratingLogo}
+                  onClick={onUploadLogo}
+                  size={ButtonSize.ICON}
+                  variant={ButtonVariant.DEFAULT}
+                />
+                <Button
+                  ariaLabel={translate('generateLogo')}
+                  icon={<ImagePlus className="size-3.5" />}
+                  isLoading={isGeneratingLogo}
+                  onClick={onGenerateLogo}
+                  size={ButtonSize.ICON}
+                  variant={ButtonVariant.SECONDARY}
+                />
+              </div>
             </div>
-          </div>
+          ) : null}
         </BrandAvatar>
 
         <div className="flex min-w-0 flex-1 flex-col gap-1">

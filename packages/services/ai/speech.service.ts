@@ -1,5 +1,7 @@
+import { SPEECH_TO_TEXT_MAX_BYTES } from '@genfeedai/contracts/constants';
 import {
   getErrorStatus,
+  type IJsonApiError,
   isAxiosError,
 } from '@genfeedai/utils/error/json-api-status.util';
 import { EnvironmentService } from '@services/core/environment.service';
@@ -19,24 +21,25 @@ export interface SpeechTranscriptionResult {
   creditsUsed: number;
 }
 
+/** The API's own words, which the HTTP client throws as a JSON:API document. */
 function getErrorDetail(error: unknown): string | undefined {
-  if (!isAxiosError(error)) {
-    return undefined;
+  if (isAxiosError(error)) {
+    return error.response?.data?.detail;
   }
-  return error.response?.data?.detail;
+  return (error as Partial<IJsonApiError> | undefined)?.errors?.[0]?.detail;
 }
 
 function mapTranscriptionError(error: unknown): Error {
+  const detail = getErrorDetail(error);
+  if (detail) {
+    return new Error(detail);
+  }
   const status = getErrorStatus(error);
   if (status === 402) {
     return new Error('Insufficient credits for transcription');
   }
   if (status === 400) {
     return new Error('Invalid audio file format');
-  }
-  const detail = getErrorDetail(error);
-  if (detail) {
-    return new Error(detail);
   }
   return new Error('Speech transcription failed');
 }
@@ -201,11 +204,11 @@ export class SpeechService extends HTTPBaseService {
   }
 
   /**
-   * Get maximum file size for transcription (25MB)
+   * Get maximum file size for transcription
    * @returns Maximum file size in bytes
    */
   static getMaxFileSize(): number {
-    return 25 * 1024 * 1024; // 25MB
+    return SPEECH_TO_TEXT_MAX_BYTES;
   }
 
   /**

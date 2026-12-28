@@ -1,6 +1,7 @@
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import SettingsSection from '@ui/settings/SettingsSection';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import LazyRichTextEditor from '@/components/editors/LazyRichTextEditor';
 import type { HarnessDeliverySectionProps } from '@/features/settings/props/content-rules.props';
@@ -8,6 +9,7 @@ import {
   harnessEditorHtmlToLines,
   harnessLinesToEditorHtml,
 } from './content-rules-content.helpers';
+import ContentRulesRuleList from './content-rules-rule-list';
 
 const DELIVERY_SCALAR_FIELDS = [
   'tone',
@@ -18,6 +20,8 @@ const DELIVERY_SCALAR_FIELDS = [
 ] as const;
 
 export default function ContentRulesDeliverySection({
+  bannedPhraseRows,
+  onRuleRowsChange,
   voice,
   onVoiceChange,
   splitLines,
@@ -62,21 +66,16 @@ export default function ContentRulesDeliverySection({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="harness-banned">
+        <Text as="h4" size="sm" weight="medium">
           {translate('fields.bannedPhrases.label')}
-        </Label>
+        </Text>
         <p className="text-xs leading-5 text-muted-foreground">
           {translate('fields.bannedPhrases.helper')}
         </p>
-        <LazyRichTextEditor
-          onChange={(html) =>
-            onVoiceChange(
-              'bannedPhrases',
-              splitLines(harnessEditorHtmlToLines(html)),
-            )
-          }
-          toolbarMode="minimal"
-          value={harnessLinesToEditorHtml(voice?.bannedPhrases)}
+        <ContentRulesRuleList
+          field="bannedPhrases"
+          onChange={onRuleRowsChange}
+          rows={bannedPhraseRows}
         />
       </div>
     </SettingsSection>

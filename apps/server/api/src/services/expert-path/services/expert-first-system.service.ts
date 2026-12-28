@@ -341,10 +341,8 @@ export class ExpertFirstSystemService {
     const item = await this.contentPlanItemsService.getByIdOrFail(
       organizationId,
       params.itemId,
+      String(plan.id),
     );
-    if (String(item.planId) !== String(plan.id)) {
-      throw new NotFoundException('ContentPlanItem', params.itemId);
-    }
     if (item.status !== ContentPlanItemStatus.PENDING) {
       throw new BadRequestException(
         `Item is already ${item.status}; only pending items can be reviewed.`,
@@ -386,6 +384,8 @@ export class ExpertFirstSystemService {
       inputValues: {
         brandId: params.brandId,
         item: { id: params.itemId },
+        organizationId,
+        planId: params.planId,
         userId: params.userId,
       },
       organizationId,

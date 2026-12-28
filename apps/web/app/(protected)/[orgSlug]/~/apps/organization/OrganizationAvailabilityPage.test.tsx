@@ -51,6 +51,10 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => {
 vi.mock('@/hooks/feature-flags/provider', () => ({
   useFeatureFlagContext: () => ({ flags: {}, isConfigured: true }),
 }));
+vi.mock(
+  '@genfeedai/contexts/providers/access-state/access-state.provider',
+  () => ({ useAccessState: () => ({ isSuperAdmin: false }) }),
+);
 vi.mock('@/hooks/auth/use-user-role/use-user-role', () => ({
   useUserRole: () => mocks.role,
 }));

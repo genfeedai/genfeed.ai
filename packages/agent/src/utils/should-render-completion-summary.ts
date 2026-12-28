@@ -45,6 +45,7 @@ export const PRODUCT_RESULT_CARD_TYPES = new Set<AgentUiAction['type']>([
   'review_gate_card',
   'studio_handoff_card',
   'studio_project_card',
+  'post_list_card',
   'what_worked_card',
   'brief_card',
   'versions_card',

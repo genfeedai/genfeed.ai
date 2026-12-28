@@ -93,7 +93,11 @@
     "lowCtr": "Améliorer les extraits"
   },
   "settings": {
+    "adminOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ces paramètres.",
     "creditsBalance": {
+      "marketplaceLabel": "Les membres peuvent acheter sur la marketplace",
+      "marketplaceDescription": "Les membres dépensent les crédits de cet espace sans autorisation préalable. Sinon, ils vous envoient une demande.",
+      "marketplaceFailed": "Enregistrement impossible. Réessayez.",
       "unavailableTitle": "Utilisation indisponible",
       "unavailableDescription": "Votre utilisation est indisponible dans cet environnement.",
       "usage": "Utilisation",
@@ -1247,6 +1251,12 @@
       "title": "Partir d'un modèle"
     }
   },
+  "settingsPageRefused": {
+    "billingDescription": "Les codes d’affiliation appartiennent au compte de facturation de cette organisation, et vous n’en faites pas partie.",
+    "billingTitle": "Cette page est réservée au compte de facturation",
+    "managersDescription": "Un propriétaire ou un administrateur de cette organisation peut le faire.",
+    "managersTitle": "Cette page est réservée aux propriétaires et aux administrateurs"
+  },
   "noAssignedBrand": {
     "description": "Demandez à un propriétaire ou à un administrateur de cette organisation de vous donner accès à une marque.",
     "title": "Aucune marque ne vous est attribuée"
@@ -2100,6 +2110,25 @@
     "mediaAlt": "Média de la publication"
   },
   "notificationInbox": {
+    "marketplace": {
+      "asked": "{name} souhaite acheter « {title} »",
+      "cost": "Cet achat coûte {credits} crédits à cet espace. {name} recevra votre réponse.",
+      "buy": "Acheter pour {credits} crédits",
+      "decline": "Refuser",
+      "check": "Vérifier le paiement",
+      "bought": "Achat effectué",
+      "declined": "Demande refusée",
+      "refunded": "Crédits remboursés",
+      "changed": "L’offre ou le prix a changé. Une nouvelle demande est nécessaire.",
+      "pending": "Aucun paiement effectué. Réessayez.",
+      "install": "Ouvrez « {title} » pour l’ajouter à cet espace sans frais supplémentaires.",
+      "noCharge": "Aucun crédit dépensé pour « {title} ».",
+      "short": "Crédits insuffisants. Aucun débit effectué.",
+      "access": "Vous ou la personne à l’origine de la demande n’avez plus accès à cet achat.",
+      "direct": "Ce membre peut maintenant acheter directement.",
+      "handled": "Une autre personne traite ou a déjà traité la demande.",
+      "retry": "Confirmation impossible. Vérifiez à nouveau dans une minute."
+    },
     "descriptions": {
       "generation": "Prêt dans votre bibliothèque.",
       "completed": "L'exécution est terminée et ses résultats sont prêts à être examinés.",

@@ -4,6 +4,7 @@ import type { TextDefaultField } from '@/features/settings/props/organization-ge
 export type TextSectionProps = {
   textModelOptions: readonly IFieldOption[];
   values: Readonly<Record<TextDefaultField, string>>;
+  isReadOnly: boolean;
   mixedFields?: ReadonlySet<TextDefaultField>;
   onChange: (field: TextDefaultField, value: string) => void;
 };

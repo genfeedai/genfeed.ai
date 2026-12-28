@@ -100,8 +100,8 @@ describe('TransactionUtil.runInTransaction', () => {
     ],
     [
       'the SQLSTATE under an adapter failure',
-      Object.assign(new Error(SECRET), { cause: { originalCode: '40P01' } }),
-      { code: '40P01', reason: 'write_conflict' },
+      Object.assign(new Error(SECRET), { cause: { originalCode: '23505' } }),
+      { code: '23505', reason: 'unique_constraint' },
     ],
     [
       'a wallet that cannot cover the work',
@@ -131,6 +131,35 @@ describe('TransactionUtil.runInTransaction', () => {
     ]);
     expect(JSON.stringify(entries)).not.toContain(SECRET);
   });
+
+  it.each([
+    [
+      '40001',
+      Object.assign(new Error(SECRET), {
+        code: 'P2010',
+        meta: { driverAdapterError: { cause: { originalCode: '40001' } } },
+      }),
+    ],
+    [
+      '40P01',
+      Object.assign(new Error(SECRET), { cause: { originalCode: '40P01' } }),
+    ],
+  ])(
+    'warns about a write conflict wrapped by the driver (%s), which is retried',
+    async (code, failure) => {
+      await abortWith(failure, { operation: 'credits.deduct' });
+
+      expect(entries).toEqual([
+        {
+          level: 'warn',
+          message: 'Transaction aborted: credits.deduct (write_conflict)',
+          rest: [
+            { code, operation: 'credits.deduct', reason: 'write_conflict' },
+          ],
+        },
+      ]);
+    },
+  );
 
   it('warns about a dropped connection that carries no code', async () => {
     await abortWith(new Error('Connection terminated unexpectedly'), {

@@ -288,11 +288,12 @@ describe('runCheckProductRouteInventory', () => {
     // Ads gained Accounts, Creatives, Overview, Recommendations and its form for a new ad, per brand and per organization (#13403).
     // The brand readiness page left: Accounts in the settings window replaced it.
     // The settings pages left: they only open in the Settings window.
+    // The admin organization Settings page left: it is a window now.
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 31,
       issues: [],
-      protectedPageCount: 217,
-      protectedRouteCount: 249,
+      protectedPageCount: 216,
+      protectedRouteCount: 248,
       publicRouteCount: 165,
       websitePublicRouteCount: 134,
     });

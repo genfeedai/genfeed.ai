@@ -87,6 +87,7 @@ describe('OrganizationsSettingsController', () => {
   };
 
   const mockOrganizationSettingsService = {
+    prisma: { member: { findFirst: vi.fn() } },
     ensureForOrganization: vi.fn(),
     findOne: vi.fn(),
     patch: vi.fn(),
@@ -370,6 +371,64 @@ describe('OrganizationsSettingsController', () => {
   });
 
   describe('updateSettings', () => {
+    it.each(['owner', 'admin'])(
+      'accepts a marketplace spending change from a workspace %s',
+      async (role) => {
+        const organizationId = testId('org');
+        mockOrganizationSettingsService.prisma.member.findFirst.mockResolvedValueOnce(
+          {
+            organization: { isDeleted: false, settings: null },
+            user: { handle: 'sam', banned: false, isDeleted: false },
+            role: { key: role, isDeleted: false },
+            brands: [],
+          },
+        );
+        mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
+          mockOrganizationSettings,
+        );
+        const change = { isMarketplaceMemberPurchaseEnabled: true };
+        mockOrganizationSettingsService.patch.mockResolvedValue({
+          ...mockOrganizationSettings,
+          ...change,
+        });
+        await controller.updateSettings(
+          {
+            context: { organizationId },
+            user: { id: 'user-1', userId: 'user-1', organizationId },
+          } as unknown as Request,
+          organizationId,
+          change,
+        );
+        expect(mockOrganizationSettingsService.patch).toHaveBeenCalledWith(
+          mockOrganizationSettings.id,
+          expect.objectContaining(change),
+        );
+      },
+    );
+
+    it('denies marketplace spending changes without a live workspace management role', async () => {
+      const organizationId = testId('org');
+      mockOrganizationSettingsService.prisma.member.findFirst.mockResolvedValueOnce(
+        {
+          organization: { isDeleted: false, settings: null },
+          user: { handle: 'sam', banned: false, isDeleted: false },
+          role: { key: 'creator', isDeleted: false },
+          brands: [{ id: 'brand' }],
+        },
+      );
+      await expect(
+        controller.updateSettings(
+          {
+            context: { isSuperAdmin: true, organizationId },
+            user: { userId: 'user-1', organizationId },
+          } as unknown as Request,
+          organizationId,
+          { isMarketplaceMemberPurchaseEnabled: true },
+        ),
+      ).rejects.toMatchObject({ status: 403 });
+      expect(mockOrganizationSettingsService.patch).not.toHaveBeenCalled();
+    });
+
     it.each(['onboardingJourneyMissions', 'onboardingJourneyCompletedAt'])(
       'rejects externally authored %s before creating or updating settings',
       async (field) => {

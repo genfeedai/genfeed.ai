@@ -572,7 +572,7 @@ describe('AnalyticsOrganizationsList shell-first loading', () => {
       render(
         <AnalyticsOrganizationsList
           getReleaseAccessHref={(id) =>
-            `/admin/customers/organizations/${id}/settings`
+            `/admin/customers/organizations/${id}?settings=customer%2Fapps`
           }
         />,
       );
@@ -593,7 +593,7 @@ describe('AnalyticsOrganizationsList shell-first loading', () => {
         within(sidebar).getByRole('link', { name: 'Release access' }),
       ).toHaveAttribute(
         'href',
-        '/admin/customers/organizations/org-concierge/settings',
+        '/admin/customers/organizations/org-concierge?settings=customer%2Fapps',
       );
     });
 

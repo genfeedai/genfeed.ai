@@ -28,7 +28,8 @@ import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import { CalendarCheck, ListChecks } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import AccountHealthOverview from '@/features/brands/components/integrations/AccountHealthOverview';
 import { useSocialWarmupEnrollment } from '@/features/brands/hooks/use-social-warmup-enrollment/use-social-warmup-enrollment';
 import SocialWarmupCheckItem from './SocialWarmupCheckItem';
 import {
@@ -79,54 +80,13 @@ export default function SocialWarmupProgram({
   const [signalsError, setSignalsError] = useState<string | null>(null);
   const [pendingItemId, setPendingItemId] = useState<string | null>(null);
   const [enrollError, setEnrollError] = useState<string | null>(null);
-  const enrollAttemptedFor = useRef<string | null>(null);
+  const [isStarting, setIsStarting] = useState(false);
 
   const platform = connection.platform;
   const currentBlueprint = getCurrentSocialWarmupBlueprint(platform);
-  const enrolledBlueprint = data
+  const blueprint = data
     ? resolveEnrolledBlueprint(data, resolveSocialWarmupBlueprint)
     : null;
-  const blueprint = enrolledBlueprint ?? currentBlueprint;
-
-  // use-effect-audit: ignore abortable request
-  useEffect(() => {
-    if (
-      !connection.credentialId ||
-      isLoading ||
-      data ||
-      !currentBlueprint ||
-      enrollAttemptedFor.current === connection.credentialId
-    ) {
-      return;
-    }
-
-    const abortController = new AbortController();
-    enrollAttemptedFor.current = connection.credentialId;
-    void enroll(connection.credentialId)
-      .then(() => {
-        if (!abortController.signal.aborted) {
-          setEnrollError(null);
-        }
-      })
-      .catch((enrollFailure: unknown) => {
-        if (abortController.signal.aborted) {
-          return;
-        }
-        logger.error('Failed to enroll social warm-up', enrollFailure);
-        setEnrollError(translate('enrollError'));
-      });
-
-    return () => {
-      abortController.abort();
-    };
-  }, [
-    connection.credentialId,
-    currentBlueprint,
-    data,
-    enroll,
-    isLoading,
-    translate,
-  ]);
 
   const model = useMemo(() => {
     if (!blueprint || !data) {
@@ -166,6 +126,19 @@ export default function SocialWarmupProgram({
     const node = document.getElementById(`warmup-check-${focusedCheckId}`);
     node?.focus();
   }, [focusedCheckId, view]);
+
+  async function handleStart() {
+    setIsStarting(true);
+    setEnrollError(null);
+    try {
+      await enroll(connection.credentialId);
+    } catch (enrollFailure) {
+      logger.error('Failed to enroll social warm-up', enrollFailure);
+      setEnrollError(translate('enrollError'));
+    } finally {
+      setIsStarting(false);
+    }
+  }
 
   async function handleComplete(itemId: string) {
     setPendingItemId(itemId);
@@ -244,13 +217,9 @@ export default function SocialWarmupProgram({
       <Alert variant="destructive" icon={false}>
         <AlertTitle>{translate('programTitle')}</AlertTitle>
         <AlertDescription className="space-y-3">
-          <p>{enrollError ?? translate('enrollError')}</p>
+          <p>{enrollError ?? translate('loadError')}</p>
           <Button
-            onClick={() => {
-              enrollAttemptedFor.current = null;
-              setEnrollError(null);
-              void enroll(connection.credentialId);
-            }}
+            onClick={() => void (enrollError ? handleStart() : refresh())}
             size={ButtonSize.SM}
             variant={ButtonVariant.SECONDARY}
           >
@@ -261,23 +230,32 @@ export default function SocialWarmupProgram({
     );
   }
 
-  if (data && !enrolledBlueprint) {
+  if (!data) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-2">
+          {health ? <AccountHealthOverview health={health} /> : null}
+          <Text as="p" color="muted" size="sm">
+            {translate('startHint')}
+          </Text>
+        </div>
+        <Button
+          isLoading={isStarting}
+          label={translate('startPlan')}
+          onClick={handleStart}
+          size={ButtonSize.SM}
+          variant={ButtonVariant.SECONDARY}
+        />
+      </div>
+    );
+  }
+
+  if (!model || !blueprint) {
     return (
       <Alert variant="warning" icon={false}>
         <AlertTitle>{translate('programTitle')}</AlertTitle>
         <AlertDescription>{translate('blueprintMissing')}</AlertDescription>
       </Alert>
-    );
-  }
-
-  if (!model || !data || !blueprint) {
-    return (
-      <div className="space-y-3" aria-busy="true" aria-live="polite">
-        <p className="text-xs text-muted-foreground">
-          {translate('enrolling')}
-        </p>
-        <Skeleton className="h-20 w-full" />
-      </div>
     );
   }
 

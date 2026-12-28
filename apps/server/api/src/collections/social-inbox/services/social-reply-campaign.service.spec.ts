@@ -40,6 +40,7 @@ type StoreConversation = {
   brandId: string | null;
   id: string;
   isDeleted: boolean;
+  isInboxVisible: boolean;
   organizationId: string;
   platform: string;
 };
@@ -116,6 +117,7 @@ function createContext(): {
       brandId: 'brand-1',
       id: 'conversation-1',
       isDeleted: false,
+      isInboxVisible: true,
       organizationId: 'org-1',
       platform: 'youtube',
     },
@@ -123,6 +125,7 @@ function createContext(): {
       brandId: 'brand-1',
       id: 'conversation-2',
       isDeleted: false,
+      isInboxVisible: true,
       organizationId: 'org-1',
       platform: 'youtube',
     },
@@ -130,6 +133,7 @@ function createContext(): {
       brandId: 'brand-1',
       id: 'conversation-3',
       isDeleted: false,
+      isInboxVisible: true,
       organizationId: 'org-1',
       platform: 'instagram',
     },
@@ -572,12 +576,30 @@ describe('SocialReplyCampaignService', () => {
       expect(context.recipients).toHaveLength(0);
     });
 
+    it('rejects a thread that is kept out of the inbox', async () => {
+      const context = createContext();
+      context.conversations.push({
+        brandId: 'brand-1',
+        id: 'conversation-hidden',
+        isDeleted: false,
+        isInboxVisible: false,
+        organizationId: 'org-1',
+        platform: 'youtube',
+      });
+
+      await expect(
+        seedCampaign(context, ['conversation-1', 'conversation-hidden']),
+      ).rejects.toThrow(BadRequestException);
+      expect(context.recipients).toHaveLength(0);
+    });
+
     it('rejects a conversation belonging to another tenant', async () => {
       const context = createContext();
       context.conversations.push({
         brandId: 'brand-9',
         id: 'conversation-foreign',
         isDeleted: false,
+        isInboxVisible: true,
         organizationId: 'org-2',
         platform: 'youtube',
       });

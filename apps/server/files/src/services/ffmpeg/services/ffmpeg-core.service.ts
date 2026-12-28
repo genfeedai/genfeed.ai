@@ -30,6 +30,11 @@ const DEFAULT_FFMPEG_MAX_CONCURRENCY = 4;
 /** Detect filters write their findings to stderr, so capture keeps far more. */
 const FFMPEG_CAPTURE_STDERR_LIMIT = 32 * 1024 * 1024;
 
+const MEASURE_SAMPLE_RATE = 8000;
+/** 16-bit mono. */
+const MEASURE_BYTES_PER_SECOND = MEASURE_SAMPLE_RATE * 2;
+const MEASURE_TIMEOUT_MS = 90 * 1000;
+
 /**
  * Small process-wide FIFO semaphore. Bounds how many FFmpeg processes may
  * run concurrently; callers beyond the limit queue in call order and are
@@ -251,6 +256,47 @@ export class FFmpegCoreService implements OnModuleInit {
         stdout,
       });
       throw new Error(errorMsg);
+    }
+  }
+
+  /**
+   * Seconds of sound in a file, counted from the decoded audio. A header can be
+   * missing (a browser recording has none) or wrong, so it is never trusted.
+   * Decoding stops once `limitSeconds` is passed.
+   */
+  async measureAudioSeconds(
+    inputPath: string,
+    limitSeconds: number,
+  ): Promise<number> {
+    const { ffmpegPath } = this.binaryValidationService.getBinaryPaths();
+    const args = await guardFfmpegArgs([
+      ...['-v', 'error', '-nostdin', '-i', inputPath],
+      ...['-vn', '-sn', '-dn', '-ac', '1', '-ar', String(MEASURE_SAMPLE_RATE)],
+      ...['-fs', String(Math.ceil(limitSeconds) * MEASURE_BYTES_PER_SECOND)],
+      ...['-f', 's16le', 'pipe:1'],
+    ]).catch((error: unknown) => {
+      throw new UnreadableMediaException(getErrorMessage(error));
+    });
+
+    await this.ffmpegSemaphore.acquire();
+    try {
+      let decodedBytes = 0;
+      const { code, stderr } = await runMediaProcess({
+        args,
+        command: ffmpegPath,
+        maxDurationMs: MEASURE_TIMEOUT_MS,
+        onStdout: (data) => {
+          decodedBytes += data.length;
+        },
+      });
+      // A null code means ffmpeg was killed, which says nothing about the file.
+      if (code === null) throw new Error(`FFmpeg was killed: ${stderr}`);
+      if (code !== 0 || decodedBytes === 0) {
+        throw new UnreadableMediaException(`No readable audio: ${stderr}`);
+      }
+      return decodedBytes / MEASURE_BYTES_PER_SECOND;
+    } finally {
+      this.ffmpegSemaphore.release();
     }
   }
 

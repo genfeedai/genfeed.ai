@@ -14,6 +14,7 @@ import {
   assertOrganizationSettingsPatchAllowed,
   assertPublishingQuotaPatchAllowed,
   patchesPublishingQuota,
+  validateDefaultAvatarIngredient,
 } from '@api/collections/organizations/utils/organization-settings-patch.util';
 import {
   resolveOrganizationId,
@@ -41,6 +42,7 @@ import {
   returnNotFound,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
+import { requireMarketplaceManager } from '@api/marketplace-integration/marketplace-access';
 import { ByokService } from '@api/services/byok/byok.service';
 import { WebhookDispatchService } from '@api/services/webhook-client/webhook-client.module';
 import { ApiKeyScope, ByokProvider, MemberRole } from '@genfeedai/contracts';
@@ -117,26 +119,6 @@ export class OrganizationsSettingsController {
     );
   }
 
-  private async validateDefaultAvatarIngredient(
-    organizationId: string,
-    defaultAvatarIngredientId?: string | null,
-  ): Promise<void> {
-    if (defaultAvatarIngredientId == null) {
-      return;
-    }
-
-    const avatarIngredient = await this.ingredientsService.findAvatarImageById(
-      defaultAvatarIngredientId,
-      organizationId,
-    );
-
-    if (!avatarIngredient) {
-      throw new BadRequestException(
-        'Default avatar must reference an avatar image ingredient in this organization',
-      );
-    }
-  }
-
   @WithoutBrandLimit('app-shell')
   @Get(':organizationId/settings')
   // No @SetMetadata = available to all organization members (guard checks membership)
@@ -210,6 +192,13 @@ export class OrganizationsSettingsController {
     const data = await runForOrganization(
       resolvedOrganizationId,
       async (orgId) => {
+        if (settingsDto.isMarketplaceMemberPurchaseEnabled !== undefined) {
+          await requireMarketplaceManager(
+            this.organizationSettingsService.prisma,
+            orgId,
+            req.user?.userId || req.user?.id || '',
+          );
+        }
         if (patchesPublishingQuota(settingsDto)) {
           assertPublishingQuotaPatchAllowed(
             settingsDto,
@@ -218,7 +207,8 @@ export class OrganizationsSettingsController {
           );
         }
 
-        await this.validateDefaultAvatarIngredient(
+        await validateDefaultAvatarIngredient(
+          this.ingredientsService,
           orgId,
           settingsDto.defaultAvatarIngredientId?.toString(),
         );

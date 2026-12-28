@@ -16,6 +16,7 @@ import type { WhatWorkedFormat } from '@genfeedai/contracts/constants';
 import type {
   AgentWhatWorkedAuthor,
   AgentWhatWorkedItem,
+  AgentWhatWorkedMedia,
   SourcePostMetrics,
 } from '@genfeedai/contracts/interfaces';
 import {
@@ -47,6 +48,7 @@ export interface OwnWhatWorkedQuery {
 /** A count the platform did not report is absent, never zero. */
 interface WorkedMetrics {
   comments?: number;
+  impressions?: number;
   likes?: number;
   saves?: number;
   shares?: number;
@@ -131,6 +133,7 @@ function readImportMetrics(
   );
   return {
     comments: readMetric(metrics, 'comments'),
+    impressions: readMetric(metrics, 'impressions'),
     likes: readMetric(metrics, 'likes'),
     saves: readMetric(metrics, 'saves'),
     shares: readMetric(metrics, 'shares'),
@@ -173,7 +176,11 @@ function toAuthor({
   return handle || name ? author : undefined;
 }
 
-function toStoredMetrics(
+/**
+ * The counts of an analytics row the platform reported. X counts views for
+ * video only, so a text post there has impressions and no views.
+ */
+export function toStoredMetrics(
   stored: WorkedMetrics,
   availability: Record<string, unknown> | undefined,
 ): WorkedMetrics {
@@ -181,10 +188,19 @@ function toStoredMetrics(
     readStoredMetric(stored[key] ?? 0, key, availability);
   return {
     comments: read('comments'),
+    impressions: read('impressions'),
     likes: read('likes'),
     saves: read('saves'),
     shares: read('shares'),
     views: read('views'),
+  };
+}
+
+function toItemMedia(first: FirstMedia): AgentWhatWorkedMedia {
+  return {
+    ingredientId: first.ingredientId,
+    kind: first.category === IngredientCategory.VIDEO ? 'video' : 'image',
+    url: first.url,
   };
 }
 
@@ -204,7 +220,7 @@ function importKey(platform: string, externalId: string): string {
   return `${platform.toLowerCase()}:${externalId}`;
 }
 
-function excerpt(text: string): string {
+export function toPostTitle(text: string): string {
   const flat = text.replace(/\s+/g, ' ').trim();
   return flat.length > TITLE_MAX_LENGTH
     ? `${flat.slice(0, TITLE_MAX_LENGTH - 1)}…`
@@ -264,8 +280,8 @@ export class WhatWorkedService {
       shares: post.shares,
       title:
         post.title && post.title !== 'Untitled'
-          ? excerpt(post.title)
-          : excerpt(post.description) || 'Untitled',
+          ? toPostTitle(post.title)
+          : toPostTitle(post.description) || 'Untitled',
       ...(post.url ? { url: post.url } : {}),
       views: post.views,
     }));
@@ -316,8 +332,18 @@ export class WhatWorkedService {
       const author =
         (candidate.postId ? authors.get(candidate.postId) : undefined) ??
         candidate.author;
+      const reported = availability.get(candidate.id);
       const metrics = rankedPostIds.has(candidate.id)
-        ? toStoredMetrics(candidate, availability.get(candidate.id))
+        ? toStoredMetrics(
+            {
+              ...candidate,
+              impressions:
+                typeof reported?.storedImpressions === 'number'
+                  ? reported.storedImpressions
+                  : undefined,
+            },
+            reported,
+          )
         : candidate;
       const redditUpvoteRatio = availability.get(
         candidate.id,
@@ -347,19 +373,11 @@ export class WhatWorkedService {
           ? { coverUrl: candidate.coverUrl }
           : {}),
         id: candidate.id,
-        ...(metrics.likes !== undefined ? { likes: metrics.likes } : {}),
-        ...(first
-          ? {
-              media: {
-                ingredientId: first.ingredientId,
-                kind:
-                  first.category === IngredientCategory.VIDEO
-                    ? ('video' as const)
-                    : ('image' as const),
-                url: first.url,
-              },
-            }
+        ...(metrics.impressions !== undefined
+          ? { impressions: metrics.impressions }
           : {}),
+        ...(metrics.likes !== undefined ? { likes: metrics.likes } : {}),
+        ...(first ? { media: toItemMedia(first) } : {}),
         platform: candidate.platform,
         ...(candidate.postedAt
           ? { postedAt: candidate.postedAt.toISOString() }
@@ -460,7 +478,7 @@ export class WhatWorkedService {
         platform: row.platform,
         ...(postId ? { postId } : {}),
         ...(row.publishedAt ? { postedAt: row.publishedAt } : {}),
-        title: excerpt(row.text ?? '') || 'Untitled',
+        title: toPostTitle(row.text ?? '') || 'Untitled',
         ...(row.sourceUrl ? { url: row.sourceUrl } : {}),
       });
     }
@@ -491,6 +509,35 @@ export class WhatWorkedService {
       }
     }
     return held;
+  }
+
+  /**
+   * Who posted each of these posts and its first picture or video, so a list
+   * of posts can show the posts themselves. The caller picked the post ids for
+   * this organization; media and accounts are read inside it too.
+   */
+  async readPostFaces(
+    organizationId: string,
+    postIds: string[],
+  ): Promise<Map<string, Pick<AgentWhatWorkedItem, 'author' | 'media'>>> {
+    if (postIds.length === 0) return new Map();
+    const [media, authors] = await Promise.all([
+      this.readFirstMedia(organizationId, postIds),
+      this.readAuthors(organizationId, postIds),
+    ]);
+    return new Map(
+      postIds.map((id) => {
+        const first = media.get(id);
+        const author = authors.get(id);
+        return [
+          id,
+          {
+            ...(author ? { author } : {}),
+            ...(first ? { media: toItemMedia(first) } : {}),
+          },
+        ];
+      }),
+    );
   }
 
   /** The first finished image or video of each post, in the post's own order. */
@@ -588,6 +635,7 @@ export class WhatWorkedService {
       distinct: ['postId'],
       orderBy: { date: 'desc' },
       select: {
+        impressions: true,
         metricAvailability: true,
         postId: true,
         redditUpvoteRatio: true,
@@ -603,6 +651,7 @@ export class WhatWorkedService {
     return new Map(
       rows.flatMap(
         ({
+          impressions,
           metricAvailability,
           postId,
           linkedInMemberStatistics,
@@ -618,6 +667,7 @@ export class WhatWorkedService {
                     ...metricAvailability,
                     linkedInMemberStatistics,
                     redditUpvoteRatio,
+                    storedImpressions: impressions,
                   },
                 ] as const,
               ]

@@ -7,6 +7,7 @@ import {
   type PostGroupsWorld,
   scheduled,
 } from '@api/collections/post-groups/services/post-groups.world.testing';
+import { PostsService } from '@api/collections/posts/services/posts.service';
 import { BrandedPublishHoldException } from '@api/services/branded-text-generation/branded-publish-hold.service';
 import type { Row } from '@api/shared/testing/in-memory-tables';
 import { ReleaseStatus, TargetExecutionState } from '@genfeedai/contracts';
@@ -92,6 +93,50 @@ describe('the history of a release with a paused post', () => {
     expect(pauses(id)).toMatchObject([
       {
         reason: expect.stringContaining('code brand_policy_held'),
+        targetId: second.id,
+      },
+    ]);
+  });
+
+  it('says why a post was held when the calendar schedules it in a batch', async () => {
+    const { id } = await world.service.create(ORG, MEMBER, twoChannels());
+    const [, second] = world.rows('post');
+    const posts = new PostsService(
+      world.prisma,
+      world.logger as never,
+      {} as never,
+      undefined,
+      undefined,
+      world.publishApprovalsService,
+      undefined,
+      world.postLifecycleService,
+    );
+    hold('cred-x-2');
+
+    await expect(
+      posts.batchSchedule(
+        [
+          {
+            postId: String(second.id),
+            scheduledDate: '2026-07-10T12:00:00.000Z',
+            text: 'A new text that names a rival',
+          },
+        ],
+        ORG,
+        { credentialId: 'cred-x-2', platform: 'twitter' },
+        MEMBER,
+      ),
+    ).rejects.toThrow();
+
+    expect(world.row('post', String(second.id)).targetExecutionState).toBe(
+      PAUSED,
+    );
+    expect(pauses(id)).toMatchObject([
+      {
+        actorId: MEMBER,
+        reason: expect.stringMatching(
+          /policy_violation, code brand_policy_held.*banned_topic: Names a rival\./,
+        ),
         targetId: second.id,
       },
     ]);

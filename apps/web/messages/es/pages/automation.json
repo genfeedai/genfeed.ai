@@ -159,11 +159,10 @@
   "agentDetail": {
     "loadOlder": "Cargar actividad anterior",
     "dailyVideos": {
-      "budget": "Presupuesto diario",
       "count": "Vídeos al día",
       "countOff": "Desactivado",
       "off": "Activa los vídeos diarios para recibir cada día vídeos nuevos que aprobar, basados en tu marca, las noticias y las tendencias.",
-      "on": "Cada vídeo espera tu aprobación. El presupuesto cubre todo lo que crea este agente, así que uno pequeño da menos vídeos ese día.",
+      "on": "Cada vídeo espera tu aprobación. Un límite de gasto diario pequeño da menos vídeos ese día.",
       "saveError": "No se pudo guardar el plan de vídeos diarios",
       "saved": "Plan de vídeos diarios guardado",
       "style": "Estilo",
@@ -174,7 +173,8 @@
         "product_demo": "Demostración de producto",
         "ugc": "Contenido de usuario (UGC)"
       },
-      "title": "Vídeos diarios"
+      "title": "Vídeos diarios",
+      "styleHelp": "El aspecto que siguen los vídeos."
     },
     "activate": "Activar",
     "activityDailyReport": "Informe diario",
@@ -204,6 +204,27 @@
     "execution": "Ejecución {id}",
     "executionsError": "No se pudieron cargar las ejecuciones del agente.",
     "failures": "Fallos",
+    "limits": {
+      "title": "Límites",
+      "runs": "Ejecuciones",
+      "postsPerWeek": "Publicaciones por semana",
+      "publishedPerWeek": "Publicado por semana",
+      "draftsReady": "Borradores listos",
+      "spendPerDay": "Gasto por día",
+      "spendPerWeek": "Gasto por semana",
+      "noLimit": "Sin límite",
+      "runsHelp": "Con qué frecuencia empieza a trabajar el agente.",
+      "postsPerWeekPace": "Las ejecuciones propias del agente crean como máximo {count} al día. Los borradores en espera de aprobación cuentan, los rechazados no.",
+      "postsPerWeekHelp": "Los borradores en espera de aprobación cuentan, los rechazados no.",
+      "postsPerWeekInvalid": "Introduce un número entero del 1 al 100.",
+      "publishedPerWeekHelp": "Lo máximo que este agente puede publicar por semana.",
+      "draftsReadyHelp": "Borradores que el agente mantiene en espera de revisión.",
+      "spendPerDayHelp": "Cubre todo lo que crea este agente.",
+      "spendPerDayCapped": "Tu organización limita cada agente a {amount} al día.",
+      "spendPerWeekHelp": "Al cambiar el importe diario, este pasa a ser 7 veces ese importe.",
+      "saved": "Límite guardado",
+      "saveError": "No se pudo guardar este límite"
+    },
     "latestReport": "Último informe",
     "loadError": "No se pudo cargar este agente.",
     "loadingContent": "Cargando el contenido del agente…",
@@ -238,20 +259,18 @@
     "untitledPost": "Publicación sin título",
     "usage": "Uso",
     "publishing": {
-      "title": "Publicación automática ganada",
-      "enable": "Ganar la publicación automática por plataforma",
+      "title": "Publicación",
+      "enable": "Ganar la publicación automática",
       "confirm": "Permite que este agente publique en una plataforma sin tu revisión una vez que se lo haya ganado",
-      "threshold": "Aprobaciones para graduarse",
-      "progressTitle": "Progreso por plataforma",
+      "threshold": "Aprobaciones necesarias",
       "choosePlatform": "Añade una plataforma a este agente para seguir su progreso.",
       "approvalStreak": "{count}/{requiredApprovals} aprobaciones seguidas",
-      "approvalStreakLabel": "Progreso de {platform} hacia la publicación automática",
       "graduated": "Publica por sí solo",
-      "reviewRequired": "Revisión necesaria",
-      "graduationRequirements": "Una plataforma graduada sigue necesitando el ajuste de publicación automática de la marca, una cuenta conectada y que se superen todas las comprobaciones de publicación. Editar o rechazar un borrador devuelve esa plataforma a revisión.",
-      "off": "La publicación automática está desactivada, así que cada borrador espera revisión.",
+      "reviewRequired": "Cada borrador espera tu revisión.",
       "saved": "Ajustes de publicación automática guardados",
-      "saveError": "No se pudieron guardar los ajustes de publicación automática"
+      "saveError": "No se pudieron guardar los ajustes de publicación automática",
+      "enableHelp": "Una plataforma puede publicar por sí sola tras suficientes aprobaciones seguidas. Sigue necesitando el ajuste de publicación automática de la marca, una cuenta conectada y que se superen todas las comprobaciones de publicación.",
+      "thresholdHelp": "Editar o rechazar un borrador devuelve esa plataforma a revisión."
     },
     "opportunityPanel": {
       "expectedTraffic": "Tráfico esperado",
@@ -444,7 +463,8 @@
     },
     "templateDefault": "Predeterminado de la plantilla:",
     "title": "Flujo de trabajo vinculado",
-    "unbound": "Usar el predeterminado de la plantilla / sin vincular"
+    "unbound": "Usar el predeterminado de la plantilla / sin vincular",
+    "workflow": "Flujo de trabajo"
   },
   "workflowExecutions": {
     "cancel": "Cancelar",
@@ -537,7 +557,6 @@
       "autopilot": "Agente",
       "description": "Usa los flujos de trabajo para grafos de automatización fijos y reutilizables y canalizaciones programadas.",
       "info": "son grafos de automatización explícitos. Programa un flujo de trabajo cuando los pasos deban ser predecibles y repetibles. Para un comportamiento adaptativo del agente, usa",
-      "local": "local",
       "newWorkflow": "Nuevo flujo de trabajo",
       "nextRun": "Próxima ejecución",
       "paused": "En pausa",
@@ -551,7 +570,6 @@
       "emptyTitle": "Aún no hay flujos de trabajo",
       "noMatching": "Ningún flujo de trabajo coincide con «{search}»",
       "searchPlaceholder": "Buscar flujos de trabajo",
-      "synced": "sincronizado",
       "system": "Sistema",
       "templates": "Plantillas",
       "title": "Flujos de trabajo",

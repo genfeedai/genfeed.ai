@@ -436,6 +436,8 @@ describe('FilesController', () => {
         processingController.generateThumbnail.bind(processingController),
       getFileMetadata:
         metadataController.getFileMetadata.bind(metadataController),
+      getSpeechLength:
+        metadataController.getSpeechLength.bind(metadataController),
       getJobStatus: jobsController.getJobStatus.bind(jobsController),
       getPresignedDownloadUrl:
         storageController.getPresignedDownloadUrl.bind(storageController),

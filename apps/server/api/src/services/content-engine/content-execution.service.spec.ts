@@ -1,9 +1,11 @@
 import { ORG } from '@api/collections/post-groups/services/post-groups.world.testing';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
   BRAND,
   caller,
   createContentEngineWorld,
   MEDIA_CREDITS,
+  OTHER_BRAND,
   OTHER_ORG,
   POST_CREDITS,
   picture,
@@ -77,7 +79,9 @@ describe('Content plans', () => {
     it('saves what the model planned as a draft with waiting items', async () => {
       const planId = await plan(writing('cash flow'), picture('a warehouse'));
 
-      expect(await api().getPlan(REQUEST, caller(), planId)).toMatchObject({
+      expect(
+        await api().getPlan(REQUEST, caller(), BRAND, planId),
+      ).toMatchObject({
         items: {
           data: [
             {
@@ -123,7 +127,9 @@ describe('Content plans', () => {
       const list = async (organizationId?: string) =>
         api().listPlans(REQUEST, caller(organizationId), BRAND);
 
-      await api().updatePlan(REQUEST, caller(), planId, { name: 'Cash week' });
+      await api().updatePlan(REQUEST, caller(), BRAND, planId, {
+        name: 'Cash week',
+      });
       expect(await list()).toMatchObject({
         data: [{ attributes: { name: 'Cash week' }, id: planId }],
       });
@@ -132,7 +138,7 @@ describe('Content plans', () => {
         await api().listPlans(REQUEST, caller(), BRAND, { limit: 1, page: 2 }),
       ).toMatchObject({ data: [] });
 
-      await api().deletePlan(caller(), planId);
+      await api().deletePlan(caller(), BRAND, planId);
       expect(await list()).toMatchObject({ data: [] });
       expect(world.rows('contentPlanItem')).toMatchObject([
         { isDeleted: true },
@@ -144,14 +150,63 @@ describe('Content plans', () => {
       const stranger = caller(OTHER_ORG);
 
       for (const attempt of [
-        () => api().getPlan(REQUEST, stranger, planId),
-        () => api().updatePlan(REQUEST, stranger, planId, { name: 'Taken' }),
-        () => api().deletePlan(stranger, planId),
+        () => api().getPlan(REQUEST, stranger, BRAND, planId),
+        () =>
+          api().updatePlan(REQUEST, stranger, BRAND, planId, { name: 'Taken' }),
+        () => api().deletePlan(stranger, BRAND, planId),
       ])
         await expect(attempt()).rejects.toThrow('not found');
 
       expect((await planOf(planId)).name).toBe('Planned week');
       expect(await itemsOf(planId)).toHaveLength(1);
+    });
+
+    it('answers "not found" for the plan of another brand and leaves it alone', async () => {
+      const planId = await plan(writing('cash flow'));
+      const [itemId] = await itemIds(planId);
+      world.seed('brand', { id: OTHER_BRAND, organizationId: ORG });
+
+      for (const attempt of [
+        () => api().getPlan(REQUEST, caller(), OTHER_BRAND, planId),
+        () =>
+          api().updatePlan(REQUEST, caller(), OTHER_BRAND, planId, {
+            name: 'Taken',
+          }),
+        () => api().deletePlan(caller(), OTHER_BRAND, planId),
+        () => api().executePlan(caller(), OTHER_BRAND, planId),
+        () => api().executeItem(caller(), OTHER_BRAND, planId, itemId),
+      ])
+        await expect(attempt()).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(await planOf(planId)).toMatchObject({
+        name: 'Planned week',
+        status: ContentPlanStatus.DRAFT,
+      });
+      expect(await itemsOf(planId)).toMatchObject([
+        { status: ContentPlanItemStatus.PENDING },
+      ]);
+      expect(world.ledger.charges).toEqual([]);
+      expect(livePosts()).toEqual([]);
+    });
+
+    it('answers "not found" for an item of another plan', async () => {
+      const planId = await plan(writing('cash flow'));
+      const [itemId] = await itemIds(planId);
+      const otherPlanId = await plan(writing('hiring'));
+
+      await expect(
+        api().executeItem(caller(), BRAND, otherPlanId, itemId),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        world.execution.executeSingleItem(
+          ORG,
+          BRAND,
+          otherPlanId,
+          'user-1',
+          itemId,
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(livePosts()).toEqual([]);
     });
   });
 
@@ -345,7 +400,7 @@ describe('Content plans', () => {
       ).rejects.toThrow('not found');
       expect((await planOf(planId)).status).toBe(ContentPlanStatus.DRAFT);
 
-      await world.controller.deletePlan(caller(), planId);
+      await world.controller.deletePlan(caller(), BRAND, planId);
       await expect(run(planId)).rejects.toThrow('not found');
       expect(await itemsOf(planId)).toEqual([]);
       expect(livePosts()).toEqual([]);
@@ -709,12 +764,42 @@ describe('Content plans', () => {
       );
     });
 
+    it('does not run a plan or an item for another brand', async () => {
+      const planId = await plan(writing('cash flow'));
+      const [itemId] = await itemIds(planId);
+
+      await expect(
+        world.execution.executeSingleItem(
+          ORG,
+          OTHER_BRAND,
+          planId,
+          'user-1',
+          itemId,
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        world.execution.preparePlanExecution(
+          ORG,
+          OTHER_BRAND,
+          planId,
+          'user-1',
+        ),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect((await planOf(planId)).status).toBe(ContentPlanStatus.DRAFT);
+    });
+
     it('does not find an item of another organization', async () => {
       const planId = await plan(writing('cash flow'));
       const [itemId] = await itemIds(planId);
 
       await expect(
-        world.execution.executeSingleItem(OTHER_ORG, BRAND, 'user-1', itemId),
+        world.execution.executeSingleItem(
+          OTHER_ORG,
+          BRAND,
+          planId,
+          'user-1',
+          itemId,
+        ),
       ).rejects.toThrow('not found');
       expect((await itemsOf(planId))[0].status).toBe(
         ContentPlanItemStatus.PENDING,
@@ -748,6 +833,59 @@ describe('Content plans', () => {
         status: ContentPlanItemStatus.PENDING,
       });
       expect(world.written).toHaveLength(1);
+    });
+
+    it('lets a picture wait like a written post', async () => {
+      const planId = await plan(writing('cash flow'), picture('a warehouse'));
+
+      expect(await run(planId)).toMatchObject({
+        summary: { completed: 1, failed: 0, paused: 1, total: 2 },
+      });
+      expect(await planOf(planId)).toMatchObject({
+        config: { pausedRequiredCredits: MEDIA_CREDITS },
+        status: ContentPlanStatus.PAUSED,
+      });
+      const [, waiting] = await itemsOf(planId);
+      expect(waiting).toMatchObject({
+        error: null,
+        status: ContentPlanItemStatus.PENDING,
+      });
+      expect(world.drawn).toEqual([]);
+
+      world.ledger.topUp(MEDIA_CREDITS);
+      expect(await world.runItem(String(waiting.id))).toMatchObject({
+        status: ContentPlanItemStatus.COMPLETED,
+      });
+      expect(world.ledger.charges).toEqual([POST_CREDITS, MEDIA_CREDITS]);
+    });
+
+    it('pays once for the picture when only the film has to wait', async () => {
+      open(MEDIA_CREDITS + 2);
+      world.providers.draw = async ({ type }): Promise<StepResult> =>
+        type === 'text-to-image'
+          ? { contentType: 'image/png', url: 'https://cdn.example.com/a.png' }
+          : { contentType: 'video/mp4', url: 'https://cdn.example.com/a.mp4' };
+      const planId = await plan(
+        picture('a warehouse', {
+          pipelineSteps: [
+            { model: 'fal', prompt: 'A warehouse', type: 'text-to-image' },
+            { model: 'fal', prompt: 'Zoom in', type: 'image-to-video' },
+          ],
+        }),
+      );
+      const [itemId] = await itemIds(planId);
+
+      expect(await world.runItem(itemId)).toMatchObject({
+        requiredCredits: MEDIA_CREDITS,
+        status: ContentPlanItemStatus.PENDING,
+      });
+      world.ledger.topUp(MEDIA_CREDITS);
+      expect(await world.runItem(itemId)).toMatchObject({
+        status: ContentPlanItemStatus.COMPLETED,
+      });
+
+      expect(world.ledger.charges).toEqual([MEDIA_CREDITS, MEDIA_CREDITS]);
+      expect(livePosts()).toHaveLength(1);
     });
 
     it('waits for the cheapest of the items it could not pay for', async () => {

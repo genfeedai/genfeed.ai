@@ -58,9 +58,10 @@ import { isPausedForLowCredits, isPausedWithoutBrand } from '../agent-pause';
 import { getAgentTypeLabel } from '../agent-type-display';
 import { buildContentAgentUpdatePrompt } from '../content-agent-prompts';
 import AgentActivitySection from './AgentActivitySection';
-import AgentDailyVideoBudgetCard from './AgentDailyVideoBudgetCard';
+import AgentDailyVideosSection from './AgentDailyVideosSection';
 import AgentDetailNeedsYou from './AgentDetailNeedsYou';
 import AgentLatestReport from './AgentLatestReport';
+import AgentLimitsSection from './AgentLimitsSection';
 import AgentOpportunityPanel from './AgentOpportunityPanel';
 import AgentStrategyPublishToggles from './AgentStrategyPublishToggles';
 import AgentWorkflowBindCard from './AgentWorkflowBindCard';
@@ -443,13 +444,20 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
           key={`report-${collectionScope.organizationId}-${collectionScope.brandId}-${agentId}`}
         />
 
+        <AgentLimitsSection
+          agentId={agentId}
+          hasOwnCadence={cadenceEnabled}
+          onSaved={refresh}
+          strategy={strategy}
+        />
+
         <AgentStrategyPublishToggles
           agentId={agentId}
           strategy={strategy}
           onSaved={refresh}
         />
 
-        <AgentDailyVideoBudgetCard
+        <AgentDailyVideosSection
           agentId={agentId}
           strategy={strategy}
           onSaved={refresh}

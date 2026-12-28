@@ -11,6 +11,7 @@ import { AgentPublishAuditsController } from '@api/collections/agent-publish-aud
 import { AgentStrategiesController } from '@api/collections/agent-strategies/controllers/agent-strategies.controller';
 import { AssignedBrandsGuard } from '@api/helpers/guards/assigned-brands/assigned-brands.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { MarketplacePurchaseController } from '@api/marketplace-integration/marketplace-purchase.controller';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
@@ -30,6 +31,8 @@ const NO_BRAND = 'No brand is assigned to you';
 
 const STRATEGY = `/agent-strategies/${testId('strategy')}`;
 
+const PURCHASES = '/marketplace-purchases';
+
 const assigned = { brands: [] as { id: string }[] };
 
 describe('routes without a mark', () => {
@@ -43,6 +46,7 @@ describe('routes without a mark', () => {
         AgentPublishAuditsController,
         AgentStrategiesController,
         DailyCoachController,
+        MarketplacePurchaseController,
       ],
       providers: [
         BrandAccessService,
@@ -98,6 +102,8 @@ describe('routes without a mark', () => {
     ['post', '/agent-strategies', 201],
     ['delete', STRATEGY, 200],
     ['get', '/analytics/daily-brief', 200],
+    ['get', `${PURCHASES}/listing-1/access?organizationId=org-1`, 200],
+    ['post', `${PURCHASES}/requests/request-1/cancel`, 201],
   ] as const)('%s %s', (method, path, status) => {
     const send = () => request(app.getHttpServer())[method](path);
 

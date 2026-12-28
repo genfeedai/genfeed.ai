@@ -13,6 +13,7 @@ import {
   replacePostIngredientLinks,
 } from '@api/collections/posts/services/post-ingredient-links.util';
 import type { SourcePostDocument } from '@api/collections/source-posts/schemas/source-post.schema';
+import { toSourcePostColumns } from '@api/collections/source-posts/services/source-post-columns.util';
 import {
   readPlaybackFields,
   type TrendPlaybackFields,
@@ -29,6 +30,7 @@ import {
   SocialSourcePlatform,
   SocialSourceType,
   SourcePostActionType,
+  type SourcePostKind,
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import type {
@@ -85,10 +87,13 @@ type CollectedPostData = {
   authorId: string | null;
   contentType: string;
   hashtags: string[];
+  inReplyToExternalId?: string;
+  kind?: `${SourcePostKind}`;
   mediaUrls: string[];
   metrics: SourcePostMetrics;
   platform: string;
   publishedAt: Date | null;
+  quotedExternalId?: string;
   raw: Record<string, unknown>;
   sourceUrl: string | null;
   text: string | null;
@@ -456,6 +461,11 @@ export class SourcePostsService {
     source: SourceRecord,
   ): CollectedPostData {
     return {
+      ...toSourcePostColumns({
+        platform: source.platform,
+        raw: post.raw,
+        text: post.text,
+      }),
       authorAvatarUrl: post.authorAvatarUrl ?? source.avatarUrl ?? null,
       authorDisplayName: post.authorDisplayName ?? source.displayName ?? null,
       authorFollowersCount:

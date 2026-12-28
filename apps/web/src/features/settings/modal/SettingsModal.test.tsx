@@ -32,6 +32,13 @@ vi.mock('./use-settings-modal', () => ({
   }),
 }));
 
+const access = vi.hoisted(() => ({
+  pages: {} as Record<string, string>,
+}));
+vi.mock('@/features/settings/access/use-settings-page-access', () => ({
+  useSettingsPageAccess: () => ({ isManager: false, pages: access.pages }),
+}));
+
 const scope = vi.hoisted(() => ({
   brandSlug: 'moonrise' as string | undefined,
   canUseAllOrganizations: false,
@@ -217,6 +224,7 @@ describe('SettingsModal', () => {
     modal.hasSelectedRow = false;
     modal.hasSubPage = false;
     modal.runtimeStatus = 'web';
+    access.pages = {};
     modal.onBack.mockReset();
     modal.close.mockReset();
     modal.select.mockReset();
@@ -239,6 +247,13 @@ describe('SettingsModal', () => {
 
   it('renders nothing while closed', () => {
     modal.pageId = null;
+    render(<SettingsModal />);
+
+    expect(screen.queryByTestId('settings-modal')).not.toBeInTheDocument();
+  });
+
+  it("leaves a customer's settings to their own window", () => {
+    modal.pageId = 'customer/apps';
     render(<SettingsModal />);
 
     expect(screen.queryByTestId('settings-modal')).not.toBeInTheDocument();
@@ -317,6 +332,47 @@ describe('SettingsModal', () => {
     );
     expect(screen.getByTestId('settings-modal-title')).toHaveTextContent(
       /^Models$/,
+    );
+  });
+
+  it('leaves refused pages out of the menu and its search', () => {
+    access.pages = {
+      'organization/memory': 'refused',
+      'organization/referrals': 'refused',
+    };
+    render(<SettingsModal />);
+    for (const name of ['Memory', 'Affiliates']) {
+      expect(menu().queryByRole('button', { name })).toBeNull();
+    }
+    expect(menu().getByRole('button', { name: 'Integrations' })).toBeVisible();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search settings' }), {
+      target: { value: 'memory' },
+    });
+    expect(menu().queryByRole('button', { name: 'Memory' })).toBeNull();
+    expect(menu().getByText(/memory/)).toBeVisible();
+  });
+
+  it('keeps both entries while access is not known yet', () => {
+    access.pages = {
+      'organization/memory': 'pending',
+      'organization/referrals': 'pending',
+    };
+    render(<SettingsModal />);
+    for (const name of ['Memory', 'Affiliates']) {
+      expect(menu().getByRole('button', { name })).toBeVisible();
+    }
+  });
+
+  it('still opens a refused page from a direct link', async () => {
+    access.pages = { 'organization/memory': 'refused' };
+    modal.pageId = 'organization/memory';
+    render(<SettingsModal />);
+    expect(await screen.findByTestId('page-stub')).toHaveTextContent(
+      'organization:memory',
+    );
+    expect(screen.getByTestId('settings-modal-title')).toHaveTextContent(
+      'Memory',
     );
   });
 

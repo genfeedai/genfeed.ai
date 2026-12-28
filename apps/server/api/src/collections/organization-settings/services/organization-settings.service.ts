@@ -573,6 +573,7 @@ export class OrganizationSettingsService extends BaseService<
         isGenerateVideosEnabled: true,
         isLinkTrackingEnabled: true,
         isMcpApprovalRequired: false,
+        isMarketplaceMemberPurchaseEnabled: false,
         isNotificationsDiscordEnabled: false,
         isNotificationsTelegramEnabled: false,
         isNotificationsEmailEnabled: true,

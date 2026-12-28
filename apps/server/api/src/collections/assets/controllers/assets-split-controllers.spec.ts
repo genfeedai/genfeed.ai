@@ -161,6 +161,7 @@ describe('Assets split controllers', () => {
       AssetIngestionService,
       CreditsGuard,
       CreditsInterceptor,
+      RolesGuard,
     ]);
   });
 
