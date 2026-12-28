@@ -1334,13 +1334,6 @@
     {
       "category": "unbounded-read",
       "count": 1,
-      "file": "apps/server/api/src/collections/contexts/services/knowledge-source-ingest.service.ts",
-      "growth": "growing",
-      "target": "knowledgeSourceVersion"
-    },
-    {
-      "category": "unbounded-read",
-      "count": 1,
       "file": "apps/server/api/src/collections/creator-payments/services/creator-subscriptions.service.ts",
       "growth": "config",
       "target": "brand"
