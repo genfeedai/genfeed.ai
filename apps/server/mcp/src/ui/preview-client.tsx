@@ -12,7 +12,6 @@ import type {
   McpCardAction,
   McpCardMedia,
   McpCardView,
-  McpOrganizationSwitcher,
 } from '@mcp/shared/interfaces/mcp-app.interface';
 import type {
   BrandListProps,
@@ -58,7 +57,7 @@ import {
   StatusCheckLine,
   StatusText,
 } from '@mcp/ui/card-parts';
-import { cards } from '@mcp/ui/card-preview-data';
+import { readFirstCard, readView } from '@mcp/ui/card-preview-data';
 import {
   CardPreviewDialog,
   hasPromptDialogTrigger,
@@ -140,73 +139,6 @@ import { createRoot } from 'react-dom/client';
 
 /** How long the card waits on an answer before it says the outcome is unknown. */
 const APPROVAL_ANSWER_TIMEOUT_MS = 10 * 60 * 1000;
-function readOrganizations(
-  value: unknown,
-): McpOrganizationSwitcher | undefined {
-  const switcher = record(value);
-  if (!Array.isArray(switcher.choices)) return undefined;
-  return {
-    activeId: text(switcher.activeId),
-    canSwitch: switcher.canSwitch === true,
-    choices: switcher.choices.slice(0, 50).flatMap((entry) => {
-      const choice = record(entry);
-      return text(choice.id)
-        ? [
-            {
-              id: text(choice.id),
-              isActive: choice.isActive === true,
-              label: text(choice.label) || 'Organization',
-            },
-          ]
-        : [];
-    }),
-  };
-}
-function readView(result: unknown): McpCardView | undefined {
-  const data = record(result);
-  const view = record(record(data.structuredContent).genfeedCards);
-  // Only a queued approval attaches cards to an error result.
-  if (!Array.isArray(view.cards) || (data.isError && !view.isApproval))
-    return undefined;
-  const calendar = record(view.calendar);
-  return {
-    organizations: readOrganizations(view.organizations),
-    cards: cards(view.cards),
-    title: text(view.title) || 'Genfeed content',
-    isCountHidden: view.isCountHidden === true,
-    isApproval: view.isApproval === true,
-    isStatusCheck: view.isStatusCheck === true,
-    total:
-      typeof view.total === 'number' && Number.isFinite(view.total)
-        ? Math.max(0, view.total)
-        : view.cards.length,
-    layout: [
-      'posts',
-      'media',
-      'calendar',
-      'organizations',
-      'versions',
-    ].includes(text(view.layout))
-      ? (view.layout as McpCardView['layout'])
-      : 'cards',
-    calendar: {
-      days: Array.isArray(calendar.days)
-        ? calendar.days.map((value) => {
-            const day = record(value);
-            return {
-              date: text(day.date),
-              isGap: day.isGap === true,
-              posts: cards(day.posts),
-            };
-          })
-        : [],
-      draftsCount:
-        typeof calendar.draftsCount === 'number'
-          ? Math.max(0, calendar.draftsCount)
-          : 0,
-    },
-  };
-}
 function formatDate(
   value: string,
   options?: Intl.DateTimeFormatOptions,
@@ -352,9 +284,6 @@ function usePendingCard(
     return updated;
   }, [bridge, item, onUpdate]);
   return { current, isUntrackable: !current.id, refresh };
-}
-function readFirstCard(result: unknown): McpCard | undefined {
-  return readView(result)?.cards[0];
 }
 
 function MediaPreview({

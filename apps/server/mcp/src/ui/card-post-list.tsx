@@ -126,6 +126,24 @@ function PostRow({
   };
   const names = account && getConnectedAccountText(account);
   const actions = isReplyMode ? [] : (post.actions ?? []);
+  const [lead, ...others] = actions;
+  const renderButton = (
+    action: (typeof actions)[number],
+    variant: ButtonVariant,
+  ) => (
+    <Button
+      key={action.label}
+      size={ButtonSize.SM}
+      variant={variant}
+      withWrapper={false}
+      isDisabled={isActionPending || isFollowUpLocked(action, state)}
+      aria-pressed={state?.prompt === action.prompt}
+      ariaLabel={`${action.label} ${post.text}`}
+      onClick={() => onAction(action, post.id)}
+    >
+      {followUpLabel(action.label, state)}
+    </Button>
+  );
   const meta = (
     <MetaLine
       as="p"
@@ -176,24 +194,10 @@ function PostRow({
           <PostNumbers {...post} />
           {actions.length ? (
             <div className="flex flex-wrap items-center gap-2">
-              {actions.map((action, index) => (
-                <Button
-                  key={action.label}
-                  size={ButtonSize.SM}
-                  variant={
-                    index === 0 ? ButtonVariant.SECONDARY : ButtonVariant.GHOST
-                  }
-                  withWrapper={false}
-                  isDisabled={
-                    isActionPending || isFollowUpLocked(action, state)
-                  }
-                  aria-pressed={state?.prompt === action.prompt}
-                  ariaLabel={`${action.label} ${post.text}`}
-                  onClick={() => onAction(action, post.id)}
-                >
-                  {followUpLabel(action.label, state)}
-                </Button>
-              ))}
+              {lead ? renderButton(lead, ButtonVariant.SECONDARY) : null}
+              {others.map((action) =>
+                renderButton(action, ButtonVariant.GHOST),
+              )}
             </div>
           ) : null}
           <FollowUpFeedback state={state} />

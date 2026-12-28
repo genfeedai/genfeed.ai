@@ -119,7 +119,7 @@ interface McpResolveApprovalAction {
 }
 
 /** Sends a follow-up in the conversation about this result: vary it, animate it, schedule it. */
-export interface McpFollowUpAction {
+interface McpFollowUpAction {
   kind: 'follow_up';
   /** Stays available after another button of the card was sent. */
   isIndependent?: true;
