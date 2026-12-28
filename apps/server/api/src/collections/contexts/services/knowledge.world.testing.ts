@@ -159,7 +159,7 @@ export function createKnowledgeWorld() {
       });
       return [{ count: stored.length }];
     }
-    if (sql.includes('LIMIT 201 FOR UPDATE'))
+    if (sql.includes('SELECT "id" FROM "context_entries"'))
       return live('contextEntry')
         .filter((entry) => entry.knowledgeSourceVersionId === values[2])
         .map(({ id }) => ({ id }));

@@ -243,6 +243,17 @@ describe('KnowledgeSourceIngestService', () => {
       ).toEqual(chunks.map((_, index) => index));
     });
 
+    it('keeps the end of a long text', async () => {
+      const text = `${'word '.repeat(39_990)}the end.`;
+      const { request, version } = await capture({ text });
+
+      await ingest(request);
+      await world.embed();
+
+      expect(version.processingState).toBe(READY);
+      expect(String(contents().at(-1)).endsWith('the end.')).toBe(true);
+    });
+
     it('shares one library with the sources of the same scope and owner', async () => {
       const { BRAND: brand, ORG: org, PERSONAL } = KnowledgeMemoryScope;
       for (const [scope, by] of [
@@ -577,6 +588,29 @@ describe('KnowledgeSourceIngestService', () => {
         content: 'Plans start at $29. Billed monthly.',
         metadata: { mediaUrl: VIDEO, referenceUrl: PAGE },
       });
+    });
+
+    it('with more passages than a source may have fails and says why', async () => {
+      const minutes = Array.from(
+        { length: 2501 },
+        (_, minute) =>
+          `${Math.floor(minute / 60) + 10}:${String(minute % 60).padStart(2, '0')}`,
+      );
+      web.page = `WEBVTT\n\n${minutes
+        .map((time) => `${time}:01.000 --> ${time}:02.000\nHello.`)
+        .join('\n\n')}`;
+      web.headers = { 'content-type': 'text/vtt' };
+      const { request, version } = await captureVideo({
+        transcriptUrl: `${VIDEO}.vtt`,
+      });
+
+      await ingest(request);
+
+      expect(version).toMatchObject({
+        processingError: 'Source text is too long to be indexed',
+        processingState: FAILED,
+      });
+      expect(contents()).toEqual([]);
     });
 
     it('without captions fails and says why', async () => {
