@@ -3,6 +3,7 @@ import { ApiKeyHelperService } from '@api/services/api-key/api-key-helper.servic
 import { ByokService } from '@api/services/byok/byok.service';
 import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
+import { postHeyGenAudio } from '@api/services/integrations/heygen/helpers/heygen-audio-request';
 import {
   buildAvatar6Fields,
   buildHeyGenAvatarEngineFields,
@@ -21,16 +22,10 @@ import { getHeyGenLookUnusableReason } from '@api/services/integrations/heygen/h
 import {
   buildHeyGenSpeechBody,
   countHeyGenSpeechCharacters,
-  HEYGEN_SPEECH_MAX_ATTEMPTS,
-  HEYGEN_SPEECH_RETRY_BASE_DELAY_MS,
-  HEYGEN_SPEECH_RETRYABLE_STATUSES,
   HEYGEN_SPEECH_TIMEOUT_MS,
   HEYGEN_SPEECH_URL,
   HEYGEN_VOICE_CHANGE_TIMEOUT_MS,
   HEYGEN_VOICE_CHANGE_URL,
-  mapHeyGenSpeechFailure,
-  readHeyGenErrorEnvelope,
-  readHeyGenRetryAfter,
   readHeyGenSpeech,
 } from '@api/services/integrations/heygen/helpers/heygen-speech';
 import {
@@ -59,6 +54,7 @@ import {
   isHeyGenPlatformKeyEnabled,
 } from '@api/services/integrations/heygen/heygen-platform-access';
 import type {
+  HeyGenAudioRequest,
   HeyGenSpeechInput as HeyGenSpeechRequest,
   HeyGenSpeechResult,
 } from '@api/services/integrations/heygen/heygen-speech.types';
@@ -78,7 +74,6 @@ import type {
   HeyGenConnectionRef,
 } from '@genfeedai/contracts/interfaces';
 import type { VideoProviderRequestState } from '@genfeedai/contracts/queue';
-import { sleep } from '@genfeedai/helpers/async/sleep';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -425,54 +420,21 @@ export class HeyGenService {
     return audioUrl;
   }
 
-  /** One synchronous audio request, retried only when HeyGen says it may be. */
-  private async postAudioModel(
+  private postAudioModel(
     url: string,
     body: unknown,
-    options: { headers: Record<string, string>; timeout: number },
+    options: HeyGenAudioRequest['options'],
     apiKey: string,
   ): Promise<unknown> {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    for (let attempt = 1; ; attempt += 1) {
-      let status: number;
-      let data: unknown;
-      let retryAfter: number | undefined;
-      try {
-        const response = await firstValueFrom(
-          this.httpService.post<unknown>(url, body, options),
-        );
-        this.recordSubmissionStatus(apiKey, response.status);
-        if (response.status >= 200 && response.status < 300)
-          return response.data;
-        status = response.status;
-        data = response.data;
-        retryAfter = readHeyGenRetryAfter(response.headers);
-      } catch (error: unknown) {
-        if (!isAxiosError(error) || !error.response) {
-          this.loggerService.error(`${caller} error`, {
-            errorType: error instanceof Error ? error.name : 'Unknown',
-          });
-          throw error;
-        }
-        status = error.response.status;
-        this.recordSubmissionStatus(apiKey, status);
-        data = error.response.data;
-        retryAfter = readHeyGenRetryAfter(error.response.headers);
-      }
-      if (
-        HEYGEN_SPEECH_RETRYABLE_STATUSES.has(status) &&
-        attempt < HEYGEN_SPEECH_MAX_ATTEMPTS
-      ) {
-        await sleep(HEYGEN_SPEECH_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1));
-        continue;
-      }
-      const { code, param } = readHeyGenErrorEnvelope(data);
-      this.loggerService.error(`${caller} error`, {
-        code: code ?? null,
-        status,
-      });
-      throw mapHeyGenSpeechFailure(status, code, param, retryAfter);
-    }
+    return postHeyGenAudio({
+      body,
+      caller: `${this.constructorName} ${CallerUtil.getCallerName()}`,
+      http: this.httpService,
+      logger: this.loggerService,
+      onStatus: (status) => this.recordSubmissionStatus(apiKey, status),
+      options,
+      url,
+    });
   }
 
   public async getVoices(
