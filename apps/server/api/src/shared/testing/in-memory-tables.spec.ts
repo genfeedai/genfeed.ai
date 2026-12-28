@@ -67,6 +67,8 @@ describe('in-memory tables', () => {
       ['a'],
     ],
     ['a value in a list', { tags: { has: 'new' } }, ['a']],
+    ['any of some values', { tags: { hasSome: ['none', 'new'] } }, ['a']],
+    ['none of some values', { tags: { hasSome: ['none'] } }, []],
     ['a related row', { channel: { is: { id: 'channel-1' } } }, ['a']],
   ])('finds the rows for %s', async (_name, where, expected) => {
     expect(await createWorld().ids({ where })).toEqual(expected);

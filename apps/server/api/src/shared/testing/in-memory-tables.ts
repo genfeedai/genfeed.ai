@@ -103,6 +103,7 @@ const SCALAR_OPERATORS: ReadonlySet<string> = new Set([
   'gt',
   'gte',
   'has',
+  'hasSome',
   'in',
   'lt',
   'lte',
@@ -140,6 +141,10 @@ function passes(value: unknown, operator: string, operand: unknown): boolean {
       return String(actual).includes(String(wanted));
     case 'has':
       return (actual as unknown[]).includes(wanted);
+    case 'hasSome':
+      return (operand as unknown[]).some((wantedItem) =>
+        (actual as unknown[]).includes(wantedItem),
+      );
     case 'in':
       return (operand as unknown[]).map(comparable).includes(actual);
     case 'notIn':
