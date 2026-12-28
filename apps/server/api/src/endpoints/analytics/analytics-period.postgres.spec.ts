@@ -235,7 +235,8 @@ describe.skipIf(!connectionString)('period measurements on PostgreSQL', () => {
       INSERT INTO post_analytics ("postId", platform, date, "organizationId", "brandId", "totalViews")
       SELECT 'export-' || n, 'TWITTER', '2026-01-03'::timestamp, 'org', 'brand', n FROM generate_series(1,4999) n;
       INSERT INTO post_analytics ("postId", platform, date, "organizationId", "brandId", "totalViews")
-      VALUES ('export-1', 'INSTAGRAM', '2026-01-03', 'org', 'brand', 500);`);
+      VALUES ('export-1', 'INSTAGRAM', '2026-01-03', 'org', 'brand', 500);
+      ANALYZE posts; ANALYZE post_analytics;`);
     const service = analyticsService();
     const destinations = new Map<string, string>();
     for (let i = 1; i <= 5000; i++) destinations.set(`export-${i}`, 'TWITTER');
