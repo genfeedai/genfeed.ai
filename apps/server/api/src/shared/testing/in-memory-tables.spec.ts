@@ -229,6 +229,28 @@ describe('in-memory tables', () => {
     ).toEqual([{ id: 'c' }, { id: 'b' }]);
   });
 
+  it('finds rows by a whole JSON value and by what a JSON list holds', async () => {
+    const tables = createInMemoryTables();
+    const prisma = createInMemoryPrisma(tables) as Client;
+    const job = { id: 'x', state: 'pending', tries: 1 };
+    tables.insert('post', { config: { jobs: [job] }, id: 'a' });
+    tables.insert('post', { config: { jobs: [] }, id: 'b' });
+    tables.insert('post', { config: null, id: 'c' });
+
+    const ids = async (config: Row) =>
+      (await prisma.post.findMany({
+        select: { id: true },
+        where: { config },
+      })) as Row[];
+    expect(await ids({ equals: { jobs: [job] } })).toEqual([{ id: 'a' }]);
+    expect(await ids({ equals: { jobs: [{ id: 'x' }] } })).toEqual([]);
+    const holding = (part: Row) => ({ array_contains: [part], path: ['jobs'] });
+    expect(await ids(holding({ id: 'x', state: 'pending' }))).toEqual([
+      { id: 'a' },
+    ]);
+    expect(await ids(holding({ id: 'x', state: 'done' }))).toEqual([]);
+  });
+
   it('finds a row by a unique key of one column', async () => {
     const tables = createInMemoryTables({ unique: { post: ['slug'] } });
     const prisma = createInMemoryPrisma(tables) as Client;

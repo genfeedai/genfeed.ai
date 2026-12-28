@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { uniqueViolation } from '@api/shared/testing/unique-violation.fixture';
 import { Prisma } from '@genfeedai/prisma';
 
@@ -78,7 +79,25 @@ const recordNotFound = (name: string): Error =>
 const comparable = (value: unknown): unknown =>
   value instanceof Date ? value.getTime() : value;
 
+/** Whether a JSON value holds all of another one, as `@>` in Postgres. */
+const jsonContains = (value: unknown, wanted: unknown): boolean => {
+  if (Array.isArray(wanted))
+    return (
+      Array.isArray(value) &&
+      wanted.every((part) => value.some((item) => jsonContains(item, part)))
+    );
+  if (isRow(wanted))
+    return (
+      isRow(value) &&
+      Object.entries(wanted).every(([key, part]) =>
+        jsonContains(value[key], part),
+      )
+    );
+  return value === wanted;
+};
+
 const SCALAR_OPERATORS: ReadonlySet<string> = new Set([
+  'array_contains',
   'contains',
   'endsWith',
   'gt',
@@ -99,7 +118,7 @@ const SCALAR_OPERATORS: ReadonlySet<string> = new Set([
 function passes(value: unknown, operator: string, operand: unknown): boolean {
   const actual = comparable(value ?? null);
   const wanted = comparable(isNullMarker(operand) ? null : operand);
-  if (operator === 'equals') return actual === wanted;
+  if (operator === 'equals') return isDeepStrictEqual(actual, wanted);
   const operators = [
     operator,
     ...(operator === 'not' && isRow(wanted) ? Object.keys(wanted) : []),
@@ -115,6 +134,8 @@ function passes(value: unknown, operator: string, operand: unknown): boolean {
             passes(value, nested, nestedOperand),
           )
         : actual !== wanted;
+    case 'array_contains':
+      return jsonContains(value, operand);
     case 'contains':
       return String(actual).includes(String(wanted));
     case 'has':
