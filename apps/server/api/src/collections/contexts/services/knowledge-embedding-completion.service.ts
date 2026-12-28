@@ -8,6 +8,7 @@ import { ContextEmbeddingProviderService } from '@api/collections/contexts/servi
 import { ContextEmbeddingQueueService } from '@api/collections/contexts/services/context-embedding-queue.service';
 import { ContextEmbeddingWriteService } from '@api/collections/contexts/services/context-embedding-write.service';
 import { softDeleteKnowledgeChunks } from '@api/collections/contexts/utils/knowledge-chunk.util';
+import { KNOWLEDGE_SOURCE_MAX_CHUNKS } from '@api/collections/contexts/utils/text-chunker.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
@@ -84,12 +85,10 @@ export class KnowledgeEmbeddingCompletionService {
   async stage(
     input: KnowledgeEmbeddingStageInput,
   ): Promise<KnowledgeEmbeddingManifest> {
-    if (
-      !input.admissionExecutionId ||
-      !input.initiatingActor ||
-      input.chunks.length > 200
-    )
+    if (!input.admissionExecutionId || !input.initiatingActor)
       throw new BadRequestException('Invalid Knowledge embedding admission');
+    if (input.chunks.length > KNOWLEDGE_SOURCE_MAX_CHUNKS)
+      throw new BadRequestException('Source text is too long to be indexed');
     input = {
       ...input,
       initiatingActor: parseWorkflowActor(
@@ -567,7 +566,7 @@ export class KnowledgeEmbeddingCompletionService {
       SELECT "id" FROM "context_entries"
       WHERE "organizationId" = ${version.organizationId} AND "knowledgeSourceId" = ${version.sourceId}
         AND "knowledgeSourceVersionId" = ${version.id} AND "isDeleted" = false
-      ORDER BY "id" ASC LIMIT 201 FOR UPDATE
+      ORDER BY "id" ASC LIMIT ${KNOWLEDGE_SOURCE_MAX_CHUNKS + 1} FOR UPDATE
     `);
     if (locked.length !== manifest.expectedChunkCount) return false;
     const rows = await tx.contextEntry.findMany({
@@ -579,7 +578,7 @@ export class KnowledgeEmbeddingCompletionService {
         isDeleted: false,
       },
       orderBy: { knowledgeChunkIndex: 'asc' },
-      take: 201,
+      take: KNOWLEDGE_SOURCE_MAX_CHUNKS + 1,
       select: {
         data: true,
         embeddingGeneration: true,

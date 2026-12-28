@@ -117,7 +117,7 @@ function fixture() {
     $queryRaw: vi
       .fn()
       .mockImplementation(async (query: Prisma.Sql) =>
-        query.sql.includes('LIMIT 201 FOR UPDATE')
+        query.sql.includes('SELECT "id" FROM "context_entries"')
           ? [{ id: entry.id }]
           : query.sql.includes('AS "valid"')
             ? [{ valid: true }]
@@ -389,7 +389,7 @@ describe('sealed Knowledge embedding generations', () => {
     );
     f.tx.contextEntry.findMany.mockResolvedValue([]);
     f.tx.$queryRaw.mockImplementation(async (query: Prisma.Sql) =>
-      query.sql.includes('LIMIT 201 FOR UPDATE')
+      query.sql.includes('SELECT "id" FROM "context_entries"')
         ? []
         : query.sql.includes('AS "valid"')
           ? [{ valid: true }]
@@ -487,7 +487,7 @@ describe('sealed Knowledge embedding generations', () => {
     );
     const queries = f.tx.$queryRaw.mock.calls.map(([query]) => query);
     const lockIndex = queries.findIndex((query) =>
-      query.sql.includes('LIMIT 201 FOR UPDATE'),
+      query.sql.includes('SELECT "id" FROM "context_entries"'),
     );
     const witnessIndex = queries.findIndex((query) =>
       query.sql.includes('jsonb_build_object'),
@@ -595,7 +595,7 @@ describe('sealed Knowledge embedding generations', () => {
     f.version.isCurrent = false;
     const original = f.tx.$queryRaw.getMockImplementation();
     f.tx.$queryRaw.mockImplementation(async (query: Prisma.Sql) =>
-      query.sql.includes('LIMIT 201 FOR UPDATE')
+      query.sql.includes('SELECT "id" FROM "context_entries"')
         ? [{ id: 'entry' }, { id: 'stray' }]
         : (original?.(query) ?? []),
     );
