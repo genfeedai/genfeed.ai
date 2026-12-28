@@ -3,6 +3,7 @@ import { CreateAgentTransferDto } from '@api/collections/agent-transfers/dto/cre
 import { AgentTransfersService } from '@api/collections/agent-transfers/services/agent-transfers.service';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { ErrorResponse } from '@api/helpers/utils/error-response/error-response.util';
@@ -31,6 +32,7 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
+@WithoutBrandLimit('own-conversation')
 @ApiTags('Agent Transfers')
 @FeatureFlag('agent')
 @Controller('agent/transfers')

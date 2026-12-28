@@ -29,6 +29,7 @@ import { postExecutionStateReadFilter } from '@genfeedai/contracts/api-types/con
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { Prisma } from '@genfeedai/prisma';
 import { compileActionContract } from '@genfeedai/workflows/engine';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** Runs a discovery through the contracts the engine enforces, up to the collect action. */
@@ -672,6 +673,31 @@ describe('AnalyticsSyncWorkflowService', () => {
         attempts: 1,
         dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE,
       },
+    );
+  });
+
+  it('keeps a sync of some brands apart from one of every brand', async () => {
+    const jobIdFor = async (brandIds?: string[], brandId?: string) => {
+      workflowQueue.queueSystemWorkflow.mockClear();
+      const queue = () =>
+        service.queueGenericSync({
+          brandId,
+          organizationId: 'org-1',
+          since: '2026-01-01',
+          userId: 'user-1',
+        });
+      await (brandIds ? runWithBrandLimit(brandIds, queue) : queue());
+      const jobId = workflowQueue.queueSystemWorkflow.mock.calls[0]?.[1];
+      return String(jobId).replace(/-\d+$/, '');
+    };
+
+    const some = await jobIdFor(['brand-1', 'brand-2']);
+    expect(some).not.toBe(await jobIdFor());
+    expect(some).not.toBe(await jobIdFor(['brand-1']));
+    expect(some).toBe(await jobIdFor(['brand-2', 'brand-1']));
+    // One brand gives the same work, whoever asks.
+    expect(await jobIdFor(['brand-1'], 'brand-1')).toBe(
+      await jobIdFor(undefined, 'brand-1'),
     );
   });
 

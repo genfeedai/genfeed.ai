@@ -53,7 +53,8 @@
       "lastRunFailed": "Last run failed",
       "paused": "Paused",
       "pausedAfterFailures": "Paused after {count, plural, one {# failed run} other {# failed runs}}",
-      "pausedLowCredits": "Paused: usage running low"
+      "pausedLowCredits": "Paused: usage running low",
+      "pausedWithoutBrand": "Paused: its person lost this brand"
     },
     "topUp": "Top up"
   },
@@ -210,6 +211,7 @@
     "needsYouFailures": "{count, plural, one {# consecutive run failed} other {# consecutive runs failed}}.",
     "needsYouLowCredits": "Paused because your usage is running low. The agent restarts by itself at its next run after you top up.",
     "pausedLowCredits": "Paused: usage running low",
+    "pausedWithoutBrand": "Paused: its person lost this brand",
     "statusActive": "Active",
     "statusInactive": "Inactive",
     "topUp": "Top up",

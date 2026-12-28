@@ -81,6 +81,7 @@ export const postAttributes = createEntityAttributes([
   'url',
   'retryCount',
   'lastAttemptAt',
+  'nextScheduledDate',
   'targetError',
   'targetSettings',
   'parentId',

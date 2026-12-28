@@ -18,6 +18,7 @@ import {
 import type { Invitation, Member, Prisma, User } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -336,7 +337,7 @@ export class InvitationService {
     invitationId: string,
     organizationId: string,
   ): Promise<InvitationView> {
-    const invitation = await this.getInvitationForOrganization(
+    const invitation = await this.getInvitationToChange(
       invitationId,
       organizationId,
     );
@@ -363,7 +364,7 @@ export class InvitationService {
     /** Brands for an invitation that grants none; the caller has validated them. */
     brandIds?: string[];
   }): Promise<InvitationView> {
-    const invitation = await this.getInvitationForOrganization(
+    const invitation = await this.getInvitationToChange(
       input.invitationId,
       input.organizationId,
     );
@@ -642,6 +643,29 @@ export class InvitationService {
       throw new NotFoundException('Invitation');
     }
 
+    return invitation;
+  }
+
+  /**
+   * The invitation for a caller about to change it. A caller limited to some
+   * brands may only change one that gives access to nothing else.
+   */
+  private async getInvitationToChange(
+    invitationId: string,
+    organizationId: string,
+  ): Promise<Invitation> {
+    const invitation = await this.getInvitationForOrganization(
+      invitationId,
+      organizationId,
+    );
+    const limit = getBrandLimit();
+    if (
+      limit &&
+      (invitation.brandIds.length === 0 ||
+        invitation.brandIds.some((id) => !limit.includes(id)))
+    ) {
+      throw new NotFoundException('Invitation');
+    }
     return invitation;
   }
 

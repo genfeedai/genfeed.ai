@@ -241,8 +241,10 @@ export class ClipperHandoffWorkflowService implements OnModuleInit {
     const videoUrl = this.resolveClipVideoUrl(clipperResult);
     const ingredientId = this.requireLinkedIngredientId(clipperResult);
     const durationFrames = this.resolveClipDurationFrames(clipperResult);
+    // The edit stays in the brand of the clip, whichever brand is open.
+    const brandId = ownedProject.brandId ?? input.brandId;
     const editorProject = await this.editorProjectsService.create({
-      ...(input.brandId ? { brandId: input.brandId } : {}),
+      ...(brandId ? { brandId } : {}),
       config: {
         clipperHandoff: {
           clipperProjectId: input.projectId,

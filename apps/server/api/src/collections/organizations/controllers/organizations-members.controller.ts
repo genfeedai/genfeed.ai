@@ -1,5 +1,6 @@
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 /**
  * Organizations Members Controller
  * Handles organization membership management:
@@ -63,6 +64,7 @@ import type { Request } from 'express';
 
 const TRAILING_SLASH_PATTERN = /\/$/;
 
+@WithoutBrandLimit('organization-directory')
 @AutoSwagger()
 @ApiTags('organizations')
 @ApiBearerAuth()
@@ -353,6 +355,7 @@ export class OrganizationsMembersController {
       actorRole: actorRoleKey
         ? resolveApiKeyEffectiveMemberRole(user, actorRoleKey as MemberRole)
         : null,
+      isBrandLimited: user.allowedBrandIds !== undefined,
       isSuperAdmin,
     });
   }

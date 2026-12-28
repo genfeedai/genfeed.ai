@@ -35,7 +35,10 @@ import minimaxH3HighspeedOpenapi from '@api/services/prompt-builder/builders/rep
 import minimaxH3LiteOpenapi from '@api/services/prompt-builder/builders/replicate/fixtures/minimax-h3-lite.schema.json';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelProvider } from '@genfeedai/contracts';
-import { KLING_45_OFFER } from '@genfeedai/contracts/constants';
+import {
+  KLING_45_OFFER,
+  LYRIA_PRO_OFFER,
+} from '@genfeedai/contracts/constants';
 import {
   hashReviewedRateSheetEntry,
   REVIEWED_RATE_SHEET_ENTRIES,
@@ -539,6 +542,8 @@ async function seedEntry(
       key: true,
       provider: true,
       providerInputSchema: true,
+      isDiscovered: true,
+      reviewStatus: true,
       reviewedProviderContractVersion: true,
     },
     where: {
@@ -551,9 +556,30 @@ async function seedEntry(
   });
   if (!model) return false;
 
+  // Older manual disables can look exactly like untouched discoveries.
+  // Only the reviewed Lyria association is eligible for automatic activation.
+  const isLyriaOffer =
+    model.key === LYRIA_PRO_OFFER.executionModelKey &&
+    model.endpoint === LYRIA_PRO_OFFER.endpoint &&
+    model.provider === LYRIA_PRO_OFFER.provider &&
+    entry.endpoint === model.endpoint &&
+    entry.provider === model.provider;
+  if (isLyriaOffer && model.reviewStatus === 'rejected') return false;
+
   const endpoint = model.endpoint || entry.endpoint;
   const version = hashReviewedRateSheetEntry(entry);
   const isForced = options.reviewedBy !== undefined;
+  // First curation must claim a discovery draft in the same write that
+  // approves its rates. Later, an inactive approval cannot be distinguished
+  // from a deliberate operator disable, even if it has no named reviewer.
+  const adoptDraft =
+    isLyriaOffer &&
+    !isForced &&
+    model.isDiscovered &&
+    model.reviewStatus === 'pending' &&
+    (model.reviewedProviderContractVersion === null ||
+      model.reviewedProviderContractVersion === version);
+
   const fliqSchema =
     entry.provider === 'fliq' ? FLIQ_SCHEMA_FIXTURES[endpoint] : undefined;
   const refreshFliq = Boolean(
@@ -568,11 +594,12 @@ async function seedEntry(
   if (
     model.reviewedProviderContractVersion === version &&
     !isForced &&
-    !refreshFliq
+    !refreshFliq &&
+    !adoptDraft
   )
     return false;
 
-  if (model.reviewedProviderContractVersion && !isForced) {
+  if (model.reviewedProviderContractVersion && !isForced && !adoptDraft) {
     const reviewed = await prisma.modelProviderContract.findUnique({
       where: {
         provider_endpoint_version: {
@@ -625,7 +652,8 @@ async function seedEntry(
       : SCHEMA_FIXTURES[entry.endpoint];
   // Fliq input schemas ship with the rate sheet, so a refresh replaces the
   // stored schema instead of keeping it.
-  const hasSchema = !isEmptySchema(model.providerInputSchema) && !refreshFliq;
+  const hasSchema =
+    !isEmptySchema(model.providerInputSchema) && !refreshFliq && !adoptDraft;
   // A contract is never promoted without an output schema: take it from the
   // shipped fixture, else from the latest provider contract observed for this
   // endpoint. With neither the model stays red.
@@ -721,7 +749,7 @@ async function seedEntry(
     reviewedAt,
     reviewedBy: options.reviewedBy ?? RATE_SHEET_REVIEWER,
   };
-  await prisma.modelProviderContract.upsert({
+  const contract = await prisma.modelProviderContract.upsert({
     create: {
       billingUnit: entry.rates[0]?.unit ?? null,
       conditionalDimensions: conditionalDimensions(
@@ -762,6 +790,18 @@ async function seedEntry(
     update: isForced ? refreshed : {},
     where: { provider_endpoint_version: identity },
   });
+  if (adoptDraft) {
+    const stored = parseContractReviewedPricing(
+      { endpoint, isFree: model.isFree, provider: entry.provider },
+      contract,
+    );
+    if (
+      contract.reviewedBy !== RATE_SHEET_REVIEWER ||
+      !stored ||
+      hashReviewedRateSheetEntry(stored) !== version
+    )
+      return false;
+  }
   // The reviewer is matched in the write itself: an operator may have approved
   // this contract since it was read, and a schema refresh never replaces that.
   if (refreshFliq && !isForced) {
@@ -780,11 +820,50 @@ async function seedEntry(
       return false;
     }
   }
+  const conditions: Prisma.ModelWhereInput[] = platformTenantProof();
+  if (isLyriaOffer) conditions.push({ reviewStatus: model.reviewStatus });
+  if (adoptDraft)
+    conditions.push({
+      key: model.key,
+      endpoint,
+      provider: entry.provider,
+      isActive: false,
+      isDefault: false,
+      isLegacy: false,
+      lifecycle: 'AVAILABLE',
+      isDiscovered: true,
+      // Do not clear a newer observation awaiting review on a priced draft.
+      ...(model.reviewedProviderContractVersion
+        ? { pendingProviderContractVersion: null }
+        : {}),
+      reviewedAt: null,
+      rejectionReason: null,
+      reviewedBy: null,
+      operatorOverriddenFields: { isEmpty: true },
+      providerContracts: {
+        some: {
+          ...identity,
+          pricing: { equals: contract.pricing as Prisma.InputJsonValue },
+          mappingStatus: 'supported',
+          reviewStatus: 'approved',
+          reviewedBy: RATE_SHEET_REVIEWER,
+        },
+      },
+    });
   // Compare-and-set on the pointer we read: if an operator approved something
   // since, the sheet does not overwrite it.
   const promoted = await prisma.model.updateMany({
     data: {
       endpoint,
+      ...(adoptDraft
+        ? {
+            isActive: true,
+            isPublic: false,
+            isDiscovered: false,
+            category: 'music',
+            pricingType: 'conditional',
+          }
+        : {}),
       ...(hasSchema || !fixture
         ? {}
         : {
@@ -809,7 +888,7 @@ async function seedEntry(
         : {}),
     },
     where: {
-      AND: platformTenantProof(),
+      AND: conditions,
       id: model.id,
       isDeleted: false,
       organizationId: null,

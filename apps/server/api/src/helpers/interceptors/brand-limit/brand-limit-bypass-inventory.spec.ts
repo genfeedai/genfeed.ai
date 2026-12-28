@@ -107,6 +107,9 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
   'collections/evaluations/services/content-evaluation-projection.service.ts': {
     'checked-records': 1,
   },
+  'collections/outliers/services/breakout-baseline-receipt.util.ts': {
+    'checked-records': 1,
+  },
   'collections/outliers/services/outlier-inputs.service.ts': {
     'checked-records': 1,
   },
@@ -141,6 +144,14 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
   'collections/workflows/services/workflow-webhook.service.ts': {
     'checked-records': 1,
   },
+  // Queues work that is not the caller's: clean-up after a run, and mail about
+  // the person's account.
+  'collections/workflows/services/workflow-artifact-lifecycle.service.ts': {
+    'across-brands': 1,
+  },
+  'services/lifecycle-emails/lifecycle-email-workflow.service.ts': {
+    'across-brands': 1,
+  },
   // Looks for a personal skill of the same name, which has no brand.
   'collections/skills/services/skill-package-import.ts': {
     'brand-filtered': 1,
@@ -149,9 +160,10 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
   'collections/workflow-executions/services/workflow-execution-charges.util.ts':
     { 'brand-filtered': 1 },
   // What decides a run's own limit: the saved version, schedule, strategy and
-  // key, and the execution's stored brands. Only brand ids come back.
+  // key, the execution's stored brands, and those its starter still has. Only
+  // brand ids come back.
   'collections/workflow-executions/services/run-brand-limit.util.ts': {
-    'across-brands': 2,
+    'across-brands': 3,
   },
   'collections/workflow-executions/services/review-gate-claim.util.ts': {
     'checked-records': 3,

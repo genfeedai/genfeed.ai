@@ -65,6 +65,33 @@ describe('TwitterAnalyticsService', () => {
     );
   });
 
+  it('keeps a snapshot credit refusal visible even when tweet metrics succeed', async () => {
+    const events: string[] = [];
+    const analytics = new TwitterAnalyticsService(
+      logger,
+      new TwitterResponseMapper(),
+      resolveDefaultClient,
+      {
+        refused: () => {
+          events.push('refused');
+        },
+        recovered: () => {
+          events.push('recovered');
+        },
+        llmFailure: vi.fn(),
+      },
+    );
+    mockUserClient(
+      [{ data: [tweet('t1')] }],
+      Object.assign(new Error('CreditsDepleted'), {
+        code: 402,
+        data: { title: 'CreditsDepleted' },
+      }),
+    );
+    await analytics.getMediaAnalyticsBatch(['t1'], 'token');
+    expect(events).toEqual(['recovered', 'refused']);
+  });
+
   it('passes a 401 to the refresh handler without logging a terminal failure', async () => {
     const rejection = Object.assign(new Error('Unauthorized'), { code: 401 });
     mockUserGet.mockRejectedValueOnce(rejection);

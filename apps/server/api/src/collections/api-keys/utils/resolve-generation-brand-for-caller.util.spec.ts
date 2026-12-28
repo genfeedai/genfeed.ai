@@ -77,6 +77,26 @@ describe('resolveGenerationBrandIdForCaller', () => {
       expect(apiKeysService.findOne).not.toHaveBeenCalled();
     });
 
+    it('never puts work asked for in one brand into another', async () => {
+      stubValidBrands(['ambient-brand', 'current-brand']);
+      membersService.findOne.mockResolvedValue({
+        currentBrandId: 'current-brand',
+      });
+
+      await expect(
+        resolveGenerationBrandIdForCaller({
+          ...messages,
+          explicitBrandId: 'deleted-brand',
+          services: services(),
+          user: {
+            brandId: 'ambient-brand',
+            id: userId,
+            organizationId,
+          },
+        }),
+      ).rejects.toThrow('Brand not found');
+    });
+
     it('falls back to the ambient user.brandId when it validates', async () => {
       stubValidBrands(['ambient-brand']);
 
@@ -172,7 +192,7 @@ describe('resolveGenerationBrandIdForCaller', () => {
             organizationId,
           },
         }),
-      ).rejects.toThrow(new BadRequestException('no api key default brand'));
+      ).rejects.toThrow('Brand not found');
     });
 
     it("falls back to the key owner's member currentBrandId when the key has no valid default brand", async () => {

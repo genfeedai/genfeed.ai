@@ -17,7 +17,6 @@ import { TaskReviewAccessService } from '@api/collections/tasks/services/task-re
 import { applyTaskReviewTransition } from '@api/collections/tasks/services/task-review-transition.util';
 import { TasksService } from '@api/collections/tasks/services/tasks.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -64,7 +63,6 @@ import type { Request } from 'express';
 
 @ApiTags('Tasks')
 @AutoSwagger()
-@AssignedBrandsOnly('content')
 @Controller('tasks')
 export class TasksController extends BaseCRUDController<
   TaskDocument,
@@ -94,7 +92,17 @@ export class TasksController extends BaseCRUDController<
     @Body() createDto: CreateTaskDto,
   ): Promise<JsonApiSingleResponse> {
     const organizationId = user.organizationId;
-    const brandId = createDto.brandId ?? user.brandId;
+    // Inside the caller's own brands: a parent of another brand is not found.
+    const parent = createDto.parentId
+      ? await this.tasksService.findOneSelect(
+          scopedWhere(organizationId, { id: createDto.parentId }),
+          { brandId: true },
+        )
+      : null;
+    if (createDto.parentId && !parent) {
+      throw new NotFoundException('Task', createDto.parentId);
+    }
+    const brandId = createDto.brandId ?? parent?.brandId ?? user.brandId;
     if (createDto.brandId) {
       await assertOrganizationBrand(
         this.prisma,

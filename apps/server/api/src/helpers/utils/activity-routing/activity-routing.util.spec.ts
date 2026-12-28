@@ -17,7 +17,9 @@ describe('ActivityRoutingUtil', () => {
       processingKey: ActivityKey.VIDEO_PROCESSING,
       activityKey: ActivityKey.VIDEO_GENERATED,
     });
-    expect(getFailureActivityRouting(IngredientCategory.AVATAR)).toMatchObject({
+    expect(
+      getFailureActivityRouting({ category: IngredientCategory.AVATAR }),
+    ).toMatchObject({
       processingKey: ActivityKey.VIDEO_PROCESSING,
       activityKey: ActivityKey.VIDEO_FAILED,
     });
@@ -27,7 +29,9 @@ describe('ActivityRoutingUtil', () => {
       processingKey: ActivityKey.VOICE_PROCESSING,
       activityKey: ActivityKey.VOICE_GENERATED,
     });
-    expect(getFailureActivityRouting(IngredientCategory.VOICE)).toMatchObject({
+    expect(
+      getFailureActivityRouting({ category: IngredientCategory.VOICE }),
+    ).toMatchObject({
       processingKey: ActivityKey.VOICE_PROCESSING,
       activityKey: ActivityKey.VOICE_FAILED,
     });
@@ -168,7 +172,9 @@ describe('ActivityRoutingUtil', () => {
 
   describe('getFailureActivityRouting', () => {
     it('should return video failure routing', () => {
-      const result = getFailureActivityRouting(IngredientCategory.VIDEO);
+      const result = getFailureActivityRouting({
+        category: IngredientCategory.VIDEO,
+      });
 
       expect(result).toEqual({
         activityKey: ActivityKey.VIDEO_FAILED,
@@ -178,7 +184,9 @@ describe('ActivityRoutingUtil', () => {
     });
 
     it('should return image failure routing', () => {
-      const result = getFailureActivityRouting(IngredientCategory.IMAGE);
+      const result = getFailureActivityRouting({
+        category: IngredientCategory.IMAGE,
+      });
 
       expect(result).toEqual({
         activityKey: ActivityKey.IMAGE_FAILED,
@@ -188,7 +196,9 @@ describe('ActivityRoutingUtil', () => {
     });
 
     it('should return music failure routing', () => {
-      const result = getFailureActivityRouting(IngredientCategory.MUSIC);
+      const result = getFailureActivityRouting({
+        category: IngredientCategory.MUSIC,
+      });
 
       expect(result).toEqual({
         activityKey: ActivityKey.MUSIC_FAILED,
@@ -197,14 +207,27 @@ describe('ActivityRoutingUtil', () => {
       });
     });
 
+    it.each([
+      [IngredientCategory.IMAGE, 'isReframe', ActivityKey.IMAGE_REFRAME_FAILED],
+      [IngredientCategory.IMAGE, 'isUpscale', ActivityKey.IMAGE_UPSCALE_FAILED],
+      [IngredientCategory.VIDEO, 'isReframe', ActivityKey.VIDEO_REFRAME_FAILED],
+      [IngredientCategory.VIDEO, 'isUpscale', ActivityKey.VIDEO_UPSCALE_FAILED],
+    ])('keeps the operation of a failed %s with %s', (category, flag, key) => {
+      expect(
+        getFailureActivityRouting({ category, [flag]: true })?.activityKey,
+      ).toBe(key);
+    });
+
     it('should return null for unsupported category', () => {
-      const result = getFailureActivityRouting('unknown-category');
+      const result = getFailureActivityRouting({
+        category: 'unknown-category',
+      });
 
       expect(result).toBeNull();
     });
 
     it('should handle string category values', () => {
-      const result = getFailureActivityRouting('image');
+      const result = getFailureActivityRouting({ category: 'image' });
 
       expect(result?.activityKey).toBe(ActivityKey.IMAGE_FAILED);
     });

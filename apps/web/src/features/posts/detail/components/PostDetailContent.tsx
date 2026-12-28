@@ -4,8 +4,9 @@ import {
   CredentialPlatform,
   PageScope,
   type Platform,
+  TargetExecutionState,
 } from '@genfeedai/contracts';
-import { isRefusedSchedule } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import { needsScheduleRecovery } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type {
   IIngredient,
   IPost,
@@ -264,7 +265,9 @@ export default function PostDetailContent({
     <div className="flex flex-1 flex-col gap-4">
       {post.credentialId &&
       post.platform &&
-      !isRefusedSchedule(post.targetExecutionState, post.targetError) ? (
+      ((post.isConvertingVideo &&
+        post.targetExecutionState === TargetExecutionState.SCHEDULED) ||
+        !needsScheduleRecovery(post, Date.now())) ? (
         <ChannelVideoAlerts
           channels={[
             { credentialId: post.credentialId, platform: post.platform },

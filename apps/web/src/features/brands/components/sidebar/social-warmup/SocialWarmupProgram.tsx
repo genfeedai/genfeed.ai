@@ -18,15 +18,15 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { ServicesService } from '@services/external/services.service';
 import Card from '@ui/card/Card';
+import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
-import { Avatar } from '@ui/primitives/avatar';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Progress } from '@ui/primitives/progress';
-import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
+import { CalendarCheck, ListChecks } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSocialWarmupEnrollment } from '@/features/brands/hooks/use-social-warmup-enrollment/use-social-warmup-enrollment';
@@ -39,22 +39,12 @@ import {
   resolveWarmupCheck,
 } from './social-warmup.helpers';
 
-const LEADING_AT_SIGN_PATTERN = /^@/;
-
 const STATE_MESSAGE_KEYS = {
   healthy: 'state.healthy',
   not_started: 'state.not_started',
   risky: 'state.risky',
   warming: 'state.warming',
 } as const;
-
-function getConnectionLabel(
-  name?: string | null,
-  handle?: string | null,
-  platform?: string,
-): string {
-  return name || handle || platform || 'Account';
-}
 
 function formatRefreshTime(value: string | null): string | null {
   if (!value) {
@@ -232,15 +222,6 @@ export default function SocialWarmupProgram({
     setFocusedCheckId(itemId);
   }
 
-  const label = getConnectionLabel(
-    connection.name ?? health?.label,
-    connection.handle ?? health?.handle,
-    platform,
-  );
-  const handle = (connection.handle ?? health?.handle ?? '').replace(
-    LEADING_AT_SIGN_PATTERN,
-    '',
-  );
   const platformLabel = formatPlatformLabel(platform) ?? platform;
   const lastRefreshLabel = formatRefreshTime(model?.lastRefreshAt ?? null);
 
@@ -305,29 +286,13 @@ export default function SocialWarmupProgram({
     : STATE_MESSAGE_KEYS.warming;
   return (
     <section className="space-y-4" aria-label={translate('programTitle')}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <Avatar
-            alt={`${label} profile picture`}
-            name={label}
-            size="lg"
-            src={connection.avatarUrl}
-          />
-          <div className="min-w-0">
-            <h3 className="truncate text-sm font-medium">{label}</h3>
-            <p className="truncate text-xs text-muted-foreground">
-              {handle ? translate('accountHandle', { handle }) : platformLabel}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="warning">{translate(readinessKey)}</Badge>
-          {health ? (
-            <span className="text-xs text-muted-foreground">
-              {translate('score', { score: health.score })}
-            </span>
-          ) : null}
-        </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant="warning">{translate(readinessKey)}</Badge>
+        {health ? (
+          <span className="text-xs text-muted-foreground">
+            {translate('score', { score: health.score })}
+          </span>
+        ) : null}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -436,14 +401,22 @@ export default function SocialWarmupProgram({
         </Alert>
       ) : null}
 
-      <SegmentedControl
-        ariaLabel={translate('programTitle')}
-        onValueChange={setView}
+      <ViewMenu
+        activeView={view}
+        onChange={setView}
         options={[
-          { label: translate('today'), value: 'today' },
-          { label: translate('fullBlueprint'), value: 'full' },
+          {
+            icon: <CalendarCheck />,
+            label: translate('today'),
+            type: 'today',
+          },
+          {
+            icon: <ListChecks />,
+            label: translate('fullBlueprint'),
+            type: 'full',
+          },
         ]}
-        value={view}
+        trigger="label"
       />
       <div className={view === 'today' ? 'space-y-2' : 'space-y-4'}>
         {view === 'today' ? (

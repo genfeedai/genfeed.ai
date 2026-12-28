@@ -14,6 +14,7 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
 import { useQueryClient } from '@tanstack/react-query';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import { ListRowFrame } from '@ui/lists/list-row/ListRow';
 import Loading from '@ui/loading/default/Loading';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
@@ -390,15 +391,17 @@ export default function SettingsIntegrationsPage() {
           <AlertDescription>
             <p>{translate('byokUpgrade.description')}</p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <Button
-                asChild
-                variant={ButtonVariant.DEFAULT}
-                withWrapper={false}
-              >
-                <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
-                  {translate('byokUpgrade.action')}
-                </Link>
-              </Button>
+              <BuyerOnly>
+                <Button
+                  asChild
+                  variant={ButtonVariant.DEFAULT}
+                  withWrapper={false}
+                >
+                  <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
+                    {translate('byokUpgrade.action')}
+                  </Link>
+                </Button>
+              </BuyerOnly>
             </div>
           </AlertDescription>
         </Alert>

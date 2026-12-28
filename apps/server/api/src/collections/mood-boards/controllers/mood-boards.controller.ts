@@ -3,7 +3,6 @@ import { UpdateMoodBoardDto } from '@api/collections/mood-boards/dto/update-mood
 import { MoodBoardsService } from '@api/collections/mood-boards/services/mood-boards.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -30,7 +29,6 @@ import type { Request } from 'express';
 
 @AutoSwagger()
 @FeatureFlag('library_canvas')
-@AssignedBrandsOnly('content')
 @Controller('mood-boards')
 export class MoodBoardsController {
   private readonly constructorName: string = String(this.constructor.name);

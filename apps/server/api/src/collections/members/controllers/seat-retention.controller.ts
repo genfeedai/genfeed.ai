@@ -2,6 +2,7 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { SeatRetentionService } from '@api/collections/members/services/seat-retention.service';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -25,6 +26,7 @@ export class RetentionChoiceDto {
   readonly memberIds!: string[];
 }
 
+@WithoutBrandLimit('own-account')
 @AutoSwagger()
 @Controller('members/me/seat-retention')
 @UseGuards(RolesGuard)

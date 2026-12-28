@@ -96,7 +96,10 @@ import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import { getBrandLimit } from '@libs/prisma/brand-limit.context';
+import {
+  type BrandLimit,
+  getFullBrandLimit,
+} from '@libs/prisma/brand-limit.context';
 import {
   BadRequestException,
   InternalServerErrorException,
@@ -484,8 +487,11 @@ describe('AgentToolExecutorService', () => {
       }),
     };
     const workflowExecutionsService = {
-      findAll: vi.fn().mockResolvedValue({ docs: [] }),
+      findCustomerPage: vi.fn().mockResolvedValue({ docs: [] }),
       findOne: vi.fn().mockResolvedValue(null),
+      withCharges: vi.fn(
+        async (_organizationId: string, runs: unknown[]) => runs,
+      ),
       findOneSelect: delegateFindOneSelect(),
     };
     const trendsService = {
@@ -1028,9 +1034,13 @@ describe('AgentToolExecutorService', () => {
       trendsService as never,
       { listChoices: vi.fn().mockResolvedValue([]) } as never,
       {
-        listOutlierPage: vi
-          .fn()
-          .mockResolvedValue({ docs: [], limit: 10, page: 1, totalDocs: 0 }),
+        listOutlierPage: vi.fn().mockResolvedValue({
+          captionOpenings: null,
+          docs: [],
+          limit: 10,
+          page: 1,
+          totalDocs: 0,
+        }),
       } as never,
     );
     const generationGateway = {
@@ -3691,12 +3701,15 @@ describe('AgentToolExecutorService', () => {
     const { analyticsService, service } = createService();
     Object.assign(service, {
       brandAccessService: {
-        memberBrandLimit: async () => ({ brandIds: ['brand-assigned'] }),
+        memberBrandLimit: async () => ({
+          brandIds: ['brand-assigned'],
+          heldByUserId: testId('user'),
+        }),
       },
     });
-    let limit: readonly string[] | undefined;
+    let limit: BrandLimit | undefined;
     analyticsService.getOverview.mockImplementationOnce(async () => {
-      limit = getBrandLimit();
+      limit = getFullBrandLimit();
       return { totalPosts: 1 };
     });
 
@@ -3707,7 +3720,10 @@ describe('AgentToolExecutorService', () => {
     );
 
     expect(result.success).toBe(true);
-    expect(limit).toEqual(['brand-assigned']);
+    expect(limit).toMatchObject({
+      brandIds: ['brand-assigned'],
+      heldByUserId: testId('user'),
+    });
   });
 
   it.each([
@@ -3744,6 +3760,66 @@ describe('AgentToolExecutorService', () => {
             'No brand is assigned to you. Ask an owner or admin for access.',
           success: false,
         });
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
+
+  it.each([
+    ['get_posts', {}],
+    ['get_analytics', { period: '30d' }],
+    ['capture_memory', { content: 'Use short openings.', kind: 'winner' }],
+  ] as const)(
+    'answers %s in an app chat for a brand the member lacks as for an unknown one',
+    async (toolName, parameters) => {
+      const brands = [testId('assigned'), testId('sibling')];
+      const [assigned, sibling] = brands;
+      const { service, systemWorkflowRunner } = createService();
+      Object.assign(service, {
+        brandAccessService: brandAccessFixture(
+          asPrismaService({
+            brand: {
+              findFirst: async ({
+                where: {
+                  AND: [reach, { id }],
+                },
+              }: {
+                where: {
+                  AND: [{ id?: { in: string[] } }, { id: string }];
+                };
+              }) =>
+                brands.includes(id) && (reach.id?.in.includes(id) ?? true)
+                  ? { id }
+                  : null,
+            },
+            member: {
+              findFirst: async () => ({
+                brands: [{ id: assigned }],
+                role: { key: MemberRole.CREATOR },
+              }),
+            },
+          }),
+        ),
+      });
+      const ask = (brandId: string) =>
+        service.executeTool(
+          toolName,
+          { ...parameters, brandId },
+          scopedContext(assigned),
+        );
+      vi.stubEnv('GENFEED_CLOUD', 'true');
+      try {
+        const refused = await ask(sibling);
+
+        expect(refused).toMatchObject({
+          error: 'Brand access denied',
+          success: false,
+        });
+        expect(refused).toEqual(await ask(testId('unknown')));
+        expect(systemWorkflowRunner.runWorkflow).not.toHaveBeenCalled();
+        // The member's own brand gets past the same check.
+        expect((await ask(assigned)).error).not.toBe('Brand access denied');
       } finally {
         vi.unstubAllEnvs();
       }
@@ -5422,7 +5498,12 @@ describe('AgentToolExecutorService', () => {
     expect(result.data).toEqual({
       count: 2,
       newestUpdatedAt: updatedAt.toISOString(),
+      captionOpenings: null,
+      topicScope:
+        'Cached market topics refreshed within the window, including last-good results.',
       note: 'The organization has no brand, so this is the shared market feed, not a niche.',
+      captionOpeningsNote:
+        'Select one outlierNiche to compare caption openings.',
       outlierPaging: { niche: null, page: 1, pageSize: 10, total: 0 },
       outliers: [],
       relevance: 'market',
@@ -5452,12 +5533,11 @@ describe('AgentToolExecutorService', () => {
           'Behind-the-scenes product build · score 78',
         ],
         primaryCta: {
-          href: '/discovery/trends',
+          href: '/discovery/trends?source=trends&relevance=market',
           label: 'Open trends',
         },
         status: 'completed',
-        summaryText:
-          'Loaded 2 TikTok trends from the cached corpus. Open Discovery trends to review the strongest hooks and decide what to remix.',
+        summaryText: 'Found 2 cached TikTok topics.',
         title: 'TikTok trends loaded',
         type: 'completion_summary_card',
       }),
@@ -5496,7 +5576,11 @@ describe('AgentToolExecutorService', () => {
     expect(result.data).toEqual({
       count: 0,
       newestUpdatedAt: null,
+      captionOpenings: null,
+      topicScope:
+        'Cached market topics refreshed within the window, including last-good results.',
       note: 'The organization has no brand, so this is the shared market feed, not a niche.',
+      captionOpeningsNote: 'The outlier library does not cover this platform.',
       outliers: [],
       relevance: 'market',
       timeframe: '24h',
@@ -5510,7 +5594,7 @@ describe('AgentToolExecutorService', () => {
           'Live fetch fallback is disabled for this tool',
         ],
         summaryText:
-          'No YouTube trends are available in the cached corpus right now. Open Discovery trends to confirm source coverage before retrying this task.',
+          'No cached topics matched. Open Trends to review filters and source coverage.',
         title: 'YouTube trends unavailable',
         type: 'completion_summary_card',
       }),
@@ -5542,7 +5626,12 @@ describe('AgentToolExecutorService', () => {
     expect(result.data).toEqual({
       count: 0,
       newestUpdatedAt: null,
+      captionOpenings: null,
+      topicScope:
+        'Cached market topics refreshed within the window, including last-good results.',
       note: 'The organization has no brand, so this is the shared market feed, not a niche.',
+      captionOpeningsNote:
+        'Select one outlierNiche to compare caption openings.',
       outlierPaging: { niche: null, page: 1, pageSize: 10, total: 0 },
       outliers: [],
       relevance: 'market',
@@ -5557,12 +5646,12 @@ describe('AgentToolExecutorService', () => {
           'Live fetch fallback is disabled for this tool',
         ],
         primaryCta: {
-          href: '/discovery/trends',
+          href: '/discovery/trends?source=trends&relevance=market',
           label: 'Open trends',
         },
         status: 'completed',
         summaryText:
-          'No TikTok trends are available in the cached corpus right now. Open Discovery trends to confirm source coverage before retrying this task.',
+          'No cached topics matched. Open Trends to review filters and source coverage.',
         title: 'TikTok trends unavailable',
         type: 'completion_summary_card',
       }),
@@ -6835,9 +6924,13 @@ describe('AgentToolExecutorService', () => {
         } as never,
         { listChoices: vi.fn().mockResolvedValue([]) } as never,
         {
-          listOutlierPage: vi
-            .fn()
-            .mockResolvedValue({ docs: [], limit: 10, page: 1, totalDocs: 0 }),
+          listOutlierPage: vi.fn().mockResolvedValue({
+            captionOpenings: null,
+            docs: [],
+            limit: 10,
+            page: 1,
+            totalDocs: 0,
+          }),
         } as never,
       ),
       new AgentProactiveToolHandler(
@@ -7192,6 +7285,46 @@ describe('AgentToolExecutorService', () => {
       href: `/automation/workflows/${result.data?.id}`,
       label: 'Open workflow',
     });
+  });
+
+  it('installs nothing when the brand named for a seeded template is not found', async () => {
+    const {
+      brandsService,
+      service,
+      workflowInstallCacheService,
+      workflowsService,
+    } = createService();
+    const organizationId = testId('org2');
+    const sourceActionId = 'workflow-install-source-action-1';
+    workflowInstallCacheService.get.mockResolvedValueOnce({
+      organizationId,
+      sourceActionId,
+      threadId: '',
+      toolName: 'install_official_workflow',
+    });
+    brandsService.findOne.mockResolvedValue(null);
+
+    const result = await service.executeTool(
+      'install_official_workflow',
+      {
+        brandId: testId('deletedbrand'),
+        sourceActionId,
+        sourceId: 'social-media-video-series',
+        sourceName: 'Social Media Video Series',
+        sourceType: 'seeded-template',
+      },
+      {
+        confirmationOrigin: 'thread-ui-action',
+        organizationId,
+        userId: testId('user'),
+      },
+    );
+
+    expect(result).toMatchObject({
+      error: 'Brand is not available in this organization',
+      success: false,
+    });
+    expect(workflowsService.createWorkflow).not.toHaveBeenCalled();
   });
 
   it('rejects an install confirmation whose sourceActionId does not match a pending confirmation', async () => {
@@ -7758,7 +7891,7 @@ describe('AgentToolExecutorService', () => {
 
   it('get_workflow_runs returns scoped run history from the workflow executions service', async () => {
     const { service, workflowExecutionsService } = createService();
-    workflowExecutionsService.findAll.mockResolvedValue({
+    workflowExecutionsService.findCustomerPage.mockResolvedValue({
       docs: [{ id: 'run-1', attributes: { status: 'completed' } }],
     });
 
@@ -7770,7 +7903,8 @@ describe('AgentToolExecutorService', () => {
 
     expect(result.success).toBe(true);
     expect(result.data?.count).toBe(1);
-    expect(workflowExecutionsService.findAll).toHaveBeenCalledWith(
+    expect(workflowExecutionsService.findCustomerPage).toHaveBeenCalledWith(
+      CTX.organizationId,
       {
         orderBy: { createdAt: -1 },
         where: {

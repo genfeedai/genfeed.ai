@@ -552,6 +552,8 @@ export class AgentWorkflowToolInstallService {
     schedule: string | undefined,
     timezone: string,
   ): Promise<AgentToolResult> {
+    // A brand that is not there stops the install before anything is created.
+    await this.resolveInstallBrandId(params, ctx);
     const workflow = await this.workflowsService.createWorkflow(
       ctx.userId,
       ctx.organizationId,

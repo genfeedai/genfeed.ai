@@ -1,5 +1,4 @@
 {
-  "accountHandle": "@{handle}",
   "blueprintMissing": "Ce compte est inscrit à un plan de mise en route qui n’est plus publié. Reconnectez-le ou contactez le support si le problème persiste.",
   "checkEmpty": "Pas encore détecté sur {platform}. Mis à jour lors de l’actualisation des signaux.",
   "checkFailed": "La dernière actualisation de {platform} a échoué. Les preuves manquantes ou obsolètes sont suivies séparément.",

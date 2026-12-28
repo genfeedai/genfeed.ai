@@ -13,7 +13,6 @@ import {
   DeferCreditsUntilModelResolution,
 } from '@api/helpers/decorators/credits/credits.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -47,7 +46,6 @@ import type { Request } from 'express';
 
 @AutoSwagger()
 @ApiTags('Optimizers')
-@AssignedBrandsOnly('content')
 @Controller('optimizers')
 @UseInterceptors(CreditsInterceptor)
 @OrganizationModule('playground')
@@ -261,6 +259,7 @@ export class OptimizersController {
    * Get best posting times
    */
   @Get('times')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @UseGuards(CreditsGuard)
   @Credits({
     description: 'Best posting times (text model)',

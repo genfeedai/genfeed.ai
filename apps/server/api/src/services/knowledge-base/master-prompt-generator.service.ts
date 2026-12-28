@@ -7,7 +7,6 @@ import {
 } from '@api/collections/brands/utils/brand-profile-generation.util';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { ModelsService } from '@api/collections/models/services/models.service';
-import { baseModelKey } from '@api/collections/models/utils/model-key.util';
 import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
 import {
   BusinessLogicException,
@@ -19,6 +18,7 @@ import {
   settleTextCredits,
   type TextCreditHold,
 } from '@api/helpers/utils/credits/text-credit-hold.util';
+import { findDefaultTextModel } from '@api/helpers/utils/text-pricing/default-text-charge.util';
 import {
   calculateSettledTextCredits,
   getMinimumTextCredits,
@@ -252,7 +252,7 @@ export class MasterPromptGeneratorService {
       if (!byok && billingContext) {
         hold = await this.holdCredits(
           billingContext,
-          getMinimumTextCredits(await this.getDefaultTextModel()),
+          getMinimumTextCredits(await findDefaultTextModel(this.modelsService)),
           'Master prompt generation',
         );
       }
@@ -273,7 +273,7 @@ export class MasterPromptGeneratorService {
           billingContext,
           hold,
           calculateSettledTextCredits(
-            await this.getDefaultTextModel(),
+            await findDefaultTextModel(this.modelsService),
             input,
             content,
             usage,
@@ -507,19 +507,5 @@ export class MasterPromptGeneratorService {
       hold,
       billingContext.organizationId,
     );
-  }
-
-  private async getDefaultTextModel() {
-    const model = await this.modelsService.findOne({
-      key: baseModelKey(DEFAULT_TEXT_MODEL),
-    });
-
-    if (!model) {
-      throw new Error(
-        `Model pricing is not configured for ${DEFAULT_TEXT_MODEL}`,
-      );
-    }
-
-    return model;
   }
 }

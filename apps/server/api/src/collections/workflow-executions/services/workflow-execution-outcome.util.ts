@@ -63,6 +63,7 @@ export function buildWorkflowOutcomeInput(
   failure: FormattedAgentError | null,
   error?: string,
   result?: unknown,
+  isSchedulePause = false,
 ): RecordWorkflowOutcomeInput {
   const root =
     result && typeof result === 'object'
@@ -113,6 +114,9 @@ export function buildWorkflowOutcomeInput(
       typeof report.label === 'string'
         ? report.label
         : (execution.workflow.label ?? 'Untitled workflow'),
-    workflowOwnerUserId: isHidden ? runUserId : execution.workflow.userId,
+    isSchedulePause,
+    // A paused schedule tells the person it ran for, not the author.
+    workflowOwnerUserId:
+      isHidden || isSchedulePause ? runUserId : execution.workflow.userId,
   };
 }

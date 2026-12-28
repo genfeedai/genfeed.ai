@@ -176,8 +176,28 @@ export default function ProviderBalances({
       className: `${cell} text-right sm:w-56`,
       sortable: false,
       render: (row) => {
+        const stateLabel = t(`states.${row.status}`);
+        const refusedSince =
+          row.status === 'out-of-credit' && row.lastRefusalAt
+            ? t('refusedSince', {
+                time: stamp.format(
+                  new Date(row.refusalSince ?? row.lastRefusalAt),
+                ),
+              })
+            : null;
+        const statusLabel = refusedSince ?? stateLabel;
         const badge = (
-          <Badge variant={tones[row.status]}>{t(`states.${row.status}`)}</Badge>
+          <Badge variant={tones[row.status]}>
+            {refusedSince ? (
+              <>
+                {/* A badge never wraps, and the full line is wider than a phone. */}
+                <span className="sm:hidden">{stateLabel}</span>
+                <span className="hidden sm:inline">{refusedSince}</span>
+              </>
+            ) : (
+              stateLabel
+            )}
+          </Badge>
         );
         const reason =
           row.status === 'ok'
@@ -196,7 +216,7 @@ export default function ProviderBalances({
             <PopoverTrigger asChild>
               <Button
                 variant={ButtonVariant.UNSTYLED}
-                ariaLabel={`${label}, ${t(`states.${row.status}`)}`}
+                ariaLabel={`${label}, ${statusLabel}`}
                 className="inline-flex items-center gap-1"
                 withWrapper={false}
               >

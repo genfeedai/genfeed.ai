@@ -2,11 +2,11 @@ import type { PostEntity } from '@api/collections/posts/entities/post.entity';
 import type { RecordActivityInput } from '@api/services/activity-recording/activity-recording.types';
 import { createPublishFailedActivity } from '@api/services/activity-recording/publish-failed-activity.util';
 import { PublishApprovalStatus } from '@genfeedai/contracts';
+import { isScheduleOverdue } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type { PrismaService } from '@libs/prisma/prisma.service';
 import { traced } from '@libs/tracing/traced';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import {
-  SCHEDULED_POST_MISSED_AFTER_SECONDS,
   SCHEDULED_POST_MISSED_CODE,
   SCHEDULED_POST_MISSED_MESSAGE,
 } from '@workers/services/scheduled-post.constants';
@@ -23,15 +23,14 @@ export function isLongOverdue(
   lastTriedAt: Date | null | undefined,
   now: Date,
 ): boolean {
-  const due = [post.scheduledDate, post.nextScheduledDate]
-    .flatMap((date) => (date ? [new Date(date).getTime()] : []))
-    .filter((time) => time <= now.getTime());
-  if (due.length === 0) return false;
-  const since = Math.max(
-    ...due,
-    lastTriedAt ? new Date(lastTriedAt).getTime() : 0,
+  return isScheduleOverdue(
+    {
+      scheduledDate: post.scheduledDate,
+      nextScheduledDate: post.nextScheduledDate,
+      lastAttemptAt: lastTriedAt,
+    },
+    now.getTime(),
   );
-  return now.getTime() - since > SCHEDULED_POST_MISSED_AFTER_SECONDS * 1000;
 }
 
 /**

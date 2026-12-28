@@ -5,6 +5,7 @@ import { AdminAccessGuard } from '@api/endpoints/admin/guards/admin-access.guard
 import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { SignupPrefillService } from '@api/services/signup-prefill/signup-prefill.service';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope, FontFamily } from '@genfeedai/contracts';
@@ -68,6 +69,7 @@ const scanBrandSchema = z
  */
 @Controller('admin/organizations/:organizationId/brands')
 @UseGuards(AdminAccessGuard)
+@WithoutBrandLimit('platform-operator')
 export class AdminOrganizationBrandsController {
   constructor(
     private readonly brandsService: BrandsService,

@@ -2,6 +2,7 @@ import { UPLOAD_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { ByokProviderFactoryService } from '@api/services/byok/byok-provider-factory.service';
 import { CacheService } from '@api/services/cache/cache.service';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import {
   ApifyAccountLimitSuspension,
   ApifyActorRun,
@@ -189,6 +190,7 @@ export class ApifyBaseService {
     private readonly byokProviderFactory?: ByokProviderFactoryService,
     @Optional() private readonly cacheService?: CacheService,
     @Optional() private readonly activityRecorder?: ActivityRecorderService,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
 
   /**
@@ -308,6 +310,8 @@ export class ApifyBaseService {
    */
   logRunStarted(run: { actorId: string; runId: string; scope: string }): void {
     const caller = currentApifyCaller();
+    if (run.scope === ApifyBaseService.HOSTED_SCOPE)
+      void this.creditAlerts?.recovered('apify');
     const message = `${this.constructorName} started Apify run ${run.runId}`;
     const fields = { ...run, caller };
     if (caller === UNATTRIBUTED_APIFY_CALLER) {
@@ -393,6 +397,7 @@ export class ApifyBaseService {
       },
     );
 
+    let accepted = false;
     try {
       // The shared axios interceptor reports every rejected status as an
       // error, so handle payment and missing-actor refusals here.
@@ -417,6 +422,7 @@ export class ApifyBaseService {
       }
 
       const runId = runResponse.data.data.id;
+      accepted = true;
       const datasetId = runResponse.data.data.defaultDatasetId;
       this.logRunStarted({ actorId, runId, scope });
 
@@ -472,7 +478,7 @@ export class ApifyBaseService {
       }
 
       if (isApifyAccountLimitError(error)) {
-        this.recordAccountLimit(scope, actorId, error);
+        this.recordAccountLimit(scope, actorId, error, !accepted);
         throw error;
       }
 
@@ -528,9 +534,10 @@ export class ApifyBaseService {
     scope: string,
     actorId: string,
     error: unknown,
+    phase: 'submission' | 'other' = 'other',
   ): void {
     if (isApifyAccountLimitError(error))
-      this.recordAccountLimit(scope, actorId, error);
+      this.recordAccountLimit(scope, actorId, error, phase === 'submission');
   }
 
   /**
@@ -560,7 +567,7 @@ export class ApifyBaseService {
   ): never {
     if (isApifyAccountLimitError(refusal)) {
       throw this.buildAccountLimitException(
-        this.recordAccountLimit(scope, actorId, refusal),
+        this.recordAccountLimit(scope, actorId, refusal, true),
       );
     }
     // An actor may require a separate subscription. Keep other actors available.
@@ -588,6 +595,7 @@ export class ApifyBaseService {
     scope: string,
     actorId: string,
     error: unknown,
+    submission: boolean,
   ): ApifyAccountLimitSuspension {
     const suspendedUntilMs =
       Date.now() + ApifyBaseService.ACCOUNT_LIMIT_SUSPENSION_MS;
@@ -598,6 +606,8 @@ export class ApifyBaseService {
     };
     this.accountLimitSuspensions.set(scope, suspension);
     void this.shareSuspension(scope, suspension);
+    if (submission && scope === ApifyBaseService.HOSTED_SCOPE)
+      void this.creditAlerts?.refused('apify');
     void this.alertOperators(scope, suspension);
 
     this.loggerService.error(

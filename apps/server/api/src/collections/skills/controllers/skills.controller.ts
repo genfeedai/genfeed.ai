@@ -7,7 +7,6 @@ import {
 import { SkillsQueryDto } from '@api/collections/skills/dto/skills-query.dto';
 import { SkillLibraryService } from '@api/collections/skills/services/skill-library.service';
 import { SkillsService } from '@api/collections/skills/services/skills.service';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { resolvePageWindow } from '@api/helpers/dto/pagination-query.dto';
@@ -38,7 +37,6 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 
-@AssignedBrandsOnly('content')
 @Controller()
 @UseGuards(RolesGuard)
 export class SkillsController {

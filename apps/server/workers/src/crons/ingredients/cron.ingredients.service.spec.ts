@@ -12,6 +12,7 @@ import { ActivityRecorderService } from '@api/services/activity-recording/activi
 import { CacheService } from '@api/services/cache/cache.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import {
+  ActivityKey,
   IngredientCategory,
   IngredientOrigin,
   IngredientStatus,
@@ -195,14 +196,9 @@ describe('CronIngredientsService', () => {
         const result = { modifiedCount: ids.length, modifiedIds: ids };
         ingredientsService.patchAll.mockResolvedValue(result);
         Object.assign(activitiesService, {
-          findByActionValue: async (
-            _key: string,
-            id: string,
-            userId: string,
-            organizationId: string,
-          ) =>
-            userId === 'user-test' && organizationId === 'org-test'
-              ? { id, value: '{}' }
+          findFailableGeneration: async (id: string, organizationId: string) =>
+            organizationId === 'org-test'
+              ? { id, key: ActivityKey.VIDEO_PROCESSING, value: '{}' }
               : null,
         });
         await service.checkStuckProcessingIngredients();
@@ -222,6 +218,56 @@ describe('CronIngredientsService', () => {
         expect(cacheService.releaseLock).toHaveBeenCalled();
       },
     );
+
+    it('closes the activity of a voice that hung', async () => {
+      const activity = {
+        id: 'activity-voice',
+        key: ActivityKey.VOICE_PROCESSING,
+        value: JSON.stringify({
+          ingredientId: 'voice-1',
+          resultId: 'voice-1',
+          resultType: 'VOICE',
+        }),
+      };
+      ingredientsService.findAll
+        .mockResolvedValue({
+          docs: [],
+        } as unknown as AggregatePaginateResult<IngredientEntity>)
+        .mockResolvedValueOnce({
+          docs: [
+            {
+              category: IngredientCategory.VOICE,
+              createdAt: new Date(Date.now() - 45 * 60 * 1000),
+              id: 'voice-1',
+              organizationId: 'org-test',
+              status: IngredientStatus.PROCESSING,
+              userId: 'user-test',
+            },
+          ],
+        } as unknown as AggregatePaginateResult<IngredientEntity>);
+      ingredientsService.patchAll.mockResolvedValue({
+        modifiedCount: 1,
+        modifiedIds: ['voice-1'],
+      });
+      Object.assign(activitiesService, {
+        findFailableGeneration: async (id: string) =>
+          activity.value.includes(id) ? { ...activity } : null,
+      });
+      activitiesService.update.mockImplementation(
+        async (_row: unknown, change: Partial<typeof activity>) =>
+          Object.assign(activity, change),
+      );
+
+      await service.checkStuckProcessingIngredients();
+
+      expect(activity.key).toBe(ActivityKey.VOICE_FAILED);
+      expect(JSON.parse(activity.value)).toEqual({
+        error: 'Processing timed out',
+        ingredientId: 'voice-1',
+        resultId: 'voice-1',
+        resultType: 'VOICE',
+      });
+    });
 
     it('should find and mark stuck ingredients as FAILED', async () => {
       ingredientsService.findAll.mockResolvedValue(
@@ -553,7 +599,7 @@ describe('CronIngredientsService', () => {
       expect(kept).toEqual([60]);
     });
 
-    it('reports an unfinished upload apart from a stalled generation', async () => {
+    it('reports a stalled generation, not an upload nobody finished', async () => {
       const image = (id: string, origin: IngredientOrigin) => ({
         category: IngredientCategory.IMAGE,
         id,
@@ -584,10 +630,13 @@ describe('CronIngredientsService', () => {
           };
           return [tags.origin, extra.ingredientIds];
         });
-      expect(reports).toEqual([
-        [IngredientOrigin.UPLOADED, ['upload-1']],
-        [IngredientOrigin.GENERATED, ['generation-1']],
-      ]);
+      expect(reports).toEqual([[IngredientOrigin.GENERATED, ['generation-1']]]);
+      // The upload is still closed.
+      expect(ingredientsService.patchAll).toHaveBeenCalledWith(
+        expect.objectContaining({ id: { in: ['upload-1', 'generation-1'] } }),
+        expect.anything(),
+        expect.anything(),
+      );
     });
 
     describe('how far a timed-out generation got', () => {

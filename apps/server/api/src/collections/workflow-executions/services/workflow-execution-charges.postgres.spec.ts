@@ -217,7 +217,10 @@ describe.skipIf(!connectionString)(
         );
 
         expect(
-          [...perRun.values()].reduce((sum, value) => sum + value, 0),
+          [...perRun.values()].reduce(
+            (sum, run) => sum + run.knownActualCredits,
+            0,
+          ),
         ).toBe(expected);
         expect(total).toBe(expected);
       },
@@ -251,7 +254,10 @@ describe.skipIf(!connectionString)(
           listed.map(({ id }) => id),
         );
         return {
-          listed: [...perRun.values()].reduce((sum, value) => sum + value, 0),
+          listed: [...perRun.values()].reduce(
+            (sum, run) => sum + run.knownActualCredits,
+            0,
+          ),
           total: await readTotalWorkflowExecutionCharges(
             db,
             organizationId,
@@ -281,7 +287,14 @@ describe.skipIf(!connectionString)(
           named('failed'),
           named('foreign'),
         ]),
-      ).resolves.toEqual(new Map([[named('failed'), 0.5]]));
+      ).resolves.toEqual(
+        new Map([
+          [
+            named('failed'),
+            expect.objectContaining({ knownActualCredits: 0.5 }),
+          ],
+        ]),
+      );
     });
   },
 );

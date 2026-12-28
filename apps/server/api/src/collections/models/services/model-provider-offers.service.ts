@@ -1,5 +1,6 @@
 import { associateProviderVariant } from '@api/collections/models/utils/associate-provider-variant.util';
 import { projectModelBillablePricingProfile } from '@api/collections/models/utils/model-billable-pricing-profile.util';
+import { mergeOperatorOverriddenFields } from '@api/collections/models/utils/model-operator-overrides.util';
 import {
   buildModelPriceHistory,
   normalizePriceObservationRow,
@@ -8,7 +9,6 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type {
   AdminModelDetail,
-  AdminModelProviderOffer,
   UpdateModelProviderRouting,
 } from '@genfeedai/contracts/interfaces';
 import { getRuntimeMarginMultiplier } from '@genfeedai/pricing';
@@ -52,7 +52,7 @@ export class ModelProviderOffersService {
               priority: 0,
             },
           ];
-      const offers: AdminModelProviderOffer[] = sources.map((offer) => {
+      const offers: AdminModelDetail['offers'] = sources.map((offer) => {
         const source = offer.executionModel;
         const profile = projectModelBillablePricingProfile(
           source,
@@ -155,19 +155,19 @@ export class ModelProviderOffersService {
           where: { id, isDeleted: false, organizationId: null },
         });
         if (!model) throw new NotFoundException('Platform model not found');
-        if (
-          patch.label !== undefined ||
-          patch.description !== undefined ||
-          patch.isModelActive !== undefined
-        )
+        const edits = {
+          label: patch.label,
+          description: patch.description,
+          isActive: patch.isModelActive,
+        };
+        if (Object.values(edits).some((value) => value !== undefined)) {
+          const overrides = mergeOperatorOverriddenFields(model, edits);
           await tx.model.update({
             where: { id, organizationId: null, isDeleted: false },
-            data: {
-              label: patch.label,
-              description: patch.description,
-              isActive: patch.isModelActive,
-            },
+            data: { ...edits, operatorOverriddenFields: overrides },
           });
+        }
+
         if (patch.executionModelId) {
           const source = await tx.model.findFirst({
             where: {

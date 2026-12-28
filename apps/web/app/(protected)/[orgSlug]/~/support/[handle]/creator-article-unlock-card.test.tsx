@@ -43,6 +43,7 @@ const LOCKED = {
   content: null,
   handle: 'ada',
   hasAccess: false,
+  isBrandAccessRequired: false,
   label: 'Launch notes',
   reason: null,
   slug: 'launch-notes',
@@ -88,6 +89,25 @@ describe('CreatorArticleUnlockCard', () => {
       await screen.findByText('“Launch notes” is for subscribers'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('sends a colleague without the brand to an owner or admin', async () => {
+    getAccessMock.mockResolvedValue({
+      ...LOCKED,
+      isBrandAccessRequired: true,
+      subscriptionPriceCredits: null,
+      unlockPriceCredits: null,
+    });
+    render(<CreatorArticleUnlockCard />);
+
+    expect(
+      await screen.findByText(
+        'Ask an owner or admin of the workspace for access to this brand.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('“Launch notes” is for subscribers'),
+    ).not.toBeInTheDocument();
   });
 
   it('asks for credits when the workspace cannot pay', async () => {

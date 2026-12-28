@@ -140,8 +140,14 @@ const health: AccountHealthSummary = {
 const MANUAL_CHECK_TITLE = 'Use TikTok manually';
 const FIRST_UPLOAD_CHECK_TITLE = 'Observe the first upload';
 
+/** Picks the full blueprint in the view menu. */
 function openFullBlueprint() {
-  fireEvent.click(screen.getByRole('radio', { name: 'Full blueprint' }));
+  const trigger = screen.getByRole('button', { name: 'View: Today' });
+  trigger.focus();
+  fireEvent.keyDown(trigger, { key: 'Enter' });
+  fireEvent.click(
+    screen.getByRole('menuitemradio', { name: 'Full blueprint' }),
+  );
 }
 
 describe('SocialWarmupProgram', () => {
@@ -290,7 +296,7 @@ describe('SocialWarmupProgram', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Full blueprint' }));
+    openFullBlueprint();
     fireEvent.click(
       within(
         screen.getByRole('article', { name: FIRST_UPLOAD_CHECK_TITLE }),
@@ -406,7 +412,7 @@ describe('SocialWarmupProgram', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Full blueprint' }));
+    openFullBlueprint();
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Refresh signals' })[0],
     );
@@ -437,7 +443,7 @@ describe('SocialWarmupProgram', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Full blueprint' }));
+    openFullBlueprint();
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Refresh signals' })[0],
     );
@@ -466,7 +472,9 @@ describe('SocialWarmupProgram', () => {
       screen.queryByRole('button', { name: /override/i }),
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: /show /i })[0]);
-    expect(screen.getByRole('radio', { name: 'Full blueprint' })).toBeChecked();
+    expect(
+      screen.getByRole('button', { name: 'View: Full blueprint' }),
+    ).toBeInTheDocument();
   });
 
   it('shows graduation copy that does not guarantee reach or safety', () => {
@@ -480,7 +488,7 @@ describe('SocialWarmupProgram', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Full blueprint' }));
+    openFullBlueprint();
     expect(screen.getByText(/does not guarantee reach/i)).toBeInTheDocument();
     expect(
       screen.getByText(/does not guarantee reach/i).textContent,

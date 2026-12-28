@@ -186,7 +186,7 @@ export const APP_ROUTES = {
     /** The brand's RSS feeds and what each does with a new item. */
     NEWS_FEEDS: '/discovery/news/feeds',
     ROOT: '/discovery',
-    /** Market trends: topics, viral videos, hashtags, sounds, source health. */
+    /** Caption openings and outliers by default, with public trends under Source. */
     TRENDS: '/discovery/trends',
   },
   /**
@@ -431,6 +431,11 @@ export const APP_ROUTES = {
     TASKS: '/workspace/tasks',
   },
 } as const;
+
+// The bare Trends page opens on outliers. Topic links must select their source.
+export const DISCOVERY_TOPICS_HREF = `${APP_ROUTES.DISCOVERY.TRENDS}?source=trends`;
+
+export const DISCOVERY_MARKET_TRENDS_HREF = `${DISCOVERY_TOPICS_HREF}&relevance=market`;
 
 export const APP_ROUTE_PREFIXES = {
   ADMIN: APP_ROUTES.ADMIN.ROOT,

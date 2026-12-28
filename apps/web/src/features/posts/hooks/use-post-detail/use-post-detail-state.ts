@@ -8,6 +8,10 @@ import {
   PostCategory,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import {
+  ACCOUNT_GENERATION_POST_SOURCE,
+  GENERATION_PLACEHOLDER_TEXT,
+} from '@genfeedai/contracts/constants/account-generation.constant';
 import type { ICredential, IPost } from '@genfeedai/contracts/interfaces';
 import type { AnalyticsStat } from '@genfeedai/contracts/interfaces/analytics/analytics-ui.interface';
 import {
@@ -36,6 +40,14 @@ import {
 import { usePostDetailQuery } from './use-post-detail-query';
 
 const TIKTOK_QUEUE_POLL_WINDOW_MS = 5 * 60_000;
+
+function isGeneratingDraft(post: IPost | null | undefined): boolean {
+  return (
+    post?.source === ACCOUNT_GENERATION_POST_SOURCE &&
+    post.targetExecutionState === TargetExecutionState.PUBLISHING &&
+    post.description === GENERATION_PLACEHOLDER_TEXT
+  );
+}
 
 function isTikTokDeliveryPending(post: IPost | null | undefined): boolean {
   if (post?.platform !== CredentialPlatform.TIKTOK) return false;
@@ -92,6 +104,7 @@ export interface UsePostDetailStateReturn {
   post: IPost | null;
   setPost: React.Dispatch<React.SetStateAction<IPost | null>>;
   error: string | null;
+  scheduleCheckedAt: number;
   isLoading: boolean;
   credential: ICredential | undefined;
 
@@ -175,10 +188,13 @@ export function usePostDetailState({
   const queryClient = useQueryClient();
   const postQuery = usePostDetailQuery({
     postId,
-    shouldPoll: isTikTokDeliveryPending,
+    shouldPoll: (post) =>
+      isGeneratingDraft(post) || isTikTokDeliveryPending(post),
   });
-  const post = postQuery.data ?? null;
-  const isLoading = postQuery.isPending;
+  // The editor initializes its text once. Wait for the worker to write the draft first.
+  const isGenerating = isGeneratingDraft(postQuery.data);
+  const post = isGenerating ? null : (postQuery.data ?? null);
+  const isLoading = postQuery.isPending || isGenerating;
   const error = postQuery.error
     ? getJsonApiErrorMessage(postQuery.error, 'Failed to load post')
     : null;
@@ -505,6 +521,11 @@ export function usePostDetailState({
     isExpandingToThread,
     isLastChildGrokTweet,
     isLoading,
+    // A cached read or a failed refresh cannot establish a missed delivery.
+    scheduleCheckedAt:
+      postQuery.isSuccess && postQuery.isFetchedAfterMount
+        ? postQuery.dataUpdatedAt
+        : 0,
     isPublishBlocked:
       isUpdating || isPostDetailPublishBlocked(pendingOperations),
     isPublished,

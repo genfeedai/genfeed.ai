@@ -1,8 +1,8 @@
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
+import { BillingPayerService } from '@api/collections/billing-accounts/services/billing-payer.service';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { OrganizationBillingAccountService } from '@api/services/integrations/stripe/services/organization-billing-account.service';
-import { BillingAccountMemberRole } from '@genfeedai/contracts';
 import {
   type ISubscriptionsService,
   SUBSCRIPTIONS_SERVICE,
@@ -17,10 +17,16 @@ type CheckoutCustomerInput = {
   userId: string;
 };
 
+type CheckoutCustomer = {
+  /** Only a billing administrator changes the saved cards, name and tax IDs. */
+  canManageBilling: boolean;
+  stripeCustomerId: string;
+};
+
 /**
  * Finds the one Stripe customer an organization pays with, creating what is
- * missing: billing account, customer and subscription record. Only an
- * administrator of the billing account may pay for it.
+ * missing: billing account, customer and subscription record. Only somebody who
+ * may pay for the organization gets that far.
  */
 @Traced()
 @Injectable()
@@ -31,13 +37,14 @@ export class CheckoutCustomerService {
     private readonly organizationsService: OrganizationsService,
     private readonly billingAccountService: OrganizationBillingAccountService,
     private readonly billingAccountsService: BillingAccountsService,
+    private readonly billingPayer: BillingPayerService,
   ) {}
 
-  async resolveStripeCustomerId({
+  async resolveCustomer({
     billingEmail,
     organizationId,
     userId,
-  }: CheckoutCustomerInput): Promise<string> {
+  }: CheckoutCustomerInput): Promise<CheckoutCustomer> {
     const [existingSubscription, organization] = await Promise.all([
       this.subscriptionsService.findByOrganizationId(organizationId),
       this.organizationsService.findOne({
@@ -49,6 +56,12 @@ export class CheckoutCustomerService {
       throw new NotFoundException('Organization', organizationId);
     }
 
+    // Checked first: whoever creates the billing account becomes its owner.
+    await this.billingPayer.requirePayer({
+      billingAccountId: organization.billingAccountId,
+      organizationId,
+      userId,
+    });
     await this.billingAccountsService.ensureForOrganization({
       label: organization.label,
       organizationId,
@@ -56,11 +69,14 @@ export class CheckoutCustomerService {
     });
     const account =
       await this.billingAccountsService.resolveForOrganization(organizationId);
-    await this.billingAccountsService.requireRole(
-      account.id,
-      userId,
-      BillingAccountMemberRole.ADMINISTRATOR,
-    );
+    if (account.id !== organization.billingAccountId) {
+      // New, or replaced while this request ran: the first check was for another one.
+      await this.billingPayer.requirePayer({
+        billingAccountId: account.id,
+        organizationId,
+        userId,
+      });
+    }
 
     const { customerId, stripeCustomerId } =
       await this.billingAccountService.resolveOrProvision({
@@ -83,6 +99,12 @@ export class CheckoutCustomerService {
       await this.subscriptionsService.patch(subscription.id, { customerId });
     }
 
-    return stripeCustomerId;
+    return {
+      canManageBilling: await this.billingPayer.canAdminister(
+        account.id,
+        userId,
+      ),
+      stripeCustomerId,
+    };
   }
 }

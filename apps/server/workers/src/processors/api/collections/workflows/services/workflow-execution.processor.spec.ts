@@ -1,3 +1,4 @@
+import { withStoredBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import type { WorkflowExecutionJobData } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import {
   buildLostWorkflowBrandMessage,
@@ -15,6 +16,7 @@ import {
   WORKFLOW_EXECUTION_QUEUE,
 } from '@genfeedai/contracts/queue';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { getFullBrandLimit } from '@libs/prisma/brand-limit.context';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { WorkflowExecutionProcessor } from '@workers/processors/api/collections/workflows/services/workflow-execution.processor';
 import { DelayedError, UnrecoverableError } from 'bullmq';
@@ -380,6 +382,63 @@ describe('WorkflowExecutionProcessor', () => {
   });
 
   describe('process - system workflow jobs', () => {
+    describe('the brands of whoever queued the run', () => {
+      const limits: Record<string, ReturnType<typeof getFullBrandLimit>> = {};
+      const failingRun = (
+        limit: Parameters<typeof withStoredBrandLimit>[1],
+      ) => {
+        mockSystemWorkflowRunner.startWorkflow.mockImplementationOnce(
+          async () => {
+            limits.run = getFullBrandLimit();
+            throw new Error('Brand gone');
+          },
+        );
+        mockSystemWorkflowRunner.runWorkflow.mockImplementationOnce(
+          async () => {
+            limits.compensation = getFullBrandLimit();
+          },
+        );
+        return processor.process(
+          createMockJob(
+            withStoredBrandLimit<WorkflowExecutionJobData>(
+              {
+                systemRun: {
+                  failureWorkflow: { canonicalId: 'settle' },
+                  input: {
+                    actionType: 'test',
+                    canonicalId: 'test',
+                    organizationId: 'org-1',
+                    source: 'web',
+                  },
+                },
+                type: 'system-run',
+              },
+              limit,
+            ),
+          ) as never,
+        );
+      };
+
+      it('hold the run in the worker, not what settles its failure', async () => {
+        const limit = {
+          brandIds: ['brand-1'],
+          heldByUserId: 'user-1',
+          sharedCharactersIn: 'org-1',
+        };
+
+        await expect(failingRun(limit)).rejects.toThrow('Brand gone');
+
+        expect(limits.run).toMatchObject(limit);
+        expect(limits.compensation).toBeUndefined();
+      });
+
+      it('do not limit a run queued by someone with every brand', async () => {
+        await expect(failingRun(undefined)).rejects.toThrow('Brand gone');
+
+        expect(limits.run).toBeUndefined();
+      });
+    });
+
     describe('expiry before pickup (#5634)', () => {
       const input = {
         actionType: 'agent.autopilot.proactive',
@@ -1765,6 +1824,21 @@ describe('WorkflowExecutionProcessor', () => {
         results: [{ executionId: 'exec-1', status: 'COMPLETED' }],
       });
       expect(mockExecutor.handleTriggerEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it('ends a trigger job quietly when its module refused and nothing ran', async () => {
+      mockQueue.runWithQueuedOrganizationModule.mockResolvedValueOnce(
+        undefined,
+      );
+      const { delayedTo, job } = createDelayableJob({
+        triggerEvent,
+        type: 'trigger',
+      });
+
+      await expect(
+        processor.process(job as never, 'token'),
+      ).resolves.toBeUndefined();
+      expect(delayedTo).toEqual([]);
     });
 
     it('keeps a delay-resume job until the claim expires', async () => {

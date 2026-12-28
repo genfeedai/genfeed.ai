@@ -1,5 +1,6 @@
 export * from './analytics/breakout-baseline.helper';
 export * from './analytics/breakout-capacity.helper';
+export * from './analytics/caption-opening.helper';
 export * from './analytics/outlier-baseline.helper';
 export * from './analytics/outlier-multiple.helper';
 export * from './analytics/outlier-niche.helper';

@@ -6,6 +6,7 @@ import type { MentionedMember } from '@api/collections/mentions/interfaces/menti
 import { TeammateMentionsService } from '@api/collections/mentions/services/teammate-mentions.service';
 import { CreateTaskCommentDto } from '@api/collections/task-comments/dto/create-task-comment.dto';
 import { UpdateTaskCommentDto } from '@api/collections/task-comments/dto/update-task-comment.dto';
+import { isActiveManager } from '@api/collections/workflows/utils/scheduled-run-actor.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -13,7 +14,7 @@ import { BaseService } from '@api/shared/services/base/base.service';
 import type { TaskComment } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 
 @Traced()
 @Injectable()
@@ -91,6 +92,33 @@ export class TaskCommentsService extends BaseService<
       [comment],
     );
     return withMentions;
+  }
+
+  /**
+   * Deletes a comment for its author, or for an owner or admin of the
+   * organization. False when the task has no such comment.
+   */
+  async deleteForActor(
+    actor: Pick<BrandAccessActor, 'organizationId' | 'userId'>,
+    taskId: string,
+    commentId: string,
+  ): Promise<boolean> {
+    const { organizationId, userId } = actor;
+    const comment = await this.prisma.taskComment.findFirst({
+      select: { authorUserId: true },
+      where: scopedWhere(organizationId, { id: commentId, taskId }),
+    });
+    if (!comment) return false;
+    if (
+      comment.authorUserId !== userId &&
+      !(await isActiveManager(this.prisma, organizationId, userId))
+    ) {
+      throw new ForbiddenException(
+        'Only the author, an owner or an admin can delete this comment.',
+      );
+    }
+    await this.patch(commentId, { isDeleted: true });
+    return true;
   }
 
   override async create(createDto: CreateTaskCommentDto): Promise<TaskComment> {

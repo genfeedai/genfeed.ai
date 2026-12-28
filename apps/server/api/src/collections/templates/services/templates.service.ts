@@ -1,5 +1,4 @@
 import { ModelsService } from '@api/collections/models/services/models.service';
-import { baseModelKey } from '@api/collections/models/utils/model-key.util';
 import { TemplateMetadataService } from '@api/collections/template-metadata/services/template-metadata.service';
 import { TemplateUsageService } from '@api/collections/template-usage/services/template-usage.service';
 import { CreateTemplateDto } from '@api/collections/templates/dto/create-template.dto';
@@ -10,10 +9,7 @@ import type { TemplateDocument } from '@api/collections/templates/schemas/templa
 import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
-import {
-  calculateSettledTextCredits,
-  type ReportedTextUsage,
-} from '@api/helpers/utils/text-pricing/text-pricing.util';
+import { calculateDefaultTextCharge } from '@api/helpers/utils/text-pricing/default-text-charge.util';
 import { scopedWhere } from '@api/index';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -753,7 +749,14 @@ Return the modified content only, no explanation.`;
         input,
         byokApiKeyOverride,
       );
-    onBilling?.(await this.calculateDefaultTextCharge(input, result, usage));
+    onBilling?.(
+      await calculateDefaultTextCharge(
+        this.modelsService,
+        input,
+        result,
+        usage,
+      ),
+    );
 
     return result || content;
   }
@@ -798,7 +801,8 @@ and the reasons it fits. Include the top 5 only.`;
           input: { max_completion_tokens: 1024 },
           onAttempt: async (attemptInput, output, usage) => {
             onBilling?.(
-              await this.calculateDefaultTextCharge(
+              await calculateDefaultTextCharge(
+                this.modelsService,
                 attemptInput,
                 output,
                 usage,
@@ -839,24 +843,6 @@ and the reasons it fits. Include the top 5 only.`;
           template,
         }));
     }
-  }
-
-  private async calculateDefaultTextCharge(
-    input: Record<string, unknown>,
-    output: string,
-    usage: ReportedTextUsage | undefined,
-  ): Promise<number> {
-    const model = await this.modelsService.findOne({
-      key: baseModelKey(DEFAULT_TEXT_MODEL),
-    });
-
-    if (!model) {
-      throw new Error(
-        `Model pricing is not configured for ${DEFAULT_TEXT_MODEL}`,
-      );
-    }
-
-    return calculateSettledTextCredits(model, input, output, usage);
   }
 
   /**
