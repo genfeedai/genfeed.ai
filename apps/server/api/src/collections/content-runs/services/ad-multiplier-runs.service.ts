@@ -35,6 +35,7 @@ import {
 import {
   AD_MULTIPLIER_RUN_CONTRACT,
   AD_MULTIPLIER_SOURCE_ACTION_PREFIX,
+  type AdMultiplierAccounts,
   type AdMultiplierQuote,
   type AdMultiplierRun,
   type AdMultiplierSelection,
@@ -121,6 +122,11 @@ export class AdMultiplierRunsService {
       brandId,
       parseStoryboardInput(adMultiplierSelectionSchema, body),
     );
+  }
+
+  /** The page offers languages and voices only when they can run. */
+  readAccounts(organizationId: string): Promise<AdMultiplierAccounts> {
+    return this.quotes.readAccounts(organizationId);
   }
 
   async start(

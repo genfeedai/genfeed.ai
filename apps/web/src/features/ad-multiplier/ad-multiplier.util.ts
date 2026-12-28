@@ -1,5 +1,7 @@
 import {
   AD_MULTIPLIER_ORIGINAL_LOOK,
+  type AdMultiplierAccounts,
+  type AdMultiplierQuote,
   type AdMultiplierRun,
   type AdMultiplierSelection,
   type AdMultiplierVersion,
@@ -12,6 +14,7 @@ import type {
   AdMultiplierChangeKind,
   AdMultiplierPerson,
   AdMultiplierPicks,
+  AdMultiplierSupplier,
   AdMultiplierVoice,
 } from '@/features/ad-multiplier/props/ad-multiplier.props';
 
@@ -63,6 +66,61 @@ export function resolvePickedVoices(
     if (voiceId && usable.has(voiceId)) resolved.set(imageId, voiceId);
   }
   return resolved;
+}
+
+/** The voices whose supplier account can be used now. */
+export function getUsableVoices(
+  voices: readonly AdMultiplierVoice[],
+  accounts: AdMultiplierAccounts | undefined,
+): AdMultiplierVoice[] {
+  return voices.filter(({ source }) => hasSupplierAccount(accounts, source));
+}
+
+function hasSupplierAccount(
+  accounts: AdMultiplierAccounts | undefined,
+  supplier: AdMultiplierSupplier,
+): boolean {
+  return Boolean(
+    supplier === 'HeyGen' ? accounts?.hasHeyGen : accounts?.hasElevenLabs,
+  );
+}
+
+/**
+ * The accounts to connect for more voices. ElevenLabs has ready-made voices,
+ * so it is always worth it; HeyGen only adds voices the customer cloned there,
+ * so it is named when nothing is connected or a character's voice is there.
+ */
+export function getMissingVoiceSuppliers(
+  accounts: AdMultiplierAccounts | undefined,
+  people: readonly AdMultiplierPerson[],
+  voices: readonly AdMultiplierVoice[],
+): AdMultiplierSupplier[] {
+  if (!accounts) return [];
+  const saved = new Set(people.map(({ ownVoiceId }) => ownVoiceId));
+  const needsHeyGen =
+    !accounts.hasElevenLabs ||
+    voices.some(({ id, source }) => source === 'HeyGen' && saved.has(id));
+  return [
+    ...(accounts.hasElevenLabs ? [] : (['ElevenLabs'] as const)),
+    ...(accounts.hasHeyGen || !needsHeyGen ? [] : (['HeyGen'] as const)),
+  ];
+}
+
+/** The new people of a quote and what one costs, when all cost the same. */
+export function getNewAvatarPrice(
+  quote: AdMultiplierQuote,
+): { count: number; credits: number } | null {
+  const edits = quote.versions.filter(
+    ({ billingMode, kind }) => kind === 'edit' && billingMode === 'platform',
+  );
+  const [first] = edits;
+  const isUniform = edits.every(
+    ({ credits, lookId }) =>
+      credits === first?.credits && !isOriginalLook(lookId),
+  );
+  return first && isUniform
+    ? { count: edits.length, credits: first.credits }
+    : null;
 }
 
 export function toAdMultiplierSelection(

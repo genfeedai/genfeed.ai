@@ -30,6 +30,10 @@ describe('ad multiplier routes', () => {
     keep: vi.fn(async () => ({ id: 'run-1' })),
     list: vi.fn(async () => []),
     quote: vi.fn(),
+    readAccounts: vi.fn(async () => ({
+      hasElevenLabs: false,
+      hasHeyGen: true,
+    })),
     retry: vi.fn(),
     start: vi.fn(),
   };
@@ -103,6 +107,7 @@ describe('ad multiplier routes', () => {
     ['post', 'quote', 'quote'],
     ['post', '', 'start'],
     ['get', '', 'list'],
+    ['get', 'accounts', 'readAccounts'],
     ['post', 'run-1/reconcile', 'advance'],
     ['post', 'run-1/versions/version-1/retry', 'retry'],
     ['post', 'run-1/versions/version-1/keep', 'keep'],
@@ -117,6 +122,15 @@ describe('ad multiplier routes', () => {
       expect(runs[action]).not.toHaveBeenCalled();
     },
   );
+
+  it('tells a creator which supplier accounts can be used', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/brands/brand-own/ad-multiplier-runs/accounts')
+      .expect(200);
+
+    expect(response.body).toEqual({ hasElevenLabs: false, hasHeyGen: true });
+    expect(runs.readAccounts).toHaveBeenCalledWith(ORGANIZATION_ID);
+  });
 
   it('lets a creator make and keep versions', async () => {
     await request(app.getHttpServer())

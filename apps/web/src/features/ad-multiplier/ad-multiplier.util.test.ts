@@ -10,6 +10,9 @@ import {
   AD_MULTIPLIER_MODELS,
   countAdMultiplierVersions,
   EMPTY_AD_MULTIPLIER_PICKS,
+  getMissingVoiceSuppliers,
+  getNewAvatarPrice,
+  getUsableVoices,
   groupLatestVersions,
   isAdMultiplierRunLive,
   resolvePickedVoices,
@@ -17,7 +20,10 @@ import {
   toAdMultiplierSelection,
 } from './ad-multiplier.util';
 import { canChangeIntoVoice } from './hooks/use-ad-multiplier-options';
-import type { AdMultiplierPicks } from './props/ad-multiplier.props';
+import type {
+  AdMultiplierPicks,
+  AdMultiplierVoice,
+} from './props/ad-multiplier.props';
 
 const picks = (patch: Partial<AdMultiplierPicks>): AdMultiplierPicks => ({
   ...EMPTY_AD_MULTIPLIER_PICKS,
@@ -213,4 +219,64 @@ it('offers only the models that can edit a video', () => {
       MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
     ].sort(),
   );
+});
+
+describe('voices without an account', () => {
+  const voices: AdMultiplierVoice[] = [
+    { id: 'eleven', name: 'Maya', source: 'ElevenLabs' },
+    { id: 'clone', name: 'Jonas', source: 'HeyGen' },
+  ];
+  const jonas = { imageId: 'jonas', name: 'Jonas', ownVoiceId: 'clone' };
+
+  it('offers only voices that can run', () => {
+    const ids = (hasElevenLabs: boolean, hasHeyGen: boolean) =>
+      getUsableVoices(voices, { hasElevenLabs, hasHeyGen }).map(({ id }) => id);
+
+    expect(ids(true, false)).toEqual(['eleven']);
+    expect(ids(false, true)).toEqual(['clone']);
+    expect(ids(false, false)).toEqual([]);
+    expect(getUsableVoices(voices, undefined)).toEqual([]);
+  });
+
+  it('names the accounts to connect', () => {
+    const missing = (
+      hasElevenLabs: boolean,
+      hasHeyGen: boolean,
+      people = [{ imageId: 'maya', name: 'Maya' }],
+    ) => getMissingVoiceSuppliers({ hasElevenLabs, hasHeyGen }, people, voices);
+
+    expect(missing(false, false)).toEqual(['ElevenLabs', 'HeyGen']);
+    expect(missing(false, true)).toEqual(['ElevenLabs']);
+    expect(missing(true, false)).toEqual([]);
+    expect(missing(true, false, [jonas])).toEqual(['HeyGen']);
+    expect(missing(true, true, [jonas])).toEqual([]);
+  });
+});
+
+describe('getNewAvatarPrice', () => {
+  const quote = (
+    plans: Partial<Pick<AdMultiplierVersion, 'credits' | 'kind' | 'lookId'>>[],
+  ) => ({
+    inputHash: 'a'.repeat(64),
+    model: null,
+    total: 0,
+    versions: plans.map((plan) => {
+      const { billingMode, credits, kind, language, lookId } = version(plan);
+      return { billingMode, credits, kind, language, lookId };
+    }),
+  });
+
+  it('counts the new people and their price', () => {
+    expect(
+      getNewAvatarPrice(
+        quote([{}, { lookId: 'jonas' }, { credits: 0, kind: 'translation' }]),
+      ),
+    ).toEqual({ count: 2, credits: 284 });
+  });
+
+  it('stays silent when prices differ or the original is edited too', () => {
+    expect(getNewAvatarPrice(quote([{}, { credits: 95 }]))).toBeNull();
+    expect(getNewAvatarPrice(quote([{ lookId: 'original' }]))).toBeNull();
+    expect(getNewAvatarPrice(quote([{ kind: 'translation' }]))).toBeNull();
+  });
 });

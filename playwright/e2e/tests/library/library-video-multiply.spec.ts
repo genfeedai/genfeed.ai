@@ -140,7 +140,7 @@ function toRun(selection: AdMultiplierSelection): AdMultiplierRun {
   };
 }
 
-async function mockMultiplier(page: Page) {
+async function mockMultiplier(page: Page, isConnected = true) {
   const starts: { inputHash: string; selection: AdMultiplierSelection }[] = [];
   const keeps: unknown[] = [];
   let run: AdMultiplierRun | null = null;
@@ -242,6 +242,12 @@ async function mockMultiplier(page: Page) {
   await page.route('**/v1/brands/*/ad-multiplier-runs**', async (route) => {
     const request = route.request();
     const { pathname } = new URL(request.url());
+    if (pathname.endsWith('/accounts')) {
+      await route.fulfill({
+        json: { hasElevenLabs: isConnected, hasHeyGen: isConnected },
+      });
+      return;
+    }
     if (request.method() === 'GET') {
       await route.fulfill({ json: { data: run ? [document(run)] : [] } });
       return;
@@ -335,6 +341,12 @@ test.describe('Library video — Multiply', () => {
     await expect(
       dialog.getByText('8 versions, 568 credits at most'),
     ).toBeVisible();
+    await expect(dialog.getByText('2 new avatars × 284.')).toBeVisible();
+    await expect(
+      dialog.getByText(
+        'Languages and new voices are billed by your own HeyGen and ElevenLabs accounts.',
+      ),
+    ).toBeVisible();
     await expect(
       dialog.getByText('Kling 4.0 Flash, 720p. Same as the original.'),
     ).toBeVisible();
@@ -367,6 +379,39 @@ test.describe('Library video — Multiply', () => {
     await expect(mayaSpanish).toContainText('Kept');
     expect(keeps).toEqual([{ isKept: true }]);
     await expectNoErrorOverlay(page);
+  });
+
+  test('offers new avatars, and a way to connect, without an account', async ({
+    authenticatedPage: page,
+  }) => {
+    const { starts } = await mockMultiplier(page, false);
+    const dialog = await openMultiply(page);
+    const languages = dialog.getByRole('region', { name: 'Languages' });
+    const voices = dialog.getByRole('region', { name: 'Voices' });
+
+    await expect(
+      languages.getByText('Languages run on your own HeyGen account.'),
+    ).toBeVisible();
+    await expect(
+      languages.getByRole('checkbox', { name: 'Spanish' }),
+    ).toBeDisabled();
+    const connect = languages.getByRole('link', {
+      name: 'Connect your account',
+    });
+    await expect(connect).toHaveAttribute('href', /integrations/);
+    await expect(connect).toHaveAttribute('target', '_blank');
+
+    await dialog.getByRole('button', { exact: true, name: 'Maya' }).click();
+    await expect(
+      voices.getByRole('button', { name: 'Voice of Maya: Original voice' }),
+    ).toBeVisible();
+    await expect(
+      voices.getByRole('link', { name: 'Connect your account' }),
+    ).toBeVisible();
+    await dialog.getByRole('button', { name: 'Generate 1 version' }).click();
+    await expect.poll(() => starts.length).toBe(1);
+    expect(starts[0]?.selection.avatars).toEqual([{ imageId: MAYA_IMAGE_ID }]);
+    expect(starts[0]?.selection.languages).toEqual([]);
   });
 
   test('refuses more versions than one run makes', async ({

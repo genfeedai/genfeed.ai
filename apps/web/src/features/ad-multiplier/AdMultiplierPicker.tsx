@@ -16,27 +16,31 @@ import {
   getIngredientDurationLabel,
 } from '@genfeedai/utils/media/ingredient-ledger.util';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import ContentLanguagePicker from '@ui/content/language-picker/ContentLanguagePicker';
 import { Button } from '@ui/primitives/button';
 import { DialogBody, DialogFooter } from '@ui/primitives/dialog';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { MetaLine } from '@ui/typography/meta-line';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useMemo, useRef, useState } from 'react';
 import AdMultiplierChangesField from '@/features/ad-multiplier/AdMultiplierChangesField';
+import AdMultiplierLanguagesField from '@/features/ad-multiplier/AdMultiplierLanguagesField';
 import AdMultiplierModelField from '@/features/ad-multiplier/AdMultiplierModelField';
 import AdMultiplierPeopleField from '@/features/ad-multiplier/AdMultiplierPeopleField';
 import AdMultiplierPrice from '@/features/ad-multiplier/AdMultiplierPrice';
-import AdMultiplierSection from '@/features/ad-multiplier/AdMultiplierSection';
 import AdMultiplierVideo from '@/features/ad-multiplier/AdMultiplierVideo';
 import AdMultiplierVoicesField from '@/features/ad-multiplier/AdMultiplierVoicesField';
 import {
   countAdMultiplierVersions,
   EMPTY_AD_MULTIPLIER_PICKS,
+  getMissingVoiceSuppliers,
+  getUsableVoices,
   resolvePickedVoices,
   toAdMultiplierSelection,
 } from '@/features/ad-multiplier/ad-multiplier.util';
-import { useAdMultiplierVoices } from '@/features/ad-multiplier/hooks/use-ad-multiplier-options';
+import {
+  useAdMultiplierAccounts,
+  useAdMultiplierVoices,
+} from '@/features/ad-multiplier/hooks/use-ad-multiplier-options';
 import { useAdMultiplierQuote } from '@/features/ad-multiplier/hooks/use-ad-multiplier-quote';
 import type {
   AdMultiplierChangeKind,
@@ -59,7 +63,6 @@ export default function AdMultiplierPicker({
   video,
 }: AdMultiplierPickerProps) {
   const translate = useTranslations('pages.adMultiplier');
-  const locale = useLocale();
   const [picks, setPicks] = useState<AdMultiplierPicks>(
     EMPTY_AD_MULTIPLIER_PICKS,
   );
@@ -100,10 +103,14 @@ export default function AdMultiplierPicker({
     ),
   );
   const voiceOptions = useAdMultiplierVoices(brandId);
-  const voiceIds = resolvePickedVoices(picks, people, voiceOptions.voices);
+  const { accounts, isLoading: isReadingAccounts } =
+    useAdMultiplierAccounts(brandId);
+  const voices = getUsableVoices(voiceOptions.voices, accounts);
+  const voiceIds = resolvePickedVoices(picks, people, voices);
+  const isReadingVoices = voiceOptions.isLoading || isReadingAccounts;
   // Until the voices are read, a character's saved voice cannot be preselected.
   const isVoicePending =
-    voiceOptions.isLoading &&
+    isReadingVoices &&
     pickedPeople.some(
       ({ imageId, ownVoiceId }) =>
         ownVoiceId && picks.voiceIds[imageId] === undefined,
@@ -213,10 +220,7 @@ export default function AdMultiplierPicker({
     );
   }
 
-  const { language } = video as IVideo;
-  const languageName = language
-    ? new Intl.DisplayNames([locale], { type: 'language' }).of(language)
-    : undefined;
+  const pickedVoiceIds = new Set(voiceIds.values());
 
   return (
     <>
@@ -252,28 +256,26 @@ export default function AdMultiplierPicker({
             <AdMultiplierVoicesField
               hasError={voiceOptions.hasError}
               images={images}
-              isLoading={voiceOptions.isLoading}
+              isLoading={isReadingVoices}
+              missingSuppliers={getMissingVoiceSuppliers(
+                accounts,
+                pickedPeople,
+                voiceOptions.voices,
+              )}
               onChange={(imageId, voiceId) =>
                 change({ voiceIds: { ...picks.voiceIds, [imageId]: voiceId } })
               }
               people={pickedPeople}
               voiceIds={voiceIds}
-              voices={voiceOptions.voices}
+              voices={voices}
             />
           ) : null}
-          <AdMultiplierSection title={translate('languages')}>
-            <p className="text-xs text-muted-foreground">
-              {languageName
-                ? translate('originalLanguage', { language: languageName })
-                : translate('spokenLanguage')}
-            </p>
-            <ContentLanguagePicker
-              ariaLabel={translate('languages')}
-              excludedLanguage={language}
-              languages={picks.languages}
-              onChange={(languages) => change({ languages })}
-            />
-          </AdMultiplierSection>
+          <AdMultiplierLanguagesField
+            accounts={accounts}
+            language={(video as IVideo).language}
+            languages={picks.languages}
+            onChange={(languages) => change({ languages })}
+          />
           <div>
             <AdMultiplierChangesField
               changes={picks.changes}
@@ -293,10 +295,12 @@ export default function AdMultiplierPicker({
         <div className="min-w-0 flex-1">
           <AdMultiplierPrice
             error={price.error}
-            hasNewVoice={voiceIds.size > 0}
             isLoading={price.isLoading}
             quote={price.quote}
             versionCount={versionCount}
+            voiceSuppliers={voices.flatMap(({ id, source }) =>
+              pickedVoiceIds.has(id) ? [source] : [],
+            )}
           />
           {startError ? (
             <InlineMessage role="alert" tone="error">

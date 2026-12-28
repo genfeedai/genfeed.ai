@@ -1,7 +1,8 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import IngredientThumbnail from '@/components/ingredients/ingredient-thumbnail/IngredientThumbnail';
+import AdMultiplierConnectNotice from '@/features/ad-multiplier/AdMultiplierConnectNotice';
 import AdMultiplierSection from '@/features/ad-multiplier/AdMultiplierSection';
 import AdMultiplierVoiceSelect from '@/features/ad-multiplier/AdMultiplierVoiceSelect';
 import type { AdMultiplierVoicesFieldProps } from '@/features/ad-multiplier/props/ad-multiplier.props';
@@ -11,12 +12,14 @@ export default function AdMultiplierVoicesField({
   hasError,
   images,
   isLoading,
+  missingSuppliers,
   onChange,
   people,
   voiceIds,
   voices,
 }: AdMultiplierVoicesFieldProps) {
   const translate = useTranslations('pages.adMultiplier');
+  const locale = useLocale();
   return (
     <AdMultiplierSection title={translate('voices')}>
       <ul className="flex flex-col divide-y divide-border">
@@ -50,6 +53,15 @@ export default function AdMultiplierVoicesField({
           );
         })}
       </ul>
+      {missingSuppliers.length > 0 ? (
+        <AdMultiplierConnectNotice>
+          {translate('voicesNeedAccount', {
+            suppliers: new Intl.ListFormat(locale, {
+              type: 'disjunction',
+            }).format(missingSuppliers),
+          })}
+        </AdMultiplierConnectNotice>
+      ) : null}
     </AdMultiplierSection>
   );
 }

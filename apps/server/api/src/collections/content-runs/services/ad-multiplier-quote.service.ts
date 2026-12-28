@@ -20,6 +20,7 @@ import {
   ModelProvider,
 } from '@genfeedai/contracts';
 import type {
+  AdMultiplierAccounts,
   AdMultiplierModel,
   AdMultiplierQuote,
   AdMultiplierSelection,
@@ -99,6 +100,10 @@ export class AdMultiplierQuoteService {
       total: versions.reduce((sum, version) => sum + version.credits, 0),
       inputHash: storyboardConfigHash({ model, selection, versions }),
     };
+  }
+
+  readAccounts(organizationId: string): Promise<AdMultiplierAccounts> {
+    return this.voiceChange.readAccounts(organizationId);
   }
 
   private async readSource(

@@ -1,4 +1,5 @@
 import type {
+  AdMultiplierAccounts,
   AdMultiplierChange,
   AdMultiplierQuote,
   AdMultiplierRun,
@@ -18,12 +19,16 @@ export interface AdMultiplierPerson {
   ownVoiceId?: string;
 }
 
+/** The suppliers that run on the customer's own account. */
+export type AdMultiplierSupplier = 'ElevenLabs' | 'HeyGen';
+
 export interface AdMultiplierVoice {
   gender?: string;
   id: string;
   name: string;
   previewUrl?: string;
-  source: string;
+  /** The supplier, by its own name. */
+  source: AdMultiplierSupplier;
 }
 
 export interface AdMultiplierPicks {
@@ -57,6 +62,19 @@ export interface AdMultiplierPickerProps {
   video: IIngredient;
 }
 
+export interface AdMultiplierLanguagesFieldProps {
+  /** Missing while it is being read. */
+  accounts?: AdMultiplierAccounts;
+  /** The language the original speaks, when it is known. */
+  language?: string | null;
+  languages: ContentLanguage[];
+  onChange: (languages: ContentLanguage[]) => void;
+}
+
+export interface AdMultiplierConnectNoticeProps {
+  children: ReactNode;
+}
+
 export interface AdMultiplierPeopleFieldProps {
   images: ReadonlyMap<string, IIngredient>;
   onOpenLibrary: () => void;
@@ -73,6 +91,8 @@ export interface AdMultiplierVoicesFieldProps {
   isLoading: boolean;
   onChange: (imageId: string, voiceId: string | null) => void;
   people: readonly AdMultiplierPerson[];
+  /** Suppliers of saved voices that wait for an account. */
+  missingSuppliers: readonly AdMultiplierSupplier[];
   /** The voice each person gets, after the defaults. */
   voiceIds: ReadonlyMap<string, string>;
   voices: readonly AdMultiplierVoice[];
@@ -105,7 +125,8 @@ export interface AdMultiplierPriceProps {
   isLoading: boolean;
   quote?: AdMultiplierQuote;
   versionCount: number;
-  hasNewVoice: boolean;
+  /** The suppliers of the picked voices. */
+  voiceSuppliers: readonly AdMultiplierSupplier[];
 }
 
 export interface AdMultiplierSectionProps {

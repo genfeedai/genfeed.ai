@@ -1,4 +1,5 @@
 import type {
+  AdMultiplierAccounts,
   AdMultiplierQuote,
   AdMultiplierRun,
   AdMultiplierSelection,
@@ -38,6 +39,18 @@ export class AdMultiplierRunsService extends HTTPBaseService {
       AdMultiplierRunsService,
       token,
     ) as AdMultiplierRunsService;
+  }
+
+  /** Which supplier accounts languages and new voices can run on. */
+  async readAccounts(
+    brandId: string,
+    signal?: AbortSignal,
+  ): Promise<AdMultiplierAccounts> {
+    const response = await this.instance.get<AdMultiplierAccounts>(
+      runsPath(brandId, 'accounts'),
+      { signal },
+    );
+    return response.data;
   }
 
   /** The most a selection can cost. Nothing is reserved or started. */

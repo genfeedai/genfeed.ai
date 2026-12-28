@@ -1,6 +1,8 @@
 'use client';
 
 import { VoiceProvider } from '@genfeedai/contracts';
+import type { AdMultiplierAccounts } from '@genfeedai/contracts/api-types/contracts/ad-multiplier-run.contract';
+import { AdMultiplierRunsService } from '@genfeedai/services/content/ad-multiplier-runs.service';
 import { PersonasService } from '@genfeedai/services/content/personas.service';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { isCancelledRequest } from '@genfeedai/services/core/operation-error';
@@ -11,12 +13,13 @@ import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import type {
   AdMultiplierPerson,
+  AdMultiplierSupplier,
   AdMultiplierVoice,
 } from '@/features/ad-multiplier/props/ad-multiplier.props';
 import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
 import { readRelationshipId } from '@/features/library-remix/library-remix-reference';
 
-const VOICE_SOURCE_NAMES: Partial<Record<string, string>> = {
+const VOICE_SOURCE_NAMES: Partial<Record<string, AdMultiplierSupplier>> = {
   [VoiceProvider.ELEVENLABS]: 'ElevenLabs',
   [VoiceProvider.HEYGEN]: 'HeyGen',
 };
@@ -88,14 +91,45 @@ export function useAdMultiplierVoices(brandId: string): {
     () =>
       voices
         .filter((voice) => canChangeIntoVoice(voice, brandId))
-        .map((voice) => ({
-          gender: voice.gender,
-          id: voice.id,
-          name: getVoiceName(voice) || translate('untitledVoice'),
-          previewUrl: voice.sampleAudioUrl || undefined,
-          source: VOICE_SOURCE_NAMES[voice.provider ?? ''] ?? '',
-        })),
+        .flatMap((voice) => {
+          const source = VOICE_SOURCE_NAMES[voice.provider ?? ''];
+          return source
+            ? [
+                {
+                  gender: voice.gender,
+                  id: voice.id,
+                  name: getVoiceName(voice) || translate('untitledVoice'),
+                  previewUrl: voice.sampleAudioUrl || undefined,
+                  source,
+                },
+              ]
+            : [];
+        }),
     [brandId, translate, voices],
   );
   return { hasError: error !== null, isLoading, voices: options };
+}
+
+/**
+ * Which supplier accounts can be used now. It is read again when the person
+ * comes back from connecting one in another tab.
+ */
+export function useAdMultiplierAccounts(brandId: string): {
+  accounts?: AdMultiplierAccounts;
+  isLoading: boolean;
+} {
+  const query = useAuthedQuery({
+    queryFn: (service, signal) => service.readAccounts(brandId, signal),
+    queryKey: ['ad-multiplier-accounts', brandId],
+    refetchOnWindowFocus: 'always',
+    service: (token: string) => AdMultiplierRunsService.getInstance(token),
+    staleTime: 0,
+  });
+  return {
+    // When it cannot be read, the price still refuses a missing account.
+    accounts:
+      query.data ??
+      (query.isError ? { hasElevenLabs: true, hasHeyGen: true } : undefined),
+    isLoading: query.isLoading,
+  };
 }
