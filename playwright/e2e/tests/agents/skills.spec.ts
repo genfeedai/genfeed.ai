@@ -66,6 +66,16 @@ test.describe('Brand Skills settings', () => {
       { x: box.x + box.width / 2, y: box.y + box.height / 2 },
     );
     expect(isCovered).toBe(true);
+    // Over the whole window, menu and title bar included, not only the page.
+    const windowBox = await page.getByTestId('settings-modal').boundingBox();
+    const detailBox = await detail.boundingBox();
+    if (!windowBox || !detailBox) {
+      throw new Error('Expected the settings window and the skill to show');
+    }
+    expect(Math.abs(detailBox.y - windowBox.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(detailBox.height - windowBox.height)).toBeLessThanOrEqual(
+      2,
+    );
 
     await detail.getByTestId('context-sidebar-close').click();
     await expect(detail).toBeHidden();
