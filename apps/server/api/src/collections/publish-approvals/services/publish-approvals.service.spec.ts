@@ -867,23 +867,36 @@ describe('PublishApprovalsService', () => {
       expect(world.post.publishApprovalId).toBe(id);
     });
 
-    it('is part of the given transaction and logged only after it', async () => {
+    it('is logged only once the given transaction is stored', async () => {
       await approve();
       const logged = world.events.length;
       const later: Array<() => void> = [];
 
+      await inTransaction((transaction) =>
+        drop(transaction, (emit) => later.push(emit)),
+      );
+
+      expect(statuses()).toEqual([INVALIDATED]);
+      expect(world.events).toHaveLength(logged);
+      for (const emit of later) emit();
+      expect(world.events.slice(logged)).toMatchObject([{ action: 'revoke' }]);
+    });
+
+    it('is undone with the given transaction, and not logged', async () => {
+      const { id } = await approve();
+      const logged = world.events.length;
+
       await expect(
         inTransaction(async (transaction) => {
-          await drop(transaction, (emit) => later.push(emit));
+          await drop(transaction, () => {});
           expect(statuses()).toEqual([INVALIDATED]);
           throw new Error('Stopped');
         }),
       ).rejects.toThrow('Stopped');
 
       expect(statuses()).toEqual([APPROVED]);
+      expect(world.post.publishApprovalId).toBe(id);
       expect(world.events).toHaveLength(logged);
-      for (const emit of later) emit();
-      expect(world.events.slice(logged)).toMatchObject([{ action: 'revoke' }]);
     });
   });
 
