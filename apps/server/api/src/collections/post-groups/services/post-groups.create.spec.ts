@@ -88,6 +88,7 @@ describe('PostGroupsService creating a release', () => {
     world = createPostGroupsWorld();
   });
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.useRealTimers();
   });
 
@@ -374,6 +375,20 @@ describe('PostGroupsService creating a release', () => {
     expect(second.id).toBe(first.id);
     expect(world.rows('postGroup')).toHaveLength(1);
     expect(world.rows('post')).toHaveLength(1);
+  });
+
+  it('on Genfeed Cloud, pauses a release by a member who is not on its brand', async () => {
+    vi.stubEnv('GENFEED_CLOUD', 'true');
+    await create(scheduled());
+    expect(approvedPosts(world)).toHaveLength(1);
+
+    world.row('memberBrand', 'brand-1').isDeleted = true;
+    await expect(create(scheduled())).rejects.toThrow('Brand access denied');
+
+    expect(approvedPosts(world)).toHaveLength(1);
+    expect(world.rows('post').map((post) => post.targetExecutionState)).toEqual(
+      [SCHEDULED, PAUSED],
+    );
   });
 
   it('waits for the other posts before it reports the one that was refused', async () => {

@@ -20,10 +20,14 @@ import {
   createInMemoryTables,
   type Row,
 } from '@api/shared/testing/in-memory-tables';
-import { CredentialPlatform, PostCategory } from '@genfeedai/contracts';
+import {
+  CredentialPlatform,
+  MemberRole,
+  PostCategory,
+} from '@genfeedai/contracts';
+import { SubscriptionStatus } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import type { LoggerService } from '@libs/logger/logger.service';
 import type { ModuleRef } from '@nestjs/core';
 
 export const ORG = 'org-1';
@@ -34,6 +38,11 @@ export const NOW = new Date('2026-07-08T22:25:13.000Z');
 const ADDRESS_KEY = /UR[IL]$/;
 
 const RELATIONS = {
+  member: {
+    brands: { from: 'id', isMany: true, table: 'memberBrand', to: 'memberId' },
+    organization: { from: 'organizationId', table: 'organization', to: 'id' },
+    role: { from: 'roleId', table: 'role', to: 'id' },
+  },
   organization: {
     creditTransactions: {
       from: 'id',
@@ -45,6 +54,13 @@ const RELATIONS = {
       from: 'id',
       isMany: true,
       table: 'subscription',
+      to: 'organizationId',
+    },
+    user: { from: 'userId', table: 'user', to: 'id' },
+    warmupAccounts: {
+      from: 'id',
+      isMany: true,
+      table: 'warmupAccount',
       to: 'organizationId',
     },
   },
@@ -107,7 +123,7 @@ export function createPostGroupsWorld() {
   const prisma = createInMemoryPrisma(tables, {
     methods: { $executeRaw: async () => 0, $queryRaw: async () => [] },
   }) as unknown as PrismaService;
-  const logger = createMockLogger() as unknown as LoggerService;
+  const logger = createMockLogger();
   const config = {
     get: (key: string) =>
       ADDRESS_KEY.test(key) ? 'https://app.genfeed.ai/callback' : 'configured',
@@ -169,11 +185,23 @@ export function createPostGroupsWorld() {
   );
 
   tables.insert('organization', { id: ORG, slug: 'acme', userId: 'owner-1' });
-  tables.insert('subscription', { organizationId: ORG, status: 'active' });
+  tables.insert('subscription', {
+    organizationId: ORG,
+    status: SubscriptionStatus.ACTIVE,
+  });
+  tables.insert('role', { id: 'role-1', key: MemberRole.CREATOR });
   tables.insert('member', {
+    id: 'member-1',
     isActive: true,
     organizationId: ORG,
+    roleId: 'role-1',
     userId: MEMBER,
+  });
+  // The brands this member may publish to on Genfeed Cloud.
+  tables.insert('memberBrand', {
+    id: 'brand-1',
+    memberId: 'member-1',
+    organizationId: ORG,
   });
   tables.insert('brand', { id: 'brand-1', organizationId: ORG });
   /** Connects a channel whose token works until September 2026. */
