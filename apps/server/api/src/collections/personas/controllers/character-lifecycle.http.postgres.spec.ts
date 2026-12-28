@@ -63,10 +63,23 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
 
   @Injectable()
   class HeaderAuthGuard implements CanActivate {
-    canActivate(context: ExecutionContext): boolean {
+    // The brands a member is held to, as the real guard reads them.
+    async canActivate(context: ExecutionContext): Promise<boolean> {
       const req = context.switchToHttp().getRequest();
       const id = req.headers['x-actor'];
+      const limit = await runWithTenantContext({ organizationId: org }, () =>
+        new BrandAccessService(db).assignedBrandLimit({
+          organizationId: org,
+          userId: id,
+        }),
+      );
       req.user = {
+        ...(limit
+          ? {
+              allowedBrandIds: [...limit.brandIds],
+              sharedCharactersIn: limit.sharedCharactersIn,
+            }
+          : {}),
         brandId: brandB,
         id,
         organizationId: org,
@@ -143,7 +156,6 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
         references: {
           create: pictures.map((ingredientId, position) => ({
             ingredientId,
-            organizationId,
             position,
           })),
         },
@@ -493,10 +505,21 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
         await call(member, 'delete', `/personas/${id}?brandId=${brandB}`),
       ];
       for (const response of responses) {
-        expect([403, 404]).toContain(response.status);
+        expect(
+          [403, 404],
+          `${response.request.method} ${response.request.url}`,
+        ).toContain(response.status);
       }
       await expect(isLive(id)).resolves.toBe(true);
     }
+    // Naming the brand the caller has no access to opens nothing either.
+    const named = await call(
+      member,
+      'delete',
+      `/personas/${hidden.id}?brandId=${brandA}`,
+    );
+    expect([403, 404]).toContain(named.status);
+    await expect(isLive(hidden.id)).resolves.toBe(true);
     // An owner of this organization reaches no character of another one.
     await call(owner, 'post', `/personas/${mine.id}/merge`)
       .send({ duplicateId: foreign.id })
