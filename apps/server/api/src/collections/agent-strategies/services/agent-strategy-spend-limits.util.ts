@@ -1,7 +1,7 @@
 import type { StrategySpend } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import {
+  resolveAgentSpendLimits,
   resolveMonthlyCreditBudget,
-  resolveWeeklyCreditBudget,
 } from '@genfeedai/contracts/constants';
 
 /** `run` is the budget the run itself was started with. */
@@ -90,12 +90,8 @@ function readNumber(value: unknown): number | null {
 }
 
 /**
- * The agent's own limits; null where it has none. Its day is also held to the
- * organization's per-agent cap.
- *
- * Weekly and monthly budgets nobody set follow a positive daily budget. An
- * agent without one stores a weekly budget of 0 that nobody chose, so there 0
- * means no weekly limit.
+ * The agent's own limits; null where it has none. A monthly budget nobody set
+ * follows a positive daily budget.
  */
 export function resolveStrategyCreditLimits(input: {
   dailyCreditBudget: unknown;
@@ -105,23 +101,21 @@ export function resolveStrategyCreditLimits(input: {
   now?: Date;
 }): StrategyCreditLimits {
   const dailyBudget = readNumber(input.dailyCreditBudget) ?? 0;
-  const weeklyBudget = readNumber(input.weeklyCreditBudget);
   const monthlyBudget = readNumber(input.monthlyCreditBudget);
-  const agentCap = readNumber(input.organizationAgentDailyCap);
-  if (dailyBudget <= 0)
-    return {
-      daily: agentCap,
-      weekly: weeklyBudget || null,
-      monthly: monthlyBudget,
-    };
   return {
-    daily: agentCap === null ? dailyBudget : Math.min(dailyBudget, agentCap),
-    weekly: resolveWeeklyCreditBudget(dailyBudget, weeklyBudget),
-    monthly: resolveMonthlyCreditBudget(
-      dailyBudget,
-      monthlyBudget,
-      input.now ?? new Date(),
-    ),
+    ...resolveAgentSpendLimits({
+      dailyCreditBudget: dailyBudget,
+      organizationAgentDailyCap: readNumber(input.organizationAgentDailyCap),
+      weeklyCreditBudget: readNumber(input.weeklyCreditBudget),
+    }),
+    monthly:
+      dailyBudget <= 0
+        ? monthlyBudget
+        : resolveMonthlyCreditBudget(
+            dailyBudget,
+            monthlyBudget,
+            input.now ?? new Date(),
+          ),
   };
 }
 
