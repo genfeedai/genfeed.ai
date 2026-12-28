@@ -18,6 +18,7 @@ import {
 import {
   getSettingsLandingPath,
   isSettingsModalPageId,
+  parseCustomerSettingsPage,
 } from './settings-modal.constant';
 
 function collectRouteValues(value: unknown): string[] {
@@ -401,5 +402,14 @@ describe('routes.constant', () => {
     expect(createOrganizationPlansRoute('acme & co')).toBe(
       '/onboarding/plans?organization=acme%20%26%20co',
     );
+  });
+});
+
+describe('parseCustomerSettingsPage', () => {
+  it("reads a customer's page and leaves every other settings id alone", () => {
+    expect(parseCustomerSettingsPage('customer/webhooks')).toBe('webhooks');
+    expect(parseCustomerSettingsPage('customer/nope')).toBe('apps');
+    expect(parseCustomerSettingsPage('organization/webhooks')).toBeNull();
+    expect(parseCustomerSettingsPage(null)).toBeNull();
   });
 });

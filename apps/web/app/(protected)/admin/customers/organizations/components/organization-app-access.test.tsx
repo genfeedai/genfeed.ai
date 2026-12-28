@@ -5,12 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import OrganizationAppAccess from './organization-app-access';
 
 const messages: Record<string, string> = {
-  accessColumn: 'Access',
-  appColumn: 'App',
   appsTitle: 'Apps',
   earlyAccess: 'Early access',
   releasedForEveryone: 'Released for everyone',
-  analyticsPagesGroup: 'Analytics pages',
+  analyticsPagesGroup: 'Analytics Pages',
   'items.analytics_brands': 'Brands',
   'items.analytics_streaks': 'Streaks',
   'items.campaigns': 'Campaigns',
@@ -65,7 +63,7 @@ describe('OrganizationAppAccess', () => {
       screen.getByRole('switch', { name: 'Campaigns' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Brands' })).toBeInTheDocument();
-    expect(screen.getByText('Analytics pages')).toBeInTheDocument();
+    expect(screen.getByText('Analytics Pages')).toBeInTheDocument();
   });
 
   it('turns an unreleased app on by releasing it and showing it', async () => {

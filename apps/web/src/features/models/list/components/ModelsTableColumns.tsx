@@ -66,6 +66,9 @@ const REGISTRY_ONLY_COLUMNS = new Set([
   'usageVendorCost',
 ]);
 
+/** Outside the admin a phone keeps the name and the switch side by side. */
+const WIDE_ONLY_CLASS = 'hidden md:table-cell';
+
 const BREAKDOWN_PRICING_TYPES = new Set<string>([
   PricingType.FLAT,
   PricingType.PER_SECOND,
@@ -425,6 +428,7 @@ export function buildModelsTableColumns({
         ]
       : []),
     {
+      className: isAdminScope ? undefined : WIDE_ONLY_CLASS,
       header: translate('table.qualityHeader'),
       key: 'qualityTier',
       sortable: true,
@@ -444,6 +448,7 @@ export function buildModelsTableColumns({
       },
     },
     {
+      className: isAdminScope ? undefined : WIDE_ONLY_CLASS,
       header: translate('table.costHeader'),
       key: 'cost',
       sortable: true,
@@ -579,6 +584,7 @@ export function buildModelsTableColumns({
 
               return (
                 <Switch
+                  aria-label={model.label}
                   isChecked={isEnabled}
                   onChange={() => handleToggleModel(model, !isEnabled)}
                   isDisabled={

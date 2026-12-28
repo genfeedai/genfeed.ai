@@ -23,6 +23,7 @@ import type { ModelCategoryGroupKey } from './components/models-catalog-overview
 import { useModelsList } from './useModelsList';
 
 export default function ModelsList({
+  customerOrganizationId,
   type,
   category,
   scope = PageScope.ORGANIZATION,
@@ -66,6 +67,7 @@ export default function ModelsList({
     handleSearchChange,
     openConfirm,
   } = useModelsList({
+    customerOrganizationId,
     type,
     category,
     scope,

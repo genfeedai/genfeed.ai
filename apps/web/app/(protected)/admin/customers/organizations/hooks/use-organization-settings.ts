@@ -1,37 +1,43 @@
 import type { IOrganizationSetting } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
+import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
+import { NotificationsService } from '@services/core/notifications.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
-import { useCallback, useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { OrganizationSettingsChange } from '@/features/admin/props/customer-settings.props';
+import { useSaveQueue } from '@/hooks/utils/use-save-queue/use-save-queue';
 
-export function useOrganizationSettings(organizationId: string | null) {
+/**
+ * One organization's settings, for staff. A change shows at once and saves in
+ * order. When a save fails the change is dropped, so the row is back to the
+ * stored value, and an error says so.
+ */
+export function useOrganizationSettings(organizationId: string) {
+  const translate = useTranslations('pages.adminOrganizationReleases');
   const getOrganizationsService = useAuthedService((token: string) =>
     OrganizationsService.getInstance(token),
   );
-
-  const [isUpdating, setIsUpdating] = useState(false);
+  const { enqueueSave } = useSaveQueue();
+  // Changes being saved, oldest first, shown over the stored settings.
+  const [pending, setPending] = useState<readonly OrganizationSettingsChange[]>(
+    [],
+  );
 
   const {
-    data: settings = null,
-    isLoading,
-    isFetching,
+    data: stored = null,
     error,
+    isFetching,
     refetch,
-  } = useScopedQuery<IOrganizationSetting | null>({
+  } = useScopedQuery<IOrganizationSetting>({
     queryKey: ['organization-settings', organizationId],
     queryFn: async () => {
-      if (!organizationId) {
-        throw new Error('Organization ID is required');
-      }
       const service = await getOrganizationsService();
       return service.getSettings(organizationId);
     },
-    // The settings editor stays idle until an organization is selected.
-    enabled: !!organizationId,
   });
-
-  const isRefreshing = isFetching && !isLoading;
 
   // use-effect-audit: ignore reports a failed load to the logger or a notification
   useEffect(() => {
@@ -40,41 +46,34 @@ export function useOrganizationSettings(organizationId: string | null) {
     }
   }, [error]);
 
-  const refresh = useCallback(async () => {
-    await refetch();
-  }, [refetch]);
-
-  const updateSettings = useCallback(
-    async (data: Partial<IOrganizationSetting>): Promise<void> => {
-      if (!organizationId) {
-        throw new Error('Organization ID is required');
-      }
-
-      setIsUpdating(true);
-      const url = `PATCH /organizations/${organizationId}/settings`;
-
-      try {
-        const service = await getOrganizationsService();
-        await service.patchSettings(organizationId, data);
-        logger.info(`${url} success`);
-        await refresh();
-      } catch (err) {
-        logger.error(`${url} failed`, err);
-        throw err;
-      } finally {
-        setIsUpdating(false);
-      }
-    },
-    [organizationId, getOrganizationsService, refresh],
+  const settings = useMemo<IOrganizationSetting | null>(
+    () => stored && Object.assign({}, stored, ...pending),
+    [pending, stored],
   );
 
-  return {
-    error,
-    isLoading,
-    isRefreshing,
-    isUpdating,
-    refresh,
-    settings,
-    updateSettings,
-  };
+  const saveSettings = useCallback(
+    async (change: OrganizationSettingsChange): Promise<void> => {
+      setPending((current) => [...current, change]);
+      await enqueueSave(async () => {
+        try {
+          const service = await getOrganizationsService();
+          await service.patchSettings(organizationId, change);
+        } catch (saveError) {
+          logger.error(
+            `PATCH /organizations/${organizationId}/settings failed`,
+            saveError,
+          );
+          NotificationsService.getInstance().error(
+            getJsonApiErrorMessage(saveError, translate('saveFailed')),
+          );
+        }
+        // Saved or not, the stored settings are the truth again.
+        await refetch();
+        setPending((current) => current.filter((entry) => entry !== change));
+      });
+    },
+    [enqueueSave, getOrganizationsService, organizationId, refetch, translate],
+  );
+
+  return { error, isFetching, refetch, saveSettings, settings };
 }
