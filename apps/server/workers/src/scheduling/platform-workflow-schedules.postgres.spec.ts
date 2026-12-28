@@ -286,6 +286,37 @@ describe.skipIf(!connection)('Platform analytics sweeps (PostgreSQL)', () => {
     ]);
   });
 
+  it.each([
+    ['active', {}],
+    ['paused', { isScheduleEnabled: false }],
+    ['deleted', { isDeleted: true }],
+  ])(
+    'measures and learns for an organization with an %s copy (#14875)',
+    async (_state, row) => {
+      await seedOrganization({ id: 'org-copy' });
+      await seedPost({ id: 'post-copy', organizationId: 'org-copy' });
+      await prisma.workflow.createMany({
+        data: ['analytics-sync', 'content-loop-autopilot'].map((template) => ({
+          currentVersionId: `${template}-version`,
+          id: `copy-${template}`,
+          isScheduleEnabled: true,
+          label: template,
+          metadata: { sourceTemplateId: template },
+          organizationId: 'org-copy',
+          sourceTemplateId: template,
+          userId: 'org-copy-owner',
+          ...row,
+        })),
+      });
+
+      await service.sweep('analytics-sync', now.getTime());
+      await service.sweep('content-loop-autopilot', now.getTime());
+
+      expect(reached('analytics-sync')).toEqual(['org-copy']);
+      expect(reached('content-loop-autopilot')).toEqual(['org-copy']);
+    },
+  );
+
   it('still gates Discovery enrichment on a recent session', async () => {
     await seedOrganizations();
 
