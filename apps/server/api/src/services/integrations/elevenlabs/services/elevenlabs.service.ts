@@ -21,6 +21,10 @@ import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
+/** The current voice changer; the API default is a retired English-only one. */
+const VOICE_CHANGER_MODEL_ID = 'eleven_voice_changer_v2';
+const VOICE_CHANGER_TIMEOUT_SECONDS = 180;
+
 const TWO_LETTER_CODE_PATTERN = /^[a-z]{2}$/;
 
 export type ElevenLabsSpeechOptions = {
@@ -341,6 +345,28 @@ export class ElevenLabsService {
       this.loggerService.error(`${url} failed`, error);
       throw error;
     }
+  }
+
+  /**
+   * Says a recording again in another voice with the same words and timing.
+   * Never repeated by the client: a lost response may already be billed.
+   */
+  public async changeVoice(
+    voiceId: string,
+    speech: { contentType: string; data: Buffer; filename: string },
+    apiKey: string,
+  ): Promise<Buffer> {
+    const client = await this.getCustomerClient(apiKey);
+    const audio = await client.speechToSpeech.convert(
+      voiceId,
+      {
+        audio: { ...speech, contentLength: speech.data.length },
+        modelId: VOICE_CHANGER_MODEL_ID,
+        outputFormat: 'mp3_44100_128',
+      },
+      { maxRetries: 0, timeoutInSeconds: VOICE_CHANGER_TIMEOUT_SECONDS },
+    );
+    return Buffer.from(await new Response(audio).arrayBuffer());
   }
 
   private async speechModelId(

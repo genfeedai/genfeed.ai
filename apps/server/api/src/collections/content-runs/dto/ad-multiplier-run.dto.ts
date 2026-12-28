@@ -5,6 +5,7 @@ import {
   type ContentLanguage,
 } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
 import { ApiProperty } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
@@ -17,19 +18,32 @@ import {
   Matches,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 
 const INPUT_HASH_PATTERN = /^[a-f0-9]{64}$/;
+
+export class AdMultiplierAvatarDto {
+  @ApiProperty()
+  @IsEntityId()
+  imageId!: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsEntityId()
+  voiceId?: string;
+}
 
 export class QuoteAdMultiplierDto {
   @ApiProperty()
   @IsEntityId()
   sourceVideoId!: string;
 
-  @ApiProperty({ type: [String] })
+  @ApiProperty({ type: [AdMultiplierAvatarDto] })
   @IsArray()
-  @IsEntityId({ each: true })
-  avatarImageIds!: string[];
+  @ValidateNested({ each: true })
+  @Type(() => AdMultiplierAvatarDto)
+  avatars!: AdMultiplierAvatarDto[];
 
   @ApiProperty()
   @IsBoolean()

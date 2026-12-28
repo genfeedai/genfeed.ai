@@ -16,7 +16,8 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       // organization and brand: one from another organization has no price, so
       // no run can start and nothing is stored.
       fields: [
-        'QuoteAdMultiplierDto.avatarImageIds',
+        'AdMultiplierAvatarDto.imageId',
+        'AdMultiplierAvatarDto.voiceId',
         'QuoteAdMultiplierDto.sourceVideoId',
       ],
       spec: 'collections/content-runs/services/ad-multiplier-quote.service.spec.ts',
