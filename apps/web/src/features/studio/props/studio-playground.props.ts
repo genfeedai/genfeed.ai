@@ -1,3 +1,4 @@
+import type { StudioCharacterMentionSubmitInput } from '@genfeedai/agent/types/mention.types';
 import type { SavedGenerationModel } from '@genfeedai/agent/utils/generation-model-choice.util';
 import type { IngredientFormat } from '@genfeedai/contracts';
 import type { SeasonalPreset } from '@genfeedai/contracts/constants/seasonal-presets.constant';
@@ -18,10 +19,7 @@ import type {
   StudioPlaygroundType,
   StudioSubmitOptions,
 } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
-import type {
-  CharacterMentionModelLimit,
-  CharacterMentionSubmitResult,
-} from '@genfeedai/helpers/content/character-mention.util';
+import type { CharacterMentionSubmitResult } from '@genfeedai/helpers/content/character-mention.util';
 import type { MasonryTransformActions } from '@genfeedai/props/content/masonry.props';
 import type {
   PromptCommand,
@@ -418,7 +416,7 @@ export interface StudioGenerationSummaryProps {
 export interface PrepareCrunGenerationIntentProps {
   document: unknown;
   existingReferenceIds: readonly string[];
-  modelLimit?: CharacterMentionModelLimit;
+  modelLimit?: StudioCharacterMentionSubmitInput['modelLimit'];
   prompt: string;
   resolvePromptCommands: (prompt: string) => {
     content: string;
@@ -427,7 +425,7 @@ export interface PrepareCrunGenerationIntentProps {
   resolveCharacterMentions: (input: {
     document: unknown;
     existingReferenceIds: readonly string[];
-    modelLimit?: CharacterMentionModelLimit;
+    modelLimit?: StudioCharacterMentionSubmitInput['modelLimit'];
     text: string;
   }) => CharacterMentionSubmitResult;
 }
