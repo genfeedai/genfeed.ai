@@ -2,9 +2,12 @@ import type {
   PersonaReferencesClient,
   PersonaWithReferences,
 } from '@api/collections/personas/services/persona-references.types';
+import { brandAvailabilityWhere } from '@api/collections/personas/utils/persona-availability.util';
+import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import { MAX_CHARACTER_REFERENCES } from '@genfeedai/contracts/constants';
+import { getFullBrandLimit } from '@libs/prisma/brand-limit.context';
 
 /**
  * `references` select for a persona read: position order, with the
@@ -170,4 +173,33 @@ export async function loadOrderedReferenceIds(
     where: scopedWhere(organizationId, { id: { in: ids } }),
   });
   return new Map(rows.map((row) => [row.id, orderedReferenceIdsFromRow(row)]));
+}
+
+/**
+ * Which of the files are pictures of a Library element the brand may use. None
+ * for work a limited key saved before keys could use shared elements.
+ */
+export async function findSharedElementImageIds(
+  client: Pick<PrismaService, 'libraryElementReference'>,
+  organizationId: string,
+  brandId: string | null | undefined,
+  ingredientIds: readonly string[],
+): Promise<string[]> {
+  const limit = getFullBrandLimit();
+  if (!brandId || (limit && !limit.sharedCharactersIn)) {
+    return [];
+  }
+  const references = await client.libraryElementReference.findMany({
+    distinct: ['ingredientId'],
+    select: { ingredientId: true },
+    take: ingredientIds.length,
+    where: {
+      element: {
+        is: scopedWhere(organizationId, brandAvailabilityWhere(brandId)),
+      },
+      ingredientId: { in: [...ingredientIds] },
+      organizationId,
+    },
+  });
+  return references.map((reference) => reference.ingredientId);
 }

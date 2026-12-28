@@ -308,6 +308,15 @@ export class PersonasController extends BaseCRUDController<
     return super.canUserModifyEntity(user, entity);
   }
 
+  private assertCanManageSharing(user: User, request?: Request): Promise<void> {
+    return this.personasService.assertCanManageSharing({
+      apiKeyContext: user,
+      isSuperAdmin: getIsSuperAdmin(user, request),
+      organizationId: user.organizationId,
+      userId: user.userId ?? user.id,
+    });
+  }
+
   /** Identity edits of a shared character are limited to owners and admins. */
   protected async assertPatchAllowed(
     user: User,
@@ -318,12 +327,7 @@ export class PersonasController extends BaseCRUDController<
     if (!hasSharedAvailability(existing)) {
       return;
     }
-    await this.personasService.assertCanManageSharing({
-      apiKeyContext: user,
-      isSuperAdmin: getIsSuperAdmin(user, request),
-      organizationId: user.organizationId,
-      userId: user.userId ?? user.id,
-    });
+    await this.assertCanManageSharing(user, request);
     const nextBrandId = (updateDto as Record<string, unknown>).brandId;
     if (nextBrandId !== undefined && nextBrandId !== existing.brandId) {
       throw new ValidationException(
@@ -408,14 +412,8 @@ export class PersonasController extends BaseCRUDController<
       return;
     }
     await this.referencesService.setPrimary({
-      actor: {
-        apiKeyContext: user,
-        isSuperAdmin,
-        userId: user.userId ?? user.id,
-      },
-      brandId: user.brandId,
+      ...toPersonaReferenceScope(request, user),
       ingredientId,
-      organizationId: user.organizationId,
       personaId,
     });
   }
@@ -446,12 +444,7 @@ export class PersonasController extends BaseCRUDController<
     if (!isPersonaAvailableToBrand(persona, user.brandId)) {
       throw new NotFoundException('Persona', id);
     }
-    await this.personasService.assertCanManageSharing({
-      apiKeyContext: user,
-      isSuperAdmin: getIsSuperAdmin(user, request),
-      organizationId: user.organizationId,
-      userId: user.userId ?? user.id,
-    });
+    await this.assertCanManageSharing(user, request);
   }
 
   /**

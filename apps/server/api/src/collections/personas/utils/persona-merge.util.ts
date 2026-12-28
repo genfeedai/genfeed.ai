@@ -1,7 +1,8 @@
 import { brandAvailabilityWhere } from '@api/collections/personas/utils/persona-availability.util';
+import { PERSONA_REFERENCES_SELECT } from '@api/collections/personas/utils/persona-references.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
-import { PersonaAvailabilityMode } from '@genfeedai/contracts';
+import { PersonaAvailabilityMode, PersonaStatus } from '@genfeedai/contracts';
 import type {
   CharacterAvailability,
   PersonaAvailabilityFields,
@@ -79,7 +80,7 @@ export async function followMergedPersonaId(
  * that could use the duplicate. The latest merge wins. Callers pass handles no
  * live character holds, and check the kept character's own access.
  */
-export async function findMergedHandles(
+async function findMergedHandles(
   client: PersonaReader,
   params: {
     brandId: string;
@@ -105,6 +106,41 @@ export async function findMergedHandles(
       return handle && keptId ? [[handle.toLowerCase(), keptId] as const] : [];
     }),
   );
+}
+
+/**
+ * Characters behind the handles of merged duplicates, so a prompt written
+ * before the merge still finds the person. The kept character must itself be
+ * active and usable by the brand.
+ */
+export async function findMergedHandleRows(
+  client: PersonaReader,
+  params: {
+    brandId: string;
+    handles: readonly string[];
+    organizationId: string;
+  },
+) {
+  const keptIdByHandle = await findMergedHandles(client, params);
+  if (keptIdByHandle.size === 0) {
+    return [];
+  }
+  const kept = await client.persona.findMany({
+    select: {
+      avatarIngredientId: true,
+      id: true,
+      references: PERSONA_REFERENCES_SELECT,
+    },
+    where: scopedWhere(params.organizationId, {
+      AND: [brandAvailabilityWhere(params.brandId)],
+      id: { in: [...new Set(keptIdByHandle.values())] },
+      status: PersonaStatus.ACTIVE,
+    }),
+  });
+  return [...keptIdByHandle].flatMap(([handle, keptId]) => {
+    const row = kept.find((candidate) => candidate.id === keptId);
+    return row ? [{ ...row, handle }] : [];
+  });
 }
 
 /** The duplicates merged into each of the given characters. */

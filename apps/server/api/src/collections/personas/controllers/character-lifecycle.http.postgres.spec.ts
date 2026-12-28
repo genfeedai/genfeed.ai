@@ -93,8 +93,8 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
   ) => request(app.getHttpServer())[method](path).set('x-actor', actor);
 
   const createImage = async (
-    brandId = brandB,
-    organizationId = org,
+    brandId: string = brandB,
+    organizationId: string = org,
     personaId?: string,
   ) => {
     const { id } = await raw.ingredient.create({

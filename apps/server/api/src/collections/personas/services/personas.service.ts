@@ -26,11 +26,12 @@ import {
 } from '@api/collections/personas/utils/persona-handle-lock.util';
 import {
   findMergedDuplicates,
-  findMergedHandles,
+  findMergedHandleRows,
   followMergedPersonaId,
 } from '@api/collections/personas/utils/persona-merge.util';
 import {
   findCharacterReferenceImageIds,
+  findSharedElementImageIds,
   orderedReferenceIdsFromRow,
   PERSONA_REFERENCES_SELECT,
   personaReferencesAnyWhere,
@@ -511,7 +512,7 @@ export class PersonasService extends BaseService<
       [...rows, ...grantedRows].map((row) => row.handle?.toLowerCase()),
     );
     const mergedRows = params.brandId
-      ? await this.findMergedHandleRows({
+      ? await findMergedHandleRows(this.prisma, {
           brandId: params.brandId,
           handles: uniqueNormalized.filter(
             (handle) => !heldHandles.has(handle),
@@ -570,38 +571,6 @@ export class PersonasService extends BaseService<
       });
     }
     return { characters, resolvedIngredientIds, unresolvedHandles };
-  }
-
-  /**
-   * Characters behind the handles of merged duplicates, so a prompt written
-   * before the merge still finds the person. The kept character must itself be
-   * active and usable by the brand.
-   */
-  private async findMergedHandleRows(params: {
-    brandId: string;
-    handles: readonly string[];
-    organizationId: string;
-  }) {
-    const keptIdByHandle = await findMergedHandles(this.prisma, params);
-    if (keptIdByHandle.size === 0) {
-      return [];
-    }
-    const kept = await this.prisma.persona.findMany({
-      select: {
-        avatarIngredientId: true,
-        id: true,
-        references: PERSONA_REFERENCES_SELECT,
-      },
-      where: scopedWhere(params.organizationId, {
-        AND: [brandAvailabilityWhere(params.brandId)],
-        id: { in: [...new Set(keptIdByHandle.values())] },
-        status: PersonaStatus.ACTIVE,
-      }),
-    });
-    return [...keptIdByHandle].flatMap(([handle, keptId]) => {
-      const row = kept.find((candidate) => candidate.id === keptId);
-      return row ? [{ ...row, handle }] : [];
-    });
   }
 
   /**
@@ -677,7 +646,8 @@ export class PersonasService extends BaseService<
       },
       rows,
     });
-    for (const id of await this.findSharedElementImageIds(
+    for (const id of await findSharedElementImageIds(
+      this.prisma,
       params.organizationId,
       params.brandId,
       ids,
@@ -686,34 +656,6 @@ export class PersonasService extends BaseService<
     }
     admitSharedImages([...admission.availableAvatarIds]);
     return admission;
-  }
-
-  /**
-   * Which of the files are pictures of a Library element the brand may use. None
-   * for work a limited key saved before keys could use shared elements.
-   */
-  private async findSharedElementImageIds(
-    organizationId: string,
-    brandId: string | null | undefined,
-    ingredientIds: readonly string[],
-  ): Promise<string[]> {
-    const limit = getFullBrandLimit();
-    if (!brandId || (limit && !limit.sharedCharactersIn)) {
-      return [];
-    }
-    const references = await this.prisma.libraryElementReference.findMany({
-      distinct: ['ingredientId'],
-      select: { ingredientId: true },
-      take: ingredientIds.length,
-      where: {
-        element: {
-          is: scopedWhere(organizationId, brandAvailabilityWhere(brandId)),
-        },
-        ingredientId: { in: [...ingredientIds] },
-        organizationId,
-      },
-    });
-    return references.map((reference) => reference.ingredientId);
   }
 
   async createFromApprovedSheet(params: {
