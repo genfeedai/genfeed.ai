@@ -45,6 +45,8 @@ import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
 const RSS_SCHEDULE_DELAY_MS = 5 * 60 * 1000;
+/** How old an entry of a long feed may be to go out by itself. */
+const LONG_FEED_NEW_ENTRY_MS = 24 * 60 * 60 * 1000;
 
 /** A post in one of these was never handed to its channel. */
 const UNSENT_STATES = new Set<TargetExecutionState>([
@@ -219,7 +221,9 @@ export class RssSourcesService {
     const source = await this.requireRow(request.sourceId, request);
     const channels = parseStoredTargetChannels(source.targetChannels);
     const xml = await fetchFeedXml(source.feedUrl);
-    const items = await this.withinOnePoll(source, parseRssFeed(xml));
+    const feed = parseRssFeed(xml);
+    const isLongFeed = feed.length > MAX_FOR_EACH_ITEMS;
+    const items = await this.withinOnePoll(source, feed);
     const signatures = await this.loadSignatures(
       channels,
       request.organizationId,
@@ -234,9 +238,29 @@ export class RssSourcesService {
         },
         item,
         signatures,
-        source,
+        source:
+          isLongFeed && !this.isNewSinceLastPoll(source, item)
+            ? { ...source, importPolicy: RssImportPolicy.DRAFT }
+            : source,
       })),
     };
+  }
+
+  /**
+   * The old entries of a long feed only become drafts, whatever the source is
+   * set to: they would all go out at once. New is what came after the last poll,
+   * at most a day ago; an entry without a date counts as old.
+   */
+  private isNewSinceLastPoll(
+    { lastPolledAt }: StoredRssSourceRow,
+    { publishedAt }: ParsedRssFeedItem,
+  ): boolean {
+    if (!lastPolledAt || !publishedAt) return false;
+    const published = new Date(publishedAt).getTime();
+    return (
+      published > lastPolledAt.getTime() &&
+      published > Date.now() - LONG_FEED_NEW_ENTRY_MS
+    );
   }
 
   /**
