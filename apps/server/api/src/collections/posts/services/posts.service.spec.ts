@@ -10,6 +10,7 @@ import type { PublishApprovalsService } from '@api/collections/publish-approvals
 import type { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
 import type { CacheService } from '@api/services/cache/cache.service';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
+import { paidOrganization } from '@api/shared/testing/paid-organization.fixture';
 import {
   CredentialPlatform,
   PostCategory,
@@ -133,6 +134,7 @@ describe('PostsService batchSchedule', () => {
               post,
               credential,
               ingredient,
+              organization: paidOrganization,
               persona,
               tag,
             })
@@ -170,6 +172,7 @@ describe('PostsService batchSchedule', () => {
           contentRun,
           credential,
           ingredient,
+          organization: paidOrganization,
           persona,
           post,
           tag,
