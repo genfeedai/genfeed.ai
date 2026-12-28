@@ -461,16 +461,18 @@ export class AgentMediaAssetGenerationService {
     );
     const imageUrl =
       (params.imageUrl as string | undefined) || ctx.attachmentUrls?.[0];
-    const resolveReferences = (modelKey: string | undefined) =>
-      resolveGenerationReferences({
+    const endFrame =
+      typeof params.endFrame === 'string' ? params.endFrame : undefined;
+    const sourceVideoId = readOptionalString(params.sourceVideoId);
+    const { model, resolvedReferences } =
+      await this.resolveVideoModelAndReferences({
         ctx,
-        explicitReferences: params.references,
-        handles: params.characterHandles,
-        modelKey,
-        personasService: this.personasService,
-        startFrame: imageUrl,
+        endFrame,
+        imageUrl,
+        params,
+        requestedModel,
+        sourceVideoId,
       });
-    let resolvedReferences = await resolveReferences(requestedModel);
     if (resolvedReferences.error) {
       return resolvedReferences.error;
     }
@@ -487,26 +489,6 @@ export class AgentMediaAssetGenerationService {
       return scopedPrompt.error;
     }
     const prompt = scopedPrompt.prompt;
-    const endFrame =
-      typeof params.endFrame === 'string' ? params.endFrame : undefined;
-    const sourceVideoId = readOptionalString(params.sourceVideoId);
-    const model = await resolveAgentVideoModel(
-      this.mediaTaskModel,
-      ctx,
-      requestedModel,
-      {
-        endFrame,
-        references: [imageUrl, ...resolvedReferences.references],
-        sourceVideoId,
-      },
-    );
-    // A saved default can take fewer pictures than the first pass assumed.
-    if (model !== requestedModel) {
-      resolvedReferences = await resolveReferences(model);
-      if (resolvedReferences.error) {
-        return resolvedReferences.error;
-      }
-    }
     const body = this.buildVideoBody({
       aspectRatio,
       audioUrl,
@@ -741,6 +723,48 @@ export class AgentMediaAssetGenerationService {
           ]
         : [],
       success: true,
+    };
+  }
+
+  /** The model decides how many pictures fit; the pictures help pick the model. */
+  private async resolveVideoModelAndReferences(input: {
+    ctx: ToolExecutionContext;
+    endFrame: string | undefined;
+    imageUrl: string | undefined;
+    params: Record<string, unknown>;
+    requestedModel: string | undefined;
+    sourceVideoId: string | undefined;
+  }) {
+    const { ctx, endFrame, imageUrl, params, requestedModel, sourceVideoId } =
+      input;
+    const resolveReferences = (modelKey: string | undefined) =>
+      resolveGenerationReferences({
+        ctx,
+        explicitReferences: params.references,
+        handles: params.characterHandles,
+        modelKey,
+        personasService: this.personasService,
+        startFrame: imageUrl,
+      });
+    const firstPass = await resolveReferences(requestedModel);
+    if (firstPass.error) {
+      return { model: requestedModel, resolvedReferences: firstPass };
+    }
+    const model = await resolveAgentVideoModel(
+      this.mediaTaskModel,
+      ctx,
+      requestedModel,
+      {
+        endFrame,
+        references: [imageUrl, ...firstPass.references],
+        sourceVideoId,
+      },
+    );
+    // A saved default can take fewer pictures than the first pass assumed.
+    return {
+      model,
+      resolvedReferences:
+        model === requestedModel ? firstPass : await resolveReferences(model),
     };
   }
 
