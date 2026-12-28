@@ -93,7 +93,7 @@ export function createInboxWorld() {
         world.before.delete(statement);
         hook?.();
       },
-    }),
+    }) as object,
   );
   const otherQueue = {} as unknown as QueueArgs[0];
   const queue = new WorkflowExecutionQueueService(
