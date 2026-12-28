@@ -25,6 +25,8 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { CharacterDeleteDialogProps } from '@/props/characters/characters-page.props';
 
+import { CHARACTER_DIALOG_ACTION_CLASS_NAME } from './character-dialog-action';
+
 function createPersonasService(token: string): PersonasService {
   return PersonasService.getInstance(token);
 }
@@ -141,25 +143,31 @@ export default function CharacterDeleteDialog({
 
         <DialogFooter>
           <Button
+            className={CHARACTER_DIALOG_ACTION_CLASS_NAME}
             isDisabled={isDeleting}
             label={translate('cancel')}
             onClick={onClose}
             variant={ButtonVariant.GHOST}
+            withWrapper={false}
           />
           <Button
+            className={CHARACTER_DIALOG_ACTION_CLASS_NAME}
             icon={<Merge className="size-4" />}
             isDisabled={isDeleting}
             label={translate('mergeInstead')}
             onClick={onMergeInstead}
             variant={ButtonVariant.SECONDARY}
+            withWrapper={false}
           />
           <Button
+            className={CHARACTER_DIALOG_ACTION_CLASS_NAME}
             icon={<Trash2 className="size-4" />}
             isDisabled={!usage || isDeleting}
             isLoading={isDeleting}
             label={translate('confirm')}
             onClick={() => void remove()}
             variant={ButtonVariant.DESTRUCTIVE}
+            withWrapper={false}
           />
         </DialogFooter>
       </DialogContent>

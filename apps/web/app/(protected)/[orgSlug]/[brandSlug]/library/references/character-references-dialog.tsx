@@ -27,6 +27,7 @@ import IngredientThumbnail from '@/components/ingredients/ingredient-thumbnail/I
 import { useIngredientsById } from '@/hooks/media/use-ingredients-by-id';
 import type { CharacterReferencesDialogProps } from '@/props/characters/characters-page.props';
 
+import { CHARACTER_DIALOG_ACTION_CLASS_NAME } from './character-dialog-action';
 import { useCharacterReferences } from './use-character-references';
 
 export default function CharacterReferencesDialog({
@@ -151,16 +152,20 @@ export default function CharacterReferencesDialog({
 
         <DialogFooter>
           <Button
+            className={CHARACTER_DIALOG_ACTION_CLASS_NAME}
             isDisabled={isBusy || isFull}
             onClick={upload}
             variant={ButtonVariant.SECONDARY}
+            withWrapper={false}
           >
             <Upload /> {translate('references.upload')}
           </Button>
           <Button
+            className={CHARACTER_DIALOG_ACTION_CLASS_NAME}
             isDisabled={isBusy || isFull}
             onClick={add}
             variant={ButtonVariant.DEFAULT}
+            withWrapper={false}
           >
             <Images /> {translate('references.add')}
           </Button>
