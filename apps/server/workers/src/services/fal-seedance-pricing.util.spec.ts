@@ -235,7 +235,7 @@ describe('authenticated Seedance native token tariffs', () => {
 });
 
 describe('Seedance 2.6 tariff', () => {
-  const observe = (endpoint: string, unitPrice = '0.0226') =>
+  const observe = (endpoint: string, unitPrice = '0.0234') =>
     observeFalSeedancePricing(endpoint, [
       {
         conditionalDimensions: {},
@@ -259,10 +259,10 @@ describe('Seedance 2.6 tariff', () => {
   it('prices each resolution at its published token rate', () => {
     const endpoint = 'bytedance/seedance-2.6/text-to-video';
 
-    expect(price(endpoint, 'output', { resolution: '720p' })).toBe(0.0000226);
-    expect(price(endpoint, 'output', { resolution: '1080p' })).toBe(0.0000248);
-    expect(price(endpoint, 'output', { resolution: '4k' })).toBe(0.00001);
-    expect(observe(endpoint)?.verifiedAt).toBe('2026-12-18T00:00:00.000Z');
+    expect(price(endpoint, 'output', { resolution: '720p' })).toBe(0.0000234);
+    expect(price(endpoint, 'output', { resolution: '1080p' })).toBe(0.0000256);
+    expect(price(endpoint, 'output', { resolution: '4k' })).toBe(0.0000104);
+    expect(observe(endpoint)?.verifiedAt).toBe('2026-12-28T00:00:00.000Z');
   });
 
   it('uses the published video-input rates for output and input seconds', () => {
@@ -273,13 +273,13 @@ describe('Seedance 2.6 tariff', () => {
           has_video_input: true,
           resolution: '1080p',
         }),
-      ).toBe(0.0000148);
+      ).toBe(0.0000154);
       expect(
         price(endpoint, component, {
           has_video_input: false,
           resolution: '1080p',
         }),
-      ).toBe(0.0000248);
+      ).toBe(0.0000256);
     }
   });
 

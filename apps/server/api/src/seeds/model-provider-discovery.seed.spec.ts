@@ -107,6 +107,31 @@ async function syncRate(key: string, row: Record<string, unknown>) {
 /** Catalog keys whose fal endpoint has another name. */
 const FAL_ENDPOINTS: Record<string, string> = {
   'fal-ai/gpt-image-2.6-flare': 'openai/gpt-image-2.6/flare/text-to-image',
+  'fal/bytedance/seedance-2.6/text-to-video':
+    'bytedance/seedance-2.6/text-to-video',
+};
+
+/** What discovery stored for fal endpoints the rate sheet ships no schema for. */
+const OBSERVED_CONTRACTS: Record<string, object[]> = {
+  'bytedance/seedance-2.6/text-to-video': [
+    {
+      inputSchema: {
+        type: 'object',
+        properties: {
+          aspect_ratio: { type: 'string', enum: ['auto', '16:9', '9:16'] },
+          duration: { type: 'string', enum: ['auto', '4', '5', '10', '30'] },
+          generate_audio: { type: 'boolean' },
+          prompt: { type: 'string' },
+          resolution: { type: 'string', enum: ['720p', '1080p', '4k'] },
+        },
+        required: ['prompt'],
+      },
+      outputSchema: {
+        type: 'object',
+        properties: { video: { type: 'object' } },
+      },
+    },
+  ],
 };
 
 function registrationFixture(
@@ -180,6 +205,8 @@ function registrationFixture(
       },
     },
     modelProviderContract: {
+      findMany: async ({ where }: { where: { endpoint: string } }) =>
+        OBSERVED_CONTRACTS[where.endpoint] ?? [],
       upsert: async ({ create }: { create: { modelId: string } }) => {
         const contracts = rows.find(
           (row) => row.id === create.modelId,
@@ -450,3 +477,40 @@ it.each([
     });
   },
 );
+
+it('makes Seedance 2.6 on the cheaper Replicate, with fal behind it and alone at 1080p', async () => {
+  setRuntimeMarginMultiplier(1.5);
+  const primary = 'fal/bytedance/seedance-2.6/text-to-video';
+  const alternate = 'bytedance/seedance-2.6';
+  const { seed, rows, sync } = registrationFixture(primary, alternate, false);
+  Object.assign(rows[0], { category: 'video' });
+  Object.assign(rows[1], { category: 'video' });
+  const quote = (resolution: string) =>
+    findModelProviderOfferQuote(seed, primary, 'org', {
+      duration: 10,
+      outputs: 1,
+      providerInput: {
+        aspect_ratio: '16:9',
+        duration: '10',
+        generate_audio: true,
+        prompt: 'Make waves',
+        resolution,
+      },
+      requests: 1,
+      selectors: { resolution },
+    });
+
+  await sync();
+
+  for (const resolution of ['720p', '4k'])
+    expect(await quote(resolution)).toMatchObject({
+      provider: 'replicate',
+      routedDispatch: {
+        endpoint: alternate,
+        fallback: { executionModelKey: primary, provider: 'fal' },
+      },
+    });
+  const fullHd = await quote('1080p');
+  expect(fullHd?.provider).toBe('fal');
+  expect(fullHd?.routedDispatch?.fallback).toBeUndefined();
+});

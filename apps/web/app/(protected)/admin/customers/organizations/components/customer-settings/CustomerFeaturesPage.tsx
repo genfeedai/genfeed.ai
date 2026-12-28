@@ -14,6 +14,9 @@ import type { CustomerSettingsPageProps } from '@/features/admin/props/customer-
 import SavedInputRow from './SavedInputRow';
 
 const FEATURE_KEYS = [
+  'isGenerateVideosEnabled',
+  'isGenerateImagesEnabled',
+  'isGenerateMusicEnabled',
   'isGenerateArticlesEnabled',
   'isAutoEvaluateEnabled',
   'isVoiceControlEnabled',

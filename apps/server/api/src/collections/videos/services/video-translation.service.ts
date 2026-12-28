@@ -24,6 +24,7 @@ import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-m
 import { resolveIngredientProcessingUrl } from '@api/services/media-urls/processing-media-url.util';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
   INGREDIENT_READY_STATUSES,
@@ -53,6 +54,7 @@ export class VideoTranslationService {
   private readonly constructorName = String(this.constructor.name);
 
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly authorizedMediaUrls: AuthorizedMediaUrlService,
     private readonly billing: AvatarVideoBillingService,
     private readonly cacheService: CacheService,
@@ -100,6 +102,10 @@ export class VideoTranslationService {
     video: IngredientDocument,
     languages: readonly ContentLanguage[],
   ): Promise<VideoTranslationResult> {
+    await this.generationKinds.assertGenerationKindAllowed(
+      user.organizationId,
+      'video',
+    );
     const connection = await this.heygenService.resolveOrganizationConnection(
       user.organizationId,
     );

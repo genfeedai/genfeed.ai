@@ -161,7 +161,7 @@ describeWithDatabase('Member invitation lifecycle integration', () => {
         roleId: adminRoleId,
       });
       expect(sendEmail.mock.calls.at(-1)?.[2]).toContain(
-        'https://api.public.example.test/accept-invitation?token=',
+        'https://api.public.example.test/v1/accept-invitation?token=',
       );
       const token = extractToken(sendEmail.mock.calls.at(-1)?.[2] as string);
 
@@ -190,6 +190,7 @@ describeWithDatabase('Member invitation lifecycle integration', () => {
         userId: user.id,
       });
       expect(user.email).toBe(email);
+      expect(user.isOnboardingCompleted).toBe(true);
       if (existingUserId) {
         expect(user.id).toBe(existingUserId);
       }

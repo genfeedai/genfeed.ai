@@ -61,7 +61,7 @@ describe('AdminLayout authorization', () => {
     const AdminLayout = (await import('./layout')).default;
 
     await expect(AdminLayout({ children })).resolves.toMatchObject({
-      props: { children: expect.arrayContaining([children]) },
+      props: { children: { props: { children } } },
     });
     expect(loadServerAccessMock).not.toHaveBeenCalled();
     expect(redirectMock).not.toHaveBeenCalled();
@@ -93,7 +93,7 @@ describe('AdminLayout authorization', () => {
     const AdminLayout = (await import('./layout')).default;
 
     await expect(AdminLayout({ children })).resolves.toMatchObject({
-      props: { children: expect.arrayContaining([children]) },
+      props: { children: { props: { children } } },
     });
     expect(redirectMock).not.toHaveBeenCalled();
   });

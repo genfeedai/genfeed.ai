@@ -61,6 +61,8 @@ export default function CharacterMergeDialog({
     [preview],
   );
   const ingredients = useIngredientsById(pictureIds);
+  // An owner or admin merges a character that brands out of reach use too.
+  const canMerge = Boolean(preview && !preview.usage.isUsedInOtherBrands);
 
   const describe = (merged: CharacterMergePreview, name: string): string[] => {
     const { addedBrandNames, usage } = merged;
@@ -151,7 +153,13 @@ export default function CharacterMergeDialog({
             </Alert>
           ) : null}
 
-          {kept && preview ? (
+          {preview && !canMerge ? (
+            <Alert size="sm" variant="warning">
+              {translate('otherBrands', { name: character.label })}
+            </Alert>
+          ) : null}
+
+          {kept && preview && canMerge ? (
             <>
               <div className="flex flex-col gap-2">
                 <p className="text-sm font-medium">{translate('pictures')}</p>
@@ -194,7 +202,7 @@ export default function CharacterMergeDialog({
           <Button
             className={CHARACTER_DIALOG_ACTION_CLASS_NAME}
             icon={<Merge className="size-4" />}
-            isDisabled={!preview || isMerging}
+            isDisabled={!canMerge || isMerging}
             isLoading={isMerging}
             label={
               kept

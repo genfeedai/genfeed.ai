@@ -75,10 +75,13 @@ function useOrganizationModuleView() {
  * launcher app is absent while organization settings load, so no link flashes
  * before it is known to lead somewhere.
  */
-function useOrganizationAppIds(): ReadonlySet<string> {
-  const { moduleAccess, modulePreferences, platformFlags } =
+export function useOrganizationAppAvailability(): {
+  readonly appIds: ReadonlySet<string>;
+  readonly isPending: boolean;
+} {
+  const { areSettingsPending, moduleAccess, modulePreferences, platformFlags } =
     useOrganizationModuleView();
-  return useMemo(
+  const appIds = useMemo(
     () =>
       new Set(
         resolveOrganizationApps({
@@ -89,11 +92,13 @@ function useOrganizationAppIds(): ReadonlySet<string> {
       ),
     [moduleAccess, modulePreferences, platformFlags],
   );
+
+  return { appIds, isPending: areSettingsPending };
 }
 
-/** Whether the organization offers one app; see `useOrganizationAppIds`. */
+/** Whether the organization offers one app; see `useOrganizationAppAvailability`. */
 export function useIsAppAvailable(appId: string): boolean {
-  return useOrganizationAppIds().has(appId);
+  return useOrganizationAppAvailability().appIds.has(appId);
 }
 
 /**
@@ -103,7 +108,7 @@ export function useIsAppAvailable(appId: string): boolean {
  * not known where they render.
  */
 export function useIsHrefAvailable(): (href: string) => boolean {
-  const appIds = useOrganizationAppIds();
+  const { appIds } = useOrganizationAppAvailability();
   return useCallback(
     (href: string) => {
       // A scoped path (`/acme/brand/agent`) names its app directly; a

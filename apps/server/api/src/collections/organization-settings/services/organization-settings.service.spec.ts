@@ -414,7 +414,6 @@ describe('OrganizationSettingsService.ensureForOrganization', () => {
       isVoiceControlEnabled: false,
       isWatermarkEnabled: true,
       isWebhookEnabled: false,
-      isWhitelabelEnabled: false,
       organizationId: 'org_1',
       seatsLimit: 1,
       timezone: 'UTC',

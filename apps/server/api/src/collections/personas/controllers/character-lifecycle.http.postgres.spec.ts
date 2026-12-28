@@ -281,6 +281,7 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
     await raw.personaAvailabilityAudit.deleteMany({ where });
     await raw.personaReference.deleteMany({ where });
     await raw.post.deleteMany({ where });
+    await raw.tag.deleteMany({ where });
     await raw.ingredient.updateMany({ data: { personaId: null }, where });
     await raw.persona.deleteMany({ where });
     await raw.ingredient.deleteMany({ where });
@@ -516,6 +517,126 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
       unresolvedHandles: [],
     });
   });
+
+  it('does not hand an old merge pointer to the kept character', async () => {
+    const stranger = await createCharacter({ handle: 'bob' });
+    const kept = await createCharacter({ handle: 'anna' });
+    const duplicate = await createCharacter({ handle: 'anna-2' });
+    // Merged into somebody else once, then restored.
+    await raw.persona.update({
+      data: { config: { mergedInto: stranger.id, tone: 'warm' } },
+      where: { id: duplicate.id },
+    });
+
+    await call(member, 'post', `/personas/${kept.id}/merge`)
+      .send({ duplicateId: duplicate.id })
+      .expect(200);
+
+    const after = await raw.persona.findUniqueOrThrow({
+      where: { id: kept.id },
+    });
+    expect(after.config).toEqual({ tone: 'warm' });
+  });
+
+  it.each([
+    'media',
+    'media in the trash',
+    'a post',
+    'a tag',
+    'an earlier merge',
+  ])(
+    'leaves a merge to an owner when a brand the member cannot open has %s',
+    async (use) => {
+      const kept = await createCharacter({ handle: 'anna' });
+      const duplicate = await createCharacter({ handle: 'anna-2' });
+      const own = await createImage(brandB, org, duplicate.id);
+      const elsewhere = {
+        brandId: brandA,
+        label: 'Elsewhere',
+        organizationId: org,
+        userId: owner,
+      };
+      if (use.startsWith('media')) {
+        const id = await createImage(brandA, org, duplicate.id);
+        await raw.ingredient.update({
+          data: { isDeleted: use !== 'media' },
+          where: { id },
+        });
+      } else if (use === 'a post') {
+        await raw.post.create({
+          data: {
+            ...elsewhere,
+            description: 'Elsewhere',
+            personaId: duplicate.id,
+            status: PostStatus.SCHEDULED,
+          },
+        });
+      } else if (use === 'a tag') {
+        await raw.tag.create({
+          data: { ...elsewhere, personas: { connect: { id: duplicate.id } } },
+        });
+      } else {
+        await raw.persona.create({
+          data: {
+            ...elsewhere,
+            config: { mergedInto: duplicate.id },
+            handle: 'anna-3',
+            isDeleted: true,
+          },
+        });
+      }
+      const readUsage = async (actor: string) =>
+        (
+          await call(actor, 'get', `/personas/${duplicate.id}/usage`).expect(
+            200,
+          )
+        ).body.data;
+      const merge = (actor: string) =>
+        call(actor, 'post', `/personas/${kept.id}/merge`).send({
+          duplicateId: duplicate.id,
+        });
+
+      // The member learns that there is more, and none of what it is.
+      await expect(readUsage(member)).resolves.toMatchObject({
+        isUsedInOtherBrands: true,
+        mediaCount: 1,
+        postCount: 0,
+        scheduledPostCount: 0,
+      });
+      const preview = await call(
+        member,
+        'get',
+        `/personas/${kept.id}/merge?duplicateId=${duplicate.id}`,
+      ).expect(200);
+      expect(preview.body.data.usage).toMatchObject({
+        isUsedInOtherBrands: true,
+        mediaCount: 1,
+      });
+      await merge(member).expect(403);
+      await expect(isLive(duplicate.id)).resolves.toBe(true);
+      await expect(
+        raw.ingredient.findUniqueOrThrow({ where: { id: own } }),
+      ).resolves.toMatchObject({ personaId: duplicate.id });
+
+      // The owner may edit it as the person who made it, and sees everything.
+      await raw.persona.updateMany({
+        data: { userId: owner },
+        where: { id: { in: [kept.id, duplicate.id] } },
+      });
+      await expect(readUsage(owner)).resolves.toMatchObject({
+        isUsedInOtherBrands: false,
+        mediaCount: use === 'media' ? 2 : 1,
+        postCount: use === 'a post' ? 1 : 0,
+      });
+      await merge(owner).expect(200);
+      await expect(
+        raw.ingredient.count({ where: { personaId: duplicate.id } }),
+      ).resolves.toBe(0);
+      await expect(
+        raw.post.count({ where: { personaId: duplicate.id } }),
+      ).resolves.toBe(0);
+    },
+  );
 
   it('merges and deletes nothing the caller may not edit', async () => {
     const mine = await createCharacter({ handle: 'anna' });

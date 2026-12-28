@@ -109,7 +109,7 @@ describe('WorkflowCanvasModal', () => {
     // The close button is the last control of the header row.
     const header = screen.getByRole('button', { name: 'Close' }).parentElement;
     const toolbar = screen.getByTestId('workflow-canvas-modal-toolbar');
-    const fullPage = screen.getByRole('link', { name: 'Open full page' });
+    const fullPage = screen.getByRole('link', { name: 'Open Full Page' });
     expect(header).not.toContainElement(run);
     expect(header).not.toContainElement(fullPage);
     expect(header?.querySelectorAll('button, a')).toHaveLength(1);
@@ -121,7 +121,7 @@ describe('WorkflowCanvasModal', () => {
     render(<WorkflowCanvasModal />);
 
     expect(
-      screen.getByRole('link', { name: 'Open full page' }),
+      screen.getByRole('link', { name: 'Open Full Page' }),
     ).toHaveAttribute('href', '/acme/moonrise/automation/workflows/wf-1');
   });
 

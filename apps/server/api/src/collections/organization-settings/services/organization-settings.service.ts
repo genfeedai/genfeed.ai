@@ -583,7 +583,6 @@ export class OrganizationSettingsService extends BaseService<
         isVoiceControlEnabled: false,
         isWatermarkEnabled: true,
         isWebhookEnabled: false,
-        isWhitelabelEnabled: false,
         // Cloud launches app by app: a new organization starts without
         // Storyboard and an operator opens it per organization.
         ...(isCloudDeployment()

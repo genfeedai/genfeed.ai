@@ -250,7 +250,8 @@ export class ImageGenerationService {
     runReferences?: readonly ImageGenerationBriefReference[],
     editing?: ImageEditingContext,
   ): Promise<JsonApiSingleResponse> {
-    if (createImageDto.model?.startsWith('crun/'))
+    if (createImageDto.model?.startsWith('crun/')) {
+      await this.admissionService.assertImagesAllowed(user.organizationId);
       return this.imageGenerationProviderDispatchService.generateCrunQuoted(
         user,
         createImageDto,
@@ -260,6 +261,7 @@ export class ImageGenerationService {
           onCreditsPrepared !== undefined ||
           runReferences !== undefined,
       );
+    }
     return this.generateRegisteredImage(
       user,
       createImageDto,
@@ -308,6 +310,7 @@ export class ImageGenerationService {
       editing,
     );
     if (accepted) return accepted;
+    await this.admissionService.assertImagesAllowed(user.organizationId);
     const {
       brandReferences,
       generationHarness,

@@ -43,6 +43,13 @@ vi.mock('@genfeedai/hooks/media/use-authorized-media-preview', () => ({
   ) => ingredient?.mediaDelivery ?? null,
 }));
 
+// Covered by MadeWithAssets.test.tsx.
+vi.mock('@/features/library/references/MadeWithAssets', () => ({
+  default: ({ characterId }: { characterId: string }) => (
+    <p>{`Assets of ${characterId}`}</p>
+  ),
+}));
+
 function readMenu(name: string) {
   fireEvent.keyDown(
     screen.getByRole('button', { name: `More actions for ${name}` }),
@@ -253,7 +260,7 @@ describe('CharactersTable', () => {
     expect(onManageReferences).toHaveBeenCalledWith(anna);
   });
 
-  it('opens a character summary in the sidebar on row click', () => {
+  it('opens the character, its references and its assets in the sidebar on row click', () => {
     const onManageReferences = vi.fn();
     const anna = {
       handle: 'anna',
@@ -280,15 +287,15 @@ describe('CharactersTable', () => {
     fireEvent.click(screen.getByText('@anna'));
 
     const rail = within(screen.getByTestId('rail'));
+    expect(rail.getByRole('heading', { name: 'Anna' })).toBeVisible();
+    expect(rail.getByText('@anna')).toBeVisible();
+    expect(rail.getByText('Assets of p1')).toBeVisible();
+    expect(rail.getByText('This brand only')).toBeVisible();
     fireEvent.click(
       rail.getByRole('button', { name: 'Manage pictures of Anna' }),
     );
-    expect(onManageReferences).toHaveBeenCalledWith(anna);
-    expect(
-      rail.getByRole('link', {
-        name: 'View assets made with Anna in Library',
-      }),
-    ).toHaveAttribute('href', '/acme/main/library/assets?characters=p1');
+    fireEvent.click(rail.getByRole('button', { name: 'Add pictures of Anna' }));
+    expect(onManageReferences.mock.calls).toEqual([[anna], [anna]]);
   });
 
   it('hides management actions in the row and the sidebar for a character the brand cannot manage', () => {
@@ -331,7 +338,8 @@ describe('CharactersTable', () => {
       rail.queryByRole('button', { name: 'Manage availability for Anna' }),
     ).toBeNull();
     expect(
-      rail.getByRole('link', { name: 'View assets made with Anna in Library' }),
-    ).toBeInTheDocument();
+      rail.queryByRole('button', { name: 'Add pictures of Anna' }),
+    ).toBeNull();
+    expect(rail.getByText('Assets of p1')).toBeVisible();
   });
 });

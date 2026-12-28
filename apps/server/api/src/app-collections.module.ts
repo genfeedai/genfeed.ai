@@ -94,7 +94,6 @@ import { PostingCadencesModule } from '@api/collections/posting-cadences/posting
 import { PostingSetsModule } from '@api/collections/posting-sets/posting-sets.module';
 import { PostsModule } from '@api/collections/posts/posts.module';
 import { PresetsModule } from '@api/collections/presets/presets.module';
-import { ProfilesModule } from '@api/collections/profiles/profiles.module';
 import { ProjectsModule } from '@api/collections/projects/projects.module';
 import { PromptsModule } from '@api/collections/prompts/prompts.module';
 import { PublishApprovalsModule } from '@api/collections/publish-approvals/publish-approvals.module';
@@ -251,7 +250,6 @@ import { Module } from '@nestjs/common';
     PublishApprovalsModule,
     PublishingSetupModule,
     PresetsModule,
-    ProfilesModule,
     ProjectsModule,
     PromptsModule,
     ReferralsModule,

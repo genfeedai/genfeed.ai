@@ -18,6 +18,7 @@ import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagina
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Button } from '@ui/primitives/button';
 import { Plus } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useRef, useState } from 'react';
@@ -26,14 +27,20 @@ import type { ElementDialogSession } from '@/props/characters/library-elements.p
 
 import CharacterAvailabilityDialog from './character-availability-dialog';
 import CharacterCreateDialog from './character-create-dialog';
-import CharacterDeleteDialog from './character-delete-dialog';
-import CharacterMergeDialog from './character-merge-dialog';
 import CharacterReferencesDialog from './character-references-dialog';
 import CharactersTable from './characters-table';
 import ElementDialog from './element-dialog';
 import ElementsTable from './elements-table';
 import { useCharactersPage } from './use-characters-page';
 import { useLibraryElements } from './use-library-elements';
+
+const CharacterDeleteDialog = dynamic(
+  () => import('./character-delete-dialog'),
+  { ssr: false },
+);
+const CharacterMergeDialog = dynamic(() => import('./character-merge-dialog'), {
+  ssr: false,
+});
 
 const LEADING_AT = /^@/;
 

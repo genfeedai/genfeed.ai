@@ -510,6 +510,10 @@ const shared = {
         replacement: path.resolve(repoRoot, './packages/ui/src/dashboard/$1'),
       },
       {
+        find: /^@ui\/issues\/(.*)$/,
+        replacement: path.resolve(repoRoot, './packages/ui/src/issues/$1'),
+      },
+      {
         find: /^@ui\/core\/(.*)$/,
         replacement: path.resolve(repoRoot, './packages/ui/src/core/$1'),
       },

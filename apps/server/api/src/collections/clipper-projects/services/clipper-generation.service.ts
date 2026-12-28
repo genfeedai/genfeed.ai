@@ -13,6 +13,7 @@ import {
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
 import { AvatarVideoService } from '@api/services/avatar-video/avatar-video.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { videoGenerationBriefSchema } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
 import type { AvatarRenderQuality } from '@genfeedai/contracts/constants';
@@ -155,6 +156,7 @@ export class ClipperGenerationService implements OnModuleInit {
   private readonly logContext = 'ClipperGenerationService';
 
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly clipperResultsService: ClipperResultsService,
     private readonly avatarVideoService: AvatarVideoService,
     private readonly rawCutClipService: RawCutClipService,
@@ -187,6 +189,12 @@ export class ClipperGenerationService implements OnModuleInit {
   ): Promise<ClipperGenerationResult> {
     if (input.highlights.length === 0) {
       throw new Error('Clip generation requires at least one highlight');
+    }
+    if (input.mode !== 'raw-cut') {
+      await this.generationKinds.assertGenerationKindAllowed(
+        input.orgId,
+        'video',
+      );
     }
     const request = this.toPersistedInput(input);
     const definition = buildClipperGenerationWorkflowDefinition();
@@ -260,6 +268,7 @@ export class ClipperGenerationService implements OnModuleInit {
       runReferences = [],
       transcriptSegments = [],
     } = input;
+    await this.generationKinds.assertGenerationKindAllowed(orgId, 'video');
 
     this.logger.log(
       `${this.logContext} generating ${highlights.length} clips`,

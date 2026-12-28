@@ -73,6 +73,7 @@ export default function CharacterDeleteDialog({
     ...(current.mediaCount > 0
       ? [translate('media', { count: current.mediaCount })]
       : []),
+    ...(current.isUsedInOtherBrands ? [translate('otherBrands')] : []),
   ];
 
   const remove = async () => {

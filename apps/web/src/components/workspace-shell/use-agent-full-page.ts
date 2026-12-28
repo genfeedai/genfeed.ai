@@ -1,13 +1,11 @@
 'use client';
 
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import type { AgentDockContextValue } from '@props/ui/agent-dock.props';
 import { useCallback, useMemo } from 'react';
 import { buildAgentThreadHref } from '@/lib/navigation/operator-shell';
 
 interface UseAgentFullPageInput {
   activeHref: (href: string) => string;
-  agentDock: AgentDockContextValue | null;
   /** The thread the full page would open, if any. */
   destinationThreadId: string | null;
   /** Where the shell records that the next transition returns to the conversation. */
@@ -18,7 +16,6 @@ interface UseAgentFullPageInput {
 /** The hand-off from the sidebar to the full-page Agent app. */
 export function useAgentFullPage({
   activeHref,
-  agentDock,
   destinationThreadId,
   pendingTransitionRef,
   push,
@@ -36,11 +33,8 @@ export function useAgentFullPage({
   );
   const openFullConversation = useCallback(() => {
     pendingTransitionRef.current = 'conversation_return';
-    // The full page is the conversation; the dock closes as it hands off
-    // (arriving on `/agent` by any other way closes it once the route mounts).
-    agentDock?.close();
     push(fullConversationHref);
-  }, [agentDock, fullConversationHref, pendingTransitionRef, push]);
+  }, [fullConversationHref, pendingTransitionRef, push]);
 
   return { openFullConversation };
 }

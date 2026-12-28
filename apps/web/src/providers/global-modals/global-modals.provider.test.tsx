@@ -1,5 +1,11 @@
 import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogWindow,
+} from '@ui/primitives/dialog';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GlobalModalsProvider } from './global-modals.provider';
@@ -18,6 +24,7 @@ vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
   }),
 }));
 
+const confirmModal = vi.hoisted(() => ({ isVisible: false }));
 const navigation = vi.hoisted(() => ({ pathname: '/workspace' }));
 
 vi.mock('next/navigation', () => ({
@@ -36,7 +43,14 @@ vi.mock('@genfeedai/hooks/auth/use-authed-service/use-authed-service', () => ({
 
 vi.mock('@/components/lazy/modal/LazyModal', () => ({
   LazyModalBrandCreate: () => null,
-  LazyModalConfirm: () => null,
+  LazyModalConfirm: () =>
+    confirmModal.isVisible ? (
+      <Dialog open>
+        <DialogContent>
+          <DialogTitle>Delete asset</DialogTitle>
+        </DialogContent>
+      </Dialog>
+    ) : null,
   LazyModalExport: () => null,
   LazyModalGallery: () => null,
   LazyModalGenerateIllustration: () => null,
@@ -91,6 +105,7 @@ function ConfirmHarness() {
 
 describe('GlobalModalsProvider', () => {
   afterEach(() => {
+    confirmModal.isVisible = false;
     vi.useRealTimers();
     resetBodyState();
   });
@@ -141,6 +156,30 @@ describe('GlobalModalsProvider', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Close confirm' }));
     expect(screen.queryByTestId('host-modal-confirm')).not.toBeInTheDocument();
+  });
+
+  it('shows a confirm inside the open window modal, not over it', () => {
+    confirmModal.isVisible = true;
+    render(
+      <GlobalModalsProvider>
+        <ConfirmHarness />
+        <Dialog defaultOpen>
+          <DialogContent>
+            <DialogTitle>Settings</DialogTitle>
+            <DialogWindow backLabel="Back">
+              <p>Settings page</p>
+            </DialogWindow>
+          </DialogContent>
+        </Dialog>
+      </GlobalModalsProvider>,
+    );
+    fireEvent.click(screen.getByText('Open confirm'));
+
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toContainElement(
+      screen.getByRole('heading', { name: 'Delete asset' }),
+    );
+    expect(screen.getByText('Settings page').closest('[inert]')).not.toBeNull();
   });
 
   it('cleans stale body interaction locks after the last global modal closes', () => {

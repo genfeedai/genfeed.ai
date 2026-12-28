@@ -9,6 +9,7 @@ import { traced } from '@libs/tracing/traced';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { BadRequestException } from '@nestjs/common';
 import {
+  describeScheduleRefusal,
   reportScheduleRefusals,
   type ScheduleRefusal,
   scheduleRefusalError,
@@ -109,7 +110,7 @@ const pauseRefusedPost = traced(
     post: ScheduledPublishPost,
     refusal: unknown,
   ): Promise<void> => {
-    const reason = `Scheduling was refused: ${getErrorMessage(refusal)}`;
+    const reason = `Scheduling was refused: ${describeScheduleRefusal(refusal)}`;
     try {
       await context.postLifecycleService.transition({
         actorId: context.actorUserId,

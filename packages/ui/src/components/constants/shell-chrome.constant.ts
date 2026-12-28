@@ -99,12 +99,12 @@ import { controlHeightClassName } from '@ui/primitives/field-control';
 export const SHELL_CONTROL_HEIGHT_CLASS = controlHeightClassName;
 
 /**
- * The header row of a side panel, level with the page's header row. The
- * panel's toggles float in the window's corner over its end, so a panel that
- * reaches that corner sets `--shell-panel-controls-width` to keep it clear.
+ * The side panel's row of tabs, level with the page's header row. The panel's
+ * two controls (full width, close) float in the window's corner over its end.
  */
 export const SHELL_PANEL_HEADER_CLASS =
-  'flex h-12 shrink-0 items-center gap-2 pl-4 pr-[max(0.5rem,var(--shell-panel-controls-width,0px))]';
+  'flex h-12 shrink-0 items-center gap-1 border-b border-border pl-2 pr-[5.25rem]';
 
-/** Room for the three panel toggles in the window's corner. */
-export const SHELL_PANEL_CONTROLS_WIDTH = '7.5rem';
+/** A panel view's own title and actions, the first row under the tabs. */
+export const SHELL_PANEL_TOOLBAR_CLASS =
+  'flex min-h-11 shrink-0 items-center gap-2 px-4 py-1.5';

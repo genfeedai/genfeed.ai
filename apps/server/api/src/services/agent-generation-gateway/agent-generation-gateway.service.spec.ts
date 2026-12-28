@@ -28,6 +28,7 @@ import { AgentEndpointInvoker } from '@api/services/agent-generation-gateway/age
 import { AgentGenerationGatewayService } from '@api/services/agent-generation-gateway/agent-generation-gateway.service';
 import type { AgentGenerationResourceInput } from '@api/services/agent-orchestrator/gateway/agent-generation-gateway.interface';
 import { RATE_LIMIT_KEY } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import type { MemberRole } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import type { Type } from '@nestjs/common';
@@ -232,11 +233,7 @@ describe('AgentGenerationGatewayService article model override', () => {
         }),
       } as never,
       {} as never,
-      {
-        ensureForOrganization: vi
-          .fn()
-          .mockResolvedValue({ isGenerateArticlesEnabled: true }),
-      } as never,
+      generationKindsWithOff(),
       {} as never,
       {} as never,
       {} as never,

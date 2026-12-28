@@ -1038,6 +1038,7 @@ describe('LibraryCharactersPage', () => {
       grantedOrganizationNames: [],
       hasVoice: false,
       isAutopilotEnabled: false,
+      isUsedInOtherBrands: false,
       mediaCount: 12,
       pictureCount: 1,
       postCount: 2,
@@ -1183,6 +1184,40 @@ describe('LibraryCharactersPage', () => {
       await waitFor(() =>
         expect(mocks.deleteCharacter).toHaveBeenCalledWith('p2'),
       );
+    });
+
+    it('leaves a merge to an owner when a brand out of reach uses the character', async () => {
+      const usedElsewhere = { ...usage, isUsedInOtherBrands: true };
+      mocks.getUsage.mockResolvedValue(usedElsewhere);
+      mocks.previewMerge.mockResolvedValue({
+        addedBrandNames: [],
+        isAutopilotStopping: false,
+        isVoiceMoving: false,
+        leftOutIngredientIds: [],
+        referenceIngredientIds: ['img-a', 'img-c'],
+        usage: usedElsewhere,
+      });
+      renderPage();
+      await openRowMenu('Anna copy', 'Delete character');
+      expect(
+        await screen.findByText("Brands you can't open"),
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Merge instead' }));
+      await screen.findByText(
+        'Anna copy becomes part of the character you keep.',
+      );
+      const dialog = screen.getByRole('dialog');
+      await chooseKept(dialog, /^Anna \(@anna\)$/);
+
+      expect(
+        await within(dialog).findByText(
+          "Anna copy is also used in brands you can't open. An owner or admin has to merge it.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(dialog).getByRole('button', { name: 'Merge into Anna' }),
+      ).toBeDisabled();
+      expect(within(dialog).queryByText(/move to Anna/)).toBeNull();
     });
 
     it('goes from delete to merge for the same character', async () => {

@@ -1,9 +1,10 @@
 import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { describe, expect, it, vi } from 'vitest';
 import { AgentFalTransformService } from './agent-fal-transform.service';
 
 const ctx = { organizationId: 'org', brandId: 'brand', userId: 'actor' };
-function harness() {
+function harness(generationKinds = generationKindsWithOff()) {
   const findFirst = vi.fn().mockResolvedValue({
     s3Key: 'owned/source',
     metadata: { width: 640, height: 480 },
@@ -25,6 +26,7 @@ function harness() {
     releaseReservation: vi.fn().mockResolvedValue(undefined),
   };
   const service = new AgentFalTransformService(
+    generationKinds,
     { ingredient: { findFirst } } as never,
     { lookupApiKeyWithIdentity } as never,
     { submitQueuedMedia, readQueuedMedia, isConfigured: () => true } as never,
@@ -124,6 +126,25 @@ describe('Library fal transforms', () => {
           url: 'https://output.example/result',
         },
       });
+    },
+  );
+  it.each([
+    ['segment_image', { imageId: 'source', prompt: 'wheel' }, 'image'],
+    ['segment_video', { videoId: 'source', prompt: 'wheel' }, 'video'],
+    ['video_sfx', { videoId: 'source', prompt: 'rain' }, 'video'],
+  ] as const)(
+    'refuses %s, holding and sending nothing, when that kind is off',
+    async (operation, params, kind) => {
+      const { credits, service, submitQueuedMedia } = harness(
+        generationKindsWithOff(kind),
+      );
+
+      await expect(
+        service.run(operation, { ...params, maximumCredits: 500 }, ctx),
+      ).rejects.toMatchObject({ kind, status: 403 });
+
+      expect(credits.reserveCredits).not.toHaveBeenCalled();
+      expect(submitQueuedMedia).not.toHaveBeenCalled();
     },
   );
   it('rejects forged, cross-scope and rotated-key receipts before provider lookup', async () => {

@@ -330,8 +330,12 @@ export class FFmpegTransformService {
     const { width = 1080, height = 1920 } = dimensions || {};
 
     if (framingMode === 'contain-blur') {
+      // Blurring a quarter-size background looks the same and costs far less
+      // CPU than blurring it at full size.
+      const blurWidth = Math.ceil(width / 8) * 2;
+      const blurHeight = Math.ceil(height / 8) * 2;
       const filter =
-        `[0:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},boxblur=luma_radius=min(h\\,w)/20:luma_power=1[bg];` +
+        `[0:v]scale=${blurWidth}:${blurHeight}:force_original_aspect_ratio=increase,crop=${blurWidth}:${blurHeight},boxblur=luma_radius=min(h\\,w)/20:luma_power=1,scale=${width}:${height}:flags=bilinear,setsar=1[bg];` +
         `[0:v]scale=${width}:${height}:force_original_aspect_ratio=decrease[fg];` +
         `[bg][fg]overlay=(W-w)/2:(H-h)/2,format=yuv420p`;
       await this.core.executeFFmpeg(
@@ -343,7 +347,7 @@ export class FFmpegTransformService {
           '-c:v',
           'libx264',
           '-preset',
-          'fast',
+          'veryfast',
           '-c:a',
           'aac',
           '-y',

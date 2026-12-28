@@ -67,6 +67,7 @@ function build() {
     grantedOrganizationNames: [],
     hasVoice: false,
     isAutopilotEnabled: false,
+    isUsedInOtherBrands: false,
     mediaCount: 1,
     pictureCount: 1,
     postCount: 1,
