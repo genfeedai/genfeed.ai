@@ -659,8 +659,7 @@
   },
   "strategyStatus": {
     "emptyDescription": "Créez-en une dans la configuration ci-dessus.",
-    "emptyTitle": "Aucune stratégie configurée pour l’instant",
-    "enableStrategy": "Activer la stratégie"
+    "emptyTitle": "Aucune stratégie configurée pour l’instant"
   },
   "contentCalendarCard": {
     "openCalendar": "Ouvrir le calendrier"
@@ -758,24 +757,30 @@
     "titleOnPlatform": "Ce qui a marché · {days} derniers jours sur {platform}",
     "useAsReference": "Utiliser comme référence",
     "reference": "Référence",
+    "analyze": "Analyser",
+    "ownPost": "Votre publication",
+    "outlierPost": "Publication hors norme",
+    "emptyTitle": "Rien à en tirer pour l'instant",
+    "emptyBody": "Aucune de vos publications des {days} derniers jours ne correspond, et la bibliothèque des publications hors norme n'a rien à ce sujet.",
+    "continueWithout": "Continuer sans référence"
+  },
+  "postRow": {
     "views": "Vues",
     "likes": "J’aime",
     "comments": "Commentaires",
     "reposts": "Partages",
-    "unavailable": "Indisponible",
-    "analyze": "Analyser",
     "averageWatch": "Durée de visionnage moy.",
     "saves": "Enregistrements",
     "multiple": "Par rapport à la normale",
     "seconds": "{count} s",
-    "times": "{count}×",
-    "ownPost": "Votre publication",
-    "outlierPost": "Publication hors norme",
     "posted": "Publiée le {date}",
     "openPost": "Ouvrir sur {platform}",
-    "emptyTitle": "Rien à en tirer pour l'instant",
-    "emptyBody": "Aucune de vos publications des {days} derniers jours ne correspond, et la bibliothèque des publications hors norme n'a rien à ce sujet.",
-    "continueWithout": "Continuer sans référence"
+    "impressions": "Impressions"
+  },
+  "postListCard": {
+    "topics": "Sujets du moment",
+    "openings": "Accroches qui marchent",
+    "opening": "{formula} ({count, plural, one {# créateur} other {# créateurs}}, {multiple} leurs vues habituelles)"
   },
   "briefCard": {
     "title": "Brief",

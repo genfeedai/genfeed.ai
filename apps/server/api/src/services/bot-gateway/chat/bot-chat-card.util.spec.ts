@@ -303,6 +303,19 @@ describe('buildBotChatCard', () => {
       } as AgentUiAction),
     ).toBeNull();
   });
+
+  it('leaves out a list of posts, which the answer already tells', () => {
+    expect(
+      buildBotChatCard({
+        description: 'Posts that did far better than usual.',
+        id: 'trends-all-1',
+        posts: [],
+        primaryCta: { href: '/discovery/trends', label: 'Open trends' },
+        title: 'Trends',
+        type: 'post_list_card',
+      }),
+    ).toBeNull();
+  });
 });
 
 describe('buildBotChatQuestion', () => {

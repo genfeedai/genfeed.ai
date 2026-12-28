@@ -137,6 +137,42 @@ describe('AgentTrendsToolHandler', () => {
     ]);
   });
 
+  it('leads the card with the posts, with no score and no count it did not read', async () => {
+    const { getTrends } = handlerWith(
+      { tiktok: [trendRow('t1', 'tiktok', 91, 2)] },
+      [{ ...OUTLIER_ROW, comments: null, likes: 900, saves: null, shares: 0 }],
+    );
+
+    const result = await getTrends({ platform: 'tiktok' }, ctx);
+
+    const [card] = result.nextActions ?? [];
+    expect(card).toMatchObject({
+      posts: [
+        {
+          author: { handle: 'buildlog' },
+          id: 'o1',
+          likes: 900,
+          multiple: 6.3,
+          platform: 'tiktok',
+          shares: 0,
+          title: 'One-take demo',
+          url: OUTLIER_ROW.url,
+          views: 62_000,
+        },
+      ],
+      primaryCta: { href: expect.stringContaining('source=outliers') },
+      title: 'Trends on TikTok',
+      topics: [{ label: 'tiktok topic t1', platform: 'tiktok' }],
+      type: 'post_list_card',
+    });
+    const [post] = (card as { posts: object[] }).posts;
+    expect(post).not.toHaveProperty('comments');
+    expect(post).not.toHaveProperty('saves');
+    expect(JSON.stringify(card)).not.toMatch(/score|cached/i);
+    // The card's rows are the card's: the data keeps its published shape.
+    expect(result.data).not.toHaveProperty('cardPosts');
+  });
+
   it('keeps topic context and reports sparse caption evidence', async () => {
     const { getTrends, listOutlierPage } = handlerWith({
       twitter: [
@@ -218,7 +254,11 @@ describe('AgentTrendsToolHandler', () => {
         primaryCta: {
           href: '/discovery/trends?source=outliers&niche=ai&platform=twitter',
         },
-        title: 'Caption openings',
+        openings: [
+          { creatorCount: 3, formula: 'How do you [task]?', multiple: 5 },
+        ],
+        title: 'Trends in AI on X',
+        type: 'post_list_card',
       },
     ]);
     expect(JSON.stringify(result.nextActions)).not.toContain(

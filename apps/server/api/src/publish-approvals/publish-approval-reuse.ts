@@ -107,6 +107,43 @@ async function refreshProvenance(input: {
   return { ...approval, provenance } as PublishApprovalRow;
 }
 
+/**
+ * A post edited back to an earlier version has the scope of the approval that
+ * edit ended, and a scope has one row. That row is approved again as a new
+ * approval would be: from now, for a new operation, with nothing left of how it
+ * ended but its history. The status guard lets one of two requests do it.
+ */
+export function renewApproval(
+  client: Pick<ReuseClient, 'publishApproval'>,
+  codec: PublishApprovalContractCodec,
+  ended: PublishApprovalRow,
+  data: Prisma.PublishApprovalUncheckedCreateInput,
+): Promise<PublishApprovalRow> {
+  const from = codec.parseStatus(ended.status);
+  return client.publishApproval.update({
+    data: {
+      ...data,
+      createdAt: new Date(),
+      invalidatedAt: null,
+      invalidationReason: null,
+      lastError: null,
+      statusTransitions: codec.toJson([
+        ...codec.readTransitions(ended.statusTransitions),
+        codec.transition(
+          from,
+          PublishApprovalStatus.APPROVED,
+          data.actorUserId,
+        ),
+      ]),
+    },
+    where: {
+      id: ended.id,
+      organizationId: ended.organizationId,
+      status: from,
+    },
+  });
+}
+
 /** An approval for the same scope is reused: activate it, and record a stronger confirmation on it. */
 export const reuseApproval = traced(
   'reuseApproval',
