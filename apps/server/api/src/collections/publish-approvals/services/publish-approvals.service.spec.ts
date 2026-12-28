@@ -1,225 +1,144 @@
-import { createHash } from 'node:crypto';
-import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import {
-  type AgentArtifactReferenceService,
-  runWithActionOrigin,
-} from '@api/index';
+  createPublishApprovalsWorld,
+  DUE,
+  MEMBER,
+  NOW,
+  ORG,
+  POST,
+  type PublishApprovalsWorld,
+} from '@api/collections/publish-approvals/services/publish-approvals.world.testing';
+import { runWithActionOrigin } from '@api/index';
+import type { Row } from '@api/shared/testing/in-memory-tables';
 import {
   ActionOrigin,
   CredentialPlatform,
   PublishApprovalPolicyId,
   PublishApprovalStatus,
+  TargetExecutionState,
 } from '@genfeedai/contracts';
+import type {
+  MediaAssessmentReason,
+  MediaReadinessDiagnostic,
+} from '@genfeedai/contracts/api-types/contracts';
+import type {
+  CreateCurrentPostPublishApprovalParams,
+  IPublishApproval,
+} from '@genfeedai/contracts/interfaces';
+import type { Prisma } from '@genfeedai/prisma';
 
-const NOW = new Date('2026-07-13T22:00:00.000Z');
+vi.unmock('@genfeedai/prisma');
 
-function stableStringify(value: unknown): string {
-  if (Array.isArray(value)) {
-    return `[${value.map(stableStringify).join(',')}]`;
-  }
-  if (value && typeof value === 'object') {
-    const record = value as Record<string, unknown>;
-    return `{${Object.keys(record)
-      .sort()
-      .map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`)
-      .join(',')}}`;
-  }
-  return JSON.stringify(value) ?? 'null';
-}
-
-function scopeDigest(
-  platform: CredentialPlatform = CredentialPlatform.TWITTER,
-): string {
-  const value = {
-    actorUserId: 'user-1',
-    artifactVersionPinId: 'pin-1',
-    brandId: 'brand-1',
-    contextVersion: 4,
-    destinations: [
-      {
-        credentialId: 'credential-1',
-        platform,
-      },
-    ],
-    organizationId: 'org-1',
-    policy: {
-      id: PublishApprovalPolicyId.VERSION_BOUND_V1,
-      version: 1,
-    },
-    postId: 'post-1',
-    scheduleIntent: {
-      kind: 'scheduled',
-      scheduledAt: '2026-07-14T10:00:00.000Z',
-      timezone: 'UTC',
-    },
-  };
-  return `sha256:v1:${createHash('sha256')
-    .update(stableStringify(value))
-    .digest('hex')}`;
-}
-
-function makePost(overrides: Record<string, unknown> = {}) {
-  return {
-    agentContextVersion: 4,
-    brandId: 'brand-1',
-    credentialId: 'credential-1',
-    id: 'post-1',
-    ingredients: [],
-    isDeleted: false,
-    organizationId: 'org-1',
-    platform: CredentialPlatform.TWITTER,
-    publishApprovalId: null,
-    scheduledDate: new Date('2026-07-14T10:00:00.000Z'),
-    status: 'scheduled',
-    targetExecutionState: 'scheduled',
-    timezone: 'UTC',
-    ...overrides,
-  };
-}
-
-function makeApproval(overrides: Record<string, unknown> = {}) {
-  return {
-    actorUserId: 'user-1',
-    artifactVersionPinId: 'pin-1',
-    brandId: 'brand-1',
-    contextVersion: 4,
-    createdAt: NOW,
-    destinations: [
-      {
-        credentialId: 'credential-1',
-        platform: CredentialPlatform.TWITTER,
-      },
-    ],
-    executedAt: null,
-    id: 'approval-1',
-    invalidatedAt: null,
-    invalidationReason: null,
-    lastError: null,
-    operationId: 'operation-1',
-    organizationId: 'org-1',
-    policy: {
-      id: PublishApprovalPolicyId.VERSION_BOUND_V1,
-      version: 1,
-    },
-    postId: 'post-1',
-    provenance: { source: 'typed-publish-approval' },
-    scheduleIntent: {
-      kind: 'scheduled',
-      scheduledAt: '2026-07-14T10:00:00.000Z',
-      timezone: 'UTC',
-    },
-    scopeDigest: 'scope-digest',
-    status: PublishApprovalStatus.QUEUED,
-    statusTransitions: [
-      {
-        at: NOW.toISOString(),
-        from: PublishApprovalStatus.APPROVED,
-        to: PublishApprovalStatus.QUEUED,
-      },
-    ],
-    updatedAt: NOW,
-    ...overrides,
-  };
-}
+const { APPROVED, EXECUTING, FAILED, INVALIDATED, PUBLISHED, QUEUED } =
+  PublishApprovalStatus;
+const CLAIMED = 'Publish approval is already claimed by another run.';
+const NOT_QUEUED = 'Publish approval is not queued.';
+const MINUTE = 60_000;
+/** How long one run may hold an approval before another may take it. */
+const LEASE = 15 * MINUTE;
 
 describe('PublishApprovalsService', () => {
-  it('preserves public projection through the service facade', () => {
-    const service = new PublishApprovalsService(
-      {} as never,
-      {} as AgentArtifactReferenceService,
-    );
+  let world: PublishApprovalsWorld;
 
-    expect(service.toPublicInterface(makeApproval())).toEqual(
-      expect.objectContaining({
-        actorUserId: 'user-1',
-        artifactVersionPinId: 'pin-1',
-        destinations: [
-          {
-            credentialId: 'credential-1',
-            platform: CredentialPlatform.TWITTER,
-          },
-        ],
-        policy: {
-          id: PublishApprovalPolicyId.VERSION_BOUND_V1,
-          version: 1,
-        },
-        provenance: expect.objectContaining({
-          actorUserId: 'user-1',
-          origin: ActionOrigin.UNKNOWN,
-          source: 'typed-publish-approval',
-        }),
-        scheduleIntent: {
-          kind: 'scheduled',
-          scheduledAt: '2026-07-14T10:00:00.000Z',
-          timezone: 'UTC',
-        },
-        status: PublishApprovalStatus.QUEUED,
-      }),
-    );
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    world = createPublishApprovalsWorld();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it('binds a typed approval to the canonical version, scope, actor, target, schedule, and policy', async () => {
-    const post = makePost();
-    const publishApproval = {
-      create: vi.fn().mockImplementation(({ data }) => ({
-        ...data,
-        createdAt: NOW,
-        executedAt: null,
-        invalidatedAt: null,
-        invalidationReason: null,
-        lastError: null,
-        updatedAt: NOW,
-      })),
-      findFirst: vi.fn().mockResolvedValue(null),
-      findMany: vi.fn().mockResolvedValue([]),
-      update: vi.fn(),
-      updateMany: vi.fn(),
-    };
-    const prisma = {
-      $transaction: vi.fn(async (callback) =>
-        callback({ post: prisma.post, publishApproval }),
-      ),
-      post: {
-        findFirst: vi.fn().mockResolvedValue(post),
-        update: vi.fn().mockResolvedValue(post),
-      },
-      publishApproval,
-    };
-    const artifactReferenceService = {
-      createOrReuseVersionPin: vi.fn().mockResolvedValue({ id: 'pin-1' }),
-    };
-    const logger = { log: vi.fn() };
-    const transaction = { post: prisma.post, publishApproval };
-    const service = new PublishApprovalsService(
-      prisma as never,
-      artifactReferenceService as unknown as AgentArtifactReferenceService,
-      logger as never,
+  type ApproveParams = Partial<
+    CreateCurrentPostPublishApprovalParams<Prisma.TransactionClient>
+  >;
+  const approve = (params: ApproveParams = {}) =>
+    world.service.createForCurrentPost({
+      actorUserId: MEMBER,
+      mode: 'scheduled',
+      organizationId: ORG,
+      postId: POST,
+      ...params,
+    });
+  const queue = ({ id }: IPublishApproval) =>
+    world.service.markQueued(id, ORG, MEMBER);
+  const approveAndQueue = async () => queue(await approve());
+  const claim = (approval: IPublishApproval, params: Row = {}) =>
+    world.service.claimForExecution({
+      approvalId: approval.id,
+      operationId: approval.operationId,
+      organizationId: ORG,
+      postId: POST,
+      versionPinId: approval.artifactVersionPinId,
+      ...params,
+    });
+  /** An approval a run is publishing right now. */
+  const start = async () => {
+    const approval = await approveAndQueue();
+    const { executionStartedAt } = await claim(approval);
+    return { approval, executionStartedAt: String(executionStartedAt) };
+  };
+  const complete = (
+    { approval, executionStartedAt }: Awaited<ReturnType<typeof start>>,
+    params: Row = {},
+  ) =>
+    world.service.completeExecution({
+      approvalId: approval.id,
+      executionStartedAt,
+      isSuccessful: true,
+      operationId: approval.operationId,
+      organizationId: ORG,
+      versionPinId: approval.artifactVersionPinId,
+      ...params,
+    });
+  const approvals = () => world.rows('publishApproval');
+  const statuses = () => approvals().map(({ status }) => status);
+  /** The status changes of an approval, as `from > to`. */
+  const history = (index = 0) =>
+    (approvals()[index].statusTransitions as Row[]).map(
+      ({ from, to }) => `${from ?? 'new'} > ${to}`,
     );
+  const pass = (milliseconds: number) =>
+    vi.setSystemTime(new Date(Date.now() + milliseconds));
+  /** Runs once, just before the given query: what another run does then. */
+  const meanwhile = (statement: string, act: (args: Row) => void) => {
+    world.world.onQuery = (current, args) => {
+      if (current !== statement) return;
+      world.world.onQuery = () => {};
+      act(args);
+    };
+  };
+  const inTransaction = <Result>(
+    work: (transaction: Prisma.TransactionClient) => Promise<Result>,
+  ): Promise<Result> => {
+    // The open transaction holds the last connection.
+    world.world.isPoolFull = true;
+    return world.prisma.$transaction(work).finally(() => {
+      world.world.isPoolFull = false;
+    });
+  };
+  const expectNoApproval = () =>
+    expect(world.post).toMatchObject({
+      publishApprovalId: null,
+      reviewDecision: null,
+      reviewVersionPinId: null,
+    });
 
-    const approval = await runWithActionOrigin(
-      {
-        actorUserId: 'user-1',
-        apiKeyId: 'key-1',
-        origin: ActionOrigin.MCP,
-      },
-      () =>
-        service.createForCurrentPost({
-          actorUserId: 'user-1',
-          mode: 'scheduled',
-          organizationId: 'org-1',
-          postId: 'post-1',
-          provenance: {
-            origin: ActionOrigin.UI,
-            surface: 'review-queue',
-          },
-          transaction: transaction as never,
-        }),
-    );
+  describe('approving a post', () => {
+    it('ties the approval to the version, channel, date, member and rules', async () => {
+      const approval = await runWithActionOrigin(
+        { actorUserId: MEMBER, apiKeyId: 'key-1', origin: ActionOrigin.MCP },
+        () =>
+          approve({
+            contextVersion: 4,
+            provenance: { origin: ActionOrigin.UI, surface: 'review-queue' },
+          }),
+      );
 
-    expect(approval).toEqual(
-      expect.objectContaining({
-        actorUserId: 'user-1',
-        artifactVersionPinId: 'pin-1',
+      const [pin] = world.rows('contentVersionPin');
+      expect(pin).toMatchObject({ organizationId: ORG, recordId: POST });
+      expect(approval).toMatchObject({
+        actorUserId: MEMBER,
+        artifactVersionPinId: pin.id,
         brandId: 'brand-1',
         contextVersion: 4,
         destinations: [
@@ -228,1477 +147,810 @@ describe('PublishApprovalsService', () => {
             platform: CredentialPlatform.TWITTER,
           },
         ],
-        organizationId: 'org-1',
-        policy: {
-          id: PublishApprovalPolicyId.VERSION_BOUND_V1,
-          version: 1,
-        },
-        postId: 'post-1',
-        provenance: expect.objectContaining({
-          actorUserId: 'user-1',
+        organizationId: ORG,
+        policy: { id: PublishApprovalPolicyId.VERSION_BOUND_V1, version: 1 },
+        postId: POST,
+        // Where it came from is what the server saw, not what the caller says.
+        provenance: {
+          actorUserId: MEMBER,
           apiKeyId: 'key-1',
           origin: ActionOrigin.MCP,
           surface: 'review-queue',
-        }),
+        },
         scheduleIntent: {
           kind: 'scheduled',
-          scheduledAt: '2026-07-14T10:00:00.000Z',
+          scheduledAt: DUE.toISOString(),
           timezone: 'UTC',
         },
-        status: PublishApprovalStatus.APPROVED,
-      }),
-    );
-    expect(prisma.post.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          publishApprovalId: approval.id,
-          reviewVersionPinId: 'pin-1',
-        }),
-      }),
-    );
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-    expect(
-      artifactReferenceService.createOrReuseVersionPin,
-    ).toHaveBeenCalledWith(expect.objectContaining({ transaction }));
-    expect(logger.log).toHaveBeenCalledWith('conversation_shell_approval', {
-      action: 'approve',
-      integrity: 'matched',
-      organizationId: 'org-1',
-      origin: ActionOrigin.MCP,
-      outcome: 'success',
-      telemetryQueryVersion: 1,
-    });
-  });
-
-  it('reuses the exact scheduled approval scope without creating duplicate approval or operation identities', async () => {
-    const post = makePost({ publishApprovalId: 'approval-1' });
-    const existing = makeApproval({
-      scopeDigest: scopeDigest(),
-      status: PublishApprovalStatus.APPROVED,
-    });
-    const publishApproval = {
-      create: vi.fn(),
-      findFirst: vi.fn().mockResolvedValue(existing),
-      findMany: vi.fn(),
-      update: vi.fn(),
-      updateMany: vi.fn(),
-    };
-    const prisma = {
-      post: {
-        findFirst: vi.fn().mockResolvedValue(post),
-        update: vi.fn().mockResolvedValue(post),
-        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-      },
-      publishApproval,
-    };
-    const artifactReferenceService = {
-      createOrReuseVersionPin: vi.fn().mockResolvedValue({ id: 'pin-1' }),
-    };
-    const service = new PublishApprovalsService(
-      prisma as never,
-      artifactReferenceService as unknown as AgentArtifactReferenceService,
-    );
-    const transaction = { post: prisma.post, publishApproval };
-
-    const first = await service.createForCurrentPost({
-      actorUserId: 'user-1',
-      contextVersion: 4,
-      mode: 'scheduled',
-      organizationId: 'org-1',
-      postId: 'post-1',
-      transaction: transaction as never,
-    });
-    const replay = await service.createForCurrentPost({
-      actorUserId: 'user-1',
-      contextVersion: 4,
-      mode: 'scheduled',
-      organizationId: 'org-1',
-      postId: 'post-1',
-      transaction: transaction as never,
-    });
-
-    expect(first.id).toBe('approval-1');
-    expect(replay.id).toBe(first.id);
-    expect(replay.operationId).toBe(first.operationId);
-    expect(publishApproval.create).not.toHaveBeenCalled();
-    expect(publishApproval.update).not.toHaveBeenCalled();
-    expect(prisma.post.updateMany).toHaveBeenCalledTimes(2);
-    expect(prisma.post.updateMany).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({
-        data: {
-          publishApprovalId: 'approval-1',
-          reviewDecision: 'APPROVED',
-          reviewVersionPinId: 'pin-1',
+        status: APPROVED,
+      });
+      expect(world.service.toPublicInterface(approvals()[0])).toEqual(approval);
+      expect(history()).toEqual(['new > approved']);
+      expect(world.post).toMatchObject({
+        publishApprovalId: approval.id,
+        reviewDecision: 'APPROVED',
+        reviewVersionPinId: pin.id,
+        reviewedAt: NOW,
+      });
+      expect(world.events).toEqual([
+        {
+          action: 'approve',
+          integrity: 'matched',
+          organizationId: ORG,
+          origin: ActionOrigin.MCP,
+          outcome: 'success',
+          telemetryQueryVersion: 1,
         },
-        where: expect.objectContaining({
-          id: 'post-1',
-          organizationId: 'org-1',
-          publishApprovals: {
-            some: expect.objectContaining({ id: 'approval-1' }),
-          },
-        }),
-      }),
-    );
-  });
-
-  it('fails an idempotent replay when approval eligibility changes before attach', async () => {
-    const existing = makeApproval({
-      scopeDigest: scopeDigest(),
-      status: PublishApprovalStatus.APPROVED,
-    });
-    const publishApproval = {
-      findFirst: vi.fn().mockResolvedValue(existing),
-    };
-    const post = {
-      findFirst: vi.fn().mockResolvedValue(makePost()),
-      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
-    };
-    const service = new PublishApprovalsService(
-      { post, publishApproval } as never,
-      {
-        createOrReuseVersionPin: vi.fn().mockResolvedValue({ id: 'pin-1' }),
-      } as unknown as AgentArtifactReferenceService,
-    );
-
-    await expect(
-      service.createForCurrentPost({
-        actorUserId: 'user-1',
-        contextVersion: 4,
-        mode: 'scheduled',
-        organizationId: 'org-1',
-        postId: 'post-1',
-        transaction: { post, publishApproval } as never,
-      }),
-    ).rejects.toThrow('no longer eligible for activation');
-
-    expect(post.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          publishApprovals: {
-            some: expect.objectContaining({
-              id: 'approval-1',
-              status: {
-                in: expect.arrayContaining([
-                  PublishApprovalStatus.APPROVED,
-                  PublishApprovalStatus.PUBLISHED,
-                ]),
-              },
-            }),
-          },
-        }),
-      }),
-    );
-  });
-
-  it('fails closed and invalidates when the canonical brand drifts', async () => {
-    const approval = makeApproval();
-    const publishApproval = {
-      findFirst: vi.fn().mockResolvedValue(approval),
-      findMany: vi.fn().mockResolvedValue([approval]),
-      update: vi.fn().mockResolvedValue(approval),
-      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
-    };
-    const prisma = {
-      $transaction: vi.fn(async (callback) =>
-        callback({
-          post: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
-          publishApproval,
-        }),
-      ),
-      member: { findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }) },
-      organization: {
-        findFirst: vi.fn().mockResolvedValue({ userId: 'user-1' }),
-      },
-      post: {
-        findFirst: vi
-          .fn()
-          .mockResolvedValue(
-            makePost({ brandId: 'brand-2', publishApprovalId: 'approval-1' }),
-          ),
-      },
-      publishApproval,
-    };
-    const service = new PublishApprovalsService(
-      prisma as never,
-      {
-        assertVersionPinCurrent: vi.fn(),
-      } as unknown as AgentArtifactReferenceService,
-    );
-
-    await expect(
-      service.claimForExecution({
-        approvalId: 'approval-1',
-        operationId: 'operation-1',
-        organizationId: 'org-1',
-        postId: 'post-1',
-        versionPinId: 'pin-1',
-      }),
-    ).rejects.toThrow('scope no longer matches');
-
-    expect(publishApproval.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          status: PublishApprovalStatus.INVALIDATED,
-        }),
-      }),
-    );
-    expect(publishApproval.updateMany).not.toHaveBeenCalled();
-  });
-
-  it('treats a repeated published operation as complete without another execution claim', async () => {
-    const approval = makeApproval({ status: PublishApprovalStatus.PUBLISHED });
-    const prisma = {
-      publishApproval: {
-        findFirst: vi.fn().mockResolvedValue(approval),
-        updateMany: vi.fn(),
-      },
-    };
-    const artifactReferenceService = {
-      assertVersionPinCurrent: vi.fn(),
-    };
-    const service = new PublishApprovalsService(
-      prisma as never,
-      artifactReferenceService as unknown as AgentArtifactReferenceService,
-    );
-
-    const claim = await service.claimForExecution({
-      approvalId: 'approval-1',
-      operationId: 'operation-1',
-      organizationId: 'org-1',
-      postId: 'post-1',
-      versionPinId: 'pin-1',
+      ]);
     });
 
-    expect(claim.isAlreadyPublished).toBe(true);
-    expect(claim.executionStartedAt).toBeNull();
-    expect(prisma.publishApproval.updateMany).not.toHaveBeenCalled();
-    expect(
-      artifactReferenceService.assertVersionPinCurrent,
-    ).not.toHaveBeenCalled();
-  });
+    it('gives the same approval when nothing changed', async () => {
+      const first = await approve();
+      const second = await approve();
 
-  it.each([
-    [true, PublishApprovalStatus.PUBLISHED, 'success'],
-    [false, PublishApprovalStatus.FAILED, 'failure'],
-  ] as const)(
-    'records provider completion telemetry for success=%s',
-    async (isSuccess, completedStatus, outcome) => {
-      const executionStartedAt = new Date();
-      const executing = makeApproval({
-        status: PublishApprovalStatus.EXECUTING,
-        updatedAt: executionStartedAt,
-      });
-      const completed = makeApproval({ status: completedStatus });
-      const publishApproval = {
-        findFirst: vi
-          .fn()
-          .mockResolvedValueOnce(executing)
-          .mockResolvedValueOnce(completed),
-        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-      };
-      const logger = { log: vi.fn() };
-      const service = new PublishApprovalsService(
-        { publishApproval } as never,
-        {} as AgentArtifactReferenceService,
-        logger as never,
+      expect(second).toEqual(first);
+      expect(approvals()).toHaveLength(1);
+      expect(world.post.publishApprovalId).toBe(first.id);
+    });
+
+    it.each<[string, () => void, ApproveParams]>([
+      [
+        'the text',
+        () => {
+          world.post.description = 'New text';
+        },
+        {},
+      ],
+      [
+        'the date',
+        () => {
+          world.post.scheduledDate = new Date('2026-07-15T10:00:00.000Z');
+        },
+        {},
+      ],
+      [
+        'the timezone',
+        () => {
+          world.post.timezone = 'Europe/Malta';
+        },
+        {},
+      ],
+      ['the way it goes out', () => {}, { mode: 'immediate' }],
+      [
+        'the member',
+        () => {
+          world.seed('member', {
+            ...world.rows('member')[0],
+            id: 'member-2',
+            userId: 'user-2',
+          });
+          world.seed('memberBrand', {
+            ...world.rows('memberBrand')[0],
+            memberId: 'member-2',
+          });
+        },
+        { actorUserId: 'user-2' },
+      ],
+    ])(
+      'replaces the approval when %s changed',
+      async (_name, change, params) => {
+        const first = await approve();
+        change();
+
+        const second = await approve(params);
+
+        expect(second.operationId).not.toBe(first.operationId);
+        expect(statuses()).toEqual([INVALIDATED, APPROVED]);
+        expect(approvals()[0]).toMatchObject({
+          invalidatedAt: NOW,
+          invalidationReason: 'A different publish scope was approved.',
+        });
+        expect(history()).toEqual(['new > approved', 'approved > invalidated']);
+        expect(world.post.publishApprovalId).toBe(second.id);
+      },
+    );
+
+    it('does not replace an approval that is being published', async () => {
+      const { approval } = await start();
+      world.post.description = 'New text';
+
+      await expect(approve()).rejects.toThrow(
+        'while provider execution is in flight',
       );
+      expect(statuses()).toEqual([EXECUTING]);
+      expect(world.post.publishApprovalId).toBe(approval.id);
+    });
 
-      await service.completeExecution({
-        approvalId: 'approval-1',
-        ...(!isSuccess ? { error: 'provider failed' } : {}),
-        executionStartedAt: executionStartedAt.toISOString(),
-        isSuccessful: isSuccess,
-        operationId: 'operation-1',
-        organizationId: 'org-1',
-        versionPinId: 'pin-1',
+    it('takes the approval a request at the same time stored first', async () => {
+      meanwhile('publishApproval.create', ({ data }) => {
+        world.seed('publishApproval', { ...(data as Row), id: 'winner' });
       });
 
-      expect(publishApproval.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({ status: completedStatus }),
-        }),
-      );
-      expect(logger.log).toHaveBeenCalledWith('conversation_shell_approval', {
-        action: 'execute',
-        integrity: 'matched',
-        organizationId: 'org-1',
-        origin: ActionOrigin.UNKNOWN,
-        outcome,
-        telemetryQueryVersion: 1,
+      const approval = await approve();
+
+      expect(approval.id).toBe('winner');
+      expect(approvals()).toHaveLength(1);
+      expect(world.post.publishApprovalId).toBe('winner');
+    });
+
+    it('answers a storage error as it is and stores nothing', async () => {
+      const error = new Error('Connection lost');
+      meanwhile('post.update', () => {
+        throw error;
       });
-    },
-  );
 
-  it.each([
-    [
-      PublishApprovalStatus.EXECUTING,
-      'Publish approval is already claimed by another run.',
-    ],
-    [
-      PublishApprovalStatus.PUBLISHED,
-      'Publish approval is already claimed by another run.',
-    ],
-    [PublishApprovalStatus.QUEUED, 'Publish approval is not queued.'],
-    [PublishApprovalStatus.FAILED, 'Publish approval is not queued.'],
-  ])(
-    'allows only one queued execution claimant, and names an approval now %s',
-    async (currentStatus, message) => {
-      const approval = makeApproval({ scopeDigest: scopeDigest() });
-      const publishApproval = {
-        findFirst: vi
-          .fn()
-          .mockResolvedValueOnce(approval)
-          .mockResolvedValue({
-            ...approval,
-            status: currentStatus,
-            updatedAt: new Date(NOW.getTime() + 1_000),
-          }),
-        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
-      };
-      const service = new PublishApprovalsService(
-        {
-          credential: {
-            findFirst: vi.fn().mockResolvedValue({ id: 'credential-1' }),
-          },
-          member: { findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }) },
-          organization: {
-            findFirst: vi.fn().mockResolvedValue({ userId: 'user-1' }),
-          },
-          post: {
-            findFirst: vi
-              .fn()
-              .mockResolvedValue(makePost({ publishApprovalId: 'approval-1' })),
-          },
-          publishApproval,
-        } as never,
-        {
-          assertVersionPinCurrent: vi.fn(),
-        } as unknown as AgentArtifactReferenceService,
+      await expect(approve()).rejects.toBe(error);
+      expect(approvals()).toEqual([]);
+      expect(world.post.publishApprovalId).toBeUndefined();
+    });
+
+    it('is refused when the approval ends just before the post takes it', async () => {
+      await approve();
+      meanwhile('post.updateMany', () => {
+        approvals()[0].status = INVALIDATED;
+      });
+
+      await expect(approve()).rejects.toThrow(
+        'no longer eligible for activation',
       );
+    });
 
+    it('is refused for an older version of the plan', async () => {
+      await expect(approve({ contextVersion: 3 })).rejects.toThrow(
+        'context version is stale',
+      );
+      expect(approvals()).toEqual([]);
+    });
+
+    it('is undone with the transaction it is part of', async () => {
       await expect(
-        service.claimForExecution({
-          approvalId: 'approval-1',
-          operationId: 'operation-1',
-          organizationId: 'org-1',
-          postId: 'post-1',
-          versionPinId: 'pin-1',
+        inTransaction(async (transaction) => {
+          await approve({ transaction });
+          throw new Error('Stopped');
         }),
-      ).rejects.toThrow(message);
+      ).rejects.toThrow('Stopped');
 
-      expect(publishApproval.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            status: PublishApprovalStatus.QUEUED,
-            updatedAt: NOW,
-          }),
-        }),
-      );
-    },
-  );
-
-  it('names the other run when a claim arrives while its lease is active', async () => {
-    const executing = makeApproval({
-      scopeDigest: scopeDigest(),
-      status: PublishApprovalStatus.EXECUTING,
-      updatedAt: new Date(),
+      expect(approvals()).toEqual([]);
+      expect(world.rows('contentVersionPin')).toEqual([]);
+      expect(world.post.publishApprovalId).toBeUndefined();
     });
-    const service = new PublishApprovalsService(
-      {
-        publishApproval: {
-          findFirst: vi.fn().mockResolvedValue(executing),
-        },
-      } as never,
-      {} as AgentArtifactReferenceService,
+
+    it.each([{ organizationId: 'org-2' }, { postId: 'no-post' }])(
+      'finds no post for %j',
+      async (params) => {
+        await expect(approve(params)).rejects.toMatchObject({ status: 404 });
+      },
     );
+  });
+
+  describe('the media of an approved post', () => {
+    const diagnostic = (
+      severity: 'error' | 'warning',
+    ): MediaReadinessDiagnostic => ({
+      actual: '4:1',
+      assetId: 'image-1',
+      code: 'media_aspect_ratio_out_of_tolerance',
+      kind: 'image',
+      limit: '16:9 (±10%)',
+      message: 'twitter: Aspect ratio 4:1 is outside the accepted ratios.',
+      platform: CredentialPlatform.TWITTER,
+      property: 'aspectRatio',
+      severity,
+    });
+
+    it('stop the approval when the channel does not take them', async () => {
+      world.world.diagnostics = [diagnostic('error')];
+
+      await expect(approve()).rejects.toThrow('Aspect ratio 4:1');
+      expect(approvals()).toEqual([]);
+      expect(world.mediaChecks).toEqual([
+        {
+          assetIds: ['image-1'],
+          organizationId: ORG,
+          platforms: [CredentialPlatform.TWITTER],
+        },
+      ]);
+    });
+
+    it('leave their warnings on the approval, as they are now', async () => {
+      const warning = diagnostic('warning');
+      world.world.diagnostics = [warning];
+      const first = await approve();
+      expect(first.provenance.mediaReadinessWarnings).toEqual([warning]);
+
+      const other = { ...warning, actual: '3:1' };
+      world.world.diagnostics = [other];
+      const second = await approve();
+      expect(second.id).toBe(first.id);
+      expect(second.provenance.mediaReadinessWarnings).toEqual([other]);
+
+      world.world.diagnostics = [];
+      const third = await approve();
+      expect(third.provenance).not.toHaveProperty('mediaReadinessWarnings');
+    });
+
+    describe('whose brand look failed', () => {
+      const FAILURE: MediaAssessmentReason = {
+        assetId: 'image-1',
+        code: 'generation:enhancement_failed',
+        message:
+          'Brand enhancement failed; review and approve in the app before publishing.',
+        source: 'generation',
+      };
+      const approveFrom = (origin: ActionOrigin) =>
+        runWithActionOrigin({ origin }, () => approve());
+
+      it.each([
+        ActionOrigin.WORKFLOW,
+        ActionOrigin.MCP,
+        ActionOrigin.AGENT,
+        ActionOrigin.API,
+        ActionOrigin.UNKNOWN,
+      ])('need a person: neither approved nor sent for %s', async (origin) => {
+        const approval = await queue(await approveFrom(origin));
+        world.world.reasons = [FAILURE];
+
+        await expect(approveFrom(origin)).rejects.toThrow(FAILURE.message);
+        // The approval counts, not who runs the delivery.
+        await expect(
+          runWithActionOrigin({ origin: ActionOrigin.UI }, () =>
+            claim(approval),
+          ),
+        ).rejects.toThrow(FAILURE.message);
+        expect(statuses()).toEqual([QUEUED]);
+      });
+
+      it('go out when a person approved them, with the reason noted', async () => {
+        world.world.reasons = [FAILURE];
+
+        const approval = await approveFrom(ActionOrigin.UI);
+
+        expect(approval.provenance.mediaAssessmentReasons).toEqual([FAILURE]);
+        await queue(approval);
+        await claim(approval);
+        expect(statuses()).toEqual([EXECUTING]);
+      });
+    });
+  });
+
+  describe('queueing an approval', () => {
+    it('notes who did it', async () => {
+      const approval = await approveAndQueue();
+
+      expect(approval.status).toBe(QUEUED);
+      expect(approvals()[0].statusTransitions).toMatchObject([
+        {},
+        { actorId: MEMBER, from: APPROVED, to: QUEUED },
+      ]);
+    });
+
+    it('twice changes nothing', async () => {
+      const approval = await approveAndQueue();
+      const before = structuredClone(approvals());
+
+      await queue(approval);
+
+      expect(approvals()).toEqual(before);
+    });
+
+    it.each([
+      [EXECUTING, CLAIMED],
+      [PUBLISHED, CLAIMED],
+      [INVALIDATED, NOT_QUEUED],
+    ])('that is already %s is refused', async (status, message) => {
+      const approval = await approve();
+      approvals()[0].status = status;
+
+      await expect(queue(approval)).rejects.toThrow(message);
+      expect(statuses()).toEqual([status]);
+    });
+
+    it('is done when another run queued it first', async () => {
+      const approval = await approve();
+      meanwhile('publishApproval.updateMany', () => {
+        approvals()[0].status = QUEUED;
+      });
+
+      expect((await queue(approval)).status).toBe(QUEUED);
+      expect(history()).toEqual(['new > approved']);
+    });
+
+    it.each([
+      [EXECUTING, CLAIMED],
+      [
+        INVALIDATED,
+        'Publish approval changed concurrently; expected status approved.',
+      ],
+    ])(
+      'is refused when it becomes %s at the same time',
+      async (status, message) => {
+        const approval = await approve();
+        meanwhile('publishApproval.updateMany', () => {
+          approvals()[0].status = status;
+        });
+
+        await expect(queue(approval)).rejects.toThrow(message);
+        expect(statuses()).toEqual([status]);
+      },
+    );
+
+    it('can be tried again after the queue failed', async () => {
+      const approval = await approveAndQueue();
+
+      await world.service.markEnqueueFailed(
+        approval.id,
+        ORG,
+        'queue unavailable',
+      );
+
+      expect(approvals()).toMatchObject([
+        { lastError: 'queue unavailable', status: FAILED },
+      ]);
+      expect((await queue(approval)).status).toBe(QUEUED);
+    });
+
+    it('finds nothing for another organization', async () => {
+      const { id } = await approve();
+
+      await expect(world.service.markQueued(id, 'org-2')).rejects.toMatchObject(
+        { status: 404 },
+      );
+    });
+  });
+
+  describe('starting to publish', () => {
+    it('claims the approval for this run', async () => {
+      const approval = await approveAndQueue();
+      pass(MINUTE);
+      const startedAt = new Date();
+
+      await expect(claim(approval)).resolves.toMatchObject({
+        approval: { id: approval.id, status: EXECUTING },
+        executionStartedAt: startedAt.toISOString(),
+        isAlreadyPublished: false,
+      });
+      expect(approvals()).toMatchObject([
+        { lastError: null, status: EXECUTING, updatedAt: startedAt },
+      ]);
+      expect(history().at(-1)).toBe('queued > executing');
+    });
+
+    it('is done already when the post was published', async () => {
+      const started = await start();
+      await complete(started);
+      const before = structuredClone(approvals());
+
+      await expect(claim(started.approval)).resolves.toMatchObject({
+        executionStartedAt: null,
+        isAlreadyPublished: true,
+      });
+      expect(approvals()).toEqual(before);
+    });
 
     // The worker reads this exact message as a lost claim and leaves the post
     // to the run that holds it, instead of marking the post failed.
-    await expect(
-      service.claimForExecution({
-        approvalId: 'approval-1',
-        operationId: 'operation-1',
-        organizationId: 'org-1',
-        postId: 'post-1',
-        versionPinId: 'pin-1',
-      }),
-    ).rejects.toThrow('Publish approval is already claimed by another run.');
-  });
+    it('is refused while another run holds the approval', async () => {
+      const { approval } = await start();
+      pass(LEASE - 1);
 
-  it('resets an expired execution lease before claiming a retry', async () => {
-    const expiredAt = new Date('2026-07-13T20:00:00.000Z');
-    const executing = makeApproval({
-      scopeDigest: scopeDigest(),
-      status: PublishApprovalStatus.EXECUTING,
-      updatedAt: expiredAt,
-    });
-    const queued = makeApproval({
-      lastError: 'Expired publish execution lease was reset for retry.',
-      scopeDigest: scopeDigest(),
-      status: PublishApprovalStatus.QUEUED,
-      updatedAt: NOW,
-    });
-    const reclaimed = makeApproval({
-      scopeDigest: scopeDigest(),
-      status: PublishApprovalStatus.EXECUTING,
-      updatedAt: new Date('2026-07-18T15:00:00.000Z'),
-    });
-    const publishApproval = {
-      findFirst: vi
-        .fn()
-        .mockResolvedValueOnce(executing)
-        .mockResolvedValueOnce(queued)
-        .mockResolvedValueOnce(reclaimed),
-      updateMany: vi
-        .fn()
-        .mockResolvedValueOnce({ count: 1 })
-        .mockResolvedValueOnce({ count: 1 }),
-    };
-    const service = new PublishApprovalsService(
-      {
-        credential: {
-          findFirst: vi.fn().mockResolvedValue({ id: 'credential-1' }),
-        },
-        member: { findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }) },
-        organization: {
-          findFirst: vi.fn().mockResolvedValue({ userId: 'user-1' }),
-        },
-        post: {
-          findFirst: vi
-            .fn()
-            .mockResolvedValue(makePost({ publishApprovalId: 'approval-1' })),
-        },
-        publishApproval,
-      } as never,
-      {
-        assertVersionPinCurrent: vi.fn(),
-      } as unknown as AgentArtifactReferenceService,
-    );
-
-    const claim = await service.claimForExecution({
-      approvalId: 'approval-1',
-      operationId: 'operation-1',
-      organizationId: 'org-1',
-      postId: 'post-1',
-      versionPinId: 'pin-1',
+      await expect(claim(approval)).rejects.toThrow(CLAIMED);
+      expect(world.events.at(-1)).toMatchObject({
+        action: 'execute',
+        integrity: 'blocked',
+        outcome: 'failure',
+      });
     });
 
-    expect(claim.isAlreadyPublished).toBe(false);
-    expect(claim.executionStartedAt).toBe(reclaimed.updatedAt.toISOString());
-    expect(publishApproval.updateMany).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({
-        data: expect.objectContaining({
-          lastError: 'Expired publish execution lease was reset for retry.',
-          status: PublishApprovalStatus.QUEUED,
-        }),
-        where: expect.objectContaining({
-          status: PublishApprovalStatus.EXECUTING,
-          updatedAt: expiredAt,
-        }),
-      }),
-    );
-    expect(publishApproval.updateMany).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({
-        data: expect.objectContaining({
-          status: PublishApprovalStatus.EXECUTING,
-        }),
-        where: expect.objectContaining({
-          status: PublishApprovalStatus.QUEUED,
-          updatedAt: NOW,
-        }),
-      }),
-    );
-  });
+    it('takes over from a run that held the approval too long', async () => {
+      const { approval } = await start();
+      pass(LEASE);
 
-  it('releases post mutability after an execution lease expires', async () => {
-    const expired = makeApproval({
-      status: PublishApprovalStatus.EXECUTING,
-      updatedAt: new Date('2026-07-13T20:00:00.000Z'),
+      const { executionStartedAt } = await claim(approval);
+
+      expect(executionStartedAt).toBe(new Date().toISOString());
+      expect(history().slice(-4)).toEqual([
+        'queued > executing',
+        'executing > failed',
+        'failed > queued',
+        'queued > executing',
+      ]);
     });
-    const publishApproval = {
-      findFirst: vi
-        .fn()
-        .mockResolvedValueOnce(expired)
-        .mockResolvedValueOnce(
-          makeApproval({ status: PublishApprovalStatus.QUEUED }),
-        ),
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-    };
-    const service = new PublishApprovalsService(
-      { publishApproval } as never,
-      {} as AgentArtifactReferenceService,
-    );
 
-    await expect(
-      service.assertPostMutable('org-1', 'post-1'),
-    ).resolves.toBeUndefined();
+    it.each([
+      [EXECUTING, CLAIMED],
+      [PUBLISHED, CLAIMED],
+      [FAILED, NOT_QUEUED],
+    ])(
+      'is refused when the approval becomes %s at the same time',
+      async (status, message) => {
+        const approval = await approveAndQueue();
+        meanwhile('publishApproval.updateMany', () => {
+          approvals()[0].status = status;
+        });
 
-    expect(publishApproval.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          status: PublishApprovalStatus.QUEUED,
-        }),
-        where: expect.objectContaining({
-          status: PublishApprovalStatus.EXECUTING,
-          updatedAt: expired.updatedAt,
-        }),
-      }),
-    );
-  });
-
-  it('rejects completion from a stale execution lease', async () => {
-    const publishApproval = {
-      findFirst: vi.fn().mockResolvedValue(
-        makeApproval({
-          status: PublishApprovalStatus.EXECUTING,
-          updatedAt: NOW,
-        }),
-      ),
-      updateMany: vi.fn(),
-    };
-    const service = new PublishApprovalsService(
-      { publishApproval } as never,
-      {} as AgentArtifactReferenceService,
-    );
-
-    await expect(
-      service.completeExecution({
-        approvalId: 'approval-1',
-        executionStartedAt: '2026-07-13T21:59:00.000Z',
-        isSuccessful: true,
-        operationId: 'operation-1',
-        organizationId: 'org-1',
-        versionPinId: 'pin-1',
-      }),
-    ).rejects.toThrow('lease is stale or has been reclaimed');
-
-    expect(publishApproval.updateMany).not.toHaveBeenCalled();
-  });
-
-  it('rejects completion after the execution lease expires', async () => {
-    const expiredAt = new Date(Date.now() - 16 * 60 * 1000);
-    const executing = makeApproval({
-      status: PublishApprovalStatus.EXECUTING,
-      updatedAt: expiredAt,
-    });
-    const publishApproval = {
-      findFirst: vi.fn().mockResolvedValue(executing),
-      updateMany: vi.fn(),
-    };
-    const service = new PublishApprovalsService(
-      { publishApproval } as never,
-      {} as AgentArtifactReferenceService,
-    );
-
-    await expect(
-      service.completeExecution({
-        approvalId: 'approval-1',
-        executionStartedAt: expiredAt.toISOString(),
-        isSuccessful: true,
-        operationId: 'operation-1',
-        organizationId: 'org-1',
-        versionPinId: 'pin-1',
-      }),
-    ).rejects.toThrow('lease has expired');
-
-    expect(publishApproval.updateMany).not.toHaveBeenCalled();
-  });
-
-  it('rejects a status transition that loses its optimistic-lock race', async () => {
-    const publishApproval = {
-      findFirst: vi
-        .fn()
-        .mockResolvedValue(
-          makeApproval({ status: PublishApprovalStatus.APPROVED }),
-        ),
-      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
-    };
-    const service = new PublishApprovalsService(
-      { publishApproval } as never,
-      {} as AgentArtifactReferenceService,
-    );
-
-    await expect(service.markQueued('approval-1', 'org-1')).rejects.toThrow(
-      `changed concurrently; expected status ${PublishApprovalStatus.APPROVED}`,
-    );
-
-    expect(publishApproval.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          id: 'approval-1',
-          organizationId: 'org-1',
-          status: PublishApprovalStatus.APPROVED,
-        },
-      }),
-    );
-  });
-
-  it.each([
-    [
-      PublishApprovalStatus.EXECUTING,
-      'Publish approval is already claimed by another run.',
-    ],
-    [
-      PublishApprovalStatus.PUBLISHED,
-      'Publish approval is already claimed by another run.',
-    ],
-    [PublishApprovalStatus.INVALIDATED, 'Publish approval is not queued.'],
-  ])(
-    'queueing an approval that is already %s reads as a lost claim, not a bad transition',
-    async (status, message) => {
-      const publishApproval = {
-        findFirst: vi.fn().mockResolvedValue(makeApproval({ status })),
-        updateMany: vi.fn(),
-      };
-      const service = new PublishApprovalsService(
-        { publishApproval } as never,
-        {} as AgentArtifactReferenceService,
-      );
-
-      await expect(service.markQueued('approval-1', 'org-1')).rejects.toThrow(
-        message,
-      );
-      expect(publishApproval.updateMany).not.toHaveBeenCalled();
-    },
-  );
-
-  it('queueing treats a duplicate run that queued it first as done', async () => {
-    const publishApproval = {
-      findFirst: vi
-        .fn()
-        .mockResolvedValueOnce(
-          makeApproval({ status: PublishApprovalStatus.APPROVED }),
-        )
-        .mockResolvedValue(
-          makeApproval({ status: PublishApprovalStatus.QUEUED }),
-        ),
-      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
-    };
-    const service = new PublishApprovalsService(
-      { publishApproval } as never,
-      {} as AgentArtifactReferenceService,
-    );
-
-    await expect(
-      service.markQueued('approval-1', 'org-1'),
-    ).resolves.toMatchObject({ status: PublishApprovalStatus.QUEUED });
-  });
-
-  it('queueing reports a lost claim when a duplicate run claimed it between read and write', async () => {
-    const publishApproval = {
-      findFirst: vi
-        .fn()
-        .mockResolvedValueOnce(
-          makeApproval({ status: PublishApprovalStatus.APPROVED }),
-        )
-        .mockResolvedValue(
-          makeApproval({ status: PublishApprovalStatus.EXECUTING }),
-        ),
-      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
-    };
-    const service = new PublishApprovalsService(
-      { publishApproval } as never,
-      {} as AgentArtifactReferenceService,
-    );
-
-    await expect(service.markQueued('approval-1', 'org-1')).rejects.toThrow(
-      'Publish approval is already claimed by another run.',
-    );
-  });
-
-  it('records queue insertion failure as retryable approval failure', async () => {
-    const queued = makeApproval({ status: PublishApprovalStatus.QUEUED });
-    const failed = makeApproval({
-      lastError: 'queue unavailable',
-      status: PublishApprovalStatus.FAILED,
-    });
-    const publishApproval = {
-      findFirst: vi
-        .fn()
-        .mockResolvedValueOnce(queued)
-        .mockResolvedValueOnce(failed),
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-    };
-    const service = new PublishApprovalsService(
-      { publishApproval } as never,
-      {} as AgentArtifactReferenceService,
-    );
-
-    await expect(
-      service.markEnqueueFailed('approval-1', 'org-1', 'queue unavailable'),
-    ).resolves.toEqual(
-      expect.objectContaining({
-        status: PublishApprovalStatus.FAILED,
-      }),
-    );
-    expect(publishApproval.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          lastError: 'queue unavailable',
-          status: PublishApprovalStatus.FAILED,
-        }),
-        where: {
-          id: 'approval-1',
-          organizationId: 'org-1',
-          status: PublishApprovalStatus.QUEUED,
-        },
-      }),
-    );
-  });
-
-  it('clears every post approval marker when invalidating queued approval state', async () => {
-    const approval = makeApproval();
-    const post = { updateMany: vi.fn().mockResolvedValue({ count: 1 }) };
-    const publishApproval = {
-      findMany: vi.fn().mockResolvedValue([approval]),
-      update: vi.fn().mockResolvedValue(approval),
-    };
-    const prisma = {
-      $transaction: vi.fn(async (callback) =>
-        callback({ post, publishApproval }),
-      ),
-      publishApproval,
-    };
-    const service = new PublishApprovalsService(
-      prisma as never,
-      {} as AgentArtifactReferenceService,
-    );
-
-    await service.invalidatePost(
-      'org-1',
-      'post-1',
-      'Canonical publish scope changed.',
-      'user-1',
-    );
-
-    expect(post.updateMany).toHaveBeenCalledWith({
-      data: {
-        publishApprovalId: null,
-        reviewDecision: null,
-        reviewVersionPinId: null,
+        await expect(claim(approval)).rejects.toThrow(message);
+        expect(statuses()).toEqual([status]);
       },
-      where: { id: 'post-1', isDeleted: false, organizationId: 'org-1' },
+    );
+
+    it('is refused when the approval was queued again at the same time', async () => {
+      const approval = await approveAndQueue();
+      meanwhile('publishApproval.updateMany', () => {
+        approvals()[0].updatedAt = new Date(NOW.getTime() + 1);
+      });
+
+      await expect(claim(approval)).rejects.toThrow(NOT_QUEUED);
+      expect(statuses()).toEqual([QUEUED]);
     });
-  });
 
-  it('leaves an approval alone when an execution claim lands after invalidation read it', async () => {
-    const stored = makeApproval();
-    const post = { updateMany: vi.fn().mockResolvedValue({ count: 1 }) };
-    const publishApproval = {
-      // The read sees QUEUED; the claim then commits before the write.
-      findMany: vi.fn(async () => {
-        const seen = [{ ...stored }];
-        stored.status = PublishApprovalStatus.EXECUTING;
-        return seen;
-      }),
-      update: vi.fn(
-        async ({
-          data,
-          where,
-        }: {
-          data: Record<string, unknown>;
-          where: { id: string; status?: string };
-        }) => {
-          if (where.status && where.status !== stored.status) {
-            throw Object.assign(new Error('Record not found'), {
-              code: 'P2025',
-            });
-          }
-          Object.assign(stored, data);
-          return stored;
-        },
-      ),
-    };
-    const prisma = {
-      $transaction: vi.fn(async (callback) =>
-        callback({ post, publishApproval }),
-      ),
-      publishApproval,
-    };
-    const service = new PublishApprovalsService(
-      prisma as never,
-      {} as AgentArtifactReferenceService,
-    );
+    it('is refused for an approval that is not queued', async () => {
+      await expect(claim(await approve())).rejects.toThrow(NOT_QUEUED);
+      expect(statuses()).toEqual([APPROVED]);
+    });
 
-    await expect(
-      service.invalidatePost(
-        'org-1',
-        'post-1',
-        'Canonical publish scope changed.',
-        'user-1',
-      ),
-    ).rejects.toThrow('changed while it was being invalidated');
+    it.each([
+      [{ operationId: 'old' }, 'operation identity is stale'],
+      [{ versionPinId: 'old' }, 'artifact version identity is stale'],
+      [{ organizationId: 'org-2' }, 'not found'],
+      [{ postId: 'post-2' }, 'not found'],
+    ])('is refused for a job with %j', async (params, message) => {
+      const approval = await approveAndQueue();
 
-    expect(stored.status).toBe(PublishApprovalStatus.EXECUTING);
-    expect(post.updateMany).not.toHaveBeenCalled();
-  });
+      await expect(claim(approval, params)).rejects.toThrow(message);
+      expect(statuses()).toEqual([QUEUED]);
+    });
 
-  it('blocks version drift before claiming execution', async () => {
-    const approval = makeApproval({ scopeDigest: scopeDigest() });
-    const publishApproval = {
-      findFirst: vi.fn().mockResolvedValue(approval),
-      findMany: vi.fn().mockResolvedValue([approval]),
-      update: vi.fn().mockResolvedValue(approval),
-      updateMany: vi.fn(),
-    };
-    const prisma = {
-      $transaction: vi.fn(async (callback) =>
-        callback({
-          post: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
-          publishApproval,
-        }),
-      ),
-      credential: {
-        findFirst: vi.fn().mockResolvedValue({ id: 'credential-1' }),
-      },
-      member: { findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }) },
-      organization: {
-        findFirst: vi.fn().mockResolvedValue({ userId: 'user-1' }),
-      },
-      post: {
-        findFirst: vi
-          .fn()
-          .mockResolvedValue(makePost({ publishApprovalId: 'approval-1' })),
-      },
-      publishApproval,
-    };
-    const artifactReferenceService = {
-      assertVersionPinCurrent: vi
-        .fn()
-        .mockRejectedValue(new Error('Approved content version is stale')),
-    };
-    const service = new PublishApprovalsService(
-      prisma as never,
-      artifactReferenceService as unknown as AgentArtifactReferenceService,
-    );
-
-    await expect(
-      service.claimForExecution({
-        approvalId: 'approval-1',
-        operationId: 'operation-1',
-        organizationId: 'org-1',
-        postId: 'post-1',
-        versionPinId: 'pin-1',
-      }),
-    ).rejects.toThrow('Approved content version is stale');
-
-    expect(prisma.publishApproval.updateMany).not.toHaveBeenCalled();
-    expect(prisma.publishApproval.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          status: PublishApprovalStatus.INVALIDATED,
-        }),
-      }),
-    );
-  });
-
-  it('blocks a disconnected or cross-scope destination before execution', async () => {
-    const approval = makeApproval({ scopeDigest: scopeDigest() });
-    const publishApproval = {
-      findFirst: vi.fn().mockResolvedValue(approval),
-      findMany: vi.fn().mockResolvedValue([approval]),
-      update: vi.fn().mockResolvedValue(approval),
-      updateMany: vi.fn(),
-    };
-    const prisma = {
-      $transaction: vi.fn(async (callback) =>
-        callback({
-          post: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
-          publishApproval,
-        }),
-      ),
-      credential: { findFirst: vi.fn().mockResolvedValue(null) },
-      member: { findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }) },
-      organization: {
-        findFirst: vi.fn().mockResolvedValue({ userId: 'user-1' }),
-      },
-      post: {
-        findFirst: vi
-          .fn()
-          .mockResolvedValue(makePost({ publishApprovalId: 'approval-1' })),
-      },
-      publishApproval,
-    };
-    const artifactReferenceService = { assertVersionPinCurrent: vi.fn() };
-    const service = new PublishApprovalsService(
-      prisma as never,
-      artifactReferenceService as unknown as AgentArtifactReferenceService,
-    );
-
-    await expect(
-      service.claimForExecution({
-        approvalId: 'approval-1',
-        operationId: 'operation-1',
-        organizationId: 'org-1',
-        postId: 'post-1',
-        versionPinId: 'pin-1',
-      }),
-    ).rejects.toThrow('Reconnect it');
-
-    expect(
-      artifactReferenceService.assertVersionPinCurrent,
-    ).not.toHaveBeenCalled();
-    expect(publishApproval.updateMany).not.toHaveBeenCalled();
-  });
-
-  it('fails closed when the approved destination platform has no credential platform', async () => {
-    // `product_hunt` is a valid domain CredentialPlatform but has no Prisma
-    // credential enum member, so `toPrismaCredentialPlatform` returns
-    // undefined. Spreading the predicate only when the mapper succeeds left
-    // the lookup as "any connected credential on this post", approving a
-    // destination the approval never covered. The credential query must not
-    // run at all.
-    const approval = makeApproval({
-      destinations: [
-        {
-          credentialId: 'credential-1',
-          platform: CredentialPlatform.PRODUCT_HUNT,
+    const SCOPE_CHANGED = 'scope no longer matches the canonical Post';
+    it.each<[string, string, () => void]>([
+      [
+        'its text changed',
+        'Conflict Exception',
+        () => {
+          world.post.description = 'New text';
         },
       ],
-      scopeDigest: scopeDigest(CredentialPlatform.PRODUCT_HUNT),
-    });
-    const publishApproval = {
-      findFirst: vi.fn().mockResolvedValue(approval),
-      findMany: vi.fn().mockResolvedValue([approval]),
-      update: vi.fn().mockResolvedValue(approval),
-      updateMany: vi.fn(),
-    };
-    const prisma = {
-      $transaction: vi.fn(async (callback) =>
-        callback({
-          post: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
-          publishApproval,
-        }),
-      ),
-      credential: {
-        findFirst: vi.fn().mockResolvedValue({ id: 'credential-other' }),
-      },
-      member: { findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }) },
-      organization: {
-        findFirst: vi.fn().mockResolvedValue({ userId: 'user-1' }),
-      },
-      post: {
-        findFirst: vi.fn().mockResolvedValue(
-          makePost({
-            platform: CredentialPlatform.PRODUCT_HUNT,
-            publishApprovalId: 'approval-1',
-          }),
-        ),
-      },
-      publishApproval,
-    };
-    const artifactReferenceService = { assertVersionPinCurrent: vi.fn() };
-    const service = new PublishApprovalsService(
-      prisma as never,
-      artifactReferenceService as unknown as AgentArtifactReferenceService,
-    );
-
-    await expect(
-      service.claimForExecution({
-        approvalId: 'approval-1',
-        operationId: 'operation-1',
-        organizationId: 'org-1',
-        postId: 'post-1',
-        versionPinId: 'pin-1',
-      }),
-    ).rejects.toThrow('destination is no longer authorized');
-
-    expect(prisma.credential.findFirst).not.toHaveBeenCalled();
-    expect(
-      artifactReferenceService.assertVersionPinCurrent,
-    ).not.toHaveBeenCalled();
-    expect(publishApproval.updateMany).not.toHaveBeenCalled();
-    expect(publishApproval.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          status: PublishApprovalStatus.INVALIDATED,
-        }),
-      }),
-    );
-  });
-
-  it('blocks the approval on an error-severity media diagnostic before it is created', async () => {
-    const post = makePost({ ingredients: [{ id: 'asset-1' }] });
-    const publishApproval = {
-      create: vi.fn(),
-      findFirst: vi.fn().mockResolvedValue(null),
-      findMany: vi.fn().mockResolvedValue([]),
-      update: vi.fn(),
-      updateMany: vi.fn(),
-    };
-    const prisma = {
-      $transaction: vi.fn(),
-      post: {
-        findFirst: vi.fn().mockResolvedValue(post),
-        update: vi.fn().mockResolvedValue(post),
-      },
-      publishApproval,
-    };
-    const mediaReadinessGate = {
-      evaluatePublishReadiness: vi.fn().mockResolvedValue({
-        checkedAt: '2026-09-19T10:00:00.000Z',
-        diagnostics: [
-          {
-            actual: '1200s',
-            assetId: 'asset-1',
-            code: 'media_duration_above_maximum',
-            kind: 'video',
-            limit: 'maximum 140s',
-            message: 'twitter: Duration 1200s exceeds the maximum of 140s.',
-            platform: CredentialPlatform.TWITTER,
-            property: 'duration',
-            severity: 'error',
-          },
-        ],
-        isBlocked: true,
-      }),
-    };
-    const service = new PublishApprovalsService(
-      prisma as never,
-      {
-        createOrReuseVersionPin: vi.fn().mockResolvedValue({ id: 'pin-1' }),
-      } as unknown as AgentArtifactReferenceService,
-      { log: vi.fn(), warn: vi.fn() } as never,
-      mediaReadinessGate,
-    );
-
-    await expect(
-      service.createForCurrentPost({
-        actorUserId: 'user-1',
-        mode: 'scheduled',
-        organizationId: 'org-1',
-        postId: 'post-1',
-      }),
-    ).rejects.toThrow('1200s');
-
-    expect(mediaReadinessGate.evaluatePublishReadiness).toHaveBeenCalledWith({
-      assetIds: ['asset-1'],
-      organizationId: 'org-1',
-      platforms: [CredentialPlatform.TWITTER],
-    });
-    expect(publishApproval.create).not.toHaveBeenCalled();
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-  });
-
-  it('records warning-severity media diagnostics on the approval provenance', async () => {
-    const post = makePost({ ingredients: [{ id: 'asset-1' }] });
-    const publishApproval = {
-      create: vi.fn().mockImplementation(({ data }) => ({
-        ...data,
-        createdAt: NOW,
-        executedAt: null,
-        invalidatedAt: null,
-        invalidationReason: null,
-        lastError: null,
-        updatedAt: NOW,
-      })),
-      findFirst: vi.fn().mockResolvedValue(null),
-      findMany: vi.fn().mockResolvedValue([]),
-      update: vi.fn(),
-      updateMany: vi.fn(),
-    };
-    const prisma = {
-      $transaction: vi.fn(async (callback) =>
-        callback({ post: prisma.post, publishApproval }),
-      ),
-      post: {
-        findFirst: vi.fn().mockResolvedValue(post),
-        update: vi.fn().mockResolvedValue(post),
-      },
-      publishApproval,
-    };
-    const warning = {
-      actual: '4:1',
-      assetId: 'asset-1',
-      code: 'media_aspect_ratio_out_of_tolerance',
-      kind: 'image',
-      limit: '16:9 (±10%)',
-      message: 'twitter: Aspect ratio 4:1 is outside the accepted ratios.',
-      platform: CredentialPlatform.TWITTER,
-      property: 'aspectRatio',
-      severity: 'warning',
-    };
-    const service = new PublishApprovalsService(
-      prisma as never,
-      {
-        createOrReuseVersionPin: vi.fn().mockResolvedValue({ id: 'pin-1' }),
-      } as unknown as AgentArtifactReferenceService,
-      { log: vi.fn(), warn: vi.fn() } as never,
-      {
-        evaluatePublishReadiness: vi.fn().mockResolvedValue({
-          checkedAt: '2026-09-19T10:00:00.000Z',
-          diagnostics: [warning],
-          isBlocked: false,
-        }),
-      },
-    );
-
-    const approval = await service.createForCurrentPost({
-      actorUserId: 'user-1',
-      mode: 'scheduled',
-      organizationId: 'org-1',
-      postId: 'post-1',
-    });
-
-    expect(approval.provenance).toEqual(
-      expect.objectContaining({ mediaReadinessWarnings: [warning] }),
-    );
-  });
-
-  it("returns this attempt's media warnings when an identical approval is reused", async () => {
-    const post = makePost({
-      ingredients: [{ id: 'asset-1' }],
-      publishApprovalId: 'approval-1',
-    });
-    const existing = makeApproval({
-      provenance: {
-        mediaReadinessWarnings: [{ code: 'stale_from_first_approval' }],
-        source: 'typed-publish-approval',
-      },
-      scopeDigest: scopeDigest(),
-      status: PublishApprovalStatus.APPROVED,
-    });
-    const publishApproval = {
-      create: vi.fn(),
-      findFirst: vi.fn().mockResolvedValue(existing),
-      findMany: vi.fn().mockResolvedValue([]),
-      update: vi.fn(),
-      updateMany: vi.fn(),
-    };
-    const prisma = {
-      $transaction: vi.fn(),
-      post: {
-        findFirst: vi.fn().mockResolvedValue(post),
-        update: vi.fn().mockResolvedValue(post),
-        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-      },
-      publishApproval,
-    };
-    const warning = {
-      actual: '4:1',
-      assetId: 'asset-1',
-      code: 'media_aspect_ratio_out_of_tolerance',
-      kind: 'image',
-      limit: '16:9 (±10%)',
-      message: 'twitter: Aspect ratio 4:1 is outside the accepted ratios.',
-      platform: CredentialPlatform.TWITTER,
-      property: 'aspectRatio',
-      severity: 'warning',
-    };
-    const service = new PublishApprovalsService(
-      prisma as never,
-      {
-        createOrReuseVersionPin: vi.fn().mockResolvedValue({ id: 'pin-1' }),
-      } as unknown as AgentArtifactReferenceService,
-      { log: vi.fn(), warn: vi.fn() } as never,
-      {
-        evaluatePublishReadiness: vi.fn().mockResolvedValue({
-          checkedAt: '2026-09-19T10:00:00.000Z',
-          diagnostics: [warning],
-          isBlocked: false,
-        }),
-      },
-    );
-
-    const approval = await service.createForCurrentPost({
-      actorUserId: 'user-1',
-      mode: 'scheduled',
-      organizationId: 'org-1',
-      postId: 'post-1',
-    });
-
-    expect(publishApproval.create).not.toHaveBeenCalled();
-    expect(approval.provenance.mediaReadinessWarnings).toEqual([warning]);
-  });
-
-  it('drops stored media warnings from a reused approval when this attempt is clean', async () => {
-    const post = makePost({
-      ingredients: [{ id: 'asset-1' }],
-      publishApprovalId: 'approval-1',
-    });
-    const existing = makeApproval({
-      provenance: {
-        mediaReadinessWarnings: [{ code: 'stale_from_first_approval' }],
-        source: 'typed-publish-approval',
-      },
-      scopeDigest: scopeDigest(),
-      status: PublishApprovalStatus.APPROVED,
-    });
-    const publishApproval = {
-      create: vi.fn(),
-      findFirst: vi.fn().mockResolvedValue(existing),
-      findMany: vi.fn().mockResolvedValue([]),
-      update: vi.fn(),
-      updateMany: vi.fn(),
-    };
-    const prisma = {
-      $transaction: vi.fn(),
-      post: {
-        findFirst: vi.fn().mockResolvedValue(post),
-        update: vi.fn().mockResolvedValue(post),
-        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-      },
-      publishApproval,
-    };
-    const service = new PublishApprovalsService(
-      prisma as never,
-      {
-        createOrReuseVersionPin: vi.fn().mockResolvedValue({ id: 'pin-1' }),
-      } as unknown as AgentArtifactReferenceService,
-      { log: vi.fn(), warn: vi.fn() } as never,
-      {
-        evaluatePublishReadiness: vi.fn().mockResolvedValue({
-          checkedAt: '2026-09-19T10:00:00.000Z',
-          diagnostics: [],
-          isBlocked: false,
-        }),
-      },
-    );
-
-    const approval = await service.createForCurrentPost({
-      actorUserId: 'user-1',
-      mode: 'scheduled',
-      organizationId: 'org-1',
-      postId: 'post-1',
-    });
-
-    expect(approval.provenance.mediaReadinessWarnings).toBeUndefined();
-  });
-});
-
-describe('post owner transaction lease and telemetry', () => {
-  it('routes expired lease read, CAS and reread exclusively through the supplied transaction', async () => {
-    const expired = makeApproval({
-      status: PublishApprovalStatus.EXECUTING,
-      updatedAt: new Date(0),
-    });
-    const publishApproval = {
-      findFirst: vi
-        .fn()
-        .mockResolvedValueOnce(expired)
-        .mockResolvedValueOnce(
-          makeApproval({ status: PublishApprovalStatus.QUEUED }),
-        ),
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-    };
-    const root = {
-      publishApproval: { findFirst: vi.fn(), updateMany: vi.fn() },
-    };
-    const service = new PublishApprovalsService(
-      root as never,
-      {} as AgentArtifactReferenceService,
-    );
-    const tx = { publishApproval };
-    await service.assertPostMutable('org-1', 'post-1', tx as never);
-    expect(publishApproval.findFirst).toHaveBeenCalledTimes(2);
-    expect(publishApproval.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          id: expired.id,
-          organizationId: expired.organizationId,
-          status: PublishApprovalStatus.EXECUTING,
-          updatedAt: expired.updatedAt,
+      [
+        'its date changed',
+        'schedule intent does not match',
+        () => {
+          world.post.scheduledDate = new Date('2026-07-15T10:00:00.000Z');
         },
-      }),
-    );
-    expect(root.publishApproval.findFirst).not.toHaveBeenCalled();
-    expect(root.publishApproval.updateMany).not.toHaveBeenCalled();
+      ],
+      [
+        'its timezone changed',
+        'schedule intent does not match',
+        () => {
+          world.post.timezone = 'Europe/Malta';
+        },
+      ],
+      [
+        'it moved to another brand',
+        SCOPE_CHANGED,
+        () => {
+          world.post.brandId = 'brand-2';
+        },
+      ],
+      [
+        'its plan changed',
+        SCOPE_CHANGED,
+        () => {
+          world.post.agentContextVersion = 5;
+        },
+      ],
+      [
+        'it has another account',
+        SCOPE_CHANGED,
+        () => {
+          world.post.credentialId = 'credential-2';
+        },
+      ],
+      [
+        'it points to another approval',
+        SCOPE_CHANGED,
+        () => {
+          world.post.publishApprovalId = 'other';
+        },
+      ],
+      [
+        'the approval was altered',
+        SCOPE_CHANGED,
+        () => {
+          approvals()[0].actorUserId = 'owner-1';
+        },
+      ],
+      [
+        'it was cancelled',
+        'cannot be approved from cancelled',
+        () => {
+          world.post.targetExecutionState = TargetExecutionState.CANCELLED;
+        },
+      ],
+      ...(
+        [
+          ['is disconnected', { isConnected: false }],
+          ['was removed', { isDeleted: true }],
+          ['is of another brand', { brandId: 'brand-2' }],
+          ['is of another organization', { organizationId: 'org-2' }],
+          ['is on another network', { platform: 'INSTAGRAM' }],
+        ] as const
+      ).map(([name, columns]): [string, string, () => void] => [
+        `its account ${name}`,
+        'Reconnect it',
+        () => {
+          Object.assign(world.rows('credential')[0], columns);
+        },
+      ]),
+    ])('ends the approval when %s', async (_name, message, change) => {
+      const approval = await approveAndQueue();
+      change();
+
+      await expect(claim(approval)).rejects.toThrow(message);
+
+      expect(statuses()).toEqual([INVALIDATED]);
+      expectNoApproval();
+    });
+
+    // Without a credential for this network, any connected account would match.
+    it('ends the approval for a network that has no accounts', async () => {
+      world.post.platform = CredentialPlatform.PRODUCT_HUNT;
+      const approval = await approveAndQueue();
+
+      await expect(claim(approval)).rejects.toThrow(
+        'destination is no longer authorized',
+      );
+      expect(statuses()).toEqual([INVALIDATED]);
+    });
   });
-  it('retains expired reset CAS conflict in the outer transaction', async () => {
-    const publishApproval = {
-      findFirst: vi.fn().mockResolvedValue(
-        makeApproval({
-          status: PublishApprovalStatus.EXECUTING,
-          updatedAt: new Date(0),
-        }),
-      ),
-      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
-    };
-    const service = new PublishApprovalsService(
-      { publishApproval: { findFirst: vi.fn() } } as never,
-      {} as AgentArtifactReferenceService,
-    );
-    await expect(
-      service.assertPostMutable('org-1', 'post-1', {
-        publishApproval,
-      } as never),
-    ).rejects.toThrow(/changed before it could be reset/);
-    expect(publishApproval.findFirst).toHaveBeenCalledTimes(1);
-  });
-  it('defers successful invalidation telemetry until the post owner commits', async () => {
-    const log = vi.fn(),
-      callbacks: (() => void)[] = [];
-    const tx = {
-      publishApproval: { findMany: vi.fn().mockResolvedValue([]) },
-      post: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
-    };
-    const transaction = vi.fn();
-    const service = new PublishApprovalsService(
-      { $transaction: transaction } as never,
-      {} as AgentArtifactReferenceService,
-      { log } as never,
-    );
-    await service.invalidatePost(
-      'org-1',
-      'post-1',
-      'changed',
-      undefined,
-      tx as never,
-      (emit) => callbacks.push(emit),
-    );
-    expect(log).not.toHaveBeenCalled();
-    expect(transaction).not.toHaveBeenCalled();
-    expect(callbacks).toHaveLength(1);
-    callbacks[0]();
-    expect(log).toHaveBeenCalledWith(
-      'conversation_shell_approval',
-      expect.objectContaining({
-        action: 'revoke',
+
+  describe('finishing', () => {
+    it('stores that the post was published', async () => {
+      const started = await start();
+      pass(LEASE - 1);
+
+      const approval = await complete(started);
+
+      expect(approval.status).toBe(PUBLISHED);
+      expect(approvals()).toMatchObject([
+        { executedAt: new Date(), lastError: null, status: PUBLISHED },
+      ]);
+      expect(history().at(-1)).toBe('executing > published');
+      expect(world.events.at(-1)).toMatchObject({
+        action: 'execute',
+        integrity: 'matched',
         outcome: 'success',
-        organizationId: 'org-1',
-      }),
-    );
-  });
-});
-
-describe('enhancement failure publish boundary', () => {
-  const reason = {
-    assetId: 'asset-1',
-    code: 'generation:enhancement_failed',
-    source: 'generation' as const,
-    message:
-      'Brand enhancement failed; review and approve in the app before publishing.',
-  };
-  function setup(origin: ActionOrigin, isEnhancementFailed = true) {
-    const post = makePost({
-      ingredients: [{ id: 'asset-1' }],
-      publishApprovalId: 'approval-1',
-    });
-    let approval = makeApproval({
-      provenance: { origin },
-      scopeDigest: scopeDigest(),
-    });
-    const publishApproval = {
-      create: vi
-        .fn()
-        .mockImplementation(({ data }) => ({ ...makeApproval(), ...data })),
-      findFirst: vi.fn().mockResolvedValue(approval),
-      findMany: vi.fn().mockResolvedValue([]),
-      updateMany: vi.fn().mockImplementation(({ data }) => {
-        approval = { ...approval, ...data };
-        return { count: 1 };
-      }),
-    };
-    const prisma = {
-      post: {
-        findFirst: vi.fn().mockResolvedValue(post),
-        update: vi.fn().mockResolvedValue(post),
-        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-      },
-      publishApproval,
-      member: { findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }) },
-      organization: {
-        findFirst: vi.fn().mockResolvedValue({ userId: 'user-1' }),
-      },
-      credential: {
-        findFirst: vi.fn().mockResolvedValue({ id: 'credential-1' }),
-      },
-    };
-    const gate = {
-      evaluatePublishReadiness: vi.fn().mockResolvedValue({
-        checkedAt: NOW.toISOString(),
-        diagnostics: [],
-        isBlocked: false,
-      }),
-      assessPublishMedia: vi.fn().mockResolvedValue({
-        isBlocking: isEnhancementFailed,
-        isPerceptionPending: false,
-        reasons: isEnhancementFailed ? [reason] : [],
-        warnings: [],
-      }),
-    };
-    const service = new PublishApprovalsService(
-      prisma as never,
-      {
-        createOrReuseVersionPin: vi.fn().mockResolvedValue({ id: 'pin-1' }),
-        assertVersionPinCurrent: vi.fn(),
-      } as unknown as AgentArtifactReferenceService,
-      undefined,
-      gate,
-    );
-    return { service, prisma, gate };
-  }
-  const claim = {
-    approvalId: 'approval-1',
-    operationId: 'operation-1',
-    organizationId: 'org-1',
-    postId: 'post-1',
-    versionPinId: 'pin-1',
-  };
-
-  it.each([
-    ActionOrigin.WORKFLOW,
-    ActionOrigin.MCP,
-    ActionOrigin.AGENT,
-    ActionOrigin.API,
-    ActionOrigin.UNKNOWN,
-  ])(
-    'refuses unattended approval creation and queued dispatch from %s',
-    async (origin) => {
-      const { service, prisma, gate } = setup(origin);
-      await expect(
-        runWithActionOrigin({ origin }, () =>
-          service.createForCurrentPost({
-            actorUserId: 'user-1',
-            mode: 'scheduled',
-            organizationId: 'org-1',
-            postId: 'post-1',
-          }),
-        ),
-      ).rejects.toThrow('Brand enhancement failed');
-      expect(prisma.publishApproval.create).not.toHaveBeenCalled();
-      // An old queued approval is checked again, regardless of the worker's current origin.
-      await expect(
-        runWithActionOrigin({ origin: ActionOrigin.UI }, () =>
-          service.claimForExecution(claim),
-        ),
-      ).rejects.toThrow('Brand enhancement failed');
-      expect(prisma.publishApproval.updateMany).not.toHaveBeenCalled();
-      expect(gate.assessPublishMedia).toHaveBeenCalledWith({
-        assetIds: ['asset-1'],
-        organizationId: 'org-1',
-        platforms: [],
       });
-    },
-  );
+    });
 
-  it('lets a human approve and dispatch flagged media, retaining the review reason', async () => {
-    const { service, prisma } = setup(ActionOrigin.UI);
-    prisma.publishApproval.findFirst.mockResolvedValueOnce(null);
-    const approval = await runWithActionOrigin(
-      { origin: ActionOrigin.UI },
-      () =>
-        service.createForCurrentPost({
-          actorUserId: 'user-1',
-          mode: 'scheduled',
-          organizationId: 'org-1',
-          postId: 'post-1',
-          transaction: prisma as never,
-        }),
-    );
-    expect(approval.provenance.mediaAssessmentReasons).toEqual([reason]);
-    await expect(service.claimForExecution(claim)).resolves.toMatchObject({
-      isAlreadyPublished: false,
+    it.each([
+      ['provider failed', 'provider failed'],
+      [undefined, 'Provider execution failed.'],
+    ])('stores why it failed (%s)', async (error, lastError) => {
+      const started = await start();
+
+      await complete(started, { error, isSuccessful: false });
+
+      expect(approvals()).toMatchObject([{ lastError, status: FAILED }]);
+      expect(approvals()[0].executedAt).toBeUndefined();
+      expect(world.events.at(-1)).toMatchObject({
+        action: 'execute',
+        outcome: 'failure',
+      });
+    });
+
+    it('twice changes nothing', async () => {
+      const started = await start();
+      await complete(started);
+      const before = structuredClone(approvals());
+
+      await complete(started);
+
+      expect(approvals()).toEqual(before);
+    });
+
+    it.each([
+      [
+        'an earlier run',
+        { executionStartedAt: '2026-07-13T21:59:00.000Z' },
+        'lease is stale or has been reclaimed',
+      ],
+      ['another job', { operationId: 'old' }, 'operation identity is stale'],
+      [
+        'another version',
+        { versionPinId: 'old' },
+        'artifact version identity is stale',
+      ],
+    ])('is refused for %s', async (_name, params, message) => {
+      const started = await start();
+
+      await expect(complete(started, params)).rejects.toThrow(message);
+      expect(statuses()).toEqual([EXECUTING]);
+    });
+
+    it('is refused for a run that took too long', async () => {
+      const started = await start();
+      pass(LEASE);
+
+      await expect(complete(started)).rejects.toThrow('lease has expired');
+      expect(statuses()).toEqual([EXECUTING]);
+    });
+
+    it('is refused when the approval changes at the same time', async () => {
+      const started = await start();
+      meanwhile('publishApproval.updateMany', () => {
+        approvals()[0].updatedAt = new Date(NOW.getTime() + 1);
+      });
+
+      await expect(complete(started)).rejects.toThrow(
+        'lease changed before completion',
+      );
+      expect(statuses()).toEqual([EXECUTING]);
+    });
+
+    it('is refused for an approval no run started', async () => {
+      const approval = await approveAndQueue();
+
+      await expect(
+        complete({ approval, executionStartedAt: NOW.toISOString() }),
+      ).rejects.toThrow('cannot complete from queued');
     });
   });
 
-  it('leaves successful enhancement publishable through the scheduled workflow claim', async () => {
-    const { service } = setup(ActionOrigin.WORKFLOW, false);
-    await expect(service.claimForExecution(claim)).resolves.toMatchObject({
-      isAlreadyPublished: false,
+  describe('dropping the approval of a post', () => {
+    const drop = (
+      transaction?: Prisma.TransactionClient,
+      defer?: (emit: () => void) => void,
+    ) =>
+      world.service.invalidatePost(
+        ORG,
+        POST,
+        'The post was edited.',
+        MEMBER,
+        transaction,
+        defer,
+      );
+
+    it('leaves no sign of it on the post, and says who and why', async () => {
+      await approveAndQueue();
+
+      await drop();
+
+      expect(approvals()).toMatchObject([
+        {
+          invalidatedAt: NOW,
+          invalidationReason: 'The post was edited.',
+          status: INVALIDATED,
+        },
+      ]);
+      expect((approvals()[0].statusTransitions as Row[]).at(-1)).toMatchObject({
+        actorId: MEMBER,
+        from: QUEUED,
+        reason: 'The post was edited.',
+        to: INVALIDATED,
+      });
+      expectNoApproval();
+      expect(world.events.at(-1)).toMatchObject({
+        action: 'revoke',
+        integrity: 'not_applicable',
+        outcome: 'success',
+      });
+    });
+
+    it('is refused while the post is being published', async () => {
+      const { approval } = await start();
+
+      await expect(drop()).rejects.toThrow('provider execution is in flight');
+      expect(statuses()).toEqual([EXECUTING]);
+      expect(world.post.publishApprovalId).toBe(approval.id);
+    });
+
+    it('is refused when a run starts to publish at the same time', async () => {
+      const approval = await approveAndQueue();
+      meanwhile('publishApproval.update', () => {
+        approvals()[0].status = EXECUTING;
+      });
+
+      await expect(drop()).rejects.toThrow(
+        'changed while it was being invalidated',
+      );
+      expect(statuses()).toEqual([EXECUTING]);
+      expect(world.post.publishApprovalId).toBe(approval.id);
+    });
+
+    it('drops nothing when the post cannot be saved', async () => {
+      const { id } = await approve();
+      meanwhile('post.updateMany', () => {
+        throw new Error('Connection lost');
+      });
+
+      await expect(drop()).rejects.toThrow('Connection lost');
+      expect(statuses()).toEqual([APPROVED]);
+      expect(world.post.publishApprovalId).toBe(id);
+    });
+
+    it('is part of the given transaction and logged only after it', async () => {
+      await approve();
+      const logged = world.events.length;
+      const later: Array<() => void> = [];
+
+      await expect(
+        inTransaction(async (transaction) => {
+          await drop(transaction, (emit) => later.push(emit));
+          expect(statuses()).toEqual([INVALIDATED]);
+          throw new Error('Stopped');
+        }),
+      ).rejects.toThrow('Stopped');
+
+      expect(statuses()).toEqual([APPROVED]);
+      expect(world.events).toHaveLength(logged);
+      for (const emit of later) emit();
+      expect(world.events.slice(logged)).toMatchObject([{ action: 'revoke' }]);
+    });
+  });
+
+  describe('editing a post', () => {
+    const check = (transaction?: Prisma.TransactionClient) =>
+      world.service.assertPostMutable(ORG, POST, transaction);
+
+    it('is allowed while no run publishes it', async () => {
+      await approveAndQueue();
+
+      await expect(check()).resolves.toBeUndefined();
+    });
+
+    it('is refused while a run publishes it', async () => {
+      await start();
+      pass(LEASE - 1);
+
+      await expect(check()).rejects.toThrow('provider execution is in flight');
+    });
+
+    it('looks only at the approvals of the organization', async () => {
+      await start();
+
+      await expect(
+        world.service.assertPostMutable('org-2', POST),
+      ).resolves.toBeUndefined();
+    });
+
+    it('is allowed once the run held the approval too long', async () => {
+      await start();
+      pass(LEASE);
+
+      await check();
+
+      expect(approvals()).toMatchObject([
+        {
+          lastError: 'Expired publish execution lease was reset for retry.',
+          status: QUEUED,
+          updatedAt: new Date(),
+        },
+      ]);
+    });
+
+    it('frees the approval only with the transaction it is part of', async () => {
+      await start();
+      pass(LEASE);
+
+      await expect(
+        inTransaction(async (transaction) => {
+          await check(transaction);
+          expect(statuses()).toEqual([QUEUED]);
+          throw new Error('Stopped');
+        }),
+      ).rejects.toThrow('Stopped');
+
+      expect(statuses()).toEqual([EXECUTING]);
+    });
+
+    it('is refused when the run renews its hold at the same time', async () => {
+      await start();
+      pass(LEASE);
+      meanwhile('publishApproval.updateMany', () => {
+        approvals()[0].updatedAt = new Date();
+      });
+
+      await expect(check()).rejects.toThrow('changed before it could be reset');
+      expect(statuses()).toEqual([EXECUTING]);
     });
   });
 });
