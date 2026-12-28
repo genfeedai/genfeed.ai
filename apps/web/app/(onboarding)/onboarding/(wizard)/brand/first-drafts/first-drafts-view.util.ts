@@ -11,6 +11,25 @@ import type {
 
 const RESUMABLE_PHASES: readonly FirstDraftsPhase[] = ['channels', 'desktop'];
 
+/** The onboarding view this session last saved, if it can be read. */
+export function readStoredView(storageKey: string): unknown {
+  try {
+    const saved = sessionStorage.getItem(storageKey);
+    return saved ? JSON.parse(saved) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function readUrl(view: unknown): string {
+  return typeof view === 'object' &&
+    view !== null &&
+    'url' in view &&
+    typeof view.url === 'string'
+    ? view.url
+    : '';
+}
+
 export function readCheckout(value: string | null): FirstDraftsCheckout | null {
   return value === 'success' || value === 'cancelled' ? value : null;
 }
@@ -132,4 +151,16 @@ export function readScanUnderstood(
   return offer || audience
     ? { ...(audience ? { audience } : {}), ...(offer ? { offer } : {}) }
     : null;
+}
+
+/** The member's own answers win over what was understood before. */
+export function mergeUnderstood(
+  current: FirstDraftsUnderstood | null,
+  { audience, offer }: IOnboardingDraftContext,
+): FirstDraftsUnderstood {
+  return {
+    ...current,
+    ...(audience ? { audience } : {}),
+    ...(offer ? { offer } : {}),
+  };
 }
