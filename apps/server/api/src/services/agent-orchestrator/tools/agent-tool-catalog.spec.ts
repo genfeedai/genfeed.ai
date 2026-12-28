@@ -34,6 +34,10 @@ const STORYBOARD_HANDLER_PATH = resolve(
   HERE,
   'agent-storyboard-tool-handler.service.ts',
 );
+const AD_VERSIONS_HANDLER_PATH = resolve(
+  HERE,
+  'agent-ad-versions-tool-handler.service.ts',
+);
 const LIBRARY_HANDLER_PATH = resolve(
   HERE,
   'agent-library-tool-handler.service.ts',
@@ -91,6 +95,7 @@ describe('curated Agent action catalog', () => {
       ...collectToolNameCaseMembers(GENERATION_SETTINGS_HANDLER_PATH),
       ...collectToolNameCaseMembers(THREAD_HANDLER_PATH),
       ...collectToolNameCaseMembers(STORYBOARD_HANDLER_PATH),
+      ...collectToolNameCaseMembers(AD_VERSIONS_HANDLER_PATH),
       ...collectToolNameCaseMembers(LIBRARY_HANDLER_PATH),
       ...collectToolNameCaseMembers(NEWSLETTER_HANDLER_PATH),
     ]);

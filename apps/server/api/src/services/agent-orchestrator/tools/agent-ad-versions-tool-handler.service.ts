@@ -16,7 +16,13 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 export function isAgentAdVersionsTool(toolName: string): boolean {
-  return toolName === 'ad_versions' || toolName === 'start_ad_versions';
+  switch (toolName) {
+    case 'ad_versions':
+    case 'start_ad_versions':
+      return true;
+    default:
+      return false;
+  }
 }
 
 /** What chat or MCP needs to show the versions and take the next step. */

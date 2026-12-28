@@ -429,7 +429,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'generate_media',
     description:
-      'Generate and transform media; renders spend credits or bill a connected provider, so check get_generation_catalog first. The returned card follows the job in place; without cards, poll check_job until the job ends. brief shows the brief for a video or image before anything renders and renders nothing; media makes an image, avatar, voice or music, or one video clip (a video of more than one clip is a plan: use plan_video, because a further clip of a piece with no approved plan is refused); sourceVideoId edits that owned Library video and preserves its length and aspect ratio, while videoReferences borrow motion; versions shows the versions made from a brief as one card; transform edits media, including SAM 3 image segmentation, video object tracking, masks and cutouts (segment_image, segment_video) and Mirelo frame-synchronized sound effects (video_sfx), use maximumCredits 0 to quote, then the approved cap for Genfeed credits, or omit for your fal key; model_3d makes a 3D model; visual_code, visual_code_revise, visual_code_retry, visual_code_export and visual_code_cancel run custom motion graphics and Three.js 3D scenes through Remotion; plan_video (also for one continuous take, as a plan with one shot), ad_versions prices versions of a finished ad or video in other languages and with other people and collects them, and start_ad_versions makes them; plan_slideshow and plan_long_form plan a piece and start_video, start_slideshow and start_long_form run the approved plan.',
+      'Generate and transform media; renders spend credits or bill a connected provider, so check get_generation_catalog first. The returned card follows the job in place; without cards, poll check_job until the job ends. brief shows the brief for a video or image before anything renders and renders nothing; media makes an image, avatar, voice or music, or one video clip (a video of more than one clip is a plan: use plan_video, because a further clip of a piece with no approved plan is refused); sourceVideoId edits that owned Library video and preserves its length and aspect ratio, while videoReferences borrow motion; versions shows the versions made from a brief as one card; transform edits media, including SAM 3 image segmentation, video object tracking, masks and cutouts (segment_image, segment_video) and Mirelo frame-synchronized sound effects (video_sfx), use maximumCredits 0 to quote, then the approved cap for Genfeed credits, or omit for your fal key; model_3d makes a 3D model; visual_code, visual_code_revise, visual_code_retry, visual_code_export and visual_code_cancel run custom motion graphics and Three.js 3D scenes through Remotion; plan_video (also for one continuous take, as a plan with one shot), plan_slideshow and plan_long_form plan a piece and start_video, start_slideshow and start_long_form run the approved plan; plan_versions prices versions of a finished ad or video in other languages and with other people, and collects them; start_versions makes them at the accepted price.',
     operations: [
       { action: 'brief', executes: 'propose_brief' },
       { action: 'media', executes: 'generate' },
@@ -443,8 +443,8 @@ export const MCP_CATALOG_TOOLS = [
       { action: 'visual_code_cancel', executes: 'cancel_visual_code_project' },
       { action: 'plan_video', executes: 'storyboard_video' },
       { action: 'start_video', executes: 'start_storyboard_video' },
-      { action: 'ad_versions', executes: 'ad_versions' },
-      { action: 'start_ad_versions', executes: 'start_ad_versions' },
+      { action: 'plan_versions', executes: 'ad_versions' },
+      { action: 'start_versions', executes: 'start_ad_versions' },
       { action: 'plan_slideshow', executes: 'storyboard_slideshow' },
       {
         action: 'start_slideshow',
