@@ -63,6 +63,7 @@ async function harness(
                 : null,
           },
           creditReservation: { findFirst: async () => null },
+          workflowNodeContinuation: { findFirst: async () => null },
         },
       },
     ],
