@@ -257,6 +257,7 @@ export class RssSourcesService {
       const page = items.slice(start, start + MAX_FOR_EACH_ITEMS);
       const imported = await this.prisma.rssFeedItem.findMany({
         select: { guid: true },
+        take: page.length,
         where: scopedWhere(source.organizationId, {
           guid: { in: page.map(({ guid }) => guid) },
           rssSourceId: source.id,
