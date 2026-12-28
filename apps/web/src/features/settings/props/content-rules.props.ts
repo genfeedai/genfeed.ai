@@ -5,7 +5,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 
 /** The fields whose lines can each be limited to some platforms. */
-export type HarnessRuleField = 'bannedPhrases' | 'guardrails' | 'lineRules';
+type HarnessRuleField = 'bannedPhrases' | 'guardrails' | 'lineRules';
 
 /** One rule as it is edited; no platforms means it applies everywhere. */
 export interface HarnessRuleRow {
@@ -14,7 +14,7 @@ export interface HarnessRuleRow {
   text: string;
 }
 
-export type HarnessRuleRows = Record<HarnessRuleField, HarnessRuleRow[]>;
+type HarnessRuleRows = Record<HarnessRuleField, HarnessRuleRow[]>;
 
 /** What the page edits: the rule rows stand in for the lists they are saved to. */
 export type ContentRulesDraft = ICreateHarnessProfilePayload & {
