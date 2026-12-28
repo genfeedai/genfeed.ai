@@ -69,11 +69,6 @@ type CreditsActivity = {
   value: string;
 };
 
-type OnboardingUser = {
-  id: string;
-  isOnboardingCompleted?: boolean;
-};
-
 export type BillingRevenueEventInput = {
   /** Minor currency units, net of tax. */
   amountMinor: number;
@@ -250,29 +245,8 @@ export class StripeWebhookSupportService {
   ): Promise<T | null> {
     const processedKey = this.buildCheckoutSessionProcessedKey(kind, sessionId);
     const lockKey = this.buildCheckoutSessionLockKey(kind, sessionId);
-    const token = randomUUID();
-    const claim = await this.cacheService.acquireOwnedClaim(
-      lockKey,
-      token,
-      CHECKOUT_SESSION_LOCK_TTL_SECONDS,
-    );
 
-    if (claim === 'duplicate') {
-      this.loggerService.warn(
-        `${this.constructorName} checkout session is being processed by another delivery`,
-        { kind, sessionId },
-      );
-      throw new StripeWebhookBillingError('claim_in_flight');
-    }
-
-    if (claim === 'unavailable') {
-      this.loggerService.warn(
-        `${this.constructorName} cache unavailable, fulfilling checkout session without a claim`,
-        { kind, sessionId },
-      );
-    }
-
-    try {
+    return await this.withCheckoutClaim(lockKey, async () => {
       if (await this.cacheService.exists(processedKey)) {
         return null;
       }
@@ -310,6 +284,41 @@ export class StripeWebhookSupportService {
       }
 
       return result;
+    });
+  }
+
+  /**
+   * Runs `fn` while no other delivery holds `lockKey`; one that does makes
+   * this delivery fail so Stripe sends it again.
+   */
+  async withCheckoutClaim<T>(
+    lockKey: string,
+    fn: () => Promise<T>,
+  ): Promise<T> {
+    const token = randomUUID();
+    const claim = await this.cacheService.acquireOwnedClaim(
+      lockKey,
+      token,
+      CHECKOUT_SESSION_LOCK_TTL_SECONDS,
+    );
+
+    if (claim === 'duplicate') {
+      this.loggerService.warn(
+        `${this.constructorName} checkout session is being processed by another delivery`,
+        { lockKey },
+      );
+      throw new StripeWebhookBillingError('claim_in_flight');
+    }
+
+    if (claim === 'unavailable') {
+      this.loggerService.warn(
+        `${this.constructorName} cache unavailable, fulfilling checkout session without a claim`,
+        { lockKey },
+      );
+    }
+
+    try {
+      return await fn();
     } finally {
       if (claim === 'claimed') {
         await this.cacheService.releaseOwnedClaim(lockKey, token);
@@ -783,25 +792,13 @@ export class StripeWebhookSupportService {
     });
   }
 
-  /** Idempotently mark a user's onboarding as completed. */
-  async markOnboardingComplete(dbUser: OnboardingUser): Promise<void> {
-    if (dbUser.isOnboardingCompleted) {
-      return;
-    }
-
-    await this.usersService.patch(dbUser.id, {
-      isOnboardingCompleted: true,
-      onboardingCompletedAt: new Date(),
-      onboardingStepsCompleted: ['brand', 'providers', 'summary'],
-    });
-  }
-
   /**
-   * Mark onboarding as complete for a user from a checkout session.
-   * First tries to find the user via subscription → user ID.
-   * Falls back to finding the user by checkout session email.
+   * Refresh the caches of whoever paid a checkout session, so the payment
+   * shows at once. Finds them via subscription → user ID, then by checkout
+   * email. Paying never completes the onboarding: the first posts are written
+   * after the payment, and only the member finishing or skipping ends it.
    */
-  async markOnboardingCompleteFromSession(
+  async refreshPayerCaches(
     session: StripeCheckoutSession,
     url: string,
   ): Promise<void> {
@@ -824,27 +821,15 @@ export class StripeWebhookSupportService {
     }
 
     if (!dbUser) {
-      this.loggerService.warn(
-        `${url} could not find user for onboarding completion`,
-        {
-          customerId: session.customer,
-          ...getEmailLogMetadata(session.customer_details?.email),
-          sessionId: session.id,
-        },
-      );
+      this.loggerService.warn(`${url} could not find the user who paid`, {
+        customerId: session.customer,
+        ...getEmailLogMetadata(session.customer_details?.email),
+        sessionId: session.id,
+      });
       return;
     }
 
-    await this.markOnboardingComplete(dbUser);
     await this.invalidateUserCaches(String(dbUser.id));
-
-    this.loggerService.log(`${url} onboarding marked complete`, {
-      ...getEmailLogMetadata(
-        (dbUser as OnboardingUser & { email?: string | null }).email,
-      ),
-      sessionId: session.id,
-      userId: dbUser.id,
-    });
   }
 
   /**
