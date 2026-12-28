@@ -9,6 +9,7 @@ import {
   evaluateCharacterAdmission,
   noCharacterAdmission,
 } from '@api/collections/personas/utils/character-admission.util';
+import { orderHandlePictures } from '@api/collections/personas/utils/character-handle-pictures.util';
 import {
   brandAvailabilityWhere,
   isPersonaAvailableToBrand,
@@ -60,7 +61,6 @@ import type {
   AgentCharacterMentionItem,
   CharacterAvailability,
   CharacterAvailabilityInput,
-  CharacterHandlePictures,
   CharacterHandleResolution,
   PopulateOption,
 } from '@genfeedai/contracts/interfaces';
@@ -525,52 +525,12 @@ export class PersonasService extends BaseService<
         })
       : [];
 
-    // Every live reference of each handle, primary first.
-    const byHandle = new Map<string, { id: string; ingredientIds: string[] }>();
-    for (const row of [...rows, ...grantedRows, ...mergedRows]) {
-      if (!row.handle) {
-        continue;
-      }
-      byHandle.set(row.handle.toLowerCase(), {
-        id: row.id,
-        ingredientIds: orderedReferenceIdsFromRow(row),
-      });
-    }
-
-    // Handles in request order, each contributing all of its references in
-    // position order. A caller that caps them uses `characters`, so one
-    // character's pictures never push out another's. A character named by its
-    // own handle and by a merged one is still one character.
-    const characters: CharacterHandlePictures[] = [];
-    const seenCharacterIds = new Set<string>();
-    const resolvedIngredientIds: string[] = [];
-    const unresolvedHandles: string[] = [];
-    const seenIds = new Set<string>();
-    const seenUnresolved = new Set<string>();
-    for (const handle of requested) {
-      const normalized = handle.toLowerCase();
-      const character = byHandle.get(normalized);
-      if (!character || character.ingredientIds.length === 0) {
-        if (!seenUnresolved.has(normalized)) {
-          seenUnresolved.add(normalized);
-          unresolvedHandles.push(handle);
-        }
-        continue;
-      }
-      const { id, ingredientIds } = character;
-      if (!seenCharacterIds.has(id)) {
-        seenCharacterIds.add(id);
-        characters.push({ handle: normalized, ingredientIds });
-      }
-      for (const ingredientId of ingredientIds) {
-        if (seenIds.has(ingredientId)) {
-          continue;
-        }
-        seenIds.add(ingredientId);
-        resolvedIngredientIds.push(ingredientId);
-      }
-    }
-
+    const resolution = orderHandlePictures(requested, [
+      ...rows,
+      ...grantedRows,
+      ...mergedRows,
+    ]);
+    const { unresolvedHandles } = resolution;
     if (unresolvedHandles.length > 0) {
       this.logger.warn('Character handle refused', {
         brandId: params.brandId ?? null,
@@ -579,7 +539,7 @@ export class PersonasService extends BaseService<
         path: params.path ?? 'agent-handles',
       });
     }
-    return { characters, resolvedIngredientIds, unresolvedHandles };
+    return resolution;
   }
 
   /**
