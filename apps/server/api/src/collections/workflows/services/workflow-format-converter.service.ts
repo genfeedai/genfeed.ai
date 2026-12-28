@@ -1,12 +1,9 @@
 import { isPersistableWorkflowNodeType } from '@api/collections/workflows/workflow-version-definition';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
-import {
-  getWorkflowActionIdForNodeType,
-  getWorkflowPresentationNodeType,
-} from '@genfeedai/workflows/nodes';
+import { getWorkflowActionIdForNodeType } from '@genfeedai/workflows/nodes';
 import { Injectable } from '@nestjs/common';
 
-export interface CoreWorkflowNode {
+interface CoreWorkflowNode {
   id: string;
   type: string;
   position: { x: number; y: number };
@@ -29,7 +26,7 @@ export interface CoreWorkflowFormat {
   version?: number;
 }
 
-export interface CloudWorkflowNode {
+interface CloudWorkflowNode {
   id: string;
   type: string;
   position: { x: number; y: number };
@@ -40,16 +37,12 @@ export interface CloudWorkflowNode {
   };
 }
 
-export type CloudWorkflowEdge = CoreWorkflowEdge;
-
 export interface CloudWorkflowFormat {
   name?: string;
   description?: string;
   nodes: CloudWorkflowNode[];
-  edges: CloudWorkflowEdge[];
+  edges: CoreWorkflowEdge[];
 }
-
-export type WorkflowSourceFormat = 'core' | 'cloud';
 
 export interface ConversionResult {
   workflow: CloudWorkflowFormat;
@@ -98,74 +91,10 @@ function extractParameters(
   return parameters;
 }
 
-export function detectFormat(
-  workflow: CoreWorkflowFormat | CloudWorkflowFormat,
-): WorkflowSourceFormat {
-  return workflow.nodes.some((node) => {
-    const config = readRecord(node.data?.config);
-    return node.type === 'genfeedAction' || typeof config.actionId === 'string';
-  })
-    ? 'cloud'
-    : 'core';
-}
-
 @Injectable()
 export class WorkflowFormatConverterService {
   convertCoreToCloud(workflow: CoreWorkflowFormat): ConversionResult {
     return this.toActionGraph(workflow);
-  }
-
-  convertCloudToCore(workflow: CloudWorkflowFormat): {
-    workflow: CoreWorkflowFormat;
-    warnings: string[];
-  } {
-    const nodes = workflow.nodes.map((node): CoreWorkflowNode => {
-      if (node.type !== 'genfeedAction') {
-        return {
-          data: {
-            label: node.data.label,
-            status: 'idle',
-            ...readRecord(node.data.config),
-          },
-          id: node.id,
-          position: node.position,
-          type: node.type,
-        };
-      }
-
-      const config = readRecord(node.data.config);
-      const actionId = config.actionId;
-      if (
-        typeof actionId !== 'string' ||
-        !getWorkflowActionIdForNodeType(actionId)
-      ) {
-        throw new Error(
-          `Workflow node ${node.id} references unknown Genfeed action ${String(actionId)}`,
-        );
-      }
-
-      return {
-        data: {
-          label: node.data.label,
-          status: 'idle',
-          ...readRecord(config.parameters),
-        },
-        id: node.id,
-        position: node.position,
-        type: getWorkflowPresentationNodeType(actionId),
-      };
-    });
-
-    return {
-      warnings: [],
-      workflow: {
-        description: workflow.description,
-        edges: workflow.edges,
-        name: workflow.name,
-        nodes,
-        version: 1,
-      },
-    };
   }
 
   ensureCloudFormat(
