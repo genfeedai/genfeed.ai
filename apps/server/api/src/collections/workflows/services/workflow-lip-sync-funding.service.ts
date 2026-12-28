@@ -3,7 +3,11 @@ import { ModelCreditQuoteService } from '@api/collections/models/services/model-
 import { AvatarVideoBillingService } from '@api/collections/videos/services/avatar-video-billing.service';
 import { readAvatarDurationSeconds } from '@api/collections/videos/services/avatar-video-duration.util';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
-import type { LipSyncEstimateBasis } from '@api/collections/workflows/utils/workflow-lip-sync-estimate.util';
+import {
+  isClipLengthBilled,
+  type LipSyncEstimateBasis,
+  type LipSyncLength,
+} from '@api/collections/workflows/utils/workflow-lip-sync-estimate.util';
 import { ByokService } from '@api/services/byok/byok.service';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -36,12 +40,21 @@ interface LipSyncFundingInput {
   userId: string;
 }
 
+interface VideoLipSyncFundingInput extends LipSyncFundingInput {
+  model: string;
+  syncMode: string;
+  videoIngredientId: string;
+  /** Read for its length when none was stored with the clip. */
+  videoUrl: string;
+}
+
 /**
  * Funds a workflow lip-sync node before it dispatches. Photo animation holds
  * the per-second `heygen/avatar` row at the voice's measured length and the
  * HeyGen webhook (or poll) settles it to the clip HeyGen returns. Video mode
- * holds the lip-sync model's own tariff at the same measured length and the
- * Replicate webhook settles it. A customer key holds nothing.
+ * holds the lip-sync model's own tariff at the longest video the sync mode can
+ * return, and the Replicate webhook settles it and refunds the rest. A customer
+ * key holds nothing.
  */
 @Traced()
 @Injectable()
@@ -66,13 +79,17 @@ export class WorkflowLipSyncFundingService {
     organizationId: string,
   ): Promise<number | null> {
     if (await this.isCustomerKeyUsed(basis.isVideo, organizationId)) return 0;
-    const seconds =
-      basis.seconds ?? (await this.savedSeconds(basis.source, organizationId));
-    if (seconds === undefined) return null;
+    const lengths = await Promise.all(
+      [basis, ...(basis.clip ? [basis.clip] : [])].map((length) =>
+        this.expectedSeconds(length, organizationId),
+      ),
+    );
+    const known = lengths.filter((seconds) => seconds !== undefined);
+    if (known.length < lengths.length) return null;
     try {
       const { credits } = await this.modelQuotes.quoteSnapshotByKey(
         basis.model,
-        { duration: Math.ceil(seconds), organizationId },
+        { duration: Math.ceil(Math.max(...known)), organizationId },
       );
       return Number.isFinite(credits) && credits > 0 ? credits : null;
     } catch (error: unknown) {
@@ -98,10 +115,11 @@ export class WorkflowLipSyncFundingService {
     return binding.kind === 'byok';
   }
 
-  private async savedSeconds(
-    source: unknown,
+  private async expectedSeconds(
+    { seconds, source }: LipSyncLength,
     organizationId: string,
   ): Promise<number | undefined> {
+    if (seconds !== undefined) return seconds;
     const id =
       this.helper.extractIngredientId(source) ??
       (typeof source === 'string' && !source.includes('/')
@@ -146,7 +164,7 @@ export class WorkflowLipSyncFundingService {
   }
 
   async fundVideoLipSync(
-    input: LipSyncFundingInput & { model: string },
+    input: VideoLipSyncFundingInput,
   ): Promise<WorkflowLipSyncFunding> {
     const credential = await this.byokService.lookupApiKey(
       input.organizationId,
@@ -161,7 +179,7 @@ export class WorkflowLipSyncFundingService {
         releasePool: () => Promise.resolve(),
       };
     }
-    const seconds = await this.measuredSeconds(input);
+    const seconds = await this.longestOutputSeconds(input);
     // Unpriced models are refused here (PRICING_UNAVAILABLE), never guessed.
     const snapshot = await this.modelQuotes.quoteSnapshotByKey(input.model, {
       duration: seconds,
@@ -203,8 +221,13 @@ export class WorkflowLipSyncFundingService {
     };
   }
 
-  /** The voice's measured length: the meter both modes are held at. */
-  private async measuredSeconds(input: LipSyncFundingInput): Promise<number> {
+  /**
+   * The longest video this job can return, in whole seconds. A source that
+   * cannot be measured is refused, so the hold is never short by a guess.
+   */
+  private async longestOutputSeconds(
+    input: VideoLipSyncFundingInput,
+  ): Promise<number> {
     const measured = await this.findSeconds(
       input.audioIngredientId,
       input.organizationId,
@@ -213,7 +236,18 @@ export class WorkflowLipSyncFundingService {
       throw new BadRequestException(
         'Add a saved narration with a known length to price this lip-sync.',
       );
-    return Math.ceil(measured);
+    if (!isClipLengthBilled(input.syncMode)) return Math.ceil(measured);
+    const clip = await this.avatarBilling.measureIngredientSeconds({
+      ingredientId: input.videoIngredientId,
+      mediaType: 'video',
+      mediaUrl: input.videoUrl,
+      organizationId: input.organizationId,
+    });
+    if (clip === undefined)
+      throw new BadRequestException(
+        'The video length could not be measured, so this lip-sync cannot be priced.',
+      );
+    return Math.ceil(Math.max(measured, clip));
   }
 
   private async findSeconds(

@@ -1279,6 +1279,31 @@ describe.skipIf(!connectionString)(
         });
       });
 
+      it('drops the error of a step that succeeds after a resume, and keeps it until then', async () => {
+        const id = await seedRun();
+        const step = { nodeId: 'lips', nodeType: 'lipSync' };
+        const refused = 'Insufficient organization credits';
+        const storedError = async () => (await read(id)).nodeResults[0]?.error;
+
+        await service.updateNodeResult(id, {
+          ...step,
+          error: refused,
+          status: ApiStatus.FAILED,
+        });
+        await service.updateNodeResult(id, {
+          ...step,
+          status: ApiStatus.RUNNING,
+        });
+        expect(await storedError()).toBe(refused);
+
+        await service.updateNodeResult(id, {
+          ...step,
+          output: { videoUrl: 'lips.mp4' },
+          status: ApiStatus.COMPLETED,
+        });
+        expect(await storedError()).toBeNull();
+      });
+
       it('stores a new time estimate with the step', async () => {
         const id = await seedRun({ estimatedDurationMs: 60_000 });
 
