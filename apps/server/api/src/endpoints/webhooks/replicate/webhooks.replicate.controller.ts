@@ -44,8 +44,6 @@ export class ReplicateWebhookController {
     payload: ReplicateWebhookPayload,
   ): Promise<void> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.loggerService.log(`${url} received`, payload);
-
     const secret = this.configService.get('REPLICATE_WEBHOOK_SIGNING_SECRET') as
       | string
       | undefined;
@@ -77,7 +75,10 @@ export class ReplicateWebhookController {
       throw new HttpException('Webhook is invalid', HttpStatus.UNAUTHORIZED);
     }
 
-    this.loggerService.log(`${url} webhook validated`, payload);
+    this.loggerService.log(`${url} webhook validated`, {
+      id: payload.id,
+      status: payload.status,
+    });
   }
 
   @HttpCode(200)

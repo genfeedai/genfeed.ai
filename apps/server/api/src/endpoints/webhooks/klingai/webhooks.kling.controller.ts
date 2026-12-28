@@ -58,7 +58,10 @@ export class KlingWebhookController {
     }
 
     try {
-      this.loggerService.log(`${url} received`, payload);
+      this.loggerService.log(`${url} received`, {
+        status: payload.task_status,
+        taskId: payload.task_id,
+      });
 
       // Handle metadata-based webhook processing if custom_id is present
       const customId = payload.custom_id;
@@ -94,7 +97,7 @@ export class KlingWebhookController {
         if (imageUrls.length === 0 && videoUrls.length === 0) {
           this.loggerService.warn(
             `${url} succeeded but no media URLs detected`,
-            { payload },
+            { taskId: externalId },
           );
         }
       } else if (status === 'failed') {

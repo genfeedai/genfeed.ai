@@ -67,7 +67,10 @@ export class LeonardoaiWebhookController {
     this.assertAllowedIp(requestIp);
 
     try {
-      this.loggerService.log(`${url} received`, payload);
+      this.loggerService.log(`${url} received`, {
+        customId: payload.customId,
+        type: payload.type,
+      });
 
       // Handle metadata-based webhook processing if customId is present
       const customId = payload?.customId;
