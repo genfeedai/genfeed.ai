@@ -146,15 +146,15 @@ export class ProviderBalancesService {
           !row.lastRefusalAt
         )
           return;
-        if (!row.lastSuccessAt || row.lastRefusalAt > row.lastSuccessAt) {
-          if (
-            row.lastSuccessAt &&
-            row.refusalSince &&
-            row.lastSuccessAt >= row.refusalSince
-          )
-            row.refusalSince = row.lastRefusalAt;
+        // Completion time can belong to a job accepted before the outage.
+        // Only legacy timestamps lack an explicit acceptance-based reset.
+        if (
+          row.refusalSince ||
+          !row.lastSuccessAt ||
+          row.lastRefusalAt > row.lastSuccessAt
+        ) {
           row.status = 'out-of-credit';
-          row.reason += '. Credit refusal with no later successful job.';
+          row.reason += '. Credit refusal with no later accepted request.';
         }
         if (row.status !== 'error')
           await bounded(this.creditAlerts.reportLowBalance(row));
@@ -180,17 +180,17 @@ export class ProviderBalancesService {
       lastSuccessAt: null,
       lastRefusalAt: null,
     };
+    const refusal = bounded(this.cache.get<RefusalMarker>(refusalKey(id)));
     if (!key) {
       row.status = 'error';
       row.reason = 'X app bearer token is not configured.';
-      return row;
     }
-    const refusal = bounded(this.cache.get<RefusalMarker>(refusalKey(id)));
     try {
+      const reader = key ? provider.read : undefined;
       const account = provider.accountKey
         ? this.config.get(provider.accountKey)
         : undefined;
-      const value = await provider.read?.(
+      const value = await reader?.(
         this.http,
         key,
         typeof account === 'string' ? account.trim() : undefined,
@@ -225,10 +225,11 @@ export class ProviderBalancesService {
       }
     }
     row.checkedAt = new Date().toISOString();
-    const marker = readRefusalMarker(await refusal);
+    const evidence = await refusal;
+    const marker = readRefusalMarker(evidence);
     if (marker && Date.parse(marker.latest) >= Date.now() - ACTIVITY_MS) {
       row.lastRefusalAt = new Date(marker.latest).toISOString();
-      row.refusalSince = marker.since;
+      if (typeof evidence !== 'string') row.refusalSince = marker.since;
     }
     if (row.status !== 'error' && row.status !== 'unavailable')
       await bounded(this.creditAlerts.reportLowBalance(row));

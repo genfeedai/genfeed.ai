@@ -1,0 +1,397 @@
+import { ModelProviderOffersService } from '@api/collections/models/services/model-provider-offers.service';
+import { ModelsService } from '@api/collections/models/services/models.service';
+import { findModelProviderOfferQuote } from '@api/collections/models/utils/model-provider-offer-quote.util';
+import {
+  seedProviderOfferAssociations,
+  seedProviderOfferRegistrations,
+} from '@api/seeds/model-provider-offers.seed';
+import {
+  RATE_SHEET_REVIEWER,
+  seedReviewedProviderRates,
+} from '@api/seeds/reviewed-provider-rates-seed';
+import { KLING_45_OFFER } from '@genfeedai/contracts/constants';
+import {
+  REVIEWED_RATE_SHEET_ENTRIES,
+  setRuntimeMarginMultiplier,
+} from '@genfeedai/pricing';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { expect, it, vi } from 'vitest';
+
+const draft = {
+  key: 'google/lyria-3-pro',
+  endpoint: 'google/lyria-3-pro',
+  provider: 'replicate',
+  id: 'alternate',
+  category: 'music',
+  isActive: false,
+  isDiscovered: true,
+  isProviderVariant: false,
+  isDeleted: false,
+  isDefault: false,
+  isLegacy: false,
+  isFree: false,
+  lifecycle: 'AVAILABLE',
+  reviewStatus: 'pending',
+  reviewedAt: null,
+  reviewedBy: null,
+  rejectionReason: null,
+  operatorOverriddenFields: [] as string[],
+  organizationId: null,
+  reviewedProviderContractVersion: null,
+  providerInputSchema: null,
+  pendingProviderContractVersion: null,
+  config: {},
+  cost: 0,
+};
+
+function matches(
+  row: Record<string, unknown>,
+  where: Record<string, unknown>,
+): boolean {
+  return Object.entries(where).every(([field, expected]) => {
+    if (field === 'AND')
+      return (
+        Array.isArray(expected) &&
+        expected.every((condition) => matches(row, condition))
+      );
+    if (field === 'operatorOverriddenFields')
+      return Array.isArray(row[field]) && row[field].length === 0;
+    if (field === 'providerContracts') {
+      const { some } = expected as { some: Record<string, unknown> };
+      const contracts = row[field] as Record<string, unknown>[];
+      return contracts.some((contract) =>
+        Object.entries(some).every(([key, value]) =>
+          key === 'pricing'
+            ? contract[key] === (value as { equals: unknown }).equals
+            : contract[key] === value,
+        ),
+      );
+    }
+    return row[field] === expected;
+  });
+}
+
+async function syncRate(key: string, row: Record<string, unknown>) {
+  const entry = REVIEWED_RATE_SHEET_ENTRIES.find(
+    (rate) => rate.endpoint === key,
+  );
+  if (!entry) throw new Error('Missing execution rate');
+  const seed = asPrismaService({
+    model: {
+      findFirst: async () => row,
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: Record<string, unknown>;
+        data: object;
+      }) => {
+        if (!matches(row, where)) return { count: 0 };
+        Object.assign(row, data);
+        return { count: 1 };
+      },
+    },
+    modelProviderContract: {
+      findUnique: async () => null,
+      findMany: async () => [{ outputSchema: { type: 'string' } }],
+      upsert: async ({ create }: { create: object }) => {
+        row.providerContracts = [create];
+        return create;
+      },
+    },
+  });
+  await seedReviewedProviderRates(seed, [entry]);
+}
+
+function registrationFixture(
+  primary: string,
+  alternate: string,
+  missing = false,
+) {
+  const rows = [primary, alternate].map((key) => ({
+    ...draft,
+    id: key,
+    key,
+    endpoint: key,
+    provider: key === primary ? 'fal' : 'replicate',
+    category: key === primary ? 'music' : 'audio',
+    isActive: key === primary,
+    isDeleted: false,
+    isDiscovered: key === alternate,
+    isProviderVariant: false,
+    reviewStatus: key === alternate ? 'pending' : null,
+    providerInputSchema: null,
+    providerContracts: [] as unknown[],
+  }));
+  const offers: Record<string, unknown>[] = [];
+  const prisma = {
+    providerRoutingSetting: {
+      findUnique: async () => ({}),
+      findMany: async () => [],
+    },
+    model: {
+      findUnique: async ({ where }: { where: { key: string; id?: string } }) =>
+        where.id
+          ? rows[1]
+          : where.key === alternate && missing && !rows[1].isProviderVariant
+            ? null
+            : (rows.find((row) => row.key === where.key) ?? {}),
+      create: async ({ data }: { data: object }) =>
+        Object.assign(rows[1], data, {
+          isDiscovered: false,
+          reviewStatus: null,
+        }),
+      findFirst: async ({
+        where,
+        include,
+      }: {
+        where: { key?: string; provider?: string; id?: string };
+        include?: unknown;
+      }) =>
+        include
+          ? { ...rows[0], providerOffers: offers }
+          : where.id
+            ? rows[1]
+            : rows.find((row) =>
+                where.key
+                  ? row.key === where.key
+                  : row.provider === where.provider,
+              ),
+      update: async ({ data }: { data: object }) =>
+        Object.assign(rows[1], data),
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: { id: string };
+        data: object;
+      }) => {
+        const row = rows.find((row) => row.id === where.id);
+        if (!row) throw new Error('Unknown registration');
+        if (!matches(row, where)) return { count: 0 };
+        Object.assign(row, data);
+        return { count: 1 };
+      },
+    },
+    modelProviderContract: {
+      upsert: async ({ create }: { create: { modelId: string } }) => {
+        const contracts = rows.find(
+          (row) => row.id === create.modelId,
+        )?.providerContracts;
+        if (!contracts?.length) contracts?.push(create);
+        return contracts?.[0];
+      },
+    },
+    modelProviderOffer: {
+      findUnique: async ({
+        where,
+      }: {
+        where: { modelId_executionModelId: { executionModelId: string } };
+      }) =>
+        offers.find(
+          (offer) =>
+            offer.id === where.modelId_executionModelId.executionModelId,
+        ),
+      create: async ({ data }: { data: { executionModelId: string } }) =>
+        offers.push({
+          id: data.executionModelId,
+          priority: 0,
+          isActive: true,
+          ...data,
+          executionModel: rows.find((row) => row.id === data.executionModelId),
+        }),
+    },
+    $executeRaw: vi.fn(),
+    $transaction: async (run: (tx: unknown) => Promise<number>) => run(prisma),
+  };
+  const seed = asPrismaService(prisma);
+  const rates = REVIEWED_RATE_SHEET_ENTRIES.filter((entry) =>
+    [primary, alternate].includes(entry.endpoint),
+  );
+  const sync = async () => {
+    await seedProviderOfferRegistrations(seed);
+    await seedReviewedProviderRates(seed, rates);
+    await seedProviderOfferAssociations(seed);
+  };
+  return { seed, rows, offers, rates, sync };
+}
+
+it('keeps an untouched Kling discovery inactive through full reference sync', async () => {
+  const { rows, offers, sync } = registrationFixture(
+    KLING_45_OFFER.modelKey,
+    KLING_45_OFFER.executionModelKey,
+  );
+  const fields = {
+    category: 'video',
+    isPublic: true,
+    providerInputSchema: {
+      type: 'object',
+      properties: { prompt: { type: 'string' } },
+    },
+    providerSchemaFamily: 'discovered-video',
+    pricingType: 'flat',
+    hasSpeech: false,
+    hasAudioToggle: true,
+    maxReferences: 3,
+  };
+  Object.assign(rows[0], { category: 'video' });
+  Object.assign(rows[1], fields);
+  await sync();
+  expect(offers).toHaveLength(2);
+  expect(rows[1]).toMatchObject({
+    ...fields,
+    isActive: false,
+    isDiscovered: true,
+    isProviderVariant: true,
+    reviewStatus: 'approved',
+  });
+});
+
+it.each([
+  'missing',
+  'discovered',
+  'linked pending model with approved pricing',
+  'disabled offer',
+  'manual contract',
+  'different price',
+  'pending price change',
+  'model switch',
+  'registration switch',
+])(
+  'resolves Lyria offers after reference sync with a %s registration',
+  async (initial) => {
+    setRuntimeMarginMultiplier(1.5);
+    const primary = 'fal-ai/lyria3/pro';
+    const alternate = 'google/lyria-3-pro';
+    const { seed, rows, offers, rates, sync } = registrationFixture(
+      primary,
+      alternate,
+      initial === 'missing',
+    );
+    if (initial !== 'missing' && initial !== 'discovered') {
+      // A previous sync installed the contract and the link. The model
+      // itself is still a pending discovery, never approved by a person.
+      rows[1].isDiscovered = false;
+      await seedReviewedProviderRates(seed, rates);
+      await seedProviderOfferAssociations(seed);
+      Object.assign(rows[1], {
+        isDiscovered: true,
+        isActive: false,
+        reviewStatus: 'pending',
+      });
+      const contract = rows[1].providerContracts[0] as {
+        pricing: Record<string, unknown>;
+        reviewedBy: string;
+        lastSeenAt: Date;
+      };
+      // The scheduled Replicate refresh confirmed the same price in place.
+      contract.lastSeenAt = new Date('2026-12-27T06:00:00.521Z');
+      contract.pricing.verifiedAt = contract.lastSeenAt.toISOString();
+      expect(contract).toMatchObject({
+        reviewStatus: 'approved',
+        mappingStatus: 'supported',
+        reviewedBy: RATE_SHEET_REVIEWER,
+        pricing: {
+          source: 'provider-model-page',
+          sourceUrl: 'https://replicate.com/google/lyria-3-pro',
+          rates: [
+            {
+              component: 'output',
+              unit: 'output',
+              unitPriceUsd: 0.08,
+              when: {},
+            },
+          ],
+        },
+      });
+      if (initial === 'manual contract') contract.reviewedBy = 'operator';
+      if (initial === 'different price')
+        contract.pricing.rates = [
+          { component: 'output', unit: 'output', unitPriceUsd: 0.1, when: {} },
+        ];
+      if (initial === 'disabled offer') offers[1].isActive = false;
+      if (initial === 'pending price change')
+        Object.assign(rows[1], { pendingProviderContractVersion: 'next' });
+      expect(offers).toHaveLength(2);
+    }
+    if (initial === 'model switch' || initial === 'registration switch') {
+      const models = new ModelsService(seed, createMockLogger());
+      const offersService = new ModelProviderOffersService(seed);
+      const setActive = (active: boolean) =>
+        initial === 'model switch'
+          ? models.patch(alternate, { isActive: active })
+          : offersService.update(alternate, { isModelActive: active });
+      await setActive(true);
+      expect(rows[1].isActive).toBe(true);
+      await setActive(false);
+      await sync();
+      expect(rows[1].isActive).toBe(false);
+      expect(rows[1].operatorOverriddenFields).toContain('isActive');
+      await setActive(true);
+      await sync();
+      expect(rows[1].isActive).toBe(true);
+      return;
+    }
+    await sync();
+    const quote = await findModelProviderOfferQuote(seed, primary, 'org', {
+      outputs: 1,
+      requests: 1,
+    });
+    if (
+      initial === 'disabled offer' ||
+      initial === 'manual contract' ||
+      initial === 'pending price change' ||
+      initial === 'different price'
+    ) {
+      expect(quote?.provider).toBe('fal');
+      expect(quote?.routedDispatch?.fallback).toBeUndefined();
+      if (initial === 'disabled offer') expect(offers[1].isActive).toBe(false);
+      else expect(rows[1].isActive).toBe(false);
+      return;
+    }
+    expect(quote).toMatchObject({
+      provider: 'replicate',
+      routedDispatch: {
+        endpoint: alternate,
+        fallback: { provider: 'fal', providerCostUsd: 0.08 },
+      },
+    });
+    expect(rows[1]).toMatchObject({
+      isProviderVariant: true,
+      isPublic: false,
+      isDiscovered: false,
+      category: 'music',
+    });
+    rows[1].isActive = false;
+    await sync();
+    expect(rows[1].isActive).toBe(false);
+  },
+);
+
+it.each([
+  { reviewStatus: 'approved' },
+  { reviewStatus: 'rejected' },
+  { isDefault: true },
+  { isLegacy: true },
+  { reviewedAt: new Date() },
+  { reviewedBy: 'operator' },
+  { rejectionReason: 'declined' },
+  { reviewedProviderContractVersion: 'prior' },
+  { operatorOverriddenFields: ['label'] },
+  { isDeleted: true },
+  { lifecycle: 'RETIRED' },
+  { organizationId: 'tenant' },
+  { isProviderVariant: true, reviewStatus: 'approved' },
+  { isDiscovered: false },
+  { key: 'different' },
+  { provider: 'different' },
+  { endpoint: 'different' },
+])('leaves a disabled registration untouched with %o', async (override) => {
+  const key = 'google/lyria-3-pro';
+  const row = { ...draft, ...override };
+  await syncRate(key, row);
+  expect(row.isActive).toBe(false);
+  if (override.reviewStatus === 'rejected')
+    expect(row.reviewStatus).toBe('rejected');
+});

@@ -388,7 +388,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Write episode 1 of the season below as a shooting script of three shots of 15 seconds each. Follow the EPISODE 1 paragraph and contradict nothing in the plan.\n\nShot 1 opens in the middle of the conflict. A stranger must understand the situation within three seconds.\nShot 2 raises the pressure and turns the power around.\nShot 3 ends on the cliffhanger: cut at the peak, on a face or an object, before the answer.\n\nReply with exactly three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:. Each paragraph has 80 to 120 words and covers, in this order:\n- the location by name, the light, the camera framing and one slow camera move\n- who is in the shot by name, where each person stands and what they hold\n- what is visible in the very first frame\n- the action, beat by beat, across 15 seconds, with the reactions\n- two to four short spoken lines in {{language}}, 28 words at most in total, each written as NAME says: \"line\"\n- the sound of the place\n\nEach paragraph goes alone to a video model that sees no other shot, so use names and never write 'same as before'. One continuous take per shot, two people at most on screen. Show feelings through action, and let people say less than they mean. Plain spoken language, no narrator, no on-screen text.\n\nSeason plan:\n{{season}}",
+            "template": "Write episode 1 of the season below as a shooting script of three shots of 15 seconds each. Follow the EPISODE 1 paragraph and contradict nothing in the plan.\n\nShot 1 opens in the middle of the conflict. A stranger must understand the situation within three seconds.\nShot 2 raises the pressure and turns the power around.\nShot 3 ends on the cliffhanger: cut at the peak, on a face or an object, before the answer.\n\nReply with exactly three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:. Each paragraph has 80 to 120 words and covers, in this order:\n- the location by name, the light, the camera framing and one slow camera move\n- who is in the shot by name, where each person stands and what they hold\n- what is visible in the very first frame\n- the action, beat by beat, across 15 seconds, with the reactions\n- two to four short spoken lines in {{language}}, 28 words at most in total, each written as NAME says: \"line\"\n- the sound of the place\n\nEach paragraph goes alone to a video model that sees no other shot, so use names and never write 'same as before'. One continuous take per shot, two people at most on screen. Show feelings through action. Plain spoken language, no narrator, no on-screen text.\n\nA viewer hears each line once, knows nothing about the story yet and cannot go back. Every line must make sense from this episode alone. The first time a line names someone or something the viewer has not met, say who or what it is. Say an accusation or a reason outright; never leave it to a clue the viewer has to work out.\n\nSeason plan:\n{{season}}",
             "variables": {}
           },
           "variationIndex": 1
@@ -411,6 +411,88 @@
             "model": "openai/gpt-6-luna",
             "maxTokens": 1800,
             "temperature": 0.7
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-viewer-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 1930
+      },
+      "data": {
+        "label": "Episode 1 First-Time Viewer Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "You are watching one episode of a drama for the first time. You have not read the plot, the character notes or any other episode, and you do not guess. Below is its script of three shots.\n\nGo through the spoken lines in order. For each one, think only of what the earlier lines said out loud and what the shots show. A name in the stage directions does not count: the viewer never reads those.\n\nA line is unclear when:\n- it names a person, family, place or thing that no line has explained yet\n- it hints, and the viewer has to work out what the speaker really means\n- it depends on something that happened before the episode\n- it is so short that the viewer cannot tell who must do what\n\nReply with one entry per spoken line, in order, and nothing else:\nSHOT number, NAME: \"line\" - CLEAR\nor\nSHOT number, NAME: \"line\" - UNCLEAR: the questions the viewer would ask, such as who this is or what the speaker means.\n\nBe strict. When in doubt, a line is unclear.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-viewer-notes",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2920,
+        "y": 1930
+      },
+      "data": {
+        "label": "Episode 1 First-Time Viewer Notes",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 900,
+            "temperature": 0
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-clear-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 2110
+      },
+      "data": {
+        "label": "Episode 1 Clear Lines Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below are the script of episode 1 of a drama, the notes of a viewer who watched it knowing nothing, and the season plan. Make every line marked UNCLEAR clear to that viewer. Reply with two parts and nothing else.\n\nPart one is a line that says MEANINGS:, then one numbered entry per spoken line, in order:\nnumber. NAME to NAME - MEANS: what the speaker tells the other person, as one full plain sentence that answers the viewer's questions - SAYS: the line as it will be spoken.\n\nFor a CLEAR line, SAYS is the old line. For an UNCLEAR line, write SAYS from MEANS and not from the old line:\n- An accusation says what the other person is. A hint is replaced by its point, and the object or detail the hint was built on does not come back.\n- The first time a person is named, the line says who they are to the others, such as \"my brother Tom\". Take every relationship from the season plan and check whose relative it is.\n- Someone who lies or hides something keeps doing so. They never confirm the suspicion.\n- Each line answers the one before it, in short words people say out loud.\n- Never give away a secret that the season plan reveals in a later episode. The last question of the episode stays open.\n\nEach shot has four spoken lines and 28 spoken words at most. Count them, and shorten until they fit.\n\nPart two is the script: exactly the three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:, with the quoted words replaced by the SAYS lines, in {{language}}, and everything outside the quotes exactly as it is.\n\nViewer notes:\n{{notes}}\n\nScript:\n{{script}}\n\nSeason plan:\n{{season}}",
+            "variables": {}
+          },
+          "variationIndex": 1
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-1-clear-script",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2920,
+        "y": 2110
+      },
+      "data": {
+        "label": "Episode 1 Clear Script",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "google/gemini-4-neon",
+            "maxTokens": 6000,
+            "temperature": 0
           },
           "variationIndex": 1
         },
@@ -875,7 +957,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Write episode 2 of the season below as a shooting script of three shots of 15 seconds each. Follow the EPISODE 2 paragraph and contradict nothing in the plan.\n\nShot 1 answers the cliffhanger of episode 1 within three seconds and is clear to a viewer who missed it.\nShot 2 raises the pressure and turns the power around.\nShot 3 ends on the cliffhanger: cut at the peak, on a face or an object, before the answer.\n\nReply with exactly three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:. Each paragraph has 80 to 120 words and covers, in this order:\n- the location by name, the light, the camera framing and one slow camera move\n- who is in the shot by name, where each person stands and what they hold\n- what is visible in the very first frame\n- the action, beat by beat, across 15 seconds, with the reactions\n- two to four short spoken lines in {{language}}, 28 words at most in total, each written as NAME says: \"line\"\n- the sound of the place\n\nEach paragraph goes alone to a video model that sees no other shot, so use names and never write 'same as before'. One continuous take per shot, two people at most on screen. Show feelings through action, and let people say less than they mean. Plain spoken language, no narrator, no on-screen text.\n\nSeason plan:\n{{season}}",
+            "template": "Write episode 2 of the season below as a shooting script of three shots of 15 seconds each. Follow the EPISODE 2 paragraph and contradict nothing in the plan.\n\nShot 1 answers the cliffhanger of episode 1 within three seconds and is clear to a viewer who missed it.\nShot 2 raises the pressure and turns the power around.\nShot 3 ends on the cliffhanger: cut at the peak, on a face or an object, before the answer.\n\nReply with exactly three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:. Each paragraph has 80 to 120 words and covers, in this order:\n- the location by name, the light, the camera framing and one slow camera move\n- who is in the shot by name, where each person stands and what they hold\n- what is visible in the very first frame\n- the action, beat by beat, across 15 seconds, with the reactions\n- two to four short spoken lines in {{language}}, 28 words at most in total, each written as NAME says: \"line\"\n- the sound of the place\n\nEach paragraph goes alone to a video model that sees no other shot, so use names and never write 'same as before'. One continuous take per shot, two people at most on screen. Show feelings through action. Plain spoken language, no narrator, no on-screen text.\n\nA viewer hears each line once, knows nothing about the story yet and cannot go back. Every line must make sense from this episode alone. The first time a line names someone or something the viewer has not met, say who or what it is. Say an accusation or a reason outright; never leave it to a clue the viewer has to work out.\n\nSeason plan:\n{{season}}",
             "variables": {}
           },
           "variationIndex": 2
@@ -898,6 +980,88 @@
             "model": "openai/gpt-6-luna",
             "maxTokens": 1800,
             "temperature": 0.7
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-viewer-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 3030
+      },
+      "data": {
+        "label": "Episode 2 First-Time Viewer Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "You are watching one episode of a drama for the first time. You have not read the plot, the character notes or any other episode, and you do not guess. Below is its script of three shots.\n\nGo through the spoken lines in order. For each one, think only of what the earlier lines said out loud and what the shots show. A name in the stage directions does not count: the viewer never reads those.\n\nA line is unclear when:\n- it names a person, family, place or thing that no line has explained yet\n- it hints, and the viewer has to work out what the speaker really means\n- it depends on something that happened before the episode\n- it is so short that the viewer cannot tell who must do what\n\nReply with one entry per spoken line, in order, and nothing else:\nSHOT number, NAME: \"line\" - CLEAR\nor\nSHOT number, NAME: \"line\" - UNCLEAR: the questions the viewer would ask, such as who this is or what the speaker means.\n\nBe strict. When in doubt, a line is unclear.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-viewer-notes",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2920,
+        "y": 3030
+      },
+      "data": {
+        "label": "Episode 2 First-Time Viewer Notes",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 900,
+            "temperature": 0
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-clear-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 3210
+      },
+      "data": {
+        "label": "Episode 2 Clear Lines Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below are the script of episode 2 of a drama, the notes of a viewer who watched it knowing nothing, and the season plan. Make every line marked UNCLEAR clear to that viewer. Reply with two parts and nothing else.\n\nPart one is a line that says MEANINGS:, then one numbered entry per spoken line, in order:\nnumber. NAME to NAME - MEANS: what the speaker tells the other person, as one full plain sentence that answers the viewer's questions - SAYS: the line as it will be spoken.\n\nFor a CLEAR line, SAYS is the old line. For an UNCLEAR line, write SAYS from MEANS and not from the old line:\n- An accusation says what the other person is. A hint is replaced by its point, and the object or detail the hint was built on does not come back.\n- The first time a person is named, the line says who they are to the others, such as \"my brother Tom\". Take every relationship from the season plan and check whose relative it is.\n- Someone who lies or hides something keeps doing so. They never confirm the suspicion.\n- Each line answers the one before it, in short words people say out loud.\n- Never give away a secret that the season plan reveals in a later episode. The last question of the episode stays open.\n\nEach shot has four spoken lines and 28 spoken words at most. Count them, and shorten until they fit.\n\nPart two is the script: exactly the three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:, with the quoted words replaced by the SAYS lines, in {{language}}, and everything outside the quotes exactly as it is.\n\nViewer notes:\n{{notes}}\n\nScript:\n{{script}}\n\nSeason plan:\n{{season}}",
+            "variables": {}
+          },
+          "variationIndex": 2
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-2-clear-script",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2920,
+        "y": 3210
+      },
+      "data": {
+        "label": "Episode 2 Clear Script",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "google/gemini-4-neon",
+            "maxTokens": 6000,
+            "temperature": 0
           },
           "variationIndex": 2
         },
@@ -1362,7 +1526,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Write episode 3 of the season below as a shooting script of three shots of 15 seconds each. Follow the EPISODE 3 paragraph and contradict nothing in the plan.\n\nShot 1 answers the cliffhanger of episode 2 within three seconds and is clear to a viewer who missed it.\nShot 2 raises the pressure and turns the power around.\nShot 3 ends on the cliffhanger: cut at the peak, on a face or an object, before the answer.\n\nReply with exactly three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:. Each paragraph has 80 to 120 words and covers, in this order:\n- the location by name, the light, the camera framing and one slow camera move\n- who is in the shot by name, where each person stands and what they hold\n- what is visible in the very first frame\n- the action, beat by beat, across 15 seconds, with the reactions\n- two to four short spoken lines in {{language}}, 28 words at most in total, each written as NAME says: \"line\"\n- the sound of the place\n\nEach paragraph goes alone to a video model that sees no other shot, so use names and never write 'same as before'. One continuous take per shot, two people at most on screen. Show feelings through action, and let people say less than they mean. Plain spoken language, no narrator, no on-screen text.\n\nSeason plan:\n{{season}}",
+            "template": "Write episode 3 of the season below as a shooting script of three shots of 15 seconds each. Follow the EPISODE 3 paragraph and contradict nothing in the plan.\n\nShot 1 answers the cliffhanger of episode 2 within three seconds and is clear to a viewer who missed it.\nShot 2 raises the pressure and turns the power around.\nShot 3 ends on the cliffhanger: cut at the peak, on a face or an object, before the answer.\n\nReply with exactly three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:. Each paragraph has 80 to 120 words and covers, in this order:\n- the location by name, the light, the camera framing and one slow camera move\n- who is in the shot by name, where each person stands and what they hold\n- what is visible in the very first frame\n- the action, beat by beat, across 15 seconds, with the reactions\n- two to four short spoken lines in {{language}}, 28 words at most in total, each written as NAME says: \"line\"\n- the sound of the place\n\nEach paragraph goes alone to a video model that sees no other shot, so use names and never write 'same as before'. One continuous take per shot, two people at most on screen. Show feelings through action. Plain spoken language, no narrator, no on-screen text.\n\nA viewer hears each line once, knows nothing about the story yet and cannot go back. Every line must make sense from this episode alone. The first time a line names someone or something the viewer has not met, say who or what it is. Say an accusation or a reason outright; never leave it to a clue the viewer has to work out.\n\nSeason plan:\n{{season}}",
             "variables": {}
           },
           "variationIndex": 3
@@ -1385,6 +1549,88 @@
             "model": "openai/gpt-6-luna",
             "maxTokens": 1800,
             "temperature": 0.7
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-viewer-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 4130
+      },
+      "data": {
+        "label": "Episode 3 First-Time Viewer Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "You are watching one episode of a drama for the first time. You have not read the plot, the character notes or any other episode, and you do not guess. Below is its script of three shots.\n\nGo through the spoken lines in order. For each one, think only of what the earlier lines said out loud and what the shots show. A name in the stage directions does not count: the viewer never reads those.\n\nA line is unclear when:\n- it names a person, family, place or thing that no line has explained yet\n- it hints, and the viewer has to work out what the speaker really means\n- it depends on something that happened before the episode\n- it is so short that the viewer cannot tell who must do what\n\nReply with one entry per spoken line, in order, and nothing else:\nSHOT number, NAME: \"line\" - CLEAR\nor\nSHOT number, NAME: \"line\" - UNCLEAR: the questions the viewer would ask, such as who this is or what the speaker means.\n\nBe strict. When in doubt, a line is unclear.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-viewer-notes",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2920,
+        "y": 4130
+      },
+      "data": {
+        "label": "Episode 3 First-Time Viewer Notes",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 900,
+            "temperature": 0
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-clear-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 4310
+      },
+      "data": {
+        "label": "Episode 3 Clear Lines Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below are the script of episode 3 of a drama, the notes of a viewer who watched it knowing nothing, and the season plan. Make every line marked UNCLEAR clear to that viewer. Reply with two parts and nothing else.\n\nPart one is a line that says MEANINGS:, then one numbered entry per spoken line, in order:\nnumber. NAME to NAME - MEANS: what the speaker tells the other person, as one full plain sentence that answers the viewer's questions - SAYS: the line as it will be spoken.\n\nFor a CLEAR line, SAYS is the old line. For an UNCLEAR line, write SAYS from MEANS and not from the old line:\n- An accusation says what the other person is. A hint is replaced by its point, and the object or detail the hint was built on does not come back.\n- The first time a person is named, the line says who they are to the others, such as \"my brother Tom\". Take every relationship from the season plan and check whose relative it is.\n- Someone who lies or hides something keeps doing so. They never confirm the suspicion.\n- Each line answers the one before it, in short words people say out loud.\n- Never give away a secret that the season plan reveals in a later episode. The last question of the episode stays open.\n\nEach shot has four spoken lines and 28 spoken words at most. Count them, and shorten until they fit.\n\nPart two is the script: exactly the three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:, with the quoted words replaced by the SAYS lines, in {{language}}, and everything outside the quotes exactly as it is.\n\nViewer notes:\n{{notes}}\n\nScript:\n{{script}}\n\nSeason plan:\n{{season}}",
+            "variables": {}
+          },
+          "variationIndex": 3
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-3-clear-script",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2920,
+        "y": 4310
+      },
+      "data": {
+        "label": "Episode 3 Clear Script",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "google/gemini-4-neon",
+            "maxTokens": 6000,
+            "temperature": 0
           },
           "variationIndex": 3
         },
@@ -1849,7 +2095,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Write episode 4 of the season below as a shooting script of three shots of 15 seconds each. Follow the EPISODE 4 paragraph and contradict nothing in the plan.\n\nShot 1 answers the cliffhanger of episode 3 within three seconds and is clear to a viewer who missed it.\nShot 2 raises the pressure and turns the power around.\nShot 3 ends on the cliffhanger: cut at the peak, on a face or an object, before the answer.\n\nReply with exactly three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:. Each paragraph has 80 to 120 words and covers, in this order:\n- the location by name, the light, the camera framing and one slow camera move\n- who is in the shot by name, where each person stands and what they hold\n- what is visible in the very first frame\n- the action, beat by beat, across 15 seconds, with the reactions\n- two to four short spoken lines in {{language}}, 28 words at most in total, each written as NAME says: \"line\"\n- the sound of the place\n\nEach paragraph goes alone to a video model that sees no other shot, so use names and never write 'same as before'. One continuous take per shot, two people at most on screen. Show feelings through action, and let people say less than they mean. Plain spoken language, no narrator, no on-screen text.\n\nSeason plan:\n{{season}}",
+            "template": "Write episode 4 of the season below as a shooting script of three shots of 15 seconds each. Follow the EPISODE 4 paragraph and contradict nothing in the plan.\n\nShot 1 answers the cliffhanger of episode 3 within three seconds and is clear to a viewer who missed it.\nShot 2 raises the pressure and turns the power around.\nShot 3 ends on the cliffhanger: cut at the peak, on a face or an object, before the answer.\n\nReply with exactly three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:. Each paragraph has 80 to 120 words and covers, in this order:\n- the location by name, the light, the camera framing and one slow camera move\n- who is in the shot by name, where each person stands and what they hold\n- what is visible in the very first frame\n- the action, beat by beat, across 15 seconds, with the reactions\n- two to four short spoken lines in {{language}}, 28 words at most in total, each written as NAME says: \"line\"\n- the sound of the place\n\nEach paragraph goes alone to a video model that sees no other shot, so use names and never write 'same as before'. One continuous take per shot, two people at most on screen. Show feelings through action. Plain spoken language, no narrator, no on-screen text.\n\nA viewer hears each line once, knows nothing about the story yet and cannot go back. Every line must make sense from this episode alone. The first time a line names someone or something the viewer has not met, say who or what it is. Say an accusation or a reason outright; never leave it to a clue the viewer has to work out.\n\nSeason plan:\n{{season}}",
             "variables": {}
           },
           "variationIndex": 4
@@ -1872,6 +2118,88 @@
             "model": "openai/gpt-6-luna",
             "maxTokens": 1800,
             "temperature": 0.7
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-viewer-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 5230
+      },
+      "data": {
+        "label": "Episode 4 First-Time Viewer Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "You are watching one episode of a drama for the first time. You have not read the plot, the character notes or any other episode, and you do not guess. Below is its script of three shots.\n\nGo through the spoken lines in order. For each one, think only of what the earlier lines said out loud and what the shots show. A name in the stage directions does not count: the viewer never reads those.\n\nA line is unclear when:\n- it names a person, family, place or thing that no line has explained yet\n- it hints, and the viewer has to work out what the speaker really means\n- it depends on something that happened before the episode\n- it is so short that the viewer cannot tell who must do what\n\nReply with one entry per spoken line, in order, and nothing else:\nSHOT number, NAME: \"line\" - CLEAR\nor\nSHOT number, NAME: \"line\" - UNCLEAR: the questions the viewer would ask, such as who this is or what the speaker means.\n\nBe strict. When in doubt, a line is unclear.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-viewer-notes",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2920,
+        "y": 5230
+      },
+      "data": {
+        "label": "Episode 4 First-Time Viewer Notes",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 900,
+            "temperature": 0
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-clear-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 5410
+      },
+      "data": {
+        "label": "Episode 4 Clear Lines Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below are the script of episode 4 of a drama, the notes of a viewer who watched it knowing nothing, and the season plan. Make every line marked UNCLEAR clear to that viewer. Reply with two parts and nothing else.\n\nPart one is a line that says MEANINGS:, then one numbered entry per spoken line, in order:\nnumber. NAME to NAME - MEANS: what the speaker tells the other person, as one full plain sentence that answers the viewer's questions - SAYS: the line as it will be spoken.\n\nFor a CLEAR line, SAYS is the old line. For an UNCLEAR line, write SAYS from MEANS and not from the old line:\n- An accusation says what the other person is. A hint is replaced by its point, and the object or detail the hint was built on does not come back.\n- The first time a person is named, the line says who they are to the others, such as \"my brother Tom\". Take every relationship from the season plan and check whose relative it is.\n- Someone who lies or hides something keeps doing so. They never confirm the suspicion.\n- Each line answers the one before it, in short words people say out loud.\n- Never give away a secret that the season plan reveals in a later episode. The last question of the episode stays open.\n\nEach shot has four spoken lines and 28 spoken words at most. Count them, and shorten until they fit.\n\nPart two is the script: exactly the three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:, with the quoted words replaced by the SAYS lines, in {{language}}, and everything outside the quotes exactly as it is.\n\nViewer notes:\n{{notes}}\n\nScript:\n{{script}}\n\nSeason plan:\n{{season}}",
+            "variables": {}
+          },
+          "variationIndex": 4
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-4-clear-script",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2920,
+        "y": 5410
+      },
+      "data": {
+        "label": "Episode 4 Clear Script",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "google/gemini-4-neon",
+            "maxTokens": 6000,
+            "temperature": 0
           },
           "variationIndex": 4
         },
@@ -2336,7 +2664,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Write episode 5 of the season below as a shooting script of three shots of 15 seconds each. Follow the EPISODE 5 paragraph and contradict nothing in the plan.\n\nShot 1 answers the cliffhanger of episode 4 within three seconds and is clear to a viewer who missed it.\nShot 2 raises the pressure and turns the power around.\nShot 3 ends on the cliffhanger: cut at the peak, on a face or an object, before the answer.\n\nReply with exactly three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:. Each paragraph has 80 to 120 words and covers, in this order:\n- the location by name, the light, the camera framing and one slow camera move\n- who is in the shot by name, where each person stands and what they hold\n- what is visible in the very first frame\n- the action, beat by beat, across 15 seconds, with the reactions\n- two to four short spoken lines in {{language}}, 28 words at most in total, each written as NAME says: \"line\"\n- the sound of the place\n\nEach paragraph goes alone to a video model that sees no other shot, so use names and never write 'same as before'. One continuous take per shot, two people at most on screen. Show feelings through action, and let people say less than they mean. Plain spoken language, no narrator, no on-screen text.\n\nSeason plan:\n{{season}}",
+            "template": "Write episode 5 of the season below as a shooting script of three shots of 15 seconds each. Follow the EPISODE 5 paragraph and contradict nothing in the plan.\n\nShot 1 answers the cliffhanger of episode 4 within three seconds and is clear to a viewer who missed it.\nShot 2 raises the pressure and turns the power around.\nShot 3 ends on the cliffhanger: cut at the peak, on a face or an object, before the answer.\n\nReply with exactly three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:. Each paragraph has 80 to 120 words and covers, in this order:\n- the location by name, the light, the camera framing and one slow camera move\n- who is in the shot by name, where each person stands and what they hold\n- what is visible in the very first frame\n- the action, beat by beat, across 15 seconds, with the reactions\n- two to four short spoken lines in {{language}}, 28 words at most in total, each written as NAME says: \"line\"\n- the sound of the place\n\nEach paragraph goes alone to a video model that sees no other shot, so use names and never write 'same as before'. One continuous take per shot, two people at most on screen. Show feelings through action. Plain spoken language, no narrator, no on-screen text.\n\nA viewer hears each line once, knows nothing about the story yet and cannot go back. Every line must make sense from this episode alone. The first time a line names someone or something the viewer has not met, say who or what it is. Say an accusation or a reason outright; never leave it to a clue the viewer has to work out.\n\nSeason plan:\n{{season}}",
             "variables": {}
           },
           "variationIndex": 5
@@ -2359,6 +2687,88 @@
             "model": "openai/gpt-6-luna",
             "maxTokens": 1800,
             "temperature": 0.7
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-viewer-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 6330
+      },
+      "data": {
+        "label": "Episode 5 First-Time Viewer Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "You are watching one episode of a drama for the first time. You have not read the plot, the character notes or any other episode, and you do not guess. Below is its script of three shots.\n\nGo through the spoken lines in order. For each one, think only of what the earlier lines said out loud and what the shots show. A name in the stage directions does not count: the viewer never reads those.\n\nA line is unclear when:\n- it names a person, family, place or thing that no line has explained yet\n- it hints, and the viewer has to work out what the speaker really means\n- it depends on something that happened before the episode\n- it is so short that the viewer cannot tell who must do what\n\nReply with one entry per spoken line, in order, and nothing else:\nSHOT number, NAME: \"line\" - CLEAR\nor\nSHOT number, NAME: \"line\" - UNCLEAR: the questions the viewer would ask, such as who this is or what the speaker means.\n\nBe strict. When in doubt, a line is unclear.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-viewer-notes",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2920,
+        "y": 6330
+      },
+      "data": {
+        "label": "Episode 5 First-Time Viewer Notes",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 900,
+            "temperature": 0
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-clear-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 6510
+      },
+      "data": {
+        "label": "Episode 5 Clear Lines Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below are the script of episode 5 of a drama, the notes of a viewer who watched it knowing nothing, and the season plan. Make every line marked UNCLEAR clear to that viewer. Reply with two parts and nothing else.\n\nPart one is a line that says MEANINGS:, then one numbered entry per spoken line, in order:\nnumber. NAME to NAME - MEANS: what the speaker tells the other person, as one full plain sentence that answers the viewer's questions - SAYS: the line as it will be spoken.\n\nFor a CLEAR line, SAYS is the old line. For an UNCLEAR line, write SAYS from MEANS and not from the old line:\n- An accusation says what the other person is. A hint is replaced by its point, and the object or detail the hint was built on does not come back.\n- The first time a person is named, the line says who they are to the others, such as \"my brother Tom\". Take every relationship from the season plan and check whose relative it is.\n- Someone who lies or hides something keeps doing so. They never confirm the suspicion.\n- Each line answers the one before it, in short words people say out loud.\n- Never give away a secret that the season plan reveals in a later episode. The last question of the episode stays open.\n\nEach shot has four spoken lines and 28 spoken words at most. Count them, and shorten until they fit.\n\nPart two is the script: exactly the three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:, with the quoted words replaced by the SAYS lines, in {{language}}, and everything outside the quotes exactly as it is.\n\nViewer notes:\n{{notes}}\n\nScript:\n{{script}}\n\nSeason plan:\n{{season}}",
+            "variables": {}
+          },
+          "variationIndex": 5
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-5-clear-script",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2920,
+        "y": 6510
+      },
+      "data": {
+        "label": "Episode 5 Clear Script",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "google/gemini-4-neon",
+            "maxTokens": 6000,
+            "temperature": 0
           },
           "variationIndex": 5
         },
@@ -2823,7 +3233,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Write episode 6 of the season below as a shooting script of three shots of 15 seconds each. Follow the EPISODE 6 paragraph and contradict nothing in the plan.\n\nShot 1 answers the cliffhanger of episode 5 within three seconds and is clear to a viewer who missed it.\nShot 2 raises the pressure and turns the power around.\nShot 3 resolves the season, pays off the detail planted in episode 1 and ends on a final image that feels earned.\n\nReply with exactly three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:. Each paragraph has 80 to 120 words and covers, in this order:\n- the location by name, the light, the camera framing and one slow camera move\n- who is in the shot by name, where each person stands and what they hold\n- what is visible in the very first frame\n- the action, beat by beat, across 15 seconds, with the reactions\n- two to four short spoken lines in {{language}}, 28 words at most in total, each written as NAME says: \"line\"\n- the sound of the place\n\nEach paragraph goes alone to a video model that sees no other shot, so use names and never write 'same as before'. One continuous take per shot, two people at most on screen. Show feelings through action, and let people say less than they mean. Plain spoken language, no narrator, no on-screen text.\n\nSeason plan:\n{{season}}",
+            "template": "Write episode 6 of the season below as a shooting script of three shots of 15 seconds each. Follow the EPISODE 6 paragraph and contradict nothing in the plan.\n\nShot 1 answers the cliffhanger of episode 5 within three seconds and is clear to a viewer who missed it.\nShot 2 raises the pressure and turns the power around.\nShot 3 resolves the season, pays off the detail planted in episode 1 and ends on a final image that feels earned.\n\nReply with exactly three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:. Each paragraph has 80 to 120 words and covers, in this order:\n- the location by name, the light, the camera framing and one slow camera move\n- who is in the shot by name, where each person stands and what they hold\n- what is visible in the very first frame\n- the action, beat by beat, across 15 seconds, with the reactions\n- two to four short spoken lines in {{language}}, 28 words at most in total, each written as NAME says: \"line\"\n- the sound of the place\n\nEach paragraph goes alone to a video model that sees no other shot, so use names and never write 'same as before'. One continuous take per shot, two people at most on screen. Show feelings through action. Plain spoken language, no narrator, no on-screen text.\n\nA viewer hears each line once, knows nothing about the story yet and cannot go back. Every line must make sense from this episode alone. The first time a line names someone or something the viewer has not met, say who or what it is. Say an accusation or a reason outright; never leave it to a clue the viewer has to work out.\n\nSeason plan:\n{{season}}",
             "variables": {}
           },
           "variationIndex": 6
@@ -2846,6 +3256,88 @@
             "model": "openai/gpt-6-luna",
             "maxTokens": 1800,
             "temperature": 0.7
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-viewer-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 7430
+      },
+      "data": {
+        "label": "Episode 6 First-Time Viewer Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "You are watching one episode of a drama for the first time. You have not read the plot, the character notes or any other episode, and you do not guess. Below is its script of three shots.\n\nGo through the spoken lines in order. For each one, think only of what the earlier lines said out loud and what the shots show. A name in the stage directions does not count: the viewer never reads those.\n\nA line is unclear when:\n- it names a person, family, place or thing that no line has explained yet\n- it hints, and the viewer has to work out what the speaker really means\n- it depends on something that happened before the episode\n- it is so short that the viewer cannot tell who must do what\n\nReply with one entry per spoken line, in order, and nothing else:\nSHOT number, NAME: \"line\" - CLEAR\nor\nSHOT number, NAME: \"line\" - UNCLEAR: the questions the viewer would ask, such as who this is or what the speaker means.\n\nBe strict. When in doubt, a line is unclear.\n\nScript:\n{{script}}",
+            "variables": {}
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-viewer-notes",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2920,
+        "y": 7430
+      },
+      "data": {
+        "label": "Episode 6 First-Time Viewer Notes",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "openai/gpt-6-luna",
+            "maxTokens": 900,
+            "temperature": 0
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-clear-prompt",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 7610
+      },
+      "data": {
+        "label": "Episode 6 Clear Lines Prompt",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Below are the script of episode 6 of a drama, the notes of a viewer who watched it knowing nothing, and the season plan. Make every line marked UNCLEAR clear to that viewer. Reply with two parts and nothing else.\n\nPart one is a line that says MEANINGS:, then one numbered entry per spoken line, in order:\nnumber. NAME to NAME - MEANS: what the speaker tells the other person, as one full plain sentence that answers the viewer's questions - SAYS: the line as it will be spoken.\n\nFor a CLEAR line, SAYS is the old line. For an UNCLEAR line, write SAYS from MEANS and not from the old line:\n- An accusation says what the other person is. A hint is replaced by its point, and the object or detail the hint was built on does not come back.\n- The first time a person is named, the line says who they are to the others, such as \"my brother Tom\". Take every relationship from the season plan and check whose relative it is.\n- Someone who lies or hides something keeps doing so. They never confirm the suspicion.\n- Each line answers the one before it, in short words people say out loud.\n- Never give away a secret that the season plan reveals in a later episode. The last question of the episode stays open.\n\nEach shot has four spoken lines and 28 spoken words at most. Count them, and shorten until they fit.\n\nPart two is the script: exactly the three paragraphs that start with SHOT 1:, SHOT 2: and SHOT 3:, with the quoted words replaced by the SAYS lines, in {{language}}, and everything outside the quotes exactly as it is.\n\nViewer notes:\n{{notes}}\n\nScript:\n{{script}}\n\nSeason plan:\n{{season}}",
+            "variables": {}
+          },
+          "variationIndex": 6
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "episode-6-clear-script",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2920,
+        "y": 7610
+      },
+      "data": {
+        "label": "Episode 6 Clear Script",
+        "config": {
+          "actionId": "llm",
+          "parameters": {
+            "model": "google/gemini-4-neon",
+            "maxTokens": 6000,
+            "temperature": 0
           },
           "variationIndex": 6
         },
@@ -3442,8 +3934,55 @@
       "targetHandle": "prompt"
     },
     {
-      "id": "episode-1-script-episode-1-shot-1-extract-script",
+      "id": "episode-1-script-episode-1-viewer-prompt-script",
       "source": "episode-1-script",
+      "target": "episode-1-viewer-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-1-viewer-prompt-episode-1-viewer-notes-prompt",
+      "source": "episode-1-viewer-prompt",
+      "target": "episode-1-viewer-notes",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-1-viewer-notes-episode-1-clear-prompt-notes",
+      "source": "episode-1-viewer-notes",
+      "target": "episode-1-clear-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "notes"
+    },
+    {
+      "id": "episode-1-script-episode-1-clear-prompt-script",
+      "source": "episode-1-script",
+      "target": "episode-1-clear-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "season-episode-1-clear-prompt-season",
+      "source": "season",
+      "target": "episode-1-clear-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "season"
+    },
+    {
+      "id": "input-language-episode-1-clear-prompt-language",
+      "source": "input-language",
+      "target": "episode-1-clear-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-1-clear-prompt-episode-1-clear-script-prompt",
+      "source": "episode-1-clear-prompt",
+      "target": "episode-1-clear-script",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-1-clear-script-episode-1-shot-1-extract-script",
+      "source": "episode-1-clear-script",
       "target": "episode-1-shot-1-extract",
       "sourceHandle": "text",
       "targetHandle": "script"
@@ -3530,8 +4069,8 @@
       "targetHandle": "image"
     },
     {
-      "id": "episode-1-script-episode-1-shot-2-extract-script",
-      "source": "episode-1-script",
+      "id": "episode-1-clear-script-episode-1-shot-2-extract-script",
+      "source": "episode-1-clear-script",
       "target": "episode-1-shot-2-extract",
       "sourceHandle": "text",
       "targetHandle": "script"
@@ -3618,8 +4157,8 @@
       "targetHandle": "image"
     },
     {
-      "id": "episode-1-script-episode-1-shot-3-extract-script",
-      "source": "episode-1-script",
+      "id": "episode-1-clear-script-episode-1-shot-3-extract-script",
+      "source": "episode-1-clear-script",
       "target": "episode-1-shot-3-extract",
       "sourceHandle": "text",
       "targetHandle": "script"
@@ -3761,8 +4300,55 @@
       "targetHandle": "prompt"
     },
     {
-      "id": "episode-2-script-episode-2-shot-1-extract-script",
+      "id": "episode-2-script-episode-2-viewer-prompt-script",
       "source": "episode-2-script",
+      "target": "episode-2-viewer-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-2-viewer-prompt-episode-2-viewer-notes-prompt",
+      "source": "episode-2-viewer-prompt",
+      "target": "episode-2-viewer-notes",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-2-viewer-notes-episode-2-clear-prompt-notes",
+      "source": "episode-2-viewer-notes",
+      "target": "episode-2-clear-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "notes"
+    },
+    {
+      "id": "episode-2-script-episode-2-clear-prompt-script",
+      "source": "episode-2-script",
+      "target": "episode-2-clear-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "season-episode-2-clear-prompt-season",
+      "source": "season",
+      "target": "episode-2-clear-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "season"
+    },
+    {
+      "id": "input-language-episode-2-clear-prompt-language",
+      "source": "input-language",
+      "target": "episode-2-clear-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-2-clear-prompt-episode-2-clear-script-prompt",
+      "source": "episode-2-clear-prompt",
+      "target": "episode-2-clear-script",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-2-clear-script-episode-2-shot-1-extract-script",
+      "source": "episode-2-clear-script",
       "target": "episode-2-shot-1-extract",
       "sourceHandle": "text",
       "targetHandle": "script"
@@ -3849,8 +4435,8 @@
       "targetHandle": "image"
     },
     {
-      "id": "episode-2-script-episode-2-shot-2-extract-script",
-      "source": "episode-2-script",
+      "id": "episode-2-clear-script-episode-2-shot-2-extract-script",
+      "source": "episode-2-clear-script",
       "target": "episode-2-shot-2-extract",
       "sourceHandle": "text",
       "targetHandle": "script"
@@ -3937,8 +4523,8 @@
       "targetHandle": "image"
     },
     {
-      "id": "episode-2-script-episode-2-shot-3-extract-script",
-      "source": "episode-2-script",
+      "id": "episode-2-clear-script-episode-2-shot-3-extract-script",
+      "source": "episode-2-clear-script",
       "target": "episode-2-shot-3-extract",
       "sourceHandle": "text",
       "targetHandle": "script"
@@ -4080,8 +4666,55 @@
       "targetHandle": "prompt"
     },
     {
-      "id": "episode-3-script-episode-3-shot-1-extract-script",
+      "id": "episode-3-script-episode-3-viewer-prompt-script",
       "source": "episode-3-script",
+      "target": "episode-3-viewer-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-3-viewer-prompt-episode-3-viewer-notes-prompt",
+      "source": "episode-3-viewer-prompt",
+      "target": "episode-3-viewer-notes",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-3-viewer-notes-episode-3-clear-prompt-notes",
+      "source": "episode-3-viewer-notes",
+      "target": "episode-3-clear-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "notes"
+    },
+    {
+      "id": "episode-3-script-episode-3-clear-prompt-script",
+      "source": "episode-3-script",
+      "target": "episode-3-clear-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "season-episode-3-clear-prompt-season",
+      "source": "season",
+      "target": "episode-3-clear-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "season"
+    },
+    {
+      "id": "input-language-episode-3-clear-prompt-language",
+      "source": "input-language",
+      "target": "episode-3-clear-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-3-clear-prompt-episode-3-clear-script-prompt",
+      "source": "episode-3-clear-prompt",
+      "target": "episode-3-clear-script",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-3-clear-script-episode-3-shot-1-extract-script",
+      "source": "episode-3-clear-script",
       "target": "episode-3-shot-1-extract",
       "sourceHandle": "text",
       "targetHandle": "script"
@@ -4168,8 +4801,8 @@
       "targetHandle": "image"
     },
     {
-      "id": "episode-3-script-episode-3-shot-2-extract-script",
-      "source": "episode-3-script",
+      "id": "episode-3-clear-script-episode-3-shot-2-extract-script",
+      "source": "episode-3-clear-script",
       "target": "episode-3-shot-2-extract",
       "sourceHandle": "text",
       "targetHandle": "script"
@@ -4256,8 +4889,8 @@
       "targetHandle": "image"
     },
     {
-      "id": "episode-3-script-episode-3-shot-3-extract-script",
-      "source": "episode-3-script",
+      "id": "episode-3-clear-script-episode-3-shot-3-extract-script",
+      "source": "episode-3-clear-script",
       "target": "episode-3-shot-3-extract",
       "sourceHandle": "text",
       "targetHandle": "script"
@@ -4399,8 +5032,55 @@
       "targetHandle": "prompt"
     },
     {
-      "id": "episode-4-script-episode-4-shot-1-extract-script",
+      "id": "episode-4-script-episode-4-viewer-prompt-script",
       "source": "episode-4-script",
+      "target": "episode-4-viewer-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-4-viewer-prompt-episode-4-viewer-notes-prompt",
+      "source": "episode-4-viewer-prompt",
+      "target": "episode-4-viewer-notes",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-4-viewer-notes-episode-4-clear-prompt-notes",
+      "source": "episode-4-viewer-notes",
+      "target": "episode-4-clear-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "notes"
+    },
+    {
+      "id": "episode-4-script-episode-4-clear-prompt-script",
+      "source": "episode-4-script",
+      "target": "episode-4-clear-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "season-episode-4-clear-prompt-season",
+      "source": "season",
+      "target": "episode-4-clear-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "season"
+    },
+    {
+      "id": "input-language-episode-4-clear-prompt-language",
+      "source": "input-language",
+      "target": "episode-4-clear-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-4-clear-prompt-episode-4-clear-script-prompt",
+      "source": "episode-4-clear-prompt",
+      "target": "episode-4-clear-script",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-4-clear-script-episode-4-shot-1-extract-script",
+      "source": "episode-4-clear-script",
       "target": "episode-4-shot-1-extract",
       "sourceHandle": "text",
       "targetHandle": "script"
@@ -4487,8 +5167,8 @@
       "targetHandle": "image"
     },
     {
-      "id": "episode-4-script-episode-4-shot-2-extract-script",
-      "source": "episode-4-script",
+      "id": "episode-4-clear-script-episode-4-shot-2-extract-script",
+      "source": "episode-4-clear-script",
       "target": "episode-4-shot-2-extract",
       "sourceHandle": "text",
       "targetHandle": "script"
@@ -4575,8 +5255,8 @@
       "targetHandle": "image"
     },
     {
-      "id": "episode-4-script-episode-4-shot-3-extract-script",
-      "source": "episode-4-script",
+      "id": "episode-4-clear-script-episode-4-shot-3-extract-script",
+      "source": "episode-4-clear-script",
       "target": "episode-4-shot-3-extract",
       "sourceHandle": "text",
       "targetHandle": "script"
@@ -4718,8 +5398,55 @@
       "targetHandle": "prompt"
     },
     {
-      "id": "episode-5-script-episode-5-shot-1-extract-script",
+      "id": "episode-5-script-episode-5-viewer-prompt-script",
       "source": "episode-5-script",
+      "target": "episode-5-viewer-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-5-viewer-prompt-episode-5-viewer-notes-prompt",
+      "source": "episode-5-viewer-prompt",
+      "target": "episode-5-viewer-notes",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-5-viewer-notes-episode-5-clear-prompt-notes",
+      "source": "episode-5-viewer-notes",
+      "target": "episode-5-clear-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "notes"
+    },
+    {
+      "id": "episode-5-script-episode-5-clear-prompt-script",
+      "source": "episode-5-script",
+      "target": "episode-5-clear-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "season-episode-5-clear-prompt-season",
+      "source": "season",
+      "target": "episode-5-clear-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "season"
+    },
+    {
+      "id": "input-language-episode-5-clear-prompt-language",
+      "source": "input-language",
+      "target": "episode-5-clear-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-5-clear-prompt-episode-5-clear-script-prompt",
+      "source": "episode-5-clear-prompt",
+      "target": "episode-5-clear-script",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-5-clear-script-episode-5-shot-1-extract-script",
+      "source": "episode-5-clear-script",
       "target": "episode-5-shot-1-extract",
       "sourceHandle": "text",
       "targetHandle": "script"
@@ -4806,8 +5533,8 @@
       "targetHandle": "image"
     },
     {
-      "id": "episode-5-script-episode-5-shot-2-extract-script",
-      "source": "episode-5-script",
+      "id": "episode-5-clear-script-episode-5-shot-2-extract-script",
+      "source": "episode-5-clear-script",
       "target": "episode-5-shot-2-extract",
       "sourceHandle": "text",
       "targetHandle": "script"
@@ -4894,8 +5621,8 @@
       "targetHandle": "image"
     },
     {
-      "id": "episode-5-script-episode-5-shot-3-extract-script",
-      "source": "episode-5-script",
+      "id": "episode-5-clear-script-episode-5-shot-3-extract-script",
+      "source": "episode-5-clear-script",
       "target": "episode-5-shot-3-extract",
       "sourceHandle": "text",
       "targetHandle": "script"
@@ -5037,8 +5764,55 @@
       "targetHandle": "prompt"
     },
     {
-      "id": "episode-6-script-episode-6-shot-1-extract-script",
+      "id": "episode-6-script-episode-6-viewer-prompt-script",
       "source": "episode-6-script",
+      "target": "episode-6-viewer-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "episode-6-viewer-prompt-episode-6-viewer-notes-prompt",
+      "source": "episode-6-viewer-prompt",
+      "target": "episode-6-viewer-notes",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-6-viewer-notes-episode-6-clear-prompt-notes",
+      "source": "episode-6-viewer-notes",
+      "target": "episode-6-clear-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "notes"
+    },
+    {
+      "id": "episode-6-script-episode-6-clear-prompt-script",
+      "source": "episode-6-script",
+      "target": "episode-6-clear-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "script"
+    },
+    {
+      "id": "season-episode-6-clear-prompt-season",
+      "source": "season",
+      "target": "episode-6-clear-prompt",
+      "sourceHandle": "text",
+      "targetHandle": "season"
+    },
+    {
+      "id": "input-language-episode-6-clear-prompt-language",
+      "source": "input-language",
+      "target": "episode-6-clear-prompt",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "episode-6-clear-prompt-episode-6-clear-script-prompt",
+      "source": "episode-6-clear-prompt",
+      "target": "episode-6-clear-script",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "episode-6-clear-script-episode-6-shot-1-extract-script",
+      "source": "episode-6-clear-script",
       "target": "episode-6-shot-1-extract",
       "sourceHandle": "text",
       "targetHandle": "script"
@@ -5125,8 +5899,8 @@
       "targetHandle": "image"
     },
     {
-      "id": "episode-6-script-episode-6-shot-2-extract-script",
-      "source": "episode-6-script",
+      "id": "episode-6-clear-script-episode-6-shot-2-extract-script",
+      "source": "episode-6-clear-script",
       "target": "episode-6-shot-2-extract",
       "sourceHandle": "text",
       "targetHandle": "script"
@@ -5213,8 +5987,8 @@
       "targetHandle": "image"
     },
     {
-      "id": "episode-6-script-episode-6-shot-3-extract-script",
-      "source": "episode-6-script",
+      "id": "episode-6-clear-script-episode-6-shot-3-extract-script",
+      "source": "episode-6-clear-script",
       "target": "episode-6-shot-3-extract",
       "sourceHandle": "text",
       "targetHandle": "script"

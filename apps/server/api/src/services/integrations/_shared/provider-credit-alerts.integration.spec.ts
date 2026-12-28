@@ -91,6 +91,7 @@ describe.skipIf(!process.env.CI && !hasRedisServer)(
 
     afterEach(async () => {
       const keys = [
+        'anthropic',
         'fal',
         'replicate',
         'openrouter',
@@ -274,6 +275,28 @@ describe.skipIf(!process.env.CI && !hasRedisServer)(
       } finally {
         clock.mockRestore();
       }
+    });
+
+    it('keeps the newer refusal and retries delivery when an older stream finishes', async () => {
+      const { worker, deliveries, operators } = setup();
+      const started = Date.now() - 1000;
+      operators.mockRejectedValueOnce(new Error('offline'));
+      await worker().refused('anthropic');
+      await worker().recovered('anthropic', started);
+      await worker().sweep();
+      expect(deliveries.map((row) => row.channel)).toEqual(['email', 'in_app']);
+      await worker().recovered('anthropic', Date.now() + 1);
+      expect(await redis.get(refusalKey('anthropic'))).toBeNull();
+    });
+
+    it('preserves a legacy refusal timestamp after a rolling worker writes a string', async () => {
+      const { worker } = setup();
+      const key = refusalKey('replicate');
+      await worker().refused('replicate');
+      const since = new Date(Date.now() - 1000).toISOString();
+      await redis.set(key, JSON.stringify(since));
+      await worker().refused('replicate');
+      expect(JSON.parse((await redis.get(key)) ?? 'null').since).toBe(since);
     });
 
     it('reminds once at 24 hours even if a job and the balance sweep race', async () => {

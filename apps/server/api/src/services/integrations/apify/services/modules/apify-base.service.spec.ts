@@ -31,6 +31,7 @@ const ACCOUNT_LIMIT_ERROR = {
 };
 
 describe('ApifyBaseService', () => {
+  const alerts: string[] = [];
   let service: ApifyBaseService;
   let httpService: Record<string, ReturnType<typeof vi.fn>>;
   let configService: { get: ReturnType<typeof vi.fn> };
@@ -58,15 +59,38 @@ describe('ApifyBaseService', () => {
 
     loggerService = createMockLogger();
 
+    alerts.length = 0;
     service = new ApifyBaseService(
       asConfigService(configService),
       loggerService,
       httpService as unknown as HttpService,
       byokFactory as unknown as ByokProviderFactoryService,
+      undefined,
+      undefined,
+      {
+        refused: () => alerts.push('refused'),
+        recovered: () => alerts.push('accepted'),
+        llmFailure: vi.fn(),
+      },
     );
   });
 
   afterEach(() => vi.clearAllMocks());
+
+  it('records accepted hosted research runs only', () => {
+    for (const scope of ['byok:org', 'hosted'])
+      service.logRunStarted({ scope, actorId: 'actor', runId: 'run' });
+    expect(alerts).toEqual(['accepted']);
+  });
+
+  it('keeps polling account limits out of the submission alert', async () => {
+    httpService.post.mockReturnValue(
+      of({ data: { data: { id: 'run', defaultDatasetId: 'ds' } } }),
+    );
+    httpService.get.mockReturnValue(throwError(() => ACCOUNT_LIMIT_ERROR));
+    await expect(service.runActor('test/actor', {})).rejects.toBeDefined();
+    expect(alerts).toEqual(['accepted']);
+  });
 
   it('should be defined', () => {
     expect(service).toBeDefined();

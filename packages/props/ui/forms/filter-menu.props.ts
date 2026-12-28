@@ -5,6 +5,8 @@ export interface FilterMenuOption {
   value: string;
   label: string;
   icon?: ReactNode;
+  /** What the icon shows, read out after the label by a screen reader. */
+  iconLabel?: string;
   /** Number of results behind the option, shown as a right-aligned badge. */
   count?: number;
   /** Text the user typed (tags, names): shown exactly as written, never re-cased. */

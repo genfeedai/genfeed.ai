@@ -223,7 +223,7 @@ describe('workspace shell trusted registry', () => {
       '/acme/moonrise/discovery/trends/trend-1',
       'Trend',
       'Trends',
-      '/discovery/trends',
+      '/discovery/trends?source=trends',
     ],
     [
       '/acme/moonrise/discovery/news/feeds',

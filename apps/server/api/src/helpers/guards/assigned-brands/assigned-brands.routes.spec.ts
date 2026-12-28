@@ -490,6 +490,8 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [ArticlesTransformationsController, 'generateImageFromArticle'],
   [ArticlesTransformationsController, 'generateVideoFromArticle'],
   [PostsAccountGenerationRetryController, 'retryAccountGeneration'],
+  [PostsAccountGenerationRetryController, 'quoteRecovery'],
+  [PostsAccountGenerationRetryController, 'recoverDraft'],
   [PostsGenerationController, 'generateSourceVariations'],
   [PostsGenerationController, 'repurposePost'],
   [PostsGenerationController, 'generateDraftText'],

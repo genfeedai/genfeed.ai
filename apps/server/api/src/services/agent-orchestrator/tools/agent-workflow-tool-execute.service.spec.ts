@@ -885,8 +885,11 @@ describe('AgentWorkflowToolExecuteService list / execute / inputs (tenant + cont
 
 describe('AgentWorkflowToolExecuteService listWorkflowRuns / getWorkflowRun', () => {
   const workflowExecutionsService = {
-    findAll: vi.fn(),
+    findCustomerPage: vi.fn(),
     findOne: vi.fn(),
+    withCharges: vi.fn(
+      async (_organizationId: string, runs: unknown[]) => runs,
+    ),
   };
   const batchService = { readBatchResults: vi.fn() };
   const runVariations = { read: vi.fn() };
@@ -924,7 +927,9 @@ describe('AgentWorkflowToolExecuteService listWorkflowRuns / getWorkflowRun', ()
         { status: 'skipped', variationIndex: 3 },
       ],
     };
-    workflowExecutionsService.findOne.mockResolvedValue({ id: 'run-1' });
+    workflowExecutionsService.findOne.mockResolvedValue({
+      id: 'run-1',
+    });
     runVariations.read.mockResolvedValue(variations);
 
     const result = await handler.getWorkflowRun({ runId: 'run-1' }, ctx);
@@ -946,7 +951,9 @@ describe('AgentWorkflowToolExecuteService listWorkflowRuns / getWorkflowRun', ()
       ],
       status: 'RUNNING',
     };
-    workflowExecutionsService.findOne.mockResolvedValue({ id: 'batch-1' });
+    workflowExecutionsService.findOne.mockResolvedValue({
+      id: 'batch-1',
+    });
     batchService.readBatchResults.mockResolvedValue(batch);
 
     const result = await handler.getWorkflowRun({ runId: 'batch-1' }, ctx);
@@ -959,7 +966,7 @@ describe('AgentWorkflowToolExecuteService listWorkflowRuns / getWorkflowRun', ()
   });
 
   it('lists workflow runs scoped to the caller organization, converting offset to page', async () => {
-    workflowExecutionsService.findAll.mockResolvedValue({
+    workflowExecutionsService.findCustomerPage.mockResolvedValue({
       docs: [{ id: 'run-1', status: 'COMPLETED' }],
     });
 
@@ -968,7 +975,8 @@ describe('AgentWorkflowToolExecuteService listWorkflowRuns / getWorkflowRun', ()
       ctx,
     );
 
-    expect(workflowExecutionsService.findAll).toHaveBeenCalledWith(
+    expect(workflowExecutionsService.findCustomerPage).toHaveBeenCalledWith(
+      'org-1',
       {
         orderBy: { createdAt: -1 },
         where: {
@@ -988,7 +996,7 @@ describe('AgentWorkflowToolExecuteService listWorkflowRuns / getWorkflowRun', ()
   });
 
   it("keeps teammates' internal runs from a caller limited to some brands", async () => {
-    workflowExecutionsService.findAll.mockResolvedValue({ docs: [] });
+    workflowExecutionsService.findCustomerPage.mockResolvedValue({ docs: [] });
     workflowExecutionsService.findOne.mockResolvedValue(null);
 
     await runWithBrandLimit(['brand-1'], async () => {
@@ -1000,20 +1008,22 @@ describe('AgentWorkflowToolExecuteService listWorkflowRuns / getWorkflowRun', ()
       OR: expect.arrayContaining([{ userId: ctx.userId }]),
     };
     expect(
-      workflowExecutionsService.findAll.mock.lastCall?.[0].where,
+      workflowExecutionsService.findCustomerPage.mock.lastCall?.[1].where,
     ).toMatchObject({ AND: [ownOrCustomerRun], organizationId: 'org-1' });
     expect(workflowExecutionsService.findOne.mock.lastCall?.[0]).toMatchObject({
       AND: [ownOrCustomerRun],
       id: 'run-1',
+      organizationId: 'org-1',
     });
   });
 
   it('defaults to page 1 and limit 20 with no filters', async () => {
-    workflowExecutionsService.findAll.mockResolvedValue({ docs: [] });
+    workflowExecutionsService.findCustomerPage.mockResolvedValue({ docs: [] });
 
     const result = await handler.listWorkflowRuns({}, ctx);
 
-    expect(workflowExecutionsService.findAll).toHaveBeenCalledWith(
+    expect(workflowExecutionsService.findCustomerPage).toHaveBeenCalledWith(
+      'org-1',
       {
         orderBy: { createdAt: -1 },
         where: {
@@ -1028,6 +1038,24 @@ describe('AgentWorkflowToolExecuteService listWorkflowRuns / getWorkflowRun', ()
       data: { count: 0, runs: [] },
       success: true,
     });
+  });
+
+  it('opens a run with what it was charged, not its catalog prices', async () => {
+    const charged = {
+      creditsUsed: 225,
+      id: 'run-1',
+      nodeResults: [{ creditsUsed: 225, nodeId: 'clip' }],
+    };
+    workflowExecutionsService.findOne.mockResolvedValue({
+      ...charged,
+      creditsUsed: 10,
+      nodeResults: [{ creditsUsed: 10, nodeId: 'clip' }],
+    });
+    workflowExecutionsService.withCharges.mockResolvedValueOnce([charged]);
+
+    const result = await handler.getWorkflowRun({ runId: 'run-1' }, ctx);
+
+    expect(result.data?.run).toEqual(charged);
   });
 
   it('returns a workflow run scoped to the caller organization', async () => {
@@ -1050,13 +1078,16 @@ describe('AgentWorkflowToolExecuteService listWorkflowRuns / getWorkflowRun', ()
   });
 
   it('gives a brand-limited execution runs without their credits', async () => {
-    workflowExecutionsService.findAll.mockResolvedValue({
-      docs: [{ creditsUsed: 7, id: 'run-1' }],
-    });
-    workflowExecutionsService.findOne.mockResolvedValue({
+    const charged = {
       creditsUsed: 7,
       id: 'run-1',
+      nodeResults: [{ creditsUsed: 7, nodeId: 'clip' }],
+    };
+    const uncharged = { id: 'run-1', nodeResults: [{ nodeId: 'clip' }] };
+    workflowExecutionsService.findCustomerPage.mockResolvedValue({
+      docs: [charged],
     });
+    workflowExecutionsService.findOne.mockResolvedValue(charged);
 
     const listed = await runWithBrandLimit(['brand-1'], () =>
       handler.listWorkflowRuns({}, ctx),
@@ -1065,8 +1096,8 @@ describe('AgentWorkflowToolExecuteService listWorkflowRuns / getWorkflowRun', ()
       handler.getWorkflowRun({ runId: 'run-1' }, ctx),
     );
 
-    expect(listed.data?.runs).toEqual([{ id: 'run-1' }]);
-    expect(read.data?.run).toEqual({ id: 'run-1' });
+    expect(listed.data?.runs).toEqual([uncharged]);
+    expect(read.data?.run).toEqual(uncharged);
   });
 
   it('requires a runId', async () => {

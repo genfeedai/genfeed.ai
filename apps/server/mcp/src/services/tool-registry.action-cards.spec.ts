@@ -114,6 +114,43 @@ describe('ToolRegistryService cards from the app', () => {
     ]);
   });
 
+  it('returns dated caption openings under the existing trends action', async () => {
+    const captionOpenings = {
+      niche: 'ai',
+      groups: [
+        {
+          type: 'question',
+          formula: 'How do you [task]?',
+          creatorCount: 3,
+          medianMultiple: 7,
+          oldestCountsReadAt: '2026-12-10T00:00:00Z',
+          newestCountsReadAt: '2026-12-22T00:00:00Z',
+          examples: [
+            {
+              creator: 'pixel',
+              caption: 'How do you use AI?',
+              url: 'https://example.test/one',
+            },
+          ],
+        },
+      ],
+    };
+    client.executeAgentTool.mockImplementation(async (name, input) => {
+      if (name !== 'get_trends' || input.outlierNiche !== 'ai')
+        throw new Error('Wrong trends read');
+      return {
+        creditsUsed: 0,
+        data: { captionOpenings, trends: [] },
+        success: true,
+      };
+    });
+    const result = await registry().handleToolCall({
+      arguments: { action: 'trends', input: { outlierNiche: 'ai' } },
+      name: 'get_insights',
+    });
+    expect(structuredOf(result)).toMatchObject({ data: { captionOpenings } });
+  });
+
   it('returns the trends card for the insights tool', async () => {
     client.executeAgentTool.mockResolvedValue({
       creditsUsed: 0,
@@ -122,7 +159,10 @@ describe('ToolRegistryService cards from the app', () => {
         {
           id: 'trends-all-1',
           outcomeBullets: ['Hooks · score 90'],
-          primaryCta: { href: '/discovery/trends', label: 'Open trends' },
+          primaryCta: {
+            href: '/discovery/trends?source=trends',
+            label: 'Open trends',
+          },
           summaryText: 'Loaded 1 trend.',
           title: 'Trends loaded',
           type: 'completion_summary_card',

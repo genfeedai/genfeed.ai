@@ -31,8 +31,10 @@ describe('accountFilterOption', () => {
   });
 
   it('falls back to the platform name when the account has no handle', () => {
-    expect(accountFilterOption({ platform: 'linkedin' }, 'cred-3').label).toBe(
-      'LinkedIn',
-    );
+    const option = accountFilterOption({ platform: 'linkedin' }, 'cred-3');
+
+    expect(option.label).toBe('LinkedIn');
+    // The label already names the platform, so it is not read out twice.
+    expect(option.iconLabel).toBeUndefined();
   });
 });

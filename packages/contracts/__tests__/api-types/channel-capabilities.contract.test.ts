@@ -5,6 +5,7 @@ import {
   TargetValidationState,
 } from '../../src';
 import {
+  type ChannelMediaKind,
   channelTargetValidationResultSchema,
   getChannelCapability,
   getChannelThreadChildCapability,
@@ -1401,6 +1402,55 @@ describe('Instagram AI label setting', () => {
         aiGenerated: 'yes',
       }),
     ).toMatchObject({ aiGenerated: true });
+  });
+});
+
+describe('Instagram placement media', () => {
+  const target = (placement: string, ...kinds: ChannelMediaKind[]) =>
+    validateChannelTargetSettings({
+      media: kinds.map((kind) => ({ kind })),
+      platform: CredentialPlatform.INSTAGRAM,
+      publishMode: 'scheduled',
+      settings: { placement },
+    });
+
+  test('refuses an image-only Reel and explains how to fix it', () => {
+    expect(target('reel', 'image')).toMatchObject({
+      valid: false,
+      errors: [
+        {
+          code: 'channel_target.instagram_reel_video_required',
+          field: 'media',
+          message:
+            'Instagram reels require a video. Add a video or choose Feed for photos.',
+        },
+      ],
+    });
+  });
+
+  test('keeps the existing missing-media error for an empty Reel', () => {
+    expect(target('reel')).toMatchObject({
+      valid: false,
+      errors: [{ code: 'channel_target.media_required' }],
+    });
+  });
+
+  test.each(['video', 'short_video'] as const)(
+    'accepts a %s for a Reel or Story',
+    (kind) => {
+      expect(target('reel', kind).valid).toBe(true);
+      expect(target('story', kind).valid).toBe(true);
+    },
+  );
+
+  test('allows one Story image, and multiple images only in the feed', () => {
+    expect(target('story', 'image').valid).toBe(true);
+    expect(target('feed', 'image', 'image').valid).toBe(true);
+    expect(target('story', 'image', 'image')).toMatchObject({
+      valid: false,
+      errors: [{ message: 'An Instagram story is one image or one video' }],
+    });
+    expect(target('story', 'carousel').valid).toBe(false);
   });
 });
 

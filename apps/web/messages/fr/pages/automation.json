@@ -53,7 +53,8 @@
       "lastRunFailed": "Dernière exécution échouée",
       "paused": "En pause",
       "pausedAfterFailures": "En pause après {count, plural, one {# exécution échouée} other {# exécutions échouées}}",
-      "pausedLowCredits": "En pause : utilisation bientôt épuisée"
+      "pausedLowCredits": "En pause : utilisation bientôt épuisée",
+      "pausedWithoutBrand": "En pause : son responsable n'a plus cette marque"
     },
     "topUp": "Recharger"
   },
@@ -210,6 +211,7 @@
     "needsYouFailures": "{count, plural, one {# exécution consécutive a échoué} other {# exécutions consécutives ont échoué}}.",
     "needsYouLowCredits": "En pause, car votre utilisation est bientôt épuisée. L'agent reprend seul à sa prochaine exécution après une recharge.",
     "pausedLowCredits": "En pause : utilisation bientôt épuisée",
+    "pausedWithoutBrand": "En pause : son responsable n'a plus cette marque",
     "statusActive": "Actif",
     "statusInactive": "Inactif",
     "topUp": "Recharger",

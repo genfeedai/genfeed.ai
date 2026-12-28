@@ -7,6 +7,7 @@ import {
 } from '@api/collections/ingredients/constants/processing-timeout.constants';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
+import { getFailedActivityKey } from '@api/helpers/utils/activity-routing/activity-routing.util';
 import { HiggsFieldPollQueueService } from '@api/queues/higgsfield-poll/higgsfield-poll-queue.service';
 import { ReplicatePollQueueService } from '@api/queues/replicate-poll/replicate-poll-queue.service';
 import { VideoProviderPollQueueService } from '@api/queues/video-provider-poll/video-provider-poll-queue.service';
@@ -127,29 +128,6 @@ export class CronIngredientsService {
     status: IngredientStatus.FAILED,
   } as const;
 
-  // Category → processing/failed activity key mapping
-  private static readonly CATEGORY_ACTIVITY_KEYS: Record<
-    string,
-    { processing: ActivityKey; failed: ActivityKey }
-  > = {
-    [IngredientCategory.IMAGE]: {
-      failed: ActivityKey.IMAGE_FAILED,
-      processing: ActivityKey.IMAGE_PROCESSING,
-    },
-    [IngredientCategory.MUSIC]: {
-      failed: ActivityKey.MUSIC_FAILED,
-      processing: ActivityKey.MUSIC_PROCESSING,
-    },
-    [IngredientCategory.VIDEO]: {
-      failed: ActivityKey.VIDEO_FAILED,
-      processing: ActivityKey.VIDEO_PROCESSING,
-    },
-    [IngredientCategory.VOICE]: {
-      failed: ActivityKey.VOICE_FAILED,
-      processing: ActivityKey.VOICE_PROCESSING,
-    },
-  };
-
   constructor(
     private readonly activitiesService: ActivitiesService,
     private readonly activityRecorder: ActivityRecorderService,
@@ -235,24 +213,16 @@ export class CronIngredientsService {
       let activitiesUpdated = 0;
       for (const ingredient of timedOut) {
         try {
-          const {
-            id: ingredientId,
-            category,
-            userId,
-            organizationId,
-          } = ingredient;
-          const keys = CronIngredientsService.CATEGORY_ACTIVITY_KEYS[category];
-          if (!keys || !userId || !organizationId) continue;
+          const { id: ingredientId, organizationId } = ingredient;
+          if (!organizationId) continue;
 
           const existingActivity =
-            await this.activitiesService.findByActionValue(
-              keys.processing,
+            await this.activitiesService.findFailableGeneration(
               ingredientId,
-              userId,
               organizationId,
             );
 
-          if (!existingActivity) {
+          if (!existingActivity?.key) {
             continue;
           }
 
@@ -267,7 +237,7 @@ export class CronIngredientsService {
           }
 
           await this.activityRecorder.update(existingActivity, {
-            key: keys.failed,
+            key: getFailedActivityKey(existingActivity.key as ActivityKey),
             value: JSON.stringify({
               ...parsedValue,
               error: INGREDIENT_PROCESSING_TIMEOUT_ERROR,
@@ -577,11 +547,32 @@ export class CronIngredientsService {
    * because the provider may still have produced output.
    */
   private async reportTimedOutIngredients(
-    docs: TimedOutIngredientDoc[],
+    timedOut: TimedOutIngredientDoc[],
     modifiedCount: number,
     context: string,
   ): Promise<void> {
     if (modifiedCount === 0) {
+      return;
+    }
+
+    // Nobody finished these uploads, so no generation failed. They are closed
+    // like the rest, and logged so a rise in them can still be seen.
+    const uploads = timedOut.filter(
+      ({ origin }) => origin === IngredientOrigin.UPLOADED,
+    );
+    if (uploads.length > 0) {
+      this.logger.warn('Uploads were never finished', {
+        context,
+        count: uploads.length,
+        ingredientIds: uploads
+          .slice(0, MAX_REPORTED_IDS)
+          .map(({ id }) => String(id)),
+      });
+    }
+    const docs = timedOut.filter(
+      ({ origin }) => origin !== IngredientOrigin.UPLOADED,
+    );
+    if (docs.length === 0) {
       return;
     }
 
@@ -651,7 +642,6 @@ export class CronIngredientsService {
           category: first.category ?? UNKNOWN_CAUSE_TAG,
           cron: 'ingredient-processing-timeout',
           model: first.modelUsed ?? first.metadata?.model ?? UNKNOWN_CAUSE_TAG,
-          // Tells an upload nobody finished from a generation that stalled.
           origin: first.origin ?? UNKNOWN_CAUSE_TAG,
           provider: providerOf(first),
         },

@@ -65,7 +65,7 @@ export interface ReviewQueueState {
   filterCounts: ReviewFilterCounts | null;
   filters: ReviewStatusFilter[];
   isActioning: boolean;
-  /** The address names a piece that is decided, deleted or not visible. */
+  /** The address names a piece or a batch that is gone or not visible. */
   isLinkedPieceMissing: boolean;
   isLoading: boolean;
   isRefreshing: boolean;

@@ -3,6 +3,7 @@ import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.prop
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { accountFilterOption } from '../../display/connected-account/account-filter-option';
 import FilterMenu from './FilterMenu';
 
 const { useTranslationsMock } = vi.hoisted(() => ({
@@ -40,6 +41,38 @@ async function openFacet(
 }
 
 describe('FilterMenu', () => {
+  it.each([
+    { role: 'menuitemradio', selection: 'single' },
+    { role: 'menuitemcheckbox', selection: 'multiple' },
+  ] as const)(
+    'tells two accounts with one handle apart by name in a $selection list',
+    async ({ role, selection }) => {
+      const user = userEvent.setup();
+      const shared = {
+        key: 'account',
+        label: 'Account',
+        onChange: vi.fn(),
+        options: [
+          accountFilterOption({ handle: 'acme', platform: 'instagram' }, 'one'),
+          accountFilterOption({ handle: 'acme', platform: 'tiktok' }, 'two'),
+        ],
+      };
+      renderMenu([
+        selection === 'single'
+          ? { ...shared, selection, value: '' }
+          : { ...shared, selection, values: [] },
+      ]);
+      await openFacet(user, /^Account/);
+
+      expect(
+        await screen.findByRole(role, { name: '@acme Instagram' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole(role, { name: '@acme TikTok' }),
+      ).toBeInTheDocument();
+    },
+  );
+
   it('keeps its name when it is only an icon', () => {
     render(
       <FilterMenu

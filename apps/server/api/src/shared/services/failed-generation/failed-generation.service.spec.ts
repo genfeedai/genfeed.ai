@@ -36,7 +36,7 @@ describe('FailedGenerationService', () => {
     activities = [];
     announced = [];
     const activityStore = {
-      findByActionValue: async () => null,
+      findFailableGeneration: async () => null,
       record: async (activity: Record<string, unknown>) => {
         activities.push(activity);
       },

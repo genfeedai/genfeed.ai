@@ -88,8 +88,7 @@ import {
 } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 
-export { WORKFLOW_FOR_EACH_ACTION_ID };
-export const WORKFLOW_FOR_EACH_TENANT_ACTION_ID = 'workflow.for-each-tenant';
+const WORKFLOW_FOR_EACH_TENANT_ACTION_ID = 'workflow.for-each-tenant';
 const MAX_NESTED_WORKFLOW_DEPTH = 8;
 
 export type {

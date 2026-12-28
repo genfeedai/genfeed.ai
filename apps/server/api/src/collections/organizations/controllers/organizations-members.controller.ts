@@ -353,6 +353,7 @@ export class OrganizationsMembersController {
       actorRole: actorRoleKey
         ? resolveApiKeyEffectiveMemberRole(user, actorRoleKey as MemberRole)
         : null,
+      isBrandLimited: user.allowedBrandIds !== undefined,
       isSuperAdmin,
     });
   }

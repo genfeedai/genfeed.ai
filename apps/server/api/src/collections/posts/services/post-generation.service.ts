@@ -9,6 +9,7 @@ import { EnhancePostDto } from '@api/collections/posts/dto/enhance-post.dto';
 import { ExpandToThreadDto } from '@api/collections/posts/dto/expand-thread.dto';
 import { GenerateAccountPostDto } from '@api/collections/posts/dto/generate-account-post.dto';
 import { GenerateHooksDto } from '@api/collections/posts/dto/generate-hooks.dto';
+import type { RecoverPostDto } from '@api/collections/posts/dto/recover-post.dto';
 import { type PostDocument } from '@api/collections/posts/post.schema';
 import { PostAccountGenerationService } from '@api/collections/posts/services/post-account-generation.service';
 import {
@@ -95,6 +96,22 @@ export class PostGenerationService {
    */
   extractLabelFromTweet(tweetText: string, maxLength: number = 50): string {
     return extractPostGenerationLabel(tweetText, maxLength);
+  }
+
+  quoteRecovery(postId: string, identity: GenerationMetadata) {
+    return this.postAccountGenerationService.quoteRecovery(postId, identity);
+  }
+
+  recoverDraft(
+    postId: string,
+    quote: RecoverPostDto,
+    identity: GenerationMetadata,
+  ) {
+    return this.postAccountGenerationService.recoverDraft(
+      postId,
+      quote,
+      identity,
+    );
   }
 
   /** Starts an account or thread run through the branded seam; the placeholders return at once. */

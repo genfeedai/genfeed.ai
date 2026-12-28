@@ -376,6 +376,7 @@ export class OpenAiLlmService {
         requestParams as unknown as OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming,
       );
 
+      if (!apiKeyOverride) void this.creditAlerts?.recovered('openai');
       return new ReadableStream<string>({
         start: async (controller) => {
           try {
@@ -385,7 +386,6 @@ export class OpenAiLlmService {
                 controller.enqueue(delta.content);
               }
             }
-            if (!apiKeyOverride) void this.creditAlerts?.recovered('openai');
             controller.close();
           } catch (error) {
             if (!apiKeyOverride) this.creditAlerts?.llmFailure('openai', error);

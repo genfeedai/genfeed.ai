@@ -26,8 +26,6 @@ export class AgentClient {
     context?: Record<string, unknown>,
     timeoutMs?: number,
   ): Promise<AgentToolResult> {
-    this.base.logger.debug(`Proxying agent tool ${name}`);
-
     return this.base.request(
       `executing agent tool ${name}`,
       async (http) => {

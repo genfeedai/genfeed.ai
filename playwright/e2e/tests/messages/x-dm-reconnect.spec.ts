@@ -67,6 +67,33 @@ async function mockBrandWithXAccounts(page: Page): Promise<void> {
     },
   );
 
+  // The account page shows the warm-up plan under Health as soon as it opens.
+  await page.route('**/social-warmup-enrollments**', (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            attributes: {
+              blueprintId: 'social-warmup.twitter',
+              blueprintVersion: 1,
+              completedItemIds: [],
+              credentialId: OLD_GRANT_X_ACCOUNT.id,
+              currentPhaseId: 'profile-and-topic-consumption',
+              events: [],
+              hasPartialScopes: false,
+              isCredentialConnected: true,
+              signals: [],
+              startedAt: '2026-08-08T10:00:00.000Z',
+              state: 'IN_PROGRESS',
+            },
+            id: 'enrollment-1',
+            type: 'social-warmup-enrollment',
+          },
+        ],
+      },
+    }),
+  );
+
   await page.route(
     createPlaywrightMockApiRoutePattern('messages'),
     async (route) => {

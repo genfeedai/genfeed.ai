@@ -707,6 +707,26 @@ export default function PostDetail({
   const contextLabel =
     labelDraft?.trim() || post?.label?.trim() || 'Untitled post';
 
+  const needsYou = post ? (
+    <PostDetailNeedsYou
+      scheduleCheckedAt={hookData.scheduleCheckedAt}
+      className={presentation === 'sidebar' ? undefined : 'mb-6'}
+      isPublished={isPublished}
+      onApproveHeld={handleApproveHeld}
+      onPublishNow={publishNow}
+      failedTargets={failedTargets}
+      onRetryPublish={retryPublish}
+      onRetryTarget={(targetId) => void retryTarget(targetId)}
+      retryingTargetId={retryingTargetId}
+      onReviewHref={href(APP_ROUTES.PUBLISHING.APPROVALS)}
+      onDelete={handleDeletePost}
+      onOpenDraft={(id) => router.push(href(getPublishingPostHref(id)))}
+      getPostHref={(id) => href(getPublishingPostHref(id))}
+      isPublishing={isSavingSchedule || isPublishBlocked}
+      post={post}
+    />
+  ) : null;
+
   if (presentation === 'sidebar') {
     let panelBody: ReactNode;
     if (error) {
@@ -730,18 +750,7 @@ export default function PostDetail({
     } else {
       panelBody = (
         <div className="space-y-4 p-4">
-          <PostDetailNeedsYou
-            isPublished={isPublished}
-            onApproveHeld={handleApproveHeld}
-            onPublishNow={publishNow}
-            failedTargets={failedTargets}
-            onRetryPublish={retryPublish}
-            onRetryTarget={(targetId) => void retryTarget(targetId)}
-            retryingTargetId={retryingTargetId}
-            onReviewHref={href(APP_ROUTES.PUBLISHING.APPROVALS)}
-            getPostHref={(id) => href(getPublishingPostHref(id))}
-            post={post}
-          />
+          {needsYou}
           {sidebar}
         </div>
       );
@@ -857,19 +866,7 @@ export default function PostDetail({
               />
             ) : null}
 
-            <PostDetailNeedsYou
-              className="mb-6"
-              isPublished={isPublished}
-              onApproveHeld={handleApproveHeld}
-              onPublishNow={publishNow}
-              failedTargets={failedTargets}
-              onRetryPublish={retryPublish}
-              onRetryTarget={(targetId) => void retryTarget(targetId)}
-              retryingTargetId={retryingTargetId}
-              onReviewHref={href(APP_ROUTES.PUBLISHING.APPROVALS)}
-              getPostHref={(id) => href(getPublishingPostHref(id))}
-              post={post}
-            />
+            {needsYou}
           </>
         ) : null}
 

@@ -40,6 +40,23 @@ describe('buildPostTargets', () => {
   });
 });
 
+it('explains why the image-only Reel cannot be scheduled in the preview', () => {
+  const { validation } = resolvePlatformPreviewTarget({
+    author: { handle: 'brand', name: 'Brand' },
+    caption: 'An image',
+    media: [
+      { id: 'photo', kind: 'image', url: 'https://cdn.example.com/photo.jpg' },
+    ],
+    platform: CredentialPlatform.INSTAGRAM,
+    publishMode: 'scheduled',
+    settings: { placement: 'reel' },
+  });
+  expect(validation).toMatchObject({
+    valid: false,
+    errors: [{ message: expect.stringContaining('Add a video') }],
+  });
+});
+
 describe('resolvePlatformPreviewTarget for a draft with no channel', () => {
   const author = { handle: 'youraccount', name: 'Your Account' };
 

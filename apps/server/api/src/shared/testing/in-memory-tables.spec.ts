@@ -1,0 +1,132 @@
+import {
+  createInMemoryPrisma,
+  createInMemoryTables,
+  type Row,
+} from '@api/shared/testing/in-memory-tables';
+
+vi.unmock('@genfeedai/prisma');
+
+type Queries = Record<
+  'create' | 'findMany' | 'update' | 'updateMany',
+  (args: Row) => Promise<unknown>
+>;
+type Client = {
+  $transaction: (work: (tx: Client) => Promise<unknown>) => Promise<unknown>;
+  channel: Queries;
+  post: Queries;
+};
+
+const EARLY = new Date('2026-01-01T00:00:00.000Z');
+const LATE = new Date('2026-01-02T00:00:00.000Z');
+
+function createWorld() {
+  const tables = createInMemoryTables({
+    relations: {
+      post: { channel: { from: 'channelId', table: 'channel', to: 'id' } },
+    },
+    unique: { post: ['organizationId', 'slug'] },
+  });
+  const prisma = createInMemoryPrisma(tables) as Client;
+  tables.insert('channel', { id: 'channel-1' });
+  const add = (id: string, columns: Row) =>
+    tables.insert('post', {
+      id,
+      organizationId: 'org-1',
+      slug: id,
+      ...columns,
+    });
+  add('a', { channelId: 'channel-1', date: EARLY, status: 'accepted' });
+  add('b', { channelId: null, date: LATE, status: 'attempting' });
+  add('c', { channelId: null, date: null, status: null });
+  const ids = async (args: Row) =>
+    ((await prisma.post.findMany(args)) as Row[]).map(({ id }) => id);
+  return { ids, prisma, tables };
+}
+
+describe('in-memory tables', () => {
+  it.each<[string, Row, string[]]>([
+    ['a value to leave out', { status: { not: 'accepted' } }, ['b']],
+    ['a nested filter', { status: { not: { in: ['accepted'] } } }, ['b']],
+    ['anything but empty', { status: { not: null } }, ['a', 'b']],
+    ['dates in a list', { date: { in: [new Date(EARLY)] } }, ['a']],
+    ['dates not in a list', { date: { notIn: [new Date(EARLY)] } }, ['b']],
+    ['no related row', { channel: null }, ['b', 'c']],
+    ['no related row, long form', { channel: { is: null } }, ['b', 'c']],
+    ['a related row', { channel: { is: { id: 'channel-1' } } }, ['a']],
+  ])('finds the rows for %s', async (_name, where, expected) => {
+    expect(await createWorld().ids({ where })).toEqual(expected);
+  });
+
+  it.each<[string, Row]>([
+    ['a filter', { status: { contains: 'x' } }],
+    ['a nested filter', { status: { not: { contains: 'x' } } }],
+    ['a relation filter', { channel: { isNot: { id: 'channel-1' } } }],
+    [
+      'a nested filter on an empty value',
+      { id: 'c', status: { not: { contains: 'x' } } },
+    ],
+  ])('refuses %s it does not know', async (_name, where) => {
+    await expect(createWorld().ids({ where })).rejects.toThrow('Unsupported');
+  });
+
+  it.each<[unknown, string[]]>([
+    ['asc', ['a', 'b', 'c']],
+    ['desc', ['c', 'b', 'a']],
+    [{ nulls: 'last', sort: 'desc' }, ['b', 'a', 'c']],
+    [{ nulls: 'first', sort: 'asc' }, ['c', 'a', 'b']],
+  ])('sorts empty values like Postgres (%j)', async (date, expected) => {
+    expect(await createWorld().ids({ orderBy: { date } })).toEqual(expected);
+  });
+
+  it.each<[string, (prisma: Client) => Promise<unknown>]>([
+    [
+      'a new row',
+      ({ post }) =>
+        post.create({ data: { organizationId: 'org-1', slug: 'a' } }),
+    ],
+    [
+      'an update',
+      ({ post }) => post.update({ data: { slug: 'a' }, where: { id: 'b' } }),
+    ],
+    [
+      'an update of many',
+      ({ post }) => post.updateMany({ data: { slug: 'new' }, where: {} }),
+    ],
+  ])('stores nothing when %s breaks a unique key', async (_name, query) => {
+    const { prisma, tables } = createWorld();
+    const before = structuredClone(tables.table('post'));
+
+    await expect(query(prisma)).rejects.toMatchObject({ code: 'P2002' });
+
+    expect(tables.table('post')).toEqual(before);
+  });
+
+  it('takes back only the writes of the transaction that fails', async () => {
+    const { ids, prisma, tables } = createWorld();
+
+    const run = prisma.$transaction(async (tx) => {
+      await tx.post.create({ data: { id: 'inside' } });
+      await tx.post.update({ data: { status: 'inside' }, where: { id: 'a' } });
+      await prisma.post.create({ data: { id: 'outside' } });
+      await prisma.post.update({
+        data: { status: 'outside' },
+        where: { id: 'b' },
+      });
+      await tx.post.update({ data: { status: 'inside' }, where: { id: 'c' } });
+      await prisma.post.update({
+        data: { status: 'outside' },
+        where: { id: 'c' },
+      });
+      throw new Error('rolled back');
+    });
+
+    await expect(run).rejects.toThrow('rolled back');
+    expect(await ids({})).toEqual(['a', 'b', 'c', 'outside']);
+    expect(tables.table('post')).toMatchObject([
+      { status: 'accepted' },
+      { status: 'outside' },
+      { status: 'outside' },
+      {},
+    ]);
+  });
+});

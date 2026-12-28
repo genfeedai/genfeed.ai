@@ -210,7 +210,7 @@ export class PostsOperationsController {
       // One scoped read + one transaction for the whole batch, replacing the
       // per-item `patch` loop (2–4 sequential round-trips each).
       const {
-        invalidTargetPostIds,
+        refusedTargets,
         missingPostIds,
         posts: updatedPosts,
       } = await this.postsService.batchSchedule(
@@ -244,10 +244,10 @@ export class PostsOperationsController {
           postIds: missingPostIds,
         });
       }
-      if (invalidTargetPostIds.length > 0) {
+      if (refusedTargets.length > 0) {
         this.logger.warn('Skipped posts that failed channel validation', {
-          count: invalidTargetPostIds.length,
-          postIds: invalidTargetPostIds,
+          count: refusedTargets.length,
+          postIds: refusedTargets.map(({ targetId }) => targetId),
         });
       }
 
@@ -265,9 +265,12 @@ export class PostsOperationsController {
         })),
       );
 
-      return serializeCollection(request, PostListSerializer, {
+      const result = serializeCollection(request, PostListSerializer, {
         docs: updatedPosts,
       });
+      if (refusedTargets.length)
+        result.meta = { ...result.meta, refusedTargets };
+      return result;
     } catch (error) {
       if (error instanceof HttpException) {
         throw error;

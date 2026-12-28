@@ -1,6 +1,7 @@
 import type {
   ManualRetryResolution,
   ResolveManualRetryParams,
+  SchedulerPostTarget,
 } from '@api/collections/post-groups/services/post-group.types';
 import type { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import { resolvePublishRetry } from '@api/collections/posts/services/assert-publish-retry';
@@ -19,6 +20,10 @@ import {
   PublishApprovalStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import {
+  needsScheduleRecovery,
+  type ScheduleRecoveryFrom,
+} from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type { IReleaseGroup } from '@genfeedai/contracts/interfaces';
 import { traced } from '@libs/tracing/traced';
 import { ConflictException } from '@nestjs/common';
@@ -317,3 +322,20 @@ export const enqueueReleaseTargets = traced(
     );
   },
 );
+
+/** The lifecycle compare-and-set handles concurrent clicks. A later replay
+ * must still refer to the stopped slot, even if an earlier click has committed. */
+export function assertRecoverySchedule(
+  target: SchedulerPostTarget,
+  expected?: ScheduleRecoveryFrom,
+) {
+  if (!expected) return;
+  if (
+    target.targetExecutionState !== expected.state ||
+    (target.scheduledDate?.toISOString() ?? null) !== expected.scheduledDate ||
+    !needsScheduleRecovery(target, Date.now())
+  )
+    throw new ConflictException(
+      'This schedule changed. Refresh the post before trying again.',
+    );
+}

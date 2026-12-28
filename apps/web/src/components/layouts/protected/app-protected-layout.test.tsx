@@ -1064,7 +1064,7 @@ describe('AppProtectedLayout', () => {
       '/org-123/brand-123/discovery/trends/trend-1',
       'Discovery',
       'Trend',
-      { parentHref: '/discovery/trends', parentLabel: 'Trends' },
+      { parentHref: '/discovery/trends?source=trends', parentLabel: 'Trends' },
     ],
     ['/org-123/brand-123/automation/workflows', 'Automation', 'Workflows'],
     [

@@ -69,6 +69,13 @@ const TOKEN_SHAPES: readonly TokenShape[] = [
     replacement: `$1${REDACTED_VALUE}`,
   },
   {
+    // The address of a workflow webhook. It starts the workflow on its own
+    // when the workflow asks for no other secret.
+    name: 'workflow-webhook-id',
+    pattern: /\bwh_[A-Za-z0-9_-]{22}(?![A-Za-z0-9_-])/g,
+    replacement: `wh_${REDACTED_VALUE}`,
+  },
+  {
     name: 'telegram-bot-token',
     pattern: /\b\d{6,}:[A-Za-z0-9_-]{20,}\b/g,
     replacement: REDACTED_VALUE,
