@@ -118,6 +118,23 @@ describe('verified popup workspace', () => {
       'genfeed-settings': expect.objectContaining({ showOutlierScores: true }),
     });
   });
+  it('replaces a crashed popup with a readable message that can retry', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    const readyWorkspace = mocks.workspace;
+    mocks.workspace = { status: 'ready', snapshot: null };
+    render(<Popup />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Genfeed ran into a problem',
+    );
+
+    mocks.workspace = readyWorkspace;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Open Side Panel')).toBeInTheDocument();
+    consoleError.mockRestore();
+  });
   it('uses the canonical CDN logo', () => {
     render(<Popup />);
     expect(screen.getByAltText('Genfeed').getAttribute('src')).toContain(
