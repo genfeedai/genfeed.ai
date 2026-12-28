@@ -8,6 +8,7 @@ import {
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { PostsPage } from '../../pages/posts.page';
+import { openSidePanelTab } from '../../utils/side-panel';
 
 test('a refused scheduled post links to the post from the notification inbox', async ({
   authenticatedPage: page,
@@ -53,9 +54,7 @@ test('a refused scheduled post links to the post from the notification inbox', a
     });
   });
   await page.reload();
-  await page
-    .getByRole('button', { name: 'Open notifications, 1 unread' })
-    .click();
+  await openSidePanelTab(page, 'Notifications');
   const inbox = page.getByRole('region', {
     exact: true,
     name: 'Notifications',

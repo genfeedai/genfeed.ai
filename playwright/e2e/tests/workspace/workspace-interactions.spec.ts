@@ -149,7 +149,7 @@ test.describe('Workspace — deep interactions', () => {
       .click({ position: { x: 4, y: 4 } });
     // The selected task opens the context sidebar; closing it deselects.
     const contextSidebar = authenticatedPage.getByRole('complementary', {
-      name: 'Side panel',
+      name: 'Side Panel',
     });
     await expect(contextSidebar).toBeVisible();
     await expect(
