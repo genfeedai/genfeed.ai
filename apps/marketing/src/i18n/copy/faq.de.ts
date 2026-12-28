@@ -1,7 +1,6 @@
 import type { FaqCategoriesBuilder, FaqPageCopy } from './faq-types';
 
 export const FAQ_PAGE_COPY_DE: FaqPageCopy = {
-  bookCall: 'Gespräch buchen',
   contactUs: 'Kontakt aufnehmen',
   description: 'Preise, Funktionen und Zugang zu Genfeed',
   getStarted: 'Loslegen',

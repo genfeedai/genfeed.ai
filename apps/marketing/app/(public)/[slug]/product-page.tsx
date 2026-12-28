@@ -4,7 +4,6 @@ import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
-import ButtonRequestAccess from '@web-components/buttons/request-access/button-request-access/ButtonRequestAccess';
 import HeroProofRail from '@web-components/marketing/HeroProofRail';
 import PageLayout from '@web-components/PageLayout';
 import { Check } from 'lucide-react';
@@ -13,6 +12,7 @@ import Link from 'next/link';
 import { GitHubLink } from './github-link';
 import ProductAgentLibrary from './product-agent-library';
 import ProductBenefits from './product-benefits';
+import ProductCTAButton from './product-cta-button';
 import ProductFinalCTA from './product-final-cta';
 import ProductPricingCTA from './product-pricing-cta';
 
@@ -27,7 +27,10 @@ export default function ProductPage({ product }: { product: Product }) {
         <div className="flex flex-col items-start gap-3 sm:flex-row">
           {product.status && product.githubUrl ? (
             <>
-              <ButtonRequestAccess label={product.cta} />
+              <ProductCTAButton
+                cta={product.cta}
+                opensAgentConnect={product.opensAgentConnect}
+              />
               <GitHubLink
                 href={product.githubUrl}
                 variant={ButtonVariant.GHOST}
@@ -43,7 +46,10 @@ export default function ProductPage({ product }: { product: Product }) {
               View on GitHub
             </GitHubLink>
           ) : (
-            <ButtonRequestAccess label={product.cta} />
+            <ProductCTAButton
+              cta={product.cta}
+              opensAgentConnect={product.opensAgentConnect}
+            />
           )}
         </div>
       }
@@ -161,6 +167,7 @@ export default function ProductPage({ product }: { product: Product }) {
       <ProductPricingCTA
         cta={product.cta}
         githubUrl={product.githubUrl}
+        opensAgentConnect={product.opensAgentConnect}
         pricing={product.pricing}
         status={product.status}
       />
@@ -197,6 +204,7 @@ export default function ProductPage({ product }: { product: Product }) {
         ctaBody={product.ctaBody}
         githubUrl={product.githubUrl}
         name={product.name}
+        opensAgentConnect={product.opensAgentConnect}
         status={product.status}
       />
     </PageLayout>
