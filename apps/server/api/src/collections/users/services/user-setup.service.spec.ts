@@ -361,6 +361,55 @@ describe('UserSetupService', () => {
       ]);
     });
 
+    it('reuses the workspace that is left when another one was deleted', async () => {
+      world.seed('organization', {
+        id: 'deleted',
+        isDeleted: true,
+        slug: 'deleted',
+        userId: 'boss',
+      });
+      world.seed('organization', { id: 'live', slug: 'live', userId: 'boss' });
+      for (const organizationId of ['deleted', 'live']) {
+        world.seed('member', {
+          id: `member-of-${organizationId}`,
+          organizationId,
+          roleId: 'role-admin',
+          roleKey: 'admin',
+          userId: ADA,
+        });
+      }
+
+      const result = await world.service.initializeUserResources(ADA);
+
+      expect(result.organization.id).toBe('live');
+      expect(result.member.id).toBe('member-of-live');
+      expect(world.rows('organization')).toHaveLength(2);
+      expect(world.rows('member')).toHaveLength(2);
+    });
+
+    it('gives a user whose only workspace was deleted a new one', async () => {
+      world.seed('organization', {
+        id: 'deleted',
+        isDeleted: true,
+        slug: 'deleted',
+        userId: ADA,
+      });
+      world.seed('member', {
+        id: 'member-of-deleted',
+        organizationId: 'deleted',
+        roleId: 'role-owner',
+        roleKey: 'owner',
+        userId: ADA,
+      });
+
+      const { member, organization } =
+        await world.service.initializeUserResources(ADA);
+
+      expect(organization.id).not.toBe('deleted');
+      expect(member.organizationId).toBe(organization.id);
+      expect(world.rows('organization')).toHaveLength(2);
+    });
+
     it('gives a user whose only membership is inactive a workspace of their own', async () => {
       world.seed('organization', { id: 'acme', slug: 'acme', userId: 'boss' });
       world.seed('member', {
