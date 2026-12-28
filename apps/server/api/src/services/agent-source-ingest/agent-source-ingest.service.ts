@@ -253,12 +253,40 @@ export class AgentSourceIngestService {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
-      )
+      ) {
+        if (await this.reviveDeletedSource(input.ingredientId, context)) return;
         throw new ConflictException(
           'This source import already exists. Reopen it before retrying.',
         );
+      }
       throw error;
     }
+  }
+
+  /**
+   * Imports again into the ingredient of the same source that was deleted from
+   * the Library: its id is fixed, so a second row can never be added.
+   */
+  private async reviveDeletedSource(
+    ingredientId: string,
+    context: SourceUrlImportScope,
+  ): Promise<boolean> {
+    const revived = await this.prisma.ingredient.updateMany({
+      where: {
+        id: ingredientId,
+        organizationId: context.organizationId,
+        brandId: context.brandId ?? null,
+        isDeleted: true,
+      },
+      data: {
+        isDeleted: false,
+        status: IngredientStatus.PROCESSING,
+        generationError: null,
+        generationStage: null,
+        storagePurgedAt: null,
+      },
+    });
+    return revived.count === 1;
   }
 
   private async useExistingSource(

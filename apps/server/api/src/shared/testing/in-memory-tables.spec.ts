@@ -214,6 +214,48 @@ describe('in-memory tables', () => {
     );
   });
 
+  it('writes the one row a row points to with it, all or nothing', async () => {
+    const tables = createInMemoryTables({
+      relations: {
+        post: {
+          author: { from: 'authorId', table: 'author', to: 'id' },
+          detail: { from: 'detailId', table: 'detail', to: 'id' },
+        },
+      },
+      unique: { post: ['slug'] },
+    });
+    const prisma = createInMemoryPrisma(tables) as Client;
+    tables.insert('author', { id: 'ann' });
+    const create = (authorId: string) =>
+      prisma.post.create({
+        data: {
+          author: { connect: { id: authorId } },
+          detail: { create: { label: 'first' } },
+          id: 'a',
+          slug: 'one',
+        },
+        include: { detail: true },
+      });
+
+    await expect(create('ann')).resolves.toMatchObject({
+      authorId: 'ann',
+      detail: { label: 'first' },
+    });
+    await expect(create('ann')).rejects.toMatchObject({ code: 'P2002' });
+    await expect(create('nobody')).rejects.toMatchObject({ code: 'P2025' });
+    expect(tables.table('detail')).toHaveLength(1);
+
+    const relabel = (id: string) =>
+      prisma.post.update({
+        data: { detail: { update: { label: 'second' } } },
+        where: { id },
+      });
+    await relabel('a');
+    expect(tables.table('detail')).toMatchObject([{ label: 'second' }]);
+    tables.insert('post', { id: 'b' });
+    await expect(relabel('b')).rejects.toMatchObject({ code: 'P2025' });
+  });
+
   it('returns one page of the rows', async () => {
     const page = { orderBy: { id: 'asc' }, skip: 1, take: 1 };
     expect(await createWorld().ids(page)).toEqual(['b']);

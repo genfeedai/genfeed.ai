@@ -79,7 +79,10 @@ const isColumnList = (
 
 /** What Prisma answers when the row of an update or delete is not there. */
 const recordNotFound = (name: string): Error =>
-  Object.assign(new Error(`No ${name} to update`), { code: 'P2025' });
+  new Prisma.PrismaClientKnownRequestError(`No ${name} to update`, {
+    clientVersion: 'in-memory',
+    code: 'P2025',
+  });
 
 const comparable = (value: unknown): unknown =>
   value instanceof Date ? value.getTime() : value;
@@ -391,6 +394,20 @@ export function createInMemoryTables({
     if (broken) throw uniqueViolation(broken.index);
   };
 
+  /** The key of the one row a new row points to: a known one, or one added. */
+  const relatedKey = (
+    { table: name, to }: Relation,
+    nested: Row,
+    log: UndoLog,
+  ): unknown => {
+    if ('create' in nested) return insert(name, nested.create as Row, log)[to];
+    const known = table(name).find((other) =>
+      matches(name, other, nested.connect as Row),
+    );
+    if (!known) throw recordNotFound(name);
+    return known[to];
+  };
+
   const insert = (name: string, input: Row, log: UndoLog = []): Row => {
     const now = new Date();
     const data = { ...input };
@@ -399,8 +416,16 @@ export function createInMemoryTables({
     for (const [field, relation] of Object.entries(relations[name] ?? {})) {
       const { [field]: nested } = data;
       if (nested === undefined) continue;
-      if (!relation.isMany || !isRow(nested) || !('create' in nested))
+      const isSupported =
+        isRow(nested) &&
+        ('create' in nested || (!relation.isMany && 'connect' in nested));
+      if (!isSupported)
         throw new Error(`Unsupported nested write ${name}.${field}`);
+      if (!relation.isMany) {
+        data[relation.from] = relatedKey(relation, nested, log);
+        delete data[field];
+        continue;
+      }
       children.push({ relation, rows: [nested.create].flat() as Row[] });
       delete data[field];
     }
@@ -439,10 +464,16 @@ export function createInMemoryTables({
     nested: Row,
     log: UndoLog,
   ): void => {
+    const name = relation.table;
+    if (!relation.isMany && isRow(nested.update)) {
+      const [known] = joined(relation, row);
+      if (!known) throw recordNotFound(name);
+      write(known, nested.update, log);
+      return;
+    }
     const { createMany, deleteMany, updateMany, upsert, ...others } = nested;
     const [unsupported] = Object.keys(others);
     if (unsupported) throw new Error(`Unsupported nested write ${unsupported}`);
-    const name = relation.table;
     const related = (where: unknown) =>
       joined(relation, row).filter((other) =>
         matches(name, other, where as Row),
@@ -570,7 +601,7 @@ export function createInMemoryTables({
     return {
       count: async (args: Row) => find(args).length,
       create: async (args: Row) =>
-        project(name, insert(name, args.data as Row, log), args),
+        project(name, insertAll({ data: args.data })[0], args),
       createMany: async (args: Row) => ({ count: insertAll(args).length }),
       // Newest first: the order of `RETURNING` is not part of its contract.
       createManyAndReturn: async (args: Row) =>
