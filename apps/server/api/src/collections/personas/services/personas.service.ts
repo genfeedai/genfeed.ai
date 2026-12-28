@@ -832,11 +832,7 @@ export class PersonasService extends BaseService<
         : null;
     }
     // Merged into another character since: that one answers for it.
-    const keptId = await followMergedPersonaId(
-      this.prisma,
-      params.organizationId,
-      params.personaId,
-    );
+    const keptId = await followMergedPersonaId(this.prisma, params);
     if (keptId !== params.personaId) {
       return this.findAvailableToBrand({ ...params, personaId: keptId });
     }

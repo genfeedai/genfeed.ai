@@ -691,6 +691,15 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
         .send({ duplicateId: id })
         .expect(200);
     }
+    // Never usable in brand B, so its id means nothing there.
+    const elsewhere = await createCharacter({
+      brandId: brandA,
+      handle: 'anna-4',
+      userId: owner,
+    });
+    await call(owner, 'post', `/personas/${kept.id}/merge`)
+      .send({ duplicateId: elsewhere.id })
+      .expect(200);
     const asMember = <T>(work: () => Promise<T>) =>
       runWithTenantContext({ organizationId: org }, () =>
         runWithBrandLimit([brandB], work, org),
@@ -715,6 +724,15 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
         }),
       ),
     ).resolves.toMatchObject({ id: kept.id });
+    await expect(
+      asMember(() =>
+        personas.findAvailableToBrand({
+          brandId: brandB,
+          organizationId: org,
+          personaId: elsewhere.id,
+        }),
+      ),
+    ).resolves.toBeNull();
     const mentions = await call(member, 'get', '/personas/mentions').expect(
       200,
     );
@@ -731,6 +749,7 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
     );
     expect(inBrandA.mergedFrom).toEqual([
       { handle: 'anna-2', id: duplicate.id },
+      { handle: 'anna-4', id: elsewhere.id },
     ]);
   });
 

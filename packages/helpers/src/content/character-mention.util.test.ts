@@ -232,6 +232,39 @@ describe('character-mention.util', () => {
       });
     });
 
+    it('keeps an old chip and somebody new with its handle apart', () => {
+      const result = applyCharacterMentionsToSubmit({
+        catalog: [
+          {
+            handle: 'anna-2',
+            hasReferenceImage: true,
+            id: 'p3',
+            label: 'Anna Two',
+            referenceIngredientIds: ['img-3'],
+          },
+          ...catalog,
+        ],
+        document: {
+          content: [
+            {
+              attrs: { handle: 'anna-2', id: 'p2', label: 'Old Anna' },
+              type: 'characterMention',
+            },
+          ],
+          type: 'doc',
+        },
+        existingReferenceIds: [],
+        text: 'Old Anna meets @anna-2',
+      });
+
+      expect(result.text).toBe('Old Anna meets Anna Two');
+      expect([...result.referenceIds].sort()).toEqual([
+        'img-1',
+        'img-2',
+        'img-3',
+      ]);
+    });
+
     it('prefers a live character that took the old handle', () => {
       const result = applyCharacterMentionsToSubmit({
         catalog: [
