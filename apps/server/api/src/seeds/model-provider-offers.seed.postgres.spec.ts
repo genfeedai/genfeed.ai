@@ -833,10 +833,10 @@ describe.skipIf(!connectionString)(
         };
       });
 
-      // The BeatAPI switch and models, four Fliq, thirteen fal and three Replicate are new. The
+      // The BeatAPI switch and models, four Fliq, thirteen fal and five Replicate are new. The
       // operator's Fliq switch and Seedance 2.0 model state survive.
       expect(result).toEqual({
-        written: 26,
+        written: 28,
         state: [
           { isActive: true },
           {
