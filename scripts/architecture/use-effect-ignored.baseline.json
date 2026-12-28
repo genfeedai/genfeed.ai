@@ -243,7 +243,7 @@
     "apps/web/src/features/brands/components/brand-kit/useBrandKitReviewCard.ts": 2,
     "apps/web/src/features/brands/components/sidebar/BrandDetailSocialMediaCard.tsx": 2,
     "apps/web/src/features/brands/components/sidebar/CredentialPostingTimesEditor.tsx": 1,
-    "apps/web/src/features/brands/components/sidebar/social-warmup/SocialWarmupProgram.tsx": 2,
+    "apps/web/src/features/brands/components/sidebar/social-warmup/SocialWarmupProgram.tsx": 1,
     "apps/web/src/features/brands/hooks/use-brand-fonts.ts": 2,
     "apps/web/src/features/brands/hooks/use-brand-identity-preview.ts": 1,
     "apps/web/src/features/brands/hooks/use-brand-os-dirty-navigation.ts": 1,

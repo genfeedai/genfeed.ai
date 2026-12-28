@@ -176,6 +176,41 @@ test.describe('Accounts in settings', () => {
     ).toBeVisible();
   });
 
+  test('starts a warm-up plan only when the person asks for one', async ({
+    authenticatedPage: page,
+  }) => {
+    const plan = {
+      attributes: ENROLLMENT,
+      id: 'enrollment-1',
+      type: 'social-warmup-enrollment',
+    };
+    let starts = 0;
+    await page.route('**/social-warmup-enrollments**', async (route) => {
+      if (route.request().method() === 'POST') {
+        starts += 1;
+        await route.fulfill({ json: { data: plan } });
+        return;
+      }
+      await route.fulfill({ json: { data: starts > 0 ? [plan] : [] } });
+    });
+    await page.goto(brandPath(getSettingsLandingPath('brand/accounts')), {
+      waitUntil: 'domcontentloaded',
+    });
+    const account = await openAccount(page.getByTestId('settings-modal'));
+    const health = account.getByRole('region', { exact: true, name: 'Health' });
+    const start = health.getByRole('button', { name: 'Start warm-up plan' });
+
+    await expect(health.getByText('Score 56')).toBeVisible();
+    await expect(start).toBeVisible();
+    expect(starts).toBe(0);
+
+    await start.click();
+    await expect(
+      health.getByRole('button', { name: 'View: Today' }),
+    ).toBeVisible();
+    expect(starts).toBe(1);
+  });
+
   for (const [size, viewport] of [
     ['a desktop', { height: 1000, width: 1440 }],
     ['a phone', { height: 844, width: 390 }],
