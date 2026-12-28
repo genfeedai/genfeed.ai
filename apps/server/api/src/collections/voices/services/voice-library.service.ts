@@ -25,6 +25,9 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 
+/** A voice's name is the label of its metadata. */
+const VOICE_NAME_INCLUDE = { metadata: true } as const;
+
 @Traced()
 @Injectable()
 export class VoiceLibraryService {
@@ -99,7 +102,9 @@ export class VoiceLibraryService {
         clauses.push({
           OR: [
             {
-              label: { contains: normalizedSearch, mode: 'insensitive' },
+              metadata: {
+                label: { contains: normalizedSearch, mode: 'insensitive' },
+              },
             },
             {
               externalVoiceId: {
@@ -119,6 +124,7 @@ export class VoiceLibraryService {
 
       const ingredientResult = await this.voicesService.findAll(
         {
+          include: VOICE_NAME_INCLUDE,
           orderBy: direction
             ? { createdAt: direction === 'asc' ? 1 : -1, id: 1 }
             : handleQuerySort(sort),
@@ -231,6 +237,7 @@ export class VoiceLibraryService {
     try {
       return await this.voicesService.findAll(
         {
+          include: VOICE_NAME_INCLUDE,
           orderBy: { createdAt: -1 as const },
           where: scopedWhere(tenant.organizationId, {
             ...(tenant.isOrganizationOverride && tenant.brandId
