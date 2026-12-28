@@ -1,5 +1,9 @@
 import { isHeldToAssignedBrands } from '@api/authorization/brand-access/held-to-assigned-brands.util';
 import { summarizeMcpApproval } from '@api/collections/mcp-approvals/utils/mcp-approval-summary.util';
+import {
+  readInboxActivity,
+  readInboxFailure,
+} from '@api/services/notifications/inbox/inbox-activity.util';
 import { readAvatarTwinPayload } from '@api/services/notifications/inbox/inbox-avatar-twin.util';
 import {
   breakoutRepurposeAction,
@@ -12,6 +16,7 @@ import {
 } from '@api/services/notifications/inbox/inbox-collaboration.util';
 import { readDraftsReadyPayload } from '@api/services/notifications/inbox/inbox-drafts-ready.util';
 import { withoutHiddenYoutubeAlerts } from '@api/services/notifications/inbox/inbox-hidden-youtube.util';
+import { readAlertEmailPayload } from '@api/services/notifications/workflow-notifications/alert-email.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { ActivityKey } from '@genfeedai/contracts';
@@ -24,8 +29,6 @@ import {
 import {
   buildReviewInboxItemId,
   getActivityAlertPolicy,
-  type INotificationInboxActivity,
-  type INotificationInboxItem,
   SOCIAL_REPLY_NOTIFICATION_TOPIC,
   SYSTEM_WORKFLOW_METADATA_KEY,
 } from '@genfeedai/contracts/interfaces';
@@ -66,80 +69,6 @@ function parseInboxCursor(
     };
   }
   return boundary;
-}
-
-function readInboxFailure(
-  topic: string,
-  payload: Prisma.JsonValue,
-): INotificationInboxItem['failure'] {
-  const failure =
-    topic === 'agent.status' &&
-    payload &&
-    typeof payload === 'object' &&
-    !Array.isArray(payload)
-      ? payload.failure
-      : null;
-  const safeFailure =
-    failure &&
-    typeof failure === 'object' &&
-    !Array.isArray(failure) &&
-    typeof failure.title === 'string' &&
-    typeof failure.summary === 'string' &&
-    (failure.recovery === null || typeof failure.recovery === 'string')
-      ? {
-          title: failure.title.slice(0, 300),
-          summary: failure.summary.slice(0, 1000),
-          recovery:
-            typeof failure.recovery === 'string'
-              ? failure.recovery.slice(0, 1000)
-              : null,
-        }
-      : null;
-  return safeFailure;
-}
-
-type InboxActivityRow = {
-  action: string | null;
-  brandId: string | null;
-  createdAt: Date;
-  data: Prisma.JsonValue;
-  entityId: string | null;
-  entityModel: string | null;
-  id: string;
-  isDeleted: boolean;
-  organizationId: string | null;
-};
-
-function readInboxActivity(
-  organizationId: string,
-  activity: InboxActivityRow | null,
-): INotificationInboxActivity | null {
-  if (
-    !activity ||
-    activity.isDeleted ||
-    activity.organizationId !== organizationId
-  ) {
-    return null;
-  }
-  const data =
-    activity.data &&
-    typeof activity.data === 'object' &&
-    !Array.isArray(activity.data)
-      ? activity.data
-      : {};
-  const key =
-    typeof data.key === 'string' && data.key ? data.key : activity.action;
-  if (!key) return null;
-  return {
-    brandId: activity.brandId,
-    createdAt: activity.createdAt.toISOString(),
-    entityId: activity.entityId,
-    entityModel: activity.entityModel,
-    id: activity.id,
-    key,
-    source: typeof data.source === 'string' ? data.source : null,
-    value: typeof data.value === 'string' ? data.value.slice(0, 4000) : null,
-  };
 }
 
 /** Alerts that are not problems render as completed; the rest as failures. */
@@ -279,7 +208,8 @@ async function loadInboxBrandSlugs(input: {
       readBreakoutRemixPayload(row.topic, row.event.payload) ??
       readAvatarTwinPayload(row.topic, row.event.payload) ??
       readDraftsReadyPayload(row.topic, row.event.payload) ??
-      readCollaborationPayload(row.topic, row.event.payload);
+      readCollaborationPayload(row.topic, row.event.payload) ??
+      readAlertEmailPayload(row.event.payload);
     return payload?.brandId ? [payload.brandId] : [];
   });
   return loadVisibleBrandSlugs({ brandIds, member, organizationId, prisma });
@@ -462,6 +392,32 @@ function payloadInboxItem<
   row: R;
 }) {
   const { activity, brandSlugs, orgSlug, row } = input;
+  const alert = readAlertEmailPayload(row.event.payload);
+  if (
+    row.event.eventKey === ActivityKey.POST_FAILED &&
+    alert?.event === 'post_failed' &&
+    alert.postId &&
+    alert.brandId
+  ) {
+    const item = brandLinkInboxItem({
+      activity,
+      brandSlug: brandSlugs.get(alert.brandId),
+      orgSlug,
+      outcome: 'failed',
+      path: `${APP_ROUTES.PUBLISHING.POSTS}/${encodeURIComponent(alert.postId)}`,
+      row,
+    });
+    return item.sourceHref && alert.headline
+      ? {
+          ...item,
+          failure: {
+            title: alert.headline,
+            summary: alert.summary,
+            recovery: null,
+          },
+        }
+      : item;
+  }
   const socialReply = readSocialReplyPayload(row.topic, row.event.payload);
   if (socialReply) {
     const brandSlug = brandSlugs.get(socialReply.brandId);
@@ -778,7 +734,10 @@ export class NotificationInboxService {
         outcome: readInboxOutcome(row.event.eventKey),
         severity: getActivityAlertPolicy(row.event.eventKey)?.severity ?? null,
         activity,
-        sourceHref: inboxSourceHref(member.organization.slug, brandSlug, path),
+        sourceHref:
+          row.event.sourceType === 'provider_credit'
+            ? APP_ROUTES.ADMIN.ECONOMICS.COSTS
+            : inboxSourceHref(member.organization.slug, brandSlug, path),
         sourceLabel:
           strategy?.label?.slice(0, 300) ??
           thread?.title?.slice(0, 300) ??

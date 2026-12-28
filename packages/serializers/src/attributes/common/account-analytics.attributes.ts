@@ -2,6 +2,7 @@ import { createEntityAttributes } from '@genfeedai/helpers';
 
 export const accountAnalyticsListAttributes = createEntityAttributes([
   'accounts',
+  'audienceTotal',
   'page',
   'limit',
   'total',

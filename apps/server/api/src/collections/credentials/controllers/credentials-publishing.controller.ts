@@ -1,6 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { AssessAccountHealthDto } from '@api/collections/credentials/dto/assess-account-health.dto';
-import { UpdateChannelVideoSettingDto } from '@api/collections/credentials/dto/channel-video-setting.dto';
 import {
   CredentialPostingTimeDto,
   NextPostingSlotQueryDto,
@@ -15,7 +14,6 @@ import { CredentialPublishingReadinessService } from '@api/collections/credentia
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -29,10 +27,7 @@ import {
 import { serializeCollection } from '@api/helpers/utils/response/response.util';
 import { ChannelVideoService } from '@api/services/channel-video/channel-video.service';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
-import type {
-  ChannelVideoSetting,
-  ChannelVideoStatus,
-} from '@genfeedai/contracts/api-types/contracts';
+import type { ChannelVideoStatus } from '@genfeedai/contracts/api-types/contracts';
 import type {
   AccountHealthSummary,
   ContentSurface,
@@ -82,7 +77,6 @@ function toContentSurface(surface: unknown): ContentSurface {
 }
 
 @AutoSwagger()
-@AssignedBrandsOnly()
 @Controller('credentials')
 @UseGuards(RolesGuard)
 @OrganizationModule('publishing')
@@ -209,46 +203,6 @@ export class CredentialsPublishingController {
       dto,
     );
     return { times };
-  }
-
-  @TenantReadPolicy('selected')
-  @RequiredScopes(...API_KEY_CONNECTED_ACCOUNT_READ_SCOPES)
-  @Get(':credentialId/video-conversion')
-  @LogMethod({ logEnd: false, logError: true, logStart: true })
-  @ApiOperation({
-    operationId: 'CredentialsController.getVideoConversionSetting',
-    summary: 'getVideoConversionSetting',
-  })
-  async getVideoConversionSetting(
-    @Param('credentialId') credentialId: string,
-    @CurrentUser() user: User,
-  ): Promise<ChannelVideoSetting> {
-    return this.channelVideoService.getSetting(
-      resolveTenantReadScope(user).organizationId,
-      credentialId,
-      user,
-    );
-  }
-
-  @Put(':credentialId/video-conversion')
-  @RolesDecorator(...WRITE_ROLES)
-  @RequiredScopes(...API_KEY_POSTING_CONFIGURATION_SCOPES)
-  @LogMethod({ logEnd: false, logError: true, logStart: true })
-  @ApiOperation({
-    operationId: 'CredentialsController.updateVideoConversionSetting',
-    summary: 'updateVideoConversionSetting',
-  })
-  async updateVideoConversionSetting(
-    @Param('credentialId') credentialId: string,
-    @Body() dto: UpdateChannelVideoSettingDto,
-    @CurrentUser() user: User,
-  ): Promise<ChannelVideoSetting> {
-    return this.channelVideoService.updateSetting(
-      user.organizationId,
-      credentialId,
-      dto.isAutoConvertEnabled,
-      user,
-    );
   }
 
   /** Measures the video when it has no stored probe yet, so it writes. */

@@ -8,9 +8,15 @@ import { TREND_REFRESH_DATASETS } from '@api/collections/trends/services/modules
 import { TrendsService } from '@api/collections/trends/services/trends.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { formatPlatformLabel } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  DISCOVERY_MARKET_TRENDS_HREF,
+  DISCOVERY_TOPICS_HREF,
+} from '@genfeedai/contracts/constants';
 import {
   type AgentToolResult,
+  CAPTION_OPENING_MIN_CREATORS,
+  type NicheCaptionOpenings,
   OUTLIER_ACCOUNT_SIZES,
   OUTLIER_LIBRARY_LISTED_PLATFORMS,
   OUTLIER_NICHES,
@@ -157,10 +163,19 @@ export class AgentTrendsToolHandler {
 
     const windowStart = Date.now() - TIMEFRAME_HOURS[timeframe] * 3_600_000;
     const dated = cached.map((trend) => ({
+      growthRate: trend.growthRate,
+      hashtags: trend.metadata?.hashtags?.slice(0, 10),
+      source: trend.metadata?.source,
       id: String(trend.id),
+      mentions: trend.mentions,
       platform: trend.platform,
+      sampleContent:
+        !trend.requiresAuth && typeof trend.metadata?.sampleContent === 'string'
+          ? trend.metadata.sampleContent.slice(0, 140)
+          : undefined,
       score: trend.viralityScore,
       topic: trend.topic,
+      trendType: trend.metadata?.trendType,
       updatedAt: toIsoDate(trend.updatedAt ?? trend.createdAt),
     }));
     const inWindow = dated.filter(
@@ -175,10 +190,10 @@ export class AgentTrendsToolHandler {
         .sort()
         .at(-1) ?? null;
 
-    const outliers = await this.listOutliers(
+    const { outlierHref, ...outliers } = await this.listOutliers(
       platform,
       params,
-      scope.relevance === 'brand' ? scope.read.terms : [],
+      scope.relevance === 'brand' ? scope.read.matchTerms : [],
     );
     const note = this.describeRelevance(scope, inWindow.length, timeframe);
 
@@ -194,6 +209,10 @@ export class AgentTrendsToolHandler {
         ...outliers,
         relevance: scope.relevance,
         timeframe,
+        topicScope:
+          scope.relevance === 'brand'
+            ? 'Cached live topics refreshed within the window, not a historical archive.'
+            : 'Cached market topics refreshed within the window, including last-good results.',
         trends,
       },
       nextActions: [
@@ -204,6 +223,11 @@ export class AgentTrendsToolHandler {
             ? { newestUpdatedAt, timeframe }
             : undefined,
           scope.relevance === 'brand' ? scope.read.brand.label : undefined,
+          outliers.captionOpenings,
+          outlierHref ??
+            (scope.relevance === 'market'
+              ? DISCOVERY_MARKET_TRENDS_HREF
+              : DISCOVERY_TOPICS_HREF),
         ),
       ],
       success: true,
@@ -285,7 +309,7 @@ export class AgentTrendsToolHandler {
 
   /**
    * The outlier library: public posts of the last 45 days that beat their
-   * creator's typical post, biggest win first. The list is the same for every
+   * creator's typical post, post evidence first. The list is the same for every
    * organization and is not limited by the timeframe; with brand relevance it
    * opens on the brand's own niche, as the Outliers page does. Numbers and
    * links only, never the media.
@@ -295,7 +319,15 @@ export class AgentTrendsToolHandler {
     params: Record<string, unknown>,
     brandTerms: string[],
   ) {
-    if (platform && !readOutlierPlatform(platform)) return { outliers: [] };
+    if (platform && !readOutlierPlatform(platform)) {
+      return {
+        captionOpenings: null,
+        captionOpeningsNote:
+          'The outlier library does not cover this platform.',
+        outlierHref: null,
+        outliers: [],
+      };
+    }
     const niche = readOutlierNiche(params.outlierNiche, brandTerms);
     const tier = readOneOf(params.outlierTier, OUTLIER_TIERS);
     const type = readOneOf(params.outlierType, OUTLIER_POST_TYPES);
@@ -320,7 +352,8 @@ export class AgentTrendsToolHandler {
       creator: post.creator.handle,
       id: post.id,
       multiple: post.outlierRatio,
-      niche: post.creator.nicheTags[0] ?? null,
+      niche: post.matchedNiche ?? post.creator.nicheTags[0] ?? null,
+      nicheMatch: post.nicheMatch,
       platform: post.platform,
       postedBy: post.creator.postedBy,
       publishedAt: post.publishedAt.toISOString(),
@@ -329,7 +362,31 @@ export class AgentTrendsToolHandler {
       url: post.url,
       views: post.views,
     }));
+    const captionOpenings = result.captionOpenings;
+    const filters = new URLSearchParams({ source: 'outliers' });
+    if (niche || params.outlierNiche === 'all')
+      filters.set('niche', niche ?? 'all');
+    if (platform) filters.set('platform', platform);
+    if (tier) filters.set('tier', tier);
+    if (type) filters.set('type', type);
+    if (accountSize) filters.set('size', accountSize);
+    if (postedBy) filters.set('postedBy', postedBy);
     return {
+      outlierHref:
+        niche ||
+        params.outlierNiche === 'all' ||
+        tier ||
+        type ||
+        accountSize ||
+        postedBy
+          ? `${APP_ROUTES.DISCOVERY.TRENDS}?${filters}`
+          : null,
+      captionOpenings,
+      captionOpeningsNote: !captionOpenings
+        ? 'Select one outlierNiche to compare caption openings.'
+        : captionOpenings.groups.length === 0
+          ? `Not enough data. No caption opening type matches at least ${CAPTION_OPENING_MIN_CREATORS} distinct creators in this niche.`
+          : 'First words of caption excerpts only. Creator-only matches are excluded. Read dates cover all matching posts per type.',
       outlierPaging: {
         niche: niche ?? null,
         page: result.page,
@@ -345,22 +402,26 @@ export class AgentTrendsToolHandler {
     trends: Record<string, unknown>[],
     staleCorpus?: { newestUpdatedAt: string; timeframe: string },
     brandLabel?: string,
+    openings?: NicheCaptionOpenings | null,
+    href: string = DISCOVERY_TOPICS_HREF,
   ) {
     const platformLabel = formatPlatformLabel(platform);
     const trendCount = trends.length;
+    const hasOpenings = Boolean(openings?.groups.length);
+    const label = platformLabel ? `${platformLabel} trends` : 'Trends';
     const title =
-      trendCount === 0
-        ? `${platformLabel ? `${platformLabel} trends` : 'Trends'} unavailable`
-        : `${platformLabel ? `${platformLabel} trends` : 'Trends'} loaded`;
-    const source = brandLabel
-      ? `the cached corpus that match ${brandLabel}'s niche`
-      : 'the cached corpus';
+      trendCount > 0
+        ? `${label} loaded`
+        : hasOpenings
+          ? 'Caption openings'
+          : `${label} unavailable`;
+    const source = brandLabel ? ` for ${brandLabel}'s niche` : '';
     const summaryText =
-      trendCount === 0
-        ? brandLabel
-          ? `No ${platformLabel ? `${platformLabel} trends` : 'trends'} in the cached corpus match ${brandLabel}'s niche right now. Open Discovery trends to review the brand's niche keywords.`
-          : `No ${platformLabel ? `${platformLabel} trends` : 'trends'} are available in the cached corpus right now. Open Discovery trends to confirm source coverage before retrying this task.`
-        : `Loaded ${trendCount} ${platformLabel ? `${platformLabel} ` : ''}trend${trendCount === 1 ? '' : 's'} from ${source}. Open Discovery trends to review the strongest hooks and decide what to remix.`;
+      trendCount > 0
+        ? `Found ${trendCount} cached ${platformLabel ? `${platformLabel} ` : ''}topic${trendCount === 1 ? '' : 's'}${source}.`
+        : hasOpenings
+          ? 'No live topics matched. These caption openings recur across creators in the outlier library.'
+          : `No cached topics matched${source}. Open Trends to review filters and source coverage.`;
 
     const outcomeBullets =
       trendCount === 0
@@ -389,9 +450,22 @@ export class AgentTrendsToolHandler {
 
     return {
       id: `trends-${(platform ?? 'all').trim().toLowerCase() || 'all'}-${Date.now()}`,
-      outcomeBullets,
+      outcomeBullets: [
+        ...(openings?.groups ?? [])
+          .slice(0, 3)
+          .map(
+            (group) =>
+              `${group.type} · ${group.creatorCount} creators · ${group.medianMultiple.toFixed(1)}x median`,
+          ),
+        ...(openings && !hasOpenings
+          ? [
+              `No caption opening type reached ${CAPTION_OPENING_MIN_CREATORS} distinct creators.`,
+            ]
+          : []),
+        ...(trendCount === 0 && hasOpenings ? [] : outcomeBullets),
+      ],
       primaryCta: {
-        href: APP_ROUTES.DISCOVERY.TRENDS,
+        href,
         label: 'Open trends',
       },
       status: 'completed' as const,

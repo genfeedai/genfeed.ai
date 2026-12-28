@@ -262,6 +262,7 @@
     "queueTitle": "Prochaines 24 heures"
   },
   "release": {
+    "openScheduledPost": "Ouvrir la publication planifiée",
     "actions": {
       "openDraft": "Ouvrir le brouillon",
       "openDraftOnPlatform": "Ouvrir le brouillon sur {platform}",
@@ -483,29 +484,9 @@
       "workflow": "Workflow",
       "workflowRun": "Exécution du workflow"
     },
-    "preview": {
-      "empty": "Aucun aperçu disponible pour ce brouillon.",
-      "aria": "Aperçu de la publication",
-      "context": "Contexte",
-      "openPost": "Ouvrir la publication"
-    },
-    "approvalQueue": {
-      "title": "File d’approbation"
-    },
     "inbox": {
-      "needsYou": "Votre action est requise",
-      "ariaLabel": "Approbations en attente",
-      "noPreview": "Aucun aperçu",
-      "previewImage": "Aperçu du média que cette demande utiliserait",
-      "previewVideo": "Aperçu de la vidéo que cette demande utiliserait",
       "loadFailed": "Impossible de charger les approbations de workflows et MCP",
       "highlightMissing": "Cette demande a déjà été traitée, ou elle ne vous est pas visible.",
-      "columns": {
-        "brand": "Marque",
-        "request": "Ce qui va se passer",
-        "preview": "Aperçu",
-        "requested": "Demandé"
-      },
       "sources": {
         "agent": "Agent",
         "workflow": "Workflow",
@@ -517,7 +498,7 @@
       "requestedBy": "Par {name}",
       "notResolvable": "Seul un administrateur peut en décider",
       "approve": "Approuver",
-      "reject": "Rejeter",
+      "reject": "Refuser",
       "approved": "Approuvé",
       "mcpApproved": "Approuvé. Le client MCP l’exécutera à sa prochaine demande.",
       "rejected": "Rejeté",
@@ -525,11 +506,11 @@
       "selected": "sélectionnés",
       "selectAll": "Tout sélectionner ({count})",
       "clearSelection": "Effacer",
-      "bulkApproveTitle": "{count, plural, one {Approuver # demande ?} other {Approuver # demandes ?}}",
-      "bulkRejectTitle": "{count, plural, one {Rejeter # demande ?} other {Rejeter # demandes ?}}",
-      "bulkApproveMessage": "Ces demandes s’exécutent comme demandé la prochaine fois que leur client ou workflow reprend.",
-      "bulkApproveUsageMessage": "Ces demandes s’exécutent comme demandé et sont déduites de votre quota.",
-      "bulkRejectMessage": "{count, plural, one {Cette demande est rejetée et ne sera pas exécutée.} other {Ces demandes sont rejetées et ne seront pas exécutées.}}",
+      "bulkApproveTitle": "{count, plural, one {Approuver # contenu ?} other {Approuver # contenus ?}}",
+      "bulkRejectTitle": "{count, plural, one {Refuser # contenu ?} other {Refuser # contenus ?}}",
+      "bulkApproveMessage": "Les brouillons sont approuvés et les demandes s’exécutent telles quelles.",
+      "bulkApproveUsageMessage": "Les brouillons sont approuvés, et les demandes s’exécutent telles quelles et comptent dans votre utilisation.",
+      "bulkRejectMessage": "{count, plural, one {Ce contenu est refusé.} other {Ces contenus sont refusés.}} Une demande refusée ne s’exécute pas.",
       "bulkApproved": "{count, plural, one {# demande approuvée} other {# demandes approuvées}}",
       "bulkRejected": "{count, plural, one {# demande rejetée} other {# demandes rejetées}}",
       "bulkPartial": "{count} traitées, {failed} n’ont pas pu être enregistrées",
@@ -542,7 +523,8 @@
       "questionAnswered": "Réponse envoyée. L’agent continue.",
       "questionAnswerFailed": "Impossible d’envoyer cette réponse.",
       "questionNotAnswerable": "Vous pouvez voir cette question. Seul le propriétaire du fil ou un collaborateur peut y répondre.",
-      "questionMultiSelect": "Cette question accepte plusieurs réponses. Ouvrez le fil pour y répondre."
+      "questionMultiSelect": "Cette question accepte plusieurs réponses. Ouvrez le fil pour y répondre.",
+      "previewMedia": "Ce que cette demande publierait"
     },
     "assignment": {
       "unavailable": "Membre indisponible",
@@ -554,40 +536,40 @@
       "placeholder": "Choisir un collègue"
     },
     "decision": {
-      "approveDraft": "Approuver et ouvrir le brouillon",
-      "approveSchedule": "Approuver et planifier",
       "alreadyApproved": "Cet élément a déjà été approuvé.",
       "changesRequested": "Des modifications ont été demandées pour cet élément.",
       "alreadyRejected": "Cet élément a été rejeté.",
       "notActionable": "Cet élément ne peut pas être traité pour le moment.",
-      "removeSelection": "Retirer de la sélection groupée",
-      "addSelection": "Ajouter à la sélection groupée",
-      "title": "Décision",
-      "description": "Approuvez, demandez des modifications ou rejetez cette publication.",
       "requestChanges": "Demander des modifications",
-      "reject": "Rejeter",
-      "placeholder": "Consignes de révision ou raison du rejet",
-      "notes": "Notes de relecture",
-      "approve": "Approuver"
+      "reject": "Refuser",
+      "approve": "Approuver",
+      "why": "Pourquoi ?",
+      "cancel": "Annuler",
+      "refuseNote": "Qu’est-ce qui ne va pas ?",
+      "changesNote": "Que faut-il changer ?",
+      "sendChanges": "Envoyer",
+      "reasons": {
+        "off_voice": "Pas ma voix",
+        "weak_idea": "Idée faible",
+        "wrong_facts": "Faits erronés",
+        "weak_visual": "Mauvais visuel",
+        "other": "Autre chose"
+      }
     },
     "detail": {
       "noCaption": "Aucune légende générée pour cet élément pour l’instant.",
       "preview": "Aperçu",
-      "noMedia": "Aucun média sur ce brouillon pour l’instant",
       "prompt": "Prompt",
       "assignee": "Responsable",
       "title": "Détails",
       "savedNotes": "Notes enregistrées",
-      "failure": "Échec",
       "created": "Créé",
       "scheduled": "Planifié",
       "postDraft": "Brouillon de publication",
       "state": "État de la relecture",
       "notScheduled": "Non planifié",
       "draftLinked": "Brouillon lié",
-      "noDraftLinked": "Aucun brouillon lié",
-      "emptyTitle": "Sélectionnez une ligne ou parlez à l’agent",
-      "emptyDescription": "Cliquez sur une publication du tableau pour charger ici son contexte de relecture. Sans sélection, utilisez Conversation pour trier la file."
+      "noDraftLinked": "Aucun brouillon lié"
     },
     "approval": {
       "title": "Approbation de publication",
@@ -638,11 +620,7 @@
     },
     "titles": {
       "draftPost": "Brouillon de publication",
-      "reviewItem": "Élément à relire",
       "untitledPost": "Publication sans titre"
-    },
-    "selection": {
-      "selected": "sélectionnés"
     },
     "history": {
       "title": "Historique de relecture",
@@ -654,20 +632,6 @@
         "unset": "Non relu"
       },
       "avatarAlt": "Photo de profil de {name}"
-    },
-    "table": {
-      "openContext": "Ouvrir dans le contexte",
-      "openPost": "Ouvrir le détail de la publication",
-      "openPublished": "Ouvrir l’URL publiée",
-      "deselect": "Désélectionner l’élément",
-      "select": "Sélectionner l’élément",
-      "media": "Média",
-      "post": "Publication",
-      "platform": "Plateforme",
-      "status": "Statut",
-      "schedule": "Planification",
-      "emptyDescription": "Essayez Tous les statuts, ou choisissez un autre lot.",
-      "emptyTitle": "Aucun élément ne correspond à ces filtres"
     },
     "outcome": {
       "title": "Résultat de la publication",
@@ -685,10 +649,10 @@
       "notLinked": "Non liée",
       "notPublished": "Non publiée",
       "noAttempts": "Aucune tentative enregistrée",
-      "notSynced": "Non synchronisé"
+      "notSynced": "Non synchronisé",
+      "openPublished": "Ouvrir l’URL publiée"
     },
     "queue": {
-      "draftsTitle": "Brouillons du lot",
       "batchOption": "{id} · {count} éléments",
       "batchOptionWithStatus": "{id} · {count} éléments · {status}",
       "batchStatus": {
@@ -700,19 +664,24 @@
         "CANCELLED": "annulé"
       },
       "discardBatch": "Abandonner le lot",
-      "learningSignals": "Rédigé à partir de {approvals, plural, one {# brouillon approuvé} other {# brouillons approuvés}} lors de relectures précédentes.",
+      "learningSignals": "Rédigé à partir de {approvals, plural, =0 {} one {# brouillon approuvé} other {# brouillons approuvés}}{refusals, plural, =0 {} other {{approvals, plural, =0 {} other { et }}}}{refusals, plural, =0 {} one {# refus} other {# refus}} lors de relectures précédentes.",
       "loadFailed": "Impossible de charger la file de relecture",
-      "emptyTitle": "Aucune relecture en attente",
-      "emptyDescription": "Les lots générés apparaissent ici lorsque des brouillons sont prêts à être relus.",
-      "batchLoadFailed": "Impossible de charger le lot sélectionné",
-      "batchLoadDescription": "La liste des lots est chargée, mais les détails du lot sélectionné n’ont pas pu être récupérés. Choisissez un autre lot ou actualisez.",
-      "noDetails": "Aucun détail de lot disponible",
-      "noDetailsDescription": "Choisissez un autre lot ou rechargez la file.",
+      "emptyTitle": "Tout est à jour",
+      "emptyDescription": "Les nouveaux brouillons et demandes apparaissent ici quand ils attendent un oui ou un non.",
       "invalidResponse": "La réponse des lots de relecture était invalide ou n’a pas pu être chargée. Actualisez la page et vérifiez l’API des lots.",
       "batchLabel": "Lot",
       "search": "Rechercher dans la file de relecture",
       "emptySearchTitle": "Rien dans la file ne correspond à votre recherche",
-      "emptySearchDescription": "Essayez un autre mot, ou effacez la recherche pour voir tout ce qui attend une relecture."
+      "emptySearchDescription": "Essayez un autre mot, ou effacez la recherche pour voir tout ce qui attend une relecture.",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "view": "Affichage",
+      "viewOne": "Un par un",
+      "viewAll": "Tout",
+      "position": "{position} sur {total}",
+      "allBatches": "Tous les lots",
+      "showAllStatuses": "Afficher tous les statuts",
+      "selectPiece": "Sélectionner {title}"
     },
     "filters": {
       "label": "Statut",
@@ -729,7 +698,6 @@
       "rewrite": "Réécrire",
       "emptyCaption": "(vide)",
       "selectedPlaceholder": "Demandez à l’agent de nettoyer cette publication ou de statuer dessus…",
-      "placeholder": "Posez une question sur la relecture du contenu…",
       "approvePrompt": "Approuve et planifie cet élément de relecture ({id}) : « {title} ».",
       "changesPrompt": "Demande des modifications sur l’élément de relecture {id} (« {title} »). Propose une légende plus percutante et dis quoi corriger.",
       "rejectPrompt": "Rejette l’élément de relecture {id} (« {title} ») et explique pourquoi il ne doit pas être publié.",
@@ -748,6 +716,23 @@
       "awaiting": "En attente des analyses",
       "underperforming": "Sous-performe",
       "winning": "Performe bien"
+    },
+    "formats": {
+      "article": "Article",
+      "carousel": "Carrousel",
+      "image": "Image",
+      "newsletter": "Newsletter",
+      "post": "Publication",
+      "reel": "Reel",
+      "story": "Story",
+      "video": "Vidéo"
+    },
+    "discard": {
+      "title": "Abandonner le lot",
+      "message": "Les brouillons prêts seront refusés et les éléments inachevés seront annulés. Les décisions déjà prises ne changent pas. Cette action est irréversible.",
+      "done": "Lot abandonné",
+      "partial": "Les brouillons prêts ont été refusés, mais les éléments inachevés n’ont pas pu être annulés. Relancez l’abandon du lot pour terminer.",
+      "failed": "Impossible d’abandonner le lot"
     }
   },
   "newsletter": {

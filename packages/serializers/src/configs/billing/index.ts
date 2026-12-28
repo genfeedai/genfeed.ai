@@ -3,6 +3,7 @@ export * from '@serializers/configs/billing/avatar-generation-quote.config';
 export * from '@serializers/configs/billing/billing-account.config';
 export * from '@serializers/configs/billing/cost-report-entry.config';
 export * from '@serializers/configs/billing/cost-report-summary.config';
+export * from '@serializers/configs/billing/cost-report-workflow-run.config';
 export * from '@serializers/configs/billing/credit-transaction.config';
 export * from '@serializers/configs/billing/credit-usage.config';
 export * from '@serializers/configs/billing/economics-cost-report.config';

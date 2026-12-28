@@ -252,6 +252,8 @@ export function ThreadListRow({
 }: ThreadListRowProps): ReactElement {
   const hasActions = actions !== undefined && actions.length > 0;
   const hasPicture = Boolean(leading);
+  const hasTime = Boolean(time);
+  const isCompact = pictureSize === 'sm';
   const isLarge = hasPicture && pictureSize === 'lg';
   const isChecked = selection?.isSelected === true;
   // While something is selected every row offers its checkbox, so the next
@@ -273,10 +275,27 @@ export function ThreadListRow({
       <span>{statusLabel}</span>
     </span>
   ) : null;
-  const timeLabel = time ? (
+  const compactStatus =
+    isCompact && status && statusLabel ? (
+      <span
+        className={cn(
+          hasTime
+            ? 'sr-only'
+            : [
+                'max-w-[50%] shrink-0 truncate text-xs',
+                STATUS_TONES[status],
+                hasActions && YIELDS_ON_HOVER,
+              ],
+        )}
+      >
+        {statusLabel}
+      </span>
+    ) : null;
+  const timeLabel = hasTime ? (
     <span
       className={cn(
-        'mt-0.5 shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground',
+        'shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground',
+        !isCompact && 'mt-0.5',
         hasActions && [YIELDS_ON_HOVER, 'min-w-8 text-right'],
       )}
     >
@@ -294,11 +313,15 @@ export function ThreadListRow({
     : undefined;
   const targetClassName = cn(
     'flex rounded-lg py-1.5 outline-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-    isLarge ? 'items-center gap-3 px-1.5' : 'items-start gap-2 px-2',
+    isCompact
+      ? 'items-center gap-2 px-2 py-1 [@media(hover:none)]:min-h-11'
+      : isLarge
+        ? 'items-center gap-3 px-1.5'
+        : 'items-start gap-2 px-2',
     // The menu always shows on touch and keeps its own space there. With a
     // hover pointer it covers the time, so the title gets that width.
     hasActions && 'pr-10',
-    hasActions && time && '[@media(hover:hover)]:pr-2',
+    hasActions && (hasTime || compactStatus) && '[@media(hover:hover)]:pr-2',
   );
   const content = (
     <>
@@ -319,7 +342,9 @@ export function ThreadListRow({
         </span>
       ) : null}
       <span className="flex min-w-0 flex-1 flex-col">
-        {isLarge ? (
+        {isCompact ? (
+          <span className="truncate text-sm text-foreground">{title}</span>
+        ) : isLarge ? (
           <>
             <span className="flex items-start gap-2">
               {marker ? (
@@ -362,6 +387,7 @@ export function ThreadListRow({
           </>
         )}
       </span>
+      {compactStatus}
       {isLarge ? null : timeLabel}
     </>
   );
@@ -426,11 +452,13 @@ export function ThreadListRow({
             CHECKBOX_OUTLINE,
             'absolute transition-opacity',
             // Centred on what it replaces.
-            isLarge
-              ? 'left-6.5 top-1/2 -translate-y-1/2'
-              : hasPicture
-                ? 'left-4 top-3.5'
-                : 'left-2 top-2',
+            isCompact
+              ? 'left-3 top-1/2 -translate-y-1/2'
+              : isLarge
+                ? 'left-6.5 top-1/2 -translate-y-1/2'
+                : hasPicture
+                  ? 'left-4 top-3.5'
+                  : 'left-2 top-2',
             // Touch has no hover to reveal it: a selection starts from the menu.
             isCheckboxPinned
               ? 'opacity-100'
@@ -445,7 +473,8 @@ export function ThreadListRow({
       {hasActions ? (
         <div
           className={cn(
-            'absolute right-1.5 top-1.5 transition-opacity',
+            'absolute right-1.5 transition-opacity',
+            isCompact ? 'top-1/2 -translate-y-1/2' : 'top-1.5',
             hoverRevealClassName({ focus: 'group' }),
           )}
         >

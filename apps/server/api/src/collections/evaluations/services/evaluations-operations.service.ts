@@ -1,12 +1,8 @@
 import { ModelsService } from '@api/collections/models/services/models.service';
-import { baseModelKey } from '@api/collections/models/utils/model-key.util';
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
 import { ExternalServiceException } from '@api/helpers/exceptions/external/external-service.exception';
-import {
-  calculateSettledTextCredits,
-  type ReportedTextUsage,
-} from '@api/helpers/utils/text-pricing/text-pricing.util';
+import { calculateDefaultTextCharge } from '@api/helpers/utils/text-pricing/default-text-charge.util';
 import {
   type TextByokDispatch,
   textDispatchApiKey,
@@ -190,7 +186,8 @@ export class EvaluationsOperationsService {
       // A BYOK evaluation ran on the org's own key: nothing to bill.
       if (!byok) {
         onBilling?.(
-          await this.calculateDefaultTextCharge(
+          await calculateDefaultTextCharge(
+            this.modelsService,
             finalInput,
             responseText,
             usage,
@@ -326,24 +323,6 @@ Engagement: ${context.previousEvaluation.scores?.engagement?.overall || 'N/A'}
       onBilling,
       byok,
     );
-  }
-
-  private async calculateDefaultTextCharge(
-    input: Record<string, unknown>,
-    output: string,
-    usage: ReportedTextUsage | undefined,
-  ): Promise<number> {
-    const model = await this.modelsService.findOne({
-      key: baseModelKey(DEFAULT_TEXT_MODEL),
-    });
-
-    if (!model) {
-      throw new Error(
-        `Model pricing is not configured for ${DEFAULT_TEXT_MODEL}`,
-      );
-    }
-
-    return calculateSettledTextCredits(model, input, output, usage);
   }
 
   /**

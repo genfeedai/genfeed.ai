@@ -58,19 +58,16 @@ export const resolveProactiveDispatchBudget = traced(
     const minCreditThreshold =
       config.minCreditThreshold ?? DEFAULT_AGENT_MIN_CREDIT_THRESHOLD;
     if (orgBalance < minCreditThreshold) {
-      await schedule.pauseForLowCredits(
+      await schedule.pause(
         strategy,
+        'insufficient_credits',
         config.runFrequency,
         ownership,
       );
       return null;
     }
     if (config.pauseReason) {
-      await schedule.resumeAfterLowCredits(
-        strategyId,
-        organizationId,
-        ownership,
-      );
+      await schedule.resume(strategyId, organizationId, ownership);
     }
 
     const remainingBudget = Math.min(remainingCredits, orgBalance);

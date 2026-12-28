@@ -196,6 +196,8 @@ async function installDesktopBridge(page: Page): Promise<void> {
     Object.defineProperty(window, 'genfeedDesktop', {
       configurable: true,
       value: tolerant({
+        // An installed Desktop without its own browser: `tolerant` would fake one.
+        browser: undefined,
         studio: tolerant({
           listDecisions: async () => [],
           listDelegations: async () => [],

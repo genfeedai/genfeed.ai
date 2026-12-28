@@ -1,7 +1,4 @@
-import type {
-  ChannelVideoSetting,
-  ChannelVideoStatus,
-} from '@genfeedai/contracts/api-types/contracts';
+import type { ChannelVideoStatus } from '@genfeedai/contracts/api-types/contracts';
 import type { InstagramAudioTrack } from '@genfeedai/contracts/api-types/contracts/instagram-publishing.contract';
 import { API_ENDPOINTS } from '@genfeedai/contracts/constants';
 import type {
@@ -119,29 +116,6 @@ export class CredentialsService extends BaseService<Credential> {
     const response = await this.instance.post<AccountHealthSummary>(
       `/${credentialId}/account-health/assess`,
       data,
-    );
-    return response.data;
-  }
-
-  /** Whether this account converts over-limit videos on its own. */
-  public async getVideoConversionSetting(
-    credentialId: string,
-    signal?: AbortSignal,
-  ): Promise<ChannelVideoSetting> {
-    const response = await this.instance.get<ChannelVideoSetting>(
-      `/${credentialId}/video-conversion`,
-      { signal },
-    );
-    return response.data;
-  }
-
-  public async updateVideoConversionSetting(
-    credentialId: string,
-    isAutoConvertEnabled: boolean,
-  ): Promise<ChannelVideoSetting> {
-    const response = await this.instance.put<ChannelVideoSetting>(
-      `/${credentialId}/video-conversion`,
-      { isAutoConvertEnabled },
     );
     return response.data;
   }

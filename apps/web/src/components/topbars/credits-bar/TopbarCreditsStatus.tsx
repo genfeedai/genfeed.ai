@@ -10,6 +10,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { getDesktopCreditsVisibility } from '@genfeedai/services/core/desktop-runtime.service';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import { Button } from '@ui/primitives/button';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -105,7 +106,9 @@ function TopbarCreditsStatusContent({
           {/* ui-guard-allow:meta-line-separator -- divides a button's label from its action */}
           ·
         </span>
-        <span className="font-semibold">{copy.action}</span>
+        <span className="font-semibold">
+          <BuyerOnly fallback={translate('askOwner')}>{copy.action}</BuyerOnly>
+        </span>
       </Link>
     </Button>
   );

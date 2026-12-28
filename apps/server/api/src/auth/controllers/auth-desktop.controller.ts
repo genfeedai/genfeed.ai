@@ -9,6 +9,7 @@ import { AuthDesktopService } from '@api/auth/services/auth-desktop.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
@@ -36,6 +37,7 @@ import type { Request } from 'express';
 export class AuthDesktopController {
   constructor(private readonly authDesktopService: AuthDesktopService) {}
 
+  @WithoutBrandLimit('own-account')
   @Post('sign-out')
   @RequiredScopes(ApiKeyScope.BRANDS_READ, ApiKeyScope.ADMIN)
   @ApiBearerAuth()
@@ -46,6 +48,7 @@ export class AuthDesktopController {
     return this.authDesktopService.signOut(user);
   }
 
+  @WithoutBrandLimit('own-account')
   @Post('authorize')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiBearerAuth()
@@ -67,6 +70,7 @@ export class AuthDesktopController {
     return this.authDesktopService.createCode(user, request, dto);
   }
 
+  @WithoutBrandLimit('own-account')
   @Post('status')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiBearerAuth()

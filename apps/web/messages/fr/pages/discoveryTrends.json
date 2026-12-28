@@ -209,6 +209,31 @@
     "views": "Vues"
   },
   "outliers": {
+    "match": {
+      "creator": "Créateur uniquement",
+      "post": "Publication pertinente"
+    },
+    "rankedIntro": "Les publications qui mentionnent la niche apparaissent en premier. Dans chaque groupe, les chiffres relevés au cours des sept derniers jours sont prioritaires. Cliquez sur une ligne pour l’ouvrir.",
+    "openings": {
+      "browseTopics": "Voir les sujets et les vidéos",
+      "noPosts": "Aucune publication ne se démarque dans la niche {niche} avec ces filtres. Changez de niche ou effacez les filtres.",
+      "choose": "Sélectionnez une seule niche pour comparer les débuts de légendes.",
+      "creators": "Créateurs",
+      "examples": "Exemples",
+      "intro": "Premiers mots des légendes des 45 derniers jours. Seules les publications dont la légende ou les hashtags concernent la niche « {niche} » sont prises en compte.",
+      "median": "Médiane",
+      "opening": "Début et formule",
+      "sparse": "Données insuffisantes. Avec ces filtres, aucun type de début de légende ne réunit {count} créateurs différents.",
+      "title": "Débuts de légendes",
+      "types": {
+        "pov": "POV",
+        "question": "Question",
+        "list": "Liste",
+        "number": "Nombre",
+        "command": "Impératif",
+        "versus": "Comparaison"
+      }
+    },
     "empty": "Aucun outlier ne correspond à ces filtres",
     "filters": {
       "group": "Regrouper par",
@@ -239,6 +264,7 @@
       "textTerms": "Les publications {platform} s'ouvrent sur {platform}, au nom du créateur. Genfeed conserve le lien, le début du texte et les chiffres. Chiffres relevés le {date}."
     },
     "columns": {
+      "countsReadAt": "Relevé des chiffres",
       "multiple": "Multiple",
       "niche": "Niche",
       "platform": "Plateforme",

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
 import { CreatorArticleAccessService } from '@api/collections/creator-payments/services/creator-article-access.service';
 import { CreatorDirectoryService } from '@api/collections/creator-payments/services/creator-directory.service';
@@ -15,6 +16,7 @@ import type { NotificationsPublisherService } from '@api/services/notifications/
 import {
   ActivitySource,
   CreditTransactionCategory,
+  MemberRole,
 } from '@genfeedai/contracts';
 import { ArticleStatus, AssetScope, PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -264,6 +266,7 @@ describe.skipIf(!connectionString)(
         directory,
         subscriptions,
         transfers,
+        new BrandAccessService(prisma),
       );
       await seedWorkspace(reader, {
         balance: 200,
@@ -293,6 +296,7 @@ describe.skipIf(!connectionString)(
       await db.creatorSubscriptionPlan.deleteMany({ where: scoped });
       await db.creditTransaction.deleteMany({ where: scoped });
       await db.creditBalance.deleteMany({ where: scoped });
+      await db.member.deleteMany({ where: scoped });
       await db.brand.deleteMany({ where: scoped });
       await db.organization.deleteMany({
         where: { id: { in: organizationIds } },
@@ -349,6 +353,19 @@ describe.skipIf(!connectionString)(
       expect(
         await asReader(() => access.getAccess(readerContext(), articleId)),
       ).toMatchObject({ content: FULL_BODY, reason: 'unlocked' });
+    });
+
+    it('opens the article for the reader who unlocked it, not for a colleague', async () => {
+      const articleId = await publishArticle({
+        accessLevel: 'paid',
+        unlockPriceCredits: 25,
+      });
+      await asReader(() => access.unlock(readerContext(), articleId));
+
+      const colleague = { ...readerContext(), userId: `colleague-${suffix}` };
+      expect(
+        await asReader(() => access.getAccess(colleague, articleId)),
+      ).toMatchObject({ content: null, hasAccess: false, reason: null });
     });
 
     it('charges one workspace when the reader unlocks from two at once', async () => {
@@ -423,6 +440,45 @@ describe.skipIf(!connectionString)(
             articleId,
           ),
         ),
+      ).toMatchObject({ content: FULL_BODY, reason: 'team' });
+    });
+
+    it('opens the article to a colleague only with the brand', async () => {
+      const articleId = await publishArticle({
+        accessLevel: 'paid',
+        unlockPriceCredits: 25,
+      });
+      const db = database();
+      const role = await db.role.upsert({
+        create: { key: MemberRole.USER, label: MemberRole.USER },
+        update: {},
+        where: { key: MemberRole.USER },
+      });
+      // The reader keeps their own workspace and also joins the creator's.
+      const member = await db.member.create({
+        data: {
+          currentBrandId: creator.brandId,
+          organizationId: creator.organizationId,
+          roleId: role.id,
+          roleKey: MemberRole.USER,
+          userId: reader.userId,
+        },
+      });
+
+      expect(
+        await asReader(() => access.getAccess(readerContext(), articleId)),
+      ).toMatchObject({ content: null, isBrandAccessRequired: true });
+      await expect(
+        asReader(() => access.unlock(readerContext(), articleId)),
+      ).rejects.toMatchObject({ errorCode: 'ARTICLE_BRAND_NOT_ASSIGNED' });
+      expect(await wallet(reader)).toEqual({ balance: 200, earnedBalance: 0 });
+
+      await db.member.update({
+        data: { brands: { connect: { id: creator.brandId } } },
+        where: { id: member.id },
+      });
+      expect(
+        await asReader(() => access.getAccess(readerContext(), articleId)),
       ).toMatchObject({ content: FULL_BODY, reason: 'team' });
     });
 

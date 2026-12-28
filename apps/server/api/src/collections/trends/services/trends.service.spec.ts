@@ -801,161 +801,76 @@ describe('TrendsService', () => {
       expect(result.trends).toEqual([]);
     });
 
-    it('applies brand-scoped preferences when the active brand has its own record', async () => {
-      const trendPreferencesService = (
+    it('matches metadata without a title hit and respects the selected brand and platforms', async () => {
+      const preferences = (
         service as unknown as {
           trendPreferencesService: TrendPreferencesService;
         }
       ).trendPreferencesService;
-      const trendFilteringService = (
-        service as unknown as {
-          trendFilteringService: TrendFilteringService;
-        }
-      ).trendFilteringService;
-
+      vi.spyOn(preferences, 'getPreferences').mockImplementation(
+        async (_, brandId) =>
+          ({
+            keywords: brandId === mockBrandId ? ['ai'] : ['travel'],
+            platforms: ['twitter'],
+          }) as never,
+      );
       vi.spyOn(service, 'getConnectedPlatforms').mockResolvedValue(['twitter']);
+      vi.spyOn(service, 'getTrends').mockResolvedValue(
+        [
+          { metadata: { hashtags: ['#AI'] }, topic: 'Editing shortcuts' },
+          {
+            metadata: { sampleContent: 'AI video editing' },
+            topic: 'Creator tools',
+          },
+          { metadata: { hashtags: ['#paid'] }, topic: 'Paid ads' },
+          { metadata: {}, topic: 'Travel' },
+          {
+            metadata: { hashtags: ['#AI'] },
+            platform: 'tiktok',
+            topic: 'Other platform',
+          },
+        ].map(
+          (row) =>
+            new TrendEntity({
+              ...mockTrend,
+              platform: 'twitter',
+              ...row,
+            } as never),
+        ),
+      );
+
+      const topics = async (id: string) =>
+        (
+          await service.getTrendsWithAccessControl(mockOrganizationId, id)
+        ).trends.map((row) => row.topic);
+      expect(await topics(mockBrandId)).toEqual([
+        'Editing shortcuts',
+        'Creator tools',
+      ]);
+      expect(await topics(testId('brandb'))).toEqual(['Travel']);
+    });
+
+    it('uses the organization defaults returned for a brand without overrides', async () => {
+      const preferences = (
+        service as unknown as {
+          trendPreferencesService: TrendPreferencesService;
+        }
+      ).trendPreferencesService;
+      vi.spyOn(preferences, 'getPreferences').mockResolvedValue({
+        keywords: ['baseline'],
+      } as never);
+      vi.spyOn(service, 'getConnectedPlatforms').mockResolvedValue([]);
       vi.spyOn(service, 'getTrends').mockResolvedValue([
         new TrendEntity(mockTrend as never),
+        new TrendEntity({ ...mockTrend, topic: 'Baseline metrics' } as never),
       ]);
-
-      const getPreferencesSpy = vi
-        .spyOn(trendPreferencesService, 'getPreferences')
-        .mockResolvedValue({
-          categories: ['ai'],
-          hashtags: ['#agent'],
-          keywords: ['workflow'],
-          platforms: ['twitter'],
-        } as never);
-      const filterByPreferencesSpy = vi
-        .spyOn(trendFilteringService, 'filterTrendsByBrandDescription')
-        .mockImplementation((trends) => trends);
-
-      await service.getTrendsWithAccessControl(mockOrganizationId, mockBrandId);
-
-      expect(getPreferencesSpy).toHaveBeenCalledWith(
+      const result = await service.getTrendsWithAccessControl(
         mockOrganizationId,
         mockBrandId,
       );
-      expect(filterByPreferencesSpy).toHaveBeenCalledWith(
-        expect.any(Array),
-        'AI marketing workflow ai #agent',
-        true,
-      );
-    });
-
-    it('falls back to org defaults when the active brand has no override', async () => {
-      const trendPreferencesService = (
-        service as unknown as {
-          trendPreferencesService: TrendPreferencesService;
-        }
-      ).trendPreferencesService;
-      const trendFilteringService = (
-        service as unknown as {
-          trendFilteringService: TrendFilteringService;
-        }
-      ).trendFilteringService;
-
-      vi.spyOn(service, 'getConnectedPlatforms').mockResolvedValue(['twitter']);
-      vi.spyOn(service, 'getTrends').mockResolvedValue([
-        new TrendEntity(mockTrend as never),
+      expect(result.trends.map((row) => row.topic)).toEqual([
+        'Baseline metrics',
       ]);
-
-      const getPreferencesSpy = vi
-        .spyOn(trendPreferencesService, 'getPreferences')
-        .mockResolvedValue({
-          categories: ['org-default'],
-          hashtags: [],
-          keywords: ['baseline'],
-          platforms: ['twitter'],
-        } as never);
-      const filterByPreferencesSpy = vi
-        .spyOn(trendFilteringService, 'filterTrendsByBrandDescription')
-        .mockImplementation((trends) => trends);
-
-      await service.getTrendsWithAccessControl(mockOrganizationId, mockBrandId);
-
-      expect(getPreferencesSpy).toHaveBeenCalledWith(
-        mockOrganizationId,
-        mockBrandId,
-      );
-      expect(filterByPreferencesSpy).toHaveBeenCalledWith(
-        expect.any(Array),
-        'AI marketing baseline org-default',
-        true,
-      );
-    });
-
-    it('does not leak one brand preference set into another brand request', async () => {
-      const trendPreferencesService = (
-        service as unknown as {
-          trendPreferencesService: TrendPreferencesService;
-        }
-      ).trendPreferencesService;
-      const trendFilteringService = (
-        service as unknown as {
-          trendFilteringService: TrendFilteringService;
-        }
-      ).trendFilteringService;
-      const brandAId = mockBrandId;
-      const brandBId = testId('brandb');
-
-      vi.spyOn(service, 'getConnectedPlatforms').mockResolvedValue(['twitter']);
-      vi.spyOn(service, 'getTrends').mockResolvedValue([
-        new TrendEntity(mockTrend as never),
-      ]);
-
-      const getPreferencesSpy = vi
-        .spyOn(trendPreferencesService, 'getPreferences')
-        .mockImplementation(async (_organizationId, activeBrandId) => {
-          if (activeBrandId === brandAId) {
-            return {
-              categories: ['brand-a'],
-              hashtags: [],
-              keywords: ['alpha'],
-              platforms: ['twitter'],
-            } as never;
-          }
-
-          if (activeBrandId === brandBId) {
-            return {
-              categories: ['brand-b'],
-              hashtags: [],
-              keywords: ['beta'],
-              platforms: ['twitter'],
-            } as never;
-          }
-
-          return null;
-        });
-      const filterByPreferencesSpy = vi
-        .spyOn(trendFilteringService, 'filterTrendsByBrandDescription')
-        .mockImplementation((trends) => trends);
-
-      await service.getTrendsWithAccessControl(mockOrganizationId, brandAId);
-      await service.getTrendsWithAccessControl(mockOrganizationId, brandBId);
-
-      expect(getPreferencesSpy).toHaveBeenNthCalledWith(
-        1,
-        mockOrganizationId,
-        brandAId,
-      );
-      expect(getPreferencesSpy).toHaveBeenNthCalledWith(
-        2,
-        mockOrganizationId,
-        brandBId,
-      );
-      expect(filterByPreferencesSpy).toHaveBeenNthCalledWith(
-        1,
-        expect.any(Array),
-        'AI marketing alpha brand-a',
-        true,
-      );
-      expect(filterByPreferencesSpy).toHaveBeenNthCalledWith(
-        2,
-        expect.any(Array),
-        'AI marketing beta brand-b',
-        true,
-      );
     });
 
     it('matches a short tagline brand without preferences against single-term topic hits', async () => {
@@ -968,6 +883,7 @@ describe('TrendsService', () => {
         } as never),
         new TrendEntity({
           ...mockTrend,
+          metadata: { hashtags: ['sports'] },
           platform: 'twitter',
           topic: 'Champions League score',
         } as never),

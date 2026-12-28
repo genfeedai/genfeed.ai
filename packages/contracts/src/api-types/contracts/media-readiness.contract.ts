@@ -87,6 +87,13 @@ export const mediaReadinessSeverityOverridesSchema = z
 
 export const platformMediaSpecSchema = z.object({
   /** Accepted aspect ratios. Empty means the platform does not constrain it. */
+  aspectRatioRange: z
+    .object({
+      min: z.number().positive(),
+      max: z.number().positive(),
+      label: z.string(),
+    })
+    .optional(),
   aspectRatios: z.array(mediaAspectRatioSchema),
   /**
    * Allowed relative deviation from the nearest accepted ratio, as a fraction

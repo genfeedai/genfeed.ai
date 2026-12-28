@@ -136,6 +136,26 @@ describe('agent post preview projection', () => {
     });
     expect(serializeAgentPost(post).releaseId).toBeNull();
   });
+  it('exposes the public refusal reason on a paused target without provider details', () => {
+    const error = {
+      code: 'schedule_approval_refused',
+      message: 'Member approval needed.',
+    };
+    const paused = { ...post, targetExecutionState: 'paused' };
+    expect(
+      serializeAgentPost({
+        ...paused,
+        targetError: { ...error, providerDetail: { token: 'hidden' } },
+      }).error,
+    ).toEqual(error);
+    expect(
+      serializeAgentPost({
+        ...paused,
+        targetError: { code: 'unrelated', message: 'Old message' },
+      }).error,
+    ).toBeUndefined();
+  });
+
   it('explains a failed post with its code and message, and nothing else from the error', () => {
     const failed = serializeAgentPost({
       ...post,

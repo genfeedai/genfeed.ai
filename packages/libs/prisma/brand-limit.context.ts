@@ -11,6 +11,8 @@ export type BrandLimit = {
   readonly sharedCharactersIn?: string;
   /** Pictures of shared characters this execution was allowed to use. */
   readonly admittedImageIds?: ReadonlySet<string>;
+  /** The user it was read for, to read it again when queued work starts. */
+  readonly heldByUserId?: string;
 };
 
 type BoundBrandLimit = BrandLimit & { readonly admittedImageIds: Set<string> };
@@ -63,14 +65,24 @@ export function runWithBrandLimit<T>(
   work: () => T,
   sharedCharactersIn?: string,
 ): T {
-  return storage.run(
-    {
-      admittedImageIds: new Set(),
-      brandIds: Object.freeze([...brandIds]),
-      sharedCharactersIn,
-    },
-    work,
-  );
+  return runUnderBrandLimit({ brandIds, sharedCharactersIn }, work);
+}
+
+/** Runs the work under a whole limit, or as it is when there is none. */
+export function runUnderBrandLimit<T>(
+  limit: BrandLimit | undefined,
+  work: () => T,
+): T {
+  return limit
+    ? storage.run(
+        {
+          ...limit,
+          admittedImageIds: new Set(),
+          brandIds: Object.freeze([...limit.brandIds]),
+        },
+        work,
+      )
+    : work();
 }
 
 export function getBrandLimit(): readonly string[] | undefined {
@@ -94,6 +106,9 @@ export function narrowestLimit(
     return undefined;
   }
   const { sharedCharactersIn } = first;
+  const heldByUserId = [first, ...others].find(
+    (limit) => limit.heldByUserId,
+  )?.heldByUserId;
   return {
     brandIds: first.brandIds.filter((id) =>
       others.every((limit) => limit.brandIds.includes(id)),
@@ -102,6 +117,7 @@ export function narrowestLimit(
     others.every((limit) => limit.sharedCharactersIn === sharedCharactersIn)
       ? { sharedCharactersIn }
       : {}),
+    ...(heldByUserId ? { heldByUserId } : {}),
   };
 }
 

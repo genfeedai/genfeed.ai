@@ -20,11 +20,11 @@ import {
 import { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflows/services/workflow-generation-admission-plan.service';
 import { WorkflowNodeGraphRunnerService } from '@api/collections/workflows/services/workflow-node-graph-runner.service';
 import {
-  buildRevokedWorkflowActorMessage,
   requireRecordedWorkflowActor,
   WorkflowActorMembershipVerifier,
 } from '@api/collections/workflows/services/workflow-resume-actor.util';
 import { assertNoRetiredWorkflowModels } from '@api/collections/workflows/utils/assert-no-retired-workflow-models.util';
+import { isKeptActiveBy } from '@api/collections/workflows/utils/keeps-workflow-active.util';
 import type { RenewWorkflowFunding } from '@api/collections/workflows/utils/review-gate-funding.util';
 import { settleWorkflowStatus } from '@api/collections/workflows/utils/settle-workflow-status.util';
 import { readDelayPause } from '@api/collections/workflows/utils/workflow-delay-pause.util';
@@ -51,17 +51,6 @@ import {
 } from '@helpers/generation-eta.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-
-/**
- * A run a schedule or an event started leaves its workflow on, whatever its
- * outcome: only an active workflow answers the next one.
- */
-function isKeptActiveBy(trigger: unknown): boolean {
-  return (
-    trigger === WorkflowExecutionTrigger.SCHEDULED ||
-    trigger === WorkflowExecutionTrigger.EVENT
-  );
-}
 
 /** A failed run may be picked up again; these two may not. */
 function isSettled(status: unknown): boolean {
@@ -122,29 +111,30 @@ export class WorkflowExecutionRunnerService {
       id: executionId,
       organizationId,
     });
+    const run = {
+      executionId,
+      organizationId,
+      startedAt: delayedExecution?.startedAt ?? new Date(),
+      workflowId,
+    };
     if (isSettled(delayedExecution?.status)) {
       // Settled while it waited, for instance by a cancel: nothing to resume.
-      return this.buildSettledExecutionResult({
-        executionId,
-        organizationId,
-        startedAt: delayedExecution?.startedAt ?? new Date(),
-        workflowId,
-      });
+      return this.buildSettledExecutionResult(run);
     }
     const actorUserId = requireRecordedWorkflowActor(
       executionId,
       delayedExecution?.userId,
     );
-    if (
-      !(await this.actorMembership.isActiveMember(organizationId, actorUserId))
-    ) {
+    const refusal = await this.actorMembership.findResumeRefusal(
+      { ...delayedExecution, id: executionId, workflowId },
+      organizationId,
+      actorUserId,
+    );
+    if (refusal) {
       return this.failUnavailablePinnedExecution({
-        errorMessage: buildRevokedWorkflowActorMessage(executionId),
-        executionId,
-        organizationId,
-        startedAt: delayedExecution?.startedAt ?? new Date(),
+        ...run,
+        errorMessage: refusal,
         userId: actorUserId,
-        workflowId,
       });
     }
     const triggerEvent: TriggerEvent = {
@@ -155,12 +145,9 @@ export class WorkflowExecutionRunnerService {
       await this.loadDelayedWorkflow(jobData, delayedExecution);
     if (!pinnedWorkflowDoc) {
       return this.failUnavailablePinnedExecution({
+        ...run,
         errorMessage: unavailableMessage,
-        executionId,
-        organizationId,
-        startedAt: delayedExecution?.startedAt ?? new Date(),
-        userId: triggerEvent.userId,
-        workflowId,
+        userId: actorUserId,
       });
     }
 

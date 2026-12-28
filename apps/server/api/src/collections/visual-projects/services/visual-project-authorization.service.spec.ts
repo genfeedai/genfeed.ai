@@ -98,14 +98,13 @@ describe('visual scope authorization', () => {
     );
   });
 
-  it('scopes project and immutable revision reads to organization, brand and nondeleted rows', async () => {
+  it('scopes project reads to the organization and revision reads to the brand of the project', async () => {
     const { service, prisma } = fixture();
     await service.revision(user, 'project', 1);
     expect(prisma.visualProject.findFirst).toHaveBeenCalledWith({
       where: {
         id: 'project',
         organizationId: 'org',
-        brandId: 'brand',
         isDeleted: false,
       },
     });
@@ -129,6 +128,30 @@ describe('visual scope authorization', () => {
       }),
     );
   });
+  it.each([
+    ['opens', [{ id: 'brand' }, { id: 'second' }], true],
+    ['refuses', [{ id: 'brand' }], false],
+  ])(
+    '%s a project of a brand other than the selected one by assignment',
+    async (_verb, brands, isAllowed) => {
+      const { service, prisma } = fixture();
+      const project = { id: 'project', brandId: 'second' };
+      prisma.visualProject.findFirst.mockImplementation(async ({ where }) =>
+        where.brandId === undefined || where.brandId === project.brandId
+          ? project
+          : null,
+      );
+      prisma.member.findFirst.mockResolvedValue({
+        brands,
+        role: { key: MemberRole.USER },
+      });
+
+      const opened = service.project(user, 'project');
+
+      if (isAllowed) await expect(opened).resolves.toEqual(project);
+      else await expect(opened).rejects.toThrow('not available');
+    },
+  );
   it('denies revoked membership', async () => {
     const { service, prisma } = fixture();
     prisma.member.findFirst.mockResolvedValueOnce(null);

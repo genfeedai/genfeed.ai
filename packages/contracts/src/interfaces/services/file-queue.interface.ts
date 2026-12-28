@@ -3,7 +3,7 @@
  * Used by FileQueueService for type-safe job processing
  */
 
-import type { JobState, PostVisibility } from '../..';
+import type { CredentialPlatform, JobState, PostVisibility } from '../..';
 import type {
   IEditorRenderCorrelation,
   IEditorRenderJobParams,
@@ -27,6 +27,7 @@ export interface IFileProcessingJob {
 
 /** What one channel accepts, as the settings of a video re-encode. */
 export interface IChannelVideoTarget {
+  platform?: CredentialPlatform;
   /** Bits per second. */
   audioBitrate: number;
   /** Set only when the source frame rate is outside the channel's range. */

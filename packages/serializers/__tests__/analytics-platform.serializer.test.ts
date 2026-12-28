@@ -1,7 +1,11 @@
 import type { IPlatformComparison } from '@genfeedai/contracts/interfaces';
 import { createEntityAttributes } from '@genfeedai/helpers';
 import { analyticsPlatformAttributes } from '@serializers/attributes/common/analytics-platform.attributes';
-import { AnalyticsPlatformSerializer } from '@serializers/server/common/analytics.serializer';
+import {
+  AccountAnalyticsListSerializer,
+  AnalyticsPlatformSerializer,
+  AnalyticsTopPostSerializer,
+} from '@serializers/server/common/analytics.serializer';
 import { describe, expect, it } from 'vitest';
 
 type Document = { data: Array<{ attributes: Record<string, unknown> }> };
@@ -49,5 +53,20 @@ describe('AnalyticsPlatformSerializer', () => {
 
     expect(document.data).toHaveLength(1);
     expect(document.data[0].attributes).toEqual(row);
+  });
+});
+
+it('preserves ranking, matched count and the full audience across the wire', () => {
+  const posts = AnalyticsTopPostSerializer.serialize([
+    { id: 'p', postId: 'p', rank: 90, matchCount: 54 },
+  ]) as Document;
+  expect(posts.data[0].attributes).toMatchObject({ rank: 90, matchCount: 54 });
+  const accounts = AccountAnalyticsListSerializer.serialize({
+    id: 'all',
+    accounts: [],
+    audienceTotal: 987,
+  });
+  expect(accounts).toMatchObject({
+    data: { attributes: { audienceTotal: 987 } },
   });
 });

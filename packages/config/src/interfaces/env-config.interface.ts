@@ -258,10 +258,6 @@ export interface IEnvConfig {
 
   DEVTO_API_URL?: string;
 
-  UNIPILE_API_BASE_URL?: string;
-  UNIPILE_API_KEY?: string;
-  UNIPILE_WEBHOOK_SECRET?: string;
-
   GIPHY_API_KEY?: string;
 
   FFMPEG_MAX_CONCURRENCY?: string;

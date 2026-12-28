@@ -55,6 +55,8 @@ export class Post extends BaseEntity implements IPost {
   declare public policyViolations?: IPost['policyViolations'];
   declare public url?: string;
   declare public scheduledDate?: string | null;
+  declare public lastAttemptAt?: string | null;
+  declare public nextScheduledDate?: string | null;
   declare public timezone?: string | null;
   declare public uploadedAt: string;
   declare public publicationDate: string;

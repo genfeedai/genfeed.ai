@@ -49,6 +49,7 @@ export interface SocialReplyCampaignUpdateInput {
 }
 
 export interface SocialReplyCampaignListQuery {
+  allBrands?: boolean;
   brandId?: string;
   limit?: number;
   page?: number;

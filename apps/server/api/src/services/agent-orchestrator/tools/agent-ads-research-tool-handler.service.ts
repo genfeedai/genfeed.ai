@@ -2,6 +2,7 @@ import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { resolveGenerationBrand } from '@api/collections/brands/utils/resolve-generation-brand.util';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { AdsResearchService } from '@api/endpoints/ads-research/ads-research.service';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-optional-provider.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import {
@@ -505,6 +506,11 @@ export class AgentAdsResearchToolHandler {
     );
 
     if (!brand) {
+      if (explicitBrandId) {
+        throw new NotFoundException({
+          message: 'Brand was not found in this organization.',
+        });
+      }
       return {
         brandId: brandLookupId,
       };

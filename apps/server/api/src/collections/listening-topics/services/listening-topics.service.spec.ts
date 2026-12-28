@@ -1,696 +1,603 @@
-import { uniqueViolation } from '@api/shared/testing/unique-violation.fixture';
-
-vi.mock('@genfeedai/prisma', async () => {
-  const { canonicalPrismaMock } = await import(
-    '@api/shared/testing/prisma-mock'
-  );
-  return canonicalPrismaMock();
-});
-
 import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import {
   IN_APP_CALLERS,
   OUTSIDE_CALLERS,
 } from '@api/action-origin/youtube-app-only.testing';
-import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
-import { ListeningTopicsService } from '@api/collections/listening-topics/services/listening-topics.service';
-import { ListeningSourcePlatform } from '@genfeedai/contracts';
-import { asPrismaService } from '@libs/prisma/prisma.mock';
+import type { CreateListeningTopicDto } from '@api/collections/listening-topics/dto/create-listening-topic.dto';
+import {
+  ListeningEvidenceQueryDto,
+  ListeningTopicsQueryDto,
+} from '@api/collections/listening-topics/dto/listening-topics-query.dto';
+import type { ListeningTopicDocument } from '@api/collections/listening-topics/schemas/listening-topic.schema';
+import {
+  CONTEXT,
+  createListeningTopicsWorld,
+  type ListeningTopicsWorld,
+  NOW,
+  SCOPE,
+} from '@api/collections/listening-topics/services/listening-topics.world.testing';
+import {
+  CACHE_PATTERNS,
+  CACHE_TAGS,
+} from '@api/common/constants/cache-patterns.constants';
+import type { Row } from '@api/shared/testing/in-memory-tables';
+import { uniqueViolation } from '@api/shared/testing/unique-violation.fixture';
+import { ListeningEvidenceType } from '@genfeedai/contracts';
+
+vi.unmock('@genfeedai/prisma');
+
+const OTHER_BRAND = { brandId: 'brand-2', organizationId: 'org-1' };
+const OTHER_ORGANIZATION = { brandId: 'brand-1', organizationId: 'org-2' };
+const APP_ONLY = { response: { code: 'youtube_app_only' } };
+const DUPLICATE = 'An equivalent listening topic already exists for this brand';
+const NOT_FOUND = 'Listening topic not found';
 
 describe('ListeningTopicsService', () => {
-  const listeningTopic = {
-    count: vi.fn(),
-    create: vi.fn(),
-    findFirst: vi.fn(),
-    findMany: vi.fn(),
-    update: vi.fn(),
-  };
-  const listeningEvidence = {
-    count: vi.fn(),
-    findMany: vi.fn(),
-  };
-  const socialSource = {
-    findMany: vi.fn(),
-  };
-  const cacheInvalidationService = {
-    invalidate: vi.fn().mockResolvedValue(undefined),
-    invalidateByTags: vi.fn().mockResolvedValue(0),
-  };
-
-  let service: ListeningTopicsService;
+  let world: ListeningTopicsWorld;
 
   beforeEach(() => {
-    vi.clearAllMocks();
-    service = new ListeningTopicsService(
-      asPrismaService({
-        listeningEvidence,
-        listeningTopic,
-        socialSource,
-      }),
-      cacheInvalidationService as never,
-    );
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    world = createListeningTopicsWorld();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it('normalizes and persists an authorized topic contract', async () => {
-    socialSource.findMany.mockResolvedValue([
-      { id: 'source-1', platform: ListeningSourcePlatform.TWITTER },
+  const create = (body: Partial<CreateListeningTopicDto> = {}) =>
+    world.topics.createScoped(
+      { keywords: ['AI'], label: 'AI', sourceIds: ['x-1'], ...body },
+      CONTEXT,
+    );
+  const list = (query: Partial<ListeningTopicsQueryDto> = {}, scope = SCOPE) =>
+    world.topics.findAllScoped(
+      scope,
+      Object.assign(new ListeningTopicsQueryDto(), query),
+    );
+  const listEvidence = (
+    topicId: string,
+    query: Partial<ListeningEvidenceQueryDto> = {},
+    scope = SCOPE,
+  ) =>
+    world.topics.listEvidence(
+      topicId,
+      scope,
+      Object.assign(new ListeningEvidenceQueryDto(), query),
+    );
+  const sourceIds = ({ sources }: ListeningTopicDocument) =>
+    sources.map(({ sourceId }) => sourceId);
+  const labels = ({ docs }: { docs: ListeningTopicDocument[] }) =>
+    docs.map(({ label }) => label);
+  /** Everything stored, to show that a refusal changed nothing. */
+  const stored = () =>
+    structuredClone([
+      world.rows('listeningTopic'),
+      world.rows('listeningTopicSource'),
     ]);
-    listeningTopic.findFirst.mockResolvedValue(null);
-    listeningTopic.create.mockImplementation(async ({ data }) => ({
-      ...data,
-      id: 'topic-1',
-      sources: data.sources.create.map(
-        (source: Record<string, unknown>, index: number) => ({
-          ...source,
-          createdAt: new Date(),
-          id: `topic-source-${index + 1}`,
-          topicId: 'topic-1',
-        }),
-      ),
-    }));
+  /** Runs once, just before the given query: what another request does then. */
+  const meanwhile = (statement: string, act: () => void) => {
+    world.world.onQuery = (current) => {
+      if (current !== statement) return;
+      world.world.onQuery = () => {};
+      act();
+    };
+  };
+  /** Fills the cache and returns what is left of it. */
+  const cacheAnswers = (topicId: string) => {
+    world.cache.set(CACHE_PATTERNS.LISTENING_TOPICS_LIST('org-1'), []);
+    world.cache.set(CACHE_PATTERNS.LISTENING_TOPICS_SINGLE(topicId), []);
+    world.cache.set('page-2', [CACHE_TAGS.LISTENING_TOPICS]);
+    world.cache.set('other', ['posts']);
+    return () => [...world.cache.keys()];
+  };
 
-    const topic = await service.createScoped(
-      {
-        keywords: [' AI Agents ', 'ai agents', 'Open Source'],
+  describe('a new topic', () => {
+    it('is stored with clean words and its sources', async () => {
+      const topic = await create({
+        description: '  Who uses agents ',
+        excludedKeywords: ['Crypto', ' '],
+        keywords: ['Open Source', ' AI Agents ', 'ai agents'],
         label: ' Agent adoption ',
         languages: ['EN', 'en'],
-        sourceIds: ['source-1'],
-      },
-      { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },
-    );
+        sourceIds: ['x-1', ' instagram-1', 'x-1'],
+      });
 
-    expect(socialSource.findMany).toHaveBeenCalledWith({
-      select: { id: true, platform: true },
-      where: {
-        brandId: 'brand-1',
-        id: { in: ['source-1'] },
-        isActive: true,
-        isDeleted: false,
-        organizationId: 'org-1',
-      },
-    });
-    expect(listeningTopic.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          brandId: 'brand-1',
+      expect(world.rows('listeningTopic')).toMatchObject([
+        {
+          ...CONTEXT,
+          description: 'Who uses agents',
+          excludedKeywords: ['crypto'],
+          freshnessHours: 24,
+          id: topic.id,
+          isActive: true,
           keywords: ['ai agents', 'open source'],
           label: 'Agent adoption',
           languages: ['en'],
-          organizationId: 'org-1',
-          sources: {
-            create: [
-              {
-                platform: ListeningSourcePlatform.TWITTER,
-                sourceId: 'source-1',
-              },
-            ],
-          },
-          userId: 'user-1',
-        }),
-      }),
-    );
-    expect(topic.id).toBe('topic-1');
-    expect(cacheInvalidationService.invalidate).toHaveBeenCalledWith(
-      'listeningTopics:list:org-1',
-      'listeningTopics:single:topic-1',
-    );
-    expect(cacheInvalidationService.invalidateByTags).toHaveBeenCalledWith([
-      'listeningTopics',
-    ]);
-  });
-
-  it('returns the existing scoped topic for an identical contract', async () => {
-    socialSource.findMany.mockResolvedValue([
-      { id: 'source-1', platform: ListeningSourcePlatform.TWITTER },
-    ]);
-    listeningTopic.findFirst.mockResolvedValue({
-      id: 'topic-existing',
-      sources: [],
+        },
+      ]);
+      expect(world.rows('listeningTopicSource')).toMatchObject([
+        {
+          ...SCOPE,
+          platform: 'instagram',
+          sourceId: 'instagram-1',
+          topicId: topic.id,
+        },
+        { ...SCOPE, platform: 'twitter', sourceId: 'x-1', topicId: topic.id },
+      ]);
+      expect(sourceIds(topic)).toEqual(['instagram-1', 'x-1']);
     });
 
-    const topic = await service.createScoped(
-      {
-        keywords: ['AI'],
-        label: 'AI',
-        sourceIds: ['source-1'],
+    it('drops the cached topic lists', async () => {
+      const left = cacheAnswers('any');
+
+      await create();
+
+      expect(left()).toEqual([
+        CACHE_PATTERNS.LISTENING_TOPICS_SINGLE('any'),
+        'other',
+      ]);
+    });
+
+    it('is the one already there when it listens for the same', async () => {
+      const first = await create({ keywords: ['AI', 'agents'] });
+
+      const second = await create({
+        keywords: ['Agents', 'ai'],
+        label: 'Other name',
+      });
+
+      expect(second).toEqual(first);
+      expect(world.rows('listeningTopic')).toHaveLength(1);
+    });
+
+    it.each<[string, Partial<CreateListeningTopicDto>]>([
+      ['words', { keywords: ['agents'] }],
+      ['words to leave out', { excludedKeywords: ['crypto'] }],
+      ['languages', { languages: ['fr'] }],
+      ['age limit', { freshnessHours: 48 }],
+      ['sources', { sourceIds: ['instagram-1'] }],
+    ])('is a second one when its %s differ', async (_name, body) => {
+      await create();
+      await create(body);
+
+      expect(world.rows('listeningTopic')).toHaveLength(2);
+    });
+
+    it('can be made again after it was removed', async () => {
+      const first = await create();
+      await world.topics.removeScoped(first.id, SCOPE);
+
+      const second = await create();
+
+      expect(second.id).not.toBe(first.id);
+    });
+
+    it('is the one a request at the same time stored first', async () => {
+      const { fingerprint } = await create();
+      const [winner] = world.rows('listeningTopic');
+      winner.isDeleted = true;
+      meanwhile('listeningTopic.create', () => {
+        winner.isDeleted = false;
+      });
+      const left = cacheAnswers(String(winner.id));
+
+      const topic = await create();
+
+      expect(topic).toMatchObject({ fingerprint, id: winner.id });
+      expect(world.rows('listeningTopic')).toHaveLength(1);
+      expect(left()).toEqual(['other']);
+    });
+
+    it('answers any other storage error as it is', async () => {
+      const error = uniqueViolation('listening_topics_id_scope_key');
+      meanwhile('listeningTopic.create', () => {
+        throw error;
+      });
+
+      await expect(create()).rejects.toBe(error);
+      expect(stored().flat()).toEqual([]);
+    });
+
+    it.each<[string, Partial<CreateListeningTopicDto>, string]>([
+      ['no words', { keywords: [' '] }, 'requires at least one keyword'],
+      ['no sources', { sourceIds: [] }, 'at least one authorized source'],
+      ['no name', { label: ' ' }, 'label cannot be empty'],
+      [
+        'a source of another brand',
+        { sourceIds: ['x-1', 'other-brand'] },
+        'sources are unavailable for this brand',
+      ],
+      [
+        'a source of another organization',
+        { sourceIds: ['other-organization'] },
+        'sources are unavailable for this brand',
+      ],
+      [
+        'a source no longer followed',
+        { sourceIds: ['stopped'] },
+        'sources are unavailable for this brand',
+      ],
+      [
+        'a removed source',
+        { sourceIds: ['removed'] },
+        'sources are unavailable for this brand',
+      ],
+      [
+        'a network it cannot listen to',
+        { sourceIds: ['tiktok-1'] },
+        'Listening source platform is not supported: tiktok',
+      ],
+    ])('is refused with %s', async (_name, body, message) => {
+      world.follow('other-brand', 'twitter', OTHER_BRAND);
+      world.follow('other-organization', 'twitter', OTHER_ORGANIZATION);
+      world.follow('stopped', 'twitter', { isActive: false });
+      world.follow('removed', 'twitter', { isDeleted: true });
+      world.follow('tiktok-1', 'tiktok');
+
+      await expect(create(body)).rejects.toThrow(message);
+      expect(stored().flat()).toEqual([]);
+    });
+  });
+
+  describe('a change', () => {
+    const update = (id: string, body: Partial<CreateListeningTopicDto>) =>
+      world.topics.updateScoped(id, body, SCOPE);
+
+    it('stores what was given and keeps the rest', async () => {
+      const { id } = await create({
+        description: 'Before',
+        excludedKeywords: ['crypto'],
+        languages: ['en'],
+      });
+      const left = cacheAnswers(id);
+
+      const topic = await update(id, { keywords: ['Agents'], label: 'New' });
+
+      expect(topic).toMatchObject({
+        description: 'Before',
+        excludedKeywords: ['crypto'],
+        keywords: ['agents'],
+        label: 'New',
+        languages: ['en'],
+      });
+      expect(sourceIds(topic)).toEqual(['x-1']);
+      expect(left()).toEqual(['other']);
+    });
+
+    it('adds, removes and brings back sources, and leaves the others as they are', async () => {
+      const { id } = await create({ sourceIds: ['x-1', 'instagram-1'] });
+      const memberships = world.rows('listeningTopicSource');
+      for (const row of memberships)
+        row.collectionCursor = `last-${row.sourceId}`;
+      world.follow('x-2', 'twitter');
+
+      const without = await update(id, { sourceIds: ['x-1', 'x-2'] });
+      expect(sourceIds(without)).toEqual(['x-1', 'x-2']);
+
+      const back = await update(id, { sourceIds: ['x-1', 'instagram-1'] });
+      expect(sourceIds(back)).toEqual(['instagram-1', 'x-1']);
+      expect(memberships).toMatchObject([
+        {
+          collectionCursor: 'last-instagram-1',
+          isDeleted: false,
+          sourceId: 'instagram-1',
+        },
+        { collectionCursor: 'last-x-1', isDeleted: false, sourceId: 'x-1' },
+        { ...SCOPE, isDeleted: true, sourceId: 'x-2', topicId: id },
+      ]);
+    });
+
+    it('is refused when another topic listens for the same', async () => {
+      await create();
+      const { id } = await create({ keywords: ['agents'] });
+      const before = stored();
+
+      await expect(update(id, { keywords: ['AI'] })).rejects.toThrow(DUPLICATE);
+      expect(stored()).toEqual(before);
+    });
+
+    it('is refused when a request at the same time stored the same topic', async () => {
+      await create();
+      const { id } = await create({ keywords: ['agents'] });
+      const [winner] = world.rows('listeningTopic');
+      winner.isDeleted = true;
+      meanwhile('listeningTopic.update', () => {
+        winner.isDeleted = false;
+      });
+      const left = cacheAnswers(id);
+
+      await expect(update(id, { keywords: ['AI'] })).rejects.toThrow(DUPLICATE);
+      expect(world.rows('listeningTopic')[1].keywords).toEqual(['agents']);
+      expect(left()).toHaveLength(4);
+    });
+
+    it('answers any other storage error as it is', async () => {
+      const { id } = await create();
+      const error = uniqueViolation('listening_topics_id_scope_key');
+      meanwhile('listeningTopic.update', () => {
+        throw error;
+      });
+
+      await expect(update(id, { label: 'New' })).rejects.toBe(error);
+    });
+  });
+
+  it('removes a topic and keeps its row', async () => {
+    const { id } = await create();
+    const left = cacheAnswers(id);
+
+    await world.topics.removeScoped(id, SCOPE);
+
+    expect(world.rows('listeningTopic')).toMatchObject([
+      { id, isActive: false, isDeleted: true },
+    ]);
+    expect(left()).toEqual(['other']);
+    await expect(world.topics.findOneScoped(id, SCOPE)).rejects.toThrow(
+      NOT_FOUND,
+    );
+  });
+
+  describe.each<
+    [string, (id: string, scope: typeof SCOPE) => Promise<unknown>]
+  >([
+    [
+      'changing',
+      (id, scope) => world.topics.updateScoped(id, { label: 'New' }, scope),
+    ],
+    ['removing', (id, scope) => world.topics.removeScoped(id, scope)],
+  ])('%s a topic', (_name, act) => {
+    it.each([OTHER_BRAND, OTHER_ORGANIZATION])(
+      'finds nothing from $organizationId, $brandId',
+      async (scope) => {
+        const { id } = await create();
+        const before = stored();
+
+        await expect(act(id, scope)).rejects.toThrow(NOT_FOUND);
+        expect(stored()).toEqual(before);
       },
-      { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },
     );
 
-    expect(topic.id).toBe('topic-existing');
-    expect(listeningTopic.create).not.toHaveBeenCalled();
+    it('finds nothing when the topic is removed at the same time', async () => {
+      const { id } = await create();
+      meanwhile('listeningTopic.update', () => {
+        world.rows('listeningTopic')[0].isDeleted = true;
+      });
+      const left = cacheAnswers(id);
+
+      await expect(act(id, SCOPE)).rejects.toThrow(NOT_FOUND);
+      expect(left()).toHaveLength(4);
+    });
+
+    it('answers a lost connection as it is', async () => {
+      const { id } = await create();
+      const error = new Error('Connection lost');
+      meanwhile('listeningTopic.update', () => {
+        throw error;
+      });
+
+      await expect(act(id, SCOPE)).rejects.toBe(error);
+    });
   });
 
-  it('returns the concurrent winner when idempotent creates race', async () => {
-    socialSource.findMany.mockResolvedValue([
-      { id: 'source-1', platform: ListeningSourcePlatform.TWITTER },
-    ]);
-    listeningTopic.findFirst
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({ id: 'topic-winner', sources: [] });
-    listeningTopic.create.mockRejectedValue(
-      uniqueViolation('listening_topics_scope_fingerprint_key'),
-    );
+  describe('the topic list', () => {
+    beforeEach(async () => {
+      for (const [minute, body] of [
+        {
+          description: 'Tools for writers',
+          keywords: ['agents'],
+          label: 'One',
+        },
+        { keywords: ['video'], label: 'Two', sourceIds: ['instagram-1'] },
+        { isActive: false, keywords: ['image'], label: 'Three' },
+      ].entries()) {
+        vi.setSystemTime(new Date(NOW.getTime() + minute * 60_000));
+        await create(body);
+      }
+    });
 
-    const topic = await service.createScoped(
-      {
-        keywords: ['AI'],
-        label: 'AI',
-        sourceIds: ['source-1'],
+    it('shows one page, newest first', async () => {
+      const first = await list({ limit: 2, page: 1 });
+      expect(labels(first)).toEqual(['Three', 'Two']);
+      expect(first).toMatchObject({ limit: 2, page: 1, pages: 2, total: 3 });
+
+      expect(labels(await list({ limit: 2, page: 2 }))).toEqual(['One']);
+    });
+
+    it.each<[string, Partial<ListeningTopicsQueryDto>, string[]]>([
+      ['a source', { source: 'instagram-1' }, ['Two']],
+      ['only paused topics', { isActive: false }, ['Three']],
+      ['a part of the name', { search: 'THR' }, ['Three']],
+      ['a part of the description', { search: 'writers' }, ['One']],
+      ['a whole word', { search: ' Video ' }, ['Two']],
+      ['a part of a word', { search: 'vide' }, []],
+    ])('finds the topics for %s', async (_name, query, expected) => {
+      expect(labels(await list(query))).toEqual(expected);
+    });
+
+    it('leaves out a topic that no longer has the source', async () => {
+      const [{ id }] = (await list({ source: 'instagram-1' })).docs;
+      await world.topics.updateScoped(id, { sourceIds: ['x-1'] }, SCOPE);
+
+      expect(labels(await list({ source: 'instagram-1' }))).toEqual([]);
+    });
+
+    it('shows removed topics only when asked', async () => {
+      const [{ id }] = (await list()).docs;
+      await world.topics.removeScoped(id, SCOPE);
+
+      expect(labels(await list())).toEqual(['Two', 'One']);
+      expect(labels(await list({ isDeleted: true }))).toEqual(['Three']);
+    });
+
+    it.each([OTHER_BRAND, OTHER_ORGANIZATION])(
+      'is empty for $organizationId, $brandId',
+      async (scope) => {
+        expect(await list({}, scope)).toMatchObject({ docs: [], total: 0 });
       },
-      { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },
-    );
-
-    expect(topic.id).toBe('topic-winner');
-    expect(listeningTopic.findFirst).toHaveBeenCalledTimes(2);
-    expect(cacheInvalidationService.invalidate).toHaveBeenCalledWith(
-      'listeningTopics:list:org-1',
-      'listeningTopics:single:topic-winner',
     );
   });
 
-  it('rethrows unrelated unique violations during create', async () => {
-    const unrelatedError = uniqueViolation('listening_topics_id_scope_key');
-    socialSource.findMany.mockResolvedValue([
-      { id: 'source-1', platform: ListeningSourcePlatform.TWITTER },
-    ]);
-    listeningTopic.findFirst.mockResolvedValue(null);
-    listeningTopic.create.mockRejectedValue(unrelatedError);
+  /** One found post per source of the topic, the newest from the last source. */
+  const findPosts = (topicId: string, columns: Row = {}) => {
+    for (const [hour, source] of world.rows('listeningTopicSource').entries())
+      world.seed('listeningEvidence', {
+        ...SCOPE,
+        eventType: ListeningEvidenceType.POST,
+        id: `post-${source.sourceId}`,
+        occurredAt: new Date(NOW.getTime() + hour * 3_600_000),
+        platform: source.platform,
+        topicId,
+        topicSourceId: source.id,
+        ...columns,
+      });
+  };
+  const ids = ({ docs }: { docs: Array<{ id: string }> }) =>
+    docs.map(({ id }) => id);
 
-    await expect(
-      service.createScoped(
-        {
-          keywords: ['AI'],
-          label: 'AI',
-          sourceIds: ['source-1'],
-        },
-        { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },
-      ),
-    ).rejects.toBe(unrelatedError);
-    expect(cacheInvalidationService.invalidate).not.toHaveBeenCalled();
-  });
+  describe('the posts found for a topic', () => {
+    it('come newest first, one page at a time', async () => {
+      const { id } = await create({ sourceIds: ['x-1', 'instagram-1'] });
+      findPosts(id);
 
-  it('rejects unavailable or cross-tenant sources before writing', async () => {
-    socialSource.findMany.mockResolvedValue([]);
-
-    await expect(
-      service.createScoped(
-        {
-          keywords: ['AI'],
-          label: 'AI',
-          sourceIds: ['foreign-source'],
-        },
-        { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },
-      ),
-    ).rejects.toThrow(
-      'One or more listening sources are unavailable for this brand',
-    );
-
-    expect(listeningTopic.findFirst).not.toHaveBeenCalled();
-    expect(listeningTopic.create).not.toHaveBeenCalled();
-  });
-
-  it('rejects sources outside the listening platform contract', async () => {
-    socialSource.findMany.mockResolvedValue([
-      { id: 'source-1', platform: 'tiktok' },
-    ]);
-
-    await expect(
-      service.createScoped(
-        {
-          keywords: ['AI'],
-          label: 'AI',
-          sourceIds: ['source-1'],
-        },
-        { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },
-      ),
-    ).rejects.toThrow('Listening source platform is not supported: tiktok');
-
-    expect(listeningTopic.findFirst).not.toHaveBeenCalled();
-    expect(listeningTopic.create).not.toHaveBeenCalled();
-  });
-
-  it('updates source memberships without recreating retained sources', async () => {
-    listeningTopic.findFirst
-      .mockResolvedValueOnce({
-        description: null,
-        excludedKeywords: [],
-        freshnessHours: 24,
-        id: 'topic-1',
-        isActive: true,
-        keywords: ['ai'],
-        label: 'AI',
-        languages: ['en'],
-        sources: [{ sourceId: 'source-1' }, { sourceId: 'source-2' }],
-      })
-      .mockResolvedValueOnce(null);
-    socialSource.findMany.mockResolvedValue([
-      { id: 'source-1', platform: ListeningSourcePlatform.TWITTER },
-      { id: 'source-3', platform: ListeningSourcePlatform.REDDIT },
-    ]);
-    listeningTopic.update.mockResolvedValue({
-      id: 'topic-1',
-      sources: [],
+      expect(ids(await listEvidence(id))).toEqual([
+        'post-x-1',
+        'post-instagram-1',
+      ]);
+      const second = await listEvidence(id, { limit: 1, page: 2 });
+      expect(ids(second)).toEqual(['post-instagram-1']);
+      expect(second).toMatchObject({ pages: 2, total: 2 });
     });
 
-    await service.updateScoped(
-      'topic-1',
-      { sourceIds: ['source-1', 'source-3'] },
-      { brandId: 'brand-1', organizationId: 'org-1' },
-    );
+    it('can be those of one source or one kind', async () => {
+      const { id } = await create({ sourceIds: ['x-1', 'instagram-1'] });
+      findPosts(id);
 
-    expect(listeningTopic.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          sources: {
-            updateMany: {
-              data: { isDeleted: true },
-              where: {
-                isDeleted: false,
-                sourceId: { in: ['source-2'] },
-              },
-            },
-            upsert: [
-              {
-                create: {
-                  platform: ListeningSourcePlatform.REDDIT,
-                  sourceId: 'source-3',
-                },
-                update: {
-                  isDeleted: false,
-                  platform: ListeningSourcePlatform.REDDIT,
-                },
-                where: {
-                  topicId_sourceId: {
-                    sourceId: 'source-3',
-                    topicId: 'topic-1',
-                  },
-                },
-              },
-            ],
-          },
-        }),
-        where: {
-          brandId: 'brand-1',
-          id: 'topic-1',
-          isDeleted: false,
-          organizationId: 'org-1',
-        },
-      }),
-    );
-    expect(cacheInvalidationService.invalidate).toHaveBeenCalledWith(
-      'listeningTopics:list:org-1',
-      'listeningTopics:single:topic-1',
-    );
-  });
-
-  it('maps a concurrent fingerprint update race to a conflict', async () => {
-    listeningTopic.findFirst
-      .mockResolvedValueOnce({
-        description: null,
-        excludedKeywords: [],
-        freshnessHours: 24,
-        id: 'topic-1',
-        isActive: true,
-        keywords: ['ai'],
-        label: 'AI',
-        languages: ['en'],
-        sources: [{ sourceId: 'source-1' }],
-      })
-      .mockResolvedValueOnce(null);
-    socialSource.findMany.mockResolvedValue([
-      { id: 'source-1', platform: ListeningSourcePlatform.TWITTER },
-    ]);
-    listeningTopic.update.mockRejectedValue(
-      uniqueViolation('listening_topics_scope_fingerprint_key'),
-    );
-
-    await expect(
-      service.updateScoped(
-        'topic-1',
-        { label: 'Updated' },
-        { brandId: 'brand-1', organizationId: 'org-1' },
-      ),
-    ).rejects.toThrow(
-      'An equivalent listening topic already exists for this brand',
-    );
-    expect(cacheInvalidationService.invalidate).not.toHaveBeenCalled();
-  });
-
-  it('rethrows unrelated unique violations during update', async () => {
-    const unrelatedError = uniqueViolation('listening_topics_id_scope_key');
-    listeningTopic.findFirst
-      .mockResolvedValueOnce({
-        description: null,
-        excludedKeywords: [],
-        freshnessHours: 24,
-        id: 'topic-1',
-        isActive: true,
-        keywords: ['ai'],
-        label: 'AI',
-        languages: ['en'],
-        sources: [{ sourceId: 'source-1' }],
-      })
-      .mockResolvedValueOnce(null);
-    socialSource.findMany.mockResolvedValue([
-      { id: 'source-1', platform: ListeningSourcePlatform.TWITTER },
-    ]);
-    listeningTopic.update.mockRejectedValue(unrelatedError);
-
-    await expect(
-      service.updateScoped(
-        'topic-1',
-        { label: 'Updated' },
-        { brandId: 'brand-1', organizationId: 'org-1' },
-      ),
-    ).rejects.toBe(unrelatedError);
-  });
-
-  it('maps a concurrent topic removal during update to not found', async () => {
-    listeningTopic.findFirst
-      .mockResolvedValueOnce({
-        description: null,
-        excludedKeywords: [],
-        freshnessHours: 24,
-        id: 'topic-1',
-        isActive: true,
-        keywords: ['ai'],
-        label: 'AI',
-        languages: ['en'],
-        sources: [{ sourceId: 'source-1' }],
-      })
-      .mockResolvedValueOnce(null);
-    socialSource.findMany.mockResolvedValue([
-      { id: 'source-1', platform: ListeningSourcePlatform.TWITTER },
-    ]);
-    listeningTopic.update.mockRejectedValue(
-      Object.assign(new Error('Record not found'), { code: 'P2025' }),
-    );
-
-    await expect(
-      service.updateScoped(
-        'topic-1',
-        { label: 'Updated' },
-        { brandId: 'brand-1', organizationId: 'org-1' },
-      ),
-    ).rejects.toThrow('Listening topic not found');
-    expect(cacheInvalidationService.invalidate).not.toHaveBeenCalled();
-  });
-
-  it('soft-deletes a topic through a tenant-scoped write', async () => {
-    listeningTopic.findFirst.mockResolvedValue({
-      id: 'topic-1',
-      sources: [],
-    });
-    listeningTopic.update.mockResolvedValue({
-      id: 'topic-1',
-      isDeleted: true,
-      sources: [],
+      expect(ids(await listEvidence(id, { source: 'x-1' }))).toEqual([
+        'post-x-1',
+      ]);
+      expect(
+        ids(await listEvidence(id, { eventType: ListeningEvidenceType.REPLY })),
+      ).toEqual([]);
     });
 
-    await service.removeScoped('topic-1', {
-      brandId: 'brand-1',
-      organizationId: 'org-1',
+    it('leave out a source the topic no longer has, and removed posts', async () => {
+      const { id } = await create({ sourceIds: ['x-1', 'instagram-1'] });
+      findPosts(id);
+      await world.topics.updateScoped(id, { sourceIds: ['x-1'] }, SCOPE);
+      expect(ids(await listEvidence(id))).toEqual(['post-x-1']);
+
+      for (const row of world.rows('listeningEvidence')) row.isDeleted = true;
+      expect(ids(await listEvidence(id))).toEqual([]);
     });
 
-    expect(listeningTopic.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: { isActive: false, isDeleted: true },
-        where: {
-          brandId: 'brand-1',
-          id: 'topic-1',
-          isDeleted: false,
-          organizationId: 'org-1',
-        },
-      }),
-    );
-    expect(cacheInvalidationService.invalidate).toHaveBeenCalledWith(
-      'listeningTopics:list:org-1',
-      'listeningTopics:single:topic-1',
-    );
-  });
+    it('are those of this topic only', async () => {
+      const { id } = await create();
+      findPosts('another-topic');
 
-  it('maps a concurrent topic removal during delete to not found', async () => {
-    listeningTopic.findFirst.mockResolvedValue({
-      id: 'topic-1',
-      sources: [],
+      expect(await listEvidence(id)).toMatchObject({ docs: [], total: 0 });
     });
-    listeningTopic.update.mockRejectedValue(
-      Object.assign(new Error('Record not found'), { code: 'P2025' }),
-    );
 
-    await expect(
-      service.removeScoped('topic-1', {
-        brandId: 'brand-1',
-        organizationId: 'org-1',
-      }),
-    ).rejects.toThrow('Listening topic not found');
-    expect(cacheInvalidationService.invalidate).not.toHaveBeenCalled();
-  });
+    it.each([OTHER_BRAND, OTHER_ORGANIZATION])(
+      'are not shown to $organizationId, $brandId',
+      async (scope) => {
+        const { id } = await create();
+        findPosts(id);
 
-  it('excludes soft-deleted memberships from source-filtered topics', async () => {
-    listeningTopic.findMany.mockResolvedValue([]);
-    listeningTopic.count.mockResolvedValue(0);
-
-    await service.findAllScoped(
-      { brandId: 'brand-1', organizationId: 'org-1' },
-      { source: 'source-1' } as never,
-    );
-
-    expect(listeningTopic.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          sources: {
-            some: {
-              isDeleted: false,
-              sourceId: 'source-1',
-            },
-          },
-        }),
-      }),
-    );
-  });
-
-  it('lists evidence only after proving topic ownership', async () => {
-    listeningTopic.findFirst.mockResolvedValue({
-      id: 'topic-1',
-      sources: [],
-    });
-    listeningEvidence.findMany.mockResolvedValue([{ id: 'evidence-1' }]);
-    listeningEvidence.count.mockResolvedValue(1);
-
-    const result = await service.listEvidence(
-      'topic-1',
-      { brandId: 'brand-1', organizationId: 'org-1' },
-      {
-        limit: 25,
-        page: 1,
-        pagination: true,
-        source: 'source-1',
-      } as never,
-    );
-
-    expect(listeningTopic.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          brandId: 'brand-1',
-          id: 'topic-1',
-          isDeleted: false,
-          organizationId: 'org-1',
-        },
-      }),
-    );
-    expect(listeningEvidence.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          brandId: 'brand-1',
-          organizationId: 'org-1',
-          topicId: 'topic-1',
-          topicSource: {
-            isDeleted: false,
-            sourceId: 'source-1',
-          },
-        }),
-      }),
-    );
-    expect(result.total).toBe(1);
-  });
-
-  it('excludes evidence from soft-deleted source memberships by default', async () => {
-    listeningTopic.findFirst.mockResolvedValue({
-      id: 'topic-1',
-      sources: [],
-    });
-    listeningEvidence.findMany.mockResolvedValue([]);
-    listeningEvidence.count.mockResolvedValue(0);
-
-    await service.listEvidence(
-      'topic-1',
-      { brandId: 'brand-1', organizationId: 'org-1' },
-      {} as never,
-    );
-
-    expect(listeningEvidence.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          topicSource: {
-            isDeleted: false,
-          },
-        }),
-      }),
+        await expect(listEvidence(id, {}, scope)).rejects.toThrow(NOT_FOUND);
+      },
     );
   });
 
   describe('YouTube stays in the Genfeed app', () => {
-    const scope = { brandId: 'brand-1', organizationId: 'org-1' };
-    const x = {
-      id: 'x-1',
-      platform: ListeningSourcePlatform.TWITTER,
-      sourceId: 'x-1',
-    };
-    const youtube = {
-      id: 'yt-1',
-      platform: ListeningSourcePlatform.YOUTUBE,
-      sourceId: 'yt-1',
-    };
-    const contract = { keywords: ['ai'], label: 'AI' };
+    const createMixed = () => create({ sourceIds: ['x-1', 'youtube-1'] });
 
-    /** A topic read that honours the platform filter on its sources. */
-    const storeTopic = (sources: Array<typeof x>) => {
-      const read = (args: {
-        include?: { sources: { where: { platform?: { not: string } } } };
-        where: { id?: unknown };
-      }) =>
-        typeof args.where.id === 'string'
-          ? {
-              ...contract,
-              description: null,
-              excludedKeywords: [],
-              freshnessHours: 24,
-              id: 'topic-1',
-              isActive: true,
-              languages: [],
-              sources: rowsMatchingPlatformWhere(
-                sources,
-                args.include?.sources.where,
-              ),
-            }
-          : null;
-      listeningTopic.findFirst.mockImplementation(async (args) => read(args));
-      listeningTopic.update.mockImplementation(async (args) => read(args));
-      socialSource.findMany.mockImplementation(async ({ where }) =>
-        [x, youtube].filter(({ id }) => where.id.in.includes(id)),
-      );
-    };
+    describe.each(OUTSIDE_CALLERS)('for %s', (_name, origin) => {
+      const outside = <Result>(run: () => Promise<Result>) =>
+        runWithActionOrigin(origin, run);
 
-    it.each(OUTSIDE_CALLERS)(
-      'refuses a YouTube source in a new topic and in an update for %s',
-      async (_name, origin) => {
-        storeTopic([x]);
+      it('refuses a YouTube source in a new topic and in a change', async () => {
+        const { id } = await create();
+        const before = stored();
 
+        await expect(outside(createMixed)).rejects.toMatchObject(APP_ONLY);
         await expect(
-          runWithActionOrigin(origin, () =>
-            service.createScoped(
-              { ...contract, sourceIds: ['x-1', 'yt-1'] },
-              { ...scope, userId: 'user-1' },
+          outside(() =>
+            world.topics.updateScoped(
+              id,
+              { sourceIds: ['x-1', 'youtube-1'] },
+              SCOPE,
             ),
           ),
-        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
-        await expect(
-          runWithActionOrigin(origin, () =>
-            service.updateScoped(
-              'topic-1',
-              { sourceIds: ['x-1', 'yt-1'] },
-              scope,
-            ),
-          ),
-        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
-      },
-    );
+        ).rejects.toMatchObject(APP_ONLY);
+        expect(stored()).toEqual(before);
+      });
 
-    it.each(OUTSIDE_CALLERS)(
-      'refuses to change or remove a YouTube-only topic for %s',
-      async (_name, origin) => {
-        storeTopic([youtube]);
+      it('refuses to change or remove a YouTube-only topic', async () => {
+        const { id } = await create({ sourceIds: ['youtube-1'] });
+        const before = stored();
 
         await expect(
-          runWithActionOrigin(origin, () =>
-            service.updateScoped('topic-1', { isActive: false }, scope),
+          outside(() =>
+            world.topics.updateScoped(id, { isActive: false }, SCOPE),
           ),
-        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+        ).rejects.toMatchObject(APP_ONLY);
         await expect(
-          runWithActionOrigin(origin, () =>
-            service.removeScoped('topic-1', scope),
-          ),
-        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
-      },
-    );
+          outside(() => world.topics.removeScoped(id, SCOPE)),
+        ).rejects.toMatchObject(APP_ONLY);
+        expect(stored()).toEqual(before);
+      });
 
-    it.each(OUTSIDE_CALLERS)(
-      'reads a mixed topic without its YouTube source for %s',
-      async (_name, origin) => {
-        storeTopic([x, youtube]);
+      it('shows a mixed topic without its YouTube source and posts', async () => {
+        const { id } = await createMixed();
+        findPosts(id);
 
-        const topic = await runWithActionOrigin(origin, () =>
-          service.findOneScoped('topic-1', scope),
+        const topic = await outside(() =>
+          world.topics.findOneScoped(id, SCOPE),
+        );
+        const listed = await outside(() => list());
+        const byYouTube = await outside(() => list({ source: 'youtube-1' }));
+        const posts = await outside(() => listEvidence(id));
+
+        expect(sourceIds(topic)).toEqual(['x-1']);
+        expect(listed.docs.map(sourceIds)).toEqual([['x-1']]);
+        expect(byYouTube.docs).toEqual([]);
+        expect(ids(posts)).toEqual(['post-x-1']);
+        expect(posts.total).toBe(1);
+      });
+
+      it('changes a mixed topic and keeps the YouTube source it cannot see', async () => {
+        const { id } = await createMixed();
+
+        const topic = await outside(() =>
+          world.topics.updateScoped(id, { sourceIds: ['instagram-1'] }, SCOPE),
         );
 
-        expect(topic.sources.map(({ sourceId }) => sourceId)).toEqual(['x-1']);
-      },
-    );
-
-    it.each(OUTSIDE_CALLERS)(
-      'updates a mixed topic and keeps the YouTube source it cannot see for %s',
-      async (_name, origin) => {
-        storeTopic([x, youtube]);
-
-        const topic = await runWithActionOrigin(origin, () =>
-          service.updateScoped('topic-1', { sourceIds: ['x-1'] }, scope),
-        );
-
-        expect(topic.sources.map(({ sourceId }) => sourceId)).toEqual(['x-1']);
-        const [{ data }] = listeningTopic.update.mock.calls[0];
-        expect(data.sources).toBeUndefined();
-      },
-    );
-
-    it.each(OUTSIDE_CALLERS)(
-      'lists evidence without YouTube for %s',
-      async (_name, origin) => {
-        storeTopic([x, youtube]);
-        listeningEvidence.findMany.mockImplementation(async ({ where }) =>
-          rowsMatchingPlatformWhere([x, youtube], where),
-        );
-        listeningEvidence.count.mockImplementation(
-          async ({ where }) =>
-            rowsMatchingPlatformWhere([x, youtube], where).length,
-        );
-
-        const result = await runWithActionOrigin(origin, () =>
-          service.listEvidence('topic-1', scope, {} as never),
-        );
-
-        expect(result.docs.map(({ id }) => id)).toEqual(['x-1']);
-        expect(result.total).toBe(1);
-      },
-    );
+        expect(sourceIds(topic)).toEqual(['instagram-1']);
+        expect(sourceIds(await world.topics.findOneScoped(id, SCOPE))).toEqual([
+          'youtube-1',
+          'instagram-1',
+        ]);
+      });
+    });
 
     it.each(IN_APP_CALLERS)(
-      'still reads, changes and removes YouTube sources for %s',
+      'shows, changes and removes YouTube sources for %s',
       async (_name, origin) => {
-        storeTopic([x, youtube]);
-
         await runWithActionOrigin(origin, async () => {
-          const topic = await service.findOneScoped('topic-1', scope);
-          expect(topic.sources.map(({ sourceId }) => sourceId)).toEqual([
-            'x-1',
-            'yt-1',
-          ]);
-          await service.updateScoped('topic-1', { sourceIds: ['x-1'] }, scope);
-        });
+          const { id } = await createMixed();
+          findPosts(id);
 
-        const [{ data }] = listeningTopic.update.mock.calls[0];
-        expect(data.sources.updateMany.where.sourceId.in).toEqual(['yt-1']);
+          expect(ids(await listEvidence(id))).toEqual([
+            'post-youtube-1',
+            'post-x-1',
+          ]);
+          const topic = await world.topics.updateScoped(
+            id,
+            { sourceIds: ['x-1'] },
+            SCOPE,
+          );
+          expect(sourceIds(topic)).toEqual(['x-1']);
+        });
       },
     );
   });

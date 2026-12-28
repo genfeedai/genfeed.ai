@@ -4,6 +4,7 @@ type KeptPages = Readonly<Record<string, boolean>>;
 
 const DEFAULT_KEPT_PAGES: KeptPages = {
   analytics: true,
+  approvals: true,
   library: true,
   publishing: true,
 };
@@ -66,6 +67,9 @@ function createDevicePreference<Value>(
       emit();
     },
     use: () => useSyncExternalStore(subscribe, get, () => fallback),
+    // Size-dependent rows wait for storage rather than painting the wrong layout.
+    useClientValue: () =>
+      useSyncExternalStore<Value | null>(subscribe, get, () => null),
   };
 }
 
@@ -106,3 +110,12 @@ export function setSidebarPageOrder(pageIds: readonly string[]): void {
 
 export const useSidebarKeptPages = keptPages.use;
 export const useSidebarPageOrder = pageOrder.use;
+
+const threadRowSize = createDevicePreference<'large' | 'compact'>(
+  'genfeed:sidebar:thread-row-size',
+  'large',
+  (stored) => (stored === 'compact' ? 'compact' : 'large'),
+);
+
+export const useThreadRowSize = threadRowSize.useClientValue;
+export const setThreadRowSize = threadRowSize.set;

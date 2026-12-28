@@ -131,4 +131,25 @@ describe('AgentAcpPermissionStack', () => {
       );
     },
   );
+
+  it('asks about every browser action again: there is no standing permission', () => {
+    const [permission] = useAgentChatStore.getState().pendingAcpPermissions;
+    useAgentChatStore.setState({
+      pendingAcpPermissions: [
+        {
+          ...permission,
+          commandPreview: 'We ship on Friday.',
+          kind: 'browser',
+          title: 'Click "Post" on x.com',
+        },
+      ],
+    });
+    render(<AgentAcpPermissionStack />);
+
+    expect(screen.getByText('Allow this in the browser?')).toBeInTheDocument();
+    expect(screen.getByText('We ship on Friday.')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Always in workspace' }),
+    ).not.toBeInTheDocument();
+  });
 });

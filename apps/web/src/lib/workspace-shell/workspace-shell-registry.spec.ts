@@ -221,9 +221,9 @@ describe('workspace shell trusted registry', () => {
     ],
     [
       '/acme/moonrise/discovery/trends/trend-1',
-      'Trend Detail',
+      'Trend',
       'Trends',
-      '/discovery/trends',
+      '/discovery/trends?source=trends',
     ],
     [
       '/acme/moonrise/discovery/news/feeds',
@@ -316,12 +316,12 @@ describe('workspace shell trusted registry', () => {
     });
   });
 
-  it('keeps the content desk breadcrumb nested under Posts for /acme/moonrise/publishing/posts/post-1', () => {
+  it('keeps the post breadcrumb nested under Posts for /acme/moonrise/publishing/posts/post-1', () => {
     expect(
       resolveWorkspaceShellRoute('/acme/moonrise/publishing/posts/post-1')
         ?.breadcrumb,
     ).toEqual({
-      leafLabel: 'Content',
+      leafLabel: 'Post',
       parentHref: '/publishing/posts',
       parentLabel: 'Posts',
       rootHref: '/publishing/overview',

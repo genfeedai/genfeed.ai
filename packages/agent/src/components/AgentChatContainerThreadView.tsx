@@ -3,6 +3,7 @@
 import { AgentChatTimeline } from '@genfeedai/agent/components/AgentChatTimeline';
 import { AgentInputRequestOverlay } from '@genfeedai/agent/components/AgentInputRequestOverlay';
 import type { AgentPlanDecision } from '@genfeedai/agent/components/AgentPlanCard';
+import { AgentThreadQuote } from '@genfeedai/agent/components/AgentThreadQuote';
 import { AgentWorkObjects } from '@genfeedai/agent/components/AgentWorkObjects';
 import {
   AGENT_CONVERSATION_SCROLL_CLASS,
@@ -180,31 +181,33 @@ export function AgentChatContainerThreadView({
 
           <AgentWorkObjects apiService={apiService} isReadOnly={isReadOnly} />
 
-          <AgentChatTimeline
-            timeline={timeline}
-            latestProposedPlan={latestProposedPlan}
-            planActions={planActions}
-            planDecision={planDecision}
-            planFooterMessage={followUpTaskMessage}
-            pendingUiActions={pendingUiActions}
-            isGenerating={isGenerating}
-            isStreamingActive={isStreamingActive}
-            isBusy={isBusy}
-            isReadOnly={isReadOnly}
-            highlightedMessageId={highlightedMessageId}
-            apiService={apiService}
-            messagesEndRef={messagesEndRef}
-            onCopy={onCopy}
-            onRetry={onRetry}
-            onRegenerate={onRegenerate}
-            onRetryLastFailedRun={onRetryLastFailedRun}
-            onOAuthConnect={onOAuthConnect}
-            onBrandCreate={onBrandCreate}
-            onOpenInStudio={onOpenInStudio}
-            onSelectIngredient={onIngredientSelect}
-            onUiAction={onUiAction}
-            hasDockedGenerationCard={hasDockedGenerationCard}
-          />
+          <AgentThreadQuote isReadOnly={isReadOnly}>
+            <AgentChatTimeline
+              timeline={timeline}
+              latestProposedPlan={latestProposedPlan}
+              planActions={planActions}
+              planDecision={planDecision}
+              planFooterMessage={followUpTaskMessage}
+              pendingUiActions={pendingUiActions}
+              isGenerating={isGenerating}
+              isStreamingActive={isStreamingActive}
+              isBusy={isBusy}
+              isReadOnly={isReadOnly}
+              highlightedMessageId={highlightedMessageId}
+              apiService={apiService}
+              messagesEndRef={messagesEndRef}
+              onCopy={onCopy}
+              onRetry={onRetry}
+              onRegenerate={onRegenerate}
+              onRetryLastFailedRun={onRetryLastFailedRun}
+              onOAuthConnect={onOAuthConnect}
+              onBrandCreate={onBrandCreate}
+              onOpenInStudio={onOpenInStudio}
+              onSelectIngredient={onIngredientSelect}
+              onUiAction={onUiAction}
+              hasDockedGenerationCard={hasDockedGenerationCard}
+            />
+          </AgentThreadQuote>
         </div>
       </div>
 

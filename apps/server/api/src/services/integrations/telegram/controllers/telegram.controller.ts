@@ -1,6 +1,5 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TelegramVerifyDto } from '@api/services/integrations/telegram/dto/telegram-connect.dto';
@@ -14,7 +13,6 @@ import {
   Post,
 } from '@nestjs/common';
 
-@AssignedBrandsOnly('content')
 @Controller('services/telegram')
 export class TelegramController {
   constructor(

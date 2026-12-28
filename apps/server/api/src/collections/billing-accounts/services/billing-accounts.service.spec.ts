@@ -1,6 +1,10 @@
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
+import { BillingPayerService } from '@api/collections/billing-accounts/services/billing-payer.service';
+import type { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { PlanLimitExceededException } from '@api/exceptions/business-logic.exception';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { CheckoutCustomerService } from '@api/services/integrations/stripe/services/checkout-customer.service';
+import type { OrganizationBillingAccountService } from '@api/services/integrations/stripe/services/organization-billing-account.service';
 import {
   BillingAccountBudgetPolicy,
   BillingAccountMemberRole,
@@ -12,6 +16,7 @@ import {
   SubscriptionTier,
 } from '@genfeedai/contracts';
 import { REFERRAL_REWARD_REVERSAL_REFERENCE_TYPE } from '@genfeedai/contracts/constants';
+import type { ISubscriptionsService } from '@genfeedai/contracts/interfaces/billing';
 import { PRISMA_MODEL_METADATA, type Prisma } from '@genfeedai/prisma';
 import { BillingAccountSerializer } from '@genfeedai/serializers';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -254,6 +259,8 @@ function world() {
     createMockLogger(),
   );
 
+  const payer = new BillingPayerService(asPrismaService(prisma));
+
   const seed = (name: string, row: Row) => {
     tables[name]?.push({ isDeleted: false, ...row });
   };
@@ -323,6 +330,7 @@ function world() {
     races,
     rows: (name: string) => structuredClone(tables[name] ?? []),
     seed,
+    payer,
     service,
     transactions,
     wallet: (id: string, overrides: Row = {}) =>
@@ -445,6 +453,232 @@ describe('BillingAccountsService', () => {
         ),
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
+  });
+
+  describe('requirePurchaser', () => {
+    it.each([MemberRole.OWNER, MemberRole.ADMIN])(
+      'lets a workspace %s spend',
+      async (role) => {
+        const w = sharedAccount();
+        w.orgRole('org_1', 'buyer', role);
+
+        await expect(
+          w.payer.requirePurchaser('org_1', 'buyer'),
+        ).resolves.toBeUndefined();
+      },
+    );
+
+    it.each<[string, (w: World) => void]>([
+      ['a plain member', () => undefined],
+      [
+        'a member who owns the billing account',
+        (w) => w.billingRole('ba_1', 'buyer', BillingAccountMemberRole.OWNER),
+      ],
+      [
+        'an owner of another workspace',
+        (w) => w.orgRole('org_2', 'buyer', MemberRole.OWNER),
+      ],
+    ])('tells %s who can', async (_name, arrange) => {
+      const w = sharedAccount();
+      w.orgRole('org_1', 'buyer', MemberRole.CREATOR);
+      arrange(w);
+
+      const refused = w.payer.requirePurchaser('org_1', 'buyer');
+
+      await expect(refused).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(refused).rejects.toThrow(
+        'An owner or admin of this workspace can do this.',
+      );
+    });
+
+    it('refuses a person who is not a member', async () => {
+      await expect(
+        sharedAccount().payer.requirePurchaser('org_1', 'stranger'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+  });
+
+  describe('requirePayer', () => {
+    const pay = (w: World, billingAccountId: string | null = 'ba_1') =>
+      w.payer.requirePayer({
+        billingAccountId,
+        organizationId: 'org_1',
+        userId: 'payer',
+      });
+
+    it.each([MemberRole.OWNER, MemberRole.ADMIN])(
+      'lets a workspace %s without a billing role pay, and gives none',
+      async (role) => {
+        const w = sharedAccount();
+        w.orgRole('org_1', 'payer', role);
+
+        await expect(pay(w)).resolves.toBeUndefined();
+        await expect(
+          w.service.requireRole(
+            'ba_1',
+            'payer',
+            BillingAccountMemberRole.VIEWER,
+          ),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+      },
+    );
+
+    it('lets a member who administers billing pay', async () => {
+      const w = sharedAccount();
+      w.orgRole('org_1', 'payer', MemberRole.CREATOR);
+      w.billingRole('ba_1', 'payer', BillingAccountMemberRole.ADMINISTRATOR);
+
+      await expect(pay(w)).resolves.toBeUndefined();
+    });
+
+    it.each<[string, string | null, (w: World) => void]>([
+      ['a plain member', 'ba_1', () => undefined],
+      [
+        'a plain member before there is a billing account',
+        null,
+        () => undefined,
+      ],
+      [
+        'a member who may only view billing',
+        'ba_1',
+        (w) => w.billingRole('ba_1', 'payer', BillingAccountMemberRole.VIEWER),
+      ],
+      [
+        'an owner of another workspace',
+        'ba_1',
+        (w) => w.orgRole('org_2', 'payer', MemberRole.OWNER),
+      ],
+    ])('refuses %s', async (_name, billingAccountId, arrange) => {
+      const w = sharedAccount();
+      w.orgRole('org_1', 'payer', MemberRole.CREATOR);
+      arrange(w);
+
+      await expect(pay(w, billingAccountId)).rejects.toThrow(
+        'An owner or admin of this workspace can do this.',
+      );
+    });
+  });
+
+  describe('the first plan of a workspace', () => {
+    /** The real checkout setup; only Stripe and the plan record are stand-ins. */
+    async function payFirstPlan(
+      w: World,
+      userId: string,
+      whileLoading: () => void = () => undefined,
+    ) {
+      const checkout = new CheckoutCustomerService(
+        {
+          createForOrganization: async () => ({
+            customerId: 'customer_1',
+            id: 'subscription_1',
+          }),
+          findByOrganizationId: async () => null,
+        } as unknown as ISubscriptionsService,
+        {
+          findOne: async ({ id }: { id: string }) => {
+            const row = w.rows('organization').find((org) => org.id === id);
+            whileLoading();
+            return row ?? null;
+          },
+        } as unknown as OrganizationsService,
+        {
+          resolveOrProvision: async () => ({
+            customerId: 'customer_1',
+            stripeCustomerId: 'cus_1',
+          }),
+        } as unknown as OrganizationBillingAccountService,
+        w.service,
+        w.payer,
+      );
+      return checkout.resolveCustomer({ organizationId: 'org_new', userId });
+    }
+
+    const billingOwners = (w: World) =>
+      w
+        .rows('billingAccountMember')
+        .filter((row) => !row.isDeleted)
+        .map((row) => `${row.userId} ${row.role}`);
+
+    it('can be paid by the new customer who created it, before it has a billing account', async () => {
+      const w = world();
+      w.organization('org_new', null);
+      w.orgRole('org_new', 'creator', MemberRole.OWNER);
+
+      await expect(payFirstPlan(w, 'creator')).resolves.toEqual({
+        canManageBilling: true,
+        stripeCustomerId: 'cus_1',
+      });
+      expect(organizationAccount(w, 'org_new')).toEqual(expect.any(String));
+      expect(billingOwners(w)).toEqual(['creator OWNER']);
+    });
+
+    /** What claiming leaves behind: the agent's placeholder is out, the person is in. */
+    function claimedWorkspace(billingAccountId: string | null): World {
+      const w = world();
+      w.organization('org_new', billingAccountId);
+      w.orgRole('org_new', 'placeholder', MemberRole.OWNER);
+      w.patch('member', 'member_org_new_placeholder', {
+        isActive: false,
+        isDeleted: true,
+      });
+      w.orgRole('org_new', 'claimer', MemberRole.OWNER);
+      if (billingAccountId) {
+        w.account(billingAccountId, {
+          status: BillingAccountStatus.UNPROVISIONED,
+        });
+        w.link(billingAccountId, 'org_new');
+        w.billingRole(
+          billingAccountId,
+          'placeholder',
+          BillingAccountMemberRole.OWNER,
+          { isDeleted: true },
+        );
+        w.billingRole(
+          billingAccountId,
+          'claimer',
+          BillingAccountMemberRole.OWNER,
+        );
+      }
+      return w;
+    }
+
+    it('refuses a billing administrator whose account was replaced meanwhile', async () => {
+      const w = world();
+      for (const id of ['ba_old', 'ba_new']) w.account(id);
+      w.organization('org_new', 'ba_old');
+      w.orgRole('org_new', 'bookkeeper', MemberRole.CREATOR);
+      w.billingRole(
+        'ba_old',
+        'bookkeeper',
+        BillingAccountMemberRole.ADMINISTRATOR,
+      );
+
+      await expect(
+        payFirstPlan(w, 'bookkeeper', () =>
+          w.patch('organization', 'org_new', { billingAccountId: 'ba_new' }),
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it.each([
+      ['with', 'ba_agent'],
+      ['without', null],
+    ])(
+      'can be paid by whoever claimed an agent-made workspace %s a billing account',
+      async (_label, billingAccountId) => {
+        const w = claimedWorkspace(billingAccountId);
+
+        await expect(payFirstPlan(w, 'claimer')).resolves.toEqual({
+          canManageBilling: true,
+          stripeCustomerId: 'cus_1',
+        });
+        expect(billingOwners(w)).toEqual(['claimer OWNER']);
+        // The agent's own account can no longer pay for it.
+        await expect(payFirstPlan(w, 'placeholder')).rejects.toBeInstanceOf(
+          ForbiddenException,
+        );
+      },
+    );
   });
 
   describe('linkOrganization', () => {
@@ -727,6 +961,29 @@ describe('BillingAccountsService', () => {
           organizationId: 'org_9',
         }),
       ]);
+    });
+
+    it('lets the person who signed up make the first payment', async () => {
+      const w = newOrganization();
+
+      const account = await w.service.ensureForOrganization({
+        organizationId: 'org_9',
+        planTier: SubscriptionTier.FREE,
+        userId: 'user_9',
+      });
+
+      await expect(
+        w.service.requireRole(
+          account.id,
+          'user_9',
+          BillingAccountMemberRole.ADMINISTRATOR,
+        ),
+      ).resolves.toBe(BillingAccountMemberRole.OWNER);
+      await expect(
+        w.payer.requirePurchaser('org_9', 'user_9'),
+      ).resolves.toBeUndefined();
+      const snapshot = await w.service.getSnapshot('org_9', 'user_9');
+      expect(snapshot.capabilities.canCheckout).toBe(true);
     });
 
     it('labels a new account as asked', async () => {
@@ -1331,6 +1588,26 @@ describe('BillingAccountsService', () => {
         });
       },
     );
+
+    it('lets a workspace admin without a billing role check out, and nothing else', async () => {
+      const w = reporting();
+      w.orgRole('org_1', 'user_admin', MemberRole.ADMIN);
+
+      const snapshot = await w.service.getSnapshot('org_1', 'user_admin');
+
+      expect(snapshot).toMatchObject({
+        callerRole: null,
+        capabilities: {
+          canCheckout: true,
+          canDetachOrganization: false,
+          canLinkOrganization: false,
+          canManageBudgets: false,
+          canManageMembers: false,
+          canOpenPortal: false,
+        },
+        kind: 'organization',
+      });
+    });
 
     it('returns only its own organization usage, budget and link status to a caller with no billing role, reading no other organization', async () => {
       const w = reporting();

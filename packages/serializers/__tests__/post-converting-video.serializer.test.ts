@@ -58,6 +58,19 @@ describe('post serialization while its channel video converts', () => {
     ).toBe(false);
   });
 
+  it('sends retry and repeat times only to the member checking a scheduled post', () => {
+    const timing = {
+      lastAttemptAt: '2026-01-03T11:00:00.000Z',
+      nextScheduledDate: '2026-01-03T13:00:00.000Z',
+    };
+    const scheduled = { ...readyPost, ...timing };
+    expect(attributesOf(PostSerializer.serialize(scheduled))).toMatchObject(
+      timing,
+    );
+    const visible = attributesOf(PublicPostSerializer.serialize(scheduled));
+    expect(visible).not.toHaveProperty('lastAttemptAt');
+    expect(visible).not.toHaveProperty('nextScheduledDate');
+  });
   it('keeps the flag out of public post responses', () => {
     expect(
       attributesOf(PublicPostSerializer.serialize(convertingPost)),

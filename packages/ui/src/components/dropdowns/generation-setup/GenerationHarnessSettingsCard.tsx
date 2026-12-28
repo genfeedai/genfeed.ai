@@ -26,6 +26,7 @@ export default function GenerationHarnessSettingsCard({
   error,
   isLoading,
   isSaving,
+  isOrganizationReadOnly = false,
   onRefresh,
   onSave,
   settings,
@@ -53,13 +54,17 @@ export default function GenerationHarnessSettingsCard({
       {settings ? (
         <>
           <GenerationToggleRow
-            description={translate('organizationHint')}
+            description={translate(
+              isOrganizationReadOnly
+                ? 'organizationManagersOnly'
+                : 'organizationHint',
+            )}
             label={translate('organization')}
           >
             <GenerationTriStateControl
               ariaLabel={translate('organizationLabel')}
               hasInherit={false}
-              isDisabled={isDisabled}
+              isDisabled={isDisabled || isOrganizationReadOnly}
               onChange={(value) => {
                 void onSave('organization', value);
               }}

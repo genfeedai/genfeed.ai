@@ -1,5 +1,3 @@
-import type { PostEntity } from '@api/collections/posts/entities/post.entity';
-import type { PostDocument } from '@api/collections/posts/post.schema';
 import {
   IngredientCategory,
   PostCategory,
@@ -194,22 +192,28 @@ export function toValidationMediaFromIngredients(
 }
 
 /**
- * Ingredient ids come in three shapes across call sites: a plain `string[]`
- * (DTOs), a populated relation array of `{ id }` (Prisma/PostDocument), or
- * `unknown` (JSON-shaped inputs). This normalizes all three.
+ * Keep the category when the caller has resolved the ingredient. A post
+ * marked REEL can still have only a photo attached.
  */
-function extractIngredientIds(value: unknown): string[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  return (value as unknown[]).flatMap((ingredient) => {
-    const id =
-      typeof ingredient === 'string'
-        ? ingredient
-        : ingredient && typeof ingredient === 'object' && 'id' in ingredient
-          ? (ingredient as { id?: unknown }).id
-          : undefined;
-    return typeof id === 'string' && id.length > 0 ? [id] : [];
+function extractIngredients(
+  value: unknown,
+): { id: string; category?: string }[] {
+  if (!Array.isArray(value)) return [];
+  return (value as unknown[]).flatMap((item) => {
+    if (typeof item === 'string') return item ? [{ id: item }] : [];
+    if (
+      !item ||
+      typeof item !== 'object' ||
+      !('id' in item) ||
+      typeof item.id !== 'string' ||
+      !item.id
+    )
+      return [];
+    const category =
+      'category' in item && typeof item.category === 'string'
+        ? item.category
+        : undefined;
+    return [{ id: item.id, category }];
   });
 }
 
@@ -228,19 +232,11 @@ export function toValidationMediaFromIngredientIds(
   return ids.map((id) => ({ id, kind }));
 }
 
-/**
- * Build validation media from a persisted Post's populated `ingredients`
- * relation. Moved out of the workers-only media gate util so the API layer's
- * schedule-time choke point and the workers' publish-time re-check share one
- * mapping instead of drifting.
- */
 export function toValidationMedia(
-  post: Pick<PostEntity | PostDocument, 'category'> & {
-    ingredients?: unknown;
-  },
+  post: Pick<SchedulableChannelTargetFields, 'category' | 'ingredients'>,
 ): ChannelValidationMedia | undefined {
-  return toValidationMediaFromIngredientIds(
-    extractIngredientIds(post.ingredients),
+  return toValidationMediaFromIngredients(
+    extractIngredients(post.ingredients),
     post.category,
   );
 }
@@ -276,12 +272,7 @@ function buildChannelTargetScheduleInput(
   return {
     caption: fields.caption ?? '',
     credentialId: fields.credentialId ?? undefined,
-    media:
-      fields.media ??
-      toValidationMediaFromIngredientIds(
-        extractIngredientIds(fields.ingredients),
-        fields.category,
-      ),
+    media: fields.media ?? toValidationMedia(fields),
     platform: fields.platform,
     publishMode: fields.publishMode ?? 'scheduled',
     settings: resolveTargetSettingsForValidation(

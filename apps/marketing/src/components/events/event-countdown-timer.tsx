@@ -48,9 +48,10 @@ function heading(
 /**
  * The hero countdown of a dated event: to the order cutoff, then to the day,
  * then to next year's. It turns orange two weeks out and red in the last 48
- * hours. On the server it holds its space with dashes, the badge included: on a
- * phone the badge takes its own row, and adding it late would move the buttons
- * below from under a visitor's finger.
+ * hours. On the server it holds its space with dashes. On a phone the badge has
+ * a row of its own, kept when there is no badge to show: the server cannot know
+ * the phase, and a row that comes or goes when the clock starts would move the
+ * buttons below from under a visitor's finger.
  */
 export function EventCountdownTimer({
   className,
@@ -75,7 +76,7 @@ export function EventCountdownTimer({
       data-countdown-phase={state?.phase ?? 'pending'}
       role="timer"
     >
-      <div className="flex min-h-5 flex-wrap items-center gap-2">
+      <div className="flex min-h-5 flex-col items-start gap-2 sm:flex-row sm:items-center">
         <Text as="p" size="sm" weight="semibold">
           {state ? heading(state.phase, state.year, labels) : labels.order}
         </Text>
@@ -91,8 +92,7 @@ export function EventCountdownTimer({
           >
             {badge}
           </Badge>
-        ) : null}
-        {state ? null : (
+        ) : (
           <Badge
             aria-hidden="true"
             className="invisible"

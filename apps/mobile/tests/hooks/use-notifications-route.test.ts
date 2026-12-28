@@ -19,7 +19,7 @@ describe('getNotificationRoute', () => {
 
   it('opens web trends for a trend alert', () => {
     expect(getNotificationRoute('trends.summary')).toEqual({
-      url: 'https://app.genfeed.ai/discovery/trends',
+      url: 'https://app.genfeed.ai/discovery/trends?source=trends',
     });
   });
 

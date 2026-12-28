@@ -407,11 +407,8 @@ export class StoryboardRunsController {
     @Param('runId') runId: string,
     @CurrentUser() user: User,
   ) {
-    return this.capabilities.get(
-      resolveTenantReadScope(user).organizationId,
-      brandId,
-      runId,
-    );
+    const { organizationId } = resolveTenantReadScope(user);
+    return this.capabilities.get(organizationId, brandId, runId);
   }
 
   @Patch(':runId/plan')

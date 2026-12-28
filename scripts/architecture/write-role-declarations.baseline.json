@@ -291,7 +291,6 @@
   "apps/server/api/src/services/integrations/threads/controllers/threads.controller.ts": 2,
   "apps/server/api/src/services/integrations/tiktok/controllers/tiktok.controller.ts": 3,
   "apps/server/api/src/services/integrations/twitter/controllers/twitter.controller.ts": 3,
-  "apps/server/api/src/services/integrations/unipile/controllers/unipile.controller.ts": 2,
   "apps/server/api/src/services/integrations/whatsapp/controllers/whatsapp.controller.ts": 2,
   "apps/server/api/src/services/integrations/wordpress/controllers/wordpress.controller.ts": 3,
   "apps/server/api/src/services/integrations/youtube/controllers/youtube.controller.ts": 3,

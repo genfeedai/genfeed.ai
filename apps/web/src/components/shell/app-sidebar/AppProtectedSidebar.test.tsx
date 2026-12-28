@@ -5,6 +5,7 @@ import type { AccountAdminLink } from '@/props/ui/app-sidebar.props';
 
 const state = vi.hoisted(() => ({
   access: { isAssetGateLocked: false, isSuperAdmin: false },
+  approvalsCount: vi.fn(),
   isDesktop: false,
   loadMore: vi.fn(),
   messagesUnread: 0,
@@ -88,6 +89,10 @@ vi.mock('@/components/shell/use-available-rail-apps', async () => {
     }),
   };
 });
+vi.mock('@/components/shell/use-approvals-count', () => ({
+  useApprovalsCount: (brandId: string | undefined, isEnabled: boolean) =>
+    isEnabled ? state.approvalsCount(brandId) : 0,
+}));
 vi.mock('@/components/shell/use-messages-unread-count', () => ({
   useMessagesUnreadCount: () => state.messagesUnread,
 }));
@@ -202,6 +207,7 @@ function ModuleRow() {
 describe('AppProtectedSidebar', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    state.approvalsCount.mockReturnValue(0);
     Object.assign(state, {
       access: { isAssetGateLocked: false, isSuperAdmin: false },
       isDesktop: false,
@@ -236,16 +242,65 @@ describe('AppProtectedSidebar', () => {
     });
   });
 
-  it('opens with Library, Calendar and Analytics above the threads', () => {
+  it('opens with Approvals, Library, Calendar and Analytics above the threads', () => {
     renderSidebar();
 
-    expect(pageNames()).toEqual(['Library', 'Calendar', 'Analytics']);
+    expect(pageNames()).toEqual([
+      'Approvals',
+      'Library',
+      'Calendar',
+      'Analytics',
+    ]);
     expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute(
       'href',
       expect.stringContaining('/publishing/calendar'),
     );
     expect(screen.getByTestId('threads')).toBeInTheDocument();
     expect(screen.getByTestId('account')).toBeInTheDocument();
+  });
+
+  describe('Approvals', () => {
+    it('counts what waits for a decision in the open brand', () => {
+      state.approvalsCount.mockReturnValue(4);
+      renderSidebar();
+
+      expect(
+        screen.getByRole('link', { name: /Approvals.*4 pieces waiting/ }),
+      ).toHaveAttribute('href', '/acme/brand/publishing/approvals');
+      expect(state.approvalsCount).toHaveBeenCalledWith('brand-1');
+    });
+
+    it('keeps the main menu while it is open, and marks only its own row', () => {
+      state.pathname = '/acme/brand/publishing/approvals/run-1/item-1';
+      renderSidebar({ moduleMenu: <div data-testid="module-menu" /> });
+
+      expect(screen.queryByTestId('module-menu')).toBeNull();
+      expect(screen.getByRole('link', { name: 'Approvals' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      expect(
+        screen.getByRole('link', { name: 'Calendar' }),
+      ).not.toHaveAttribute('aria-current');
+    });
+
+    it('comes first even in an order saved before it had a row', () => {
+      window.localStorage.setItem(
+        'genfeed:sidebar:order',
+        '["analytics","library"]',
+      );
+      renderSidebar();
+
+      expect(pageNames()[0]).toBe('Approvals');
+    });
+
+    it('is not there, and counts nothing, without Publishing', () => {
+      state.unavailableAppIds = ['publishing'];
+      renderSidebar();
+
+      expect(pageNames()).not.toContain('Approvals');
+      expect(state.approvalsCount).not.toHaveBeenCalled();
+    });
   });
 
   it('starts a new thread from the Threads header, and closes the drawer', () => {
@@ -274,6 +329,7 @@ describe('AppProtectedSidebar', () => {
       renderSidebar();
 
       expect(rows()).toEqual([
+        'app-sidebar-page-pending-approvals',
         'Library',
         'app-sidebar-page-pending-publishing',
         'app-sidebar-page-pending-analytics',
@@ -349,7 +405,12 @@ describe('AppProtectedSidebar', () => {
       fireEvent.click(panel.getByRole('checkbox', { name: 'Messages' }));
       done();
 
-      expect(pageNames()).toEqual(['Calendar', 'Analytics', 'Messages']);
+      expect(pageNames()).toEqual([
+        'Approvals',
+        'Calendar',
+        'Analytics',
+        'Messages',
+      ]);
       expect(
         openMore().getByRole('link', { name: 'Library' }),
       ).toBeInTheDocument();
@@ -363,14 +424,24 @@ describe('AppProtectedSidebar', () => {
         { key: 'ArrowUp' },
       );
       expect(
-        panel.getByText(/^Analytics moved to position 2 of/),
+        panel.getByText(/^Analytics moved to position 3 of/),
       ).toBeInTheDocument();
       done();
-      expect(pageNames()).toEqual(['Library', 'Analytics', 'Calendar']);
+      expect(pageNames()).toEqual([
+        'Approvals',
+        'Library',
+        'Analytics',
+        'Calendar',
+      ]);
       unmount();
 
       renderSidebar();
-      expect(pageNames()).toEqual(['Library', 'Analytics', 'Calendar']);
+      expect(pageNames()).toEqual([
+        'Approvals',
+        'Library',
+        'Analytics',
+        'Calendar',
+      ]);
     });
 
     it('reorders by dragging a handle, until the pointer is released', () => {
@@ -391,13 +462,18 @@ describe('AppProtectedSidebar', () => {
         panel.getByRole('button', { name: 'Reorder Library' }),
         { button: 0 },
       );
-      fireEvent.pointerMove(list, { clientY: 100 + 2 * 32 + 5 });
+      fireEvent.pointerMove(list, { clientY: 100 + 3 * 32 + 5 });
       fireEvent.pointerUp(list);
       fireEvent.pointerMove(list, { clientY: 105 });
       done();
 
       expect(setPointerCapture).toHaveBeenCalledOnce();
-      expect(pageNames()).toEqual(['Calendar', 'Analytics', 'Library']);
+      expect(pageNames()).toEqual([
+        'Approvals',
+        'Calendar',
+        'Analytics',
+        'Library',
+      ]);
     });
   });
 
@@ -423,7 +499,12 @@ describe('AppProtectedSidebar', () => {
 
     state.pathname = '/acme/brand/automation';
     renderSidebar();
-    expect(pageNames()).toEqual(['Library', 'Calendar', 'Analytics']);
+    expect(pageNames()).toEqual([
+      'Approvals',
+      'Library',
+      'Calendar',
+      'Analytics',
+    ]);
     expect(screen.getByTestId('app-sidebar-more')).toHaveAttribute(
       'aria-current',
       'true',

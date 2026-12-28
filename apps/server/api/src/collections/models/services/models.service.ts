@@ -482,7 +482,7 @@ export class ModelsService extends BaseService<
     // An operator edit to a platform model outlives the next catalog sync.
     if (existing && existing.organizationId === null) {
       data.operatorOverriddenFields = mergeOperatorOverriddenFields(
-        existing.operatorOverriddenFields,
+        existing,
         data,
       );
     }
@@ -845,7 +845,7 @@ export class ModelsService extends BaseService<
       getModelProviderConfig(existing),
     );
     data.operatorOverriddenFields = mergeOperatorOverriddenFields(
-      existing.operatorOverriddenFields,
+      existing,
       updateDto as Record<string, unknown>,
     );
     const updated = await this.prisma.$transaction(async (transaction) => {

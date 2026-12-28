@@ -173,11 +173,10 @@
   "promoting": "Promoting…",
   "save": "Save content rules",
   "saving": "Saving…",
-  "tabs": {
+  "sections": {
     "delivery": "Delivery",
     "examples": "Examples",
     "identity": "Identity",
-    "learning": "Learning",
     "structure": "Structure",
     "thesis": "Thesis"
   },

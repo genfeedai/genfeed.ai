@@ -6,6 +6,7 @@ import {
 import {
   describeProviderDraft,
   isProviderDraftDelivered,
+  isRefusedSchedule,
   releaseRollupTargetState,
 } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 
@@ -37,7 +38,11 @@ function httpUrl(value: unknown): string | null {
 function targetFailure(
   post: Record<string, unknown>,
 ): { code: string | null; message: string } | undefined {
-  if (post.targetExecutionState !== 'failed') return undefined;
+  if (
+    post.targetExecutionState !== 'failed' &&
+    !isRefusedSchedule(post.targetExecutionState, post.targetError)
+  )
+    return undefined;
   const error = record(post.targetError);
   const message = publicText(error.message);
   return message

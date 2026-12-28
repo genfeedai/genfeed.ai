@@ -1,3 +1,8 @@
+import {
+  billingAccountCapabilities,
+  findBillingRole,
+  isOwnerOrAdmin,
+} from '@api/collections/billing-accounts/services/billing-role.util';
 import { walletMergeUpdate } from '@api/collections/billing-accounts/services/wallet-merge.util';
 import {
   creditUsageSignBuckets,
@@ -22,13 +27,11 @@ import {
   billingAccountRoleSatisfies,
   CreditReservationStatus,
   MemberRole,
-  parseBillingAccountMemberRole,
   parseBillingAccountOrganizationStatus,
   parseBillingAccountStatus,
   SubscriptionTier,
 } from '@genfeedai/contracts';
 import type {
-  IBillingAccountCapabilities,
   IBillingAccountOrganizationLink,
   IBillingAccountOwnOrganizationView,
   IBillingAccountSnapshot,
@@ -184,9 +187,14 @@ export class BillingAccountsService {
       organizationId,
       this.prisma,
     );
-    const callerRole = await this.findRole(account.id, userId);
+    const callerRole = await findBillingRole(this.prisma, account.id, userId);
     if (!callerRole) {
-      return this.getOwnOrganizationView(scope, account, organizationId);
+      return this.getOwnOrganizationView(
+        scope,
+        account,
+        organizationId,
+        userId,
+      );
     }
     const [links, wallet, usageByOrg, subscription] = await Promise.all([
       this.prisma.billingAccountOrganization.findMany({
@@ -216,7 +224,11 @@ export class BillingAccountsService {
         usage: usageByOrg.get(link.organizationId) ?? 0,
       }),
     );
-    const capabilities = this.capabilitiesFor(callerRole, status);
+    const capabilities = billingAccountCapabilities(
+      callerRole,
+      status,
+      await isOwnerOrAdmin(this.prisma, organizationId, userId),
+    );
 
     return {
       callerRole,
@@ -254,6 +266,7 @@ export class BillingAccountsService {
     scope: BillingAccountScope,
     account: { status: string },
     organizationId: string,
+    userId: string,
   ): Promise<IBillingAccountOwnOrganizationView> {
     // A detach-then-relink-to-the-same-account cycle can leave more than one
     // non-deleted row for this (billingAccountId, organizationId) pair — the
@@ -265,7 +278,11 @@ export class BillingAccountsService {
     });
     const usage = await this.usageForOrganization(scope, organizationId);
     const status = parseBillingAccountStatus(account.status);
-    const capabilities = this.capabilitiesFor(null, status);
+    const capabilities = billingAccountCapabilities(
+      null,
+      status,
+      await isOwnerOrAdmin(this.prisma, organizationId, userId),
+    );
 
     return {
       budgetPolicy: this.parseBudgetPolicy(link?.budgetPolicy ?? null),
@@ -287,7 +304,7 @@ export class BillingAccountsService {
     userId: string,
     required: BillingAccountMemberRole,
   ): Promise<BillingAccountMemberRole> {
-    const role = await this.findRole(billingAccountId, userId);
+    const role = await findBillingRole(this.prisma, billingAccountId, userId);
     if (!role || !billingAccountRoleSatisfies(role, required)) {
       throw new ForbiddenException('Billing permission required');
     }
@@ -870,36 +887,6 @@ export class BillingAccountsService {
         'Billing account is already attached to another Stripe customer',
       );
     }
-  }
-
-  private async findRole(
-    billingAccountId: string,
-    userId: string,
-  ): Promise<BillingAccountMemberRole | null> {
-    const member = await this.prisma.billingAccountMember.findFirst({
-      where: { billingAccountId, isDeleted: false, userId },
-      select: { role: true },
-    });
-    return parseBillingAccountMemberRole(member?.role);
-  }
-
-  private capabilitiesFor(
-    role: BillingAccountMemberRole | null,
-    status: BillingAccountStatus,
-  ): IBillingAccountCapabilities {
-    const canAdmin = billingAccountRoleSatisfies(role, MUTATING_ROLE);
-    const canOwn = billingAccountRoleSatisfies(role, OWNER_ROLE);
-    const isUsable =
-      status === BillingAccountStatus.ACTIVE ||
-      status === BillingAccountStatus.UNPROVISIONED;
-    return {
-      canCheckout: canAdmin && isUsable,
-      canDetachOrganization: canOwn,
-      canLinkOrganization: canOwn,
-      canManageBudgets: canAdmin,
-      canManageMembers: canOwn,
-      canOpenPortal: canAdmin && status === BillingAccountStatus.ACTIVE,
-    };
   }
 
   /**

@@ -1,4 +1,7 @@
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  DISCOVERY_TOPICS_HREF,
+} from '@genfeedai/contracts/constants';
 import { getSettingsLandingPath } from '@genfeedai/contracts/constants/settings-modal.constant';
 
 const WEB_APP_URL = 'https://app.genfeed.ai';
@@ -12,5 +15,5 @@ export const WEB_LINKS = {
   analytics: `${WEB_APP_URL}/analytics`,
   approvals: `${WEB_APP_URL}${APP_ROUTES.PUBLISHING.APPROVALS}`,
   socialAccounts: `${WEB_APP_URL}${getSettingsLandingPath('brand/accounts')}`,
-  trends: `${WEB_APP_URL}${APP_ROUTES.DISCOVERY.TRENDS}`,
+  trends: `${WEB_APP_URL}${DISCOVERY_TOPICS_HREF}`,
 } as const;

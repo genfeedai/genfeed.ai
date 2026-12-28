@@ -10,7 +10,10 @@ import type {
 } from '@mcp/services/client/scheduler.client';
 import type { ClientService } from '@mcp/services/client.service';
 import type { SchedulerToolOptions } from '@mcp/shared/interfaces/scheduler-tool.interface';
-import { mcpToolErrorResult } from '@mcp/tools/mcp-tool-error';
+import {
+  McpUpstreamError,
+  mcpToolErrorResult,
+} from '@mcp/tools/mcp-tool-error';
 import { toolDataText } from '@mcp/ui/card-text';
 
 export const SCHEDULER_TOOL_NAMES = new Set([
@@ -101,11 +104,35 @@ export function handleSchedulerTool(
         );
       }
       const release = createReleasePayload(a);
-      const result = await client.createScheduledRelease(
-        release,
-        optionalString(a, 'idempotencyKey') ??
-          (approvalId ? `mcp-release:${approvalId}` : contentKey(release)),
-      );
+      let result: Awaited<ReturnType<ClientService['createScheduledRelease']>>;
+      try {
+        result = await client.createScheduledRelease(
+          release,
+          optionalString(a, 'idempotencyKey') ??
+            (approvalId ? `mcp-release:${approvalId}` : contentKey(release)),
+        );
+      } catch (error) {
+        // A partial approval is final for the accepted channels. Queueing this
+        // whole call for member approval could send them a second time.
+        const body = error instanceof McpUpstreamError ? error.body : null;
+        const first =
+          isRecord(body) && Array.isArray(body.errors)
+            ? body.errors.find(isRecord)
+            : null;
+        if (
+          first &&
+          isRecord(first.meta) &&
+          Array.isArray(first.meta.approvedTargetIds) &&
+          first.meta.approvedTargetIds.length &&
+          typeof first.detail === 'string'
+        ) {
+          return mcpToolErrorResult({
+            code: 'publishing_held',
+            message: first.detail,
+          });
+        }
+        throw error;
+      }
       return releaseReceipt(
         client,
         'Scheduled release created',

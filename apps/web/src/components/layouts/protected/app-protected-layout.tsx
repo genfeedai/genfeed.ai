@@ -9,6 +9,7 @@ import { AgentDockProvider } from '@contexts/ui/agent-dock-context';
 import { useAssetSelection } from '@contexts/ui/asset-selection.context';
 import {
   BreadcrumbLeafProvider,
+  breadcrumbRecordPath,
   useBreadcrumbLeaf,
 } from '@contexts/ui/breadcrumb-leaf-context';
 import { ContextSidebarProvider } from '@contexts/ui/context-sidebar-context';
@@ -56,10 +57,6 @@ import {
 } from '@/lib/workspace-shell/workspace-shell-telemetry';
 import type { SidebarNavPanel } from '@/props/navigation/menu.props';
 import ProtectedProviders from '@/providers/protected-providers/protected-providers';
-import {
-  extractRunId,
-  truncateBreadcrumbLabel,
-} from './app-protected-layout.breadcrumb';
 import AssetGateGuard from './asset-gate-guard';
 import GlobalTaskComposer from './GlobalTaskComposer';
 import ImpersonationBanner from './impersonation-banner';
@@ -67,7 +64,6 @@ import {
   AgentPageContextBridge,
   AgentThreadBreadcrumbBridge,
   AgentThreadCommandsBridge,
-  resolveAgentBreadcrumbKey,
 } from './ProtectedShellAgentBridges';
 import {
   isProtectedBrandContentRoute,
@@ -384,8 +380,6 @@ function AppLayoutWithDynamicMenu({
   // Brand settings: Settings / <brand label> / <page>.
   // Org settings: Settings / <org label> / <page> (General vs brand Profile).
   // Registry seeds parent as :brandSlug / :orgSlug; prefer live display names.
-  // Agent conversation: Agent / <thread title, 25 chars>.
-  // Storyboard run: Storyboard / <run title, 25 chars>, published by the page.
   const breadcrumbLeaf = useBreadcrumbLeaf();
   const layoutBreadcrumb = useMemo(() => {
     const breadcrumb = workspaceShellRoute?.breadcrumb;
@@ -442,21 +436,16 @@ function AppLayoutWithDynamicMenu({
         };
       }
     }
-    if (workspaceShellRoute?.surfaceKey === 'agent-conversation') {
-      const expectedAgentKey = resolveAgentBreadcrumbKey(rawPathname);
-      if (expectedAgentKey && breadcrumbLeaf?.key === expectedAgentKey) {
-        return {
-          ...breadcrumb,
-          leafLabel: breadcrumbLeaf.label,
-        };
+    if (breadcrumbLeaf) {
+      const path = normalizeProtectedPathname(rawPathname);
+      const { key, label } = breadcrumbLeaf;
+      const record = breadcrumbRecordPath(path, key);
+      if (record === path) {
+        return { ...breadcrumb, leafLabel: label };
       }
-    }
-    const runId = extractRunId(rawPathname);
-    if (runId && breadcrumbLeaf?.key === runId) {
-      return {
-        ...breadcrumb,
-        leafLabel: truncateBreadcrumbLabel(breadcrumbLeaf.label),
-      };
+      if (record) {
+        return { ...breadcrumb, parentHref: record, parentLabel: label };
+      }
     }
     return breadcrumb;
   }, [
@@ -628,7 +617,7 @@ function AppProtectedLayoutContent({
       >
         <InstalledAppsProvider>
           <RailPreferencesProvider>
-            <BreadcrumbLeafProvider>
+            <BreadcrumbLeafProvider pathname={rawPathname}>
               <AppLayoutWithDynamicMenu initialBootstrap={initialBootstrap}>
                 <OnboardingGuard>
                   <AssetGateGuard>{children}</AssetGateGuard>

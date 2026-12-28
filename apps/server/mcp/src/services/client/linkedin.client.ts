@@ -19,8 +19,6 @@ export class LinkedInClient {
   constructor(private readonly base: BaseApiClient) {}
 
   getLinkedInConnectionStatus(): Promise<LinkedInConnectionStatus> {
-    this.base.logger.debug('Getting LinkedIn connection status');
-
     return this.base.request(
       'getting LinkedIn connection status',
       async (http) => {
@@ -68,11 +66,6 @@ export class LinkedInClient {
     timeRange: string = '7d',
     brandId?: string,
   ): Promise<Record<string, unknown>> {
-    this.base.logger.debug('Getting LinkedIn analytics', {
-      contentId,
-      timeRange,
-    });
-
     return this.base.request(
       'getting LinkedIn analytics',
       async (http) => {

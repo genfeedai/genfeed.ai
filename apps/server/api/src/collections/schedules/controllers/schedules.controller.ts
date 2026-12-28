@@ -9,6 +9,7 @@ import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -43,6 +44,7 @@ export class SchedulesController {
     private readonly spacing: PostSpacingService,
   ) {}
 
+  @WithoutBrandLimit('shared-catalog')
   @Get('channel-capabilities')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   listChannelCapabilities(
@@ -55,6 +57,7 @@ export class SchedulesController {
     });
   }
 
+  @WithoutBrandLimit('shared-catalog')
   @Get('channel-capabilities/:platform')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   getChannelCapability(@Param('platform') platform: string) {

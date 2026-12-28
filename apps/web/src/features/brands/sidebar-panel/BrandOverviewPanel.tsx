@@ -11,15 +11,14 @@ import { Alert } from '@ui/primitives/alert';
 import BrandDetailBanner from '@/features/brands/components/banner/BrandDetailBanner';
 import BrandDetailOverview from '@/features/brands/components/overview/BrandDetailOverview';
 import BrandDetailExternalLinksCard from '@/features/brands/components/sidebar/BrandDetailExternalLinksCard';
-import BrandDetailSocialMediaCard from '@/features/brands/components/sidebar/BrandDetailSocialMediaCard';
 import BrandDetailSystemPrompt from '@/features/brands/components/system-prompt/BrandDetailSystemPrompt';
 import BrandProfileVisibility from '@/features/brands/components/visibility/BrandProfileVisibility';
+import BrandAccountsPanel from '@/features/brands/sidebar-panel/BrandAccountsPanel';
 
 export type BrandOverviewPanelProps = {
   activeBrand: BrandOverlayRecord;
-  connectedPlatformsCount: number;
   error: string | null;
-  profileHref?: string;
+  accountsHref?: string;
   socialConnections: BrandDetailSocialConnection[];
   onCopy: (text?: string) => Promise<void>;
   onGenerateBanner: () => void;
@@ -37,9 +36,8 @@ export type BrandOverviewPanelProps = {
 
 export default function BrandOverviewPanel({
   activeBrand,
-  connectedPlatformsCount,
   error,
-  profileHref,
+  accountsHref,
   socialConnections,
   onCopy,
   onGenerateBanner,
@@ -92,11 +90,11 @@ export default function BrandOverviewPanel({
         </Card>
       ) : null}
 
-      <BrandDetailSocialMediaCard
+      <BrandAccountsPanel
+        key={activeBrand.id}
         brandId={activeBrand.id}
-        connectedPlatformsCount={connectedPlatformsCount}
         connections={socialConnections}
-        historyImportReturnTo={profileHref}
+        historyImportReturnTo={accountsHref}
         onRefresh={onRefreshBrand}
       />
 

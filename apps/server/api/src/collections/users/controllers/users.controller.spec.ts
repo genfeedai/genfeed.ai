@@ -277,39 +277,6 @@ describe('UsersController', () => {
         expect.any(Object),
       );
     });
-
-    it('persists organization selection and invalidates access caches', async () => {
-      organizationsService.findOne.mockResolvedValue({
-        id: 'organization-canonical-id',
-      });
-      organizationsService.patch.mockResolvedValue({
-        id: 'organization-canonical-id',
-        isSelected: true,
-      });
-
-      await relationshipsController.updateOrganizationSelection(
-        mockRequest,
-        mockUser,
-        'organization-canonical-id',
-      );
-
-      expect(organizationsService.findOne).toHaveBeenCalledWith({
-        id: 'organization-canonical-id',
-        userId,
-      });
-      expect(usersService.patch).toHaveBeenCalledWith(userId, {
-        lastUsedOrganizationId: 'organization-canonical-id',
-      });
-      expect(requestContextCacheService.invalidateForUser).toHaveBeenCalledWith(
-        userId,
-      );
-      expect(
-        accessBootstrapCacheService.invalidateForUser,
-      ).toHaveBeenCalledWith(userId);
-      expect(
-        betterAuthIdentityCacheService.invalidateForUser,
-      ).toHaveBeenCalledWith(userId);
-    });
   });
 
   describe('findOne (superadmin)', () => {

@@ -8,6 +8,7 @@ import {
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useMountedRef } from '@hooks/utils/use-mounted-ref/use-mounted-ref';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import { Button } from '@ui/primitives/button';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -103,16 +104,18 @@ function OrganizationModulePreferenceBody({
         >
           {t('retry')}
         </Button>
-      ) : isUnreleased ? null : (
+      ) : isUnreleased ? null : isSubscriptionRequired ? (
+        <BuyerOnly>
+          <Button asChild>
+            <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
+              {t('manageSubscription')}
+            </Link>
+          </Button>
+        </BuyerOnly>
+      ) : (
         <Button asChild>
-          <Link
-            href={
-              isSubscriptionRequired
-                ? settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)
-                : orgHref(APP_ROUTES.APPS.ORGANIZATION)
-            }
-          >
-            {t(isSubscriptionRequired ? 'manageSubscription' : 'manageModules')}
+          <Link href={orgHref(APP_ROUTES.APPS.ORGANIZATION)}>
+            {t('manageModules')}
           </Link>
         </Button>
       )}

@@ -121,6 +121,28 @@ describe('AccountsTable', () => {
     mocks.isFacebookLiveOffered = false;
   });
 
+  it('opens the outside profile only from its own link, never from the row', () => {
+    renderTable({
+      connections: [
+        buildConnection({
+          credentialId: 'c1',
+          name: 'Genfeed',
+          url: 'https://x.com/genfeed',
+        }),
+        buildConnection({ credentialId: 'c2', name: 'No Profile', url: null }),
+      ],
+    });
+
+    expect(screen.queryByRole('link')).toBeNull();
+    openRow('Genfeed');
+    const link = screen.getByRole('link', { name: 'Open profile' });
+    expect(link).toHaveAttribute('href', 'https://x.com/genfeed');
+    expect(link).toHaveAttribute('target', '_blank');
+
+    openRow('No Profile');
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
   it('shows the handle only when set, stripping a leading @, and never substitutes the name', () => {
     renderTable({
       connections: [

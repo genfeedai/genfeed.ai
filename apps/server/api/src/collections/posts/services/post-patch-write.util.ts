@@ -218,6 +218,19 @@ export async function preparePostPatchWrite(
     );
   }
 
+  const { ingredients, tags } = dto;
+  const linkedMedia = await assertPostReferencesInOrganization(
+    context.prisma,
+    context.organizationId,
+    {
+      contentRunId: dto.contentRunId,
+      ingredients,
+      personaId: dto.personaId,
+      tags,
+    },
+    id,
+  );
+
   // Choke point for #5193: this covers both a PATCH that newly schedules a
   // post and one that edits material fields (media, credential, caption,
   // settings) on a post that is already SCHEDULED — the latter is the
@@ -232,7 +245,8 @@ export async function preparePostPatchWrite(
       caption: dto.description ?? currentPost.description,
       category: (dto.category as string | undefined) ?? currentPost.category,
       credentialId: dto.credentialId ?? currentPost.credentialId,
-      ingredients: dto.ingredients ?? currentPost.ingredients,
+      ingredients:
+        ingredients === undefined ? currentPost.ingredients : linkedMedia,
       platform: targetPlatform,
       publishMode: 'scheduled',
       settings:
@@ -242,18 +256,6 @@ export async function preparePostPatchWrite(
     });
   }
 
-  const { ingredients, tags } = dto;
-  await assertPostReferencesInOrganization(
-    context.prisma,
-    context.organizationId,
-    {
-      contentRunId: dto.contentRunId,
-      ingredients,
-      personaId: dto.personaId,
-      tags,
-    },
-    id,
-  );
   const dtoRecord = dto as unknown as Record<string, unknown>;
 
   const prismaWriteData: Record<string, unknown> = {

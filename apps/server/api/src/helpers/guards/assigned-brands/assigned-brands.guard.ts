@@ -3,10 +3,7 @@ import { BrandAccessService } from '@api/authorization/brand-access/brand-access
 import { findRecordOutsideBrands } from '@api/collections/api-keys/utils/find-record-outside-brands.util';
 import { toWorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import type { IRequestContext } from '@api/common/interfaces/request-context.interface';
-import {
-  ASSIGNED_BRANDS_ONLY_KEY,
-  type AssignedBrandsSurface,
-} from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
+import { WITHOUT_BRAND_LIMIT_KEY } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { assertRequestWithinKeyBrands } from '@api/helpers/utils/auth/assert-within-key-brands.util';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -24,9 +21,10 @@ type AssignedBrandsRequest = Omit<Request, 'user'> & {
 };
 
 /**
- * Global guard for `@AssignedBrandsOnly()` routes. It gives the request of a
- * member limited to some brands the brand limit a brand-limited API key carries:
- * their brands, plus the characters and Library elements shared with those.
+ * Global guard of every signed-in route, except the ones named with
+ * `@WithoutBrandLimit()`. It gives the request of a member limited to some
+ * brands the brand limit a brand-limited API key carries: their brands, plus
+ * the characters and Library elements shared with those.
  * `BrandLimitInterceptor` then holds every query to that, and no shared cache is
  * read or written. A key is narrowed to what its member sees. A member without a
  * brand is refused. Owners, admins, unrestricted keys and self-hosted installs
@@ -45,15 +43,19 @@ export class AssignedBrandsGuard implements CanActivate {
       return true;
     }
 
-    const surface = this.reflector.getAllAndOverride<
-      AssignedBrandsSurface | undefined
-    >(ASSIGNED_BRANDS_ONLY_KEY, [context.getHandler(), context.getClass()]);
-    if (!surface) {
+    if (
+      this.reflector.getAllAndOverride(WITHOUT_BRAND_LIMIT_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ])
+    ) {
       return true;
     }
 
     const request = context.switchToHttp().getRequest<AssignedBrandsRequest>();
     const user = request.user;
+    // A public route has no user here, unless it reads an API key itself and
+    // runs this guard again after that.
     if (!user?.organizationId || getIsSuperAdmin(user, request)) {
       return true;
     }

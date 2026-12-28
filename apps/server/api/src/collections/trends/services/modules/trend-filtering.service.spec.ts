@@ -109,60 +109,6 @@ describe('TrendFilteringService', () => {
     });
   });
 
-  describe('filterTrendsByBrandDescription', () => {
-    const trends = [
-      makeTrend({ topic: 'fitness workout tips' }),
-      makeTrend({ topic: 'cooking recipes pasta' }),
-      makeTrend({ topic: 'travel destinations europe' }),
-    ];
-
-    it('should return all trends when brandDescription is empty', () => {
-      expect(service.filterTrendsByBrandDescription(trends, '')).toHaveLength(
-        3,
-      );
-    });
-
-    it('should return all trends when brandDescription has only common words', () => {
-      expect(
-        service.filterTrendsByBrandDescription(trends, 'the and or but'),
-      ).toHaveLength(3);
-    });
-
-    it('should prioritise matching trends when keywords match', () => {
-      const result = service.filterTrendsByBrandDescription(
-        trends,
-        'fitness training and workout',
-      );
-      expect(result[0].topic).toBe('fitness workout tips');
-    });
-
-    it('requires a match for brand discovery and recognizes AI as a whole word', () => {
-      const items = [
-        makeTrend({ topic: 'AI agents for marketers' }),
-        makeTrend({ topic: 'Paid music clips' }),
-      ];
-      expect(
-        service
-          .filterTrendsByBrandDescription(items, 'AI automation', true)
-          .map((item) => item.topic),
-      ).toEqual(['AI agents for marketers']);
-      expect(
-        service.filterTrendsByBrandDescription(trends, 'AI automation', true),
-      ).toEqual([]);
-      expect(service.filterTrendsByBrandDescription(trends, '', true)).toEqual(
-        [],
-      );
-    });
-
-    it('should fall back to original list when no keywords match', () => {
-      const result = service.filterTrendsByBrandDescription(
-        trends,
-        'quantum physics semiconductor',
-      );
-      expect(result).toHaveLength(3);
-    });
-  });
-
   describe('filterTrendsByPreferences', () => {
     const trends = [
       makeTrend({

@@ -1,4 +1,5 @@
 import { TargetExecutionState } from '@genfeedai/contracts';
+import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   bindScheduledPublishApprovals,
@@ -110,6 +111,56 @@ describe('post-schedule-approval.util', () => {
         publishApprovalsService,
       }),
     ).rejects.toThrow('actor user id');
+  });
+
+  it('requests an owner alert with the problem that still needs a person', async () => {
+    publishApprovalsService.createForCurrentPost.mockRejectedValueOnce(
+      new BadRequestException({
+        detail: 'Height 1920px exceeds maximum.',
+        diagnostics: [
+          {
+            severity: 'error',
+            property: 'height',
+            code: 'media_height_above_maximum',
+          },
+          {
+            severity: 'error',
+            property: 'duration',
+            code: 'media_duration_above_maximum',
+          },
+        ],
+      }),
+    );
+    const reason = 'The video is too long for this channel.';
+    await expect(
+      bindScheduledPublishApprovals({
+        actorUserId: 'editor',
+        logger,
+        postLifecycleService,
+        publishApprovalsService,
+        posts: [
+          {
+            id: 'video',
+            organizationId: 'org',
+            targetExecutionState: TargetExecutionState.SCHEDULED,
+            userId: 'owner',
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      refusedTargets: [{ targetId: 'video', reason }],
+    });
+    expect(postLifecycleService.transition).toHaveBeenCalledWith(
+      expect.objectContaining({
+        postId: 'video',
+        nextState: TargetExecutionState.PAUSED,
+        notifyFailure: true,
+        error: expect.objectContaining({
+          message: reason,
+          code: 'schedule_approval_refused',
+        }),
+      }),
+    );
   });
 
   it('mints a future approval without enqueueing', async () => {

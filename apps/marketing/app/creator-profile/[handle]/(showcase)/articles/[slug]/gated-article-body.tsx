@@ -32,7 +32,7 @@ function paywallMessage(
 /**
  * A paid article (#9718). Everyone gets the preview the server rendered; a
  * signed-in reader with access (a paying subscriber, an earlier unlock, the
- * creator's team) gets the full body, sanitized on the server. Everyone else
+ * members who have the brand) gets the full body, sanitized on the server. Everyone else
  * is sent to the app to unlock the article or subscribe.
  */
 export default function GatedArticleBody({
@@ -78,6 +78,7 @@ export default function GatedArticleBody({
 
   const full = view?.full ?? null;
   const price = view ? view.unlockPriceCredits : unlockPriceCredits;
+  const isBrandAccessRequired = view?.isBrandAccessRequired ?? false;
   const subscriptionPrice = view?.subscriptionPriceCredits ?? null;
 
   return (
@@ -100,14 +101,22 @@ export default function GatedArticleBody({
         >
           <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <LockKeyhole className="size-4" aria-hidden="true" />
-            The rest of this article is for paying readers
+            {isBrandAccessRequired
+              ? 'This article belongs to a brand you do not have'
+              : 'The rest of this article is for paying readers'}
           </div>
           <Text as="p" color="muted" size="sm">
-            {paywallMessage(handle, price, subscriptionPrice)}
+            {isBrandAccessRequired
+              ? 'Ask an owner or admin of the workspace for access to this brand.'
+              : paywallMessage(handle, price, subscriptionPrice)}
           </Text>
-          <Button asChild variant={ButtonVariant.DEFAULT} withWrapper={false}>
-            <a href={getSupportCreatorHref(handle, articleId)}>Keep reading</a>
-          </Button>
+          {isBrandAccessRequired ? null : (
+            <Button asChild variant={ButtonVariant.DEFAULT} withWrapper={false}>
+              <a href={getSupportCreatorHref(handle, articleId)}>
+                Keep reading
+              </a>
+            </Button>
+          )}
         </Card>
       )}
     </>

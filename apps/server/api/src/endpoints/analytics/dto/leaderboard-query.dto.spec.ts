@@ -34,3 +34,13 @@ describe.each([AnalyticsDateRangeDto, TopContentQueryDto])(
     );
   },
 );
+
+it('retains the page and literal search while rejecting invalid offsets', async () => {
+  const options = { type: 'query' as const, metatype: TopContentQueryDto };
+  await expect(
+    pipe.transform({ page: '5', search: 'launch_100%' }, options),
+  ).resolves.toMatchObject({ page: 5, search: 'launch_100%' });
+  await expect(pipe.transform({ page: '1.5' }, options)).rejects.toBeInstanceOf(
+    BadRequestException,
+  );
+});

@@ -619,9 +619,7 @@ describe('ArticlesOperationsController', () => {
 
         await expect(
           controller.generateArticles(mockRequest, dto, apiKeyUser),
-        ).rejects.toThrow(
-          'brandId is required to generate articles. Configure a default brand for this API key, or pass brandId explicitly.',
-        );
+        ).rejects.toThrow('Brand not found');
         expect(service.generateArticles).not.toHaveBeenCalled();
       });
 

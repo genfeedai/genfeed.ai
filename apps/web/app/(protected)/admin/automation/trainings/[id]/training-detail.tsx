@@ -2,6 +2,7 @@
 
 import { TrainingProvider } from '@contexts/content/training-context/training-context';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { CardPadding } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { IBrand } from '@genfeedai/contracts/interfaces';
@@ -61,6 +62,7 @@ export default function TrainingDetail({
     refetch,
   } = trainingQuery;
   const training = trainingQuery.data ?? null;
+  useRegisterBreadcrumbLeaf(trainingId, training?.label);
   const error = isError
     ? getApiErrorMessage(trainingQuery.error, translate('loadError'))
     : null;

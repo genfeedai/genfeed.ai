@@ -1,4 +1,3 @@
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 /**
@@ -47,7 +46,6 @@ export class BrandsRelationshipsController {
   ) {}
 
   @TenantReadPolicy('selected')
-  @AssignedBrandsOnly()
   @Get(':brandId/analytics')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findBrandAnalytics(
@@ -83,7 +81,6 @@ export class BrandsRelationshipsController {
   }
 
   @TenantReadPolicy('selected')
-  @AssignedBrandsOnly()
   @Get(':brandId/platforms/:platform/analytics')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findBrandPlatformAnalytics(
@@ -118,7 +115,6 @@ export class BrandsRelationshipsController {
   }
 
   @TenantReadPolicy('selected')
-  @AssignedBrandsOnly()
   @Get(':brandId/analytics/timeseries')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findBrandAnalyticsTimeSeries(

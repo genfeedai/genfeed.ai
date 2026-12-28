@@ -24,9 +24,10 @@ async function sweep(runIds: string[], unreadable?: string) {
           where,
         }: {
           take: number;
-          where: { id?: { gt: string } };
+          where: { id?: { gt: string }; nodeResults: { none?: object } };
         }) =>
-          runIds
+          // No run here waited past the recovery window.
+          (where.nodeResults.none ? [] : runIds)
             .filter((id) => !where.id || id > where.id.gt)
             .slice(0, take)
             .map((id) => ({
@@ -81,6 +82,8 @@ async function sweep(runIds: string[], unreadable?: string) {
       },
     } as unknown as WorkflowExecutionQueueService,
     createMockLogger(),
+    {} as never,
+    {} as never,
   );
   await service.recoverOverdueDelays();
   return queued;

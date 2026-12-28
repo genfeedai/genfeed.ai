@@ -1,12 +1,16 @@
 import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
+import { ProviderCreditAlertsModule } from '@api/services/integrations/_shared/provider-credit-alerts.module';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { INestApplication } from '@nestjs/common';
+import { type INestApplication, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { NextFunction, Request, Response } from 'express';
 import request from 'supertest';
 import { AdminEconomicsModule } from './economics.module';
 import { EconomicsService } from './economics.service';
 import { ProviderBalancesService } from './provider-balances.service';
+
+@Module({})
+class OfflineAlertsModule {}
 
 describe('GET /admin/economics/provider-balances', () => {
   let app: INestApplication;
@@ -15,6 +19,8 @@ describe('GET /admin/economics/provider-balances', () => {
     const module = await Test.createTestingModule({
       imports: [AdminEconomicsModule],
     })
+      .overrideModule(ProviderCreditAlertsModule)
+      .useModule(OfflineAlertsModule)
       .overrideProvider(PrismaService)
       .useValue({})
       .overrideProvider(EconomicsService)

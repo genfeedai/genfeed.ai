@@ -17,7 +17,6 @@ import { PostGroupsService } from '@api/collections/post-groups/services/post-gr
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -29,6 +28,7 @@ import {
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
 import { ApiKeyScope } from '@genfeedai/contracts';
+import { scheduleRecoveryFromSchema } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { ReleaseGroupSerializer } from '@genfeedai/serializers';
 import {
   BadRequestException,
@@ -61,7 +61,6 @@ function readResumeTargetId(body: unknown): string | undefined {
 @AutoSwagger()
 @ApiTags('PostGroups')
 @OrganizationModule('publishing')
-@AssignedBrandsOnly()
 @Controller('post-groups')
 export class PostGroupsController {
   constructor(
@@ -411,12 +410,18 @@ export class PostGroupsController {
     }
     if (action === 'publish-now') {
       assertApiKeyPublishingScope(user, 'publish');
+      const recovery = scheduleRecoveryFromSchema
+        .optional()
+        .safeParse((body as Record<string, unknown>).recoveryFrom);
+      if (!recovery.success)
+        throw new BadRequestException('Invalid schedule to recover.');
       const data = await this.postGroupsService.publishTargetNow(
         metadata.organizationId,
         user.id,
         id,
         targetId,
         { source: 'post-desk' },
+        ...(recovery.data ? [recovery.data] : []),
       );
       return serializeSingle(req, ReleaseGroupSerializer, data);
     }

@@ -6,6 +6,7 @@ import {
 } from '@contexts/ui/context-sidebar-context';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { usePostRepurposeModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import {
   ButtonSize,
   ButtonVariant,
@@ -198,6 +199,13 @@ export default function PostDetail({
     refreshPost,
     updateActivePost,
   } = hookData;
+  useRegisterBreadcrumbLeaf(
+    postId,
+    presentation === 'page' && post?.id === postId
+      ? stripHtmlToPlainText(post.label).trim() ||
+          stripHtmlToPlainText(post.description)
+      : undefined,
+  );
   const pathname = usePathname();
   // The editor page and a post selected on a Publishing list hand the agent
   // this post. Elsewhere (Library, Analytics) the page's own surface keeps it.
@@ -699,6 +707,26 @@ export default function PostDetail({
   const contextLabel =
     labelDraft?.trim() || post?.label?.trim() || 'Untitled post';
 
+  const needsYou = post ? (
+    <PostDetailNeedsYou
+      scheduleCheckedAt={hookData.scheduleCheckedAt}
+      className={presentation === 'sidebar' ? undefined : 'mb-6'}
+      isPublished={isPublished}
+      onApproveHeld={handleApproveHeld}
+      onPublishNow={publishNow}
+      failedTargets={failedTargets}
+      onRetryPublish={retryPublish}
+      onRetryTarget={(targetId) => void retryTarget(targetId)}
+      retryingTargetId={retryingTargetId}
+      onReviewHref={href(APP_ROUTES.PUBLISHING.APPROVALS)}
+      onDelete={handleDeletePost}
+      onOpenDraft={(id) => router.push(href(getPublishingPostHref(id)))}
+      getPostHref={(id) => href(getPublishingPostHref(id))}
+      isPublishing={isSavingSchedule || isPublishBlocked}
+      post={post}
+    />
+  ) : null;
+
   if (presentation === 'sidebar') {
     let panelBody: ReactNode;
     if (error) {
@@ -722,17 +750,7 @@ export default function PostDetail({
     } else {
       panelBody = (
         <div className="space-y-4 p-4">
-          <PostDetailNeedsYou
-            isPublished={isPublished}
-            onApproveHeld={handleApproveHeld}
-            onPublishNow={publishNow}
-            failedTargets={failedTargets}
-            onRetryPublish={retryPublish}
-            onRetryTarget={(targetId) => void retryTarget(targetId)}
-            retryingTargetId={retryingTargetId}
-            onReviewHref={href(APP_ROUTES.PUBLISHING.APPROVALS)}
-            post={post}
-          />
+          {needsYou}
           {sidebar}
         </div>
       );
@@ -848,18 +866,7 @@ export default function PostDetail({
               />
             ) : null}
 
-            <PostDetailNeedsYou
-              className="mb-6"
-              isPublished={isPublished}
-              onApproveHeld={handleApproveHeld}
-              onPublishNow={publishNow}
-              failedTargets={failedTargets}
-              onRetryPublish={retryPublish}
-              onRetryTarget={(targetId) => void retryTarget(targetId)}
-              retryingTargetId={retryingTargetId}
-              onReviewHref={href(APP_ROUTES.PUBLISHING.APPROVALS)}
-              post={post}
-            />
+            {needsYou}
           </>
         ) : null}
 

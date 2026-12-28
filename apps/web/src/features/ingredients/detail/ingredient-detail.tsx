@@ -1,5 +1,6 @@
 'use client';
 
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { ComponentSize } from '@genfeedai/contracts';
 import Container from '@ui/layout/container/Container';
 import Loading from '@ui/loading/default/Loading';
@@ -30,6 +31,7 @@ export default function IngredientDetail({ type, id }: IngredientDetailProps) {
     handleUpdateSharing,
     handleUpdateMetadata,
   } = useIngredientDetail({ type, id });
+  useRegisterBreadcrumbLeaf(id, ingredient?.metadataLabel);
 
   const translate = useTranslations('pages.adminTitles');
 

@@ -1,3 +1,4 @@
+import { TargetExecutionState } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -269,6 +270,35 @@ describe('usePostDetailActions', () => {
         'Approval required',
       );
       expect(mockNotificationsService.success).not.toHaveBeenCalled();
+    });
+
+    it('binds a publish retry to the stopped schedule the member saw', async () => {
+      const scheduledDate = '2026-01-03T10:00:00.000Z';
+      const { result } = renderHook(() =>
+        usePostDetailActions({
+          ...baseProps,
+          post: {
+            ...POST,
+            scheduledDate,
+            targetExecutionState: TargetExecutionState.PAUSED,
+            targetError: {
+              code: 'schedule_approval_refused',
+              message: 'Video too large',
+              isRetryable: false,
+            },
+          } as IPost,
+        }),
+      );
+      await act(async () => {
+        await result.current.handlePublishNow();
+      });
+      expect(mockPublishNow.mock.calls).toEqual([
+        [
+          'group-1',
+          'post-1',
+          { state: TargetExecutionState.PAUSED, scheduledDate },
+        ],
+      ]);
     });
 
     it('publishes now through the dedicated server-clock path', async () => {

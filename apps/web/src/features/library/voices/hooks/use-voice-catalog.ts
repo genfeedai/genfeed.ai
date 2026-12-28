@@ -22,6 +22,8 @@ const LOAD_ERROR_MESSAGE = 'Voices could not be loaded.';
 const EMPTY_VOICES: Voice[] = [];
 
 interface UseVoiceCatalogOptions {
+  brandId?: string;
+  sort?: string;
   isActive?: boolean;
   /** Serve one server page (paged UI) instead of the whole catalog. */
   isPaginated?: boolean;
@@ -33,6 +35,8 @@ interface UseVoiceCatalogOptions {
 }
 
 export function useVoiceCatalog({
+  brandId,
+  sort,
   isActive = true,
   isPaginated = false,
   limit,
@@ -42,6 +46,8 @@ export function useVoiceCatalog({
   status = DEFAULT_VOICE_CATALOG_STATUS,
 }: UseVoiceCatalogOptions = {}) {
   const query = {
+    brandId,
+    sort,
     isActive,
     limit,
     page,
@@ -55,7 +61,7 @@ export function useVoiceCatalog({
   const scopeKey = [
     'voices',
     'catalog',
-    { isActive, isPaginated, providers, status },
+    { brandId, sort, isActive, isPaginated, providers, status },
   ];
   const voicesQuery = useAuthedQuery({
     keepPreviousDataWithin: scopeKey,

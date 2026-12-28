@@ -13,13 +13,12 @@ export interface ReviewFilterMenuProps {
   activeFilters: readonly ReviewStatusFilter[];
   activeSources: readonly ReviewInboxItemSource[];
   activeTurboRunId: string | null;
-  /** Status and batch only apply while the batch queue is on screen. */
-  hasTurboControls: boolean;
   /** Sits inside a `SearchField`'s trailing edge: a compact trigger. */
   isAttached?: boolean;
-  filterCounts: ReviewFilterCounts;
+  /** Null while only the batches with waiting drafts are loaded. */
+  filterCounts: ReviewFilterCounts | null;
   turboRunOptions: readonly ReviewFilterMenuBatchOption[];
   onFilterChange: (filters: ReviewStatusFilter[]) => void;
   onSourceChange: (sources: ReviewInboxItemSource[]) => void;
-  onTurboRunChange: (turboRunId: string) => void;
+  onTurboRunChange: (turboRunId: string | null) => void;
 }

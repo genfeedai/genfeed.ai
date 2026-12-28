@@ -395,6 +395,7 @@ export class AgentStrategiesService extends BaseService<
       updateData.nextRunAt = new Date();
       updateData.consecutiveFailures = 0;
       updateData.requiresManualReactivation = false;
+      Object.assign(updateData, CLEARED_PAUSE);
     } else if (!isActive && strategy.isActive) {
       updateData.nextRunAt = null;
       Object.assign(updateData, CLEARED_PAUSE);

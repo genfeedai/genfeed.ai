@@ -46,6 +46,7 @@ import {
   countNicheTermMatches,
   isWithinTimeframe,
   rankBrandVideos,
+  trendMatchesNiche,
 } from '@api/collections/trends/utils/brand-niche.util';
 import {
   observedHashtags,
@@ -364,30 +365,10 @@ export class TrendsService {
         this.trendPreferencesService.getPreferences(organizationId, brandId),
       ]);
       if (!brand) throw new NotFoundException('Brand');
-      const context = [
-        brand.description,
-        brand.text,
-        ...(preferences?.keywords ?? []),
-        ...(preferences?.categories ?? []),
-        ...(preferences?.hashtags ?? []),
-      ]
-        .filter(Boolean)
-        .join(' ');
-      trends = this.trendFilteringService.filterTrendsByBrandDescription(
-        trends,
-        context,
-        true,
-      );
       const matchTerms = buildBrandNicheMatchTerms(
         brandNicheInputFrom(brand, preferences),
       );
-      trends = trends.filter(
-        (trend) =>
-          countNicheTermMatches(
-            { title: trend.topic, hashtags: trend.metadata?.hashtags },
-            matchTerms,
-          ) > 0,
-      );
+      trends = trends.filter((trend) => trendMatchesNiche(trend, matchTerms));
       const platforms = preferences?.platforms ?? [];
       if (platforms.length) {
         trends = trends.filter((trend) => platforms.includes(trend.platform));

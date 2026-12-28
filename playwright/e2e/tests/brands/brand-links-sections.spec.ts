@@ -7,7 +7,7 @@ import {
   mockBrandWithMedia,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { brandPath } from '../../utils/app-chrome';
+import { brandPath, orgPath } from '../../utils/app-chrome';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
 // Brand settings are plain pages. Profile is one list of settings rows; Links
@@ -134,6 +134,44 @@ test.describe('Brand profile, accounts and links', () => {
       visibility.getByRole('button', { name: 'View public profile' }),
     ).toBeDisabled();
   });
+
+  for (const [size, viewport] of [
+    ['a desktop', { height: 1000, width: 1440 }],
+    ['a phone', { height: 844, width: 390 }],
+  ] as const) {
+    test(`keeps the visibility control inside a brand's details on ${size}`, async ({
+      authenticatedPage,
+    }) => {
+      await authenticatedPage.setViewportSize(viewport);
+      await authenticatedPage.goto(
+        orgPath(getSettingsLandingPath('organization/brands')),
+        { timeout: 60000, waitUntil: 'domcontentloaded' },
+      );
+      // The edge of the cell: its middle is a link to the brand's settings.
+      await authenticatedPage
+        .getByTestId('settings-modal')
+        .getByRole('cell')
+        .filter({ hasText: '@brand-1' })
+        .click({ position: { x: 4, y: 4 } });
+
+      const visibility = authenticatedPage.getByRole('group', {
+        name: 'Profile visibility',
+      });
+      await expect(visibility).toBeVisible();
+      await expect
+        .poll(() =>
+          visibility.evaluate((node) => {
+            const header = node.closest('header');
+            return (
+              header !== null &&
+              node.getBoundingClientRect().right <=
+                header.getBoundingClientRect().right
+            );
+          }),
+        )
+        .toBe(true);
+    });
+  }
 
   test('turns Public analytics off from the profile', async ({
     authenticatedPage,

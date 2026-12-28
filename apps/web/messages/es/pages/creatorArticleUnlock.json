@@ -5,6 +5,8 @@
   "unlocking": "Desbloqueando…",
   "subscribersTitle": "«{article}» es para suscriptores",
   "subscribersDescription": "Suscríbete a este creador para leerlo y todo lo demás que publique.",
+  "brandAccessTitle": "«{article}» pertenece a una marca a la que no tienes acceso",
+  "brandAccessDescription": "Pide acceso a esta marca a un propietario o administrador del espacio de trabajo.",
   "openTitle": "Puedes leer «{article}»",
   "openDescription": "El artículo completo está abierto para ti en genfeed.ai.",
   "read": "Leer el artículo",

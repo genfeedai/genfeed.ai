@@ -1,5 +1,6 @@
 'use client';
 
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import {
   ButtonVariant,
   CampaignPlatform,
@@ -71,6 +72,7 @@ export default function OutreachCampaignDetail() {
     targets,
     urlInput,
   } = useOutreachCampaignDetail();
+  useRegisterBreadcrumbLeaf(campaign?.id ?? '', campaign?.label);
 
   const pairEvaluation = campaign
     ? evaluateOutreachCapability({

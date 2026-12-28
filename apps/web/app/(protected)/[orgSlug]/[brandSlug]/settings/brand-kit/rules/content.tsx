@@ -22,14 +22,15 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 import type { SavedProfileRef } from '@/features/settings/props/content-rules.props';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
-import ContentRulesDeliveryTab from './content-rules-delivery-tab';
-import ContentRulesExamplesTab from './content-rules-examples-tab';
-import ContentRulesIdentityTab from './content-rules-identity-tab';
+import ContentRulesDeliverySection from './content-rules-delivery-section';
+import ContentRulesExamplesSection from './content-rules-examples-section';
+import ContentRulesIdentitySection from './content-rules-identity-section';
 import ContentRulesPositioningScorecard from './content-rules-positioning-scorecard';
-import ContentRulesStructureTab from './content-rules-structure-tab';
-import ContentRulesThesisTab from './content-rules-thesis-tab';
+import ContentRulesStructureSection from './content-rules-structure-section';
+import ContentRulesThesisSection from './content-rules-thesis-section';
 
 const DEFAULT_PLATFORMS = ['x', 'linkedin', 'instagram', 'tiktok'];
 const DEFAULT_SHORT_FORM = [
@@ -50,16 +51,6 @@ const DEFAULT_LINE_RULES = [
   'No throat clearing',
   'Make transitions obvious',
 ];
-
-const CONTENT_RULES_TABS = [
-  'identity',
-  'structure',
-  'delivery',
-  'thesis',
-  'examples',
-] as const;
-
-type ContentRulesTabId = (typeof CONTENT_RULES_TABS)[number];
 
 function splitLines(value: string): string[] {
   return value.split('\n').flatMap((line) => {
@@ -197,7 +188,6 @@ export default function BrandContentRulesPage() {
   );
 
   const brandLabel = brand?.label;
-  const [activeTab, setActiveTab] = useState<ContentRulesTabId>('identity');
   const [draft, setDraft] = useState<ICreateHarnessProfilePayload>(() =>
     createDraft(brandId, brandLabel ?? 'Brand', editedProfile),
   );
@@ -364,20 +354,10 @@ export default function BrandContentRulesPage() {
     );
   }
 
-  const tabs = CONTENT_RULES_TABS.map((id) => ({
-    id,
-    label: translate(`tabs.${id}`),
-  }));
-
   return (
     <Container
       fullWidth
       label={translate('title')}
-      headerTabs={{
-        activeTab,
-        onTabChange: (tab) => setActiveTab(tab as ContentRulesTabId),
-        tabs,
-      }}
       right={
         <SubbarControls
           secondaryActions={
@@ -416,6 +396,7 @@ export default function BrandContentRulesPage() {
       }
     >
       <div className="mb-4 flex flex-wrap items-center gap-2">
+        <UnsavedChanges isDirty={hasEdits} />
         <Badge variant="outline">
           {translate('badges.scopePrefix', {
             scope: draft.scope ?? 'brand',
@@ -426,45 +407,32 @@ export default function BrandContentRulesPage() {
         </Badge>
       </div>
 
-      {draft.positioning ? (
-        <ContentRulesPositioningScorecard
-          interviewHref={href(APP_ROUTES.SETTINGS.BRAND_KIT_SETUP)}
-          positioning={draft.positioning}
-        />
-      ) : null}
-
-      {activeTab === 'identity' ? (
-        <ContentRulesIdentityTab
+      <div className="flex flex-col gap-10">
+        {draft.positioning ? (
+          <ContentRulesPositioningScorecard
+            interviewHref={href(APP_ROUTES.SETTINGS.BRAND_KIT_SETUP)}
+            positioning={draft.positioning}
+          />
+        ) : null}
+        <ContentRulesIdentitySection
           draft={draft}
           onDraftChange={updateDraft}
           splitLines={splitLines}
         />
-      ) : null}
-
-      {activeTab === 'structure' ? (
-        <ContentRulesStructureTab draft={draft} onListChange={updateList} />
-      ) : null}
-
-      {activeTab === 'delivery' ? (
-        <ContentRulesDeliveryTab
+        <ContentRulesStructureSection draft={draft} onListChange={updateList} />
+        <ContentRulesDeliverySection
           onVoiceChange={updateVoice}
           splitLines={splitLines}
           voice={draft.voice}
         />
-      ) : null}
-
-      {activeTab === 'thesis' ? (
-        <ContentRulesThesisTab draft={draft} onListChange={updateList} />
-      ) : null}
-
-      {activeTab === 'examples' ? (
-        <ContentRulesExamplesTab
+        <ContentRulesThesisSection draft={draft} onListChange={updateList} />
+        <ContentRulesExamplesSection
           draft={draft}
           onDraftChange={updateDraft}
           onListChange={updateList}
           splitLines={splitLines}
         />
-      ) : null}
+      </div>
     </Container>
   );
 }

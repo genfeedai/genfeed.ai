@@ -10,9 +10,7 @@ import {
   EngagementRuleMode,
   EngagementRuleState,
 } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { IEngagementRule } from '@genfeedai/contracts/interfaces';
-import { useOrgUrl } from '@hooks/navigation/use-org-url/use-org-url';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import Card from '@ui/card/Card';
@@ -36,6 +34,7 @@ import { type ChangeEvent, useCallback, useState } from 'react';
 import { useEngagementRules } from '@/features/posts/hooks/use-engagement-rules';
 import type { ReleaseEngagementRulesProps } from '@/features/posts/props/engagement-rules.props';
 import { formatInstant } from './format-instant';
+import ScheduledPostLink from './ScheduledPostLink';
 
 function parseMetric(value: string): EngagementMetric {
   switch (value) {
@@ -122,7 +121,6 @@ export default function ReleaseEngagementRules({
 
   const translate = useTranslations('pages.publishing.release');
   const notifications = NotificationsService.getInstance();
-  const { href } = useOrgUrl();
   const { create, isLoading, rules, update } = useEngagementRules({
     postGroupId,
     targetId: target.id,
@@ -238,15 +236,10 @@ export default function ReleaseEngagementRules({
                   formatInstant(rule.triggeredAt),
                   formatSnapshot(rule),
                   rule.resultingReleaseId ? (
-                    <Link
-                      className="text-foreground underline"
+                    <ScheduledPostLink
                       key="release"
-                      href={href(
-                        `${APP_ROUTES.PUBLISHING.CALENDAR}?release=${encodeURIComponent(rule.resultingReleaseId)}`,
-                      )}
-                    >
-                      {rule.resultingReleaseId}
-                    </Link>
+                      releaseId={rule.resultingReleaseId}
+                    />
                   ) : null,
                 ]}
               />

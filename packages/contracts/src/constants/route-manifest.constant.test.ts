@@ -55,6 +55,7 @@ describe('route manifest pages', () => {
   it.each([
     ['/workspace/tasks/:id', '/workspace/tasks'],
     ['/editor/:id', '/editor'],
+    ['/discovery/trends/:id', '/discovery/trends?source=trends'],
   ])('links %s back to its list in every scope', (path, parentHref) => {
     const pages = ROUTE_MANIFEST_GROUPS.flatMap((group) => group.pages)
       .map((page) => (typeof page === 'string' ? { path: page } : page))

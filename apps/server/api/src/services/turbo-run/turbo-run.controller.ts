@@ -134,6 +134,12 @@ export class TurboRunController {
     name: 'brandId',
     required: false,
   })
+  @ApiQuery({
+    description: 'Only runs that still hold a draft waiting for a decision',
+    name: 'needsReview',
+    required: false,
+    type: Boolean,
+  })
   async getTurboRuns(
     @Req() req: Request,
     @CurrentUser() user: User,
@@ -141,6 +147,7 @@ export class TurboRunController {
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
     @Query('brandId') brandId?: string,
+    @Query('needsReview') needsReview?: string,
   ) {
     try {
       const scope = resolveTenantReadScope(user);
@@ -155,6 +162,7 @@ export class TurboRunController {
         {
           brandIds,
           limit: limit ? parseInt(limit, 10) : undefined,
+          ...(needsReview === 'true' ? { needsReview: true } : {}),
           offset: offset ? parseInt(offset, 10) : undefined,
           status,
         },
@@ -369,6 +377,7 @@ export class TurboRunController {
           organization,
           dto.feedback,
           userId,
+          dto.rejectionReason,
         );
       }
       return serializeSingle(req, TurboRunSerializer, data);

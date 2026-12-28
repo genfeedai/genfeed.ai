@@ -404,6 +404,46 @@ describe.skipIf(!connectionString)(
       ).resolves.toMatchObject({ description: 'b' });
     });
 
+    it("replaces a member's brands without touching the ones it cannot see", async () => {
+      const raw = bare as PrismaClient;
+      const role = await raw.role.create({
+        data: { id: id('role'), key: id('role'), label: id('role') },
+      });
+      const member = await raw.member.create({
+        data: {
+          brands: { connect: [{ id: id('a') }, { id: id('b') }] },
+          currentBrandId: id('b'),
+          id: id('member'),
+          organizationId,
+          roleId: role.id,
+          userId,
+        },
+      });
+      const replaceBrands = (brandIds: string[]) =>
+        limited(() =>
+          db().member.update({
+            data: {
+              brands: { set: brandIds.map((brandId) => ({ id: brandId })) },
+            },
+            where: { id: member.id, organizationId },
+          }),
+        );
+      const brands = async () => {
+        const row = await raw.member.findUniqueOrThrow({
+          include: { brands: true },
+          where: { id: member.id },
+        });
+        return ids(row.brands);
+      };
+
+      await replaceBrands([]);
+      expect(await brands()).toEqual([id('b')]);
+      await replaceBrands([]);
+      expect(await brands()).toEqual([id('b')]);
+      await replaceBrands([id('a')]);
+      expect(await brands()).toEqual([id('a'), id('b')]);
+    });
+
     it('refuses raw SQL on a brand table unless it handles the limit', async () => {
       const read = () =>
         db().$queryRaw<

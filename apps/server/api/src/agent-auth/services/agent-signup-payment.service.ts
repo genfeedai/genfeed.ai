@@ -159,8 +159,8 @@ export class AgentSignupPaymentService {
       });
     }
 
-    const stripeCustomerId =
-      await this.checkoutCustomerService.resolveStripeCustomerId({
+    const { canManageBilling, stripeCustomerId } =
+      await this.checkoutCustomerService.resolveCustomer({
         organizationId: user.organizationId,
         userId: user.id,
       });
@@ -170,7 +170,7 @@ export class AgentSignupPaymentService {
       appUrl,
       undefined,
       agentSignupRedirectUrls(appUrl),
-      { organizationId: user.organizationId },
+      { canManageBilling, organizationId: user.organizationId },
       AGENT_SIGNUP_OFFER,
       new Date(
         Math.min(signupExpiresAt.getTime(), Date.now() + MAX_CHECKOUT_MS),

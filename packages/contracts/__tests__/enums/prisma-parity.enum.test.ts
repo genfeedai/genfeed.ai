@@ -264,7 +264,7 @@ const PRISMA_REQUIRED: Record<string, readonly string[]> = {
     'ARCHIVED',
     'REJECTED',
   ],
-  IntegrationPlatform: ['TELEGRAM', 'SLACK', 'DISCORD', 'UNIPILE'],
+  IntegrationPlatform: ['TELEGRAM', 'SLACK', 'DISCORD', 'RESTREAM'],
   IntegrationStatus: ['ACTIVE', 'PAUSED', 'ERROR'],
   LeadStatus: ['NEW', 'CONTACTED', 'QUALIFIED', 'CONVERTED', 'LOST'],
   McpApprovalStatus: ['PENDING', 'APPROVED', 'DECLINED'],
@@ -493,7 +493,7 @@ const DOMAIN_ENUMS: Record<string, Record<string, string>> = {
 
 describe('prisma-parity (domain enum values === Prisma labels)', () => {
   for (const [name, required] of Object.entries(PRISMA_REQUIRED)) {
-    it(`${name} includes every Prisma label as a value`, () => {
+    it(`${name} includes every required Prisma label as a value`, () => {
       const domain = DOMAIN_ENUMS[name];
       expect(domain, `missing domain export ${name}`).toBeDefined();
       const values = new Set(Object.values(domain));

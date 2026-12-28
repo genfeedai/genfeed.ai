@@ -197,6 +197,7 @@
     }
   },
   "performance": {
+    "accountPreview": "Accounts · top {count} of {total} by views",
     "account": "Account",
     "accounts": "Accounts",
     "accountsError": "Account results could not be loaded.",

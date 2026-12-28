@@ -97,6 +97,11 @@ export interface IReviewInboxListQuery {
   brandId?: string;
 }
 
+/** `GET /review-inbox/count`: drafts and requests waiting for the viewer. */
+export interface IReviewInboxCount {
+  waitingCount: number;
+}
+
 export interface IReviewInboxDecisionRequest {
   itemId: string;
   decision: ReviewInboxDecision;

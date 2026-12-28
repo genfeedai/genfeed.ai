@@ -90,15 +90,18 @@ export class WebhooksController {
       await this.workflowWebhookService.findByWebhookId(webhookId);
 
     if (!workflow) {
-      this.logger.warn(`Webhook trigger rejected: unknown id`, { webhookId });
+      this.logger.warn(`Webhook trigger rejected: unknown id`);
       throw this.unauthorized();
     }
+    // The webhook ID is the workflow's address and may be its only secret, so
+    // the log names the workflow instead.
+    const workflowId = workflow.id.toString();
 
     const authType = this.resolveAuthType(workflow.webhookAuthType);
     if (!authType) {
       this.logger.warn(`Webhook trigger rejected: unrecognized auth type`, {
         authType: workflow.webhookAuthType,
-        webhookId,
+        workflowId,
       });
       throw this.unauthorized();
     }
@@ -113,7 +116,7 @@ export class WebhooksController {
         !this.validateSecret(secretHeader, workflow.webhookSecret)
       ) {
         this.logger.warn(`Webhook trigger rejected: invalid secret`, {
-          webhookId,
+          workflowId,
         });
         throw this.unauthorized();
       }
@@ -132,7 +135,7 @@ export class WebhooksController {
         !this.validateSecret(token, workflow.webhookSecret)
       ) {
         this.logger.warn(`Webhook trigger rejected: invalid bearer token`, {
-          webhookId,
+          workflowId,
         });
         throw this.unauthorized();
       }
@@ -143,10 +146,9 @@ export class WebhooksController {
       throw this.unauthorized();
     }
 
-    this.logger.log(`Webhook triggered: ${webhookId}`, {
+    this.logger.log('Webhook triggered', {
       payloadKeys: Object.keys(payload),
-      webhookId,
-      workflowId: workflow.id.toString(),
+      workflowId,
     });
 
     try {
@@ -188,7 +190,7 @@ export class WebhooksController {
       // unauthenticated public endpoint, and an internal error can carry
       // details (a Prisma error, a stack fragment) that shouldn't leave the
       // server. The full error is logged server-side instead.
-      this.logger.error(`Webhook trigger failed: ${webhookId}`, error);
+      this.logger.error(`Webhook trigger failed: ${workflowId}`, error);
 
       throw new HttpException(
         { error: 'Failed to trigger workflow', status: 500 },

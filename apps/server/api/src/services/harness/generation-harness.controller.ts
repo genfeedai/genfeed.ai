@@ -52,6 +52,10 @@ export class GenerationHarnessController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() input: UpdateGenerationHarnessSettingsDto,
   ) {
-    return this.settings.set(user.organizationId, input);
+    return this.settings.set(
+      user.organizationId,
+      user.userId ?? user.id,
+      input,
+    );
   }
 }

@@ -49,8 +49,6 @@ export class WorkspaceAppClient {
   listTasks(
     params: ListWorkspaceTasksParams = {},
   ): Promise<Array<Record<string, unknown>>> {
-    this.base.logger.debug('Listing workspace tasks', { params });
-
     return this.base.request(
       'listing workspace tasks',
       async (http) => {
@@ -65,12 +63,11 @@ export class WorkspaceAppClient {
         return this.base.unwrapList<Record<string, unknown>>(response);
       },
       this.base.failWith('Failed to list workspace tasks'),
+      { debugArguments: params },
     );
   }
 
   getTask(taskId: string): Promise<Record<string, unknown>> {
-    this.base.logger.debug(`Getting workspace task: ${taskId}`);
-
     return this.base.request(
       'getting workspace task',
       async (http) => {
@@ -84,10 +81,6 @@ export class WorkspaceAppClient {
   createTask(
     params: CreateWorkspaceTaskParams,
   ): Promise<Record<string, unknown>> {
-    this.base.logger.debug('Creating workspace task', {
-      title: params.title,
-    });
-
     return this.base.request(
       'creating workspace task',
       async (http) => {
@@ -100,6 +93,7 @@ export class WorkspaceAppClient {
         return this.base.unwrapObject(response);
       },
       this.base.failWithDetail('Failed to create workspace task'),
+      { debugArguments: params },
     );
   }
 
@@ -138,8 +132,6 @@ export class WorkspaceAppClient {
   }
 
   listInbox(brandId?: string): Promise<Array<Record<string, unknown>>> {
-    this.base.logger.debug('Listing review inbox');
-
     return this.base.request(
       'listing review inbox',
       async (http) => {
@@ -178,8 +170,6 @@ export class WorkspaceAppClient {
   listActivity(
     params: ListWorkspaceActivityParams = {},
   ): Promise<Array<Record<string, unknown>>> {
-    this.base.logger.debug('Listing activity', { params });
-
     return this.base.request(
       'listing activity',
       async (http) => {
@@ -193,6 +183,7 @@ export class WorkspaceAppClient {
         return this.base.unwrapList<Record<string, unknown>>(response);
       },
       this.base.failWith('Failed to list activity'),
+      { debugArguments: params },
     );
   }
 }

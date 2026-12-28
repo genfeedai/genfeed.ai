@@ -6,6 +6,11 @@ import ElementsProvider from '@providers/elements/elements.provider';
 import PromptBarProvider from '@providers/promptbar/promptbar.provider';
 import dynamic from 'next/dynamic';
 import type { ReactElement } from 'react';
+import NoAssignedBrandState from '@/components/states/NoAssignedBrandState';
+import {
+  useCanReadBrandData,
+  useHasNoAssignedBrand,
+} from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 
 const LOADING = () => null;
 
@@ -103,15 +108,15 @@ const SubscriptionPage = dynamic(
     loading: LOADING,
   },
 );
-const UsagePage = dynamic(
-  () =>
-    import(
-      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/usage/content'
-    ),
+const UsagePages = dynamic(
+  () => import('@/features/settings/cost-usage/UsagePages'),
   {
     loading: LOADING,
   },
 );
+
+/** Pages that hold nothing but what the brands made, spent or earned. */
+const BRAND_DATA_PAGES: readonly string[] = ['earnings', 'memory', 'usage'];
 
 /**
  * The organization pages the Settings modal shows, inside the catalogs they read.
@@ -123,14 +128,25 @@ export default function OrganizationSettingsPages({
   page: string;
   subpage?: string;
 }): ReactElement | null {
+  const hasNoAssignedBrand = useHasNoAssignedBrand();
+  const canReadBrandData = useCanReadBrandData();
+
+  if (hasNoAssignedBrand && BRAND_DATA_PAGES.includes(page)) {
+    return <NoAssignedBrandState />;
+  }
+
   return (
     <AppPageIntlProvider pages={organizationMessages}>
-      {renderPage(page, subpage)}
+      {renderPage(page, canReadBrandData, subpage)}
     </AppPageIntlProvider>
   );
 }
 
-function renderPage(page: string, subpage?: string): ReactElement | null {
+function renderPage(
+  page: string,
+  canReadBrandData: boolean,
+  subpage?: string,
+): ReactElement | null {
   switch (page) {
     case 'agents':
       return <AgentsPage />;
@@ -143,7 +159,7 @@ function renderPage(page: string, subpage?: string): ReactElement | null {
     case 'general':
       return (
         <ElementsProvider enabled>
-          <PromptBarProvider enabled>
+          <PromptBarProvider enabled={canReadBrandData}>
             <GeneralPage />
           </PromptBarProvider>
         </ElementsProvider>
@@ -161,7 +177,7 @@ function renderPage(page: string, subpage?: string): ReactElement | null {
     case 'subscription':
       return <SubscriptionPage />;
     case 'usage':
-      return <UsagePage />;
+      return <UsagePages subpage={subpage} />;
     default:
       return null;
   }

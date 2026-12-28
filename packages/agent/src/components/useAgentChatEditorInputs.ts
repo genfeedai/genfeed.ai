@@ -5,6 +5,7 @@ import {
   CONVERSATION_COMPOSER_DRAFT_UPDATED_EVENT,
   readConversationComposerDraft,
 } from '@genfeedai/agent/stores/conversation-composer-draft.store';
+import { buildQuoteContent } from '@genfeedai/agent/utils/thread-quote.util';
 import type { Editor } from '@tiptap/core';
 import { type Dispatch, type SetStateAction, useEffect, useRef } from 'react';
 
@@ -90,7 +91,14 @@ export function useAgentChatEditorInputs({
       return;
     }
 
-    if (composerSeed.isGivenBack) {
+    if (composerSeed.isQuote) {
+      const quote = buildQuoteContent(composerSeed.content);
+      if (editor.isEmpty) {
+        editor.commands.setContent({ content: quote, type: 'doc' });
+      } else {
+        editor.commands.insertContentAt(editor.state.doc.content.size, quote);
+      }
+    } else if (composerSeed.isGivenBack) {
       editor.commands.insertContentAt(0, [
         ...composerSeed.content.split('\n').map((line) => ({
           type: 'paragraph',

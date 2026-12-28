@@ -13,6 +13,8 @@ import {
 import { DiscordAnnouncementSenderService } from '@api/endpoints/admin/announcements/discord-announcement-sender.service';
 import { BroadcastAnnouncementDto } from '@api/endpoints/admin/announcements/dto/broadcast-announcement.dto';
 import type { PageWindow } from '@api/helpers/dto/pagination-query.dto';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
+import { observeXRequest } from '@api/services/integrations/twitter/utils/twitter-credit.util';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import {
   CredentialPlatform,
@@ -31,6 +33,7 @@ import {
   BadRequestException,
   Injectable,
   type OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import { TwitterApi } from 'twitter-api-v2';
 
@@ -64,8 +67,8 @@ export class AdminAnnouncementsService implements OnModuleInit {
     private readonly loggerService: LoggerService,
     private readonly discordSender: DiscordAnnouncementSenderService,
     private readonly workflowRunner: SystemWorkflowRunnerService,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
-
   onModuleInit(): void {
     this.workflowRunner.registerAction(
       ANNOUNCEMENT_BROADCAST_ACTION_IDS.PUBLISH_DISCORD,
@@ -84,9 +87,6 @@ export class AdminAnnouncementsService implements OnModuleInit {
     );
   }
 
-  /**
-   * Broadcast an announcement to the specified channels and persist the record.
-   */
   async broadcast(
     authorId: string,
     organizationId: string,
@@ -329,7 +329,10 @@ export class AdminAnnouncementsService implements OnModuleInit {
     const decryptedToken = EncryptionUtil.decrypt(credential.accessToken);
     const client = new TwitterApi(decryptedToken);
 
-    const tweetRes = await client.v2.tweet(cleanYouTubeLinksInText(text));
+    const tweetRes = await observeXRequest(
+      this.creditAlerts,
+      client.v2.tweet(cleanYouTubeLinksInText(text)),
+    );
     const tweetId = tweetRes?.data?.id;
 
     if (!tweetId) {

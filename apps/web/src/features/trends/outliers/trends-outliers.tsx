@@ -1,6 +1,10 @@
 'use client';
 
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { DISCOVERY_TOPICS_HREF } from '@genfeedai/contracts/constants';
 import {
+  CAPTION_OPENING_MIN_CREATORS,
+  type CaptionOpeningGroup,
   OUTLIER_ACCOUNT_SIZES,
   OUTLIER_LIBRARY_LISTED_PLATFORMS,
   OUTLIER_NICHES,
@@ -10,12 +14,10 @@ import {
   type OutlierLibraryTier,
 } from '@genfeedai/contracts/interfaces';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
-import {
-  formatCompactNumber,
-  formatOutlierMultiple,
-} from '@helpers/formatting/format/format.helper';
+import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
+import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { TableColumn } from '@props/ui/display/table.props';
 import { OutlierLibraryService } from '@services/analytics/outlier-library.service';
 import { logger } from '@services/core/logger.service';
@@ -28,10 +30,18 @@ import Container from '@ui/layout/container/Container';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Badge } from '@ui/primitives/badge';
+import { Button } from '@ui/primitives/button';
 import { MetaLine } from '@ui/typography/meta-line';
-import { TrendingUp } from 'lucide-react';
+import { Text } from '@ui/typography/text';
+import { ExternalLink, TrendingUp } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
+import {
+  multipleBadge,
+  tierVariant,
+  viewsBadge,
+} from '@/features/analytics/outliers/outlier-badges';
 import { useOptionalDiscoveryRemix } from '@/features/research/remix/DiscoveryRemixProvider';
 import {
   useResearchQueryState,
@@ -40,13 +50,14 @@ import {
 import OutlierPostPlayer from '@/features/trends/outliers/outlier-post-player';
 import { useBrandOutlierNiche } from '@/features/trends/outliers/use-brand-outlier-niche';
 import type { TrendsOutliersProps } from '@/features/trends/props/trends-outliers.props';
+import { getSafeExternalUrl } from '@/features/trends/shared/safe-external-url';
+import { useIsDesktopNavigation } from '@/hooks/ui/use-is-desktop-navigation/use-is-desktop-navigation';
 
 const PAGE_SIZE = 100;
 const TIERS: readonly OutlierLibraryTier[] = ['outlier', 'breakout'];
 /** The niche param when a person cleared the niche the brand starts on. */
 const NICHE_CLEARED = 'all';
 const GROUP_VALUES = ['none', 'creator'] as const;
-const SOURCE_OPTIONS = ['trends', 'imported', 'following', 'outliers'] as const;
 
 type OutlierGroup = (typeof GROUP_VALUES)[number];
 
@@ -71,17 +82,19 @@ function onlyOne<Value extends string>(
 
 /**
  * The outliers view of Trends (#11643): public posts that beat their own
- * creator's typical post, biggest win first. A row opens the post in its
- * platform's own player, or shows its text where the platform has none;
- * Genfeed keeps the link and the numbers only.
+ * creator's typical post, with post evidence and recent reads first. A row
+ * opens the platform's player or shows the caption where it has none.
  */
 export default function TrendsOutliers({
-  onSourceChange,
+  sourceFacet,
+  title,
 }: TrendsOutliersProps) {
   const translate = useTranslations('pages.discoveryTrends.outliers');
   const translateDesk = useTranslations('pages.discoveryTrends.desk');
   const translateTotal = useTranslations('ui.listTotals');
 
+  const { href } = useOrgUrl();
+  const isDesktop = useIsDesktopNavigation();
   const remix = useOptionalDiscoveryRemix();
   const [search, setSearch] = useResearchQueryState();
   const [platformParam, setPlatformParam] = useResearchSearchParamState<string>(
@@ -188,34 +201,18 @@ export default function TrendsOutliers({
   const posts = useMemo(() => {
     const rows = postsQuery.data?.docs ?? [];
     return group === 'creator'
-      ? [...rows].sort(
-          (left, right) =>
-            left.creator.handle.localeCompare(right.creator.handle) ||
-            right.outlierRatio - left.outlierRatio,
+      ? [...rows].sort((left, right) =>
+          left.creator.handle.localeCompare(right.creator.handle),
         )
       : rows;
   }, [group, postsQuery.data?.docs]);
   const total = postsQuery.data?.total ?? 0;
+  const isEmpty = Boolean(
+    postsQuery.data && !postsQuery.isFetching && total === 0,
+  );
 
   const facets: FilterMenuFacet[] = [
-    {
-      defaultValue: 'all',
-      key: 'source',
-      label: translateDesk('filters.source'),
-      onChange: onSourceChange,
-      options: [
-        { label: translateDesk('sourceTabs.all'), value: 'all' },
-        ...SOURCE_OPTIONS.map((option) => ({
-          label:
-            option === 'following'
-              ? translateDesk('following.title')
-              : translateDesk(`sourceTabs.${option}`),
-          value: option,
-        })),
-      ],
-      selection: 'single',
-      value: 'outliers',
-    },
+    sourceFacet,
     {
       key: 'platform',
       label: translate('filters.platform'),
@@ -301,10 +298,108 @@ export default function TrendsOutliers({
     },
   ];
 
+  const selectedNiche = niches.length === 1 ? niches[0] : null;
+  const openings = postsQuery.data?.captionOpenings;
+  const groups =
+    openings && openings.niche === selectedNiche ? openings.groups : [];
+  const renderReadDates = (group: CaptionOpeningGroup) => (
+    <div className="whitespace-nowrap">
+      <TableDateCell hasTime={false} value={group.oldestCountsReadAt} />
+      {group.oldestCountsReadAt !== group.newestCountsReadAt && (
+        <>
+          {' '}
+          – <TableDateCell hasTime={false} value={group.newestCountsReadAt} />
+        </>
+      )}
+    </div>
+  );
+  const renderExamples = (group: CaptionOpeningGroup) => (
+    <div className="flex flex-wrap gap-2 md:min-w-56">
+      {group.examples.map((example) => {
+        const url = getSafeExternalUrl(example.url);
+        return url ? (
+          <Button
+            asChild
+            key={example.id}
+            tooltip={example.caption}
+            size={ButtonSize.SM}
+            variant={ButtonVariant.LINK}
+            withWrapper={false}
+          >
+            <a href={url} rel="noopener noreferrer" target="_blank">
+              @{example.creator}{' '}
+              <ExternalLink aria-hidden="true" className="size-3.5" />
+            </a>
+          </Button>
+        ) : null;
+      })}
+    </div>
+  );
+  const openingColumns: TableColumn<CaptionOpeningGroup>[] = [
+    {
+      className: 'min-w-44',
+      header: translate('openings.opening'),
+      key: 'type',
+      render: (group) => (
+        <>
+          <Text as="div" size="sm" weight="medium">
+            {translate(`openings.types.${group.type}`)}
+          </Text>
+          <MetaLine as="div" items={[group.formula]} />
+          {!isDesktop && (
+            <div className="mt-2 space-y-1">
+              <MetaLine
+                as="div"
+                items={[
+                  translate('openings.creators'),
+                  group.creatorCount.toString(),
+                  translate('openings.median'),
+                  <Badge
+                    key="median"
+                    {...multipleBadge(group.medianMultiple)}
+                  />,
+                ]}
+              />
+              <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+                {translate('columns.countsReadAt')}
+                {renderReadDates(group)}
+              </div>
+              {renderExamples(group)}
+            </div>
+          )}
+        </>
+      ),
+      sortable: false,
+    },
+    {
+      header: translate('openings.creators'),
+      key: 'creatorCount',
+      render: (group) => group.creatorCount,
+    },
+    {
+      header: translate('openings.median'),
+      key: 'medianMultiple',
+      render: (group) => <Badge {...multipleBadge(group.medianMultiple)} />,
+    },
+    {
+      header: translate('columns.countsReadAt'),
+      key: 'oldestCountsReadAt',
+      render: renderReadDates,
+      sortable: false,
+    },
+    {
+      header: translate('openings.examples'),
+      key: 'examples',
+      render: renderExamples,
+      sortable: false,
+    },
+  ];
+
   const columns = useMemo<TableColumn<OutlierLibraryPostResponse>[]>(
     () => [
       {
-        className: 'w-80 max-w-80',
+        className:
+          'min-w-[calc(100vw-2.5rem)] max-w-[calc(100vw-2.5rem)] md:w-80 md:min-w-0 md:max-w-80',
         header: translate('columns.post'),
         key: 'caption',
         render: (post) => (
@@ -325,6 +420,30 @@ export default function TrendsOutliers({
                 isTruncated
                 items={[`@${post.creator.handle}`, post.format]}
               />
+              {!isDesktop && (
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  <Badge {...viewsBadge(post.views)} />
+                  <Text size="xs" color="muted">
+                    {translate('columns.views')}
+                  </Text>
+                  <Badge {...multipleBadge(post.outlierRatio)} />
+                  <Badge
+                    value={post.outlierTier}
+                    variant={tierVariant(post.outlierTier)}
+                  />
+                  <MetaLine
+                    as="div"
+                    items={[
+                      translate('columns.countsReadAt'),
+                      <TableDateCell
+                        key="read"
+                        hasTime={false}
+                        value={post.countsReadAt}
+                      />,
+                    ]}
+                  />
+                </div>
+              )}
             </div>
           </div>
         ),
@@ -334,11 +453,24 @@ export default function TrendsOutliers({
         header: translate('columns.niche'),
         key: 'niche',
         render: (post) => {
-          const niche = readList(
-            post.creator.nicheTags.join(','),
-            OUTLIER_NICHES,
-          )[0];
-          return niche ? translate(`niches.${niche}`) : '–';
+          const niche =
+            post.matchedNiche ??
+            readList(post.creator.nicheTags.join(','), OUTLIER_NICHES)[0];
+          return niche ? (
+            <>
+              <Text as="div" size="sm">
+                {translate(`niches.${niche}`)}
+              </Text>
+              {post.nicheMatch && (
+                <MetaLine
+                  as="div"
+                  items={[translate(`match.${post.nicheMatch}`)]}
+                />
+              )}
+            </>
+          ) : (
+            '–'
+          );
         },
         sortable: false,
       },
@@ -349,9 +481,9 @@ export default function TrendsOutliers({
       },
       {
         header: translate('columns.views'),
-        className: 'text-right tabular-nums',
+        className: 'hidden text-right tabular-nums md:table-cell',
         key: 'views',
-        render: (post) => formatCompactNumber(post.views),
+        render: (post) => <Badge {...viewsBadge(post.views)} />,
         sortValue: (post) => post.views,
       },
       {
@@ -364,20 +496,31 @@ export default function TrendsOutliers({
       },
       {
         header: translate('columns.multiple'),
-        className: 'text-right tabular-nums',
+        className: 'hidden text-right tabular-nums md:table-cell',
         key: 'outlierRatio',
-        render: (post) => (
-          <span className="font-semibold">
-            {formatOutlierMultiple(post.outlierRatio)}
-          </span>
-        ),
+        render: (post) => <Badge {...multipleBadge(post.outlierRatio)} />,
         sortValue: (post) => post.outlierRatio,
       },
       {
+        className: 'hidden md:table-cell',
         header: translate('columns.tier'),
         key: 'outlierTier',
-        render: (post) => <Badge value={post.outlierTier} />,
+        render: (post) => (
+          <Badge
+            value={post.outlierTier}
+            variant={tierVariant(post.outlierTier)}
+          />
+        ),
         sortable: false,
+      },
+      {
+        className: 'hidden md:table-cell',
+        header: translate('columns.countsReadAt'),
+        key: 'countsReadAt',
+        render: (post) => (
+          <TableDateCell hasTime={false} value={post.countsReadAt} />
+        ),
+        sortValue: (post) => post.countsReadAt,
       },
       {
         className: 'whitespace-nowrap',
@@ -389,7 +532,7 @@ export default function TrendsOutliers({
         sortValue: (post) => post.publishedAt,
       },
     ],
-    [translate],
+    [isDesktop, translate],
   );
 
   const handleRemix = (post: OutlierLibraryPostResponse) => {
@@ -402,8 +545,9 @@ export default function TrendsOutliers({
 
   return (
     <Container
+      bodyClassName="space-y-6"
       icon={TrendingUp}
-      label={translateDesk('title')}
+      label={title}
       refresh={
         <ButtonRefresh
           isRefreshing={postsQuery.isFetching}
@@ -435,66 +579,130 @@ export default function TrendsOutliers({
               setSizeParam('');
               setPostedByParam('');
               setGroup('none');
-              onSourceChange('outliers');
             }}
           />
         </SearchField>
       }
     >
-      <p className="text-sm text-muted-foreground">{translate('intro')}</p>
-      <Table<OutlierLibraryPostResponse>
-        isPaginated
-        activeRowId={openId}
-        ariaLabel={translate('tableLabel')}
-        columns={columns}
-        emptyLabel={translate('empty')}
-        error={
-          postsQuery.isError && !postsQuery.data
-            ? {
-                onRetry: () => void postsQuery.refetch(),
-                title: translate('loadError'),
-              }
-            : undefined
-        }
-        getGroupHeading={
-          group === 'creator'
-            ? (post) => ({
-                content: (
-                  <div className="px-4 py-2 text-xs font-medium text-muted-foreground">
-                    @{post.creator.handle}
-                  </div>
-                ),
-                key: post.creator.id,
-              })
-            : undefined
-        }
-        getItemId={(post) => post.id}
-        getRowKey={(post) => post.id}
-        isLoading={postsQuery.isLoading}
-        items={posts}
-        onRowClick={(post) =>
-          setOpenId((current) => (current === post.id ? null : post.id))
-        }
-        renderExpandedRow={(post) =>
-          post.id === openId ? (
-            <div className="max-w-4xl whitespace-normal p-4">
-              <OutlierPostPlayer
-                isRemixAvailable={Boolean(remix)}
-                onRemix={handleRemix}
-                post={post}
-              />
-            </div>
-          ) : undefined
-        }
-      />
-      <Pagination
-        currentPage={page}
-        onPageChange={(nextPage) => setPageState({ filterKey, page: nextPage })}
-        totalItems={total}
-        totalLabel={translateTotal('outliers', { count: total })}
-        totalPages={Math.max(1, Math.ceil(total / PAGE_SIZE))}
-      />
-      <p className="text-xs text-muted-foreground">{translate('footnote')}</p>
+      <section className="space-y-2">
+        <Text as="h2" size="base" weight="semibold">
+          <MetaLine
+            isInline
+            items={[
+              translate('openings.title'),
+              selectedNiche && translate(`niches.${selectedNiche}`),
+            ]}
+          />
+        </Text>
+        {!selectedNiche ? (
+          <Text as="p" color="muted" size="sm">
+            {translate('openings.choose')}
+          </Text>
+        ) : groups.length ? (
+          <>
+            <Text as="p" color="muted" size="sm">
+              {translate('openings.intro', {
+                niche: translate(`niches.${selectedNiche}`),
+              })}
+            </Text>
+            <Table<CaptionOpeningGroup>
+              enableDragScroll
+              ariaLabel={translate('openings.title')}
+              columns={isDesktop ? openingColumns : openingColumns.slice(0, 1)}
+              getRowKey={(group) => group.type}
+              items={groups}
+            />
+          </>
+        ) : postsQuery.data && !postsQuery.isFetching ? (
+          <Text as="p" color="muted" size="sm">
+            {isEmpty
+              ? translate('openings.noPosts', {
+                  niche: translate(`niches.${selectedNiche}`),
+                })
+              : translate('openings.sparse', {
+                  count: CAPTION_OPENING_MIN_CREATORS,
+                })}
+          </Text>
+        ) : null}
+        {(!selectedNiche || isEmpty) && (
+          <Button
+            asChild
+            size={ButtonSize.SM}
+            variant={ButtonVariant.LINK}
+            withWrapper={false}
+          >
+            <Link href={href(DISCOVERY_TOPICS_HREF)}>
+              {translate('openings.browseTopics')}
+            </Link>
+          </Button>
+        )}
+      </section>
+      <section className="space-y-2">
+        <Text as="h2" size="base" weight="semibold">
+          {translateDesk('sourceTabs.outliers')}
+        </Text>
+        <Text as="p" color="muted" size="sm">
+          {translate(
+            niches.length && group === 'none' ? 'rankedIntro' : 'intro',
+          )}
+        </Text>
+        <Table<OutlierLibraryPostResponse>
+          enableDragScroll
+          isPaginated
+          activeRowId={openId}
+          ariaLabel={translate('tableLabel')}
+          columns={columns}
+          emptyLabel={translate('empty')}
+          error={
+            postsQuery.isError && !postsQuery.data
+              ? {
+                  onRetry: () => void postsQuery.refetch(),
+                  title: translate('loadError'),
+                }
+              : undefined
+          }
+          getGroupHeading={
+            group === 'creator'
+              ? (post) => ({
+                  content: (
+                    <div className="px-4 py-2 text-xs font-medium text-muted-foreground">
+                      @{post.creator.handle}
+                    </div>
+                  ),
+                  key: post.creator.id,
+                })
+              : undefined
+          }
+          getItemId={(post) => post.id}
+          getRowKey={(post) => post.id}
+          isLoading={postsQuery.isLoading}
+          items={posts}
+          onRowClick={(post) =>
+            setOpenId((current) => (current === post.id ? null : post.id))
+          }
+          renderExpandedRow={(post) =>
+            post.id === openId ? (
+              <div className="max-w-4xl whitespace-normal p-4">
+                <OutlierPostPlayer
+                  isRemixAvailable={Boolean(remix)}
+                  onRemix={handleRemix}
+                  post={post}
+                />
+              </div>
+            ) : undefined
+          }
+        />
+        <Pagination
+          currentPage={page}
+          onPageChange={(nextPage) =>
+            setPageState({ filterKey, page: nextPage })
+          }
+          totalItems={total}
+          totalLabel={translateTotal('outliers', { count: total })}
+          totalPages={Math.max(1, Math.ceil(total / PAGE_SIZE))}
+        />
+        <p className="text-xs text-muted-foreground">{translate('footnote')}</p>
+      </section>
     </Container>
   );
 }

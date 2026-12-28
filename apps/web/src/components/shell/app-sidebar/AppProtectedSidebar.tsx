@@ -27,6 +27,7 @@ import {
   ADMIN_RAIL_APP,
   ADMIN_RAIL_BACK_APP,
   ADMIN_RAIL_CATEGORIES,
+  APPROVALS_SIDEBAR_PAGE,
   getActiveAppId,
   getAppRailHref,
   isAppRailItemLocked,
@@ -49,6 +50,7 @@ import {
   useUnseenGenerationCount,
 } from '@/components/shell/generation-unseen.store';
 import { resolveShellScope } from '@/components/shell/shell-scope';
+import { useApprovalsCount } from '@/components/shell/use-approvals-count';
 import { useAvailableRailApps } from '@/components/shell/use-available-rail-apps';
 import { useMessagesUnreadCount } from '@/components/shell/use-messages-unread-count';
 import { useAgentThreadDirectory } from '@/components/workspace-shell/agent-thread-directory.provider';
@@ -79,14 +81,39 @@ const LIBRARY_APP_ID = 'library';
 const MESSAGES_APP_ID = 'messages';
 
 /** The pages that come first until the person reorders them. */
-const LEADING_APP_IDS = [LIBRARY_APP_ID, CALENDAR_APP_ID, 'analytics'];
+const LEADING_APP_IDS = [
+  APPROVALS_SIDEBAR_PAGE.id,
+  LIBRARY_APP_ID,
+  CALENDAR_APP_ID,
+  'analytics',
+];
 
-/** The person's order, then the leading pages, then the registry's order. */
+/** Approvals belongs to Publishing, and is there when Publishing is. */
+function withApprovals(
+  apps: readonly AppRailItemConfig[],
+): readonly AppRailItemConfig[] {
+  return apps.some((app) => app.id === CALENDAR_APP_ID)
+    ? [APPROVALS_SIDEBAR_PAGE, ...apps]
+    : apps;
+}
+
+/**
+ * The person's order, then the leading pages, then the registry's order. An
+ * order saved before Approvals had a row does not push it down the list.
+ */
 function toSidebarPages(
   apps: readonly AppRailItemConfig[],
   pageOrder: readonly string[],
 ): AppRailItemConfig[] {
-  const order = [...new Set([...pageOrder, ...LEADING_APP_IDS])];
+  const order = [
+    ...new Set([
+      ...(pageOrder.includes(APPROVALS_SIDEBAR_PAGE.id)
+        ? []
+        : [APPROVALS_SIDEBAR_PAGE.id]),
+      ...pageOrder,
+      ...LEADING_APP_IDS,
+    ]),
+  ];
   const getRank = (appId: string) => {
     const rank = order.indexOf(appId);
     return rank === -1 ? order.length : rank;
@@ -137,6 +164,8 @@ function AppProtectedSidebarContent({
     });
 
   const { apps, possibleApps } = useAvailableRailApps();
+  const pageApps = withApprovals(apps);
+  const possiblePageApps = withApprovals(possibleApps);
   // Its pages answer 404 while the module is off, except to a super admin.
   const isAgentAvailable =
     isSuperAdmin || apps.some((app) => app.id === AGENT_APP_ID);
@@ -150,29 +179,39 @@ function AppProtectedSidebarContent({
     : unseenGenerations;
   // Until the brand in the URL has loaded the scope is unknown; the org-wide
   // count would show a wrong number first.
-  const messagesBrand = effectiveBrandSlug
+  const routeBrand = effectiveBrandSlug
     ? brands.find((brand) => brand.slug === effectiveBrandSlug)
     : undefined;
   const messagesUnreadCount = useMessagesUnreadCount(
-    messagesBrand ? getBrandEntityId(messagesBrand) || undefined : undefined,
-    !effectiveBrandSlug || Boolean(messagesBrand),
+    routeBrand ? getBrandEntityId(routeBrand) || undefined : undefined,
+    !effectiveBrandSlug || Boolean(routeBrand),
+  );
+
+  const approvalsCount = useApprovalsCount(
+    routeBrand ? getBrandEntityId(routeBrand) || undefined : undefined,
+    pageApps.length > apps.length &&
+      (!effectiveBrandSlug || Boolean(routeBrand)),
   );
 
   const threads = useAgentChatStore((state) => state.threads);
   const { agentApiService, buildThreadHref, resolution } =
     useAgentThreadDirectory();
 
-  const activeAppId = getActiveAppId(apps, pathname) ?? null;
+  const activeAppId = getActiveAppId(pageApps, pathname) ?? null;
   // A page that may still turn out to be there holds its place, so the rows
   // under it do not move once it is known.
-  const possibleActiveAppId = getActiveAppId(possibleApps, pathname);
+  const possibleActiveAppId = getActiveAppId(possiblePageApps, pathname);
   // A page's own menu takes the place of the main menu until the person goes
   // back to it, and again once they open a page.
   const sectionKey = possibleActiveAppId ?? pathname;
   const [isMainMenuShownOver, setIsMainMenuShownOver] = useState(false);
   useResetOnChange([sectionKey], () => setIsMainMenuShownOver(false));
+  // Approvals is a row of the main menu, so that menu stays while it is open.
   const isModuleMenuShown =
-    Boolean(moduleMenu) && (isAdminRoute || !isMainMenuShownOver);
+    Boolean(moduleMenu) &&
+    (isAdminRoute ||
+      (possibleActiveAppId !== APPROVALS_SIDEBAR_PAGE.id &&
+        !isMainMenuShownOver));
 
   const assistantHref = activeHref(APP_ROUTES.AGENT.ROOT);
   const newThreadHref = activeHref(APP_ROUTES.AGENT.NEW);
@@ -230,6 +269,10 @@ function AppProtectedSidebarContent({
   };
 
   const badges: Record<string, AppSidebarBadge> = {
+    [APPROVALS_SIDEBAR_PAGE.id]: {
+      count: approvalsCount,
+      label: translate('approvalsBadge', { count: approvalsCount }),
+    },
     [LIBRARY_APP_ID]: {
       count: libraryCount,
       kind: 'dot',
@@ -277,16 +320,17 @@ function AppProtectedSidebarContent({
     };
   };
 
-  const allPages: AppSidebarMorePage[] = toSidebarPages(apps, pageOrder).map(
-    (app) => ({
-      ...toPage(app, app.id === activeAppId),
-      isKept: keptPages[app.id] ?? false,
-    }),
-  );
+  const allPages: AppSidebarMorePage[] = toSidebarPages(
+    pageApps,
+    pageOrder,
+  ).map((app) => ({
+    ...toPage(app, app.id === activeAppId),
+    isKept: keptPages[app.id] ?? false,
+  }));
 
   // Only what the person keeps. Opening another page marks More instead of
   // adding a row, so the rows never change by themselves.
-  const sidebarPages = toSidebarPages(possibleApps, pageOrder)
+  const sidebarPages = toSidebarPages(possiblePageApps, pageOrder)
     .filter((app) => keptPages[app.id])
     .map(
       (app) =>

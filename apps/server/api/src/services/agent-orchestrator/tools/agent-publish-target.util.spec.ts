@@ -70,6 +70,25 @@ describe('agent-publish-target.util', () => {
     });
   });
 
+  it('blocks only the image-only Reel in a scheduled Instagram release', () => {
+    const blockers = collectInvalidTargetBlockers({
+      media: [{ id: 'photo', kind: 'image' }],
+      publishMode: 'scheduled',
+      targets: ['reel', 'feed'].map((placement) => ({
+        credentialId: placement,
+        platform: 'instagram',
+        settings: { placement },
+      })),
+      visibility: PostVisibility.PUBLIC,
+    });
+    expect(blockers).toEqual([
+      {
+        label: 'Instagram',
+        messages: [expect.stringContaining('Add a video')],
+      },
+    ]);
+  });
+
   it('records a target-specific blocker when media is unsupported', () => {
     const proposals = buildAgentPublishTargetProposals({
       resolveCaption: () => 'Launch video',

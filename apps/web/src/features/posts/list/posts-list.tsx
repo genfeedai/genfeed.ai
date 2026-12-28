@@ -109,11 +109,9 @@ export default function PostsList({
     onSuggestScheduleWithAgent,
   });
 
-  // A post shows once: failed posts sit in Needs you, the rest in the list.
-  const attentionPosts = posts.filter((post) =>
-    needsPostAttention(post.status),
-  );
-  const listPosts = posts.filter((post) => !needsPostAttention(post.status));
+  // A post needing attention appears only in Needs you.
+  const attentionPosts = posts.filter(needsPostAttention);
+  const listPosts = posts.filter((post) => !needsPostAttention(post));
   const confirmPostRemoval = useConfirmPostRemoval();
   const {
     clearSelection,
