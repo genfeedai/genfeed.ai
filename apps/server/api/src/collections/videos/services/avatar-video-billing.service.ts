@@ -168,7 +168,8 @@ export class AvatarVideoBillingService {
     });
   }
 
-  private async measureIngredientSeconds(input: {
+  /** Saved media's length: the stored one, else a probe of `mediaUrl`. */
+  async measureIngredientSeconds(input: {
     ingredientId: string;
     mediaType: 'audio' | 'video';
     mediaUrl?: string;

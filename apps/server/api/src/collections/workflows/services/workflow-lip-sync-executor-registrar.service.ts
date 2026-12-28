@@ -81,6 +81,7 @@ export class WorkflowLipSyncExecutorRegistrarService {
           context.organizationId,
           { audio, isVideo, media },
         );
+        const syncMode = options.syncMode ?? 'silence';
         const fundingInput = {
           audioIngredientId: audio.id,
           brandId: media.brandId,
@@ -88,7 +89,13 @@ export class WorkflowLipSyncExecutorRegistrarService {
           userId: context.userId,
         };
         const funding = isVideo
-          ? await this.funding.fundVideoLipSync({ ...fundingInput, model })
+          ? await this.funding.fundVideoLipSync({
+              ...fundingInput,
+              model,
+              syncMode,
+              videoIngredientId: media.id,
+              videoUrl: mediaUrl,
+            })
           : await this.funding.fundPhotoAnimation(fundingInput);
         try {
           const pending = await this.helper.createAndLinkProcessingOutput({
@@ -123,7 +130,7 @@ export class WorkflowLipSyncExecutorRegistrarService {
                         {
                           video: mediaUrl,
                           audio: audioUrl,
-                          sync_mode: options.syncMode ?? 'silence',
+                          sync_mode: syncMode,
                         },
                         funding.apiKey,
                         continuationId,

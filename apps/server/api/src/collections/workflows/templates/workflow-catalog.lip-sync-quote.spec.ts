@@ -124,7 +124,13 @@ describe('lip-sync in the price of a run (#14643)', () => {
     ]);
     expect(quote).toMatchObject({ estimatedCredits: 130, totalCredits: 130 });
     expect(bases).toEqual([
-      { isVideo: true, model: 'sync/lipsync-2', seconds: 3 },
+      {
+        // The swapped clip keeps the length of the reference video.
+        clip: { source: 'reference-video' },
+        isVideo: true,
+        model: 'sync/lipsync-2',
+        seconds: 3,
+      },
     ]);
   });
 
@@ -138,7 +144,12 @@ describe('lip-sync in the price of a run (#14643)', () => {
     const quote = await service.quoteRun(request);
 
     expect(bases).toEqual([
-      { isVideo: true, model: 'sync/lipsync-2', source: 'saved-ad' },
+      {
+        clip: { source: 'saved-ad' },
+        isVideo: true,
+        model: 'sync/lipsync-2',
+        source: 'saved-ad',
+      },
     ]);
     // Nothing measured it here, so its price stays open instead of free.
     expect(quote.breakdown).toContainEqual({ credits: null, nodeId: 'lips' });

@@ -283,7 +283,7 @@ describe('WorkflowLipSyncExecutorRegistrarService photo animation', () => {
 });
 
 describe('WorkflowLipSyncExecutorRegistrarService video lip-sync', () => {
-  it('funds the Sync model at the voice length and dispatches through a durable continuation', async () => {
+  it('funds the Sync model with its clip and sync mode and dispatches through a durable continuation', async () => {
     const state = setup({ category: IngredientCategory.VIDEO });
 
     await state.execute({ model: 'sync/lipsync-2', syncMode: 'silence' });
@@ -293,7 +293,10 @@ describe('WorkflowLipSyncExecutorRegistrarService video lip-sync', () => {
       brandId: 'brand-1',
       model: 'sync/lipsync-2',
       organizationId: 'org-1',
+      syncMode: 'silence',
       userId: 'user-1',
+      videoIngredientId: 'source',
+      videoUrl: 'https://storage.test/provider-inputs/videos/source.mp4?sig=1',
     });
     expect(state.runModel).toHaveBeenCalledWith(
       'sync/lipsync-2',
