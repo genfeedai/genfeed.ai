@@ -455,8 +455,7 @@ describe('FilesController', () => {
         storageController.getPresignedUploadUrl.bind(storageController),
       getQueueStats: jobsController.getQueueStats.bind(jobsController),
       getTempFile: metadataController.getTempFile.bind(metadataController),
-      inspectVideoQa:
-        videoQaController.inspectVideoQa.bind(videoQaController),
+      inspectVideoQa: videoQaController.inspectVideoQa.bind(videoQaController),
       processFile: jobsController.processFile.bind(jobsController),
       processHookRemix: jobsController.processHookRemix.bind(jobsController),
       processImage: jobsController.processImage.bind(jobsController),
