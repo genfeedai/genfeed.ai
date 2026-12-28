@@ -25,7 +25,10 @@ import {
   seedanceVideoReferenceLimit,
 } from '@api/collections/videos/services/seedance-reference-evidence.util';
 import { measureStoredSeedanceVideoReferences } from '@api/collections/videos/services/seedance-reference-measurement.util';
-import { resolveSourceVideoEdit } from '@api/collections/videos/services/source-video-edit.util';
+import {
+  resolveSourceVideoEdit,
+  sourceVideoEditSeconds,
+} from '@api/collections/videos/services/source-video-edit.util';
 import type {
   PromptInput,
   ResolvedVideoGenerationRequest,
@@ -485,19 +488,13 @@ export class VideoGenerationPreparationService {
         'Source-video editing requires Kling 4.0/Flash on Replicate or Muse Video 2 on fal.',
         HttpStatus.BAD_REQUEST,
       );
-    const museDuration =
-      typeof createVideoDto.duration === 'number' &&
-      Number.isInteger(createVideoDto.duration) &&
-      createVideoDto.duration >= 4 &&
-      createVideoDto.duration <= 30
-        ? createVideoDto.duration
-        : Math.min(
-            30,
-            Math.max(4, Math.round(edit.sourceVideo.durationSeconds)),
-          );
     return {
       createVideoDto: Object.assign(new CreateVideoDto(), createVideoDto, {
-        duration: isMuseFal ? museDuration : edit.sourceVideo.durationSeconds,
+        duration: sourceVideoEditSeconds(
+          input.model,
+          edit.sourceVideo.durationSeconds,
+          createVideoDto.duration,
+        ),
         height: edit.sourceVideo.height,
         referenceUse: 'identity',
         width: edit.sourceVideo.width,

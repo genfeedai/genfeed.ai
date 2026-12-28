@@ -5,6 +5,7 @@ import {
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { describe, expect, it, vi } from 'vitest';
+import { sourceVideoEditSeconds } from './source-video-edit.util';
 import { quoteSourceVideoEdit } from './source-video-edit-quote.util';
 
 const owned = { brandId: 'brand', isDeleted: false, organizationId: 'org' };
@@ -97,6 +98,41 @@ describe('source-video edit quote', () => {
       }),
     );
   });
+
+  it.each([
+    [7.4, 7],
+    [7.6, 8],
+  ])(
+    'prices a %s second Muse edit at the %s seconds it is rendered at',
+    async (stored, billed) => {
+      const deps = services();
+      const [ad] = rows;
+      deps.ingredients.findOne.mockResolvedValueOnce({
+        ...ad,
+        metadata: { ...ad.metadata, duration: stored },
+      } as never);
+      await quoteSourceVideoEdit(deps as never, {
+        ...input,
+        model: MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+        references: [],
+      });
+      expect(deps.estimate.estimateWithSnapshot).toHaveBeenCalledWith(
+        expect.objectContaining({ duration: billed }),
+      );
+    },
+  );
+
+  it.each([
+    [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH, 7.4, 9, 7.4],
+    [MODEL_KEYS.FAL_META_MUSE_VIDEO_2, 7.4, 9, 9],
+    [MODEL_KEYS.FAL_META_MUSE_VIDEO_2, 7.4, 31, 7],
+    [MODEL_KEYS.FAL_META_MUSE_VIDEO_2, 3.2, undefined, 4],
+  ])(
+    'renders %s from %s seconds, asked for %s, at %s seconds',
+    (model, stored, requested, expected) => {
+      expect(sourceVideoEditSeconds(model, stored, requested)).toBe(expected);
+    },
+  );
 
   it.each([
     ['an ad of another organization', { organizationId: 'other-org' }],

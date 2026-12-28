@@ -11,7 +11,7 @@ import {
   MetadataExtension,
 } from '@genfeedai/contracts';
 import type { SourceVideoEdit } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
-import { hasSourceVideoEdit } from '@genfeedai/contracts/constants';
+import { hasSourceVideoEdit, MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { traced } from '@libs/tracing/traced';
 import { BadRequestException } from '@nestjs/common';
 import { z } from 'zod';
@@ -29,6 +29,28 @@ const PLAYABLE_STATUSES = [
   IngredientStatus.VALIDATED,
   IngredientStatus.UPLOADED,
 ];
+
+/** Muse Video 2 renders whole seconds within this range. */
+const MUSE_EDIT_SECONDS = { max: 30, min: 4 };
+
+/**
+ * The length an edit is rendered and billed at: its source's, except on Muse
+ * Video 2, which takes whole seconds. A valid requested length wins there.
+ */
+export function sourceVideoEditSeconds(
+  model: string,
+  sourceSeconds: number,
+  requestedSeconds?: number,
+): number {
+  if (model !== MODEL_KEYS.FAL_META_MUSE_VIDEO_2) return sourceSeconds;
+  const { max, min } = MUSE_EDIT_SECONDS;
+  return requestedSeconds !== undefined &&
+    Number.isInteger(requestedSeconds) &&
+    requestedSeconds >= min &&
+    requestedSeconds <= max
+    ? requestedSeconds
+    : Math.min(max, Math.max(min, Math.round(sourceSeconds)));
+}
 
 /** Resolve edit authority and billable metadata before enhancement, persistence or credit admission. */
 export const resolveSourceVideoEdit = traced(
