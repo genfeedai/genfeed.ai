@@ -57,9 +57,15 @@ function services() {
       findOne: vi.fn(
         async ({ status: _status, ...filter }: Record<string, unknown>) => {
           const row = rows.find((candidate) =>
-            Object.entries(filter).every(
-              ([key, value]) => Reflect.get(candidate, key) === value,
-            ),
+            Object.entries(filter).every(([key, value]) => {
+              const stored = Reflect.get(candidate, key);
+              return typeof value === 'object' &&
+                value !== null &&
+                'in' in value &&
+                Array.isArray(value.in)
+                ? value.in.includes(stored)
+                : stored === value;
+            }),
           );
           return row ? { ...row, status: IngredientStatus.GENERATED } : null;
         },

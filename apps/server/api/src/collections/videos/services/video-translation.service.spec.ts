@@ -42,7 +42,7 @@ function setup(options: { bindingKind?: 'byok' | 'platform' } = {}) {
   let createdCount = 0;
 
   const submit = vi.fn(
-    async ({ language }: { language: ContentLanguage }) =>
+    async ({ language }: { language: ContentLanguage; videoUrl: string }) =>
       `heygen-translation:${language}`,
   );
   const fund = vi.fn(async (_input: { useCustomerKey: boolean }) => {
@@ -63,6 +63,7 @@ function setup(options: { bindingKind?: 'byok' | 'platform' } = {}) {
       _where: object,
     ): Promise<{
       brandId: string;
+      category?: string;
       id: string;
       status: string;
     } | null> => ({
@@ -106,7 +107,7 @@ function setup(options: { bindingKind?: 'byok' | 'platform' } = {}) {
         return true;
       },
     } as unknown as CacheService,
-    {} as ConfigService,
+    { ingredientsEndpoint: 'https://media.test' } as unknown as ConfigService,
     {
       handleFailedVideoGeneration: async (_service: object, id: string) => {
         failed.push(id);
@@ -317,6 +318,26 @@ describe('VideoTranslationService', () => {
     });
 
     expect(videos).toHaveLength(1);
+  });
+
+  it('translates an avatar video from the avatars folder', async () => {
+    context.findOne.mockResolvedValueOnce({
+      brandId: 'brand-2',
+      category: 'AVATAR',
+      id: 'video-1',
+      status: IngredientStatus.GENERATED,
+    });
+
+    await context.service.translateVideo(user, 'video-1', {
+      languages: ['es'],
+    });
+
+    expect(context.findOne.mock.calls[0]?.[0]).toMatchObject({
+      category: { in: ['VIDEO', 'AVATAR'] },
+    });
+    expect(context.submit.mock.calls[0]?.[0].videoUrl).toBe(
+      'https://media.test/avatars/video-1',
+    );
   });
 
   it('looks only in the brands a restricted key may use', async () => {

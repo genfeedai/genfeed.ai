@@ -72,6 +72,7 @@ import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
   IngredientCategory,
   IngredientOrigin,
+  IngredientRelationKind,
   IngredientStatus,
   MetadataExtension,
   ModelCategory,
@@ -378,6 +379,14 @@ export class VideoGenerationPreparationService {
         model,
         negativePrompt: createVideoDto.negativePrompt,
         organizationId: brand.organizationId,
+        // An edit is a new asset made from its source, not a newer version that
+        // would replace the source in its own history.
+        ...(createVideoDto.sourceVideoId
+          ? {
+              parentId: createVideoDto.sourceVideoId,
+              relationKind: IngredientRelationKind.DERIVATIVE,
+            }
+          : {}),
         personaId: resolved.personaId,
         promptId: promptData.id,
         promptTemplate: templateUsed,

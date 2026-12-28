@@ -1,5 +1,6 @@
 import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import type { CreateVideoDto } from '@api/collections/videos/dto/create-video.dto';
+import { SOURCE_VIDEO_CATEGORIES } from '@api/collections/videos/utils/source-video-category.util';
 import {
   describeReferenceVideoViolation,
   getProviderVideoInputLimits,
@@ -91,7 +92,7 @@ export const resolveSourceVideoEdit = traced(
           organizationId,
           brandId,
           isDeleted: false,
-          category: IngredientCategory.VIDEO,
+          category: { in: [...SOURCE_VIDEO_CATEGORIES] },
           status: { in: PLAYABLE_STATUSES },
         },
         [
