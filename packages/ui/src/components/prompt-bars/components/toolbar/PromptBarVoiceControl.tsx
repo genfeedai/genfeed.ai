@@ -1,11 +1,12 @@
 'use client';
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import { SPEECH_TO_TEXT_PRICE_LABEL } from '@genfeedai/contracts/constants';
+import { SPEECH_TO_TEXT_PRICE_VALUES } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { PROMPT_BAR_ICON_BUTTON_CLASS } from '@ui/constants/shell-chrome.constant';
 import { Button } from '@ui/primitives/button';
 import { Mic } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 
 export interface PromptBarVoiceControlProps {
@@ -32,6 +33,7 @@ export default function PromptBarVoiceControl({
   onStartListening,
   onStopListening,
 }: PromptBarVoiceControlProps): ReactElement {
+  const translate = useTranslations('ui.promptBarSubmitSlot');
   const controlClass = cn(PROMPT_BAR_ICON_BUTTON_CLASS, className);
 
   if (isTranscribing) {
@@ -78,7 +80,7 @@ export default function PromptBarVoiceControl({
       isDisabled={isDisabled}
       onClick={onStartListening}
       size={ButtonSize.ICON}
-      tooltip={`Voice input: ${SPEECH_TO_TEXT_PRICE_LABEL}`}
+      tooltip={translate('voiceInput', SPEECH_TO_TEXT_PRICE_VALUES)}
       variant={isPrimary ? ButtonVariant.DEFAULT : ButtonVariant.GHOST}
       withWrapper={false}
     />

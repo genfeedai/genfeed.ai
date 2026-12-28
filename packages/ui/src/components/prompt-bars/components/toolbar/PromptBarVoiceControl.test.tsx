@@ -5,6 +5,12 @@ import { TooltipProvider } from '@ui/primitives/tooltip';
 import PromptBarVoiceControl from '@ui/prompt-bars/components/toolbar/PromptBarVoiceControl';
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
+
+  return { useTranslations: translateFromCatalog };
+});
+
 describe('PromptBarVoiceControl', () => {
   it('says the price before a recording starts', async () => {
     render(

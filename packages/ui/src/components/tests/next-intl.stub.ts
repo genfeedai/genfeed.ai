@@ -487,6 +487,10 @@ const UI_TEST_MESSAGES = {
     },
   },
   ui: {
+    promptBarSubmitSlot: {
+      voiceInput:
+        'Voice input: 1 credit per {seconds} seconds, up to {minutes} minutes',
+    },
     creditsStatus: { lowLabel: 'Usage running low' },
     usageBar: {
       available: 'Usage available',

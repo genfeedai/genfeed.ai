@@ -1,5 +1,5 @@
 /** One credit pays for this many seconds of audio, counted per started block. */
-export const SPEECH_TO_TEXT_SECONDS_PER_CREDIT = 30;
+const SPEECH_TO_TEXT_SECONDS_PER_CREDIT = 30;
 /** Longer audio is refused before anything is charged. */
 export const SPEECH_TO_TEXT_MAX_SECONDS = 30 * 60;
 /** The largest file the transcription provider accepts. */
@@ -7,7 +7,13 @@ export const SPEECH_TO_TEXT_MAX_BYTES = 25 * 1024 * 1024;
 
 const SPEECH_TO_TEXT_MAX_MINUTES = SPEECH_TO_TEXT_MAX_SECONDS / 60;
 
-/** The price as people read it before they start. */
+/** What a translated price line needs. */
+export const SPEECH_TO_TEXT_PRICE_VALUES = {
+  minutes: SPEECH_TO_TEXT_MAX_MINUTES,
+  seconds: SPEECH_TO_TEXT_SECONDS_PER_CREDIT,
+};
+
+/** The price in words, for descriptions agents read. */
 export const SPEECH_TO_TEXT_PRICE_LABEL = `1 credit per ${SPEECH_TO_TEXT_SECONDS_PER_CREDIT} seconds, up to ${SPEECH_TO_TEXT_MAX_MINUTES} minutes`;
 
 export const SPEECH_TO_TEXT_TOO_LONG_MESSAGE = `This audio is longer than ${SPEECH_TO_TEXT_MAX_MINUTES} minutes. Use a shorter file. Nothing was charged.`;
