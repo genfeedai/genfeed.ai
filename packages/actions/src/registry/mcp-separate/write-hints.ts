@@ -59,6 +59,7 @@ const DESTRUCTIVE_TOOLS: ReadonlySet<string> = new Set([
   'generate_avatar_video',
   'generate_voiceover',
   'move_assets_to_folder',
+  'reorder_character_pictures',
   'restore_assets',
   'save_character',
   'tag_assets',

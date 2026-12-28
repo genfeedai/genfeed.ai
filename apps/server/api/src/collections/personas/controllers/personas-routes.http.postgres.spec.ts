@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
+import { findRecordOutsideBrands } from '@api/collections/api-keys/utils/find-record-outside-brands.util';
 import { LibraryElementsController } from '@api/collections/library-elements/controllers/library-elements.controller';
 import { LibraryElementsService } from '@api/collections/library-elements/services/library-elements.service';
 import { MembersService } from '@api/collections/members/services/members.service';
@@ -10,10 +12,12 @@ import { CharacterOwnershipService } from '@api/collections/personas/services/ch
 import { PersonaGrantReadService } from '@api/collections/personas/services/persona-grant-read.service';
 import { PersonaReferencesService } from '@api/collections/personas/services/persona-references.service';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
+import { ApiKeyAuthGuard } from '@api/helpers/guards/api-key/api-key.guard';
 import { AssignedBrandsGuard } from '@api/helpers/guards/assigned-brands/assigned-brands.guard';
 import { BrandLimitInterceptor } from '@api/helpers/interceptors/brand-limit/brand-limit.interceptor';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  ApiKeyScope,
   IngredientCategory,
   IngredientStatus,
   MemberRole,
@@ -33,7 +37,7 @@ import {
   type NestInterceptor,
   ValidationPipe,
 } from '@nestjs/common';
-import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR, Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Observable } from 'rxjs';
@@ -63,14 +67,49 @@ describe.skipIf(!connectionString)('character routes over HTTP', () => {
   const element: Record<string, string> = {};
   const image: Record<string, string> = {};
   const users: Record<string, string> = { member, owner };
+  /** An owner's key limited to brand B. */
+  const ownerKey = {
+    allowedIps: [],
+    id: randomUUID(),
+    metadata: { allowedBrandIds: [brandB] },
+    organizationId: org,
+    scopes: [ApiKeyScope.ADMIN],
+    userId: owner,
+  };
+  /** The key lookups; the guard that reads them is the real one. */
+  const apiKeys = {
+    canSwitchOrganizations: () => false,
+    checkRateLimit: async () => ({ allowed: true }),
+    findByKey: async () => ownerKey,
+    findRecordOutsideBrands: (
+      ...args: Parameters<ApiKeysService['findRecordOutsideBrands']>
+    ) => findRecordOutsideBrands(db, ...args),
+    hasScope: (key: typeof ownerKey, scope: ApiKeyScope) =>
+      key.scopes.includes(scope),
+    isActiveMember: async () => true,
+    isIpAllowed: () => true,
+    isMcpOAuthSession: () => false,
+    readMcpAccessMode: () => undefined,
+    resolveActionOrigin: () => undefined,
+    resolveEffectiveOrganizationId: async () => org,
+    resolveLiveAllowedBrandIds: async () => [brandB],
+    resolveValidDefaultBrandId: async () => undefined,
+    updateLastUsed: async () => undefined,
+  };
 
   let db: PrismaService;
   let app: INestApplication;
 
   @Injectable()
   class HeaderAuthGuard implements CanActivate {
-    canActivate(context: ExecutionContext): boolean {
+    canActivate(context: ExecutionContext): boolean | Promise<boolean> {
       const req = context.switchToHttp().getRequest();
+      if (req.headers.authorization) {
+        return new ApiKeyAuthGuard(
+          apiKeys as unknown as ApiKeysService,
+          new Reflector(),
+        ).canActivate(context);
+      }
       const userId = users[req.headers['x-actor']];
       req.user = {
         brandId: brandB,
@@ -97,10 +136,15 @@ describe.skipIf(!connectionString)('character routes over HTTP', () => {
   }
 
   const call = (
-    actor: 'member' | 'owner',
-    method: 'delete' | 'get' | 'patch' | 'post',
+    actor: 'member' | 'owner' | 'ownerKey',
+    method: 'delete' | 'get' | 'patch' | 'post' | 'put',
     path: string,
-  ) => request(app.getHttpServer())[method](path).set('x-actor', actor);
+  ) => {
+    const sent = request(app.getHttpServer())[method](path);
+    return actor === 'ownerKey'
+      ? sent.set('authorization', 'Bearer gf_test')
+      : sent.set('x-actor', actor);
+  };
 
   const handles = (body: { data: { attributes: { handle: string } }[] }) =>
     body.data.map((row) => row.attributes.handle).sort();
@@ -209,6 +253,17 @@ describe.skipIf(!connectionString)('character routes over HTTP', () => {
         },
       });
     }
+    await raw.apiKey.create({
+      data: {
+        id: ownerKey.id,
+        key: ownerKey.id,
+        label: 'Limited key',
+        metadata: ownerKey.metadata,
+        organizationId: org,
+        scopes: ownerKey.scopes,
+        userId: owner,
+      },
+    });
     // The member made all of these, so only their brands decide.
     await create('hidden', brandA, OWNING_BRAND);
     await create('shared', brandA, ALL_BRANDS);
@@ -263,6 +318,7 @@ describe.skipIf(!connectionString)('character routes over HTTP', () => {
     });
     await raw.persona.deleteMany({ where: inOrganization });
     await raw.ingredient.deleteMany({ where: inOrganization });
+    await raw.apiKey.deleteMany({ where: inOrganization });
     await raw.member.deleteMany({ where: inOrganization });
     await raw.brand.deleteMany({ where: inOrganization });
     await raw.organization.deleteMany({ where: { id: org } });
@@ -368,6 +424,237 @@ describe.skipIf(!connectionString)('character routes over HTTP', () => {
     await expect(
       raw.persona.findUniqueOrThrow({ where: { id } }),
     ).resolves.toMatchObject({ isDeleted: true });
+  });
+
+  describe('changing the pictures of a character', () => {
+    const partnerOrg = randomUUID();
+    const partnerBrand = randomUUID();
+    const granted = randomUUID();
+    const partnerImage = randomUUID();
+
+    beforeAll(async () => {
+      await raw.organization.create({
+        data: {
+          id: partnerOrg,
+          label: 'Partner',
+          slug: partnerOrg,
+          userId: owner,
+        },
+      });
+      await raw.brand.create({
+        data: {
+          id: partnerBrand,
+          label: 'Partner brand',
+          organizationId: partnerOrg,
+          slug: partnerBrand,
+          userId: owner,
+        },
+      });
+      await raw.ingredient.create({
+        data: {
+          brandId: partnerBrand,
+          category: IngredientCategory.IMAGE,
+          id: partnerImage,
+          organizationId: partnerOrg,
+          status: IngredientStatus.GENERATED,
+          userId: owner,
+        },
+      });
+      await raw.persona.create({
+        data: {
+          availabilityMode: ALL_BRANDS,
+          avatarIngredientId: partnerImage,
+          brandId: partnerBrand,
+          handle: 'granted',
+          id: granted,
+          label: 'granted',
+          organizationId: partnerOrg,
+          userId: owner,
+        },
+      });
+      await raw.personaGrant.create({
+        data: {
+          grantedByUserId: owner,
+          ownerOrganizationId: partnerOrg,
+          personaId: granted,
+          recipientOrganizationId: org,
+        },
+      });
+    });
+
+    afterAll(async () => {
+      const inPartner = { organizationId: partnerOrg };
+      await raw.personaGrant.deleteMany({
+        where: { ownerOrganizationId: partnerOrg },
+      });
+      await raw.personaReference.deleteMany({ where: inPartner });
+      await raw.persona.deleteMany({ where: inPartner });
+      await raw.ingredient.deleteMany({ where: inPartner });
+      await raw.brand.deleteMany({ where: inPartner });
+      await raw.organization.deleteMany({ where: { id: partnerOrg } });
+    });
+
+    const pictureIds = (response: request.Response) =>
+      response.body.data.map(
+        (item: { ingredientId: string }) => item.ingredientId,
+      );
+    const storedIds = async (personaId: string) =>
+      (
+        await raw.personaReference.findMany({
+          orderBy: { position: 'asc' },
+          where: { personaId },
+        })
+      ).map((row) => row.ingredientId);
+
+    it('adds, reorders and removes, and keeps the removed image in the Library', async () => {
+      await createImage('second', brandB);
+      await createImage('third', brandB);
+      const path = `/personas/${persona.own}/references`;
+
+      const added = await call('member', 'post', path)
+        .send({
+          brandId: brandB,
+          ingredientIds: [image.second, image.third],
+        })
+        .expect(201);
+      expect(pictureIds(added)).toEqual([image.own, image.second, image.third]);
+
+      const order = [image.third, image.own, image.second];
+      const reordered = await call('member', 'put', path)
+        .send({ brandId: brandB, ingredientIds: order })
+        .expect(200);
+      expect(pictureIds(reordered)).toEqual(order);
+      await expect(
+        raw.persona.findUniqueOrThrow({ where: { id: persona.own } }),
+      ).resolves.toMatchObject({ avatarIngredientId: image.third });
+
+      const removed = await call(
+        'member',
+        'delete',
+        `${path}/${image.third}?brandId=${brandB}`,
+      ).expect(200);
+      expect(pictureIds(removed)).toEqual([image.own, image.second]);
+      await expect(storedIds(persona.own)).resolves.toEqual([
+        image.own,
+        image.second,
+      ]);
+      await expect(
+        raw.ingredient.findUniqueOrThrow({ where: { id: image.third } }),
+      ).resolves.toMatchObject({ isDeleted: false });
+
+      await call('member', 'delete', `${path}/${image.second}`).expect(200);
+      await call('member', 'delete', `${path}/${image.own}`).expect(422);
+      await expect(storedIds(persona.own)).resolves.toEqual([image.own]);
+    });
+
+    it('acts in the brand the caller names, not the active one', async () => {
+      await createImage('ownerExtra', brandA);
+      const path = `/personas/${persona.shared}/references`;
+      const body = { ingredientIds: [image.ownerExtra] };
+
+      await call('owner', 'post', path).send(body).expect(422);
+      const added = await call('owner', 'post', path)
+        .send({ ...body, brandId: brandA })
+        .expect(201);
+      expect(pictureIds(added)).toEqual([image.shared, image.ownerExtra]);
+      await call(
+        'owner',
+        'delete',
+        `${path}/${image.ownerExtra}?brandId=${brandA}`,
+      ).expect(200);
+    });
+
+    it('refuses a hidden character, another brand and another organization', async () => {
+      const body = { ingredientIds: [image.sheet] };
+      for (const [path, brandId] of [
+        [`/personas/${persona.hidden}/references`, brandB],
+        [`/personas/${persona.own}/references`, brandA],
+        [`/personas/${persona.own}/references`, randomUUID()],
+        [`/personas/${randomUUID()}/references`, brandB],
+      ]) {
+        const refused = await call('member', 'post', path).send({
+          ...body,
+          brandId,
+        });
+        expect([403, 404]).toContain(refused.status);
+      }
+      await expect(storedIds(persona.own)).resolves.toEqual([image.own]);
+      await expect(storedIds(persona.hidden)).resolves.toEqual([image.hidden]);
+    });
+
+    // The guards answer, before the character is read: the member made the
+    // hidden character, and an owner may edit a shared one.
+    it.each([
+      ['a member', 'member', 'hidden'],
+      ['a key limited to some brands', 'ownerKey', 'shared'],
+    ] as const)(
+      'answers not found when %s names a brand outside theirs',
+      async (_label, actor, character) => {
+        const id = persona[character];
+        const path = `/personas/${id}/references`;
+        const before = await storedIds(id);
+        await createImage(`outside-${actor}`, brandA);
+
+        for (const refused of [
+          await call(actor, 'post', path).send({
+            brandId: brandA,
+            ingredientIds: [image[`outside-${actor}`]],
+          }),
+          await call(actor, 'put', path).send({
+            brandId: brandA,
+            ingredientIds: before,
+          }),
+          await call(actor, 'delete', `${path}/${before[0]}?brandId=${brandA}`),
+        ]) {
+          expect(refused.status).toBe(404);
+          expect(refused.body.detail).toBe('Brand not found');
+        }
+        await expect(storedIds(id)).resolves.toEqual(before);
+      },
+    );
+
+    it('lets the limited key change a shared character of its own brand', async () => {
+      const where = { id: persona.own };
+      const path = `/personas/${persona.own}/references`;
+      await raw.persona.update({
+        data: { availabilityMode: ALL_BRANDS },
+        where,
+      });
+
+      const added = await call('ownerKey', 'post', path)
+        .send({ brandId: brandB, ingredientIds: [image.sheet] })
+        .expect(201);
+      expect(pictureIds(added)).toEqual([image.own, image.sheet]);
+      await call(
+        'ownerKey',
+        'delete',
+        `${path}/${image.sheet}?brandId=${brandB}`,
+      ).expect(200);
+
+      await raw.persona.update({
+        data: { availabilityMode: OWNING_BRAND },
+        where,
+      });
+    });
+
+    it('keeps a character another organization granted use-only, even for an owner', async () => {
+      const path = `/personas/${granted}/references`;
+      await call('owner', 'post', path)
+        .send({ brandId: brandB, ingredientIds: [image.sheet] })
+        .expect(404);
+      await call('owner', 'put', path)
+        .send({ brandId: brandB, ingredientIds: [partnerImage] })
+        .expect(404);
+      await call(
+        'owner',
+        'delete',
+        `${path}/${partnerImage}?brandId=${brandB}`,
+      ).expect(404);
+      await expect(
+        raw.persona.findUniqueOrThrow({ where: { id: granted } }),
+      ).resolves.toMatchObject({ avatarIngredientId: partnerImage });
+      await expect(storedIds(granted)).resolves.toEqual([]);
+    });
   });
 
   it('still shows an owner every brand and its name', async () => {

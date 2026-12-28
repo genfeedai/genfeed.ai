@@ -58,7 +58,14 @@ function inputFor(schema: unknown, key = ''): unknown {
 
 function build() {
   let approval: Record<string, unknown> = {};
+  const pictures = {
+    characterId: 'input-private',
+    pictureAssetIds: ['result-private'],
+  };
   const content = {
+    addCharacterPictures: vi.fn().mockResolvedValue(pictures),
+    reorderCharacterPictures: vi.fn().mockResolvedValue(pictures),
+    removeCharacterPicture: vi.fn().mockResolvedValue(pictures),
     editPost: vi.fn().mockResolvedValue({
       description: 'Example content',
       draftUrl: null,
