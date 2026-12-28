@@ -271,7 +271,7 @@ describe.skipIf(!connectionString)(
       expect(won).toHaveLength(
         Math.floor(
           OUTLIER_ANALYSIS_WEEKLY_COST_USD / OUTLIER_ANALYSIS_MAX_CALL_USD,
-        ),
+        ) - 1,
       );
       expect(
         claims.filter(({ status }) => status === 'cost_stop'),
@@ -334,13 +334,37 @@ describe.skipIf(!connectionString)(
       }
 
       const { spentUsd } = await readBudget();
-      expect(calls).toBe(17);
+      expect(calls).toBe(16);
       expect(spentUsd.toNumber()).toBeLessThanOrEqual(
         OUTLIER_ANALYSIS_WEEKLY_COST_USD,
       );
       expect(logger.error).toHaveBeenLastCalledWith(
         'Outlier video analysis stopped on cost',
         { reason: 'cost_stop' },
+      );
+    });
+
+    it('stays within the week even if its last call costs twice the maximum', async () => {
+      await prisma.outlierAnalysisBudget.create({
+        data: {
+          claimed: 20,
+          spentUsd:
+            OUTLIER_ANALYSIS_WEEKLY_COST_USD -
+            2 * OUTLIER_ANALYSIS_MAX_CALL_USD,
+          weekStart: startOfReadWeek(NOW),
+        },
+      });
+      respond = () => ({
+        content: JSON.stringify(ANSWER),
+        cost: 2 * OUTLIER_ANALYSIS_MAX_CALL_USD,
+      });
+
+      await analysis.run(await listVideos('last', 3), () => NOW);
+
+      expect(calls).toBe(1);
+      expect((await readBudget()).spentUsd.toNumber()).toBeCloseTo(
+        OUTLIER_ANALYSIS_WEEKLY_COST_USD,
+        6,
       );
     });
 

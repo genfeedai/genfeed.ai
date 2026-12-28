@@ -74,8 +74,10 @@ export class OutlierAnalysisBudgetService {
           where: {
             claimed: { lt: OUTLIER_ANALYSIS_WEEKLY_CAP },
             spentUsd: {
+              // Room for twice the call: token counts are the supplier's own
+              // approximate figures, and the limit has to hold if they are off.
               lte: new Prisma.Decimal(OUTLIER_ANALYSIS_WEEKLY_COST_USD).minus(
-                OUTLIER_ANALYSIS_MAX_CALL_USD,
+                2 * OUTLIER_ANALYSIS_MAX_CALL_USD,
               ),
             },
             weekStart,
