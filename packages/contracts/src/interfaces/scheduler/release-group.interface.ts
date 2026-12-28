@@ -88,6 +88,8 @@ export interface IReleaseAnalyticsComparison {
 
 /** Agent-side attribution persisted with every post target in a release. */
 export interface PostGroupCreateProvenance {
+  /** The text a content agent generated that this release takes the place of. */
+  replacesDraftId?: string;
   agentContextSource?: string;
   agentContextVersion?: number;
   workflowExecutionId?: string;

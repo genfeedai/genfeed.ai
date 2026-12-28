@@ -128,6 +128,7 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
         organizationId: STRING_SCHEMA,
         pinnedSkills: arraySchema(PINNED_RUNTIME_SKILL),
         requestedSkillSlugs: arraySchema(STRING_SCHEMA),
+        speed: NUMBER_SCHEMA,
         text: STRING_SCHEMA,
         userId: STRING_SCHEMA,
         voiceId: STRING_SCHEMA,

@@ -105,6 +105,22 @@ export function resolveCadencePolicy(
   return { separate, target, ceiling, reserve };
 }
 
+/**
+ * The most posts an agent may make. The week is `postsPerWeek`; the day is its
+ * even share, so 7 a week is 1 a day. Null when the agent has no weekly number,
+ * or a separate cadence whose publishing ceiling already limits it.
+ */
+export function resolveAgentPostLimits(
+  config: StrategyCadenceConfiguration,
+): { perDay: number; perWeek: number } | null {
+  if (typeof config.postsPerWeek !== 'number') return null;
+  if (resolveCadencePolicy(config).separate) return null;
+  return {
+    perDay: Math.ceil(config.postsPerWeek / 7),
+    perWeek: config.postsPerWeek,
+  };
+}
+
 export function getCadenceWeek(
   timezone: string,
   date = new Date(),

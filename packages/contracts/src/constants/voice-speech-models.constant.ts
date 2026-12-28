@@ -7,6 +7,8 @@ export interface VoiceSpeechModel {
   maxCharacters: number;
   /** The provider's own model id sent on the TTS request. */
   providerModelId: string;
+  /** Documented speed multipliers. Absent when the model ignores speed. */
+  speedRange?: { max: number; min: number };
   /** Voices from this provider's catalog are the only ones it can speak. */
   voiceProvider: VoiceProvider;
 }
@@ -31,16 +33,19 @@ export const VOICE_SPEECH_MODELS: Readonly<Record<string, VoiceSpeechModel>> = {
   [MODEL_KEYS.ELEVENLABS_MULTILINGUAL_V2]: {
     maxCharacters: 10_000,
     providerModelId: 'eleven_multilingual_v2',
+    speedRange: { max: 1.2, min: 0.7 },
     voiceProvider: VoiceProvider.ELEVENLABS,
   },
   [MODEL_KEYS.ELEVENLABS_FLASH_V2_5]: {
     maxCharacters: 40_000,
     providerModelId: 'eleven_flash_v2_5',
+    speedRange: { max: 1.2, min: 0.7 },
     voiceProvider: VoiceProvider.ELEVENLABS,
   },
   [MODEL_KEYS.HEYGEN_VOICE]: {
     maxCharacters: 5_000,
     providerModelId: 'heygen-voice-1',
+    speedRange: { max: 1.25, min: 0.75 },
     voiceProvider: VoiceProvider.HEYGEN,
   },
 };
@@ -68,6 +73,13 @@ export function voiceSpeechModelKeysFor(
   return Object.entries(VOICE_SPEECH_MODELS)
     .filter(([, model]) => model.voiceProvider === voiceProvider)
     .map(([key]) => key);
+}
+
+/** Whether a model speaks at this speed. Every model speaks at 1. */
+export function speaksAtSpeed(model: VoiceSpeechModel, speed: number): boolean {
+  if (speed === 1) return true;
+  const range = model.speedRange;
+  return range !== undefined && speed >= range.min && speed <= range.max;
 }
 
 /**

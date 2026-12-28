@@ -12,7 +12,7 @@ const CARDS_PER_PAGE = 24;
 /** Everything waiting, side by side; a card opens its piece in full. */
 export default function ReviewCards({ queue }: ReviewCardsProps) {
   const translateTotal = useTranslations('ui.listTotals');
-  const { approvals, pieces, rewriteProgress, selectedKeys } = queue;
+  const { pieces, rewriteProgress, selectedKeys } = queue;
   const [requestedPage, setRequestedPage] = useState(1);
   const pageCount = Math.max(1, Math.ceil(pieces.length / CARDS_PER_PAGE));
   const page = Math.min(requestedPage, pageCount);
@@ -23,7 +23,7 @@ export default function ReviewCards({ queue }: ReviewCardsProps) {
       {selectedKeys.size > 0 ? (
         <ReviewBulkBar
           canRewrite={queue.canRewriteSelection}
-          isDisabled={queue.isActioning || approvals.isBulkDeciding}
+          isDisabled={queue.isActioning}
           isRewriteDisabled={rewriteProgress !== null}
           isRewriteStarting={queue.isRewriteStarting}
           onApprove={() => queue.onBulkDecide('approve')}

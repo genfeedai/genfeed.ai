@@ -58,8 +58,7 @@ export function useReviewInboxApprovals(
   const [sourceFilters, setSourceFilters] = useState<ReviewInboxItemSource[]>(
     [],
   );
-  const [decidingItemId, setDecidingItemId] = useState<string | null>(null);
-  const [isBulkDeciding, setIsBulkDeciding] = useState(false);
+  const [answeringItemId, setAnsweringItemId] = useState<string | null>(null);
 
   const {
     data: rawItems,
@@ -96,17 +95,10 @@ export function useReviewInboxApprovals(
   }, [refetch, refreshApprovalsCount]);
 
   const onDecide = useCallback(
-    async (
-      item: IReviewInboxItem,
-      decision: ReviewInboxDecision,
-      onSettled?: () => void,
-    ) => {
-      if (decidingItemId || isBulkDeciding) return;
-      setDecidingItemId(item.id);
+    async (item: IReviewInboxItem, decision: ReviewInboxDecision) => {
       try {
         const service = await getReviewInboxService();
         await service.decide({ decision, itemId: item.id });
-        onSettled?.();
         notifications.success(
           decision === 'reject'
             ? translate('rejected')
@@ -122,17 +114,9 @@ export function useReviewInboxApprovals(
       } finally {
         // Resolved or raced elsewhere, the row's truth is the server's.
         await refresh();
-        setDecidingItemId(null);
       }
     },
-    [
-      decidingItemId,
-      getReviewInboxService,
-      isBulkDeciding,
-      notifications,
-      refresh,
-      translate,
-    ],
+    [getReviewInboxService, notifications, refresh, translate],
   );
 
   const onAnswer = useCallback(
@@ -141,8 +125,8 @@ export function useReviewInboxApprovals(
       answer: ReviewInboxQuestionAnswer,
       onSettled?: () => void,
     ) => {
-      if (decidingItemId || isBulkDeciding || !item.question) return;
-      setDecidingItemId(item.id);
+      if (answeringItemId || !item.question) return;
+      setAnsweringItemId(item.id);
       try {
         const service = await getReviewInboxService();
         await service.answerQuestion({
@@ -163,17 +147,10 @@ export function useReviewInboxApprovals(
       } finally {
         // Answered or raced elsewhere, the row's truth is the server's.
         await refresh();
-        setDecidingItemId(null);
+        setAnsweringItemId(null);
       }
     },
-    [
-      decidingItemId,
-      getReviewInboxService,
-      isBulkDeciding,
-      notifications,
-      refresh,
-      translate,
-    ],
+    [answeringItemId, getReviewInboxService, notifications, refresh, translate],
   );
 
   const onDecideMany = useCallback(
@@ -181,8 +158,7 @@ export function useReviewInboxApprovals(
       selected: readonly IReviewInboxItem[],
       decision: ReviewInboxDecision,
     ) => {
-      if (decidingItemId || isBulkDeciding || selected.length === 0) return;
-      setIsBulkDeciding(true);
+      if (selected.length === 0) return;
       try {
         const service = await getReviewInboxService();
         // The owning service still fences each decision; failures come back
@@ -214,23 +190,14 @@ export function useReviewInboxApprovals(
         );
       } finally {
         await refresh();
-        setIsBulkDeciding(false);
       }
     },
-    [
-      decidingItemId,
-      getReviewInboxService,
-      isBulkDeciding,
-      notifications,
-      refresh,
-      translate,
-    ],
+    [getReviewInboxService, notifications, refresh, translate],
   );
 
   return {
-    decidingItemId,
+    answeringItemId,
     error: error instanceof Error ? error : null,
-    isBulkDeciding,
     isLoading,
     items,
     onAnswer,

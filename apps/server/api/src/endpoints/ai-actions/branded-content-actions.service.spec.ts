@@ -38,6 +38,10 @@ function createService() {
     })),
     findOne: vi.fn(),
     getChildren: vi.fn(),
+    prisma: {
+      agentStrategy: { findFirst: vi.fn() },
+      post: { findMany: vi.fn().mockResolvedValue([]) },
+    },
     remove: vi.fn().mockResolvedValue(null),
   };
   const material = { describePostArtifact: vi.fn() };
@@ -219,6 +223,37 @@ describe('BrandedContentActionsService', () => {
         }),
       ]);
       expect(ctx.posts.create.mock.calls[0][0]).not.toHaveProperty('parentId');
+    });
+
+    describe('for a content agent', () => {
+      const agentRun = { strategyId: 'agent-1', workflowExecutionId: 'run-1' };
+
+      it('saves the text as the working draft of the run', async () => {
+        completed('x');
+        await ctx.service.generateSocial({ ...social, agentRun });
+        await seamOf(ctx.branded).persistText('One');
+
+        expect(ctx.posts.create.mock.calls[0][0]).toMatchObject({
+          agentStrategyId: 'agent-1',
+          source: 'agent-working-draft',
+          workflowExecutionId: 'run-1',
+        });
+      });
+
+      it('writes nothing once the agent has made its posts', async () => {
+        completed('x');
+        ctx.posts.prisma.agentStrategy.findFirst.mockResolvedValue({
+          config: { postsPerWeek: 7 },
+        });
+        ctx.posts.prisma.post.findMany.mockResolvedValueOnce([
+          { createdAt: new Date(), groupId: null, id: 'made-today' },
+        ]);
+
+        await expect(
+          ctx.service.generateSocial({ ...social, agentRun }),
+        ).rejects.toThrow('Make no more posts in this run');
+        expect(ctx.branded.generate).not.toHaveBeenCalled();
+      });
     });
 
     it("binds a draft to the brand's only connected account on the platform", async () => {

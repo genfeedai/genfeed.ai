@@ -243,6 +243,7 @@ export async function createProactiveAgentTextPost(
         {
           source: 'agent',
           agentStrategyId: ctx.strategyId,
+          replacesDraftId: readOptionalString(params.draftPostId),
           workflowExecutionId: ctx.runId,
           agentThreadId: ctx.threadId,
           agentContextSource: ctx.validatedScope?.source,
@@ -651,23 +652,29 @@ export async function createAgentTextDraft(
   }
 
   const title = readOptionalString(params.title) ?? text.substring(0, 100);
-  const post = await postsService.create({
-    ...(ctx.runId ? { workflowExecutionId: ctx.runId } : {}),
-    ...(ctx.strategyId ? { agentStrategyId: ctx.strategyId } : {}),
-    agentContextSource: ctx.validatedScope?.source,
-    agentContextVersion: ctx.validatedScope?.contextVersion,
-    agentThreadId: ctx.validatedScope?.threadId,
-    brandId,
-    description: text,
-    ingredients: media.ingredientIds,
-    ...(media.category ? { category: media.category } : {}),
-    label: title,
-    organizationId: ctx.organizationId,
-    source: 'agent',
-    targetExecutionState: TargetExecutionState.DRAFT,
-    userId: ctx.userId,
-    visibility,
-  } as unknown as CreatePostDto);
+  const post = await postsService.create(
+    {
+      ...(ctx.runId ? { workflowExecutionId: ctx.runId } : {}),
+      ...(ctx.strategyId ? { agentStrategyId: ctx.strategyId } : {}),
+      agentContextSource: ctx.validatedScope?.source,
+      agentContextVersion: ctx.validatedScope?.contextVersion,
+      agentThreadId: ctx.validatedScope?.threadId,
+      brandId,
+      description: text,
+      ingredients: media.ingredientIds,
+      ...(media.category ? { category: media.category } : {}),
+      label: title,
+      organizationId: ctx.organizationId,
+      source: 'agent',
+      targetExecutionState: TargetExecutionState.DRAFT,
+      userId: ctx.userId,
+      visibility,
+    } as unknown as CreatePostDto,
+    undefined,
+    {
+      replacesDraftId: readOptionalString(params.draftPostId),
+    },
+  );
 
   const postId = String(post.id);
   const firstCommentId = firstComment

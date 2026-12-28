@@ -11,6 +11,7 @@ import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent
 import {
   buildContentAgentCreateInput,
   buildContentAgentUpdateInput,
+  describeCreatedContentAgent,
   parseSaveContentAgentArgs,
   resolveContentAgentPrincipal,
 } from '@api/services/agent-orchestrator/tools/save-content-agent';
@@ -560,15 +561,7 @@ export class AgentProactiveToolHandler {
         return {
           creditsUsed: 0,
           data: {
-            autoPublishEnabled: request.autoPublish === true,
-            autonomyMode:
-              request.autoPublish === true
-                ? AgentAutonomyMode.AUTO_PUBLISH
-                : AgentAutonomyMode.SUPERVISED,
-            brandId: created.brandId,
-            id: created.id,
-            label: created.label,
-            mode: 'created',
+            ...describeCreatedContentAgent(created, request.autoPublish),
             scheduleBound: Boolean(principal),
           },
           success: true,

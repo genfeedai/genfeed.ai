@@ -12,6 +12,10 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import BrandRuleProposals from '@/components/brand-rules/BrandRuleProposals';
 import type { ReviewDecisionBarProps } from '@/props/publishing/review-queue.props';
+import { useReviewKeys } from '../useReviewKeys';
+import ReviewKeyHint from './ReviewKeyHint';
+import ReviewNewDate from './ReviewNewDate';
+import { isPastDate } from './review-schedule.helpers';
 
 /** A thumb needs 44px on a phone; a pointer does not. */
 const TOUCH_CLASS = 'h-11 sm:h-9';
@@ -25,17 +29,19 @@ export default function ReviewDecisionBar({
   canDecide,
   hasFeedback,
   isBusy,
+  notice,
   onApprove,
   onNext,
   onPrevious,
   onRefuse,
   onRequestChanges,
+  plannedDate,
   status,
 }: ReviewDecisionBarProps) {
   const translate = useTranslations('pages.publishing.review');
-  const [step, setStep] = useState<'decide' | 'why' | 'note' | 'changes'>(
-    'decide',
-  );
+  const [step, setStep] = useState<
+    'decide' | 'date' | 'why' | 'note' | 'changes'
+  >('decide');
   const [note, setNote] = useState('');
   // A rule save and a decision both rewrite the brand's voice profile, so a
   // decision waits until the save the reviewer just started has finished.
@@ -43,12 +49,41 @@ export default function ReviewDecisionBar({
   const isDisabled = isBusy || isSavingRule;
   const isWriting = step === 'note' || step === 'changes';
   const trimmedNote = note.trim();
+  const canPress = canDecide && !isDisabled;
+  const refuse = () => (hasFeedback ? setStep('why') : onRefuse({}));
+  // Read when it is pressed: a piece can come due while it is being read.
+  const approve = () =>
+    isPastDate(plannedDate) ? setStep('date') : onApprove();
+
+  const keysRef = useReviewKeys(
+    step === 'decide'
+      ? {
+          a: canPress && !approveLink ? approve : undefined,
+          j: onNext,
+          k: onPrevious,
+          r: canPress ? refuse : undefined,
+        }
+      : step === 'why' && canPress
+        ? {
+            ...Object.fromEntries(
+              REVIEW_REFUSAL_REASONS.map((reason, index) => [
+                String(index + 1),
+                () => onRefuse({ reason }),
+              ]),
+            ),
+            [String(REVIEW_REFUSAL_REASONS.length + 1)]: () => setStep('note'),
+            escape: () => setStep('decide'),
+          }
+        : {},
+  );
 
   return (
     <div
       className="sticky bottom-0 z-10 mt-auto border-t border-border bg-background py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       data-testid="review-decision-bar"
+      ref={keysRef}
     >
+      {notice}
       {step === 'decide' ? (
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -58,6 +93,8 @@ export default function ReviewDecisionBar({
             isDisabled={!onPrevious}
             onClick={onPrevious}
             size={ButtonSize.ICON}
+            tooltip={`${translate('queue.previous')} (K)`}
+            tooltipPosition="top"
             variant={ButtonVariant.GHOST}
             withWrapper={false}
           />
@@ -68,6 +105,8 @@ export default function ReviewDecisionBar({
             isDisabled={!onNext}
             onClick={onNext}
             size={ButtonSize.ICON}
+            tooltip={`${translate('queue.next')} (J)`}
+            tooltipPosition="top"
             variant={ButtonVariant.GHOST}
             withWrapper={false}
           />
@@ -90,11 +129,13 @@ export default function ReviewDecisionBar({
                   className={`${TOUCH_CLASS} flex-1 sm:flex-none`}
                   icon={<X className="size-4" />}
                   isDisabled={isDisabled}
-                  label={translate('decision.reject')}
-                  onClick={() => (hasFeedback ? setStep('why') : onRefuse({}))}
+                  onClick={refuse}
                   variant={ButtonVariant.SECONDARY}
                   withWrapper={false}
-                />
+                >
+                  {translate('decision.reject')}
+                  <ReviewKeyHint keyName="R" />
+                </Button>
                 {approveLink ? (
                   <Button
                     asChild
@@ -112,10 +153,12 @@ export default function ReviewDecisionBar({
                     className={`${TOUCH_CLASS} flex-1 sm:flex-none`}
                     icon={<Check className="size-4" />}
                     isDisabled={isDisabled}
-                    label={translate('decision.approve')}
-                    onClick={onApprove}
+                    onClick={approve}
                     withWrapper={false}
-                  />
+                  >
+                    {translate('decision.approve')}
+                    <ReviewKeyHint keyName="A" />
+                  </Button>
                 )}
               </div>
             </>
@@ -125,30 +168,46 @@ export default function ReviewDecisionBar({
         </div>
       ) : null}
 
+      {step === 'date' && plannedDate ? (
+        <ReviewNewDate
+          buttonClassName={TOUCH_CLASS}
+          isDisabled={isDisabled}
+          onApprove={onApprove}
+          onCancel={() => setStep('decide')}
+          plannedDate={plannedDate}
+        />
+      ) : null}
+
       {step === 'why' ? (
         <fieldset className="flex flex-wrap items-center gap-2">
           <legend className="float-left mr-2 w-full text-sm font-medium text-foreground sm:w-auto">
             {translate('decision.why')}
           </legend>
-          {REVIEW_REFUSAL_REASONS.map((reason) => (
+          {REVIEW_REFUSAL_REASONS.map((reason, index) => (
             <Button
               className={TOUCH_CLASS}
               isDisabled={isDisabled}
               key={reason}
-              label={translate(`decision.reasons.${reason}`)}
               onClick={() => onRefuse({ reason })}
               variant={ButtonVariant.SECONDARY}
               withWrapper={false}
-            />
+            >
+              {translate(`decision.reasons.${reason}`)}
+              <ReviewKeyHint keyName={String(index + 1)} />
+            </Button>
           ))}
           <Button
             className={TOUCH_CLASS}
             isDisabled={isDisabled}
-            label={translate(`decision.reasons.${ReviewRejectionReason.OTHER}`)}
             onClick={() => setStep('note')}
             variant={ButtonVariant.SECONDARY}
             withWrapper={false}
-          />
+          >
+            {translate(`decision.reasons.${ReviewRejectionReason.OTHER}`)}
+            <ReviewKeyHint
+              keyName={String(REVIEW_REFUSAL_REASONS.length + 1)}
+            />
+          </Button>
           <Button
             className={`${TOUCH_CLASS} sm:ml-auto`}
             isDisabled={isDisabled}
