@@ -48,7 +48,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/ad-performance/services/ad-performance.service.tenant.spec.ts',
   'apps/server/api/src/collections/ad-watched-advertisers/services/ad-watched-advertisers.service.spec.ts',
   'apps/server/api/src/collections/agent-campaigns/services/campaign-runtime-smoke.spec.ts',
-  'apps/server/api/src/collections/agent-messages/services/agent-messages.service.spec.ts',
   'apps/server/api/src/collections/agent-strategies/services/agent-strategy-autopilot-execution.service.spec.ts',
   'apps/server/api/src/collections/agent-strategies/services/agent-strategy-autopilot.service.spec.ts',
   'apps/server/api/src/collections/articles/controllers/operations/articles-operations.controller.spec.ts',
