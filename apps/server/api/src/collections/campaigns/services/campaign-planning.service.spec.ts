@@ -11,7 +11,6 @@ import type { OpenRouterChatCompletionParams } from '@api/services/integrations/
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import { findStoredBrand } from '@api/shared/testing/brand-store.fixture';
 import {
-  createInMemoryPrisma,
   createInMemoryTables,
   type Row,
 } from '@api/shared/testing/in-memory-tables';
@@ -54,7 +53,6 @@ function createWorld() {
     unique: { campaign: ['organizationId', 'idempotencyKey'] },
   });
   const prisma = asPrismaService({
-    ...createInMemoryPrisma(tables),
     ...members.delegates,
     campaign: tables.model('campaign'),
     post: tables.model('post'),
