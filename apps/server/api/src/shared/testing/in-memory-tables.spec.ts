@@ -8,8 +8,10 @@ import { uniqueViolationIndex } from '@api/shared/utils/unique-violation.util';
 vi.unmock('@genfeedai/prisma');
 
 type Queries = Record<
+  | 'count'
   | 'create'
   | 'createManyAndReturn'
+  | 'deleteMany'
   | 'findMany'
   | 'findUnique'
   | 'groupBy'
@@ -212,6 +214,31 @@ describe('in-memory tables', () => {
     await expect(update(prisma, { connect: [] })).rejects.toThrow(
       'Unsupported nested write connect',
     );
+  });
+
+  it('deletes the rows it finds, and undoes it with its transaction', async () => {
+    const { ids, prisma } = createWorld();
+    const posts = (client: Client) =>
+      client.post.deleteMany({ where: { channel: null } });
+    await expect(
+      prisma.$transaction(async (tx) => {
+        await posts(tx);
+        throw new Error('Stopped');
+      }),
+    ).rejects.toThrow('Stopped');
+    expect(await ids({})).toEqual(['a', 'b', 'c']);
+    await expect(posts(prisma)).resolves.toEqual({ count: 2 });
+    expect(await ids({})).toEqual(['a']);
+  });
+
+  it('answers a list of queries in order', async () => {
+    const { prisma } = createWorld();
+    const { $transaction: runAll } = prisma as unknown as {
+      $transaction: (queries: unknown[]) => Promise<unknown>;
+    };
+    await expect(
+      runAll([prisma.post.count({}), prisma.channel.count({})]),
+    ).resolves.toEqual([3, 1]);
   });
 
   it('returns one page of the rows', async () => {

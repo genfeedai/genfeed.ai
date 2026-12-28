@@ -129,7 +129,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/services/agent-orchestrator/tools/agent-workflow-tool-schedule-principal.spec.ts',
   'apps/server/api/src/services/agent-source-ingest/agent-source-ingest.service.spec.ts',
   'apps/server/api/src/services/branded-text-generation/branded-text-generation.service.spec.ts',
-  'apps/server/api/src/services/email-performance/email-performance.service.spec.ts',
   'apps/server/api/src/services/email-product-signals/email-product-signals.service.spec.ts',
   'apps/server/api/src/services/harness/harness-winner-promotion.service.spec.ts',
   'apps/server/api/src/services/integrations/crun/crun-generation-lifecycle.spec.ts',
