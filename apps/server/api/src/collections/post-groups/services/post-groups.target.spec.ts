@@ -230,6 +230,33 @@ describe('PostGroupsService reading and editing the posts of a release', () => {
       expect(created.posts[0].targetExecutionState).toBe(SCHEDULED);
     });
 
+    it('is renewed when the post goes back to what was approved before', async () => {
+      const created = await createScheduled();
+      const [first] = structuredClone(world.rows('publishApproval'));
+      const show = (visibility: PostVisibility) =>
+        inApp(() =>
+          world.service.updateTarget(
+            ORG,
+            MEMBER,
+            created.id,
+            String(created.posts[0].id),
+            { visibility },
+          ),
+        );
+
+      await show(PostVisibility.PRIVATE);
+      await show(PostVisibility.PUBLIC);
+
+      expect(statuses()).toEqual([APPROVED, INVALIDATED]);
+      const [renewed] = world.rows('publishApproval');
+      expect(renewed.operationId).not.toBe(first.operationId);
+      expect(created.posts[0]).toMatchObject({
+        publishApprovalId: renewed.id,
+        targetExecutionState: SCHEDULED,
+      });
+      expect(world.alerts).toEqual([]);
+    });
+
     it('stays when only its place in the list changes', async () => {
       const { id, posts } = await createScheduled();
       const before = structuredClone(world.rows('publishApproval'));
