@@ -1,0 +1,106 @@
+import {
+  IngredientCategory,
+  IngredientStatus,
+  MetadataExtension,
+} from '@genfeedai/contracts';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { describe, expect, it, vi } from 'vitest';
+import { quoteSourceVideoEdit } from './source-video-edit-quote.util';
+
+const owned = { brandId: 'brand', isDeleted: false, organizationId: 'org' };
+const rows = [
+  {
+    ...owned,
+    category: IngredientCategory.VIDEO,
+    id: 'ad',
+    metadata: {
+      duration: 15,
+      extension: MetadataExtension.MP4,
+      height: 1280,
+      size: 1_000_000,
+      width: 720,
+    },
+    s3Key: 'video/ad',
+  },
+  {
+    ...owned,
+    category: IngredientCategory.IMAGE,
+    id: 'creator',
+    s3Key: 'image/creator',
+  },
+  {
+    ...owned,
+    brandId: 'other-brand',
+    category: IngredientCategory.IMAGE,
+    id: 'foreign-brand-creator',
+    s3Key: 'image/foreign-brand-creator',
+  },
+];
+const input = {
+  brandId: 'brand',
+  model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+  organizationId: 'org',
+  prompt: 'Replace the person with the person in @image_1',
+  references: ['creator'],
+  sourceVideoId: 'ad',
+  videoReferences: [],
+};
+
+function services() {
+  return {
+    estimate: {
+      estimateWithSnapshot: vi
+        .fn()
+        .mockResolvedValue({ credits: 284, isAvailable: true }),
+    },
+    ingredients: {
+      findOne: vi.fn(
+        async ({ status: _status, ...filter }: Record<string, unknown>) => {
+          const row = rows.find((candidate) =>
+            Object.entries(filter).every(
+              ([key, value]) => Reflect.get(candidate, key) === value,
+            ),
+          );
+          return row ? { ...row, status: IngredientStatus.GENERATED } : null;
+        },
+      ),
+    },
+  };
+}
+
+describe('source-video edit quote', () => {
+  it('prices the exact edit from the stored length and size of the ad', async () => {
+    const deps = services();
+    await expect(
+      quoteSourceVideoEdit(deps as never, input),
+    ).resolves.toMatchObject({ credits: 284, isAvailable: true });
+    expect(deps.estimate.estimateWithSnapshot).toHaveBeenCalledWith(
+      expect.objectContaining({
+        dimensions: { height: 1280, width: 720 },
+        duration: 15,
+        modelKey: input.model,
+        organizationId: 'org',
+        outputs: 1,
+        preparedVideo: {
+          inputDuration: 15,
+          providerInput: expect.objectContaining({
+            base_video: 'ad',
+            reference_images: ['creator'],
+          }),
+        },
+      }),
+    );
+  });
+
+  it.each([
+    ['an ad of another organization', { organizationId: 'other-org' }],
+    ['an ad of another brand', { brandId: 'other-brand' }],
+    ['a reference of another brand', { references: ['foreign-brand-creator'] }],
+  ])('refuses %s before it prices anything', async (_label, patch) => {
+    const deps = services();
+    await expect(
+      quoteSourceVideoEdit(deps as never, { ...input, ...patch }),
+    ).rejects.toThrow('owned by this organization and brand');
+    expect(deps.estimate.estimateWithSnapshot).not.toHaveBeenCalled();
+  });
+});
