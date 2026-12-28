@@ -8,6 +8,10 @@ export interface CustomerSettingsPageProps {
   settings: IOrganizationSetting;
 }
 
+export interface CustomerModelsPageProps {
+  organizationId: string;
+}
+
 export interface CustomerSettingsWindowProps {
   organizationId: string;
   organizationLogoUrl?: string | null;

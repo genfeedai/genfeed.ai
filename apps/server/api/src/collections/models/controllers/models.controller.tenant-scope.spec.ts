@@ -53,8 +53,9 @@ describe('ModelsController tenant reads (#6176)', () => {
 
   it('lists the models an organization turned off only when asked', async () => {
     const isEnabledFilter = { id: { in: ['model-1'] } };
-    const read = async (query: ModelsQueryDto) => {
+    const read = async (params: Record<string, unknown>) => {
       const { controller, mock } = setup();
+      const query = tenantReadQuery(ModelsQueryDto, params);
       await controller.findAll(
         tenantReadRequest(adminUser, query),
         adminUser,
@@ -63,17 +64,13 @@ describe('ModelsController tenant reads (#6176)', () => {
       return mock.mock.calls[0]?.[0].where;
     };
 
-    const enabledOnly = await read(
-      tenantReadQuery(ModelsQueryDto, { organizationId: targetOrganizationId }),
-    );
+    const enabledOnly = await read({ organizationId: targetOrganizationId });
     expect(enabledOnly.AND).toContainEqual(isEnabledFilter);
 
-    const catalog = await read(
-      tenantReadQuery(ModelsQueryDto, {
-        includeDisabled: true,
-        organizationId: targetOrganizationId,
-      }),
-    );
+    const catalog = await read({
+      includeDisabled: true,
+      organizationId: targetOrganizationId,
+    });
     expect(catalog.AND ?? []).not.toContainEqual(isEnabledFilter);
     expect(catalog.OR).toEqual([
       { organizationId: null },

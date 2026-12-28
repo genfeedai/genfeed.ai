@@ -9,12 +9,9 @@ import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Cpu } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import type { CustomerModelsPageProps } from '@/features/admin/props/customer-settings.props';
 import { resolveModelCategoryGroupKey } from '@/features/models/list/components/models-catalog-overview.helpers';
 import ModelsList from '@/features/models/list/models-list';
-
-interface CustomerModelsPageProps {
-  organizationId: string;
-}
 
 function CustomerModels({ organizationId }: CustomerModelsPageProps) {
   const translate = useTranslations('pages.adminOrganizationReleases.menu');
