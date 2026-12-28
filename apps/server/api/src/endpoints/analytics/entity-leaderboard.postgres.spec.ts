@@ -34,12 +34,15 @@ describe.skipIf(!connectionString)(
         );
         CREATE TEMP TABLE posts (
           id text, "organizationId" text, "brandId" text, "isDeleted" boolean DEFAULT false,
-          "publishedAt" timestamp
+          "publishedAt" timestamp, "externalId" text, "credentialId" text,
+          platform text, source text
         );
         CREATE TEMP TABLE post_analytics (
-          id text, "postId" text, "organizationId" text, "brandId" text, date timestamp,
+          "postId" text, "organizationId" text, "brandId" text, date timestamp,
+          platform text, "isDeleted" boolean DEFAULT false, impressions integer,
+          "videoViews" integer, "metricAvailability" jsonb DEFAULT '{}',
           "totalViews" integer, "totalLikes" integer, "totalComments" integer,
-          "totalShares" integer, "totalSaves" integer, "engagementRate" double precision
+          "totalShares" integer, "totalSaves" integer
         );
         INSERT INTO organizations (id, label, "createdAt") VALUES
           ('busy', 'Busy', '2026-01-01'),
@@ -53,13 +56,21 @@ describe.skipIf(!connectionString)(
           ('b4', 'busy', 'brand-b', false, '2026-09-01'),
           ('u1', 'unsynced', 'brand-u', false, '2026-10-23');
         -- Only one of busy's posts has been synced; "unsynced" has no analytics rows.
-        INSERT INTO post_analytics VALUES
-          ('m1', 'b1', 'busy', 'brand-b', '2026-10-22', 100, 10, 2, 1, 0, 13);
+        INSERT INTO post_analytics (
+          "postId", "organizationId", "brandId", date, platform,
+          "totalViews", "totalLikes", "totalComments", "totalShares", "totalSaves"
+        ) VALUES ('b1', 'busy', 'brand-b', '2026-10-22', 'instagram', 100, 10, 2, 1, 0);
       `);
 
       const prisma = {
-        $queryRaw: async (...args: Parameters<typeof Prisma.sql>) => {
-          const query = Prisma.sql(...args);
+        // The service passes a template, or a query it has already built.
+        $queryRaw: async (
+          first: Prisma.Sql | TemplateStringsArray,
+          ...values: unknown[]
+        ) => {
+          const query = Array.isArray(first)
+            ? Prisma.sql(first as TemplateStringsArray, ...values)
+            : (first as Prisma.Sql);
           return (await client.query(query.text, query.values)).rows;
         },
       };

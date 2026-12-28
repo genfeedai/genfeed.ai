@@ -67,6 +67,7 @@ export class WarmupAccountsController {
   }
 
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'List warm-up accounts' })
   async list(
     @Query() query: SearchPaginationQueryDto,
@@ -86,6 +87,7 @@ export class WarmupAccountsController {
   }
 
   @Get(':id/invitation')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({
     summary: 'Inspect a warm-up invitation lifecycle and diagnostics',
   })
@@ -205,6 +207,7 @@ export class WarmupAccountsController {
   }
 
   @Get(':id')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'Get warm-up account details' })
   async get(@Param('id') id: string, @Req() request: Request) {
     try {

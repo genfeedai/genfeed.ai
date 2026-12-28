@@ -2,7 +2,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { runApiKeyRouteScopeCheck } from './check-api-key-route-scopes';
+import {
+  findNewUnscopedReadRoutes,
+  runApiKeyRouteScopeCheck,
+} from './check-api-key-route-scopes';
 
 const rootDirs: string[] = [];
 
@@ -227,6 +230,79 @@ describe('API-key route scope ratchet', () => {
           message: expect.stringContaining('only shrinks'),
         },
       ]);
+    });
+  });
+
+  describe('read routes', () => {
+    const OLD = `
+      @Controller('things')
+      export class ThingsController {
+        @Get() list() {}
+        @Get(':id')
+        @RequiredScopes(ApiKeyScope.IMAGES_READ)
+        read() {}
+      }
+    `;
+    const newReads = (
+      content: string,
+      base: string | null,
+      renames?: ReadonlyMap<string, string>,
+    ) =>
+      findNewUnscopedReadRoutes({
+        readBase: (file) =>
+          file === (renames ? 'old.controller.ts' : CONTROLLER) ? base : null,
+        renames,
+        rootDir: fixture({ [CONTROLLER]: content }),
+      }).map((route) => route.key.split('::')[1]);
+
+    it('leaves a read the base already had without a scope', () => {
+      expect(newReads(OLD, OLD)).toEqual([]);
+    });
+
+    it.each(['Get', 'Head', 'Sse', 'All'])(
+      'fails a new @%s() handler that names no scope',
+      (method) => {
+        const added = OLD.replace(
+          '@Get() list() {}',
+          `@Get() list() {}\n@${method}('export') exportAll() {}`,
+        );
+
+        expect(newReads(added, OLD)).toEqual(['ThingsController.exportAll']);
+      },
+    );
+
+    it('fails a read that loses its scope', () => {
+      const unscoped = OLD.replace(
+        '@RequiredScopes(ApiKeyScope.IMAGES_READ)',
+        '',
+      );
+
+      expect(newReads(unscoped, OLD)).toEqual(['ThingsController.read']);
+    });
+
+    it('fails every unscoped read of a new controller', () => {
+      expect(newReads(OLD, null)).toEqual(['ThingsController.list']);
+    });
+
+    it('follows a controller to its new path', () => {
+      expect(
+        newReads(OLD, OLD, new Map([['old.controller.ts', CONTROLLER]])),
+      ).toEqual([]);
+    });
+
+    it.each([
+      '@RequiredScopes(ApiKeyScope.IMAGES_READ)',
+      '@LibraryReadScopes()',
+      '@BrandReadScopes()',
+      '@ApiKeyReadAccess()',
+      '@Public()',
+    ])('accepts a new read marked %s', (decorator) => {
+      const added = OLD.replace(
+        '@Get() list() {}',
+        `@Get() list() {}\n@Get('export') ${decorator} exportAll() {}`,
+      );
+
+      expect(newReads(added, OLD)).toEqual([]);
     });
   });
 });

@@ -73,6 +73,7 @@ export class FontFamiliesController extends BaseCRUDController<
   }
 
   @Get(':fontFamilyId')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @SetMetadata('roles', ['superadmin'])
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   findOne(

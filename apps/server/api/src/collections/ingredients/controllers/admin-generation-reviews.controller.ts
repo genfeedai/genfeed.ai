@@ -2,9 +2,11 @@ import { AdminGenerationReviewsQueryDto } from '@api/collections/ingredients/dto
 import { AdminGenerationReviewsService } from '@api/collections/ingredients/services/admin-generation-reviews.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { serializeCollection } from '@api/helpers/utils/response/response.util';
+import { ApiKeyScope } from '@genfeedai/contracts';
 import { IngredientSerializer } from '@genfeedai/serializers';
 import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiResponse } from '@nestjs/swagger';
@@ -17,6 +19,7 @@ export class AdminGenerationReviewsController {
   constructor(private readonly reviews: AdminGenerationReviewsService) {}
 
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RolesDecorator('superadmin')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @ApiOperation({

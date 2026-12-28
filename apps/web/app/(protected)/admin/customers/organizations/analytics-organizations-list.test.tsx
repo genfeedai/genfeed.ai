@@ -377,11 +377,11 @@ describe('AnalyticsOrganizationsList shell-first loading', () => {
           avgEngagementRate: 0,
           growth: 0,
           id: 'org-1',
-          name: 'Gateway Ventures',
+          name: 'Northwind Studio',
           owner: {
-            email: 'poya@vitae.ai',
+            email: 'owner@northwind.example',
             id: 'user-3',
-            name: 'poya@vitae.ai',
+            name: 'owner@northwind.example',
           },
           ownerEmailClass: 'unknown',
           status: 'free',
@@ -399,9 +399,11 @@ describe('AnalyticsOrganizationsList shell-first loading', () => {
     render(<AnalyticsOrganizationsList />);
 
     expect(
-      await screen.findByRole('link', { name: 'Open user poya@vitae.ai' }),
+      await screen.findByRole('link', {
+        name: 'Open user owner@northwind.example',
+      }),
     ).toBeVisible();
-    expect(screen.getAllByText('poya@vitae.ai')).toHaveLength(1);
+    expect(screen.getAllByText('owner@northwind.example')).toHaveLength(1);
   });
 
   it('highlights a work email, and shows what each organization declared and generated', async () => {
@@ -411,8 +413,12 @@ describe('AnalyticsOrganizationsList shell-first loading', () => {
           avgEngagementRate: 0,
           growth: 0,
           id: 'org-work',
-          name: 'Gateway Ventures',
-          owner: { email: 'poya@vitae.ai', id: 'user-3', name: 'Poya' },
+          name: 'Northwind Studio',
+          owner: {
+            email: 'owner@northwind.example',
+            id: 'user-3',
+            name: 'Sam Rivers',
+          },
           ownerEmailClass: 'company',
           status: 'free',
           totalBrands: 1,
@@ -445,7 +451,7 @@ describe('AnalyticsOrganizationsList shell-first loading', () => {
     render(<AnalyticsOrganizationsList />);
 
     const workRow = (
-      await screen.findByRole('link', { name: /Gateway Ventures/ })
+      await screen.findByRole('link', { name: /Northwind Studio/ })
     ).closest('tr') as HTMLElement;
     const personalRow = screen
       .getByRole('link', { name: /Personal/ })
@@ -466,8 +472,12 @@ describe('AnalyticsOrganizationsList shell-first loading', () => {
           growth: 0,
           id: 'org-work',
           lastActiveAt: '2026-11-01T09:30:00.000Z',
-          name: 'Gateway Ventures',
-          owner: { email: 'poya@vitae.ai', id: 'user-3', name: 'Poya' },
+          name: 'Northwind Studio',
+          owner: {
+            email: 'owner@northwind.example',
+            id: 'user-3',
+            name: 'Sam Rivers',
+          },
           ownerEmailClass: 'company',
           status: 'free',
           totalBrands: 1,
@@ -484,7 +494,7 @@ describe('AnalyticsOrganizationsList shell-first loading', () => {
     render(<AnalyticsOrganizationsList />);
 
     const row = (
-      await screen.findByRole('link', { name: /Gateway Ventures/ })
+      await screen.findByRole('link', { name: /Northwind Studio/ })
     ).closest('tr') as HTMLElement;
     fireEvent.click(within(row).getByText('Work email'));
 
@@ -492,7 +502,7 @@ describe('AnalyticsOrganizationsList shell-first loading', () => {
     expect(within(sidebar).getByText('Generations')).toBeVisible();
     expect(within(sidebar).getByText('Posts')).toBeVisible();
     expect(within(sidebar).getByText('Nov 1, 2026')).toBeVisible();
-    expect(within(sidebar).getByText('poya@vitae.ai')).toBeVisible();
+    expect(within(sidebar).getByText('owner@northwind.example')).toBeVisible();
   });
 
   describe('lifecycle status and concierge', () => {
@@ -513,8 +523,12 @@ describe('AnalyticsOrganizationsList shell-first loading', () => {
           ...baseOrg,
           concierge: { id: 'warm-1', status: 'INVITED' },
           id: 'org-concierge',
-          name: 'Vitae',
-          owner: { email: 'poya@vitae.ai', id: 'user-3', name: 'Poya' },
+          name: 'Northwind',
+          owner: {
+            email: 'owner@northwind.example',
+            id: 'user-3',
+            name: 'Sam Rivers',
+          },
           status: 'onboarding',
         },
         {
@@ -540,7 +554,7 @@ describe('AnalyticsOrganizationsList shell-first loading', () => {
       render(<AnalyticsOrganizationsList />);
 
       const conciergeRow = (
-        await screen.findByRole('link', { name: /Vitae/ })
+        await screen.findByRole('link', { name: /Northwind/ })
       ).closest('tr') as HTMLElement;
       const paidRow = screen
         .getByRole('link', { name: /Acme Inc/ })
@@ -577,7 +591,7 @@ describe('AnalyticsOrganizationsList shell-first loading', () => {
         />,
       );
 
-      const row = (await screen.findByText('Vitae')).closest(
+      const row = (await screen.findByText('Northwind')).closest(
         'tr',
       ) as HTMLElement;
       fireEvent.click(within(row).getByText('Work email'));

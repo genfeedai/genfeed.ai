@@ -135,7 +135,7 @@ export class PublicBrandsController {
   @Cache({
     // The `public:` prefix retires entries stored under the old raw-slug key,
     // including stored misses. The lookup below is case-insensitive, so the key must be too: a raw slug
-    // gave `@VitaeDotAI` and `@vitaedotai` separate entries, and a cached
+    // gave `@NorthwindStudio` and `@northwindstudio` separate entries, and a cached
     // "not found" for one casing hid a brand that the other casing served.
     keyGenerator: (req) =>
       `public:brand:slug:${String(req.query.slug ?? '').toLowerCase()}`,

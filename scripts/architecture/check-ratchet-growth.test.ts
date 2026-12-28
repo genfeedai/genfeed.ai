@@ -15,6 +15,7 @@ import {
   countMapEntryKeys,
   crossOrgEntryKeys,
   findRatchetGrowth,
+  findUnscopedReadRouteGrowth,
   RATCHET_SOURCES,
   runRatchetGrowthCheck,
   runtimeComplexityEntryKeys,
@@ -523,6 +524,27 @@ describe('runRatchetGrowthCheck against git history', () => {
     expect(
       runRatchetGrowthCheck({ base: 'master', rootDir, sources: [CROSS_ORG] }),
     ).toEqual([]);
+  });
+
+  it('names a GET route added without an API-key scope since the base', () => {
+    const rootDir = repoWithBaseline(crossOrgBaseline([]));
+    const file = 'apps/server/api/src/things.controller.ts';
+    mkdirSync(path.join(rootDir, path.dirname(file)), { recursive: true });
+    writeFileSync(
+      path.join(rootDir, file),
+      "@Controller('things')\nexport class ThingsController {\n  @Get() list() {}\n}\n",
+    );
+
+    expect(findUnscopedReadRouteGrowth({ base: 'master', rootDir })).toEqual([
+      `${file}:3 ThingsController.list`,
+    ]);
+
+    git(rootDir, 'add', '.');
+    git(rootDir, 'commit', '-q', '-m', 'things');
+
+    expect(findUnscopedReadRouteGrowth({ base: 'master', rootDir })).toEqual(
+      [],
+    );
   });
 
   it('fails loudly when the base ref cannot be read', () => {

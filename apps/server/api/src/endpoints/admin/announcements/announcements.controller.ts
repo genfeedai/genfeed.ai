@@ -65,6 +65,7 @@ export class AnnouncementsController {
   }
 
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'Get announcement broadcast history' })
   async getHistory(
     @Query() query: SearchPaginationQueryDto,
