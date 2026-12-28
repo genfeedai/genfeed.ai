@@ -9,6 +9,7 @@ import {
   orderedPostIngredientLinks,
 } from '@api/collections/posts/services/post-ingredient-links.util';
 import { assertPublishIntentAdmission } from '@api/collections/posts/services/post-publishing-payment-admission.util';
+import { moveChildPosts } from '@api/post-lifecycle/child-posts.util';
 import {
   SERVER_TOKENS,
   type ServerLogger,
@@ -428,6 +429,9 @@ export class PostLifecycleService {
     if (!persisted) {
       throw new PostLifecycleTargetNotFoundException(input.postId);
     }
+    // A delivery that is tried again already holds its comments.
+    if (currentState !== TargetExecutionState.PUBLISHING)
+      await moveChildPosts(transaction, persisted);
     return {
       kind: 'transitioned',
       target: persisted,
@@ -510,7 +514,14 @@ export class PostLifecycleService {
       return null;
     }
 
-    return this.readPersistedTarget(transaction, target, input);
+    const persisted = await this.readPersistedTarget(
+      transaction,
+      target,
+      input,
+    );
+    if (persisted && input.nextState === TargetExecutionState.SCHEDULED)
+      await moveChildPosts(transaction, persisted);
+    return persisted;
   }
 
   private readPersistedTarget(

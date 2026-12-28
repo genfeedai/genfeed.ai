@@ -1,4 +1,5 @@
 import type { SchedulerPostTarget } from '@api/collections/post-groups/services/post-group.types';
+import { FIRST_COMMENT_LABEL } from '@api/collections/posts/services/post-first-comment.util';
 import {
   type CredentialPlatform,
   ReleaseAttachmentKind,
@@ -20,13 +21,15 @@ export type AttachmentPostPlan = {
 
 /**
  * The child posts carry their kind as the label suffix (`<title> comment`).
- * It is the only mark that tells them from the thread children an agent or
- * the composer wrote, so a release edit manages these rows and no others.
+ * It is the only mark that tells them from the children an agent or the
+ * composer wrote, so a release edit manages these rows and no others. The
+ * composer's own "First comment" ends the same way and is not one of them.
  */
-export const ATTACHMENT_POST_LABEL_SUFFIXES = [
-  ` ${ReleaseAttachmentKind.COMMENT}`,
-  ` ${ReleaseAttachmentKind.THREAD}`,
-] as const;
+export const ATTACHMENT_POST_WHERE = {
+  OR: [ReleaseAttachmentKind.COMMENT, ReleaseAttachmentKind.THREAD].map(
+    (kind) => ({ label: { endsWith: ` ${kind}`, not: FIRST_COMMENT_LABEL } }),
+  ),
+} satisfies Prisma.PostWhereInput;
 
 /**
  * The most comment and thread posts one target may carry. The sync reads every
@@ -38,7 +41,9 @@ export function attachmentPostLabel(
   releaseTitle: string,
   kind: AttachmentPostPlan['kind'],
 ): string {
-  return `${releaseTitle} ${kind}`;
+  const label = `${releaseTitle} ${kind}`;
+  // A release titled "First" must not pass for the composer's own comment.
+  return label === FIRST_COMMENT_LABEL ? `Release: ${label}` : label;
 }
 
 /** Read the attachments stored as JSON on a release or a target. */
