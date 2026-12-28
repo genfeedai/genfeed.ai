@@ -142,6 +142,23 @@ describe('SidePanel', () => {
     });
   });
 
+  it('replaces a crashed side panel with a readable message', () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    Object.assign(chrome.windows, {
+      getCurrent: () => {
+        throw new Error('Could not resolve bundle');
+      },
+    });
+    render(<SidePanel />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Genfeed ran into a problem',
+    );
+    consoleError.mockRestore();
+  });
+
   it('opens on Reply, not on the agent', async () => {
     auth.getAuthContext.mockResolvedValue({ organization: { id: 'org-1' } });
     render(<SidePanel />);

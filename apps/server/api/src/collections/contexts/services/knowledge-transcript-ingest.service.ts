@@ -402,8 +402,13 @@ export class KnowledgeTranscriptIngestService {
       // Persist the transcript before charging for it. A failure before this
       // point releases the hold; settling first would leave a paid transcript
       // unsaved, and a retry after the lease would reserve under a new key.
-      await this.checkpoint(input, resolution);
-      isCheckpointed = true;
+      isCheckpointed = await this.checkpoint(input, resolution);
+      if (!isCheckpointed) {
+        throw this.unavailable(
+          'The source stopped being processed, so its transcript was not saved',
+          KnowledgeTranscriptState.UNAVAILABLE,
+        );
+      }
       await this.settleTranscriptCredit(input, reservationId);
       await this.prisma.knowledgeCaptureRequest.updateMany({
         where: {
@@ -598,10 +603,11 @@ export class KnowledgeTranscriptIngestService {
     });
   }
 
+  /** Saves the transcript; false when the version is no longer processed. */
   private async checkpoint(
     input: { organizationId: string; sourceId: string; versionId: string },
     resolution: KnowledgeTranscriptResolution,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const version = await this.prisma.knowledgeSourceVersion.findFirst({
       select: { payload: true, provenance: true },
       where: scopedWhere(input.organizationId, {
@@ -614,7 +620,7 @@ export class KnowledgeTranscriptIngestService {
       ? { ...version.provenance }
       : {};
     delete payload.transcriptGeneration;
-    await this.prisma.knowledgeSourceVersion.updateMany({
+    const saved = await this.prisma.knowledgeSourceVersion.updateMany({
       where: scopedWhere(input.organizationId, {
         id: input.versionId,
         processingState: {
@@ -649,11 +655,13 @@ export class KnowledgeTranscriptIngestService {
         transcriptState: resolution.transcriptState,
       },
     });
+    if (saved.count === 0) return false;
     this.logger.log('Knowledge transcript checkpointed', {
       organizationId: input.organizationId,
       sourceId: input.sourceId,
       transcriptState: resolution.transcriptState,
       versionId: input.versionId,
     });
+    return true;
   }
 }
