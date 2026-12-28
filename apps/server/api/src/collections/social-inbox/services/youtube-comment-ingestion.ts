@@ -11,6 +11,7 @@ import type {
   YoutubeCommentIngestResult,
   YoutubeInboxPostFailure,
 } from '@api/collections/social-inbox/services/social-inbox.types';
+import type { ReceivingAccount } from '@api/collections/social-inbox/services/social-inbox-brand-scope.util';
 import {
   isYoutubeCommentsDisabledError,
   isYoutubeVideoMissingError,
@@ -75,6 +76,7 @@ export type OwnedYoutubeCommentIngestPorts = {
   ) => Promise<YoutubeInboxCredential[]>;
   findExistingExternalIds: (
     organizationId: string,
+    account: ReceivingAccount,
     threadIds: string[],
     commentIds: string[],
   ) => Promise<ExistingSocialExternalIds>;
@@ -205,6 +207,7 @@ export async function ingestOwnedYoutubeComments(
         // sharing a thread within the same batch are only counted once.
         const existing = await ports.findExistingExternalIds(
           scope.organizationId,
+          { brandId: post.brandId, externalId: credential.externalId },
           comments.map((comment) => comment.threadId),
           comments.map((comment) => comment.commentId),
         );
