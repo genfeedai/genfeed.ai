@@ -70,6 +70,7 @@ function setup() {
     runs: [] as RunRow[],
     soundRestoredOn: [] as string[],
     voicedOn: [] as string[],
+    voiceDelay: Promise.resolve(),
     voicesMade: [] as string[],
     translatedFrom: [] as string[],
   };
@@ -242,6 +243,7 @@ function setup() {
       input: { voiceId: string },
     ) => {
       world.voicesMade.push(input.voiceId);
+      await world.voiceDelay;
       return { backgroundKey: 'background', speechKey: 'speech' };
     },
     restore: async (
@@ -421,6 +423,25 @@ describe('AdMultiplierRunsService', () => {
         state: 'failed',
       });
       expect(total('settled')).toBe(0);
+    });
+
+    it('does not pay for a second voice while a slow one is still being made', async () => {
+      const { advance, finish, start, version, world } = setup();
+      const started = await start(voiced);
+      let finishVoice = () => {};
+      world.voiceDelay = new Promise((resolve) => {
+        finishVoice = resolve;
+      });
+      finish(version(started, 'maya').assetId);
+
+      await advance(started);
+      await vi.advanceTimersByTimeAsync(15 * 60_000);
+      await advance(started);
+      finishVoice();
+      await settle();
+
+      expect(world.voicesMade).toEqual(['maya-voice']);
+      expect(version(await advance(started), 'maya').state).toBe('ready');
     });
 
     it('refuses a voice for a silent video before anything is held', async () => {

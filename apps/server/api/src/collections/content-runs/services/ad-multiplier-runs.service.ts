@@ -53,8 +53,11 @@ import {
 } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 
-/** A step whose worker died is taken over after this long. */
-const CLAIM_MS = 10 * 60_000;
+/**
+ * A step whose worker died is taken over after this long. Longer than the
+ * slowest live step, a new voice with every retry, or it would be paid twice.
+ */
+const CLAIM_MS = 20 * 60_000;
 const MAX_SOUND_ATTEMPTS = 3;
 const TRANSLATION_HOLD_WORKLOAD_TYPE = 'ad-multiplier-translation';
 
