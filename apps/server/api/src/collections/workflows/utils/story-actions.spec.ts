@@ -7,6 +7,7 @@ import {
 } from '@api/collections/workflows/utils/story-audio';
 import { pictureBook } from '@api/collections/workflows/utils/story-book';
 import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { EDITOR_RENDERER_VERSION } from '@genfeedai/contracts/interfaces';
 import { WorkflowEngine } from '@genfeedai/workflows/engine';
 import sharp from 'sharp';
@@ -110,6 +111,7 @@ describe('reusable story actions', () => {
     const engine = new WorkflowEngine();
     const read = vi.fn(async () => Readable.from([]));
     registerStoryActions(engine, {
+      generationKinds: generationKindsWithOff(),
       helper: {
         requireMediaAsset: async () => ({ brandId: 'other' }),
       } as never,
@@ -148,6 +150,7 @@ describe('reusable story actions', () => {
     const engine = new WorkflowEngine();
     const films: Record<string, string[]> = {};
     registerStoryActions(engine, {
+      generationKinds: generationKindsWithOff(),
       helper: {
         requireMediaAsset: async (url: string) => ({
           brandId: 'brand',

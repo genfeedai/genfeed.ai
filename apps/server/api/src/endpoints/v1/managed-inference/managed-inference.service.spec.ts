@@ -1,3 +1,5 @@
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
+
 vi.mock('@api/services/integrations/fal/services/fal.service', () => ({
   FalService: class FalService {},
 }));
@@ -109,6 +111,7 @@ function setup({
   const silent = () => undefined;
   const logger = createMockLogger({ error: silent, log: silent, warn: silent });
   const service = new ManagedInferenceService(
+    generationKindsWithOff(),
     fal as unknown as FalService,
     runtime as unknown as ManagedInferenceRuntimeService,
     leonardo as unknown as LeonardoAIService,

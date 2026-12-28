@@ -26,6 +26,10 @@ import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.uti
 import { replicateUsageBounds } from '@api/helpers/utils/credits/replicate-usage.util';
 import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import {
+  type GenerationKind,
+  GenerationKindAccessService,
+} from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import type { WorkflowGenerationNodeAllocation } from '@genfeedai/contracts/interfaces/billing';
 import {
   type ExecutableNode,
@@ -52,6 +56,39 @@ function mediaActionId(
   } catch {
     return null;
   }
+}
+
+/**
+ * What a step always generates. Reframe and upscale are missing because their
+ * kind depends on the source file; those steps check it when they run.
+ */
+const STEP_GENERATION_KINDS: ReadonlyMap<string, GenerationKind> = new Map([
+  ['aiAvatarVideo', 'video'],
+  ['imageGen', 'image'],
+  ['lipSync', 'video'],
+  ['localizeSpeech', 'video'],
+  ['motionControl', 'video'],
+  ['story.generate-song', 'music'],
+  ['videoGen', 'video'],
+]);
+
+/** The kinds of media the run's pending steps will ask a provider for. */
+function pendingGenerationKinds(
+  source: WorkflowAdmissionAvailableSourceV1,
+): GenerationKind[] {
+  const kinds = new Set<GenerationKind>();
+  for (const node of source.workflow.nodes) {
+    const actionId = node.config?.actionId;
+    const kind =
+      typeof actionId === 'string' && STEP_GENERATION_KINDS.get(actionId);
+    if (
+      kind &&
+      source.selectedNodeIds.includes(node.id) &&
+      !source.initiallyCompletedNodeIds.includes(node.id)
+    )
+      kinds.add(kind);
+  }
+  return [...kinds];
 }
 
 /**
@@ -170,6 +207,7 @@ export class WorkflowGenerationAdmissionPlanService {
   private readonly graph = new WorkflowExecutionGraphService();
 
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly prisma: PrismaService,
     private readonly billingPlan: WorkflowMediaBillingPlanService,
     private readonly generationBilling: WorkflowGenerationBillingService,
@@ -292,6 +330,10 @@ export class WorkflowGenerationAdmissionPlanService {
       this.brandAccess,
       source,
       this.prisma,
+    );
+    await this.generationKinds.assertGenerationKindAllowed(
+      source.organizationId,
+      ...pendingGenerationKinds(source),
     );
     const allocations = await this.compileAllocations(executionId, source);
     const lipSyncCredits = [

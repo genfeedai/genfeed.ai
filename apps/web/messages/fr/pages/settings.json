@@ -687,10 +687,6 @@
   "organizationAutomation": {
     "title": "Breakouts et vérifications de marque",
     "adminOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ces paramètres.",
-    "loading": "Chargement des paramètres…",
-    "saving": "Enregistrement…",
-    "saved": "Paramètre enregistré.",
-    "saveFailed": "Impossible d'enregistrer le paramètre. Réessayez.",
     "breakoutResponses": {
       "label": "Réponses aux breakouts",
       "description": "Quand l'une de vos publications décolle, rédigez des réponses tant qu'elle est encore chaude. Dépense des crédits dans les limites des budgets de votre stratégie. Les brouillons attendent d'être examinés.",
@@ -720,11 +716,7 @@
     "switchDescription": "Activé : les requêtes MCP consommant des crédits (image, vidéo, etc.) attendent une approbation. Désactivé : les membres qui le désactivent aussi pour eux-mêmes les exécutent immédiatement. Les contrôles de crédits et les devis s'appliquent toujours. La publication et la planification n'attendent jamais ici : votre agent vous demande confirmation dans la conversation. L'envoi de messages et de réponses attend toujours.",
     "risk": "Les membres qui désactivent aussi cette option pour eux-mêmes peuvent dépenser les crédits de votre organisation depuis un client MCP sans approbation préalable.",
     "confirm": "Change si les requêtes MCP des membres qui consomment des crédits attendent une approbation",
-    "adminOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ce paramètre.",
-    "loading": "Chargement des paramètres…",
-    "saving": "Enregistrement…",
-    "saved": "Paramètre enregistré.",
-    "saveFailed": "Impossible d'enregistrer le paramètre. Réessayez."
+    "adminOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ce paramètre."
   },
   "organizationCustomModels": {
     "title": "Modèles personnalisés",
@@ -750,5 +742,36 @@
     "title": "Langue",
     "label": "Langue par défaut",
     "placeholder": "Sélectionner une langue"
+  },
+  "organizationSwitches": {
+    "loading": "Chargement des paramètres…",
+    "saving": "Enregistrement…",
+    "saved": "Paramètre enregistré.",
+    "saveFailed": "Impossible d'enregistrer le paramètre. Réessayez."
+  },
+  "organizationGeneration": {
+    "title": "Génération de contenu",
+    "description": "Ce que les membres, les agents et les workflows peuvent générer. Désactiver un type arrête tout nouveau travail partout ; les fichiers terminés restent dans la bibliothèque.",
+    "adminOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ces paramètres.",
+    "video": {
+      "label": "Génération de vidéos",
+      "description": "Comprend les vidéos avec avatar, la synchronisation labiale, la traduction et l’agrandissement.",
+      "confirm": "Change si l’organisation peut générer des vidéos"
+    },
+    "image": {
+      "label": "Génération d’images",
+      "description": "Comprend les retouches, le recadrage et l’agrandissement.",
+      "confirm": "Change si l’organisation peut générer des images"
+    },
+    "music": {
+      "label": "Génération de musique",
+      "description": "Comprend les chansons créées pour les vidéos.",
+      "confirm": "Change si l’organisation peut générer de la musique"
+    },
+    "article": {
+      "label": "Génération d’articles",
+      "description": "Comprend les articles écrits par les agents.",
+      "confirm": "Change si l’organisation peut générer des articles"
+    }
   }
 }

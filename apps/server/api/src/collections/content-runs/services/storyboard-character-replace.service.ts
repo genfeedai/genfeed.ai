@@ -20,6 +20,7 @@ import { HIGGSFIELD_GENJUTSU_DEFAULT_RESOLUTION } from '@api/services/integratio
 import { HiggsFieldService } from '@api/services/integrations/higgsfield/higgsfield.service';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { AssetScope, IngredientStatus } from '@genfeedai/contracts';
 import {
   type ReplaceStoryboardCharacter,
@@ -44,6 +45,7 @@ import {
 @Injectable()
 export class StoryboardCharacterReplaceService {
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly prisma: PrismaService,
     private readonly store: StoryboardRunStoreService,
     private readonly source: StoryboardSourceService,
@@ -387,6 +389,7 @@ export class StoryboardCharacterReplaceService {
         prompt: input.prompt,
       });
     }
+    await this.generationKinds.assertGenerationKindAllowed(org, 'video');
     if (op && (op.leaseUntil ?? 0) > Date.now())
       await this.conflict(op, config, 'CHARACTER_REPLACEMENT_IN_PROGRESS');
     const leaseToken = randomUUID();

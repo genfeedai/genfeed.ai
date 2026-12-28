@@ -22,6 +22,7 @@ import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { testConversationModelChoice } from '@api/services/router/conversation-model-choice.fixture';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import {
   ByokProvider,
   IngredientCategory,
@@ -394,6 +395,7 @@ function createWorld(
   };
 
   const service = new AvatarVideoGenerationService(
+    generationKindsWithOff(),
     {
       findOne: async (query: Record<string, unknown>) =>
         query.id === BRAND && query.organizationId === ORG
@@ -460,25 +462,6 @@ function createWorld(
       },
     } as never,
     {
-      handleFailedVideoGeneration: async (
-        _videos: unknown,
-        id: string,
-        organizationId: string,
-        _path: string,
-        _userId: string,
-        _room: string,
-        activity: { value: string },
-      ) => {
-        // The real handler parses the payload to find the activity to close.
-        const { error, ingredientId } = JSON.parse(activity.value);
-        if (ingredientId !== id) throw new Error('Unknown activity');
-        Object.assign((await findIn(videos)({ id, organizationId })) ?? {}, {
-          generationError: error,
-          status: IngredientStatus.FAILED,
-        });
-      },
-    } as never,
-    {
       generateManagedVoiceForOrg: async ({
         referenceAudio,
         text,
@@ -530,6 +513,26 @@ function createWorld(
           progress.push(update);
         },
       } as never,
+      {
+        handleFailedVideoGeneration: async (
+          _videos: unknown,
+          id: string,
+          organizationId: string,
+          _path: string,
+          _userId: string,
+          _room: string,
+          activity: { value: string },
+        ) => {
+          // The real handler parses the payload to find the activity to close.
+          const { error, ingredientId } = JSON.parse(activity.value);
+          if (ingredientId !== id) throw new Error('Unknown activity');
+          Object.assign((await findIn(videos)({ id, organizationId })) ?? {}, {
+            generationError: error,
+            status: IngredientStatus.FAILED,
+          });
+        },
+      } as never,
+      videosService as never,
     ),
     new AvatarVideoReferenceService(
       {

@@ -3,6 +3,8 @@ import { GenerationBillingService } from '@api/collections/credits/services/gene
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import { BatchInterpolationBillingService } from '@api/collections/videos/services/batch-interpolation-billing.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 
 vi.mock('@api/helpers/utils/reference/reference.util', () => ({
@@ -273,6 +275,10 @@ describe('BatchInterpolationController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [BatchInterpolationController],
       providers: [
+        {
+          provide: GenerationKindAccessService,
+          useValue: generationKindsWithOff(),
+        },
         BatchInterpolationBillingService,
         { provide: GenerationBillingService, useValue: generationBilling },
         { provide: CreditTransactionsService, useValue: transactions },

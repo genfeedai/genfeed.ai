@@ -113,7 +113,7 @@ describe('CustomerSettingsWindow', () => {
     }
     fireEvent.click(screen.getByRole('button', { name: 'Webhooks' }));
     expect(modal.select).toHaveBeenCalledWith('customer/webhooks');
-    expect(await screen.findAllByRole('switch')).toHaveLength(6);
+    expect(await screen.findAllByRole('switch')).toHaveLength(9);
   });
 
   it('saves a switch in place for that customer', async () => {
@@ -132,6 +132,23 @@ describe('CustomerSettingsWindow', () => {
     await waitFor(() => expect(api.getSettings).toHaveBeenCalledTimes(2));
     expect(screen.getByRole('switch', { name: 'Watermark' })).toBeChecked();
     expect(api.notifyError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Video Generation', 'isGenerateVideosEnabled'],
+    ['Image Generation', 'isGenerateImagesEnabled'],
+    ['Music Generation', 'isGenerateMusicEnabled'],
+  ])('turns %s off for that customer', async (name, key) => {
+    stored = { ...stored, [key]: true };
+    renderWindow('customer/features');
+
+    await userEvent.click(await screen.findByRole('switch', { name }));
+
+    await waitFor(() =>
+      expect(api.patchSettings).toHaveBeenCalledWith('customer-1', {
+        [key]: false,
+      }),
+    );
   });
 
   it('shows an error and the stored value when a save fails', async () => {

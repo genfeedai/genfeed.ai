@@ -9,6 +9,7 @@ import {
 } from '@api/collections/content-runs/services/storyboard-run-store.service';
 import { noCharacterAdmission } from '@api/collections/personas/utils/character-admission.util';
 import { HiggsFieldService } from '@api/services/integrations/higgsfield/higgsfield.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import {
   AssetScope,
   IngredientCategory,
@@ -65,6 +66,7 @@ describe('durable character replacement with real PostgreSQL, BullMQ and isolate
       {} as never,
     );
     const service = new StoryboardCharacterReplaceService(
+      generationKindsWithOff(),
       db as never,
       store,
       { revalidate: async () => undefined } as never,

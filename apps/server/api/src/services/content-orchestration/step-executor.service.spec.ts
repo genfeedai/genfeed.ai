@@ -16,6 +16,7 @@ import { HiggsFieldService } from '@api/services/integrations/higgsfield/higgsfi
 import { ManagedInferenceRuntimeService } from '@api/services/integrations/managed-inference-runtime/managed-inference-runtime.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import {
   ImageTaskModel,
   ModelCategory,
@@ -107,6 +108,7 @@ describe('StepExecutorService', () => {
     useLedger = (options) => {
       ledger = createPipelineChargeLedger(options);
       service = new StepExecutorService(
+        generationKindsWithOff(),
         mockLoggerService,
         mockByokService as unknown as ByokService,
         mockFalService as unknown as FalService,

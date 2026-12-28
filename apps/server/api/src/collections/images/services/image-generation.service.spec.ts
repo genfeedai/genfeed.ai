@@ -27,6 +27,11 @@ import { buildFlux2KleinInput } from '@api/services/prompt-builder/builders/repl
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { RouterController } from '@api/services/router/router.controller';
+import type {
+  GenerationKind,
+  GenerationKindAccessService,
+} from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import {
   AssetCategory,
   IngredientCategory,
@@ -161,6 +166,7 @@ function createWorld(quotes?: ModelCreditQuoteService) {
     disabledModels: new Set<string>(),
     enhance: (_prompt: string): Record<string, unknown> => ({}),
     isClaimLost: false,
+    kindsOff: [] as GenerationKind[],
     isRegistryEmpty: false,
     lockedBrands: new Set<string>(),
     lostCharacters: new Set<string>(),
@@ -439,6 +445,13 @@ function createWorld(quotes?: ModelCreditQuoteService) {
       resolveBrandKitAssets: async () => world.brandKit,
     } as never,
     new ImageGenerationAdmissionService(
+      {
+        assertGenerationKindAllowed: (organizationId, ...kinds) =>
+          generationKindsWithOff(...world.kindsOff).assertGenerationKindAllowed(
+            organizationId,
+            ...kinds,
+          ),
+      } as GenerationKindAccessService,
       { findOne: findIn(assets) } as never,
       configService as never,
       new ImageGenerationCreditsService(
@@ -818,6 +831,34 @@ describe('ImageGenerationService', () => {
     ).rejects.toMatchObject({ status: 403 });
 
     expectNothingStarted(world);
+  });
+
+  describe('when image generation is off', () => {
+    const refusal = { kind: 'image', status: 403 };
+
+    it.each([
+      ['a registered model', RECRAFT],
+      ['a Crun model', 'crun/some-image'],
+    ])('refuses %s before anything starts', async (_, model) => {
+      const world = createWorld();
+      world.kindsOff.push('image');
+
+      await expect(world.generate({ model })).rejects.toMatchObject(refusal);
+
+      expectNothingStarted(world);
+    });
+
+    it('still returns the image an earlier request made', async () => {
+      const world = createWorld();
+      const action = { sourceActionId: 'card-1' };
+      await world.generate(action);
+      world.kindsOff.push('image');
+
+      await expect(world.generate(action)).resolves.toMatchObject({
+        data: { id: 'image-1' },
+      });
+      expect(world.jobs).toHaveLength(1);
+    });
   });
 
   describe('a repeated source action', () => {

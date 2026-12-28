@@ -22,6 +22,7 @@ import { FalService } from '@api/services/integrations/fal/services/fal.service'
 import { LeonardoAIService } from '@api/services/integrations/leonardoai/services/leonardoai.service';
 import { ManagedInferenceRuntimeService } from '@api/services/integrations/managed-inference-runtime/managed-inference-runtime.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { PollTimeoutException } from '@api/shared/services/poll-until/poll-until.exception';
 import { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
 import { usesMeteredCredits } from '@genfeedai/config';
@@ -48,6 +49,7 @@ const MANAGED_INFERENCE_WORKLOAD_TYPE = 'managed-inference';
 @Injectable()
 export class ManagedInferenceService {
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly falService: FalService,
     private readonly managedInferenceRuntimeService: ManagedInferenceRuntimeService,
     private readonly leonardoAIService: LeonardoAIService,
@@ -74,6 +76,11 @@ export class ManagedInferenceService {
         detail: 'Crun is unavailable through managed inference',
       });
     await this.assertOperationSupported(dto, organizationId);
+
+    await this.generationKinds.assertGenerationKindAllowed(
+      organizationId,
+      dto.operation === ManagedInferenceOperation.VIDEO ? 'video' : 'image',
+    );
 
     const credits = await this.quote(dto, organizationId);
     const run = () => this.executeProvider(dto, organizationId);
