@@ -105,7 +105,7 @@ export const retryPolicyCheck = traced(
     { delivery, failures, logger, prisma }: PolicyCheckRetryDeps,
     post: PostEntity,
     error: Error,
-  ): Promise<PublishResult> => {
+  ): Promise<PublishResult | { reason: 'not_eligible'; skipped: true }> => {
     // A post in PUBLISHING may already be with its provider.
     const plan =
       post.targetExecutionState === TargetExecutionState.SCHEDULED &&
@@ -133,6 +133,8 @@ export const retryPolicyCheck = traced(
         isWaiting,
         postId: post.id,
       });
+      // Whoever changed the post since owns it now.
+      if (!isWaiting) return { reason: 'not_eligible', skipped: true };
     } catch (persistError: unknown) {
       logger.warn('Could not keep a post scheduled for its Policy check', {
         error: getPublishErrorMessage(persistError),

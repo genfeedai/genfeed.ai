@@ -158,7 +158,7 @@ export class ScheduledPostFailureService {
 
   /**
    * Leaves a post that has not started publishing scheduled, with the reason it
-   * waits. False when another run or a person has moved it since.
+   * waits. False when another run or a person has changed it since.
    */
   async keepScheduled(
     post: PostEntity,
@@ -173,7 +173,10 @@ export class ScheduledPostFailureService {
         lastAttemptAt,
       },
       error.message,
-      { priorExecutionStates: [TargetExecutionState.SCHEDULED] },
+      {
+        expectedUpdatedAt: post.updatedAt,
+        priorExecutionStates: [TargetExecutionState.SCHEDULED],
+      },
     );
   }
 

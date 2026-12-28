@@ -3337,9 +3337,13 @@ describe('ScheduledPostDeliveryService', () => {
         },
         targetExecutionState: SCHEDULED,
       });
-      expect((post.lastAttemptAt as Date).getTime()).toBeGreaterThan(
-        Date.now(),
-      );
+      // The sweep reads it again a minute after its last attempt.
+      const nextCheckAt = (post.lastAttemptAt as Date).getTime() + MINUTE;
+      expect(nextCheckAt).toBeGreaterThan(Date.now() + 14 * MINUTE);
+      expect(nextCheckAt).toBeLessThanOrEqual(Date.now() + 15 * MINUTE);
+      expect(post.targetError).toMatchObject({
+        message: expect.stringContaining(new Date(nextCheckAt).toISOString()),
+      });
       expect(world.sent).toEqual([]);
       expect(world.notices).toEqual([]);
       expectUntold(world);
@@ -3378,6 +3382,32 @@ describe('ScheduledPostDeliveryService', () => {
         expect(post.targetError).toMatchObject({ failedAt });
       }
     });
+
+    it.each([
+      ['a person gave it a new date', { scheduledDate: ago(0) }],
+      [
+        'another run started publishing it',
+        { targetExecutionState: PUBLISHING },
+      ],
+    ])(
+      'leaves the post alone when %s since it was read',
+      async (_name, change) => {
+        const world = createWorld();
+        const post = world.addPost({ updatedAt: ago(MINUTE) });
+        const loaded = await world.loaded();
+        Object.assign(post, change, { updatedAt: new Date() });
+
+        const result = await world.retryPolicyCheck(loaded, HELD);
+
+        expect(result).toEqual({ reason: 'not_eligible', skipped: true });
+        expect(post).toMatchObject({
+          ...change,
+          lastAttemptAt: null,
+          targetError: null,
+        });
+        expectUntold(world);
+      },
+    );
 
     it.each([
       ['has no date the sweep would read', { scheduledDate: null }],
