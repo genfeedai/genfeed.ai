@@ -85,7 +85,7 @@ describe.each(['beatapi', 'fal', 'fliq', 'heygen'])(
           provider,
         }),
       ).resolves.toEqual({
-        error: undefined,
+        error: null,
         status: WorkflowNodeContinuationStatus.WAITING_PROVIDER,
       });
     });
@@ -125,7 +125,7 @@ describe.each(['beatapi', 'fal', 'fliq', 'heygen'])(
           status: IngredientStatus.PROCESSING,
         }),
       ).resolves.toEqual({
-        error: undefined,
+        error: null,
         status: WorkflowNodeContinuationStatus.WAITING_PROVIDER,
       });
     });
