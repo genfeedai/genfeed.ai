@@ -1,4 +1,8 @@
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import {
+  AD_MULTIPLIER_RUN_CONTRACT,
+  AD_MULTIPLIER_SOURCE_ACTION_PREFIX,
+} from '@genfeedai/contracts/api-types/contracts/ad-multiplier-run.contract';
 import { STORYBOARD_ASSET_SOURCE_ACTION_PREFIX } from '@genfeedai/contracts/api-types/contracts/storyboard-asset-bible.contract';
 import { STORYBOARD_RUN_CONTRACT } from '@genfeedai/contracts/api-types/contracts/storyboard-run.contract';
 import { STORYBOARD_SHOT_RENDER_SOURCE_ACTION_PREFIX } from '@genfeedai/contracts/api-types/contracts/storyboard-shot-render.contract';
@@ -10,19 +14,41 @@ import { traced } from '@libs/tracing/traced';
  * hold lives two hours, so an operation still live after three days belongs to
  * a run nobody will reopen: its hold expires like any other.
  */
-export const STORYBOARD_JOURNAL_LIVE_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+export const RUN_JOURNAL_LIVE_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 
-/** `randomUUID()` length: the tail of every storyboard source action id. */
+/** `randomUUID()` length: the tail of every journaled source action id. */
 const OPERATION_ID_LENGTH = 36;
 
-const JOURNAL_BY_PREFIX = [
-  [STORYBOARD_STILL_SOURCE_ACTION_PREFIX, 'stillOperations'],
-  [STORYBOARD_SHOT_RENDER_SOURCE_ACTION_PREFIX, 'shotRenderOperations'],
-  [STORYBOARD_ASSET_SOURCE_ACTION_PREFIX, 'assetOperations'],
+/** Where each kind of hold is journaled, and the key that names its operation. */
+const JOURNALS = [
+  {
+    contract: STORYBOARD_RUN_CONTRACT,
+    idKey: 'operationId',
+    journal: 'stillOperations',
+    prefix: STORYBOARD_STILL_SOURCE_ACTION_PREFIX,
+  },
+  {
+    contract: STORYBOARD_RUN_CONTRACT,
+    idKey: 'operationId',
+    journal: 'shotRenderOperations',
+    prefix: STORYBOARD_SHOT_RENDER_SOURCE_ACTION_PREFIX,
+  },
+  {
+    contract: STORYBOARD_RUN_CONTRACT,
+    idKey: 'operationId',
+    journal: 'assetOperations',
+    prefix: STORYBOARD_ASSET_SOURCE_ACTION_PREFIX,
+  },
+  {
+    contract: AD_MULTIPLIER_RUN_CONTRACT,
+    idKey: 'id',
+    journal: 'operations',
+    prefix: AD_MULTIPLIER_SOURCE_ACTION_PREFIX,
+  },
 ] as const;
 
 /**
- * True while the paid storyboard journal operation that keyed this hold has no
+ * True while the paid run journal operation that keyed this hold has no
  * provider verdict yet, so only the journal reconcilers may settle or release
  * it. The generic expiry must never decide for them: a render that finished
  * while the creator was away is charged by the reconciler, and a sweep that
@@ -31,8 +57,8 @@ const JOURNAL_BY_PREFIX = [
  * A source action id is `<prefix><runId>-<operationId>`, and every hold the
  * image and video pipelines open for a journal operation is keyed by it.
  */
-export const isLiveStoryboardHold = traced(
-  'isLiveStoryboardHold',
+export const isLiveJournaledRunHold = traced(
+  'isLiveJournaledRunHold',
   async (
     prisma: Pick<PrismaService, 'contentRun'>,
     reservation: { organizationId: string; workloadId: string | null },
@@ -40,11 +66,9 @@ export const isLiveStoryboardHold = traced(
   ): Promise<boolean> => {
     const workloadId = reservation.workloadId;
     if (!workloadId) return false;
-    const match = JOURNAL_BY_PREFIX.find(([prefix]) =>
-      workloadId.startsWith(prefix),
-    );
+    const match = JOURNALS.find(({ prefix }) => workloadId.startsWith(prefix));
     if (!match) return false;
-    const [prefix, journal] = match;
+    const { contract, idKey, journal, prefix } = match;
     const rest = workloadId.slice(prefix.length);
     const runId = rest.slice(0, -(OPERATION_ID_LENGTH + 1));
     const operationId = rest.slice(-OPERATION_ID_LENGTH);
@@ -55,12 +79,15 @@ export const isLiveStoryboardHold = traced(
         id: runId,
         organizationId: reservation.organizationId,
         isDeleted: false,
-        contract: STORYBOARD_RUN_CONTRACT,
+        contract,
         updatedAt: {
-          gte: new Date(now.getTime() - STORYBOARD_JOURNAL_LIVE_WINDOW_MS),
+          gte: new Date(now.getTime() - RUN_JOURNAL_LIVE_WINDOW_MS),
         },
         OR: (['pending', 'submitted'] as const).map((state) => ({
-          config: { path: [journal], array_contains: [{ operationId, state }] },
+          config: {
+            path: [journal],
+            array_contains: [{ [idKey]: operationId, state }],
+          },
         })),
       },
     });

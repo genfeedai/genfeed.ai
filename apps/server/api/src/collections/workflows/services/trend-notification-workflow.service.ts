@@ -9,6 +9,7 @@ import {
 } from '@api/collections/workflows/utils/trend-digest-sent-history.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { CacheService } from '@api/services/cache/cache.service';
+import { readOrganizationChannels } from '@api/services/notifications/workflow-notifications/organization-channel-switch.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivityKey,
@@ -410,7 +411,10 @@ export class TrendNotificationWorkflowService {
     const setting = await this.findOwnerSetting(ownerUserId, cadence);
     if (!setting) return { reason: 'settings_missing' };
 
-    const channels = this.resolveRecipients(setting);
+    const channels = this.resolveRecipients(
+      setting,
+      await readOrganizationChannels(this.prisma, organizationId),
+    );
     if (!channels.email && !channels.inApp && !channels.telegram) {
       return { reason: 'recipients_missing' };
     }
@@ -472,13 +476,19 @@ export class TrendNotificationWorkflowService {
     });
   }
 
-  private resolveRecipients(setting: Setting): DeliveryChannels {
+  /** The owner's own choices, within what the organization allows. */
+  private resolveRecipients(
+    setting: Setting,
+    allowed: { email: boolean; telegram: boolean },
+  ): DeliveryChannels {
     return {
       email:
+        allowed.email &&
         setting.isTrendNotificationsEmail &&
         Boolean(setting.trendNotificationsEmailAddress),
       inApp: setting.isTrendNotificationsInApp,
       telegram:
+        allowed.telegram &&
         setting.isTrendNotificationsTelegram &&
         Boolean(setting.trendNotificationsTelegramChatId),
     };

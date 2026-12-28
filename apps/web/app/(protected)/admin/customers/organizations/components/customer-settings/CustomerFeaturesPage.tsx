@@ -21,6 +21,8 @@ const FEATURE_KEYS = [
   'isAutoEvaluateEnabled',
   'isVoiceControlEnabled',
   'isWatermarkEnabled',
+  'isNotificationsEmailEnabled',
+  'isNotificationsTelegramEnabled',
   'isNotificationsDiscordEnabled',
 ] as const;
 

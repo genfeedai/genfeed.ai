@@ -13,3 +13,17 @@ export type OrganizationSwitchStatus = {
   text: string;
   tone: 'error' | 'muted';
 };
+
+/** Also the message namespace under `pages.settings`. */
+export type OrganizationSwitchGroup =
+  | 'organizationGeneration'
+  | 'organizationNotifications';
+
+export type OrganizationSwitch = {
+  key: OrganizationSwitchKey;
+  messageKey: string;
+};
+
+export interface OrganizationSwitchesCardProps {
+  group: OrganizationSwitchGroup;
+}

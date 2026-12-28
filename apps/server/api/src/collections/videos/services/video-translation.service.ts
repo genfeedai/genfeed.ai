@@ -11,6 +11,10 @@ import type {
   VideoTranslationSource,
 } from '@api/collections/videos/services/video-translation.types';
 import { VideosService } from '@api/collections/videos/services/videos.service';
+import {
+  SOURCE_VIDEO_CATEGORIES,
+  sourceVideoStorageType,
+} from '@api/collections/videos/utils/source-video-category.util';
 import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { runIdempotent } from '@api/helpers/utils/idempotency/idempotency.util';
 import { returnNotFound } from '@api/helpers/utils/response/response.util';
@@ -34,7 +38,6 @@ import {
   IngredientStatus,
   MetadataExtension,
 } from '@genfeedai/contracts';
-import type { ContentLanguage } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -77,10 +80,11 @@ export class VideoTranslationService {
   async translateVideo(
     user: User,
     videoId: string,
-    { idempotencyKey, languages }: VideoTranslationRequest,
+    translation: VideoTranslationRequest,
   ): Promise<VideoTranslationResult> {
     const video = await this.findSourceVideo(user, videoId);
-    const start = () => this.startLanguages(user, videoId, video, languages);
+    const { idempotencyKey, languages } = translation;
+    const start = () => this.startLanguages(user, videoId, video, translation);
     if (!idempotencyKey) return start();
     return runIdempotent(
       this.cacheService,
@@ -100,7 +104,11 @@ export class VideoTranslationService {
     user: User,
     videoId: string,
     video: IngredientDocument,
-    languages: readonly ContentLanguage[],
+    {
+      languages,
+      maximumCredits,
+      relationKind = IngredientRelationKind.TRANSFORMATION,
+    }: VideoTranslationRequest,
   ): Promise<VideoTranslationResult> {
     await this.generationKinds.assertGenerationKindAllowed(
       user.organizationId,
@@ -116,11 +124,12 @@ export class VideoTranslationService {
       },
       user.organizationId,
       videoId,
-      'videos',
+      sourceVideoStorageType(video.category),
     );
     const source: VideoTranslationSource = {
       apiKey: connection.apiKey,
       isByok: connection.binding.kind === 'byok',
+      relationKind,
       video,
       videoId,
       videoUrl,
@@ -134,6 +143,7 @@ export class VideoTranslationService {
         funded.push({
           ...(await this.billing.fundVideoTranslation({
             brandId: video.brandId ?? user.brandId,
+            maximumCredits,
             organizationId: user.organizationId,
             useCustomerKey: source.isByok,
             userId: user.userId ?? user.id,
@@ -175,7 +185,7 @@ export class VideoTranslationService {
     videoId: string,
   ): Promise<IngredientDocument> {
     const video = await this.videosService.findOne({
-      category: IngredientCategory.VIDEO,
+      category: { in: [...SOURCE_VIDEO_CATEGORIES] },
       id: videoId,
       isDeleted: false,
       organizationId: user.organizationId,
@@ -209,7 +219,7 @@ export class VideoTranslationService {
           language,
           model: MODEL_KEYS.HEYGEN_VIDEO_TRANSLATION,
         },
-        relationKind: IngredientRelationKind.TRANSFORMATION,
+        relationKind: source.relationKind,
         sourceIds: [source.videoId],
         status: IngredientStatus.PROCESSING,
       });

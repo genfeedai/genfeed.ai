@@ -1,6 +1,10 @@
 import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { assertMinimaxH3ReferenceDurations } from '@api/collections/videos/services/minimax-h3-reference.util';
 import { assertReplicateVideoReference } from '@api/collections/videos/services/seedance-reference-evidence.util';
+import {
+  SOURCE_VIDEO_CATEGORIES,
+  sourceVideoStorageType,
+} from '@api/collections/videos/utils/source-video-category.util';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import {
   describeFrameImageViolation,
@@ -125,7 +129,7 @@ export async function resolveStoredVideoReference(
 ): Promise<{ duration: number; url: string }> {
   const ingredient = await ingredients.findOne(
     {
-      category: IngredientCategory.VIDEO,
+      category: { in: [...SOURCE_VIDEO_CATEGORIES] },
       id: referenceId,
       isDeleted: false,
       organizationId,
@@ -141,6 +145,7 @@ export async function resolveStoredVideoReference(
       HttpStatus.BAD_REQUEST,
     );
   }
+  const storageType = sourceVideoStorageType(ingredient.category);
   const duration = ingredient.metadata?.duration;
   assertReplicateVideoReference(
     duration,
@@ -172,7 +177,7 @@ export async function resolveStoredVideoReference(
           ? ingredient.s3Key
           : null,
         storageKey: String(ingredient.id),
-        storageType: 'videos',
+        storageType,
       }),
     };
   }
@@ -181,7 +186,10 @@ export async function resolveStoredVideoReference(
     url:
       config.isAuthorizedMediaDeliveryEnabled && ingredient.s3Key
         ? await files.getPresignedDownloadUrlForObjectKey(ingredient.s3Key)
-        : await files.getPresignedDownloadUrl(String(ingredient.id), 'videos'),
+        : await files.getPresignedDownloadUrl(
+            String(ingredient.id),
+            storageType,
+          ),
   };
 }
 

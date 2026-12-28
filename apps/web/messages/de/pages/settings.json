@@ -142,7 +142,8 @@
       "confirmDescription": "Was er gerade ausführt, wird gestoppt, und er kann nichts mehr ausführen, bis Sie sich dort wieder bei Genfeed Desktop anmelden. Ihre Unterhaltungen bleiben erhalten.",
       "cancel": "Abbrechen",
       "error": "Das hat nicht funktioniert. Versuchen Sie es erneut."
-    }
+    },
+    "organizationEmailOff": "E-Mail ist für diese Organisation ausgeschaltet. Ihre Auswahl unten gilt wieder, sobald ein Inhaber oder Admin sie einschaltet. Anmeldung, Einladungen, Belege und Credit-Warnungen kommen weiterhin an."
   },
   "members": {
     "allBrands": "Alle Marken",
@@ -772,6 +773,21 @@
       "label": "Artikel generieren",
       "description": "Umfasst von Agenten geschriebene Artikel.",
       "confirm": "Ändert, ob in der Organisation Artikel generiert werden können"
+    }
+  },
+  "organizationNotifications": {
+    "title": "Team-Benachrichtigungen",
+    "description": "Für alle in der Organisation. Persönliche Einstellungen gelten weiter, solange ein Kanal eingeschaltet ist; die Glocke und Push-Benachrichtigungen sind nicht betroffen.",
+    "adminOnly": "Nur Inhaber und Admins können diese Einstellungen ändern.",
+    "email": {
+      "label": "E-Mail-Benachrichtigungen",
+      "description": "Aus stoppt Rückblicke, Erinnerungen sowie E-Mails zu Veröffentlichungen, Prüfungen und Erwähnungen. Anmeldung, Einladungen, Belege und Credit-Warnungen kommen immer an.",
+      "confirm": "Ändert, ob das ganze Team Benachrichtigungen per E-Mail erhält"
+    },
+    "telegram": {
+      "label": "Telegram-Benachrichtigungen",
+      "description": "Aus stoppt Trend-Zusammenfassungen und Agentenberichte. Veröffentlichen auf Telegram, Workflow-Schritte und der Chat mit dem Bot funktionieren weiter.",
+      "confirm": "Ändert, ob das ganze Team Benachrichtigungen über Telegram erhält"
     }
   }
 }
