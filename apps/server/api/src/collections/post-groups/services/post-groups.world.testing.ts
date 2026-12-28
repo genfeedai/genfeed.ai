@@ -24,6 +24,8 @@ import {
   CredentialPlatform,
   MemberRole,
   PostCategory,
+  PublishApprovalStatus,
+  ReleaseStatus,
 } from '@genfeedai/contracts';
 import { SubscriptionStatus } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
@@ -34,6 +36,34 @@ export const ORG = 'org-1';
 export const MEMBER = 'user-1';
 /** What the clock reads in these specs. */
 export const NOW = new Date('2026-07-08T22:25:13.000Z');
+
+/** When the releases of these specs go out. */
+export const DUE = '2026-07-09T12:00:00.000Z';
+
+/** One X target of a release request. */
+export const target = (columns: Row = {}): Row => ({
+  credentialId: 'cred-x',
+  platform: CredentialPlatform.TWITTER,
+  ...columns,
+});
+export const dueTarget = (columns: Row = {}): Row =>
+  target({ scheduledDate: DUE, ...columns });
+/** The body of a request for a draft release. */
+export const draft = (columns: Row = {}): Row => ({
+  baseContent: 'Launch note for X',
+  brandId: 'brand-1',
+  status: ReleaseStatus.DRAFT,
+  targets: [target()],
+  timezone: 'UTC',
+  title: 'Launch note',
+  ...columns,
+});
+export const scheduled = (columns: Row = {}): Row =>
+  draft({
+    status: ReleaseStatus.SCHEDULED,
+    targets: [dueTarget()],
+    ...columns,
+  });
 
 const ADDRESS_KEY = /UR[IL]$/;
 
@@ -230,3 +260,12 @@ export function createPostGroupsWorld() {
     world,
   };
 }
+
+export type PostGroupsWorld = ReturnType<typeof createPostGroupsWorld>;
+
+/** The posts with an approval to publish that still counts. */
+export const approvedPosts = (world: PostGroupsWorld) =>
+  world
+    .rows('publishApproval')
+    .filter(({ status }) => status === PublishApprovalStatus.APPROVED)
+    .map(({ postId }) => postId);
