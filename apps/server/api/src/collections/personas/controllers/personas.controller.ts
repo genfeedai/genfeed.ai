@@ -25,7 +25,6 @@ import { composeCharacterSheetPrompt } from '@api/endpoints/ai-actions/prompts/c
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -68,7 +67,6 @@ import {
 import type { Request } from 'express';
 
 @AutoSwagger()
-@AssignedBrandsOnly('content')
 @Controller('personas')
 @UseGuards(RolesGuard)
 export class PersonasController extends BaseCRUDController<

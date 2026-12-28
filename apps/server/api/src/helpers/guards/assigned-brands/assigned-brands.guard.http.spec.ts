@@ -1,3 +1,5 @@
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
+import { isPublicRoute, Public } from '@libs/decorators/public.decorator';
 /**
  * HTTP-level proof that analytics and publish routes hold a member to their
  * assigned brands, on queries and on cached reads (#14151). The guard,
@@ -8,7 +10,6 @@
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { RedisCacheInterceptor } from '@api/cache/redis/redis-cache.interceptor';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RefuseBrandLimitedKeys } from '@api/helpers/decorators/scopes/refuse-brand-limited-keys.decorator';
 import { AssignedBrandsGuard } from '@api/helpers/guards/assigned-brands/assigned-brands.guard';
 import { BrandLimitInterceptor } from '@api/helpers/interceptors/brand-limit/brand-limit.interceptor';
@@ -27,11 +28,12 @@ import {
   type ExecutionContext,
   Get,
   type INestApplication,
+  Injectable,
   Patch,
   Post,
   Req,
 } from '@nestjs/common';
-import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR, Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 
@@ -58,8 +60,13 @@ const membership = { brandIds: [] as string[], role: MemberRole.USER };
 /** The brands the calling API key is limited to; undefined for a browser. */
 const apiKey = { brandIds: undefined as string[] | undefined };
 
+@Injectable()
 class HeaderAuthGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector) {}
+
   canActivate(context: ExecutionContext): boolean {
+    // Like the real one: nobody is signed in on a public route.
+    if (isPublicRoute(this.reflector, context)) return true;
     const req = context.switchToHttp().getRequest();
     req.context = { brandId: BRAND_3, organizationId: 'org-1' };
     req.user = {
@@ -84,44 +91,43 @@ type SeenRequest = {
   user: { brandId: string };
 };
 
-function seen(req: SeenRequest) {
+function rowsInReach() {
   const limit = getBrandLimit();
+  return ALL_BRANDS.filter((brandId) => limit?.includes(brandId) ?? true);
+}
+
+function seen(req: SeenRequest) {
   return {
     contextBrandId: req.context.brandId,
     defaultBrandId: req.user.brandId,
-    rows: ALL_BRANDS.filter((brandId) => limit?.includes(brandId) ?? true),
+    rows: rowsInReach(),
   };
 }
 
 @Controller()
 class RowsController {
-  @AssignedBrandsOnly()
   @Get('analytics')
   @Cache({ ttl: 60 })
   analytics(@Req() req: SeenRequest) {
     return seen(req);
   }
 
-  @AssignedBrandsOnly()
   @Post('publish')
   publish(@Req() req: SeenRequest) {
     return seen(req);
   }
 
-  @AssignedBrandsOnly()
   @RefuseBrandLimitedKeys()
   @Get('costs')
   costs(@Req() req: SeenRequest) {
     return seen(req);
   }
 
-  @AssignedBrandsOnly('content')
   @Get('library')
   library(@Req() req: SeenRequest) {
     return seen(req);
   }
 
-  @AssignedBrandsOnly('content')
   @Post('library')
   make() {
     const limit = getFullBrandLimit();
@@ -131,21 +137,26 @@ class RowsController {
     };
   }
 
-  @AssignedBrandsOnly('content')
   @Patch('library/:id')
   change() {
     return { isChanged: true };
   }
 
-  @AssignedBrandsOnly('content')
   @Delete('library')
   discard() {
     return { isDiscarded: true };
   }
 
-  @Get('content')
-  content(@Req() req: SeenRequest) {
+  @WithoutBrandLimit('own-account')
+  @Get('account')
+  account(@Req() req: SeenRequest) {
     return seen(req);
+  }
+
+  @Public()
+  @Get('public')
+  open() {
+    return { rows: rowsInReach() };
   }
 }
 
@@ -290,7 +301,7 @@ describe('assigned brands over HTTP', () => {
         'No brand is assigned to you. Ask an owner or admin for access.',
       );
       await publish(BRAND_1).expect(403);
-      await request(app.getHttpServer()).get('/content').expect(200);
+      await request(app.getHttpServer()).get('/account').expect(200);
     });
 
     it.each([
@@ -479,14 +490,19 @@ describe('assigned brands over HTTP', () => {
     });
   });
 
-  it('leaves unmarked routes unchanged', async () => {
-    membership.role = MemberRole.CREATOR;
-    membership.brandIds = [BRAND_1];
+  it.each(['account', 'public'])(
+    'leaves the %s route open to a member of some brands or none',
+    async (route) => {
+      membership.role = MemberRole.CREATOR;
+      for (const brandIds of [[BRAND_1], []]) {
+        membership.brandIds = brandIds;
 
-    const response = await request(app.getHttpServer())
-      .get('/content')
-      .expect(200);
+        const response = await request(app.getHttpServer())
+          .get(`/${route}`)
+          .expect(200);
 
-    expect(response.body.rows).toEqual(ALL_BRANDS);
-  });
+        expect(response.body.rows).toEqual(ALL_BRANDS);
+      }
+    },
+  );
 });

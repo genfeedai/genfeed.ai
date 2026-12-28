@@ -21,6 +21,10 @@ const mocks = vi.hoisted(() => ({
     getToken: vi.fn(),
   },
 }));
+vi.mock(
+  '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand',
+  () => ({ useCanReadBrandData: () => true }),
+);
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({ organizationId: mocks.workspaceOrganizationId }),
 }));

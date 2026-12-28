@@ -1,609 +1,708 @@
-import type { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
-import { BrandsService } from '@api/collections/brands/services/brands.service';
-import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
-import { MembersService } from '@api/collections/members/services/members.service';
-import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
-import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
-import { RolesService } from '@api/collections/roles/services/roles.service';
-import { SettingsService } from '@api/collections/settings/services/settings.service';
-import { UserSetupService } from '@api/collections/users/services/user-setup.service';
-import { CacheService } from '@api/services/cache/cache.service';
-import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
-import { OrganizationCategory } from '@genfeedai/contracts';
-import { createMockLogger } from '@libs/logger/logger.mock';
-import { getTenantContext } from '@libs/prisma/tenant-context';
+import {
+  createUserSetupWorld,
+  type UserSetupWorld,
+} from '@api/collections/users/services/user-setup.world.testing';
+import { MemberRole, OrganizationCategory } from '@genfeedai/contracts';
+import {
+  getTenantContext,
+  runWithTenantContext,
+} from '@libs/prisma/tenant-context';
+import { ForbiddenException } from '@nestjs/common';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const NOW = new Date('2026-03-01T12:00:00.000Z');
+const ADA = 'cm0user0000ab12cd34';
+const WORK = { email: 'ada@acme.io', name: 'Ada Lovelace' };
+const CLAIM = `user-setup:${ADA}`;
+
+/** One row of everything: what a finished sign-up of one user leaves behind. */
+const ONE_OF_EACH = {
+  billingAccount: 1,
+  billingAccountMember: 1,
+  billingAccountOrganization: 1,
+  brand: 1,
+  creditBalance: 1,
+  member: 1,
+  organization: 1,
+  organizationSetting: 1,
+  setting: 1,
+};
+
+/**
+ * Waits for callers that poll for the setup claim: lets the pending queries
+ * run, then moves the clock one poll further.
+ */
+async function settle<T>(work: Promise<T>): Promise<T> {
+  let isDone = false;
+  const watched = work.finally(() => {
+    isDone = true;
+  });
+  watched.catch(() => undefined);
+  for (let step = 0; step < 200 && !isDone; step += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+    await vi.advanceTimersByTimeAsync(150);
+  }
+  return watched;
+}
 
 describe('UserSetupService', () => {
-  let service: UserSetupService;
-
-  const userId = 'test-object-id';
-  const orgId = 'test-object-id';
-  const brandId = 'test-object-id';
-  const memberId = 'test-object-id';
-  const orgSettingsId = 'test-object-id';
-  const userSettingsId = 'test-object-id';
-  const roleId = 'test-object-id';
-
-  const mockOrg = { id: orgId, label: 'Default Organization', userId };
-  const mockOrgSettings = { id: orgSettingsId, organizationId: orgId };
-  const mockUserSettings = { id: userSettingsId, userId };
-  const mockBrand = { id: brandId, organizationId: orgId };
-  // Shaped like a Prisma row with canonical scalar foreign keys.
-  const mockMember = { id: memberId, organizationId: orgId, userId: userId };
-  const mockRole = { id: roleId, key: 'owner' };
-
-  const mockOrganizationsService = {
-    create: vi.fn(),
-    findOne: vi.fn(),
-    findOneSelect: delegateFindOneSelect(),
-    generateUniqueSlug: vi.fn(),
-  };
-
-  const mockOrganizationSettingsService = {
-    ensureForOrganization: vi.fn(),
-  };
-
-  const mockBrandsService = {
-    create: vi.fn(),
-    findOne: vi.fn(),
-    findOneSelect: delegateFindOneSelect(),
-    generateUniqueSlug: vi.fn(),
-  };
-
-  const mockMembersService = {
-    create: vi.fn(),
-    findOne: vi.fn(),
-    findOneSelect: delegateFindOneSelect(),
-    patch: vi.fn(),
-  };
-
-  const mockRolesService = {
-    create: vi.fn(),
-    findOne: vi.fn(),
-    findOneSelect: delegateFindOneSelect(),
-  };
-
-  const mockSettingsService = {
-    create: vi.fn(),
-    findOne: vi.fn(),
-    findOneSelect: delegateFindOneSelect(),
-  };
-
-  const mockCreditBalanceService = {
-    getOrCreateBalance: vi.fn(),
-  };
-
-  const mockBillingAccountsService = {
-    ensureForOrganization: vi.fn(),
-  };
-
-  const mockCacheService = {
-    acquireOwnedClaim: vi.fn().mockResolvedValue('claimed'),
-    releaseOwnedClaim: vi.fn().mockResolvedValue(true),
-  };
-
-  const mockLogger = createMockLogger();
+  let world: UserSetupWorld;
 
   beforeEach(() => {
-    service = new UserSetupService(
-      mockOrganizationsService as unknown as OrganizationsService,
-      mockOrganizationSettingsService as unknown as OrganizationSettingsService,
-      mockBrandsService as unknown as BrandsService,
-      mockMembersService as unknown as MembersService,
-      mockRolesService as unknown as RolesService,
-      mockSettingsService as unknown as SettingsService,
-      mockBillingAccountsService as unknown as BillingAccountsService,
-      mockCreditBalanceService as unknown as CreditBalanceService,
-      mockCacheService as unknown as CacheService,
-      mockLogger,
-    );
+    vi.useFakeTimers({
+      now: NOW,
+      toFake: ['Date', 'setTimeout', 'clearTimeout'],
+    });
+    world = createUserSetupWorld();
   });
 
   afterEach(() => {
-    vi.clearAllMocks();
+    vi.useRealTimers();
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
-  describe('initializeUserResources', () => {
-    beforeEach(() => {
-      // Default "happy path" mocks — no existing resources
-      mockOrganizationsService.findOne.mockResolvedValue(null);
-      mockOrganizationsService.generateUniqueSlug.mockResolvedValue(
-        'default-organization',
-      );
-      mockOrganizationsService.create.mockResolvedValue(mockOrg);
-
-      mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
-        mockOrgSettings,
+  describe('a first sign-up', () => {
+    it('stores a complete workspace and returns it', async () => {
+      const result = await world.service.initializeUserResources(
+        ADA,
+        undefined,
+        WORK,
       );
 
-      mockSettingsService.findOne.mockResolvedValue(null);
-      mockSettingsService.create.mockResolvedValue(mockUserSettings);
-
-      mockBrandsService.findOne.mockResolvedValue(null);
-      mockBrandsService.generateUniqueSlug.mockResolvedValue(
-        'default-organization',
-      );
-      mockBrandsService.create.mockResolvedValue(mockBrand);
-
-      mockCreditBalanceService.getOrCreateBalance.mockResolvedValue({
-        balance: 0,
+      expect(world.counts()).toEqual(ONE_OF_EACH);
+      const [organization] = world.rows('organization');
+      const [settings] = world.rows('organizationSetting');
+      const [userSettings] = world.rows('setting');
+      const [brand] = world.rows('brand');
+      const [member] = world.rows('member');
+      const [account] = world.rows('billingAccount');
+      expect(organization).toMatchObject({
+        billingAccountId: account.id,
+        category: 'BUSINESS',
+        isSelected: true,
+        label: 'Acme',
+        slug: 'acme',
+        userId: ADA,
       });
-      mockBillingAccountsService.ensureForOrganization.mockResolvedValue({
-        id: 'ba_1',
+      expect(settings).toMatchObject({
+        organizationId: organization.id,
+        seatsLimit: 1,
       });
-
-      mockMembersService.findOne.mockResolvedValue(null);
-      mockRolesService.findOne.mockResolvedValue(mockRole);
-      mockMembersService.create.mockResolvedValue(mockMember);
+      expect(userSettings).toMatchObject({
+        favoriteModelKeys: [],
+        isAdvancedMode: false,
+        isFirstLogin: true,
+        isMenuCollapsed: false,
+        isSidebarProgressCollapsed: false,
+        isVerified: false,
+        theme: 'system',
+        userId: ADA,
+      });
+      expect(brand).toMatchObject({
+        backgroundColor: '#000000',
+        description: 'Default description. Use it as a pre-prompt',
+        fontFamily: 'MONTSERRAT_BLACK',
+        label: 'Acme',
+        organizationId: organization.id,
+        primaryColor: '#000000',
+        secondaryColor: '#FFFFFF',
+        slug: 'acme',
+        userId: ADA,
+      });
+      expect(member).toMatchObject({
+        currentBrandId: brand.id,
+        isActive: true,
+        organizationId: organization.id,
+        roleId: 'role-owner',
+        roleKey: 'owner',
+        userId: ADA,
+      });
+      expect(account).toMatchObject({ label: 'Acme', planTier: null });
+      expect(world.rows('billingAccountMember')[0]).toMatchObject({
+        billingAccountId: account.id,
+        role: 'OWNER',
+        userId: ADA,
+      });
+      expect(world.rows('billingAccountOrganization')[0]).toMatchObject({
+        billingAccountId: account.id,
+        organizationId: organization.id,
+        status: 'LINKED',
+      });
+      expect({
+        brand: result.brand.id,
+        member: result.member.id,
+        organization: result.organization.id,
+        organizationSettings: result.organizationSettings.id,
+        userSettings: result.userSettings.id,
+      }).toEqual({
+        brand: brand.id,
+        member: member.id,
+        organization: organization.id,
+        organizationSettings: settings.id,
+        userSettings: userSettings.id,
+      });
+      expect(world.problems).toEqual([]);
+      expect(world.claims.size).toBe(0);
     });
 
-    it('does not create customer membership or a fallback workspace before warm-up invitation acceptance', async () => {
-      mockMembersService.findOne.mockResolvedValue(null);
-      mockOrganizationsService.findOne.mockResolvedValue({
-        ...mockOrg,
-        isProactiveOnboarding: true,
-      });
-      await expect(service.initializeUserResources(userId)).rejects.toThrow(
-        'Accept the prepared workspace invitation',
-      );
-      expect(mockLogger.error).not.toHaveBeenCalled();
-      expect(mockLogger.warn).toHaveBeenCalledWith(
-        expect.stringContaining('User setup refused'),
+    it('gives no free credits', async () => {
+      await world.service.initializeUserResources(ADA, undefined, WORK);
+
+      expect(world.rows('creditBalance')).toEqual([
         expect.objectContaining({
-          error: 'Accept the prepared workspace invitation before continuing',
+          balance: 0,
+          billingAccountId: world.rows('billingAccount')[0].id,
+          heldAmount: 0,
+          organizationId: world.rows('organization')[0].id,
         }),
-      );
-      expect(mockOrganizationsService.create).not.toHaveBeenCalled();
-      expect(mockMembersService.create).not.toHaveBeenCalled();
-      expect(
-        mockBillingAccountsService.ensureForOrganization,
-      ).not.toHaveBeenCalled();
-    });
-
-    it('should create all resources and return UserSetupResult', async () => {
-      const result = await service.initializeUserResources(userId);
-
-      expect(result.organization).toBe(mockOrg);
-      expect(result.organizationSettings).toBe(mockOrgSettings);
-      expect(result.userSettings).toBe(mockUserSettings);
-      expect(result.brand).toBe(mockBrand);
-      expect(result.member).toBe(mockMember);
-    });
-
-    it('should call organizationsService.create once when no org exists', async () => {
-      await service.initializeUserResources(userId);
-
-      expect(mockOrganizationsService.create).toHaveBeenCalledTimes(1);
-    });
-
-    it('names the new org and brand from the signed-in user, not Default Organization', async () => {
-      mockOrganizationsService.generateUniqueSlug.mockResolvedValue('shipshit');
-      mockBrandsService.generateUniqueSlug.mockResolvedValue('shipshit');
-
-      await service.initializeUserResources(userId, undefined, {
-        email: 'vincent@shipshit.dev',
-      });
-
-      expect(mockOrganizationsService.generateUniqueSlug).toHaveBeenCalledWith(
-        'Shipshit',
-      );
-      expect(mockOrganizationsService.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          label: 'Shipshit',
-          slug: 'shipshit',
-          userId,
-        }),
-      );
-      expect(mockBrandsService.generateUniqueSlug).toHaveBeenCalledWith(
-        'Shipshit',
-      );
-      expect(mockBrandsService.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          label: 'Shipshit',
-          slug: 'shipshit',
-        }),
-      );
-    });
-
-    it('names a personal-mailbox org Personal with an id-derived slug, keeping the brand named after the user', async () => {
-      mockOrganizationsService.generateUniqueSlug.mockResolvedValue(
-        'personal-ab12cd34',
-      );
-
-      await service.initializeUserResources('cm0user0000ab12cd34', undefined, {
-        email: 'pjeeva391@gmail.com',
-        name: 'Pjeeva',
-      });
-
-      expect(mockOrganizationsService.generateUniqueSlug).toHaveBeenCalledWith(
-        'personal-ab12cd34',
-      );
-      expect(mockOrganizationsService.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          label: 'Personal',
-          slug: 'personal-ab12cd34',
-        }),
-      );
-      expect(mockBrandsService.generateUniqueSlug).toHaveBeenCalledWith(
-        'Pjeeva',
-      );
-      expect(mockBrandsService.create).toHaveBeenCalledWith(
-        expect.objectContaining({ label: 'Pjeeva' }),
-      );
-    });
-
-    it('should call organizationsService.create with the CREATOR category when provided', async () => {
-      // The service uses OrganizationCategory.BUSINESS as default; we verify the
-      // create call happens (category is passed through even if entity constructor
-      // doesn't expose it in the test environment due to SWC class-field behavior)
-      await service.initializeUserResources(
-        userId,
-        OrganizationCategory.CREATOR,
-      );
-
-      expect(mockOrganizationsService.create).toHaveBeenCalledTimes(1);
-    });
-
-    it('starts a free-mail signup as a creator organization', async () => {
-      await service.initializeUserResources(userId, undefined, {
-        email: 'someone@gmail.com',
-      });
-
-      expect(mockOrganizationsService.create).toHaveBeenCalledWith(
-        expect.objectContaining({ category: OrganizationCategory.CREATOR }),
-      );
-    });
-
-    it('starts a work-domain signup as a business organization', async () => {
-      await service.initializeUserResources(userId, undefined, {
-        email: 'founder@acme.io',
-      });
-
-      expect(mockOrganizationsService.create).toHaveBeenCalledWith(
-        expect.objectContaining({ category: OrganizationCategory.BUSINESS }),
-      );
-    });
-
-    it('keeps an explicitly chosen category even for a free-mail signup', async () => {
-      await service.initializeUserResources(
-        userId,
-        OrganizationCategory.AGENCY,
-        { email: 'someone@gmail.com' },
-      );
-
-      expect(mockOrganizationsService.create).toHaveBeenCalledWith(
-        expect.objectContaining({ category: OrganizationCategory.AGENCY }),
-      );
-    });
-
-    it('should create credit balance for the organization', async () => {
-      await service.initializeUserResources(userId);
-
-      expect(mockCreditBalanceService.getOrCreateBalance).toHaveBeenCalledWith(
-        orgId.toString(),
-      );
-    });
-
-    it('opens the credit balance at zero: a new organization gets no free credits', async () => {
-      await service.initializeUserResources(userId);
-
-      expect(mockCreditBalanceService.getOrCreateBalance).toHaveBeenCalledTimes(
-        1,
-      );
-      expect(Object.keys(mockCreditBalanceService)).toEqual([
-        'getOrCreateBalance',
       ]);
     });
 
-    it('should call settingsService.create once for user settings', async () => {
-      await service.initializeUserResources(userId);
-
-      expect(mockSettingsService.create).toHaveBeenCalledTimes(1);
-      expect(mockSettingsService.create).toHaveBeenCalledWith(
-        expect.objectContaining({ theme: 'system' }),
+    it.each([
+      {
+        brand: 'Acme',
+        category: 'BUSINESS',
+        organization: 'Acme',
+        profile: WORK,
+        slug: 'acme',
+        who: 'a work address, after its domain and not the person',
+      },
+      {
+        brand: 'Ada Lovelace',
+        category: 'CREATOR',
+        organization: 'Personal',
+        profile: { email: 'ada@gmail.com', name: 'Ada Lovelace' },
+        slug: 'personal-ab12cd34',
+        who: 'a personal mailbox with a name',
+      },
+      {
+        brand: 'Ada Lovelace',
+        category: 'CREATOR',
+        organization: 'Personal',
+        profile: { email: 'ada.lovelace@gmail.com', name: null },
+        slug: 'personal-ab12cd34',
+        who: 'a personal mailbox without a name',
+      },
+      {
+        brand: 'Ada Lovelace',
+        category: 'BUSINESS',
+        organization: 'Ada Lovelace',
+        profile: { email: null, name: 'Ada Lovelace' },
+        slug: 'ada-lovelace',
+        who: 'a name without an address',
+      },
+      {
+        brand: 'Workspace',
+        category: 'BUSINESS',
+        organization: 'Workspace',
+        profile: undefined,
+        slug: 'workspace-2',
+        who: 'nobody known',
+      },
+    ])('names the workspace of $who', async (expected) => {
+      await world.service.initializeUserResources(
+        ADA,
+        undefined,
+        expected.profile,
       );
-    });
 
-    it('delegates organization settings get-or-create to the canonical policy', async () => {
-      await service.initializeUserResources(userId);
-
-      expect(
-        mockOrganizationSettingsService.ensureForOrganization,
-      ).toHaveBeenCalledOnce();
-      expect(
-        mockOrganizationSettingsService.ensureForOrganization,
-      ).toHaveBeenCalledWith(orgId);
-    });
-
-    it('should call membersService.create once for the member', async () => {
-      await service.initializeUserResources(userId);
-
-      expect(mockMembersService.create).toHaveBeenCalledTimes(1);
-      expect(mockMembersService.create).toHaveBeenCalledWith(
+      expect(world.rows('organization')).toEqual([
         expect.objectContaining({
-          organizationId: orgId,
-          roleId,
-          roleKey: 'owner',
-          userId,
+          category: expected.category,
+          label: expected.organization,
+          slug: expected.slug,
         }),
+      ]);
+      expect(world.rows('brand')[0].label).toBe(expected.brand);
+    });
+
+    it('of a second person at a company is a workspace of its own', async () => {
+      const bob = await world.service.initializeUserResources(
+        'bob',
+        undefined,
+        { email: 'bob@acme.io' },
+      );
+
+      const ada = await world.service.initializeUserResources(
+        ADA,
+        undefined,
+        WORK,
+      );
+
+      expect(ada.organization).toMatchObject({
+        label: 'Acme',
+        slug: 'acme-2',
+        userId: ADA,
+      });
+      expect(ada.brand).toMatchObject({ label: 'Acme', slug: 'acme-2' });
+      expect(ada.member.organizationId).toBe(ada.organization.id);
+      expect(ada.organization.id).not.toBe(bob.organization.id);
+      expect(world.counts()).toEqual(
+        Object.fromEntries(Object.keys(ONE_OF_EACH).map((table) => [table, 2])),
       );
     });
 
-    it('prefers the owner role without looking up admin', async () => {
-      await service.initializeUserResources(userId);
-      expect(mockRolesService.findOne).toHaveBeenCalledWith({ key: 'owner' });
-      expect(mockRolesService.findOne).not.toHaveBeenCalledWith({
-        key: 'admin',
-      });
-      expect(mockMembersService.create).toHaveBeenCalledWith(
-        expect.objectContaining({ roleKey: 'owner' }),
-      );
-    });
-
-    it('creates the membership before billing-account provisioning', async () => {
-      const events: string[] = [];
-      mockMembersService.create.mockImplementation(async () => {
-        await Promise.resolve();
-        events.push('member-complete');
-        return mockMember;
-      });
-      mockBillingAccountsService.ensureForOrganization.mockImplementation(
-        async () => {
-          events.push('billing');
-          return { id: 'ba_1' };
-        },
-      );
-
-      await service.initializeUserResources(userId);
-
-      expect(events).toEqual(['member-complete', 'billing']);
-      expect(
-        mockBillingAccountsService.ensureForOrganization,
-      ).toHaveBeenCalledWith({
-        label: mockOrg.label,
-        organizationId: orgId,
-        planTier: null,
-        userId,
-      });
-    });
-
-    it('falls back to admin only when the owner role is missing', async () => {
-      const adminRole = { id: 'role_admin', key: 'admin' };
-      mockRolesService.findOne
-        .mockResolvedValueOnce(null) // owner not found
-        .mockResolvedValueOnce(adminRole);
-
-      await service.initializeUserResources(userId);
-
-      expect(mockRolesService.findOne).toHaveBeenCalledTimes(2);
-      expect(mockRolesService.findOne).toHaveBeenNthCalledWith(1, {
-        key: 'owner',
-      });
-      expect(mockRolesService.findOne).toHaveBeenNthCalledWith(2, {
-        key: 'admin',
-      });
-      expect(mockMembersService.create).toHaveBeenCalledWith(
-        expect.objectContaining({ roleKey: 'admin' }),
-      );
-    });
-
-    it('reactivates membership before billing-account provisioning', async () => {
-      const events: string[] = [];
-      const inactiveMember = { ...mockMember, isActive: false };
-      const reactivatedMember = { ...mockMember, isActive: true };
-      mockMembersService.findOne
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce(inactiveMember);
-      mockMembersService.patch.mockImplementation(async () => {
-        await Promise.resolve();
-        expect(getTenantContext()?.organizationId).toBe(orgId);
-        events.push('member-reactivated');
-        return reactivatedMember;
-      });
-      mockBillingAccountsService.ensureForOrganization.mockImplementation(
-        async () => {
-          events.push('billing');
-          return { id: 'ba_1' };
-        },
-      );
-
-      await service.initializeUserResources(userId);
-
-      expect(mockMembersService.patch).toHaveBeenCalledWith(memberId, {
-        isActive: true,
-      });
-      expect(events).toEqual(['member-reactivated', 'billing']);
-    });
-
-    it('should create an owner role when the catalog is empty', async () => {
-      const createdOwner = { id: 'role_owner_created', key: 'owner' };
-      mockRolesService.findOne.mockResolvedValue(null);
-      mockRolesService.create.mockResolvedValue(createdOwner);
-
-      await service.initializeUserResources(userId);
-
-      expect(mockRolesService.create).toHaveBeenCalledWith({
-        key: 'owner',
-        label: 'Owner',
-      });
-      expect(mockMembersService.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          roleId: 'role_owner_created',
-          roleKey: 'owner',
-        }),
-      );
-    });
-
-    it('should throw and log error if organization creation returns without id', async () => {
-      mockOrganizationsService.create.mockResolvedValue({ label: 'Broken' }); // no id
-
-      await expect(service.initializeUserResources(userId)).rejects.toThrow(
-        /Organization creation failed/,
-      );
-
-      expect(mockLogger.error).toHaveBeenCalledWith(
-        expect.stringContaining('CRITICAL: User setup failed'),
-        expect.any(Object),
-      );
-    });
-
-    it('should rethrow errors from downstream services', async () => {
-      const err = new Error('DB exploded');
-      mockOrganizationSettingsService.ensureForOrganization.mockRejectedValue(
-        err,
-      );
-
-      await expect(service.initializeUserResources(userId)).rejects.toThrow(
-        'DB exploded',
-      );
-      expect(mockLogger.error).toHaveBeenCalled();
-    });
-
-    describe('get-or-create behavior (existing resources)', () => {
-      it('should return existing organization without creating a new one', async () => {
-        mockOrganizationsService.findOne.mockResolvedValue(mockOrg);
-
-        await service.initializeUserResources(userId);
-
-        expect(mockOrganizationsService.create).not.toHaveBeenCalled();
-        expect(mockLogger.warn).toHaveBeenCalledWith(
-          expect.stringContaining('Organization already exists'),
-          expect.any(String),
-        );
-      });
-
-      it('should reuse the org from an existing membership when the user-owned lookup misses (#1227 no duplicate org)', async () => {
-        // Membership points at the org while the direct user-owned lookup
-        // returns nothing, so setup must not create a duplicate organization.
-        mockMembersService.findOne.mockResolvedValue(mockMember);
-        mockOrganizationsService.findOne.mockImplementation(
-          (filter: Record<string, unknown>) =>
-            Promise.resolve(filter.id ? mockOrg : null),
+    it.each([
+      { category: OrganizationCategory.BUSINESS, email: 'ada@gmail.com' },
+      { category: OrganizationCategory.CREATOR, email: 'ada@acme.io' },
+    ])(
+      'keeps the chosen category $category for $email',
+      async ({ category, email }) => {
+        const { organization } = await world.service.initializeUserResources(
+          ADA,
+          category,
+          { email },
         );
 
-        const result = await service.initializeUserResources(userId);
+        expect(organization.category).toBe(category);
+      },
+    );
+  });
 
-        expect(result.organization).toBe(mockOrg);
-        expect(mockOrganizationsService.create).not.toHaveBeenCalled();
-        // The membership's canonical scalar FK resolves the organization.
-        expect(mockOrganizationsService.findOne).toHaveBeenCalledWith({
-          id: orgId,
+  describe('the role of the first member', () => {
+    it('is admin when there is no owner role', async () => {
+      world = createUserSetupWorld({ roles: [MemberRole.ADMIN] });
+
+      const { member } = await world.service.initializeUserResources(ADA);
+
+      expect(member).toMatchObject({ roleId: 'role-admin', roleKey: 'admin' });
+      expect(world.rows('role')).toHaveLength(1);
+    });
+
+    it('is a new owner role when there are no roles', async () => {
+      world = createUserSetupWorld({ roles: [] });
+
+      const { member } = await world.service.initializeUserResources(ADA);
+
+      expect(world.rows('role')).toEqual([
+        expect.objectContaining({ key: 'owner', label: 'Owner' }),
+      ]);
+      expect(member).toMatchObject({
+        roleId: world.rows('role')[0].id,
+        roleKey: 'owner',
+      });
+    });
+  });
+
+  describe('a user who already has a workspace', () => {
+    it('changes nothing on a second run and returns the same workspace', async () => {
+      const first = await world.service.initializeUserResources(
+        ADA,
+        undefined,
+        WORK,
+      );
+      const stored = world.snapshot();
+      vi.setSystemTime(new Date('2026-03-02T12:00:00.000Z'));
+
+      const second = await world.service.initializeUserResources(
+        ADA,
+        OrganizationCategory.CREATOR,
+        { email: 'ada@gmail.com', name: 'Someone Else' },
+      );
+
+      expect(world.snapshot()).toEqual(stored);
+      expect(second.organization.id).toBe(first.organization.id);
+      expect(second.organizationSettings.id).toBe(
+        first.organizationSettings.id,
+      );
+      expect(second.userSettings.id).toBe(first.userSettings.id);
+      expect(second.brand.id).toBe(first.brand.id);
+      expect(second.member.id).toBe(first.member.id);
+    });
+
+    it('sets an invited member up in the organization that invited them', async () => {
+      world.seed('organization', { id: 'first', slug: 'first', userId: 'bob' });
+      const { brand, organization } =
+        await world.service.initializeUserResources('boss', undefined, {
+          email: 'boss@acme.io',
         });
-        expect(mockLogger.warn).toHaveBeenCalledWith(
-          expect.stringContaining(
-            'Organization already exists (via membership)',
+      world.seed('member', {
+        id: 'invited',
+        organizationId: organization.id,
+        roleId: 'role-admin',
+        roleKey: 'admin',
+        userId: ADA,
+      });
+
+      const result = await world.service.initializeUserResources(
+        ADA,
+        undefined,
+        { email: 'ada@gmail.com' },
+      );
+
+      expect(result.organization.id).toBe(organization.id);
+      expect(result.member).toMatchObject({ id: 'invited', roleKey: 'admin' });
+      expect(result.brand.id).toBe(brand.id);
+      expect(result.userSettings.userId).toBe(ADA);
+      expect(world.counts()).toEqual({
+        ...ONE_OF_EACH,
+        member: 2,
+        organization: 2,
+        setting: 2,
+      });
+    });
+
+    it('opens an empty wallet when the workspace has none', async () => {
+      world.seed('billingAccount', { id: 'account', label: 'Acme' });
+      world.seed('organization', {
+        billingAccountId: 'account',
+        id: 'acme',
+        slug: 'acme',
+        userId: ADA,
+      });
+
+      await world.service.initializeUserResources(ADA);
+
+      expect(world.rows('billingAccount')).toHaveLength(1);
+      expect(world.rows('creditBalance')).toEqual([
+        expect.objectContaining({
+          balance: 0,
+          organizationId: 'acme',
+        }),
+      ]);
+    });
+
+    it('gives a user whose only membership is inactive a workspace of their own', async () => {
+      world.seed('organization', { id: 'acme', slug: 'acme', userId: 'boss' });
+      world.seed('member', {
+        id: 'left',
+        isActive: false,
+        organizationId: 'acme',
+        userId: ADA,
+      });
+
+      const { organization } = await world.service.initializeUserResources(ADA);
+
+      expect(organization.id).not.toBe('acme');
+      expect(organization.userId).toBe(ADA);
+      expect(
+        world.rows('member').map(({ id, isActive, organizationId }) => ({
+          id,
+          isActive,
+          organizationId,
+        })),
+      ).toEqual([
+        { id: 'left', isActive: false, organizationId: 'acme' },
+        {
+          id: expect.any(String),
+          isActive: true,
+          organizationId: organization.id,
+        },
+      ]);
+    });
+
+    it('completes an owned organization that has no member yet', async () => {
+      world.seed('organization', {
+        category: 'CREATOR',
+        id: 'owned',
+        label: 'Old Name',
+        slug: 'old-name',
+        userId: ADA,
+      });
+      world.seed('organizationSetting', {
+        id: 'owned-settings',
+        organizationId: 'owned',
+        subscriptionTier: 'pro',
+      });
+
+      const result = await world.service.initializeUserResources(
+        ADA,
+        undefined,
+        WORK,
+      );
+
+      expect(world.counts()).toEqual(ONE_OF_EACH);
+      expect(result.organization).toMatchObject({
+        category: 'CREATOR',
+        id: 'owned',
+        label: 'Old Name',
+      });
+      expect(result.organizationSettings.id).toBe('owned-settings');
+      expect(result.brand).toMatchObject({
+        label: 'Acme',
+        organizationId: 'owned',
+      });
+      expect(result.member).toMatchObject({
+        organizationId: 'owned',
+        roleKey: 'owner',
+      });
+      expect(world.rows('billingAccount')[0]).toMatchObject({
+        label: 'Old Name',
+        planTier: 'pro',
+      });
+    });
+
+    describe('with an inactive membership in their own organization', () => {
+      /** The tenants in which the membership was updated. */
+      let tenants: unknown[];
+
+      beforeEach(() => {
+        world.seed('organization', { id: 'owned', slug: 'owned', userId: ADA });
+        world.seed('member', {
+          id: 'paused',
+          isActive: false,
+          organizationId: 'owned',
+          roleId: 'role-admin',
+          roleKey: 'admin',
+          userId: ADA,
+        });
+        tenants = [];
+        world.world.onQuery = (statement) => {
+          if (statement === 'member.update') tenants.push(getTenantContext());
+        };
+      });
+
+      it('activates it again, keeps its role and drops the cached access', async () => {
+        const { member } = await world.service.initializeUserResources(ADA);
+
+        expect(world.counts()).toEqual(ONE_OF_EACH);
+        expect(member).toMatchObject({
+          id: 'paused',
+          isActive: true,
+          roleKey: 'admin',
+        });
+        expect(world.rows('member')[0].isActive).toBe(true);
+        expect(world.droppedAccess).toEqual([ADA]);
+        expect(tenants).toEqual([{ organizationId: 'owned' }]);
+      });
+
+      it('stays inactive for a request that runs in another tenant', async () => {
+        await expect(
+          runWithTenantContext({ organizationId: 'other' }, () =>
+            world.service.initializeUserResources(ADA),
           ),
-          expect.any(String),
-        );
+        ).rejects.toThrow();
+
+        expect(world.rows('member')[0].isActive).toBe(false);
+        expect(tenants).toEqual([{ organizationId: 'other' }]);
+      });
+    });
+  });
+
+  describe('a workspace prepared for a customer', () => {
+    const prepare = (
+      warmup: Record<string, unknown> = {},
+      organization: Record<string, unknown> = {},
+    ) => {
+      world.seed('organization', {
+        id: 'prepared',
+        isProactiveOnboarding: true,
+        label: 'Prepared',
+        slug: 'prepared',
+        userId: ADA,
+        ...organization,
+      });
+      world.seed('warmupAccount', {
+        customerUserId: ADA,
+        organizationId: 'prepared',
+        status: 'READY',
+        ...warmup,
+      });
+    };
+
+    it('stays closed until the invitation is accepted', async () => {
+      prepare();
+      const stored = world.snapshot();
+
+      await expect(
+        world.service.initializeUserResources(ADA, undefined, WORK),
+      ).rejects.toThrow(
+        new ForbiddenException(
+          'Accept the prepared workspace invitation before continuing',
+        ),
+      );
+
+      expect(world.snapshot()).toEqual(stored);
+      expect(world.claims.size).toBe(0);
+      // A deliberate refusal is a warning, not a critical failure.
+      expect(world.problems).toEqual([
+        [
+          `User setup refused for user ${ADA}`,
+          {
+            context: 'UserSetupService',
+            error: 'Accept the prepared workspace invitation before continuing',
+            userId: ADA,
+          },
+        ],
+      ]);
+    });
+
+    it.each([
+      { why: 'it was claimed', warmup: { status: 'CLAIMED' } },
+      { why: 'the preparation was deleted', warmup: { isDeleted: true } },
+      {
+        why: 'it was prepared for someone else',
+        warmup: { customerUserId: 'bob' },
+      },
+      {
+        organization: { isProactiveOnboarding: false },
+        why: 'the organization is an ordinary one',
+      },
+    ])('opens when $why', async ({ organization, warmup }) => {
+      prepare(warmup, organization);
+
+      const result = await world.service.initializeUserResources(ADA);
+
+      expect(result.organization.id).toBe('prepared');
+      expect(world.counts()).toEqual(ONE_OF_EACH);
+    });
+
+    it('opens while another one still waits to be accepted', async () => {
+      prepare({ status: 'CLAIMED' });
+      world.seed('organization', {
+        id: 'waiting',
+        isProactiveOnboarding: true,
+        slug: 'waiting',
+        userId: 'operator',
+      });
+      world.seed('warmupAccount', {
+        customerUserId: ADA,
+        organizationId: 'waiting',
+        status: 'READY',
       });
 
-      it('should not resolve an org from a membership that carries no scalar organizationId', async () => {
-        // Guards the inverse: a membership without organizationId must not
-        // trigger an undefined organization lookup.
-        mockMembersService.findOne.mockResolvedValue({
-          id: memberId,
-          userId: userId,
-        });
-        mockOrganizationsService.findOne.mockResolvedValue(null);
+      const result = await world.service.initializeUserResources(ADA);
 
-        await service.initializeUserResources(userId);
+      expect(result.organization.id).toBe('prepared');
+    });
+  });
 
-        expect(mockOrganizationsService.findOne).not.toHaveBeenCalledWith(
-          expect.objectContaining({ id: undefined }),
-        );
-      });
+  describe('a step that fails', () => {
+    const NOTHING = {
+      brandCreated: false,
+      memberCreated: false,
+      organizationCreated: false,
+      organizationSettingsCreated: false,
+      userSettingsCreated: false,
+    };
+    const ORGANIZATION = { ...NOTHING, organizationCreated: true };
+    const SETTINGS = { ...ORGANIZATION, organizationSettingsCreated: true };
+    const USER_SETTINGS = { ...SETTINGS, userSettingsCreated: true };
+    const BRAND = { ...USER_SETTINGS, brandCreated: true };
+    const MEMBER = { ...BRAND, memberCreated: true };
 
-      it('returns organization settings resolved by the canonical policy', async () => {
-        mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
-          mockOrgSettings,
-        );
+    it.each([
+      { created: NOTHING, statement: 'organization.create' },
+      { created: ORGANIZATION, statement: 'organizationSetting.create' },
+      { created: SETTINGS, statement: 'setting.create' },
+      { created: USER_SETTINGS, statement: 'brand.create' },
+      { created: BRAND, statement: 'member.create' },
+      { created: MEMBER, statement: 'billingAccount.create' },
+      { created: MEMBER, statement: 'creditBalance.create' },
+    ])(
+      'at $statement is reported, and the next run completes the workspace',
+      async ({ created, statement }) => {
+        const failure = new Error('connection lost');
+        world.world.onQuery = (current) => {
+          if (current === statement) throw failure;
+        };
 
-        const result = await service.initializeUserResources(userId);
+        await expect(
+          world.service.initializeUserResources(ADA, undefined, WORK),
+        ).rejects.toThrow('connection lost');
 
-        expect(result.organizationSettings).toBe(mockOrgSettings);
         expect(
-          mockOrganizationSettingsService.ensureForOrganization,
-        ).toHaveBeenCalledWith(orgId);
-      });
+          world.problems.filter(([message]) =>
+            String(message).startsWith('CRITICAL'),
+          ),
+        ).toEqual([
+          [
+            `CRITICAL: User setup failed for user ${ADA}`,
+            {
+              ...created,
+              error: 'connection lost',
+              errorName: 'Error',
+              errorStack: failure.stack,
+              userId: ADA,
+            },
+          ],
+        ]);
+        expect(world.claims.size).toBe(0);
 
-      it('should return existing user settings without creating new ones', async () => {
-        mockSettingsService.findOne.mockResolvedValue(mockUserSettings);
+        world.world.onQuery = () => {};
+        await world.service.initializeUserResources(ADA, undefined, WORK);
 
-        await service.initializeUserResources(userId);
+        expect(world.counts()).toEqual(ONE_OF_EACH);
+      },
+    );
+  });
 
-        expect(mockSettingsService.create).not.toHaveBeenCalled();
-        expect(mockLogger.warn).toHaveBeenCalledWith(
-          expect.stringContaining('User settings already exist'),
-          expect.any(String),
-        );
-      });
+  describe('several requests for a new user at once', () => {
+    it('create one workspace, which every request gets', async () => {
+      const results = await settle(
+        Promise.all(
+          Array.from({ length: 4 }, () =>
+            world.service.initializeUserResources(ADA, undefined, WORK),
+          ),
+        ),
+      );
 
-      it('should return existing brand without creating a new one', async () => {
-        mockBrandsService.findOne.mockResolvedValue(mockBrand);
-
-        await service.initializeUserResources(userId);
-
-        expect(mockBrandsService.create).not.toHaveBeenCalled();
-        expect(mockLogger.warn).toHaveBeenCalledWith(
-          expect.stringContaining('Brand already exists'),
-          expect.any(String),
-        );
-      });
-
-      it('should return existing member without creating a new one', async () => {
-        mockMembersService.findOne.mockResolvedValue(mockMember);
-
-        await service.initializeUserResources(userId);
-
-        expect(mockMembersService.create).not.toHaveBeenCalled();
-        expect(mockLogger.warn).toHaveBeenCalledWith(
-          expect.stringContaining('Member already exists'),
-          expect.any(String),
-        );
-      });
+      expect(world.counts()).toEqual(ONE_OF_EACH);
+      expect(new Set(results.map(({ member }) => member.id))).toEqual(
+        new Set([world.rows('member')[0].id]),
+      );
+      expect(world.claims.size).toBe(0);
     });
 
-    describe('brand creation', () => {
-      it('should create the default brand with a globally unique slug', async () => {
-        await service.initializeUserResources(userId);
+    it('do not wait for the setup of another user', async () => {
+      world.claims.set('user-setup:bob', { seconds: 60, token: 'bob' });
 
-        expect(mockBrandsService.generateUniqueSlug).toHaveBeenCalledWith(
-          'Workspace',
-        );
-        expect(mockBrandsService.create).toHaveBeenCalledTimes(1);
-        expect(mockBrandsService.create).toHaveBeenCalledWith(
-          expect.objectContaining({
-            organizationId: orgId,
-            slug: 'default-organization',
-          }),
-        );
-      });
+      await world.service.initializeUserResources(ADA, undefined, WORK);
+
+      expect(world.counts()).toEqual(ONE_OF_EACH);
+      expect(Date.now()).toBe(NOW.getTime());
     });
 
-    describe('error diagnostics', () => {
-      it('should log which resources were created when failure occurs mid-way', async () => {
-        // Org + org settings + user settings + brand all succeed, credit balance fails
-        mockCreditBalanceService.getOrCreateBalance.mockRejectedValue(
-          new Error('Credits service down'),
-        );
+    it('hold the claim during the setup and for a minute at most', async () => {
+      const held: unknown[] = [];
+      world.world.onQuery = (statement) => {
+        if (
+          statement === 'organization.create' ||
+          statement === 'role.findFirst'
+        )
+          held.push([...world.claims]);
+      };
 
-        await expect(service.initializeUserResources(userId)).rejects.toThrow();
+      await world.service.initializeUserResources(ADA);
 
-        expect(mockLogger.error).toHaveBeenCalledWith(
-          expect.stringContaining('CRITICAL: User setup failed'),
-          expect.objectContaining({
-            brandCreated: true,
-            memberCreated: true,
-            organizationCreated: true,
-            organizationSettingsCreated: true,
-            userSettingsCreated: true,
-          }),
-        );
-      });
+      const claim = [[CLAIM, { seconds: 60, token: expect.any(String) }]];
+      expect(held).toEqual([claim, claim]);
+    });
+
+    it('go on without a claim when Redis is down', async () => {
+      world.world.isRedisUp = false;
+
+      await world.service.initializeUserResources(ADA, undefined, WORK);
+
+      expect(world.counts()).toEqual(ONE_OF_EACH);
+      expect(Date.now()).toBe(NOW.getTime());
+    });
+
+    it('stop waiting after ten seconds and leave the claim to its holder', async () => {
+      const first = await world.service.initializeUserResources(
+        ADA,
+        undefined,
+        WORK,
+      );
+      const stored = world.snapshot();
+      const holder = { seconds: 60, token: 'holder' };
+      world.claims.set(CLAIM, holder);
+      let finishedAt = 0;
+
+      const second = await settle(
+        world.service.initializeUserResources(ADA).then((result) => {
+          finishedAt = Date.now() - NOW.getTime();
+          return result;
+        }),
+      );
+
+      expect(second.organization.id).toBe(first.organization.id);
+      expect(world.snapshot()).toEqual(stored);
+      expect(finishedAt).toBeGreaterThanOrEqual(10_000);
+      expect(finishedAt).toBeLessThan(10_500);
+      expect(world.claims.get(CLAIM)).toBe(holder);
+      expect(world.messages()).toContain(
+        `Timed out waiting for the user setup claim for user ${ADA}; continuing without it`,
+      );
     });
   });
 });

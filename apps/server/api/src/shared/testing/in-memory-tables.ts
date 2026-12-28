@@ -1,22 +1,52 @@
+import { isDeepStrictEqual } from 'node:util';
+import { uniqueViolation } from '@api/shared/testing/unique-violation.fixture';
 import { Prisma } from '@genfeedai/prisma';
 
 export type Row = Record<string, unknown>;
 
 /** How rows of one table find rows of another. */
-type Relation = { from: string; isMany?: true; table: string; to: string };
+type Relation = {
+  from: string;
+  isMany?: true;
+  /** Columns a row written with its parent takes from it. */
+  shared?: readonly string[];
+  table: string;
+  to: string;
+};
 
-type InMemoryTablesOptions = {
+/** A unique index, with its name or the rows it covers when a spec needs them. */
+type UniqueIndex = { columns: readonly string[]; index?: string; where?: Row };
+
+export type InMemoryTablesOptions = {
+  /** Columns a database trigger keeps, from the row they belong to, by table. */
+  computed?: Record<string, (row: Row) => Row>;
+  /** What the database fills in for a column left out of a new row, by table. */
+  defaults?: Record<string, Row>;
   /** Relations by table, then by field. A table is named like its delegate. */
   relations?: Record<string, Record<string, Relation>>;
-  /** Columns two rows of a table may not share. */
-  unique?: Record<string, string[]>;
+  /** Columns two rows of a table may not share, or a list of such indexes. */
+  unique?: Record<
+    string,
+    readonly string[] | UniqueIndex | readonly UniqueIndex[]
+  >;
 };
 
 type InMemoryPrismaOptions = {
-  /** Client methods such as `$queryRaw`; the fake has no SQL engine. */
-  methods?: Row;
-  /** Runs before each query, as `post.findFirst`; throw to make it fail. */
-  onQuery?: (statement: string, args: Row) => void | Promise<void>;
+  /**
+   * Client methods such as `$queryRaw`; the fake has no SQL engine. Given as a
+   * function, they get the client they belong to, so what they write through
+   * it is part of its transaction.
+   */
+  methods?: Row | ((client: unknown) => Row);
+  /**
+   * Runs before each query, as `post.findFirst`, and says whether the query is
+   * part of a transaction; throw to make it fail.
+   */
+  onQuery?: (
+    statement: string,
+    args: Row,
+    isInTransaction: boolean,
+  ) => void | Promise<void>;
 };
 
 /** What puts back the writes of one transaction, in the order they were made. */
@@ -25,6 +55,12 @@ type UndoLog = Array<() => void>;
 const undoAll = (log: UndoLog): void => {
   for (const undo of log.reverse()) undo();
 };
+
+/** The columns that tie a row written with its parent to that parent. */
+const parentColumns = ({ from, shared = [], to }: Relation, row: Row): Row => ({
+  ...Object.fromEntries(shared.map((column) => [column, row[column]])),
+  [to]: row[from],
+});
 
 const isRow = (value: unknown): value is Row =>
   typeof value === 'object' &&
@@ -37,17 +73,49 @@ const isNullMarker = (value: unknown): boolean =>
   value === Prisma.JsonNull ||
   value === Prisma.AnyNull;
 
+const isColumnList = (
+  key: readonly string[] | readonly UniqueIndex[],
+): key is readonly string[] => typeof key[0] === 'string';
+
+/** What Prisma answers when the row of an update or delete is not there. */
+const recordNotFound = (name: string): Error =>
+  Object.assign(new Error(`No ${name} to update`), { code: 'P2025' });
+
 const comparable = (value: unknown): unknown =>
   value instanceof Date ? value.getTime() : value;
 
+/** Whether a JSON value holds all of another one, as `@>` in Postgres. */
+const jsonContains = (value: unknown, wanted: unknown): boolean => {
+  if (Array.isArray(wanted))
+    return (
+      Array.isArray(value) &&
+      wanted.every((part) => value.some((item) => jsonContains(item, part)))
+    );
+  if (isRow(wanted))
+    return (
+      isRow(value) &&
+      Object.entries(wanted).every(([key, part]) =>
+        jsonContains(value[key], part),
+      )
+    );
+  return value === wanted;
+};
+
 const SCALAR_OPERATORS: ReadonlySet<string> = new Set([
+  'array_contains',
+  'contains',
+  'endsWith',
   'gt',
   'gte',
+  'has',
+  'hasSome',
   'in',
   'lt',
   'lte',
   'not',
   'notIn',
+  'startsWith',
+  'string_starts_with',
 ]);
 
 /**
@@ -57,7 +125,7 @@ const SCALAR_OPERATORS: ReadonlySet<string> = new Set([
 function passes(value: unknown, operator: string, operand: unknown): boolean {
   const actual = comparable(value ?? null);
   const wanted = comparable(isNullMarker(operand) ? null : operand);
-  if (operator === 'equals') return actual === wanted;
+  if (operator === 'equals') return isDeepStrictEqual(actual, wanted);
   const operators = [
     operator,
     ...(operator === 'not' && isRow(wanted) ? Object.keys(wanted) : []),
@@ -73,10 +141,25 @@ function passes(value: unknown, operator: string, operand: unknown): boolean {
             passes(value, nested, nestedOperand),
           )
         : actual !== wanted;
+    case 'array_contains':
+      return jsonContains(value, operand);
+    case 'contains':
+      return String(actual).includes(String(wanted));
+    case 'has':
+      return (actual as unknown[]).includes(wanted);
+    case 'hasSome':
+      return (operand as unknown[]).some((wantedItem) =>
+        (actual as unknown[]).includes(wantedItem),
+      );
     case 'in':
       return (operand as unknown[]).map(comparable).includes(actual);
     case 'notIn':
       return !(operand as unknown[]).map(comparable).includes(actual);
+    case 'endsWith':
+      return String(actual).endsWith(String(wanted));
+    case 'startsWith':
+    case 'string_starts_with':
+      return String(actual).startsWith(String(wanted));
     case 'gt':
       return (actual as number) > (wanted as number);
     case 'gte':
@@ -96,10 +179,17 @@ function passes(value: unknown, operator: string, operand: unknown): boolean {
  * instead of which query was sent.
  */
 export function createInMemoryTables({
+  computed = {},
+  defaults = {},
   relations = {},
   unique = {},
 }: InMemoryTablesOptions = {}) {
   const tables = new Map<string, Row[]>();
+  const uniqueIndexes = (name: string): readonly UniqueIndex[] => {
+    const { [name]: key = [] } = unique;
+    if ('columns' in key) return [key];
+    return isColumnList(key) ? [{ columns: key }] : key;
+  };
   let created = 0;
   const table = (name: string): Row[] => {
     const known = tables.get(name);
@@ -137,21 +227,29 @@ export function createInMemoryTables({
         );
       if (field === 'OR')
         return (wanted as Row[]).some((part) => matches(name, row, part));
-      if (field === unique[name]?.join('_'))
+      if (
+        uniqueIndexes(name).some(
+          ({ columns }) => columns.length > 1 && field === columns.join('_'),
+        )
+      )
         return matches(name, row, wanted as Row);
       const relation = relations[name]?.[field];
       if (relation) return matchesRelation(relation, row, wanted);
       const value = row[field] ?? null;
       if (!isRow(wanted)) return comparable(value) === comparable(wanted);
-      const { path, ...operators } = wanted;
+      const { mode, path, ...operators } = wanted;
       const target = Array.isArray(path)
         ? (path as string[]).reduce<unknown>(
             (json, key) => (isRow(json) ? json[key] : undefined),
             value,
           )
         : value;
+      const fold = (text: unknown) =>
+        mode === 'insensitive' && typeof text === 'string'
+          ? text.toLowerCase()
+          : text;
       return Object.entries(operators).every(([operator, operand]) =>
-        passes(target, operator, operand),
+        passes(fold(target), operator, fold(operand)),
       );
     });
 
@@ -189,7 +287,22 @@ export function createInMemoryTables({
             .map((order) => compare(name, order, a, b))
             .find((result) => result !== 0) ?? 0,
       );
-    return found.slice(0, (args.take as number | undefined) ?? found.length);
+    const distinct = args.distinct as string[] | undefined;
+    const kept = distinct
+      ? found.filter(
+          (row, index) =>
+            !found
+              .slice(0, index)
+              .some((earlier) =>
+                distinct.every(
+                  (field) =>
+                    comparable(earlier[field]) === comparable(row[field]),
+                ),
+              ),
+        )
+      : found;
+    const { skip = 0, take = kept.length } = args as Record<string, number>;
+    return kept.slice(skip, skip + take);
   };
 
   const countRelated = (name: string, row: Row, wanted: Row): Row =>
@@ -229,6 +342,10 @@ export function createInMemoryTables({
     return result;
   };
 
+  const writeComputed = (name: string, row: Row, log?: UndoLog): void => {
+    const { [name]: compute } = computed;
+    if (compute) write(row, compute(row), log);
+  };
   const write = (row: Row, data: Row, log: UndoLog = []): Row => {
     for (const [field, value] of Object.entries(data)) {
       if (value === undefined) continue;
@@ -246,33 +363,52 @@ export function createInMemoryTables({
     return row;
   };
 
-  const assertUnique = (name: string, row: Row): void => {
-    const isTaken = table(name).some(
-      (other) =>
-        other !== row &&
-        unique[name]?.every(
-          (field) =>
-            row[field] != null &&
-            comparable(other[field]) === comparable(row[field]),
+  /** The unique index this row breaks: another row holds the same columns. */
+  const findBrokenIndex = (name: string, row: Row): UniqueIndex | undefined =>
+    uniqueIndexes(name).find(
+      ({ columns, where }) =>
+        matches(name, row, where) &&
+        table(name).some(
+          (other) =>
+            other !== row &&
+            matches(name, other, where) &&
+            columns.every(
+              (field) =>
+                row[field] != null &&
+                comparable(other[field]) === comparable(row[field]),
+            ),
         ),
     );
-    if (isTaken)
-      throw Object.assign(new Error('Unique constraint failed'), {
-        code: 'P2002',
-      });
+
+  const assertUnique = (name: string, row: Row): void => {
+    const broken = findBrokenIndex(name, row);
+    if (broken) throw uniqueViolation(broken.index);
   };
 
-  const insert = (name: string, data: Row, log: UndoLog = []): Row => {
+  const insert = (name: string, input: Row, log: UndoLog = []): Row => {
     const now = new Date();
+    const data = { ...input };
+    /** Rows of other tables written with this one, as `{ create: [...] }`. */
+    const children: Array<{ relation: Relation; rows: Row[] }> = [];
+    for (const [field, relation] of Object.entries(relations[name] ?? {})) {
+      const { [field]: nested } = data;
+      if (nested === undefined) continue;
+      if (!relation.isMany || !isRow(nested) || !('create' in nested))
+        throw new Error(`Unsupported nested write ${name}.${field}`);
+      children.push({ relation, rows: [nested.create].flat() as Row[] });
+      delete data[field];
+    }
     const row = write(
       {
         createdAt: now,
         id: `${name}-${created + 1}`,
         isDeleted: false,
         updatedAt: now,
+        ...structuredClone(defaults[name]),
       },
       data,
     );
+    writeComputed(name, row);
     assertUnique(name, row);
     created += 1;
     const rows = table(name);
@@ -280,7 +416,98 @@ export function createInMemoryTables({
     log.push(() => {
       rows.splice(rows.indexOf(row), 1);
     });
+    for (const { relation, rows: nested } of children)
+      for (const child of nested)
+        insert(
+          relation.table,
+          { ...child, ...parentColumns(relation, row) },
+          log,
+        );
     return row;
+  };
+
+  /** Writes related rows with their parent: deletes, updates, upserts, inserts. */
+  const writeRelated = (
+    relation: Relation,
+    row: Row,
+    nested: Row,
+    log: UndoLog,
+  ): void => {
+    const { createMany, deleteMany, updateMany, upsert, ...others } = nested;
+    const [unsupported] = Object.keys(others);
+    if (unsupported) throw new Error(`Unsupported nested write ${unsupported}`);
+    const name = relation.table;
+    const related = (where: unknown) =>
+      joined(relation, row).filter((other) =>
+        matches(name, other, where as Row),
+      );
+    for (const other of deleteMany ? related(deleteMany) : []) {
+      const rows = table(name);
+      const index = rows.indexOf(other);
+      rows.splice(index, 1);
+      log.push(() => {
+        rows.splice(index, 0, other);
+      });
+    }
+    for (const { data, where } of [updateMany ?? []].flat() as Row[])
+      for (const other of related(where)) write(other, data as Row, log);
+    for (const { create, update, where } of [upsert ?? []].flat() as Row[]) {
+      const [known] = related(where);
+      if (known) write(known, update as Row, log);
+      else
+        insert(
+          name,
+          { ...(create as Row), ...parentColumns(relation, row) },
+          log,
+        );
+    }
+    if (!isRow(createMany)) return;
+    for (const child of createMany.data as Row[]) {
+      const wanted: Row = { ...child, ...parentColumns(relation, row) };
+      if (!(createMany.skipDuplicates && findBrokenIndex(name, wanted)))
+        insert(name, wanted, log);
+    }
+  };
+
+  /** One row per group with its count and sums, as `GROUP BY` gives them. */
+  const groupBy = (name: string, args: Row): Row[] => {
+    const { _count, _sum, by, where, ...others } = args;
+    const [unsupported] = Object.keys(others);
+    if (unsupported) throw new Error(`Unsupported groupBy ${unsupported}`);
+    const groups = new Map<string, Row[]>();
+    for (const row of select(name, table(name), { where })) {
+      const key = JSON.stringify(
+        (by as string[]).map((field) => row[field] ?? null),
+      );
+      groups.set(key, [...(groups.get(key) ?? []), row]);
+    }
+    return [...groups.values()].map((rows) => ({
+      ...Object.fromEntries(
+        (by as string[]).map((field) => [field, rows[0][field] ?? null]),
+      ),
+      ...(_count ? { _count: { _all: rows.length } } : {}),
+      ...(_sum
+        ? {
+            _sum: Object.fromEntries(
+              Object.keys(_sum).map((field) => {
+                const values = rows
+                  .map((row) => row[field])
+                  .filter((value) => value != null);
+                // The sum of no values is empty, not zero.
+                return [
+                  field,
+                  values.length > 0
+                    ? values.reduce<number>(
+                        (sum, value) => sum + Number(value),
+                        0,
+                      )
+                    : null,
+                ];
+              }),
+            ),
+          }
+        : {}),
+    }));
   };
 
   /** The queries of one table; `log` collects how to undo what they write. */
@@ -298,9 +525,19 @@ export function createInMemoryTables({
     /** Writes every row or, when one breaks a unique key, none. */
     const update = (rows: Row[], data: Row) => {
       const written: UndoLog = [];
+      const columns = { ...data };
+      const nested: Array<[Relation, Row]> = [];
+      for (const [field, relation] of Object.entries(relations[name] ?? {})) {
+        if (columns[field] === undefined) continue;
+        nested.push([relation, columns[field] as Row]);
+        delete columns[field];
+      }
       try {
         for (const row of rows) {
-          write(row, { updatedAt: new Date(), ...data }, written);
+          write(row, { updatedAt: new Date(), ...columns }, written);
+          for (const [relation, related] of nested)
+            writeRelated(relation, row, related, written);
+          writeComputed(name, row, written);
           assertUnique(name, row);
         }
       } catch (error: unknown) {
@@ -313,15 +550,26 @@ export function createInMemoryTables({
       count: async (args: Row) => find(args).length,
       create: async (args: Row) =>
         project(name, insert(name, args.data as Row, log), args),
+      createMany: async (args: Row) => {
+        const rows = [args.data].flat() as Row[];
+        let count = 0;
+        for (const row of rows) {
+          if (args.skipDuplicates && findBrokenIndex(name, row)) continue;
+          insert(name, row, log);
+          count += 1;
+        }
+        return { count };
+      },
       findFirst,
       findFirstOrThrow: findOrThrow,
       findMany: async (args: Row) =>
         find(args).map((row) => project(name, row, args)),
       findUnique: findFirst,
       findUniqueOrThrow: findOrThrow,
+      groupBy: async (args: Row) => groupBy(name, args),
       update: async (args: Row) => {
         const [row] = find(args);
-        if (!row) throw new Error(`No ${name} to update`);
+        if (!row) throw recordNotFound(name);
         update([row], args.data as Row);
         return project(name, row, args);
       },
@@ -329,6 +577,12 @@ export function createInMemoryTables({
         const found = find(args);
         update(found, args.data as Row);
         return { count: found.length };
+      },
+      upsert: async (args: Row) => {
+        const [known] = find({ where: args.where });
+        if (known) update([known], args.update as Row);
+        const row = known ?? insert(name, args.create as Row, log);
+        return project(name, row, args);
       },
     };
   };
@@ -344,7 +598,7 @@ export function createInMemoryPrisma(
   tables: ReturnType<typeof createInMemoryTables>,
   { methods = {}, onQuery }: InMemoryPrismaOptions = {},
 ): unknown {
-  const createClient = (clientMethods: Row, log?: UndoLog): unknown => {
+  const createClient = (ownMethods: Row, log?: UndoLog): unknown => {
     const delegates = new Map<string, unknown>();
     const delegate = (name: string) => {
       const known = delegates.get(name);
@@ -353,7 +607,7 @@ export function createInMemoryPrisma(
         Object.entries(tables.model(name, log)).map(([method, query]) => [
           method,
           async (args: Row = {}) => {
-            await onQuery?.(`${name}.${method}`, args);
+            await onQuery?.(`${name}.${method}`, args, log !== undefined);
             return query(args);
           },
         ]),
@@ -361,12 +615,18 @@ export function createInMemoryPrisma(
       delegates.set(name, created);
       return created;
     };
-    return new Proxy(clientMethods, {
-      get: (known, name) => {
+    const known: Row = { ...ownMethods };
+    const client = new Proxy(known, {
+      get: (_target, name) => {
         if (typeof name !== 'string' || name === 'then') return undefined;
         return name in known ? known[name] : delegate(name);
       },
     });
+    Object.assign(
+      known,
+      typeof methods === 'function' ? methods(client) : methods,
+    );
+    return client;
   };
 
   let lastTransaction: Promise<unknown> = Promise.resolve();
@@ -375,7 +635,7 @@ export function createInMemoryPrisma(
       const run = lastTransaction.then(async () => {
         const log: UndoLog = [];
         try {
-          return await work(createClient(methods, log));
+          return await work(createClient({}, log));
         } catch (error: unknown) {
           undoAll(log);
           throw error;
@@ -384,6 +644,5 @@ export function createInMemoryPrisma(
       lastTransaction = run.catch(() => undefined);
       return run;
     },
-    ...methods,
   });
 }

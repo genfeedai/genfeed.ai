@@ -2,7 +2,6 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -39,7 +38,6 @@ import {
 
 @AutoSwagger()
 @ApiTags('router')
-@AssignedBrandsOnly('content')
 @Controller('router')
 @ApiBearerAuth()
 export class RouterController {

@@ -53,6 +53,12 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
   })),
 }));
 
+const viewer = vi.hoisted(() => ({ canReadBrandData: true }));
+vi.mock(
+  '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand',
+  () => ({ useCanReadBrandData: () => viewer.canReadBrandData }),
+);
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
     '../../../../../../tests/next-intl.stub'
@@ -420,6 +426,26 @@ describe('BrandsList', () => {
     const row = screen.getByText('Nologo').closest('tr') as HTMLElement;
     expect(within(row).getAllByText('-')).toHaveLength(4);
   });
+
+  it.each([true, false])(
+    'asks for brand analytics only if the viewer may read them: %s',
+    async (canReadBrandData) => {
+      const { useQuery } = await import('@tanstack/react-query');
+      vi.mocked(useQuery).mockClear();
+      viewer.canReadBrandData = canReadBrandData;
+      render(<BrandsList />);
+      viewer.canReadBrandData = true;
+
+      const analytics = vi
+        .mocked(useQuery)
+        .mock.calls.map(
+          ([call]) =>
+            call as unknown as { enabled: boolean; queryKey: string[] },
+        )
+        .find((call) => call.queryKey[0] === 'brands-performance');
+      expect(analytics?.enabled).toBe(canReadBrandData);
+    },
+  );
 
   it("reads the organization's brand analytics for the last 30 UTC days", async () => {
     const { useQuery } = await import('@tanstack/react-query');

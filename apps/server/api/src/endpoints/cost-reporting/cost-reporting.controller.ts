@@ -13,7 +13,6 @@ import {
   CostReportEntriesQueryDto,
   CostReportQueryDto,
 } from '@api/endpoints/cost-reporting/dto/cost-report-query.dto';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RefuseBrandLimitedKeys } from '@api/helpers/decorators/scopes/refuse-brand-limited-keys.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -42,7 +41,6 @@ import type { Response } from 'express';
 
 @AutoSwagger()
 @ApiTags('costs')
-@AssignedBrandsOnly()
 @Controller('costs')
 @RefuseBrandLimitedKeys()
 export class CostReportingController {

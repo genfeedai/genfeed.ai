@@ -2,6 +2,7 @@ import { LinkPreviewQueryDto } from '@api/collections/posts/dto/link-preview-que
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { API_KEY_POST_READ_SCOPES } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
@@ -14,6 +15,7 @@ import type { LinkPreviewResponse } from '@genfeedai/contracts/interfaces';
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 
 /** Reads the card a link shares, so the composer preview shows the real one. */
+@WithoutBrandLimit('no-record')
 @AutoSwagger()
 @OrganizationModule('publishing')
 @Controller('posts')

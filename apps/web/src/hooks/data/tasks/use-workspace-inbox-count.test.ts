@@ -10,6 +10,11 @@ const scope = vi.hoisted(() => ({
   orgId: 'org-1' as string | null,
   workspaceOrganizationId: 'workspace-a',
 }));
+const viewer = vi.hoisted(() => ({ canReadBrandData: true }));
+vi.mock(
+  '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand',
+  () => ({ useCanReadBrandData: () => viewer.canReadBrandData }),
+);
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({ organizationId: scope.workspaceOrganizationId }),
 }));
@@ -31,23 +36,43 @@ vi.mock('@services/management/tasks.service', () => ({
 
 import { useWorkspaceInboxCount } from './use-workspace-inbox-count';
 
-function wrapper({ children }: { children: ReactNode }) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return createElement(QueryClientProvider, { client }, children);
+function createClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+function createWrapper(client = createClient()) {
+  return ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client }, children);
 }
 
 describe('useWorkspaceInboxCount', () => {
   it('shows no indicator until the count is loaded', () => {
     mocks.findInboxReadState.mockReturnValue(new Promise(() => undefined));
-    const { result } = renderHook(() => useWorkspaceInboxCount(), { wrapper });
+    const { result } = renderHook(() => useWorkspaceInboxCount(), {
+      wrapper: createWrapper(),
+    });
     expect(result.current).toBe(0);
+  });
+
+  it('asks for nothing while the viewer has no brand', async () => {
+    mocks.findInboxReadState.mockResolvedValue({ reads: [], unreadCount: 3 });
+    viewer.canReadBrandData = false;
+    const client = createClient();
+    const { rerender, result } = renderHook(() => useWorkspaceInboxCount(), {
+      wrapper: createWrapper(client),
+    });
+    expect(client.isFetching()).toBe(0);
+
+    viewer.canReadBrandData = true;
+    rerender();
+    await waitFor(() => expect(result.current).toBe(3));
   });
 
   it('uses the server count and asks for it without the receipt list', async () => {
     mocks.findInboxReadState.mockResolvedValue({ reads: [], unreadCount: 52 });
-    const { result } = renderHook(() => useWorkspaceInboxCount(), { wrapper });
+    const { result } = renderHook(() => useWorkspaceInboxCount(), {
+      wrapper: createWrapper(),
+    });
     await waitFor(() => expect(result.current).toBe(52));
     expect(mocks.findInboxReadState).toHaveBeenCalledWith(expect.anything(), {
       countOnly: true,
@@ -59,14 +84,8 @@ describe('useWorkspaceInboxCount', () => {
     mocks.findInboxReadState.mockResolvedValue({ reads: [], unreadCount: 3 });
     scope.orgId = null;
     scope.workspaceOrganizationId = '';
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    const sharedWrapper = ({ children }: { children: ReactNode }) =>
-      createElement(QueryClientProvider, { client }, children);
-
     const { rerender, result } = renderHook(() => useWorkspaceInboxCount(), {
-      wrapper: sharedWrapper,
+      wrapper: createWrapper(),
     });
     expect(mocks.findInboxReadState).not.toHaveBeenCalled();
 

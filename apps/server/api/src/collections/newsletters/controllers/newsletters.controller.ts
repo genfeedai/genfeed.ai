@@ -6,7 +6,6 @@ import { NewslettersQueryDto } from '@api/collections/newsletters/dto/newsletter
 import { UpdateNewsletterDto } from '@api/collections/newsletters/dto/update-newsletter.dto';
 import { NewslettersService } from '@api/collections/newsletters/services/newsletters.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -39,7 +38,6 @@ import {
 import type { Request } from 'express';
 
 @AutoSwagger()
-@AssignedBrandsOnly()
 @Controller('newsletters')
 @UseGuards(RolesGuard)
 @OrganizationModule('publishing')

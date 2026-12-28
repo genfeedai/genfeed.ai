@@ -15,6 +15,7 @@ import { UsersService } from '@api/collections/users/services/users.service';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { LocalTurnBudget } from '@api/helpers/guards/api-key/local-turn-budget.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -47,6 +48,7 @@ const WRITE_ROLES = [
  * computer asks with its credential; only a person signed in can answer. An
  * API key, which that very agent may hold, cannot.
  */
+@WithoutBrandLimit('own-conversation')
 @ApiTags('Agent Computers')
 @FeatureFlag('agent')
 @Controller('agent')

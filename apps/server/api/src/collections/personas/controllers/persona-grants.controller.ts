@@ -1,7 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { GrantCharacterDto } from '@api/collections/personas/dto/grant-character.dto';
 import { PersonaGrantsService } from '@api/collections/personas/services/persona-grants.service';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -26,7 +25,6 @@ import {
  * as a persona id.
  */
 @AutoSwagger()
-@AssignedBrandsOnly('content')
 @Controller('personas')
 @UseGuards(RolesGuard)
 export class PersonaGrantsController {

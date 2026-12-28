@@ -10,8 +10,8 @@ import { SetPrefixDto } from '@api/endpoints/onboarding/dto/set-prefix.dto';
 import { OnboardingService } from '@api/endpoints/onboarding/onboarding.service';
 import { OnboardingFirstDraftsService } from '@api/endpoints/onboarding/services/onboarding-first-drafts.service';
 import { SkipRoles } from '@api/helpers/decorators/roles/roles.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -60,6 +60,7 @@ export class OnboardingController {
   /**
    * Get onboarding status for current user
    */
+  @WithoutBrandLimit('brand-setup')
   @Get('status')
   @SkipRoles()
   @ApiOperation({ summary: 'Get onboarding status' })
@@ -78,6 +79,7 @@ export class OnboardingController {
     return this.onboardingService.getOnboardingStatus(user);
   }
 
+  @WithoutBrandLimit('brand-setup')
   @Get('install-readiness')
   @SkipRoles()
   @ApiOperation({
@@ -90,6 +92,7 @@ export class OnboardingController {
   /**
    * Check if a prefix is available
    */
+  @WithoutBrandLimit('brand-setup')
   @Get('prefix/:prefix/available')
   @SkipRoles()
   @ApiOperation({
@@ -118,6 +121,7 @@ export class OnboardingController {
    * Set organization prefix during onboarding
    * Prefix is immutable once set — used for issue identifiers (e.g., GEN-42)
    */
+  @WithoutBrandLimit('brand-setup')
   @Post('prefix')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(200)
@@ -147,7 +151,6 @@ export class OnboardingController {
   }
 
   /** Read a public link and prefill the brand from it. */
-  @AssignedBrandsOnly('content')
   @Post('brands/:brandId/scan')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(200)
@@ -166,7 +169,6 @@ export class OnboardingController {
   }
 
   @TenantReadPolicy('owner')
-  @AssignedBrandsOnly('content')
   @Get('brands/:brandId/drafts')
   @ApiOperation({
     summary: 'Recover saved onboarding content without generating',
@@ -180,7 +182,6 @@ export class OnboardingController {
   }
 
   /** Draft one post each for X, Instagram and LinkedIn with shared media. */
-  @AssignedBrandsOnly('content')
   @RateLimit(RateLimitPresets.generationStart)
   @Post('brands/:brandId/drafts')
   @RequiredScopes(ApiKeyScope.ADMIN)
@@ -200,7 +201,6 @@ export class OnboardingController {
   }
 
   /** Regenerate the image or video a saved run is missing. */
-  @AssignedBrandsOnly('content')
   @Post('brands/:brandId/drafts/media')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(200)
@@ -218,7 +218,6 @@ export class OnboardingController {
   }
 
   /** Write one channel's post again. */
-  @AssignedBrandsOnly('content')
   @Post('brands/:brandId/drafts/redo')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(200)
