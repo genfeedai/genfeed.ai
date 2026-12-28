@@ -12,6 +12,8 @@ export type TwitterTimelineResponse = {
     author_id?: string;
     /** Language X detected, as a BCP47 tag. */
     lang?: string;
+    /** The first post of the thread this one is in. */
+    conversation_id?: string;
     in_reply_to_user_id?: string;
     referenced_tweets?: Array<{ type: string; id: string }>;
     attachments?: { media_keys?: string[] };
@@ -77,7 +79,11 @@ export interface TwitterTimelinePost {
   authorAvatarUrl?: string;
   authorFollowersCount?: number;
   isRetweet: boolean;
+  /** The replied-to ACCOUNT, not the post: see `inReplyToPostId`. */
   inReplyToId: string | null;
+  conversationId?: string;
+  inReplyToPostId?: string;
+  quotedPostId?: string;
   /** Language X detected, as a BCP47 tag. */
   language?: string;
   /** Each count is absent when X returned none for this post. */

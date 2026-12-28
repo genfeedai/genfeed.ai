@@ -31,7 +31,7 @@ import {
 
 const LEADING_AT_SIGN_PATTERN = /^@/;
 const TIMELINE_TWEET_FIELDS =
-  'created_at,public_metrics,author_id,referenced_tweets,in_reply_to_user_id,attachments,lang';
+  'created_at,public_metrics,author_id,referenced_tweets,in_reply_to_user_id,conversation_id,attachments,lang';
 const TIMELINE_FIELDS = {
   expansions: 'author_id,attachments.media_keys',
   'media.fields': 'type,url,preview_image_url,variants',
