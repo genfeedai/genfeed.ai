@@ -12,7 +12,7 @@ import {
   ORG,
   PLATFORM_KEY,
   type PostGenerationWorld,
-} from '@api/collections/posts/services/post-generation.world.testing';
+} from '@api/collections/posts/services/__tests__/post-generation.world.testing';
 import type { Row } from '@api/shared/testing/in-memory-tables';
 import {
   CredentialPlatform,
