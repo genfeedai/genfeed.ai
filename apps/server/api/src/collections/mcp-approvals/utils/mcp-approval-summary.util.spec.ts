@@ -43,11 +43,11 @@ describe('mcp-approval-summary.util', () => {
   it('keeps the settings of a tool that has no media type', () => {
     expect(
       describeMcpApprovalAction('create_brand_from_url', {
-        label: 'Vitae',
-        url: 'https://vitae.ai',
+        label: 'Northwind',
+        url: 'https://northwind.example',
       }),
     ).toEqual({
-      details: 'Label: Vitae · Url: https://vitae.ai',
+      details: 'Label: Northwind · Url: https://northwind.example',
       title: 'Create Brand From Url',
     });
   });
