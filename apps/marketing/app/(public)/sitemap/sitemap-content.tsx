@@ -116,7 +116,7 @@ export const SITE_DIRECTORY: readonly DirectorySection[] = [
       { href: '/@genfeedai', label: 'Genfeed on Genfeed' },
       { href: '/changelog', label: 'Changelog' },
       { href: '/newsletter', label: 'Newsletter' },
-      { href: '/posts', label: 'Posts by ingredient' },
+      { href: '/posts', label: 'Community posts' },
       { href: '/benchmark', label: 'Benchmark' },
       { href: '/faq', label: 'FAQ' },
       { href: '/about', label: 'About' },

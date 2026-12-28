@@ -56,11 +56,10 @@ const SERVER_RENDERED_PAGES = [
   'src/components/creator/CreatorProfileLayout.tsx',
   'src/components/creator/CreatorHeader.tsx',
   'src/components/content/NeuralGrid.tsx',
-  'src/components/content/PublicListPage.tsx',
   'src/components/landing/ServiceLandingPage.tsx',
   'src/components/creator/CreatorAccounts.tsx',
-  'src/page-modules/posts/[id]/ingredient-posts.tsx',
-  'src/page-modules/posts/ingredients/posts-ingredients-list.tsx',
+  'src/components/creator/CommunityHighlights.tsx',
+  'src/components/creator/CommunityPostWall.tsx',
 ];
 
 /**
@@ -138,8 +137,7 @@ describe('server-rendered marketing pages', () => {
   it('renders public lists without the app container or client pagination', () => {
     for (const path of [
       'app/(public)/community/articles/articles-list.tsx',
-      'src/page-modules/posts/[id]/ingredient-posts.tsx',
-      'src/page-modules/posts/ingredients/posts-ingredients-list.tsx',
+      'app/(public)/community/community-posts-section.tsx',
     ]) {
       const source = readSource(path);
       expect(source).not.toContain('@ui/layout/container/Container');
