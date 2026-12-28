@@ -25,6 +25,10 @@ function projectTimelineMedia(media: readonly (TimelineMedia | undefined)[]) {
     const url = variant?.url ?? item.url;
     return url ? [url] : [];
   });
+  const compactVideoUrl = attached
+    .flatMap((item) => item.variants ?? [])
+    .filter(({ content_type, url }) => content_type === 'video/mp4' && url)
+    .sort((a, b) => (a.bit_rate ?? 0) - (b.bit_rate ?? 0))[0]?.url;
   const thumbnailUrl = attached[0]?.preview_image_url ?? attached[0]?.url;
 
   return {
@@ -33,6 +37,7 @@ function projectTimelineMedia(media: readonly (TimelineMedia | undefined)[]) {
       : attached.length > 0
         ? ('image' as const)
         : ('tweet' as const),
+    ...(compactVideoUrl ? { compactVideoUrl } : {}),
     mediaUrls,
     thumbnailUrl,
   };

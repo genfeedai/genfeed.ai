@@ -31,6 +31,8 @@ import type {
   ISourcePost,
   ISubscription,
   JsonApiSingleResponse,
+  OutlierFormats,
+  OutlierVideoBreakdown,
   ResearchScanStatus,
   SocialSourcesResponse,
 } from '@genfeedai/contracts/interfaces';
@@ -6535,9 +6537,89 @@ export async function mockOutlierLibrary(
       id: example.creator,
       url: `https://example.test/${example.creator}`,
     }));
+    const breakdowns: Record<string, OutlierVideoBreakdown> = {
+      kit: {
+        analysedAt: now,
+        format: null,
+        guess: null,
+        seen: null,
+        status: 'not_analysed',
+      },
+      lens: {
+        analysedAt: now,
+        format: 'list',
+        guess: { whyItWorks: 'A visible count may keep people to the end.' },
+        seen: {
+          opening: 'A number on screen before anyone speaks',
+          pacing: 'A new shot about every 3 seconds',
+          structure: [
+            {
+              endSeconds: 24,
+              startSeconds: 0,
+              what: 'Five uses, one shot each',
+            },
+          ],
+        },
+        status: 'analysed',
+      },
+      pixel: {
+        analysedAt: now,
+        format: 'demo',
+        guess: {
+          whyItWorks:
+            'The result comes before the explanation, so a viewer knows early what they will get.',
+        },
+        seen: {
+          opening: 'The finished edit fills the screen, with no introduction',
+          pacing: 'A new shot about every 2 seconds, slower in the last part',
+          structure: [
+            { endSeconds: 3, startSeconds: 0, what: 'Shows the finished edit' },
+            {
+              endSeconds: 22,
+              startSeconds: 3,
+              what: 'Three tools in use, one screen recording each',
+            },
+            {
+              endSeconds: 28,
+              startSeconds: 22,
+              what: 'Original and edit side by side',
+            },
+          ],
+        },
+        status: 'analysed',
+      },
+    };
+    const formatExamples = (creators: string[]) =>
+      creators.map((creator) => ({
+        ...examples[0],
+        creator,
+        id: creator,
+        url: `https://example.test/${creator}`,
+      }));
+    const formats: OutlierFormats = {
+      analysedCount: niche === 'ai' ? 9 : 0,
+      groups:
+        niche === 'ai'
+          ? [
+              {
+                creatorCount: 5,
+                examples: formatExamples(['pixel', 'frame', 'studio']),
+                format: 'demo',
+                medianMultiple: 11.2,
+              },
+              {
+                creatorCount: 3,
+                examples: formatExamples(['lens', 'draft', 'clips']),
+                format: 'list',
+                medianMultiple: 6.4,
+              },
+            ]
+          : [],
+    };
     const aiPosts = examples.map((example) => ({
       attributes: {
         ...body.data[0].attributes,
+        breakdown: breakdowns[example.creator],
         captionExcerpt: example.caption,
         countsReadAt: example.countsReadAt,
         creator: { handle: example.creator, id: example.id, nicheTags: ['ai'] },
@@ -6550,7 +6632,10 @@ export async function mockOutlierLibrary(
         publishedAt: new Date(
           Date.parse(example.countsReadAt) - 3 * 86_400_000,
         ).toISOString(),
-        url: example.url,
+        url:
+          example.creator === 'pixel'
+            ? 'https://www.tiktok.com/@pixel/video/7300000000000000002'
+            : example.url,
         views: example.views,
       },
       id: example.id,
@@ -6574,7 +6659,7 @@ export async function mockOutlierLibrary(
       body: JSON.stringify({
         ...body,
         data: niche === 'ai' ? aiPosts : body.data,
-        meta: { captionOpenings: niche ? { groups, niche } : null },
+        meta: { captionOpenings: niche ? { groups, niche } : null, formats },
       }),
       contentType: 'application/vnd.api+json',
       status: 200,

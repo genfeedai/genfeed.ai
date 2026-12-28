@@ -87,7 +87,15 @@ describe('outlier serializer boundary', () => {
 
 describe('outlier library serializer', () => {
   it('serializes a listed post with its creator and nothing else', () => {
+    const breakdown = {
+      analysedAt: '2026-11-28T00:00:00.000Z',
+      format: null,
+      guess: null,
+      seen: null,
+      status: 'not_analysed',
+    };
     const result = OutlierLibraryPostSerializer.serialize({
+      breakdown,
       captionExcerpt: 'a caption',
       comments: 3,
       countsReadAt: '2026-11-28T00:00:00.000Z',
@@ -116,6 +124,7 @@ describe('outlier library serializer', () => {
       videoFile: 'private',
     }) as Document;
     expect(result.data.attributes).toMatchObject({
+      breakdown,
       creator: { handle: 'creator' },
       matchedNiche: 'ai',
       nicheMatch: 'post',

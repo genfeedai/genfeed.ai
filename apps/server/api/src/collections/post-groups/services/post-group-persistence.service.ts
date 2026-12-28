@@ -28,7 +28,10 @@ import {
   SCHEDULER_POST_GROUP_SELECT,
   SCHEDULER_POST_TARGET_SELECT,
 } from '@api/collections/post-groups/services/post-group-scheduler-select.constant';
-import { retireSourceDraft } from '@api/collections/post-groups/services/post-group-source-draft.util';
+import {
+  retireSourceDraft,
+  withSavedFollowUps,
+} from '@api/collections/post-groups/services/post-group-source-draft.util';
 import { admitAgentPost } from '@api/collections/posts/services/agent-post-limit.util';
 import { postCategoryForIngredientCategories } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import {
@@ -108,8 +111,9 @@ export class PostGroupPersistenceService {
 
   async createPostGroup(
     tx: SchedulerTx,
-    params: CreatePostGroupParams,
+    request: CreatePostGroupParams,
   ): Promise<IReleaseGroup> {
+    let params = request;
     const credentials = await this.resolveCredentials(
       tx,
       params.organizationId,
@@ -153,6 +157,15 @@ export class PostGroupPersistenceService {
       }
       return validation;
     });
+    if (params.input.draftPostId) {
+      const saved = await retireSourceDraft(
+        tx,
+        params.organizationId,
+        brandId,
+        params.input.draftPostId,
+      );
+      params = { ...params, input: withSavedFollowUps(params.input, saved) };
+    }
     const transition = this.contractService.buildTransition(
       null,
       params.status,
@@ -183,15 +196,6 @@ export class PostGroupPersistenceService {
         title: params.input.title,
       },
     })) as SchedulerPostGroup;
-
-    if (params.input.draftPostId) {
-      await retireSourceDraft(
-        tx,
-        params.organizationId,
-        brandId,
-        params.input.draftPostId,
-      );
-    }
     await admitAgentPost(
       tx,
       {

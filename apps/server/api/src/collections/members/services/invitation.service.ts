@@ -216,6 +216,8 @@ export class InvitationService {
       // sql-risk-audit: ignore raw-sql-review -- Takes a transaction-scoped advisory lock on a per-org-email key; no table, tenant data or index is read.
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))::text`;
 
+      await this.assertReplacesOwnInvitation(tx, input.organizationId, email);
+
       await tx.invitation.updateMany({
         data: { isDeleted: true, revokedAt: new Date(), status: 'canceled' },
         where: scopedWhere(input.organizationId, {
@@ -650,6 +652,43 @@ export class InvitationService {
    * The invitation for a caller about to change it. A caller limited to some
    * brands may only change one that gives access to nothing else.
    */
+  /**
+   * A new invitation replaces the open one for the same person, so a caller
+   * held to some brands may send it only if they could revoke that one.
+   */
+  private async assertReplacesOwnInvitation(
+    tx: InvitationTransaction,
+    organizationId: string,
+    email: string,
+  ): Promise<void> {
+    if (!getBrandLimit()) return;
+    const open = await tx.invitation.findFirst({
+      select: { brandIds: true },
+      where: scopedWhere(organizationId, {
+        acceptedAt: null,
+        email,
+        expiresAt: { gt: new Date() },
+        revokedAt: null,
+      }),
+    });
+    if (open && this.isOutsideBrandLimit(open)) {
+      throw new ConflictException(
+        'This person already has an open invitation to other brands. Ask an owner or admin to change it.',
+      );
+    }
+  }
+
+  private isOutsideBrandLimit(
+    invitation: Pick<Invitation, 'brandIds'>,
+  ): boolean {
+    const limit = getBrandLimit();
+    return (
+      limit !== undefined &&
+      (invitation.brandIds.length === 0 ||
+        invitation.brandIds.some((id) => !limit.includes(id)))
+    );
+  }
+
   private async getInvitationToChange(
     invitationId: string,
     organizationId: string,
@@ -658,12 +697,7 @@ export class InvitationService {
       invitationId,
       organizationId,
     );
-    const limit = getBrandLimit();
-    if (
-      limit &&
-      (invitation.brandIds.length === 0 ||
-        invitation.brandIds.some((id) => !limit.includes(id)))
-    ) {
+    if (this.isOutsideBrandLimit(invitation)) {
       throw new NotFoundException('Invitation');
     }
     return invitation;

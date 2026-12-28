@@ -2406,6 +2406,11 @@ describe('PostsService child creation authority', () => {
           if (!row) throw new Error('stale post');
           return Object.assign(row, data);
         }),
+        updateMany: vi.fn(async ({ where, data }) => {
+          const selected = rows.filter((row) => matches(row, where));
+          for (const row of selected) Object.assign(row, data);
+          return { count: selected.length };
+        }),
         create: vi.fn(async ({ data, include }) => {
           order.push('insert');
           const row = {
@@ -2559,11 +2564,20 @@ describe('PostsService child creation authority', () => {
   it('pauses a scheduled parent when adding a reply invalidates its approval', async () => {
     const value = fixture();
     value.parent.targetExecutionState = TargetExecutionState.SCHEDULED;
+    const sibling = {
+      ...value.parent,
+      id: 'sibling',
+      parentId: 'parent',
+    };
+    value.rows.push(sibling);
     await value.service.create(value.dto, []);
     expect(value.parent).toMatchObject({
       publishApprovalId: null,
       targetExecutionState: TargetExecutionState.PAUSED,
       targetError: { code: 'publish_reapproval_required' },
+    });
+    expect(sibling).toMatchObject({
+      targetExecutionState: TargetExecutionState.PAUSED,
     });
   });
   it('direct child create fences first and locks parent/prospective accounts before sources, revising only the factual changed parent once', async () => {
