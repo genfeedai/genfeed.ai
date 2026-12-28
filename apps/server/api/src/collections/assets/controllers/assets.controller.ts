@@ -287,28 +287,7 @@ export class AssetsController {
       await this.cacheService.del(`brand:${updateAssetDto.parentId}`);
     }
 
-    const userId = user.userId ?? user.id;
-    if (
-      userId &&
-      updatedAsset &&
-      [AssetCategory.LOGO, AssetCategory.BANNER].includes(
-        String(updatedAsset.category).toUpperCase() as AssetCategory,
-      ) &&
-      String(updatedAsset.parentType) === 'BRAND' &&
-      updatedAsset.parentBrandId
-    ) {
-      await this.websocketService.publishBrandRefresh(
-        getAssetParentId(updatedAsset) as string,
-        userId,
-        {
-          action: 'updated',
-          assetId: updatedAsset.id.toString(),
-          category: String(
-            updatedAsset.category,
-          ).toUpperCase() as AssetCategory,
-        },
-      );
-    }
+    await this.publishBrandAssetRefresh(updatedAsset, user);
 
     return serializeSingle(request, AssetSerializer, updatedAsset);
   }
@@ -350,6 +329,27 @@ export class AssetsController {
     return deletedAsset
       ? serializeSingle(request, AssetSerializer, deletedAsset)
       : returnNotFound(this.constructorName, assetId);
+  }
+
+  private async publishBrandAssetRefresh(
+    asset: AssetDocument | null,
+    user: User,
+  ): Promise<void> {
+    const userId = user.userId ?? user.id;
+    if (!userId || !asset?.parentBrandId) return;
+
+    const category = String(asset.category).toUpperCase() as AssetCategory;
+    if (
+      ![AssetCategory.LOGO, AssetCategory.BANNER].includes(category) ||
+      String(asset.parentType) !== 'BRAND'
+    )
+      return;
+
+    await this.websocketService.publishBrandRefresh(
+      getAssetParentId(asset) as string,
+      userId,
+      { action: 'updated', assetId: asset.id.toString(), category },
+    );
   }
 
   /**
