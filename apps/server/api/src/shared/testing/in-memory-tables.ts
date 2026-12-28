@@ -17,7 +17,9 @@ type Relation = {
 /** A unique index, with its name or the rows it covers when a spec needs them. */
 type UniqueIndex = { columns: readonly string[]; index?: string; where?: Row };
 
-type InMemoryTablesOptions = {
+export type InMemoryTablesOptions = {
+  /** Columns a database trigger keeps, from the row they belong to, by table. */
+  computed?: Record<string, (row: Row) => Row>;
   /** What the database fills in for a column left out of a new row, by table. */
   defaults?: Record<string, Row>;
   /** Relations by table, then by field. A table is named like its delegate. */
@@ -113,6 +115,7 @@ const SCALAR_OPERATORS: ReadonlySet<string> = new Set([
   'not',
   'notIn',
   'startsWith',
+  'string_starts_with',
 ]);
 
 /**
@@ -155,6 +158,7 @@ function passes(value: unknown, operator: string, operand: unknown): boolean {
     case 'endsWith':
       return String(actual).endsWith(String(wanted));
     case 'startsWith':
+    case 'string_starts_with':
       return String(actual).startsWith(String(wanted));
     case 'gt':
       return (actual as number) > (wanted as number);
@@ -175,6 +179,7 @@ function passes(value: unknown, operator: string, operand: unknown): boolean {
  * instead of which query was sent.
  */
 export function createInMemoryTables({
+  computed = {},
   defaults = {},
   relations = {},
   unique = {},
@@ -337,6 +342,10 @@ export function createInMemoryTables({
     return result;
   };
 
+  const writeComputed = (name: string, row: Row, log?: UndoLog): void => {
+    const { [name]: compute } = computed;
+    if (compute) write(row, compute(row), log);
+  };
   const write = (row: Row, data: Row, log: UndoLog = []): Row => {
     for (const [field, value] of Object.entries(data)) {
       if (value === undefined) continue;
@@ -399,6 +408,7 @@ export function createInMemoryTables({
       },
       data,
     );
+    writeComputed(name, row);
     assertUnique(name, row);
     created += 1;
     const rows = table(name);
@@ -527,6 +537,7 @@ export function createInMemoryTables({
           write(row, { updatedAt: new Date(), ...columns }, written);
           for (const [relation, related] of nested)
             writeRelated(relation, row, related, written);
+          writeComputed(name, row, written);
           assertUnique(name, row);
         }
       } catch (error: unknown) {
