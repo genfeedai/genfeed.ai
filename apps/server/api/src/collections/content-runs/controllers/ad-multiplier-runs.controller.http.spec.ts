@@ -3,6 +3,7 @@ import { AdMultiplierRunsService } from '@api/collections/content-runs/services/
 import { MembersService } from '@api/collections/members/services/members.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
+import { testId } from '@helpers/testing/test-id.helper';
 import type { ExecutionContext, INestApplication } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
@@ -17,14 +18,16 @@ import {
   vi,
 } from 'vitest';
 
+const ORGANIZATION_ID = testId('org');
+
 describe('ad multiplier routes', () => {
   const brands = [
-    { id: 'brand-own', isDeleted: false, organizationId: 'org-1' },
+    { id: 'brand-own', isDeleted: false, organizationId: ORGANIZATION_ID },
     { id: 'brand-other', isDeleted: false, organizationId: 'org-2' },
   ];
   const runs = {
     advance: vi.fn(),
-    keep: vi.fn(),
+    keep: vi.fn(async () => ({ id: 'run-1' })),
     list: vi.fn(async () => []),
     quote: vi.fn(),
     retry: vi.fn(),
@@ -64,7 +67,7 @@ describe('ad multiplier routes', () => {
           useValue: {
             canActivate(context: ExecutionContext) {
               context.switchToHttp().getRequest().user = {
-                organizationId: 'org-1',
+                organizationId: ORGANIZATION_ID,
                 userId: 'user-1',
               };
               return true;
@@ -90,7 +93,7 @@ describe('ad multiplier routes', () => {
       .expect(200);
 
     expect(runs.list).toHaveBeenCalledWith(
-      'org-1',
+      ORGANIZATION_ID,
       'brand-own',
       expect.objectContaining({ sourceVideoId: 'video-1' }),
     );
@@ -114,6 +117,17 @@ describe('ad multiplier routes', () => {
       expect(runs[action]).not.toHaveBeenCalled();
     },
   );
+
+  it('lets a creator make and keep versions', async () => {
+    await request(app.getHttpServer())
+      .post(
+        '/brands/brand-own/ad-multiplier-runs/run-1/versions/version-1/keep',
+      )
+      .send({ isKept: true })
+      .expect(201);
+
+    expect(runs.keep).toHaveBeenCalledTimes(1);
+  });
 
   it.each([
     ['', 'start'],
