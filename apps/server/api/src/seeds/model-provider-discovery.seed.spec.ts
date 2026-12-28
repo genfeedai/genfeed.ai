@@ -134,6 +134,14 @@ const OBSERVED_CONTRACTS: Record<string, object[]> = {
   ],
 };
 
+/** What the database returns: only the fields the query selected. */
+function selected(row: object | undefined, select?: Record<string, unknown>) {
+  if (!row || !select) return row;
+  return Object.fromEntries(
+    Object.entries(row).filter(([field]) => Boolean(select[field])),
+  );
+}
+
 function registrationFixture(
   primary: string,
   alternate: string,
@@ -175,19 +183,24 @@ function registrationFixture(
       findFirst: async ({
         where,
         include,
+        select,
       }: {
         where: { key?: string; provider?: string; id?: string };
         include?: unknown;
+        select?: Record<string, unknown>;
       }) =>
         include
           ? { ...rows[0], providerOffers: offers }
-          : where.id
-            ? rows[1]
-            : rows.find((row) =>
-                where.key
-                  ? row.key === where.key
-                  : row.provider === where.provider,
-              ),
+          : selected(
+              where.id
+                ? rows[1]
+                : rows.find((row) =>
+                    where.key
+                      ? row.key === where.key
+                      : row.provider === where.provider,
+                  ),
+              select,
+            ),
       update: async ({ data }: { data: object }) =>
         Object.assign(rows[1], data),
       updateMany: async ({
