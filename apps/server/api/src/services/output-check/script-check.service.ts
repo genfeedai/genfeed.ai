@@ -128,8 +128,9 @@ export class ScriptCheckService {
           result = original(review.isComplete ? 'passed' : 'unavailable');
         else
           result =
-            (mode === 'repair' ? await this.repair(input, found, spend) : null) ??
-            original('failed', found);
+            (mode === 'repair'
+              ? await this.repair(input, found, spend)
+              : null) ?? original('failed', found);
       }
     } catch (error: unknown) {
       this.logger.warn(
