@@ -6,7 +6,6 @@ import {
   keyWithScopes,
   routeContext,
 } from '@api/helpers/guards/api-key/api-key-route-scope.fixture';
-import { SyncController } from '@api/services/sync/sync.controller';
 import { UnauthorizedException } from '@nestjs/common';
 
 type ScopedRoute = readonly [string, ControllerClass, Handler];
@@ -25,16 +24,6 @@ const ADMIN_ROUTES: readonly ScopedRoute[] = [
     'POST /auth/desktop/status',
     AuthDesktopController,
     AuthDesktopController.prototype.status,
-  ],
-  [
-    'POST /sync/workflows/push/:id',
-    SyncController,
-    SyncController.prototype.pushWorkflow,
-  ],
-  [
-    'POST /sync/workflows/pull/:cloudId',
-    SyncController,
-    SyncController.prototype.pullWorkflow,
   ],
 ];
 

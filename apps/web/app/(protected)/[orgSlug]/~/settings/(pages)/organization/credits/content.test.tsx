@@ -62,6 +62,19 @@ vi.mock(
   () => ({ useAccessState: () => ({ accessState: accessStateMock.value }) }),
 );
 
+const billingAccountMock = vi.hoisted(() => ({
+  account: null as { callerRole: string | null } | null,
+}));
+vi.mock(
+  '@genfeedai/hooks/data/use-billing-account/use-billing-account',
+  () => ({
+    useBillingAccount: () => ({
+      account: billingAccountMock.account,
+      isLoading: false,
+    }),
+  }),
+);
+
 vi.mock('@services/core/environment.service', () => ({
   EnvironmentService: {
     plans: {
@@ -104,6 +117,7 @@ function renderCreditsPage() {
 
 describe('SettingsCreditsPage', () => {
   beforeEach(() => {
+    billingAccountMock.account = null;
     permission.role = 'user';
     permission.update.mockReset();
     mockCreditsRuntime.mockReturnValue({ status: 'web', context: null });
@@ -288,6 +302,25 @@ describe('SettingsCreditsPage', () => {
     expect(screen.queryByLabelText('Affiliate link')).not.toBeInTheDocument();
   });
 
+  it.each([
+    { callerRole: null, isShown: false },
+    { callerRole: 'viewer', isShown: true },
+  ])(
+    'offers affiliates by billing account role ($callerRole)',
+    ({ callerRole, isShown }) => {
+      isSelfHostedMock.mockReturnValue(false);
+      hasOrganizationBillingMock.mockReturnValue(true);
+      billingAccountMock.account = { callerRole };
+
+      renderCreditsPage();
+
+      expect(
+        Boolean(screen.queryByRole('link', { name: 'View affiliates' })),
+      ).toBe(isShown);
+      expect(screen.getByTestId('hosted-credits-card')).toBeInTheDocument();
+    },
+  );
+
   it('shows a subscriber the share of the plan used and the reset date', () => {
     useSubscriptionMock.mockReturnValue({
       creditsBreakdown: {
@@ -456,6 +489,7 @@ const creditsRuntimeTransitions: DesktopRuntimeSnapshot[] = [
 describe('desktop Credits route boundary', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    billingAccountMock.account = null;
     isSelfHostedMock.mockReturnValue(false);
     hasOrganizationBillingMock.mockReturnValue(true);
     paygMock.mockReturnValue(undefined);

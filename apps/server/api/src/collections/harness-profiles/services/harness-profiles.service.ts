@@ -6,10 +6,16 @@ import {
   mergeUnique,
   readAvoidFeedback,
   readGoodFeedback,
+  readPlatformRules,
   readPositioning,
+  readScope,
+  readStatus,
   readStringArray,
   readStringArrayRecord,
   readStringRecord,
+  savedGuardrails,
+  selectPlatformRules,
+  withoutLimitedRules,
 } from '@api/collections/harness-profiles/utils/harness-profile-readers.util';
 import { resolveRefusalLessons } from '@api/collections/harness-profiles/utils/refusal-lessons.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -273,6 +279,7 @@ export class HarnessProfilesService {
           ...dto.handles,
         },
         label: dto.label ?? existingProfile.label,
+        platformRules: dto.platformRules ?? existingProfile.platformRules,
         scope: dto.scope ?? existingProfile.scope,
         structure: {
           ...existingProfile.structure,
@@ -302,7 +309,11 @@ export class HarnessProfilesService {
     const updated = await this.applyChange(
       organizationId,
       existing.id,
-      { ...columns, content: toPrismaJson(content) },
+      {
+        ...columns,
+        // A stored value the profile no longer models stays in the row.
+        content: toPrismaJson({ ...readRecord(existing.content), ...content }),
+      },
       change,
     );
 
@@ -355,8 +366,8 @@ export class HarnessProfilesService {
         description: readString(snapshot.description) ?? null,
         isDefault,
         label: readString(snapshot.label) ?? existing.label,
-        scope: this.readScope(snapshot.scope),
-        status: this.readStatus(snapshot.status),
+        scope: readScope(snapshot.scope),
+        status: readStatus(snapshot.status),
       },
       change,
       version,
@@ -400,7 +411,10 @@ export class HarnessProfilesService {
       throw new NotFoundException('Brand', brandId);
     }
     const profile = await this.getActiveForBrand(organizationId, brandId);
-    return selectNewBrandRules(profile?.guardrails ?? [], params.rules);
+    return selectNewBrandRules(
+      profile ? savedGuardrails(profile) : [],
+      params.rules,
+    );
   }
 
   /**
@@ -442,7 +456,10 @@ export class HarnessProfilesService {
         },
       ));
 
-    const { added } = selectNewBrandRules(profile.guardrails, params.rules);
+    const { added } = selectNewBrandRules(
+      savedGuardrails(profile),
+      params.rules,
+    );
     if (added.length === 0) {
       return { added, profile };
     }
@@ -483,21 +500,25 @@ export class HarnessProfilesService {
   async buildContributionForBrand(
     organizationId: string,
     brandId: string,
+    platform?: string,
   ): Promise<ContentHarnessContribution | null> {
     const resolved = await this.resolveContributionForBrand(
       organizationId,
       brandId,
+      platform,
     );
     return resolved?.contribution ?? null;
   }
 
   /**
    * Contribution plus the id of the profile it came from, so harness briefs
-   * can record which profile shaped a generation.
+   * can record which profile shaped a generation. Rules limited to some
+   * platforms join only for content on one of them.
    */
   async resolveContributionForBrand(
     organizationId: string,
     brandId: string,
+    platform?: string,
   ): Promise<HarnessProfileContributionResult | null> {
     const profile = await this.getActiveForBrand(organizationId, brandId);
 
@@ -506,7 +527,7 @@ export class HarnessProfilesService {
     }
 
     return {
-      contribution: this.toContribution(profile),
+      contribution: this.toContribution(profile, platform),
       profileId: profile.id,
       profileRevision: profile.currentVersion ?? 1,
     };
@@ -570,7 +591,6 @@ export class HarnessProfilesService {
         isDefault: true,
         label: existing.label || draft.label,
         metadata: { ...existing.metadata, ...draft.metadata },
-        platforms: mergeUnique(existing.platforms, draft.platforms),
         thesis,
         voice: {
           ...existing.voice,
@@ -745,15 +765,15 @@ export class HarnessProfilesService {
       label: profile.label,
       metadata: readRecord(data.metadata),
       organization: profile.organizationId,
-      platforms: readStringArray(data.platforms),
+      platformRules: readPlatformRules(data.platformRules),
       positioning: readPositioning(data.positioning),
       profileType: HARNESS_PROFILE_TYPE,
       rules: readStringArrayRecord(data.rules) as IHarnessProfileRules,
-      scope: this.readScope(profile.scope),
+      scope: readScope(profile.scope),
       seedRules: readStringArrayRecord(
         data.seedRules,
       ) as IHarnessProfileSeedRules,
-      status: this.readStatus(profile.status),
+      status: readStatus(profile.status),
       structure: readStringArrayRecord(
         data.structure,
       ) as IHarnessProfileStructure,
@@ -802,6 +822,8 @@ export class HarnessProfilesService {
   ) {
     const positioning = readPositioning(serverFields.positioning);
     const seedRules = readStringArrayRecord(serverFields.seedRules);
+    const platformRules = readPlatformRules(dto.platformRules);
+    const structure = readStringArrayRecord(dto.structure);
     return {
       ...(positioning ? { positioning } : {}),
       ...(Object.keys(seedRules).length > 0 ? { seedRules } : {}),
@@ -812,40 +834,40 @@ export class HarnessProfilesService {
       brandId: dto.brandId,
       description: readString(dto.description),
       examples: readStringArrayRecord(dto.examples),
-      guardrails: readStringArray(dto.guardrails),
+      guardrails: withoutLimitedRules(
+        readStringArray(dto.guardrails),
+        platformRules.guardrails,
+      ),
       handles: readStringRecord(dto.handles),
       isDefault,
       label: dto.label,
       metadata: readRecord(dto.metadata),
-      platforms: readStringArray(dto.platforms),
+      platformRules,
       profileType: HARNESS_PROFILE_TYPE,
-      scope: this.readScope(dto.scope),
-      status: this.readStatus(dto.status),
-      structure: readStringArrayRecord(dto.structure),
+      scope: readScope(dto.scope),
+      status: readStatus(dto.status),
+      structure: {
+        ...structure,
+        lineRules: withoutLimitedRules(
+          structure.lineRules ?? [],
+          platformRules.lineRules,
+        ),
+      },
       thesis: readStringArrayRecord(dto.thesis),
       voice: {
         ...readRecord(dto.voice),
-        bannedPhrases: readStringArray(readRecord(dto.voice).bannedPhrases),
+        bannedPhrases: withoutLimitedRules(
+          readStringArray(readRecord(dto.voice).bannedPhrases),
+          platformRules.bannedPhrases,
+        ),
         vocabulary: readStringArray(readRecord(dto.voice).vocabulary),
       },
     };
   }
 
-  private readScope(value: unknown): HarnessProfileScope {
-    return value === 'brand' ||
-      value === 'channel' ||
-      value === 'company' ||
-      value === 'founder'
-      ? value
-      : 'brand';
-  }
-
-  private readStatus(value: unknown): HarnessProfileStatus {
-    return value === 'draft' ? 'draft' : 'active';
-  }
-
   private toContribution(
     profile: HarnessProfileDocument,
+    platform: string | undefined,
   ): ContentHarnessContribution {
     const voice = profile.voice ?? {};
     const thesis = profile.thesis ?? {};
@@ -853,6 +875,14 @@ export class HarnessProfilesService {
     const examples = profile.examples ?? {};
     const rules = profile.rules ?? {};
     const lessons = resolveRefusalLessons(profile.avoidFeedback);
+    const lineRules = [
+      ...(structure.lineRules ?? []),
+      ...selectPlatformRules(profile.platformRules?.lineRules, platform),
+    ];
+    const bannedPhrases = [
+      ...(voice.bannedPhrases ?? []),
+      ...selectPlatformRules(profile.platformRules?.bannedPhrases, platform),
+    ];
     const styleDirectives = [
       `Harness profile: ${profile.label} (${profile.scope}).`,
       profile.audience.length
@@ -866,8 +896,8 @@ export class HarnessProfilesService {
       voice.vocabulary?.length
         ? `Use native vocabulary: ${voice.vocabulary.join(', ')}.`
         : undefined,
-      structure.lineRules?.length
-        ? `Line rules: ${structure.lineRules.join(' | ')}.`
+      lineRules.length > 0
+        ? `Line rules: ${lineRules.join(' | ')}.`
         : undefined,
       structure.transitions?.length
         ? `Transitions: ${structure.transitions.join(' | ')}.`
@@ -909,8 +939,8 @@ export class HarnessProfilesService {
 
     const guardrails = [
       ...profile.guardrails,
-      ...(voice.bannedPhrases?.map((phrase) => `Avoid phrase: ${phrase}.`) ??
-        []),
+      ...selectPlatformRules(profile.platformRules?.guardrails, platform),
+      ...bannedPhrases.map((phrase) => `Avoid phrase: ${phrase}.`),
     ];
 
     const evaluationCriteria = [

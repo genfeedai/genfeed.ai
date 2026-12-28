@@ -705,6 +705,41 @@ describe('ReplicateGenerationWebhookHandler', () => {
       expect(failedOutputs).toEqual([[PREDICTION, error]]);
     });
 
+    it('fails every live output of a batch', async () => {
+      seedBatch();
+
+      await handler.handleFailed(failed('failed', 'NSFW content'));
+
+      expect(failedIngredients).toEqual([
+        ['ingredient-0', 'NSFW content'],
+        ['ingredient-1', 'NSFW content'],
+      ]);
+      expect(failedOutputs).toEqual([]);
+    });
+
+    it.each([0, 1])(
+      'leaves the deleted output %i of a failed batch alone',
+      async (deletedIndex) => {
+        seedBatch(deletedIndex);
+
+        await handler.handleFailed(failed('canceled'));
+
+        expect(failedIngredients).toEqual([
+          [`ingredient-${1 - deletedIndex}`, 'Generation was canceled'],
+        ]);
+      },
+    );
+
+    it('fails nothing of a batch that belongs to nobody', async () => {
+      seedBatch(undefined, {});
+
+      await expect(handler.handleFailed(failed('failed'))).rejects.toThrow(
+        'Replicate batch tenant identity is missing',
+      );
+
+      expect(failedIngredients).toEqual([]);
+    });
+
     it('adds the fix when the provider refused a real person', async () => {
       await handler.handleFailed(
         failed('failed', 'The input image may contain real person'),

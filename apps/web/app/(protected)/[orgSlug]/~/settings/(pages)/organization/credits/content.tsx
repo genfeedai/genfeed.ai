@@ -22,6 +22,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
+import { useSettingsPageAccess } from '@/features/settings/access/use-settings-page-access';
 import AccountUsageCard from '@/features/settings/account-usage/AccountUsageCard';
 import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
@@ -69,6 +70,8 @@ function SettingsCreditsContent() {
     (role === MemberRole.OWNER || role === MemberRole.ADMIN);
   const translate = useTranslations('common.settings.creditsBalance');
   const isBillingEnabled = hasOrganizationBillingHint();
+  const { pages } = useSettingsPageAccess();
+  const canOpenAffiliates = pages['organization/referrals'] !== 'refused';
   const hasLocalPaygPrice = Boolean(EnvironmentService.plans.payg);
   const useManagedCloudCheckout =
     isSelfHostedDeployment() && !isBillingEnabled && !hasLocalPaygPrice;
@@ -112,7 +115,7 @@ function SettingsCreditsContent() {
         <AddCreditsCard />
       )}
 
-      {isBillingEnabled && !useManagedCloudCheckout ? (
+      {isBillingEnabled && !useManagedCloudCheckout && canOpenAffiliates ? (
         <Card>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">

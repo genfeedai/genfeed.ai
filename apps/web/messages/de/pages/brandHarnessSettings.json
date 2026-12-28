@@ -1,7 +1,4 @@
 {
-  "badges": {
-    "scopePrefix": "Geltungsbereich: {scope}"
-  },
   "brandMissing": "Marke nicht gefunden.",
   "description": "Das Agenten-Laufzeitprofil dieser Marke: Struktur, Stilregler und Beispiele. Auf die Marke beschränkt (nicht organisationsweit).",
   "fields": {
@@ -18,7 +15,7 @@
       "label": "Negativbeispiele"
     },
     "bannedPhrases": {
-      "helper": "Eine unzulässige Formulierung pro Zeile.",
+      "helper": "Wörter und Ausdrücke, die nicht vorkommen dürfen. Begrenzen Sie einen Ausdruck auf bestimmte Plattformen.",
       "label": "Verbotene Formulierungen"
     },
     "beliefs": {
@@ -42,7 +39,7 @@
       "label": "Gute Beispiele"
     },
     "guardrails": {
-      "helper": "Eine Leitplanke pro Zeile.",
+      "helper": "Was der Inhalt einhalten muss. Begrenzen Sie eine Regel auf bestimmte Plattformen.",
       "label": "Leitplanken"
     },
     "label": {
@@ -50,7 +47,7 @@
       "label": "Bezeichnung"
     },
     "lineRules": {
-      "helper": "Eine Formatierungsregel pro Zeile.",
+      "helper": "Wie Zeilen geschrieben werden. Begrenzen Sie eine Regel auf bestimmte Plattformen.",
       "label": "Zeilenregeln"
     },
     "longFormSkeleton": {
@@ -61,10 +58,6 @@
       "helper": "Eine Sache, die dieses Konto verkauft oder anbietet, pro Zeile.",
       "label": "Angebote"
     },
-    "platforms": {
-      "helper": "Eine Plattform pro Zeile (x, linkedin, instagram, tiktok).",
-      "label": "Plattformen"
-    },
     "proofPoints": {
       "helper": "Ein Beleg pro Zeile.",
       "label": "Belege"
@@ -72,10 +65,6 @@
     "sarcasm": {
       "helper": "Wie viel trockenen Humor Sie zulassen.",
       "label": "Sarkasmus"
-    },
-    "scope": {
-      "helper": "Auf dieser Einstellungsseite an die Marke gebunden.",
-      "label": "Geltungsbereich"
     },
     "shortFormSkeleton": {
       "helper": "Ein Beat pro Zeile für One-Liner und kurze Beiträge.",
@@ -171,6 +160,14 @@
   },
   "promote": "Gewinner ins Gedächtnis übernehmen",
   "promoting": "Wird übernommen…",
+  "rules": {
+    "add": "Regel hinzufügen",
+    "addTo": "Regel zu {label} hinzufügen",
+    "allPlatforms": "Alle Plattformen",
+    "platforms": "Plattformen für {label} {position}: {platforms}",
+    "remove": "{label} {position} entfernen",
+    "text": "{label} {position}"
+  },
   "save": "Inhaltsregeln speichern",
   "saving": "Wird gespeichert…",
   "sections": {
