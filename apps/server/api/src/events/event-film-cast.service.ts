@@ -38,9 +38,8 @@ export class EventFilmCastService {
 
   /**
    * Draws a picture again when it shows someone else than the poster or leaves
-   * its style: a buyer may miss that in the review, and never sees the TV
-   * pictures before delivery. The new picture is checked too. A redraw that
-   * fails keeps the picture before it.
+   * its style, which a buyer may miss in the review. The new picture is checked
+   * too. A redraw that fails keeps the picture before it.
    */
   async keep(
     referenceUrl: string,

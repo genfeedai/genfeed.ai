@@ -30,7 +30,6 @@ export interface IOrganizationSettings {
   id: string;
   organization: string;
 
-  isWhitelabelEnabled: boolean;
   isVoiceControlEnabled: boolean;
   isWatermarkEnabled: boolean;
   isVerifyScriptEnabled: boolean;

@@ -6,6 +6,7 @@ import { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflo
 import type { WorkflowMediaAllocationInput } from '@api/collections/workflows/services/workflow-media-billing-plan.service';
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
 import { captureWorkflowGenerationAdmissionSource } from '@api/collections/workflows/utils/workflow-generation-admission-capture.util';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import type { Prisma } from '@genfeedai/prisma';
 import { WorkflowEngine } from '@genfeedai/workflows/engine';
 import { describe, expect, it, vi } from 'vitest';
@@ -184,6 +185,7 @@ describe('catalog workflow variations: youtube-thumbnail-script', () => {
         recoverPreparation: vi.fn().mockResolvedValue({}),
       };
       const service = new WorkflowGenerationAdmissionPlanService(
+        generationKindsWithOff(),
         {
           workflowExecution: {
             findFirst: vi.fn().mockResolvedValue({

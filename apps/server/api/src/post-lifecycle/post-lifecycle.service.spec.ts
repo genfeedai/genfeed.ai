@@ -51,6 +51,10 @@ function createTransaction(overrides?: {
         .fn()
         .mockResolvedValue({ count: overrides?.updateCount ?? 1 }),
     },
+    postGroup: {
+      findFirst: vi.fn().mockResolvedValue({ statusTransitions: [] }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+    },
   };
 }
 

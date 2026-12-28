@@ -40,7 +40,6 @@ export interface ProtectedProvidersProps extends LayoutProps {
   includeBrandProvider?: boolean;
   includeElementsProvider?: boolean;
   includePromptBarProvider?: boolean;
-  includeAssetSelectionProvider?: boolean;
   includeApiStatusCheck?: boolean;
   initialBootstrap?: ProtectedBootstrapData | null;
   renderModal?: GlobalModalRenderer;
@@ -303,7 +302,6 @@ export default function ProtectedProviders({
   includeBrandProvider = true,
   includeElementsProvider = true,
   includePromptBarProvider = true,
-  includeAssetSelectionProvider = true,
   includeApiStatusCheck = true,
   initialBootstrap,
   additionalProviders,
@@ -334,9 +332,7 @@ export default function ProtectedProviders({
     </AccountLocaleScope>
   );
 
-  if (includeAssetSelectionProvider) {
-    content = <AssetSelectionProvider>{content}</AssetSelectionProvider>;
-  }
+  content = <AssetSelectionProvider>{content}</AssetSelectionProvider>;
 
   content = <BackgroundTaskProvider>{content}</BackgroundTaskProvider>;
 

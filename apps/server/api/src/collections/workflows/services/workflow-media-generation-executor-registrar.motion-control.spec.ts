@@ -1,6 +1,7 @@
 import type { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { WorkflowMediaGenerationExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-generation-executor-registrar.service';
 import type { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { IngredientStatus } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import {
@@ -110,6 +111,7 @@ function fixture(
   } as unknown as WorkflowMediaProviderPlanService;
   const engine = new WorkflowEngine();
   new WorkflowMediaGenerationExecutorRegistrarService(
+    generationKindsWithOff(),
     helper,
     { log: () => undefined } as never,
     plan,

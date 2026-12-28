@@ -154,7 +154,7 @@ describe('Card', () => {
 
     expect(interactiveSurface).toHaveClass(
       'hover:shadow-border-strong',
-      'transition-[border-color,background-color,box-shadow]',
+      'transition-[border-color,background-color,box-shadow,opacity]',
       'normal-case',
       'focus-visible:ring-2',
       'focus-visible:ring-ring',

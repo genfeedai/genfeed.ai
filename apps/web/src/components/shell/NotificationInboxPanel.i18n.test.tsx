@@ -57,7 +57,7 @@ describe('global notification messages', () => {
         messages={{ common }}
         onError={onError}
       >
-        <NotificationInboxPanel isActive />
+        <NotificationInboxPanel />
       </NextIntlClientProvider>,
     );
     expect(

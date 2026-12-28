@@ -4,81 +4,232 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Slot } from '@radix-ui/react-slot';
-import { X } from 'lucide-react';
+import { ArrowLeft, X } from 'lucide-react';
 import {
   type ComponentProps,
   type ComponentPropsWithRef,
   createContext,
   type HTMLAttributes,
   type ReactNode,
+  type RefObject,
   use,
+  useCallback,
   useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { useModalContentGlobalSideEffectCleanup } from '../utils/modal-global-side-effects';
 import { Button } from './button';
 
-/**
- * Inside a modal that shows pages (the Settings modal), a dialog opened by
- * a page must not stack a second modal on top. Under this provider every
- * dialog renders in place, as a section of the page: same header, body and
- * footer, no portal, overlay or focus trap. The page shows it instead of its
- * own content while it is open. `isInline={false}` exempts a subtree whose
- * dialog has to stay a real modal over the page (Facebook Live).
- */
-const DialogInlineContext = createContext(false);
+/** The area of a window modal that its dialogs take over, and how to join it. */
+interface DialogWindowSlot {
+  outlet: HTMLElement;
+  /** Shows a dialog over the page. Returns what takes it off again. */
+  show: (id: string, onEscape: (event: KeyboardEvent) => void) => () => void;
+}
 
-/** The open inline dialog: how its parts close it and name it. */
-const InlineDialogContext = createContext<{
+/**
+ * A dialog opened from a window modal (Settings) never stacks a second modal
+ * and never lands inside the page. Under this context every dialog takes over
+ * the window's page area, with a Back button, and closing it brings the page
+ * back as it was.
+ */
+const DialogWindowContext = createContext<DialogWindowSlot | null>(null);
+
+const NO_TOP_DIALOG = { backLabel: '', id: null };
+
+/** The dialog on top of the window; the ones under it stay mounted, hidden. */
+const TopWindowDialogContext = createContext<{
+  backLabel: string;
+  id: string | null;
+}>(NO_TOP_DIALOG);
+
+/** The open window dialog: how its parts close it and name it. */
+const WindowDialogContext = createContext<{
   close: () => void;
+  id: string;
   titleId: string;
 } | null>(null);
 
 /**
- * The inline dialogs open inside a modal, each with its close handler. Escape
- * in the modal closes the last one on the page, and the modal itself only once
- * none is open.
+ * Set by the window inside a modal: hands Escape to its top dialog and says
+ * whether there was one, so Escape reaches the modal itself only once none is open.
  */
-const OpenInlineDialogsContext = createContext<Map<
-  HTMLElement,
-  () => void
+const CloseTopDialogContext = createContext<RefObject<
+  ((event: KeyboardEvent) => boolean) | null
 > | null>(null);
 
-function DialogInlineProvider({
+/** The mounted window, for dialogs whose React tree sits outside it. */
+interface OpenWindow {
+  slot: DialogWindowSlot;
+  top: { backLabel: string; id: string | null };
+}
+let openWindow: OpenWindow | null = null;
+const openWindowListeners = new Set<() => void>();
+
+function setOpenWindow(next: OpenWindow | null): void {
+  openWindow = next;
+  for (const listener of openWindowListeners) {
+    listener();
+  }
+}
+
+function subscribeToOpenWindow(listener: () => void): () => void {
+  openWindowListeners.add(listener);
+  return () => {
+    openWindowListeners.delete(listener);
+  };
+}
+
+/**
+ * The page area of a window modal. Place it inside the `DialogContent`: every
+ * dialog its children open, and every one under a `DialogWindowBridge`, shows
+ * here in place of them. The page stays mounted, so its state, scroll and
+ * drafts are there again after Back.
+ */
+function DialogWindow({
+  backLabel,
   children,
-  isInline = true,
 }: {
+  backLabel: string;
   children: ReactNode;
-  isInline?: boolean;
 }) {
+  const [outlet, setOutlet] = useState<HTMLElement | null>(null);
+  const [dialogs, setDialogs] = useState<
+    { id: string; onEscape: (event: KeyboardEvent) => void }[]
+  >([]);
+  const closeTopRef = use(CloseTopDialogContext);
+  const topDialog = dialogs.at(-1);
+  const topId = topDialog?.id ?? null;
+
+  const show = useCallback(
+    (id: string, onEscape: (event: KeyboardEvent) => void) => {
+      const opener = document.activeElement;
+      setDialogs((current) => [...current, { id, onEscape }]);
+      return () => {
+        setDialogs((current) => current.filter((dialog) => dialog.id !== id));
+        // Once the page is interactive again: an inert element takes no focus.
+        // Only while focus fell back to something around the opener (the modal,
+        // or the dialog now on top), not when an action already moved it.
+        requestAnimationFrame(() => {
+          if (
+            opener instanceof HTMLElement &&
+            opener.isConnected &&
+            document.activeElement?.contains(opener)
+          ) {
+            opener.focus({ preventScroll: true });
+          }
+        });
+      };
+    },
+    [],
+  );
+  const slot = useMemo(
+    () => (outlet ? { outlet, show } : null),
+    [outlet, show],
+  );
+  const top = useMemo(() => ({ backLabel, id: topId }), [backLabel, topId]);
+
+  // use-effect-audit: ignore publishes the window to dialogs outside its tree
+  useLayoutEffect(() => {
+    if (!slot) return;
+    setOpenWindow({ slot, top });
+  }, [slot, top]);
+  // use-effect-audit: ignore withdraws the window once it is gone
+  useLayoutEffect(
+    () => () => {
+      if (openWindow?.slot === slot) {
+        setOpenWindow(null);
+      }
+    },
+    [slot],
+  );
+
+  // use-effect-audit: ignore hands Escape of the surrounding modal to the top dialog
+  useLayoutEffect(() => {
+    if (!closeTopRef) return;
+    closeTopRef.current = (event) => {
+      topDialog?.onEscape(event);
+      return Boolean(topDialog);
+    };
+    return () => {
+      closeTopRef.current = null;
+    };
+  }, [closeTopRef, topDialog]);
+
   return (
-    <DialogInlineContext value={isInline}>
-      {/* A modal inside the exemption closes itself, never an enclosing inline dialog. */}
-      {isInline ? (
-        children
-      ) : (
-        <InlineDialogContext value={null}>{children}</InlineDialogContext>
-      )}
-    </DialogInlineContext>
+    <DialogWindowContext value={slot}>
+      <TopWindowDialogContext value={top}>
+        <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+          <div
+            className={cn(
+              'flex min-h-0 min-w-0 flex-1',
+              topId !== null && 'invisible',
+            )}
+            data-testid="dialog-window-page"
+            inert={topId !== null}
+          >
+            {children}
+          </div>
+          <div
+            className={cn(
+              'absolute inset-0 overflow-y-auto overscroll-contain',
+              topId === null && 'hidden',
+            )}
+            data-testid="dialog-window-outlet"
+            ref={setOutlet}
+          />
+        </div>
+      </TopWindowDialogContext>
+    </DialogWindowContext>
+  );
+}
+
+/**
+ * For dialogs mounted at the root of the app (confirm, upload, upgrade): while
+ * a window modal is open they take over its page area; otherwise they are the
+ * modals they always were.
+ */
+function DialogWindowBridge({ children }: { children: ReactNode }) {
+  const current = useSyncExternalStore(
+    subscribeToOpenWindow,
+    () => openWindow,
+    () => null,
+  );
+
+  return (
+    <DialogWindowContext value={current?.slot ?? null}>
+      <TopWindowDialogContext value={current?.top ?? NO_TOP_DIALOG}>
+        {children}
+      </TopWindowDialogContext>
+    </DialogWindowContext>
   );
 }
 
 function Dialog(props: ComponentProps<typeof DialogPrimitive.Root>) {
-  const isInline = use(DialogInlineContext);
-  const titleId = useId();
+  const slot = use(DialogWindowContext);
+  const id = useId();
 
-  if (!isInline) {
+  if (!slot) {
     return <DialogPrimitive.Root {...props} />;
   }
   if (!props.open) {
     return null;
   }
   return (
-    <InlineDialogContext
-      value={{ close: () => props.onOpenChange?.(false), titleId }}
+    <WindowDialogContext
+      value={{
+        close: () => props.onOpenChange?.(false),
+        id,
+        titleId: `${id}-title`,
+      }}
     >
       {props.children}
-    </InlineDialogContext>
+    </WindowDialogContext>
   );
 }
 
@@ -89,9 +240,9 @@ const DialogPortal: typeof DialogPrimitive.Portal = DialogPrimitive.Portal;
 function DialogClose(
   props: ComponentPropsWithRef<typeof DialogPrimitive.Close>,
 ) {
-  const inline = use(InlineDialogContext);
+  const windowDialog = use(WindowDialogContext);
 
-  if (!inline) {
+  if (!windowDialog) {
     return <DialogPrimitive.Close {...props} />;
   }
   const { asChild, onClick, ...rest } = props;
@@ -102,7 +253,7 @@ function DialogClose(
       onClick={(event) => {
         onClick?.(event);
         if (!event.defaultPrevented) {
-          inline.close();
+          windowDialog.close();
         }
       }}
     />
@@ -169,9 +320,8 @@ interface DialogContentProps
 
 const DialogSizeContext = createContext<DialogSize>('md');
 
-/** The default close control; each path places it in its top-right corner. */
 const CLOSE_BUTTON_CLASS_NAME =
-  "absolute right-0 top-0 rounded-md p-1 text-muted-foreground after:absolute after:-inset-2 after:content-[''] transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none";
+  "absolute right-4 top-4 rounded-md p-1 text-muted-foreground after:absolute after:-inset-2 after:content-[''] transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none";
 
 function DialogContent({
   ref,
@@ -182,27 +332,19 @@ function DialogContent({
   size = 'md',
   ...props
 }: DialogContentProps) {
-  const inline = use(InlineDialogContext);
+  const windowDialog = use(WindowDialogContext);
 
-  if (inline) {
+  if (windowDialog) {
     return (
-      <InlineDialogContent
-        aria-labelledby={inline.titleId}
-        className={className}
+      <WindowDialogContent
+        aria-labelledby={windowDialog.titleId}
         data-testid={(props as { 'data-testid'?: string })['data-testid']}
-        onClose={inline.close}
+        dialog={windowDialog}
+        onEscapeKeyDown={props.onEscapeKeyDown}
+        size={size}
       >
         {children}
-        {showCloseButton ? (
-          <button
-            className={CLOSE_BUTTON_CLASS_NAME}
-            onClick={inline.close}
-            type="button"
-          >
-            <CloseButtonLabel />
-          </button>
-        ) : null}
-      </InlineDialogContent>
+      </WindowDialogContent>
     );
   }
 
@@ -220,41 +362,74 @@ function DialogContent({
   );
 }
 
-/** The icon and screen-reader name both close buttons show. */
-function CloseButtonLabel() {
-  return (
-    <>
-      <X className="size-4" />
-      <span className="sr-only">Close</span>
-    </>
-  );
+/** The ref of the top dialog: React calls it when the dialog comes on top. */
+function focusDialog(section: HTMLElement | null): void {
+  if (section && !section.contains(document.activeElement)) {
+    section.focus({ preventScroll: true });
+  }
 }
 
-function InlineDialogContent({
+/** A dialog shown in its window: a Back button, then the dialog's own parts. */
+function WindowDialogContent({
   children,
-  onClose,
+  dialog,
+  onEscapeKeyDown,
+  size,
   ...props
 }: HTMLAttributes<HTMLElement> & {
   'data-testid'?: string;
-  onClose: () => void;
+  dialog: { close: () => void; id: string };
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
+  size: DialogSize;
 }) {
-  const openDialogs = use(OpenInlineDialogsContext);
+  const slot = use(DialogWindowContext);
+  const top = use(TopWindowDialogContext);
+  const escapeRef = useRef<(event: KeyboardEvent) => void>(null);
+  escapeRef.current = (event) => {
+    onEscapeKeyDown?.(event);
+    if (!event.defaultPrevented) {
+      dialog.close();
+    }
+  };
+  const { id } = dialog;
+  const show = slot?.show;
+  const isOnTop = top.id === id;
 
-  return (
+  // use-effect-audit: ignore takes over the window while mounted
+  useLayoutEffect(
+    () => show?.(id, (event) => escapeRef.current?.(event)),
+    [id, show],
+  );
+
+  if (!slot) {
+    return null;
+  }
+  return createPortal(
     <section
       {...props}
-      ref={(element) => {
-        if (!element || !openDialogs) return;
-        openDialogs.set(element, onClose);
-        return () => {
-          openDialogs.delete(element);
-        };
-      }}
-      className="relative flex flex-col gap-4"
-      data-dialog-inline=""
+      className={cn(
+        'mx-auto w-full flex-col gap-4 p-5 outline-none sm:p-6',
+        isOnTop ? 'flex' : 'hidden',
+        size !== 'full' && size !== 'window' && DIALOG_SIZE_CLASSES[size],
+      )}
+      data-dialog-window=""
+      hidden={!isOnTop}
+      ref={isOnTop ? focusDialog : undefined}
+      tabIndex={-1}
     >
+      <Button
+        className="-ml-2 self-start"
+        icon={<ArrowLeft aria-hidden="true" className="size-4" />}
+        label={top.backLabel}
+        onClick={dialog.close}
+        size={ButtonSize.SM}
+        type="button"
+        variant={ButtonVariant.GHOST}
+        withWrapper={false}
+      />
       {children}
-    </section>
+    </section>,
+    slot.outlet,
   );
 }
 
@@ -268,7 +443,7 @@ function ModalDialogContent({
   ...props
 }: DialogContentProps) {
   useModalContentGlobalSideEffectCleanup();
-  const [inlineDialogs] = useState(() => new Map<HTMLElement, () => void>());
+  const closeTopRef = useRef<((event: KeyboardEvent) => boolean) | null>(null);
 
   return (
     <DialogPortal>
@@ -288,28 +463,18 @@ function ModalDialogContent({
           {...props}
           onEscapeKeyDown={(event) => {
             props.onEscapeKeyDown?.(event);
-            // A dialog opened from another one comes later in the document.
-            const last = [...inlineDialogs.keys()]
-              .sort((a, b) =>
-                a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
-                  ? -1
-                  : 1,
-              )
-              .at(-1);
-            if (last && !event.defaultPrevented) {
+            if (!event.defaultPrevented && closeTopRef.current?.(event)) {
               event.preventDefault();
-              inlineDialogs.get(last)?.();
             }
           }}
         >
-          <OpenInlineDialogsContext value={inlineDialogs}>
+          <CloseTopDialogContext value={closeTopRef}>
             {children}
-          </OpenInlineDialogsContext>
+          </CloseTopDialogContext>
           {showCloseButton ? (
-            <DialogPrimitive.Close
-              className={cn(CLOSE_BUTTON_CLASS_NAME, 'right-4 top-4')}
-            >
-              <CloseButtonLabel />
+            <DialogPrimitive.Close className={CLOSE_BUTTON_CLASS_NAME}>
+              <X className="size-4" />
+              <span className="sr-only">Close</span>
             </DialogPrimitive.Close>
           ) : null}
         </DialogPrimitive.Content>
@@ -346,6 +511,10 @@ function DialogHeaderClose({
   ariaLabel?: string;
   className?: string;
 }) {
+  // In a window, Back closes the dialog.
+  if (use(WindowDialogContext)) {
+    return null;
+  }
   return (
     <DialogClose asChild>
       <Button
@@ -372,9 +541,9 @@ function DialogBody({
   ...props
 }: HTMLAttributes<HTMLDivElement> & { scrollable?: boolean }) {
   const sizePreset = use(DialogSizeContext);
-  // In place, the page scrolls; a dialog's body never scrolls on its own.
+  // In a window, its page area scrolls; a dialog's body never does on its own.
   const isScrollable =
-    !use(InlineDialogContext) &&
+    !use(WindowDialogContext) &&
     (scrollable || sizePreset === 'full' || sizePreset === 'window');
 
   return (
@@ -410,14 +579,14 @@ function DialogTitle({
   className,
   ...props
 }: ComponentPropsWithRef<typeof DialogPrimitive.Title>) {
-  const inline = use(InlineDialogContext);
+  const windowDialog = use(WindowDialogContext);
 
-  if (inline) {
+  if (windowDialog) {
     const { asChild: _asChild, ...rest } = props;
     return (
       <h2
         className={cn('text-base font-semibold leading-none', className)}
-        id={inline.titleId}
+        id={windowDialog.titleId}
         {...rest}
       />
     );
@@ -438,9 +607,9 @@ function DialogDescription({
   className,
   ...props
 }: ComponentPropsWithRef<typeof DialogPrimitive.Description>) {
-  const inline = use(InlineDialogContext);
+  const windowDialog = use(WindowDialogContext);
 
-  if (inline) {
+  if (windowDialog) {
     const { asChild: _asChild, ...rest } = props;
     return (
       <p className={cn('text-sm text-muted-foreground', className)} {...rest} />
@@ -468,9 +637,10 @@ export {
   DialogFooter,
   DialogHeader,
   DialogHeaderClose,
-  DialogInlineProvider,
   DialogOverlay,
   DialogPortal,
   DialogTitle,
   DialogTrigger,
+  DialogWindow,
+  DialogWindowBridge,
 };

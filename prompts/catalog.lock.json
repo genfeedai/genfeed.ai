@@ -18,19 +18,19 @@
     },
     {
       "path": "story-film-illustration/prompt.json",
-      "sha256": "f13d1361e9de6aca9a5216808c311d3b29fedac730895dd3174d8537e17a4c2c"
+      "sha256": "0b170f0bc1ccab1bbb1f225f9cdc9eb605985468a20099621fef396815b2920b"
     },
     {
       "path": "story-film-motion/prompt.json",
-      "sha256": "a0df489a0ed1cf76e414bdd2f2b23767f239a7e9fe9834dea010cd4461081048"
+      "sha256": "8df552206254c6ef357b1f210952e7b91ad7b693af1ceabca965e3af87d689a9"
+    },
+    {
+      "path": "story-film-poster/prompt.json",
+      "sha256": "ec1ba692bf450b4f6f03d076c8a344db57a22a2e2fd2755909da3a2847f73ebc"
     },
     {
       "path": "story-film-script/prompt.json",
-      "sha256": "f2e96bfbb6bcf02ee044676ced9b6dd5ef0495bb068211d8ecc3660019902318"
-    },
-    {
-      "path": "story-film-widescreen/prompt.json",
-      "sha256": "2a057f3e78aa42f141a03c606b781dfb65783b3072439272a6500446ad033172"
+      "sha256": "98811475704bf33894e89735fe54b842b42998257ea912db9e32e76ac2b3296b"
     },
     {
       "path": "story-radio-play/prompt.json",
@@ -82,7 +82,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "ccc8961785477efe0034e86f3176648f528f1fb2",
-  "sourceCommittedAt": "2026-12-25T22:30:36.000Z",
+  "sourceCommit": "ea7c80f272106756da452df4d80850d29a2d9cda",
+  "sourceCommittedAt": "2026-12-28T19:11:51.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

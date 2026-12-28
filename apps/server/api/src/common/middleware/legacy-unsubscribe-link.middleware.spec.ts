@@ -20,6 +20,12 @@ describe('createLegacyUnsubscribeLinkRewrite', () => {
     );
   });
 
+  it('prefixes the invitation link emails carry and keeps the token', () => {
+    expect(run('GET', '/accept-invitation?token=a_b-c')).toBe(
+      '/v1/accept-invitation?token=a_b-c',
+    );
+  });
+
   it('leaves other paths, methods and the prefixed path alone', () => {
     expect(run('POST', '/lifecycle-emails/unsubscribe?token=x')).toBe(
       '/lifecycle-emails/unsubscribe?token=x',

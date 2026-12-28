@@ -30,6 +30,7 @@ import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persi
 import type { GenerationCreditReservationRequest } from '@api/helpers/utils/credits/generation-credit-reservation.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { getProviderVideoInputLimits } from '@api/services/generation-brief/provider-video-input-limits';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type { GenerationBriefReference } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
@@ -55,6 +56,7 @@ const VIDEO_POPULATE = [
 @Injectable()
 export class VideoGenerationService {
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly completionService: VideoGenerationCompletionService,
     private readonly creditsService: VideoGenerationCreditsService,
     private readonly executionService: VideoGenerationExecutionService,
@@ -117,6 +119,10 @@ export class VideoGenerationService {
         runReferences
       )
         throw new BadRequestException({ code: 'CRUN_INVALID_INPUT' });
+      await this.generationKinds.assertGenerationKindAllowed(
+        user.organizationId,
+        'video',
+      );
       return this.crun.generate(user, createVideoDto, request);
     }
     const resolved = await this.preparationService.resolve(
@@ -130,6 +136,10 @@ export class VideoGenerationService {
       onCreditsPrepared,
     );
     if (replay) return replay;
+    await this.generationKinds.assertGenerationKindAllowed(
+      user.organizationId,
+      'video',
+    );
     const context = await this.preparationService.prepare(
       resolved,
       placeholderScope,

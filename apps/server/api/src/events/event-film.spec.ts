@@ -104,7 +104,7 @@ describe('story film contracts', () => {
       sceneCount,
       items: [
         ...Array.from({ length: sceneCount }, (_, position) =>
-          ['speech', 'still', 'wide', 'clip', 'wideClip'].map((kind) => ({
+          ['speech', 'still', 'clip'].map((kind) => ({
             id: `${kind}${position}`,
             position,
             kind,
@@ -129,17 +129,17 @@ describe('story film contracts', () => {
           },
         },
       });
-      for (const [tv, shot] of [
-        [false, 'clip'],
-        [true, 'wideClip'],
-      ] as const) {
+      for (const tv of [false, true]) {
         const { snapshot } = filmRender(order, 'A & B', 'https://cdn.test', tv);
         const { fps, width } = snapshot.settings;
         const [pictures, voices] = snapshot.tracks;
         expect(width).toBe(tv ? 1920 : 1080);
-        // Only shots of this film's own format, never a picture.
+        // Both films crop the same square shots, and never show a picture.
         expect(pictures.clips.map(({ id }) => id)).toEqual(
-          Array.from({ length: scenes }, (_, i) => `${shot}${i}`),
+          Array.from({ length: scenes }, (_, i) => `clip${i}`),
+        );
+        expect(pictures.clips.every((clip) => clip.placement === 'fill')).toBe(
+          true,
         );
         expect(pictures.clips.some((clip) => clip.mediaType === 'image')).toBe(
           false,
@@ -186,13 +186,13 @@ describe('story film contracts', () => {
       last.startFrame + last.durationFrames,
     );
   });
-  it('makes no film when a shot of its own format is missing', () => {
+  it('makes no film when a shot is missing', () => {
     const order = shoot(3);
-    order.items = order.items.filter(({ id }) => id !== 'wideClip1');
-    expect(() => filmRender(order, 'A & B', 'https://cdn.test', true)).toThrow(
-      'Missing film shot',
-    );
-    expect(() => filmRender(order, 'A & B', 'https://cdn.test')).not.toThrow();
+    order.items = order.items.filter(({ id }) => id !== 'clip1');
+    for (const tv of [false, true])
+      expect(() => filmRender(order, 'A & B', 'https://cdn.test', tv)).toThrow(
+        'Missing film shot',
+      );
   });
   it('credits an attribution-licensed score under the closing names', () => {
     const order = shoot(12);

@@ -1,17 +1,23 @@
 {
   "board": {
     "bulk": {
+      "cancel": "Annuler les publications",
       "clearSelection": "Effacer la sélection",
-      "delete": "Supprimer",
       "scheduleNextSlot": "Planifier au prochain créneau",
       "scheduleNextSlotError": "Impossible de planifier cette publication au prochain créneau disponible",
-      "selectedCount": "{count, plural, one {# sélectionné} other {# sélectionnés}}"
+      "selectedCount": "{count, plural, one {# sélectionné} other {# sélectionnés}}",
+      "cancelKeep": "{count, plural, one {Garder la publication} other {Garder les publications}}",
+      "cancelConfirm": "{count, plural, one {Annuler la publication} other {Annuler # publications}}",
+      "cancelTitle": "{count, plural, one {Annuler cette publication ?} other {Annuler # publications ?}}",
+      "cancelMessage": "{count, plural, one {Elle ne sera pas publiée. Vous pourrez la rouvrir plus tard.} other {Elles ne seront pas publiées. Vous pourrez les rouvrir plus tard.}}"
     },
     "columns": {
+      "attention": "Besoin de vous",
+      "cancelled": "Annulé",
       "draft": "Brouillon",
-      "failed": "Échec",
+      "other": "Autre",
       "published": "Publié",
-      "review": "En attente de relecture",
+      "review": "Relecture",
       "reviewLink": "Ouvrir la file de relecture",
       "scheduled": "Planifié"
     },
@@ -19,7 +25,49 @@
     "dropBlocked": "Cette publication ne peut pas être déplacée pour le moment",
     "dropMissingSchedule": "Cette publication n’a pas de date planifiée vers laquelle la déplacer",
     "dropRefused": "Cette colonne ne peut pas être modifiée en faisant glisser une carte",
-    "loadError": "Impossible de charger le tableau des publications"
+    "loadError": "Impossible de charger le tableau",
+    "empty": {
+      "attention": "Rien ne vous attend",
+      "draft": "Aucun brouillon",
+      "review": "Rien à relire",
+      "scheduled": "Rien de planifié",
+      "published": "Rien de publié pour l’instant"
+    },
+    "reasons": {
+      "failed": "Échec",
+      "failedWith": "Échec : {message}",
+      "fixConnection": "Échec : reconnectez {platform}",
+      "fixContent": "Échec : modifiez le texte ou les médias",
+      "fixCredits": "Échec : ajoutez des crédits",
+      "fixDuplicate": "Échec : déjà publié",
+      "fixManual": "Échec : publiez-le vous-même sur {platform}",
+      "fixParent": "Échec : corrigez la première publication",
+      "fixQuota": "Échec : limite de {platform} atteinte"
+    },
+    "statuses": {
+      "approved": "Approuvé",
+      "archived": "Archivé",
+      "partiallyPublished": "Publié en partie",
+      "paused": "En pause",
+      "pending": "En attente",
+      "private": "Privé",
+      "processing": "En cours de traitement",
+      "proposed": "Proposé",
+      "publishing": "Publication en cours",
+      "queued": "En file d’attente",
+      "readyForReview": "En attente d’approbation",
+      "unlisted": "Non répertorié"
+    },
+    "saveError": "Impossible d’enregistrer cette modification",
+    "loading": "Chargement des publications",
+    "noChannel": "Pas encore de canal",
+    "channelIssue": "Vérifier {channels}",
+    "openPost": "Ouvrir {title}",
+    "selectPost": "Sélectionner {title}",
+    "dropNeedsDate": "Choisissez d’abord une nouvelle date pour cette publication",
+    "dropNeedsReview": "Cette publication attend une validation. Validez-la d’abord",
+    "channelFailed": "{channel} : échec",
+    "channelCheck": "{channel} : à vérifier"
   },
   "composer": {
     "account": "Compte de publication",
@@ -265,8 +313,6 @@
         "kKey": "k",
         "rKey": "r"
       },
-      "nextAt": "Prochaine à {time}",
-      "noMedia": "Aucun média",
       "open": "Ouvrir la publication",
       "openVariations": "Ouvrir les variantes de la publication",
       "outcome": {
@@ -274,7 +320,6 @@
         "pending": "{count, plural, one {# en attente} other {# en attente}}",
         "published": "{count, plural, one {# publiée} other {# publiées}}"
       },
-      "overflow": "+{count}",
       "segments": {
         "all": "Toutes",
         "draft": "Brouillon",

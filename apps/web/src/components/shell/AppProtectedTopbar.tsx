@@ -12,8 +12,8 @@ import AppTopbarFrame from '@/components/shell/AppTopbarFrame';
 import GenerationToasts from '@/components/shell/GenerationToasts';
 import TopbarAppsMenu from '@/components/shell/TopbarAppsMenu';
 import TopbarPanelHeader from '@/components/shell/TopbarPanelHeader';
-import TopbarPanelToggles from '@/components/shell/TopbarPanelToggles';
-import { ShellPanelToggleSlot } from '@/components/shell/topbar-leading/shell-panel-toggle.context';
+import { useSidePanel } from '@/components/side-panel/side-panel.context';
+import TopbarSidePanelToggle from '@/components/side-panel/TopbarSidePanelToggle';
 import TopbarBreadcrumbs from '@/components/topbars/breadcrumbs/TopbarBreadcrumbs';
 import CreditsLiveSync from '@/components/topbars/credits-bar/CreditsLiveSync';
 import TopbarCreditsStatus from '@/components/topbars/credits-bar/TopbarCreditsStatus';
@@ -57,6 +57,7 @@ function AppProtectedTopbarContent({
   orgSlug,
 }: AppProtectedTopbarProps = {}) {
   const pathname = usePathname();
+  const isPageCovered = useSidePanel()?.isFullWidth ?? false;
   const breadcrumbLeaf = useBreadcrumbLeaf();
   const isAppsRoute = pathname?.split('/').filter(Boolean)[2] === 'apps';
   const translateApps = useTranslations('common.apps');
@@ -86,14 +87,11 @@ function AppProtectedTopbarContent({
       isBesideMenu={isBesideMenu}
       isBreadcrumbOnPhone={isAppsRoute || Boolean(breadcrumbLeaf)}
       isMenuOpen={isMenuOpen}
+      isPageCovered={isPageCovered}
       onMenuToggle={onMenuToggle}
       panel={
         <TopbarPanelHeader>
-          {/* The side panel's Notifications, Chat and Context toggles (⌘J opens Chat). */}
-          <TopbarPanelToggles isAdminChrome={isAdminChrome} />
-
-          {/* A page's own panel controls (the Agent's right column) end the bar. */}
-          <ShellPanelToggleSlot />
+          <TopbarSidePanelToggle isAdminChrome={isAdminChrome} />
         </TopbarPanelHeader>
       }
       scope={

@@ -13,6 +13,7 @@ import { ReplicateService } from '@api/services/integrations/replicate/services/
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { runFalWithReplicateBackup } from '@api/services/media-generation/replicate-backup';
 import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { requireRelationId } from '@api/shared/utils/relation-id/relation-id.util';
 import {
   CredentialPlatform,
@@ -83,6 +84,7 @@ export class AiInfluencerService {
   private readonly constructorName: string = String(this.constructor.name);
 
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly personasService: PersonasService,
     private readonly ingredientsService: IngredientsService,
     private readonly falService: FalService,
@@ -452,7 +454,14 @@ export class AiInfluencerService {
   /**
    * Generate an image via fal.ai, or Replicate when our fal account is empty.
    */
-  async generateImage(config: ImageGenerationConfig): Promise<string> {
+  async generateImage(
+    organizationId: string,
+    config: ImageGenerationConfig,
+  ): Promise<string> {
+    await this.generationKinds.assertGenerationKindAllowed(
+      organizationId,
+      'image',
+    );
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(caller, {
       hasLora: Boolean(config.loraPath),

@@ -182,18 +182,6 @@ describe('ProtectedProviders', () => {
     expect(container.firstChild).toBeTruthy();
   });
 
-  it('conditionally wraps AssetSelectionProvider', async () => {
-    render(
-      <ProtectedProviders includeAssetSelectionProvider={false}>
-        <span data-testid="child">no-assets</span>
-      </ProtectedProviders>,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByTestId('child')).toHaveTextContent('no-assets');
-    });
-  });
-
   it('does not render protected children until a jwt token is available', async () => {
     useAuthMock.mockReturnValue({
       getToken: vi.fn().mockResolvedValue(null),

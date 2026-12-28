@@ -31,6 +31,7 @@ import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authori
 import type { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { PublicClipperToolStoreService } from '@api/services/public-clipper-tool/public-clipper-tool-store.service';
 import { WhisperService } from '@api/services/whisper/whisper.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
@@ -263,6 +264,7 @@ describe('Clipper workflow engine execution', () => {
       engine.runner,
     ).onModuleInit();
     new ClipperGenerationService(
+      generationKindsWithOff(),
       results as unknown as ClipperResultsService,
       {
         getProvider: () => avatarProvider,

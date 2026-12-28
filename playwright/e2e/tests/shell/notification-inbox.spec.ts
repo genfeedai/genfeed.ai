@@ -7,6 +7,7 @@ import {
   test,
 } from '../../fixtures/auth.fixture';
 import { orgPath } from '../../utils/app-chrome';
+import { sidePanelToggle } from '../../utils/side-panel';
 
 // Browser UI proof uses mocked HTTP. Recipient isolation is proven separately with real Postgres.
 async function mockInbox(page: Page, label: string, slug: string) {
@@ -219,29 +220,28 @@ for (const fixture of [
     });
     await mockInbox(page, fixture.label, fixture.slug);
     await page.goto(`/${fixture.slug}/~${APP_ROUTES.APPS.ROOT}`);
-    // The bell opens the inbox in the right drawer (a bottom sheet on a
-    // phone), not a dropdown, and is the only control that closes it.
-    const trigger = page.getByRole('button', {
-      name: 'Open notifications, 1 unread',
-    });
-    await expect(trigger).toBeVisible();
-    await trigger.focus();
+    // The inbox is a tab of the side panel (a drawer on a phone). While the
+    // panel is closed its toggle carries the unread count.
+    const toggle = sidePanelToggle(page);
+    await expect(toggle).toHaveAccessibleName(
+      'Open Side Panel, 1 unread notification',
+    );
+    await expect(page.getByTestId('side-panel-unread-dot')).toBeVisible();
+    await toggle.focus();
     await page.keyboard.press('Enter');
+    await expect(page.getByTestId('side-panel-list')).toBeFocused();
+    await page.keyboard.press('n');
     const inbox = page.getByRole('region', {
       exact: true,
       name: 'Notifications',
     });
     await expect(inbox).toBeVisible();
     if (fixture.isSheet) {
-      // The phone sheet is a modal dialog: the page behind it, bell included,
-      // is hidden from the accessibility tree until the sheet closes.
       await expect(
-        page.getByRole('dialog', { name: 'Notifications' }),
+        page.getByRole('dialog', { name: 'Side Panel' }),
       ).toBeVisible();
     } else {
-      await expect(
-        page.getByRole('button', { name: 'Close notifications, 1 unread' }),
-      ).toHaveAttribute('aria-expanded', 'true');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     }
     const alertRow = inbox
       .getByTestId('notification-inbox-row')
@@ -264,26 +264,23 @@ for (const fixture of [
         .getByRole('button', { name: 'Close', exact: true })
         .click();
     }
-    // The drawer stays open behind the error dialog.
+    // The panel stays open behind the error dialog.
     await expect(inbox).toBeVisible();
     await expect(inlineError).toBeVisible();
-    // The settings page behind the drawer has its own Retry buttons.
+    // The settings page behind the panel has its own Retry buttons.
     await inbox.getByRole('button', { name: 'Retry', exact: true }).click();
-    if (fixture.isSheet) {
-      await expect(
-        inbox.getByRole('button', { exact: true, name: 'Mark read' }),
-      ).toHaveCount(0);
-    } else {
-      await expect(
-        page.getByRole('button', { name: 'Close notifications, 0 unread' }),
-      ).toBeVisible();
-    }
+    await expect(
+      inbox.getByRole('button', { exact: true, name: 'Mark read' }),
+    ).toHaveCount(0);
     await expect(alertRow).toHaveCount(0);
     await page.reload();
-    await expect(inbox).toBeHidden();
-    await page
-      .getByRole('button', { name: 'Open notifications, 0 unread' })
-      .click();
+    // A desktop panel comes back as it was; a phone drawer stays closed.
+    if (fixture.isSheet) {
+      await expect(inbox).toBeHidden();
+      await expect(toggle).toHaveAccessibleName('Open Side Panel');
+      await toggle.click();
+    }
+    await expect(inbox).toBeVisible();
     const showRead = inbox.getByRole('button', {
       name: 'Show read notifications',
     });

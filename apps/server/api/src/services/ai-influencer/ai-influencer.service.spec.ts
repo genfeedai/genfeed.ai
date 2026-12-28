@@ -1,6 +1,7 @@
 import { AiInfluencerService } from '@api/services/ai-influencer/ai-influencer.service';
 import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { FileInputType, IngredientStatus } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -17,6 +18,7 @@ describe('AiInfluencerService.createIngredientRecord', () => {
   };
 
   const service = new AiInfluencerService(
+    generationKindsWithOff(),
     {} as never,
     ingredientsService as never,
     {} as never,
@@ -112,6 +114,7 @@ describe('AiInfluencerService.generateCaption brand rules', () => {
   };
   const build = (harnessService: unknown) =>
     new AiInfluencerService(
+      generationKindsWithOff(),
       {} as never,
       {} as never,
       {} as never,
@@ -176,6 +179,7 @@ describe('AiInfluencerService.generateCaption brand rules', () => {
 describe('AiInfluencerService.generateImage', () => {
   it("draws the persona's picture on Replicate when our fal account is empty", async () => {
     const service = new AiInfluencerService(
+      generationKindsWithOff(),
       {} as never,
       {} as never,
       {
@@ -199,7 +203,7 @@ describe('AiInfluencerService.generateImage', () => {
     );
 
     await expect(
-      service.generateImage({
+      service.generateImage('org-1', {
         height: 1024,
         loraPath: 'https://files.example/mika.safetensors',
         prompt: 'a photo of mika',
