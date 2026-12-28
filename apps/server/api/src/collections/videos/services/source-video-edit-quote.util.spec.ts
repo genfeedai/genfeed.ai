@@ -9,18 +9,19 @@ import { sourceVideoEditSeconds } from './source-video-edit.util';
 import { quoteSourceVideoEdit } from './source-video-edit-quote.util';
 
 const owned = { brandId: 'brand', isDeleted: false, organizationId: 'org' };
+const adMetadata = {
+  duration: 15,
+  extension: MetadataExtension.MP4,
+  height: 1280,
+  size: 1_000_000,
+  width: 720,
+};
 const rows = [
   {
     ...owned,
     category: IngredientCategory.VIDEO,
     id: 'ad',
-    metadata: {
-      duration: 15,
-      extension: MetadataExtension.MP4,
-      height: 1280,
-      size: 1_000_000,
-      width: 720,
-    },
+    metadata: adMetadata,
     s3Key: 'video/ad',
   },
   {
@@ -109,7 +110,7 @@ describe('source-video edit quote', () => {
       const [ad] = rows;
       deps.ingredients.findOne.mockResolvedValueOnce({
         ...ad,
-        metadata: { ...ad.metadata, duration: stored },
+        metadata: { ...adMetadata, duration: stored },
       } as never);
       await quoteSourceVideoEdit(deps as never, {
         ...input,
