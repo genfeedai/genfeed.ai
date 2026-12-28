@@ -659,8 +659,7 @@
   },
   "strategyStatus": {
     "emptyDescription": "Create one in the configuration above.",
-    "emptyTitle": "No strategy configured yet",
-    "enableStrategy": "Enable strategy"
+    "emptyTitle": "No strategy configured yet"
   },
   "contentCalendarCard": {
     "openCalendar": "Open calendar"

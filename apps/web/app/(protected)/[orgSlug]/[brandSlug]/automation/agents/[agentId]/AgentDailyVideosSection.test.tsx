@@ -8,8 +8,8 @@ import {
 } from '@testing-library/react';
 import { createContext, type ReactNode, useContext } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AgentDailyVideoPlan } from '@/features/automation/props/agent-daily-video-budget-card.props';
-import AgentDailyVideoBudgetCard from './AgentDailyVideoBudgetCard';
+import type { AgentDailyVideoPlan } from '@/features/automation/props/agent-daily-videos-section.props';
+import AgentDailyVideosSection from './AgentDailyVideosSection';
 
 const update = vi.hoisted(() => vi.fn());
 const notifications = vi.hoisted(() => ({
@@ -81,10 +81,10 @@ vi.mock('@ui/primitives/select', () => ({
 function renderCard(plan: Partial<AgentDailyVideoPlan> = {}) {
   const onSaved = vi.fn().mockResolvedValue(undefined);
   render(
-    <AgentDailyVideoBudgetCard
+    <AgentDailyVideosSection
       agentId="agent-1"
       onSaved={onSaved}
-      strategy={{ dailyCreditBudget: 100, ...plan }}
+      strategy={plan}
     />,
   );
   return onSaved;
@@ -96,11 +96,10 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('AgentDailyVideoBudgetCard', () => {
+describe('AgentDailyVideosSection', () => {
   it.each([
     ['5', { videosPerDay: 5 }],
     ['Off', { videosPerDay: 0 }],
-    ['$5', { dailyCreditBudget: 500 }],
     ['User-generated (UGC)', { videoPreset: 'ugc' }],
     ['Agent decides', { videoPreset: null }],
   ])('saves %s on its own', async (name, expected) => {
@@ -110,12 +109,6 @@ describe('AgentDailyVideoBudgetCard', () => {
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
     expect(update.mock.calls).toEqual([['agent-1', expected]]);
-  });
-
-  it('keeps a budget that is not one of the choices visible', () => {
-    renderCard({ dailyCreditBudget: 250 });
-
-    expect(screen.getByRole('option', { name: '$2.50' })).toBeVisible();
   });
 
   it('says every video waits for approval once the plan is on', () => {

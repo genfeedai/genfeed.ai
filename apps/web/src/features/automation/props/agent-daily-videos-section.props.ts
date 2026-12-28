@@ -3,10 +3,10 @@ import type { AgentStrategy } from '@services/automation/agent-strategies.servic
 /** The daily video plan a member sets on the agent page. */
 export type AgentDailyVideoPlan = Pick<
   AgentStrategy,
-  'dailyCreditBudget' | 'videoPreset' | 'videosPerDay'
+  'videoPreset' | 'videosPerDay'
 >;
 
-export interface AgentDailyVideoBudgetCardProps {
+export interface AgentDailyVideosSectionProps {
   agentId: string;
   onSaved: () => Promise<void>;
   strategy: AgentDailyVideoPlan;

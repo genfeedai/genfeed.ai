@@ -375,7 +375,6 @@
     "packages/agent/src/components/AgentCliTerminal.tsx": 5,
     "packages/agent/src/components/AgentComposerStatusStack.tsx": 1,
     "packages/agent/src/components/AgentPanel.tsx": 1,
-    "packages/agent/src/components/AgentStrategyConfig.tsx": 1,
     "packages/agent/src/components/AgentWorkObjectEditor.tsx": 2,
     "packages/agent/src/components/AgentWorkObjects.tsx": 2,
     "packages/agent/src/components/blocks/DynamicBlockGrid.tsx": 1,
