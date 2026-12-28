@@ -101,7 +101,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/organizations/services/organizations.service.spec.ts',
   'apps/server/api/src/collections/outliers/services/breakout-text-output-generation.service.spec.ts',
   'apps/server/api/src/collections/outreach-campaigns/services/outreach-campaign-target-operations.service.spec.ts',
-  'apps/server/api/src/collections/posts/services/post-generation.service.spec.ts',
   'apps/server/api/src/collections/prompts/services/prompt-transformation.service.spec.ts',
   'apps/server/api/src/collections/referrals/services/referrals.service.spec.ts',
   'apps/server/api/src/collections/rss-sources/services/rss-sources.service.spec.ts',
