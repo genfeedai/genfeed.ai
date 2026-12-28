@@ -24,6 +24,11 @@ const mocks = vi.hoisted(() => ({
   switchOrganization: vi.fn(),
 }));
 
+const capture = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/analytics')>()),
+  captureAnalyticsEvent: capture,
+}));
 vi.mock('next/navigation', () => ({
   usePathname: () => '/onboarding/plans',
   useRouter: () => ({ replace: mocks.replace }),
@@ -59,8 +64,18 @@ vi.mock('next-intl', async () => {
 });
 
 vi.mock('next/link', () => ({
-  default: ({ children, href }: { children: ReactNode; href: string }) => (
-    <a href={href}>{children}</a>
+  default: ({
+    children,
+    href,
+    onClick,
+  }: {
+    children: ReactNode;
+    href: string;
+    onClick?: () => void;
+  }) => (
+    <a href={href} onClick={onClick}>
+      {children}
+    </a>
   ),
 }));
 
@@ -128,6 +143,7 @@ describe('PlansContent', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.removeItem(ONBOARDING_STORAGE_KEYS.selectedPlan);
+    sessionStorage.clear();
     mocks.search = '';
     mocks.getMyOrganizations.mockResolvedValue(
       organizationsActiveOn('org_acme'),
@@ -213,6 +229,31 @@ describe('PlansContent', () => {
           stripePriceId: 'price_pro',
         }),
       ),
+    );
+  });
+
+  it('reports the page once a session, and leaving it for the drafts as skipped', () => {
+    renderPlans().unmount();
+    renderPlans();
+    expect(capture.mock.calls).toEqual([
+      ['onboarding_step', { action: 'entered', step: 'plans' }],
+    ]);
+    fireEvent.click(screen.getByRole('link', { name: 'Read my drafts first' }));
+    expect(capture).toHaveBeenLastCalledWith('onboarding_step', {
+      action: 'skipped',
+      step: 'plans',
+    });
+  });
+
+  it('reports a checkout that did not open', async () => {
+    mocks.openCheckout.mockRejectedValue(new Error('refused'));
+    renderPlans();
+    fireEvent.click(screen.getByRole('button', { name: 'Pay $5' }));
+    await waitFor(() =>
+      expect(capture).toHaveBeenLastCalledWith('onboarding_step', {
+        action: 'failed',
+        step: 'plans',
+      }),
     );
   });
 
