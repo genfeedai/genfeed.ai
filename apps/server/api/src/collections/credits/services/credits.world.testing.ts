@@ -27,6 +27,7 @@ import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 import type { ModuleRef } from '@nestjs/core';
+import { vi } from 'vitest';
 
 export const ORG = 'org-1';
 /** Another organization that pays from the same wallet. */
