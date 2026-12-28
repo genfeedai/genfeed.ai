@@ -1572,6 +1572,28 @@ describe('compileRemainingVideoGenerationBrief', () => {
     });
   });
 
+  it('keeps the first picture on a model without a start-frame input', () => {
+    const result = compileRemainingVideoGenerationBrief({
+      brief: videoGenerationBriefSchema.parse({
+        constraints: [],
+        fidelityMode: 'guided',
+        intent: { objective: 'a street' },
+        mediaKind: 'video',
+        output: {},
+        references: [
+          { assetId: 'main', role: 'first_frame' },
+          { assetId: 'side', role: 'subject' },
+        ],
+        version: 1,
+      }),
+      family: familyFor(MODEL_KEYS.HIGGSFIELD_CINEMA_STUDIO),
+      modelKey: MODEL_KEYS.HIGGSFIELD_CINEMA_STUDIO,
+    });
+
+    expect(result.dispatch).toMatchObject({ image_urls: ['main', 'side'] });
+    expect(result.omittedSignals).toBeUndefined();
+  });
+
   it('matches the requested resolution to the catalog spelling in any case', () => {
     const brief = videoGenerationBriefSchema.parse({
       constraints: [],

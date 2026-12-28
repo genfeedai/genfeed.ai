@@ -173,7 +173,9 @@ describe('FLUX generation source admission', () => {
       handles: ['character'],
       personasService: {
         resolveCharacterHandles: async () => ({
-          resolvedIngredientIds: ['character-image'],
+          characters: [
+            { handle: 'character', ingredientIds: ['character-image'] },
+          ],
           unresolvedHandles: [],
         }),
       },
@@ -191,7 +193,7 @@ describe('FLUX generation source admission', () => {
       handles: ['character'],
       personasService: {
         resolveCharacterHandles: async () => ({
-          resolvedIngredientIds: [references[0]],
+          characters: [{ handle: 'character', ingredientIds: [references[0]] }],
           unresolvedHandles: [],
         }),
       },
@@ -210,7 +212,7 @@ describe('FLUX generation source admission', () => {
       handles: ['anna'],
       personasService: {
         resolveCharacterHandles: async () => ({
-          resolvedIngredientIds: characterImages,
+          characters: [{ handle: 'anna', ingredientIds: characterImages }],
           unresolvedHandles: [],
         }),
       },
@@ -224,37 +226,58 @@ describe('FLUX generation source admission', () => {
 });
 
 describe('character references across handles', () => {
-  it('keeps earlier handles first and caps the flat list by the model limit', async () => {
+  const pictures = (name: string, count: number) =>
+    Array.from({ length: count }, (_, index) => `${name}-${index}`);
+  const personasService = (characters: Record<string, number>) => ({
+    resolveCharacterHandles: async () => ({
+      characters: Object.entries(characters).map(([handle, count]) => ({
+        handle,
+        ingredientIds: pictures(handle, count),
+      })),
+      unresolvedHandles: [],
+    }),
+  });
+
+  it('never lets a character with many pictures push out the next one', async () => {
     const result = await resolveGenerationReferences({
       ctx: context,
       handles: ['anna', 'bob'],
-      personasService: {
-        resolveCharacterHandles: async () => ({
-          resolvedIngredientIds: [
-            'anna-0',
-            'anna-1',
-            'anna-2',
-            'anna-3',
-            'anna-4',
-            'anna-5',
-            'bob-0',
-            'bob-1',
-            'bob-2',
-          ],
-          unresolvedHandles: [],
-        }),
-      },
+      personasService: personasService({ anna: 14, bob: 2 }),
     });
-    expect(result.error).toBeUndefined();
     expect(result.references).toEqual([
-      'anna-0',
-      'anna-1',
-      'anna-2',
-      'anna-3',
-      'anna-4',
-      'anna-5',
-      'bob-0',
-      'bob-1',
+      ...pictures('anna', 6),
+      ...pictures('bob', 2),
+    ]);
+    expect(result.notices).toEqual([
+      'The model takes 8 reference images here, so 6 of 14 pictures of @anna were sent.',
+    ]);
+  });
+
+  it('says nothing when every picture fits', async () => {
+    const result = await resolveGenerationReferences({
+      ctx: context,
+      handles: ['anna', 'bob'],
+      personasService: personasService({ anna: 3, bob: 2 }),
+    });
+    expect(result.references).toEqual([
+      ...pictures('anna', 3),
+      ...pictures('bob', 2),
+    ]);
+    expect(result.notices).toEqual([]);
+  });
+
+  it('reports the caller images a one-image model has no room for', async () => {
+    const result = await resolveGenerationReferences({
+      ctx: context,
+      explicitReferences: ['product'],
+      handles: ['anna'],
+      modelKey: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_KONTEXT_PRO,
+      personasService: personasService({ anna: 2 }),
+    });
+    expect(result.references).toEqual(['anna-0']);
+    expect(result.notices).toEqual([
+      'The model takes 1 reference image here, so 1 of 2 pictures of @anna was sent.',
+      'The model takes 1 reference image here, so 1 of your other reference images was not sent.',
     ]);
   });
 });

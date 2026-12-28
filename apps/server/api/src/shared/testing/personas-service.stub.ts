@@ -9,6 +9,7 @@ import { vi } from 'vitest';
 export function personasServiceStub(): PersonasService {
   return {
     resolveCharacterHandles: vi.fn().mockResolvedValue({
+      characters: [],
       resolvedIngredientIds: [],
       unresolvedHandles: [],
     }),

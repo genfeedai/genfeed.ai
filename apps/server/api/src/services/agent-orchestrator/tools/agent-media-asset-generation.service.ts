@@ -287,6 +287,7 @@ export class AgentMediaAssetGenerationService {
       scopedPrompt.receipt,
       'image',
       response,
+      resolvedReferences.notices,
     );
   }
 
@@ -460,13 +461,16 @@ export class AgentMediaAssetGenerationService {
     );
     const imageUrl =
       (params.imageUrl as string | undefined) || ctx.attachmentUrls?.[0];
-    const resolvedReferences = await resolveGenerationReferences({
-      ctx,
-      explicitReferences: params.references,
-      handles: params.characterHandles,
-      modelKey: requestedModel,
-      personasService: this.personasService,
-    });
+    const resolveReferences = (modelKey: string | undefined) =>
+      resolveGenerationReferences({
+        ctx,
+        explicitReferences: params.references,
+        handles: params.characterHandles,
+        modelKey,
+        personasService: this.personasService,
+        startFrame: imageUrl,
+      });
+    let resolvedReferences = await resolveReferences(requestedModel);
     if (resolvedReferences.error) {
       return resolvedReferences.error;
     }
@@ -486,6 +490,23 @@ export class AgentMediaAssetGenerationService {
     const endFrame =
       typeof params.endFrame === 'string' ? params.endFrame : undefined;
     const sourceVideoId = readOptionalString(params.sourceVideoId);
+    const model = await resolveAgentVideoModel(
+      this.mediaTaskModel,
+      ctx,
+      requestedModel,
+      {
+        endFrame,
+        references: [imageUrl, ...resolvedReferences.references],
+        sourceVideoId,
+      },
+    );
+    // A saved default can take fewer pictures than the first pass assumed.
+    if (model !== requestedModel) {
+      resolvedReferences = await resolveReferences(model);
+      if (resolvedReferences.error) {
+        return resolvedReferences.error;
+      }
+    }
     const body = this.buildVideoBody({
       aspectRatio,
       audioUrl,
@@ -499,16 +520,7 @@ export class AgentMediaAssetGenerationService {
       extraReferences: resolvedReferences.references,
       imageUrl,
       isDraft: params.isDraft === true,
-      model: await resolveAgentVideoModel(
-        this.mediaTaskModel,
-        ctx,
-        requestedModel,
-        {
-          endFrame,
-          references: [imageUrl, ...resolvedReferences.references],
-          sourceVideoId,
-        },
-      ),
+      model,
       params,
       prompt,
       requestedSkillSlugs: params.requestedSkillSlugs,
@@ -580,6 +592,7 @@ export class AgentMediaAssetGenerationService {
       scopedPrompt.receipt,
       'video',
       response,
+      resolvedReferences.notices,
     );
   }
 
@@ -906,12 +919,14 @@ export class AgentMediaAssetGenerationService {
       | undefined,
     kind: 'image' | 'video',
     response: Record<string, unknown>,
+    notices: readonly string[],
   ): AgentToolResult {
     return {
       ...result,
       data: {
         ...(result.data ?? {}),
         kind,
+        ...(notices.length > 0 ? { notice: notices.join(' ') } : {}),
         ...readMediaGenerationHarnessFields(response),
         ...(receipt ? { contextReceipt: receipt } : {}),
       },

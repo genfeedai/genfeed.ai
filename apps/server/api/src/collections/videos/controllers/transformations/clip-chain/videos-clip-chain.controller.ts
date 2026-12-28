@@ -237,7 +237,7 @@ export class VideosClipChainController {
             organizationId,
             path: 'video-clip-chain',
           })
-        : { resolvedIngredientIds: [], unresolvedHandles: [] };
+        : { characters: [], resolvedIngredientIds: [], unresolvedHandles: [] };
     if (resolvedHandles.unresolvedHandles.length > 0) {
       throw new NotFoundException(
         'Character',

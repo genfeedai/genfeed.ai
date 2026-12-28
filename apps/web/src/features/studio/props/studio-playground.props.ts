@@ -18,7 +18,10 @@ import type {
   StudioPlaygroundType,
   StudioSubmitOptions,
 } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
-import type { CharacterMentionSubmitResult } from '@genfeedai/helpers/content/character-mention.util';
+import type {
+  CharacterMentionModelLimit,
+  CharacterMentionSubmitResult,
+} from '@genfeedai/helpers/content/character-mention.util';
 import type { MasonryTransformActions } from '@genfeedai/props/content/masonry.props';
 import type {
   PromptCommand,
@@ -415,6 +418,7 @@ export interface StudioGenerationSummaryProps {
 export interface PrepareCrunGenerationIntentProps {
   document: unknown;
   existingReferenceIds: readonly string[];
+  modelLimit?: CharacterMentionModelLimit;
   prompt: string;
   resolvePromptCommands: (prompt: string) => {
     content: string;
@@ -423,6 +427,7 @@ export interface PrepareCrunGenerationIntentProps {
   resolveCharacterMentions: (input: {
     document: unknown;
     existingReferenceIds: readonly string[];
+    modelLimit?: CharacterMentionModelLimit;
     text: string;
   }) => CharacterMentionSubmitResult;
 }

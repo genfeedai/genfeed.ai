@@ -74,6 +74,7 @@ function createHarness() {
   };
   const personasService = {
     resolveCharacterHandles: vi.fn().mockResolvedValue({
+      characters: [],
       resolvedIngredientIds: [],
       unresolvedHandles: [],
     }),
@@ -306,6 +307,7 @@ describe('VideosClipChainController', () => {
   it('resolves a character handle to the canonical still on every segment', async () => {
     const { controller, personasService, workflowsService } = createHarness();
     personasService.resolveCharacterHandles.mockResolvedValue({
+      characters: [{ handle: 'character', ingredientIds: ['character-1'] }],
       resolvedIngredientIds: ['character-1'],
       unresolvedHandles: [],
     });
@@ -338,6 +340,7 @@ describe('VideosClipChainController', () => {
   it('rejects an unresolved handle before a workflow exists', async () => {
     const { controller, personasService, workflowsService } = createHarness();
     personasService.resolveCharacterHandles.mockResolvedValue({
+      characters: [],
       resolvedIngredientIds: [],
       unresolvedHandles: ['ghost'],
     });
@@ -397,6 +400,7 @@ describe('VideosClipChainController', () => {
       workflowsService,
     } = createHarness();
     personasService.resolveCharacterHandles.mockResolvedValue({
+      characters: [{ handle: 'character', ingredientIds: ['character-1'] }],
       resolvedIngredientIds: ['character-1'],
       unresolvedHandles: [],
     });
