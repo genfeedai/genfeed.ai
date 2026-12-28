@@ -2,6 +2,8 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { VoicesAccountController } from '@api/collections/voices/controllers/voices-account.controller';
 import type { ElevenLabsAccountVoicesService } from '@api/collections/voices/services/elevenlabs-account-voices.service';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
+import type { CacheService } from '@api/services/cache/cache.service';
+import { MemberRole } from '@genfeedai/contracts';
 import { VoiceSerializer } from '@genfeedai/serializers';
 import { testId } from '@helpers/testing/test-id.helper';
 import { BadRequestException, HttpException, HttpStatus } from '@nestjs/common';
@@ -28,8 +30,10 @@ describe('VoicesAccountController', () => {
   let accountVoices: {
     browse: ReturnType<typeof vi.fn>;
     import: ReturnType<typeof vi.fn>;
+    share: ReturnType<typeof vi.fn>;
     unlink: ReturnType<typeof vi.fn>;
   };
+  let clearedTags: string[];
   let controller: VoicesAccountController;
 
   beforeEach(() => {
@@ -43,13 +47,22 @@ describe('VoicesAccountController', () => {
         externalVoiceId,
         organizationId: importer.organizationId,
       })),
-      unlink: vi.fn(async (voiceOrganizationId: string, voiceId: string) => ({
+      share: vi.fn(async (sharer: User, voiceId: string) => ({
+        brandId: null,
         id: voiceId,
-        organizationId: voiceOrganizationId,
+        organizationId: sharer.organizationId,
+      })),
+      unlink: vi.fn(async (remover: User, voiceId: string) => ({
+        id: voiceId,
+        organizationId: remover.organizationId,
       })),
     };
+    clearedTags = [];
     controller = new VoicesAccountController(
       accountVoices as unknown as ElevenLabsAccountVoicesService,
+      {
+        invalidateByTags: async (tags: string[]) => clearedTags.push(...tags),
+      } as unknown as CacheService,
     );
   });
 
@@ -92,6 +105,31 @@ describe('VoicesAccountController', () => {
       request,
       VoiceSerializer,
       imported,
+    );
+  });
+
+  it('shares a voice and clears the cached Library lists', async () => {
+    await expect(
+      controller.shareImportedVoice(request, user, voice.id),
+    ).resolves.toEqual({ brandId: null, id: voice.id, organizationId });
+    expect(clearedTags).toEqual(['ingredients']);
+  });
+
+  it('reports a voice it cannot share', async () => {
+    await expect(
+      controller.shareImportedVoice(request, user, 'not-an-id'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    accountVoices.share.mockResolvedValue(null);
+    await expect(
+      controller.shareImportedVoice(request, user, voice.id),
+    ).rejects.toMatchObject({ status: HttpStatus.NOT_FOUND });
+    expect(clearedTags).toEqual([]);
+  });
+
+  it('lets owners and admins share, and nobody else', () => {
+    expect(Reflect.getMetadata('roles', controller.shareImportedVoice)).toEqual(
+      [MemberRole.OWNER, MemberRole.ADMIN],
     );
   });
 

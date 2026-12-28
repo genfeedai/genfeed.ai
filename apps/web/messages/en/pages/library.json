@@ -851,5 +851,11 @@
     "thumbnails": "Preview thumbnails",
     "showAsset": "Preview {name}",
     "navigation": "Media preview. Use left and right arrow keys to browse."
+  },
+  "shareVoice": {
+    "action": "Share with every brand",
+    "badge": "All brands",
+    "success": "{name} is now available to every brand.",
+    "error": "This voice could not be shared."
   }
 }

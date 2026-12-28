@@ -1,8 +1,13 @@
 import type { LibraryAssetMoveRefusalReason } from '@genfeedai/contracts/interfaces';
 
-export interface MoveTarget {
-  brandId: string;
+/** The brand an asset is for; `null` is every brand of the organization. */
+export interface AssetAudience {
+  brandId: string | null;
   organizationId: string;
+}
+
+export interface MoveTarget extends AssetAudience {
+  brandId: string;
 }
 
 export interface MovableTag {
@@ -37,7 +42,7 @@ export class LibraryAssetMoveRefusedError extends Error {
  */
 export function isTagVisibleToTarget(
   tag: MovableTag,
-  target: MoveTarget,
+  target: AssetAudience,
 ): boolean {
   if (tag.isDeleted) {
     return false;
@@ -58,7 +63,7 @@ export function isTagVisibleToTarget(
  */
 export function isFolderKeptForTarget(
   folder: MovableFolder | null,
-  target: MoveTarget,
+  target: AssetAudience,
 ): boolean {
   return (
     folder !== null &&
