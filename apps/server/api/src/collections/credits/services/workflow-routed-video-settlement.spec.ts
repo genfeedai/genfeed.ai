@@ -8,7 +8,9 @@ import {
 import { workflowFundingFixture } from '@api/helpers/utils/credits/workflow-generation-funding.fixture';
 import { calculateWorkflowGenerationSettlement } from '@api/helpers/utils/credits/workflow-generation-settlement.util';
 import type { Prisma } from '@genfeedai/prisma';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.unmock('@genfeedai/prisma');
 
 const OBSERVED_AT = '2026-12-28T00:00:00.000Z';
 
