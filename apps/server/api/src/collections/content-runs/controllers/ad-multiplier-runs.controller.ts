@@ -8,8 +8,10 @@ import {
 } from '@api/collections/content-runs/dto/ad-multiplier-run.dto';
 import { AdMultiplierRunsService } from '@api/collections/content-runs/services/ad-multiplier-runs.service';
 import type { RequestWithContext as Request } from '@api/common/middleware/request-context.middleware';
+import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { OrganizationBrandGuard } from '@api/helpers/guards/organization-brand/organization-brand.guard';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
 import {
   serializeCollection,
@@ -21,10 +23,21 @@ import {
 } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { AdMultiplierRunSerializer } from '@genfeedai/serializers';
-import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 
 /** Versions of one ad or video: avatars x languages (#7928). */
 @Controller('brands/:brandId/ad-multiplier-runs')
+@OrganizationModule('playground')
+@UseGuards(OrganizationBrandGuard)
 export class AdMultiplierRunsController {
   constructor(private readonly runs: AdMultiplierRunsService) {}
 

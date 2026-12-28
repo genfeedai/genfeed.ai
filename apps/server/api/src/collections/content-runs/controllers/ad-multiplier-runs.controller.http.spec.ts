@@ -1,0 +1,109 @@
+import { AdMultiplierRunsController } from '@api/collections/content-runs/controllers/ad-multiplier-runs.controller';
+import { AdMultiplierRunsService } from '@api/collections/content-runs/services/ad-multiplier-runs.service';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import type { ExecutionContext, INestApplication } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+describe('ad multiplier routes', () => {
+  const brands = [
+    { id: 'brand-own', isDeleted: false, organizationId: 'org-1' },
+    { id: 'brand-other', isDeleted: false, organizationId: 'org-2' },
+  ];
+  const runs = {
+    advance: vi.fn(),
+    keep: vi.fn(),
+    list: vi.fn(async () => []),
+    quote: vi.fn(),
+    retry: vi.fn(),
+    start: vi.fn(),
+  };
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    const fixture = await Test.createTestingModule({
+      controllers: [AdMultiplierRunsController],
+      providers: [
+        { provide: AdMultiplierRunsService, useValue: runs },
+        {
+          provide: PrismaService,
+          useValue: {
+            brand: {
+              findFirst: async ({
+                where,
+              }: {
+                where: Record<string, unknown>;
+              }) =>
+                brands.find((brand) =>
+                  Object.entries(where).every(
+                    ([key, value]) => Reflect.get(brand, key) === value,
+                  ),
+                ) ?? null,
+            },
+          },
+        },
+        {
+          provide: APP_GUARD,
+          useValue: {
+            canActivate(context: ExecutionContext) {
+              context.switchToHttp().getRequest().user = {
+                organizationId: 'org-1',
+                userId: 'user-1',
+              };
+              return true;
+            },
+          },
+        },
+      ],
+    }).compile();
+    app = fixture.createNestApplication();
+    await app.init();
+  });
+  afterAll(async () => {
+    await app?.close();
+  });
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("lists the versions of the caller's own brand", async () => {
+    await request(app.getHttpServer())
+      .get('/brands/brand-own/ad-multiplier-runs?sourceVideoId=video-1')
+      .expect(200);
+
+    expect(runs.list).toHaveBeenCalledWith(
+      'org-1',
+      'brand-own',
+      expect.objectContaining({ sourceVideoId: 'video-1' }),
+    );
+  });
+
+  it.each([
+    ['post', 'quote', 'quote'],
+    ['post', '', 'start'],
+    ['get', '', 'list'],
+    ['post', 'run-1/reconcile', 'advance'],
+    ['post', 'run-1/versions/version-1/retry', 'retry'],
+    ['post', 'run-1/versions/version-1/keep', 'keep'],
+  ] as const)(
+    "%s /%s answers 404 for another organization's brand",
+    async (method, path, action) => {
+      await request(app.getHttpServer())
+        [method](`/brands/brand-other/ad-multiplier-runs/${path}`)
+        .send({})
+        .expect(404);
+
+      expect(runs[action]).not.toHaveBeenCalled();
+    },
+  );
+});
