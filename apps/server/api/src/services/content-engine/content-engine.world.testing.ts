@@ -13,12 +13,9 @@ import {
   createSystemWorkflowRuntime,
   SYSTEM_WORKFLOW_TABLES,
 } from '@api/collections/workflows/fixtures/system-workflow-runtime.fixture';
-import {
-  AUTOMATION_CHILD_WORKFLOWS,
-  AUTOMATION_WORKFLOW_IDS,
-  buildContentEngineWorkflowDefinition,
-} from '@api/collections/workflows/services/automation-workflow-definitions';
+import { AUTOMATION_WORKFLOW_IDS } from '@api/collections/workflows/services/automation-workflow-definitions';
 import { ContentProductionWorkflowService } from '@api/collections/workflows/services/content-production-workflow.service';
+import { SystemWorkflowDefinitionRegistrarService } from '@api/collections/workflows/services/system-workflow-definition-registrar.service';
 import { WorkflowAutomationExecutorRegistrarService } from '@api/collections/workflows/services/workflow-automation-executor-registrar.service';
 import { ContentEngineController } from '@api/services/content-engine/content-engine.controller';
 import { ContentExecutionService } from '@api/services/content-engine/content-execution.service';
@@ -319,11 +316,7 @@ export function createContentEngineWorld({ balance = 100 } = {}) {
     undefined,
     production,
   ).register(runtime.adapter as unknown as WorkflowEngine);
-  for (const definition of [
-    ...AUTOMATION_CHILD_WORKFLOWS,
-    buildContentEngineWorkflowDefinition(),
-  ])
-    runtime.runner.registerWorkflow(definition);
+  new SystemWorkflowDefinitionRegistrarService(runtime.runner).onModuleInit();
 
   const controller = new ContentEngineController(
     planner,
