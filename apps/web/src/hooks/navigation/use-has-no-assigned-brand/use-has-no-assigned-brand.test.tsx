@@ -3,7 +3,10 @@
 import { MemberRole } from '@genfeedai/contracts';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useHasNoAssignedBrand } from './use-has-no-assigned-brand';
+import {
+  useCanReadBrandData,
+  useHasNoAssignedBrand,
+} from './use-has-no-assigned-brand';
 
 const state = vi.hoisted(() => ({
   brands: [] as object[],
@@ -74,5 +77,38 @@ describe('useHasNoAssignedBrand', () => {
   it('is false when self-hosted, where assignments are ignored', () => {
     state.isCloud = false;
     expect(read()).toBe(false);
+  });
+});
+
+describe('useCanReadBrandData', () => {
+  const canRead = () => renderHook(() => useCanReadBrandData()).result.current;
+
+  beforeEach(() => {
+    state.brands = [];
+    state.isCloud = true;
+    state.isResolved = true;
+    state.role = MemberRole.CREATOR;
+  });
+
+  it('waits until both the brands and the role are known', () => {
+    state.role = undefined;
+    expect(canRead()).toBe(false);
+    state.role = MemberRole.OWNER;
+    state.isResolved = false;
+    expect(canRead()).toBe(false);
+    state.isResolved = true;
+    expect(canRead()).toBe(true);
+  });
+
+  it('is false for a member without a brand and true with one', () => {
+    expect(canRead()).toBe(false);
+    state.brands = [{ id: 'brand-1' }];
+    expect(canRead()).toBe(true);
+  });
+
+  it('is true when self-hosted, where assignments are ignored', () => {
+    state.isCloud = false;
+    state.role = undefined;
+    expect(canRead()).toBe(true);
   });
 });

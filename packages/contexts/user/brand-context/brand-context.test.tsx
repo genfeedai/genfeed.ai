@@ -515,6 +515,29 @@ describe('BrandProvider', () => {
     });
   });
 
+  it('takes the organization from the server for a member without a brand', async () => {
+    loadClientProtectedBootstrapMock.mockResolvedValue({
+      ...initialBootstrap,
+      brandId: '',
+      brands: [],
+      organizationId: 'org_without_brand',
+    });
+
+    renderWithQueryClient(
+      <BrandProvider initialBootstrap={null}>
+        <EmptyBootstrapConsumer />
+      </BrandProvider>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId('settings')).toHaveTextContent('present'),
+    );
+    expect(screen.getByTestId('organization-id')).toHaveTextContent(
+      'org_without_brand',
+    );
+    expect(screen.getByTestId('brand-count')).toHaveTextContent('0');
+  });
+
   it('shows empty state when auth is not ready', () => {
     useAuthMock.mockReturnValue({
       isLoaded: false,
