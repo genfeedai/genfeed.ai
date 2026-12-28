@@ -1,5 +1,7 @@
+import { getActionOriginContext } from '@api/action-origin/action-origin.context';
 import type { PostLearningMutationContext } from '@api/collections/posts/services/post-learning-mutation.util';
 import { moveChildPosts } from '@api/post-lifecycle/child-posts.util';
+import { recordReleasePause } from '@api/post-lifecycle/release-pause.util';
 import { TargetExecutionState } from '@genfeedai/contracts';
 import type { Post, Prisma } from '@genfeedai/prisma';
 import { traced } from '@libs/tracing/traced';
@@ -23,6 +25,19 @@ export const reapprovalHold = {
     message: 'Scheduling paused. Approve your changes to resume this post.',
   },
 };
+
+/** The release says who edited the post it stopped, not only that it stopped. */
+export function recordEditPause(
+  tx: Prisma.TransactionClient,
+  post: Parameters<typeof recordReleasePause>[1],
+  reason: string,
+  actorId?: string | null,
+): Promise<void> {
+  return recordReleasePause(tx, post, {
+    actorId: actorId ?? getActionOriginContext().actorUserId,
+    reason,
+  });
+}
 
 // The approved version includes each reply's content and position. Both
 // parents are part of the locked plan when a reply moves between threads.
@@ -63,10 +78,13 @@ export const holdScheduledParents = traced(
         reapprovalHold,
         [],
       );
-      await moveChildPosts(tx, {
-        ...held,
-        organizationId: plan.organizationId,
-      });
+      const stopped = { ...held, organizationId: plan.organizationId };
+      await moveChildPosts(tx, stopped);
+      await recordEditPause(
+        tx,
+        stopped,
+        'A comment or reply of this post changed, so it needs approval again',
+      );
     }
   },
 );

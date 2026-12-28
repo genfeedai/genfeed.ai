@@ -14,6 +14,7 @@ import { ReplicateProviderError } from '@api/services/integrations/replicate/err
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import type { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import type { SharedService } from '@api/shared/services/shared/shared.service';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import { createStepChargeLedger } from '@api/shared/testing/step-charge-ledger.fixture';
@@ -218,6 +219,7 @@ function createWorld({
     return `prediction-${world.jobs.length}`;
   };
   new WorkflowMediaGenerationExecutorRegistrarService(
+    generationKindsWithOff(),
     helper,
     logger,
     plan,

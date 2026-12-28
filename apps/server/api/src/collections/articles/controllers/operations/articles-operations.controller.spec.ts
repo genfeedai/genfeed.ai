@@ -10,7 +10,6 @@ import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { ModelsService } from '@api/collections/models/services/models.service';
-import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { REQUEST_TIMEOUT_MS } from '@api/helpers/decorators/request-timeout/request-timeout.decorator';
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -23,6 +22,8 @@ import { TextGenerationCreditsService } from '@api/services/byok/text-generation
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import {
   ActivityKey,
   ArticleCategory,
@@ -144,9 +145,7 @@ describe('ArticlesOperationsController', () => {
     publishBackgroundTaskUpdate: vi.fn(),
   };
 
-  const mockOrganizationSettingsService = {
-    ensureForOrganization: vi.fn(),
-  };
+  const generationKinds = generationKindsWithOff();
 
   const mockModelsService = {
     findOne: vi.fn(),
@@ -168,10 +167,6 @@ describe('ArticlesOperationsController', () => {
     vi.clearAllMocks();
     mockArticlesService.findAll.mockResolvedValue({ docs: [mockArticle] });
     mockModelsService.findOne.mockResolvedValue(null);
-    mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue({
-      isGenerateArticlesEnabled: true,
-      organizationId: mockPublicMetadata.organization,
-    });
     mockMembersService.findOne.mockResolvedValue(null);
     // Permissive by default (org-scoped, matching `BaseService.findOne`'s
     // real org + non-deleted filter): resolves any brandId for this org, so
@@ -189,6 +184,7 @@ describe('ArticlesOperationsController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ArticlesOperationsController],
       providers: [
+        { provide: GenerationKindAccessService, useValue: generationKinds },
         { provide: TextTaskModelService, useValue: testTextTaskModel() },
         ArticleGenerationCreditsService,
         TextGenerationCreditsService,
@@ -227,10 +223,6 @@ describe('ArticlesOperationsController', () => {
         {
           provide: NotificationsPublisherService,
           useValue: mockWebsocketService,
-        },
-        {
-          provide: OrganizationSettingsService,
-          useValue: mockOrganizationSettingsService,
         },
       ],
     })
@@ -487,21 +479,21 @@ describe('ArticlesOperationsController', () => {
       const dto: GenerateArticlesDto = {
         prompt: 'AI Technology',
       };
-      mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue({
-        isGenerateArticlesEnabled: false,
-        organizationId: mockPublicMetadata.organization,
-      });
+      vi.spyOn(
+        generationKinds,
+        'assertGenerationKindAllowed',
+      ).mockImplementationOnce(
+        generationKindsWithOff('article').assertGenerationKindAllowed,
+      );
 
       await expect(
         controller.generateArticles(mockRequest, dto, mockUser),
       ).rejects.toMatchObject({
-        message: 'Article generation is not enabled for this organization',
+        message:
+          'Article generation is turned off for this organization. An owner or admin can turn it on in Settings.',
         status: HttpStatus.FORBIDDEN,
       });
 
-      expect(
-        mockOrganizationSettingsService.ensureForOrganization,
-      ).toHaveBeenCalledWith(mockPublicMetadata.organization);
       expect(mockModelsService.findOne).not.toHaveBeenCalled();
       expect(service.resolveArticleCycleModelConfig).not.toHaveBeenCalled();
       expect(service.generateArticles).not.toHaveBeenCalled();

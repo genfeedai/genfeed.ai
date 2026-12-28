@@ -83,6 +83,15 @@ const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT = path.resolve(APP, '../..');
 const PROVIDER = path.join(APP, 'i18n/AppPageIntlProvider.tsx');
 const MODAL_HOST = path.join(APP, 'i18n/AppGlobalModalIntlBoundary.tsx');
+/** Boundaries that give a host-owned panel one page area's catalog. */
+const CATALOG_BOUNDARY_AREAS = new Map([
+  ['AppAnalyticsCatalogBoundary', 'analytics'],
+  ['AppAutomationCatalogBoundary', 'automation'],
+  ['AppDiscoveryCatalogBoundary', 'discovery'],
+  ['AppLibraryCatalogBoundary', 'library'],
+  ['AppPublishingCatalogBoundary', 'publishing'],
+  ['AppStudioCatalogBoundary', 'storyboard'],
+]);
 const MODALS = path.join(
   APP,
   'src/providers/global-modals/GlobalModalsRenderer.tsx',
@@ -752,39 +761,17 @@ class NamespaceCoverage {
       }
       if (
         ts.isJsxElement(node) &&
-        ts.isIdentifier(node.openingElement.tagName) &&
-        info.imports.get(node.openingElement.tagName.text)?.file ===
-          MODAL_HOST &&
-        info.imports.get(node.openingElement.tagName.text)?.name ===
-          'AppPublishingCatalogBoundary'
+        ts.isIdentifier(node.openingElement.tagName)
       ) {
-        inScope(
-          node,
-          this.modalCatalog('confirm', '/acme/moonrise/publishing'),
-        );
-        return;
-      }
-      if (
-        ts.isJsxElement(node) &&
-        ts.isIdentifier(node.openingElement.tagName) &&
-        info.imports.get(node.openingElement.tagName.text)?.file ===
-          MODAL_HOST &&
-        info.imports.get(node.openingElement.tagName.text)?.name ===
-          'AppAnalyticsCatalogBoundary'
-      ) {
-        inScope(node, this.modalCatalog('confirm', '/acme/moonrise/analytics'));
-        return;
-      }
-      if (
-        ts.isJsxElement(node) &&
-        ts.isIdentifier(node.openingElement.tagName) &&
-        info.imports.get(node.openingElement.tagName.text)?.file ===
-          MODAL_HOST &&
-        info.imports.get(node.openingElement.tagName.text)?.name ===
-          'AppDiscoveryCatalogBoundary'
-      ) {
-        inScope(node, this.modalCatalog('confirm', '/acme/moonrise/discovery'));
-        return;
+        const boundary = info.imports.get(node.openingElement.tagName.text);
+        const area =
+          boundary?.file === MODAL_HOST
+            ? CATALOG_BOUNDARY_AREAS.get(boundary.name)
+            : undefined;
+        if (area) {
+          inScope(node, this.modalCatalog('confirm', `/acme/moonrise/${area}`));
+          return;
+        }
       }
       if (
         ts.isJsxElement(node) &&

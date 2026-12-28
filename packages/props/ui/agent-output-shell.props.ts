@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import type { ReactNode } from 'react';
 
 export interface AgentOutputTabDefinition {
   readonly content: ReactNode;
@@ -28,8 +28,7 @@ interface AgentOutputLayoutLabels {
 export interface AgentOutputLayoutProps {
   /**
    * The view of `tabs` that is showing. The first is the page output. There is
-   * no tab strip: the page, the topbar's Context icon or a header control
-   * chooses the view.
+   * no tab strip: the page or a header control chooses the view.
    */
   readonly activeTabId: string;
   /** The agent pane body: transcript and composer. */
@@ -47,22 +46,7 @@ export interface AgentOutputLayoutProps {
    * brings it back. The agent stays mounted, so a draft or stream survives.
    */
   readonly isOutputExpandable?: boolean;
-  /**
-   * Lets the page own the expanded state from a control outside the layout
-   * (the top bar's expand icon). Set, it wins over the output header's own
-   * expand icon, which a page that sets it leaves out.
-   */
-  readonly isOutputExpanded?: boolean;
-  /** The panes run up behind the shell's top bar, so each is a full column. */
-  readonly isFullHeight?: boolean;
   readonly labels: AgentOutputLayoutLabels;
-  /**
-   * The pane shown below `xl`, for a page that switches panes from its own
-   * control. Set, the layout draws no Agent / Output switch.
-   */
-  readonly narrowView?: 'agent' | 'output';
-  /** The output pane's element, for a page that follows its width. */
-  readonly outputPaneRef?: Ref<HTMLElement>;
   /** Docked third pane, shown from the `2xl` breakpoint. */
   readonly preview?: AgentOutputPreviewDefinition;
   /**
@@ -76,20 +60,13 @@ export interface AgentOutputLayoutProps {
 
 /**
  * What the workspace shell hands a page that renders `AgentOutputShell`: the
- * master conversation and the shell-owned tabs. Published only on routes the
+ * master conversation and the thread list. Published only on routes the
  * shell has opted out of the dock for.
  */
 export interface AgentOutputHostValue {
   /** The conversation, shown when the page does not bring its own agent. */
   readonly agent: ReactNode;
   readonly agentTitle?: string;
-  readonly contextPanel: ReactNode;
-  /** Context is showing in the output pane, opened from the topbar's icon. */
-  readonly isContextOpen: boolean;
-  /** Back to the page's own view, for example when a thread chip is opened. */
-  readonly onCloseContext: () => void;
-  /** Brings Context forward, for a record the operator just picked. */
-  readonly onOpenContext: () => void;
   readonly onNewThread: () => void;
   /** Absent while the Agent app is not released: there is no full page to open. */
   readonly onOpenFullPage?: () => void;

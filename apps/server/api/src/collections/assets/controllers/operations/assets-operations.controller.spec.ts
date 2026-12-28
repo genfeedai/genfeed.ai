@@ -12,6 +12,8 @@ import { SubscriptionGuard } from '@api/helpers/guards/subscription/subscription
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import {
   AssetCategory,
   AssetParent,
@@ -101,6 +103,10 @@ describe('AssetsOperationsController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AssetsOperationsController],
       providers: [
+        {
+          provide: GenerationKindAccessService,
+          useValue: generationKindsWithOff(),
+        },
         { provide: ConfigService, useValue: configService },
         { provide: AssetsService, useValue: assetsService },
         { provide: BrandsService, useValue: brandsService },

@@ -357,7 +357,11 @@ export class ContentExecutionService {
       skillSlug,
       {
         brandId,
-        brandVoice: await this.resolveBrandVoice(organizationId, brandId),
+        brandVoice: await this.resolveBrandVoice(
+          organizationId,
+          brandId,
+          userId,
+        ),
         organizationId,
         platforms: itemPlatforms,
       },
@@ -416,6 +420,7 @@ export class ContentExecutionService {
   private async resolveBrandVoice(
     organizationId: string,
     brandId: string,
+    userId: string,
   ): Promise<string> {
     const context = await this.contextAssemblyService.assembleContext({
       brandId,
@@ -430,6 +435,7 @@ export class ContentExecutionService {
         recentPosts: false,
       },
       organizationId,
+      userId,
     });
     return context ? buildBrandVoiceText(context) : '';
   }

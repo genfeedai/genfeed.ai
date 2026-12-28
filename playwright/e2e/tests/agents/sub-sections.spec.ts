@@ -13,6 +13,7 @@ import {
   WORKFLOW_TEMPLATES_ROUTE,
 } from '../../utils/app-chrome';
 import { skipIfPlaywrightAuthBypassed } from '../../utils/playwright-auth-bypass';
+import { openSidePanelTab } from '../../utils/side-panel';
 
 /**
  * E2E Tests for Agents Sub-Routes
@@ -148,14 +149,8 @@ test.describe('Agents — Sub-Sections', () => {
       pageIdentity(authenticatedPage, 'Untitled Workflow'),
     ).toBeVisible();
     await expect(authenticatedPage.getByTestId('rf__wrapper')).toBeVisible();
-    // The agent sits in the right panel, opened from the topbar.
-    const agentToggle = authenticatedPage.getByTestId(
-      'topbar-agent-dock-toggle',
-    );
-    await expect(agentToggle).toBeVisible();
-    if ((await agentToggle.getAttribute('aria-expanded')) !== 'true') {
-      await agentToggle.click();
-    }
+    // The agent is a tab of the side panel.
+    await openSidePanelTab(authenticatedPage, 'Chat');
     await expect(
       authenticatedPage.getByTestId('agent-dock').getByRole('heading', {
         exact: true,

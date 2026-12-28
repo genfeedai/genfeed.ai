@@ -191,6 +191,24 @@ describe('control-guard detection', () => {
     expect(categoriesFor(file)).toContain('tabs-bypass');
   });
 
+  it.each([
+    ['packages/ui/src/primitives/closable-tabs.tsx', false],
+    ['packages/ui/src/primitives/other-tabs.tsx', true],
+    ['packages/ui/src/components/closable-tabs.tsx', true],
+    ['apps/web/src/packages/ui/src/primitives/closable-tabs.tsx', true],
+    ['packages/agent/src/components/closable-tabs.tsx', true],
+  ])(
+    'allows tab roles in the one shared tab row only (%s)',
+    (path, isFlagged) => {
+      const file = write(
+        path,
+        'export function Row(){return <div role="tablist"><span role="tab" /></div>;}',
+      );
+
+      expect(categoriesFor(file).includes('tabs-bypass')).toBe(isFlagged);
+    },
+  );
+
   it('does not treat non-product role selectors as tab implementations', () => {
     const playwrightFile = write(
       'playwright/e2e/pages/posts.page.ts',

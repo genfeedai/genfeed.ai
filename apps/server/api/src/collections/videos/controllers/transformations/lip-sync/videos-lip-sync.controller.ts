@@ -23,6 +23,7 @@ import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-m
 import { resolveIngredientProcessingUrl } from '@api/services/media-urls/processing-media-url.util';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
@@ -59,6 +60,7 @@ export class VideosLipSyncController {
   private readonly constructorName = String(this.constructor.name);
 
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly avatarBilling: AvatarVideoBillingService,
     private readonly configService: ConfigService,
     private readonly failedGenerationService: FailedGenerationService,
@@ -110,6 +112,10 @@ export class VideosLipSyncController {
     let providerSubmissionStarted = false;
 
     try {
+      await this.generationKinds.assertGenerationKindAllowed(
+        user.organizationId,
+        'video',
+      );
       const imageIngredient = await this.resolveImageIngredient(
         createLipSyncDto.parent,
         user,
@@ -221,23 +227,22 @@ export class VideosLipSyncController {
         );
       }
 
-      if (error instanceof HttpException) {
-        throw error;
-      }
-
-      const errorWithMessage = error as { message?: string };
-      throw new HttpException(
-        {
-          detail:
-            errorWithMessage.message ||
-            'An error occurred while generating lip-sync video',
-          title: 'Lip-sync video generation failed',
-        },
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
+      throw this.lipSyncFailure(error);
     } finally {
       if (billing) await this.avatarBilling.releasePool(billing);
     }
+  }
+
+  private lipSyncFailure(error: unknown): HttpException {
+    if (error instanceof HttpException) return error;
+    const { message } = error as { message?: string };
+    return new HttpException(
+      {
+        detail: message || 'An error occurred while generating lip-sync video',
+        title: 'Lip-sync video generation failed',
+      },
+      HttpStatus.INTERNAL_SERVER_ERROR,
+    );
   }
 
   private async resolveImageIngredient(

@@ -4,6 +4,8 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useLayoutEffect, useRef } from 'react';
 
 type PageHeaderProps = {
+  /** The side panel has the whole page area, so the header is out of reach. */
+  isCovered: boolean;
   isPinned: boolean;
   onControlsElement: (element: HTMLElement | null) => void;
   onIconActionsElement: (element: HTMLElement | null) => void;
@@ -35,6 +37,7 @@ type PageHeaderProps = {
  * header (`AppTable`) stops right under it instead of sliding beneath it.
  */
 export default function PageHeader({
+  isCovered,
   isPinned,
   onControlsElement,
   onIconActionsElement,
@@ -86,6 +89,7 @@ export default function PageHeader({
         isPinned && 'sticky top-0 z-20',
       )}
       data-testid="page-header"
+      inert={isCovered}
     >
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2 @max-[640px]:justify-start @max-[640px]:gap-x-2">
         <div

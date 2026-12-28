@@ -1,3 +1,4 @@
+import { prepareFalVideoDispatch } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
 import {
   FAL_HAPPY_WAN_IMAGE_INPUT_SCHEMA,
   FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
@@ -674,6 +675,75 @@ describe('additional media offers', () => {
     expect(map(key, input)).toEqual(input);
     expect(map(key, { ...input, image_url: frame })).toBeNull();
     expect(map(key, { ...input, duration: undefined })).toBeNull();
+  });
+
+  describe('Seedance 2.6 on Replicate', () => {
+    const key = 'bytedance/seedance-2.6';
+    /** Mapped from the request Genfeed really prepares for fal. */
+    const fromFal = (
+      promptParams: Record<string, unknown>,
+      prompt = 'Make waves',
+    ) =>
+      map(
+        key,
+        prepareFalVideoDispatch({
+          duration: 8,
+          height: 1280,
+          model: MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_6,
+          modelEndpoint: 'bytedance/seedance-2.6/text-to-video',
+          prompt,
+          promptParams: { resolution: '720p', ...promptParams },
+          width: 720,
+        } as Parameters<typeof prepareFalVideoDispatch>[0]).input,
+      );
+
+    it('keeps the length, shape, resolution and sound of a text request', () => {
+      expect(
+        fromFal({ aspect_ratio: '9:16', audio: false, resolution: '4k' }),
+      ).toEqual({
+        aspect_ratio: '9:16',
+        duration: 8,
+        generate_audio: false,
+        prompt: 'Make waves',
+        resolution: '4k',
+      });
+    });
+
+    it('starts and ends on the same frames', () => {
+      const end = 'https://example.org/end.jpg';
+      expect(fromFal({ end_image_url: end, image_url: frame })).toMatchObject({
+        aspect_ratio: 'adaptive',
+        image: frame,
+        last_frame_image: end,
+      });
+    });
+
+    it('sends reference pictures and names them the way Replicate reads', () => {
+      const other = 'https://example.org/other.jpg';
+      expect(
+        fromFal(
+          { reference_images: [frame, other] },
+          '@Image2 walks behind @Image1',
+        ),
+      ).toMatchObject({
+        prompt: '[Image2] walks behind [Image1]',
+        reference_images: [frame, other],
+      });
+    });
+
+    it('leaves 1080p and unknown controls on fal', () => {
+      expect(fromFal({ resolution: '1080p' })).toBeNull();
+      expect(
+        map(key, {
+          aspect_ratio: '9:16',
+          duration: '8',
+          generate_audio: true,
+          prompt: 'x',
+          resolution: '720p',
+          video_urls: [frame],
+        }),
+      ).toBeNull();
+    });
   });
 });
 

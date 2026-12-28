@@ -26,6 +26,7 @@ import { assertPublishingPaymentAdmission } from '@api/collections/posts/service
 import {
   holdScheduledParents,
   reapprovalHold,
+  recordEditPause,
 } from '@api/collections/posts/services/post-reapproval-hold.util';
 import {
   needsScheduledPublishApproval,
@@ -788,10 +789,17 @@ export async function patchPostWithLearning(
     currentSource?.targetExecutionState === TargetExecutionState.SCHEDULED &&
     updatedPost.targetExecutionState !== TargetExecutionState.SCHEDULED
   ) {
-    await moveChildPosts(tx, {
-      ...updatedPost,
-      organizationId: plan.organizationId,
-    });
+    const stopped = { ...updatedPost, organizationId: plan.organizationId };
+    await moveChildPosts(tx, stopped);
+    if (stopped.targetExecutionState === TargetExecutionState.PAUSED)
+      await recordEditPause(
+        tx,
+        stopped,
+        needsReview
+          ? 'The scheduled post was edited, so it needs approval again'
+          : 'The post was paused',
+        patch.actorUserId,
+      );
   }
   if (changed) {
     await holdScheduledParents(

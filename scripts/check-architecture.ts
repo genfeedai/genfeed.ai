@@ -277,6 +277,14 @@ const checks = [
     name: 'Activity recording boundary (#5197)',
   },
   {
+    command: [
+      'bun',
+      'run',
+      'scripts/architecture/check-generation-kind-gates.ts',
+    ],
+    name: 'Generation kind gates',
+  },
+  {
     command: ['bun', 'run', 'scripts/architecture/check-env-product-flags.ts'],
     name: 'Env product-flag boundary (#5407)',
   },

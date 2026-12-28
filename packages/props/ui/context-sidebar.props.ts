@@ -8,6 +8,7 @@ export type ContextSidebarSelectionKind =
   | 'asset'
   | 'brand'
   | 'campaign'
+  | 'character'
   | 'finding'
   | 'generation'
   | 'ingredient'
@@ -34,6 +35,8 @@ export type ContextSidebarSelectionKind =
 export type ContextSidebarSelectionOrigin = 'automatic' | 'user';
 
 export interface ContextSidebarSelection {
+  /** The page's own content starts with the title, so the panel adds none. */
+  readonly hasOwnTitle?: boolean;
   readonly id: string;
   /** `false` keeps the desktop sidebar closed until the topbar toggle opens it. */
   readonly isOpenByDefault?: boolean;
@@ -78,11 +81,19 @@ export interface ContextSidebarContextValue {
   readonly setDesktopTarget: (element: HTMLElement | null) => void;
   readonly setIsMobileOpen: (isMobileOpen: boolean) => void;
   readonly setMobileTarget: (element: HTMLElement | null) => void;
-  readonly toggle: () => void;
+  /** Hides the detail and keeps the page's selection. */
+  readonly collapse: () => void;
+  /**
+   * While held, a selection the page makes by itself waits in its tab instead
+   * of covering what the operator has open.
+   */
+  readonly holdAutomaticSelections: (isHeld: boolean) => void;
 }
 
 export interface ContextSidebarProviderProps {
   readonly children: ReactNode;
+  /** Starts out as if `holdAutomaticSelections(true)` had been called. */
+  readonly isHoldingAutomaticSelections?: boolean;
 }
 
 export interface ContextSidebarPanelProps {

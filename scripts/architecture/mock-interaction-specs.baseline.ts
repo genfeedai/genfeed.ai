@@ -26,8 +26,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/web/src/components/analytics/AnalyticsOrganizationSync.test.tsx',
   'apps/web/src/components/analytics/AnalyticsPublicRouteSync.test.tsx',
   'apps/web/src/features/agents/campaigns/AgentCampaignNewPage.test.tsx',
-  // keep: Scheduling a drop issues findNextSlot and update per release, and cancel never issues a hard delete; those calls are the behaviour.
-  'apps/web/src/features/posts/board/release-board.test.tsx',
   'apps/web/src/features/studio/playground/hooks/useStudioPendingPreviews.test.ts',
   'apps/web/src/features/studio/playground/hooks/useStudioPlaygroundDraft.test.ts',
   // keep: The modal requests nothing while closed and queries the videos service for the brand when opened; the requests are the behaviour.
@@ -50,7 +48,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/ad-performance/services/ad-performance.service.tenant.spec.ts',
   'apps/server/api/src/collections/ad-watched-advertisers/services/ad-watched-advertisers.service.spec.ts',
   'apps/server/api/src/collections/agent-campaigns/services/campaign-runtime-smoke.spec.ts',
-  'apps/server/api/src/collections/agent-messages/services/agent-messages.service.spec.ts',
   'apps/server/api/src/collections/agent-strategies/services/agent-strategy-autopilot-execution.service.spec.ts',
   'apps/server/api/src/collections/agent-strategies/services/agent-strategy-autopilot.service.spec.ts',
   'apps/server/api/src/collections/articles/controllers/operations/articles-operations.controller.spec.ts',
@@ -76,7 +73,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/content-runs/services/brand-remix-source-media.service.spec.ts',
   'apps/server/api/src/collections/content-runs/services/paused-meta-campaign-draft.service.spec.ts',
   'apps/server/api/src/collections/content-runs/services/paused-x-ads-campaign-draft.service.spec.ts',
-  'apps/server/api/src/collections/contexts/services/knowledge-transcript-ingest.service.spec.ts',
   'apps/server/api/src/collections/dashboard-layouts/services/dashboard-layouts.service.spec.ts',
   'apps/server/api/src/collections/editor-projects/services/editor-render.service.spec.ts',
   'apps/server/api/src/collections/evaluations/services/evaluations-cache-invalidation.spec.ts',

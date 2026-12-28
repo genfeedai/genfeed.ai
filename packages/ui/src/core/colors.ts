@@ -16,7 +16,7 @@
  * | border vs background     |  1.57:1 |  1.35:1 |
  * | destructive (as text)    |  6.74:1 |  4.83:1 |
  * | success (as text)        |  7.80:1 |  5.48:1 |
- * | warning (as text)        |  9.22:1 |  5.02:1 |
+ * | warning (as text)        |  9.22:1 |  5.77:1 |
  * | info (as text)           |  7.92:1 |  5.62:1 |
  * | agent (as text)          |  9.25:1 |  5.68:1 |
  */
@@ -141,7 +141,7 @@ export const semanticColorTokens = {
     // Status hues darken in light mode so they stay legible as text on #FAFAFA.
     success: { hex: '#047857', hsl: '163 94% 24%' },
     successForeground: { hex: '#FFFFFF', hsl: '0 0% 100%' },
-    warning: { hex: '#B45309', hsl: '26 90% 37%' },
+    warning: { hex: '#A54C09', hsl: '26 90% 34%' },
     warningForeground: { hex: '#FFFFFF', hsl: '0 0% 100%' },
   },
 } as const satisfies Record<'dark' | 'light', SemanticThemeColors>;

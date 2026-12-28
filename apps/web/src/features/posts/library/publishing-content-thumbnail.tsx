@@ -1,6 +1,7 @@
 'use client';
 
 import { canOptimizeImageSource } from '@genfeedai/utils/media/image-optimization.util';
+import { cn } from '@helpers/formatting/cn/cn.util';
 import { Play } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -13,11 +14,17 @@ import type { PublishingContentThumbnailProps } from '@/features/posts/props/pub
  */
 export default function PublishingContentThumbnail({
   media,
+  size = 'md',
 }: PublishingContentThumbnailProps) {
   const translate = useTranslations('pages.posts.list.collection');
 
   return (
-    <div className="relative size-12 shrink-0 overflow-hidden rounded-md bg-tertiary">
+    <div
+      className={cn(
+        'relative shrink-0 overflow-hidden rounded-md bg-tertiary',
+        size === 'sm' ? 'size-9' : 'size-12',
+      )}
+    >
       {media === null ? (
         <span
           aria-hidden="true"

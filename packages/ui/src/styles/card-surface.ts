@@ -11,4 +11,6 @@ export const CARD_SURFACE_VARIANT_CLASSES: Record<CardVariant, string> = {
   [CardVariant.DEFAULT]: 'shadow-border bg-card text-card-foreground',
   [CardVariant.BORDERED]: 'border border-border bg-card text-card-foreground',
   [CardVariant.INSET]: 'bg-tertiary text-card-foreground',
+  [CardVariant.RAISED]:
+    'border border-border bg-popover text-popover-foreground shadow-sm',
 };

@@ -3,25 +3,27 @@
 import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import { useTranslations } from 'next-intl';
 import { useCallback } from 'react';
-import { hasUnsavedChanges } from '@/features/settings/components/UnsavedChanges';
+import { findUnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 
-/** Runs `leave` at once, or after the person agrees to lose unsaved edits. */
+/** Runs `leave` at once, or after the person agrees to lose what is open. */
 export function useLeaveConfirmation(): (leave: () => void) => void {
   const translate = useTranslations('common.settings.leave');
   const { openConfirm } = useConfirmModal();
 
   return useCallback(
     (leave: () => void) => {
-      if (!hasUnsavedChanges()) {
+      const kind = findUnsavedChanges();
+      if (!kind) {
         leave();
         return;
       }
+      const messages = kind === 'live' ? 'live.' : '';
       openConfirm({
-        cancelLabel: translate('stay'),
-        confirmLabel: translate('discard'),
+        cancelLabel: translate(`${messages}stay`),
+        confirmLabel: translate(`${messages}discard`),
         isError: true,
-        label: translate('title'),
-        message: translate('message'),
+        label: translate(`${messages}title`),
+        message: translate(`${messages}message`),
         onConfirm: leave,
       });
     },
