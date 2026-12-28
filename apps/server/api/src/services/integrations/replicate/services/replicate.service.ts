@@ -389,13 +389,14 @@ export class ReplicateService {
     apiKeyOverride?: string,
     onProviderSubmissionStarted?: () => unknown,
     isCompletionWebhookEnabled = true,
+    workflowContinuationId?: string,
   ): Promise<string> {
     return isCompletionWebhookEnabled
       ? this.runModel(
           version,
           input,
           apiKeyOverride,
-          undefined,
+          workflowContinuationId,
           onProviderSubmissionStarted,
         )
       : this.runModel(

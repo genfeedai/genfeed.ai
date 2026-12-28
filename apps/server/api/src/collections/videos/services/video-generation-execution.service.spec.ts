@@ -476,6 +476,64 @@ describe('VideoGenerationExecutionService', () => {
       expect(quote.credits).toBe(296);
     },
   );
+  it('never sends a refused own-key video to the fallback on the platform account', async () => {
+    const state = createHarness();
+    const offer = (provider: string) => ({
+      endpoint: `${provider}/model`,
+      executionModelKey: `${provider}/model`,
+      offerId: provider,
+      provider,
+      rateVersion: 'v1',
+      schemaFamily: null,
+    });
+    state.metadataService.prisma.modelProviderOffer.findFirst.mockImplementation(
+      async ({ where }) => ({
+        executionModel: {
+          endpoint: `${where.id}/model`,
+          provider: where.id,
+          providerInputSchema: {
+            properties: { prompt: { type: 'string' } },
+            type: 'object',
+          },
+          reviewedProviderContractVersion: 'v1',
+        },
+        model: { pinnedProvider: null },
+      }),
+    );
+    const sent: unknown[] = [];
+    state.providerDispatchService.dispatch.mockImplementation(
+      async (params) => {
+        await params.onProviderSubmissionStarted();
+        sent.push([params.modelProvider, params.apiKeyOverride]);
+        throw toReplicateProviderError({ response: { status: 402 } });
+      },
+    );
+
+    await expect(
+      state.service.execute(
+        buildContext({
+          model: 'replicate/model',
+          request: {
+            creditsConfig: {
+              byokApiKeyOverride: 'org-replicate-key',
+              isByokBypass: true,
+              modelQuote: {
+                quantities: {},
+                rateVersion: 'v1',
+                routedDispatch: {
+                  ...offer('replicate'),
+                  fallback: offer('fal'),
+                },
+              },
+              provider: 'replicate',
+            },
+          } as never,
+        }),
+      ),
+    ).rejects.toBeInstanceOf(HttpException);
+    expect(sent).toEqual([['replicate', 'org-replicate-key']]);
+  });
+
   it('retries an exhausted Replicate throttle with the frozen fallback and completes the same admitted output', async () => {
     const state = createHarness();
     const priced = quoteModelBillablePricing(

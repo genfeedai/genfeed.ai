@@ -249,6 +249,8 @@ export class WorkflowEngineExecutorHelperService {
       | string
       | {
           externalId: string;
+          /** The supplier that took the job, when not the planned one. */
+          provider?: string;
           completionQuantities?: {
             width?: number;
             height?: number;
@@ -256,7 +258,9 @@ export class WorkflowEngineExecutorHelperService {
           };
         }
     >;
-    /** Runs only after durable provider acceptance; remote output uses canonical file ingestion. */
+    /** Whether a failed run provably left no provider job behind. */
+    isRejected?: (error: unknown) => boolean;
+    /** Runs only after durable provider acceptance. */
     onProviderAccepted?: (
       output: PendingWorkflowOutput,
       continuationId: string,
@@ -278,6 +282,7 @@ export class WorkflowEngineExecutorHelperService {
       ingredientId: pendingOutput.ingredientId,
     });
     let externalId: string;
+    let externalProvider = args.continuation.provider;
     let completionQuantities:
       | { width?: number; height?: number; duration?: number }
       | undefined;
@@ -292,12 +297,15 @@ export class WorkflowEngineExecutorHelperService {
         typeof accepted === 'string'
           ? undefined
           : accepted.completionQuantities;
+      if (typeof accepted !== 'string' && accepted.provider)
+        externalProvider = accepted.provider;
     } catch (error: unknown) {
-      if (
-        isReplicateSubmissionRejected(error) ||
-        error instanceof FalOutOfCreditError ||
-        error instanceof HeyGenSubmissionRejectedError
-      ) {
+      const isRejected = args.isRejected
+        ? args.isRejected(error)
+        : isReplicateSubmissionRejected(error) ||
+          error instanceof FalOutOfCreditError ||
+          error instanceof HeyGenSubmissionRejectedError;
+      if (isRejected) {
         await this.failProviderContinuationSubmission({
           continuationId: continuation.continuationId,
           error: error instanceof Error ? error.message : String(error),
@@ -326,7 +334,7 @@ export class WorkflowEngineExecutorHelperService {
         pendingOutput.metadataId,
         new MetadataEntity({
           externalId,
-          externalProvider: args.continuation.provider,
+          externalProvider,
           result: args.resultUrl(pendingOutput.ingredientId),
         }),
       )

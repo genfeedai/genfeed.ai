@@ -49,6 +49,20 @@ export const readAcceptedGenerationCredentialMode = traced(
       },
       select: { id: true },
     });
-    return hold ? false : undefined;
+    if (hold) return false;
+    // A workflow run holds the credits of its video steps itself. The
+    // continuation sweep reads its Replicate predictions.
+    if (input.provider === 'replicate') return undefined;
+    const step = await prisma.workflowNodeContinuation.findFirst({
+      where: {
+        actionId: 'videoGen',
+        externalId: input.externalId,
+        ingredientId: input.ingredientId,
+        organizationId: input.organizationId,
+        provider: input.provider,
+      },
+      select: { isByok: true },
+    });
+    return step?.isByok;
   },
 );
