@@ -196,14 +196,14 @@ export function createPostGroupsWorld() {
       prisma,
     ),
     new XPostingBillingGate({
-      checkOrganizationCreditsAvailable: async (
+      getOrganizationCreditsBalance: async (
         _organizationId: string,
-        cost: number,
-        tx?: unknown,
+        tx?: { post?: unknown },
       ) => {
-        if (world.isPoolFull && openTransactions > 0 && !tx)
+        // Only a client of the open transaction has a connection to read on.
+        if (world.isPoolFull && openTransactions > 0 && !tx?.post)
           throw new Error('Timed out waiting for a database connection');
-        return world.balance >= cost;
+        return world.balance;
       },
     } as unknown as CreditsUtilsService),
     config,

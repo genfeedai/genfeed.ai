@@ -145,30 +145,100 @@ describe('PostGroupsService publishing now', () => {
   );
 
   describe('to X, which costs credits', () => {
-    it('refuses a post with a link that the wallet cannot pay for', async () => {
-      const { id } = await create(
-        draft({ baseContent: 'New drop https://genfeed.ai/drop' }),
-      );
-      world.world.balance = 29;
+    const LINK = 'New drop https://genfeed.ai/drop';
+    /** Publishes a whole release, or its first post alone. */
+    const publish = (what: string, id: string) =>
+      what === 'release'
+        ? publishNow(id)
+        : world.service.publishTargetNow(
+            ORG,
+            MEMBER,
+            id,
+            String(world.rows('post')[0].id),
+          );
 
-      await expect(publishNow(id)).rejects.toMatchObject({
-        response: {
-          code: 'x_posting_insufficient_credits',
-          meta: {
-            requiredCredits: 30,
-            upgradeUrl: expect.stringContaining(
-              '/agent?settings=organization%2Fcredits',
+    it.each<[string, Row, number, string[]]>([
+      [
+        'a link in the shared text',
+        { baseContent: LINK },
+        30,
+        ['release', 'post'],
+      ],
+      [
+        'a link only in its own caption',
+        { targets: [target({ caption: LINK })] },
+        30,
+        ['release', 'post'],
+      ],
+      [
+        'no link, unlike the shared text',
+        { baseContent: LINK, targets: [target({ caption: 'No link here' })] },
+        3,
+        ['release', 'post'],
+      ],
+      [
+        'links in two posts',
+        { targets: [target({ caption: LINK }), target({ caption: LINK })] },
+        60,
+        ['release'],
+      ],
+    ])(
+      'takes %s only when the wallet covers it all',
+      async (_name, body, cost, ways) => {
+        for (const what of ways) {
+          world = createPostGroupsWorld();
+          const { id } = await create(draft(body));
+          const drafts = states();
+          world.world.balance = cost - 1;
+
+          await expect(publish(what, id)).rejects.toMatchObject({
+            message: expect.stringContaining(
+              `This needs ${cost} credits and you have ${cost - 1}.`,
             ),
-          },
-        },
-        status: 402,
-      });
-      expect(states()).toEqual([DRAFT]);
-      expect(world.jobs).toEqual([]);
+            response: {
+              code: 'x_posting_insufficient_credits',
+              meta: {
+                availableCredits: cost - 1,
+                requiredCredits: cost,
+                upgradeUrl: expect.stringContaining(
+                  '/agent?settings=organization%2Fcredits',
+                ),
+              },
+            },
+            status: 402,
+          });
+          expect(states()).toEqual(drafts);
+          expect(world.rows('publishApproval')).toEqual([]);
+          expect(world.jobs).toEqual([]);
 
-      world.world.balance = 30;
+          world.world.balance = cost;
+          await publish(what, id);
+          expect(world.jobs).toHaveLength(drafts.length);
+        }
+      },
+    );
+
+    it('counts only the X posts it sends', async () => {
+      world.connect('cred-linkedin', { platform: CredentialPlatform.LINKEDIN });
+      const { id, posts } = await create(
+        draft({
+          targets: [
+            target({ caption: LINK }),
+            target(),
+            target({
+              caption: LINK,
+              credentialId: 'cred-linkedin',
+              platform: CredentialPlatform.LINKEDIN,
+            }),
+          ],
+        }),
+      );
+      posts[0].targetExecutionState = PUBLISHED;
+      world.world.balance = 3;
+
       await publishNow(id);
-      expect(world.jobs).toHaveLength(1);
+
+      expect(queued()).toEqual([posts[1].id, posts[2].id]);
     });
 
     // The transaction holds the last connection of the pool, so a wallet read
@@ -177,14 +247,11 @@ describe('PostGroupsService publishing now', () => {
       'publishes one %s when the pool has no spare connection',
       async (what) => {
         const { id, posts } = await create(draft());
-        const postId = String(posts[0].id);
         world.world.isPoolFull = true;
 
-        await (what === 'release'
-          ? publishNow(id)
-          : world.service.publishTargetNow(ORG, MEMBER, id, postId));
+        await publish(what, id);
 
-        expect(queued()).toEqual([postId]);
+        expect(queued()).toEqual([posts[0].id]);
       },
     );
 

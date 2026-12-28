@@ -277,8 +277,7 @@ async function transitionScheduledTarget(
   if (isDueNow) {
     await dependencies.readinessService.assertXPostingAllowed(
       params.organizationId,
-      [targetInput],
-      group.baseContent,
+      [target],
       tx,
     );
   }
