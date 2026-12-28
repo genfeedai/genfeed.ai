@@ -1,6 +1,5 @@
 import { CreateCrunImageQuoteDto } from '@api/collections/images/dto/create-crun-image-quote.dto';
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { CrunPreviewQuoteService } from '@api/services/integrations/crun/crun-preview-quote.service';
 import {
@@ -10,7 +9,6 @@ import {
 import { ModelCategory } from '@genfeedai/contracts';
 import { Body, Controller, Req, UseGuards } from '@nestjs/common';
 
-@AssignedBrandsOnly('content')
 @Controller('images')
 @UseGuards(RolesGuard)
 export class CrunImageQuoteController {

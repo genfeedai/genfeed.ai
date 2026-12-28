@@ -1,5 +1,4 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { serializeCollection } from '@api/helpers/utils/response/response.util';
@@ -23,7 +22,6 @@ import { ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
 @ApiTags('ContentGateway')
-@AssignedBrandsOnly('content')
 @Controller('content-gateway')
 export class ContentGatewayController {
   constructor(private readonly contentGatewayService: ContentGatewayService) {}

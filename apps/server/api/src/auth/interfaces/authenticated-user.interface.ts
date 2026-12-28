@@ -20,7 +20,7 @@ export interface AuthenticatedUser {
   sessionId?: string;
   /**
    * Set for an API key limited to some brands (#9130) and, on
-   * `@AssignedBrandsOnly()` routes, for a member with some brands: the live
+   * routes that follow the brand limit, for a member with some brands: the live
    * brands they may reach. Written by the guards, never from a header. A
    * request that signed in with a key also has `isApiKey`; an in-process agent
    * call for a limited key has this list without it.

@@ -12,6 +12,7 @@ import { UsersService } from '@api/collections/users/services/users.service';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { LocalTurnBudget } from '@api/helpers/guards/api-key/local-turn-budget.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -50,6 +51,7 @@ const WRITE_ROLES = [
  * reaches these, and only a person signed in can send: an API key, which an
  * agent or a script may hold, cannot start work on a computer.
  */
+@WithoutBrandLimit('own-conversation')
 @ApiTags('Agent Threads')
 @FeatureFlag('agent')
 @Controller('agent/threads/:threadId')

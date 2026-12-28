@@ -2,8 +2,8 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { RenderRemotionCompositionDto } from '@api/collections/editor-projects/dto/render-remotion-composition.dto';
 import { RemotionCompositionsService } from '@api/collections/editor-projects/services/remotion-compositions.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -40,6 +40,7 @@ import type { Request } from 'express';
 export class RemotionCompositionsController {
   constructor(private readonly compositions: RemotionCompositionsService) {}
 
+  @WithoutBrandLimit('shared-catalog')
   @Get()
   catalog(@Req() request: Request) {
     return serializeCollection(request, RemotionCompositionSerializer, {
@@ -47,7 +48,6 @@ export class RemotionCompositionsController {
     });
   }
 
-  @AssignedBrandsOnly('content')
   @RateLimit(RateLimitPresets.generationStart)
   @Post('render')
   @RequiredScopes(ApiKeyScope.ADMIN)
@@ -64,7 +64,6 @@ export class RemotionCompositionsController {
   }
 
   @TenantReadPolicy('owner')
-  @AssignedBrandsOnly('content')
   @Get(':id')
   async status(
     @Req() request: Request,
@@ -78,7 +77,6 @@ export class RemotionCompositionsController {
     );
   }
 
-  @AssignedBrandsOnly('content')
   @Post(':id/cancel')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @OrganizationModule('editor', 'read')
@@ -94,7 +92,6 @@ export class RemotionCompositionsController {
     );
   }
 
-  @AssignedBrandsOnly('content')
   @Post(':id/retry')
   @RequiredScopes(ApiKeyScope.ADMIN)
   async retry(

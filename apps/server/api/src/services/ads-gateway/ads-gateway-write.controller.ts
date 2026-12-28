@@ -3,7 +3,6 @@ import { OrganizationModule } from '@api/common/organization-modules/organizatio
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RequestTimeout } from '@api/helpers/decorators/request-timeout/request-timeout.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -55,7 +54,6 @@ const unsupported = (action: string) =>
 
 @AutoSwagger()
 @OrganizationModule('ads')
-@AssignedBrandsOnly('content')
 @Controller('ads')
 @UseGuards(RolesGuard)
 export class AdsGatewayWriteController {

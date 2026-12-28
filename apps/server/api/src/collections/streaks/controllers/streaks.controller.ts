@@ -6,6 +6,7 @@ import type { RequestWithContext } from '@api/common/middleware/request-context.
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -21,6 +22,7 @@ import {
   Req,
 } from '@nestjs/common';
 
+@WithoutBrandLimit('own-account')
 @AnyMemberWrite()
 @AutoSwagger()
 @Controller('organizations/:organizationId/streaks')

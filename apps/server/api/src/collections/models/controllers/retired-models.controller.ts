@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { ModelsQueryDto } from '@api/collections/models/dto/models-query.dto';
 import { ModelsService } from '@api/collections/models/services/models.service';
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
@@ -20,6 +21,7 @@ import { Controller, Get, Query, Req } from '@nestjs/common';
  * Registered before ModelsController so `models/retired` is not read as a
  * model id.
  */
+@WithoutBrandLimit('shared-catalog')
 @AutoSwagger()
 @Controller('models')
 export class RetiredModelsController {

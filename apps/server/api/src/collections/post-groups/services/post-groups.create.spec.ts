@@ -1,8 +1,15 @@
 import {
+  approvedPosts,
   createPostGroupsWorld,
+  DUE,
+  draft,
+  dueTarget,
   MEMBER,
   NOW,
   ORG,
+  scheduled,
+  target,
+  type PostGroupsWorld as World,
 } from '@api/collections/post-groups/services/post-groups.world.testing';
 import { BrandedPublishHoldException } from '@api/services/branded-text-generation/branded-publish-hold.service';
 import type { Row } from '@api/shared/testing/in-memory-tables';
@@ -21,31 +28,6 @@ import { BadRequestException } from '@nestjs/common';
 vi.unmock('@genfeedai/prisma');
 
 const { PAUSED, SCHEDULED } = TargetExecutionState;
-const DUE = '2026-07-09T12:00:00.000Z';
-
-const target = (columns: Row = {}): Row => ({
-  credentialId: 'cred-x',
-  platform: CredentialPlatform.TWITTER,
-  ...columns,
-});
-const dueTarget = (columns: Row = {}): Row =>
-  target({ scheduledDate: DUE, ...columns });
-const draft = (columns: Row = {}): Row => ({
-  baseContent: 'Launch note for X',
-  brandId: 'brand-1',
-  status: ReleaseStatus.DRAFT,
-  targets: [target()],
-  timezone: 'UTC',
-  title: 'Launch note',
-  ...columns,
-});
-const scheduled = (columns: Row = {}): Row =>
-  draft({
-    status: ReleaseStatus.SCHEDULED,
-    targets: [dueTarget()],
-    ...columns,
-  });
-
 const policyUnavailable = () =>
   new BrandedPublishHoldException({
     brandId: 'brand-1',
@@ -54,8 +36,6 @@ const policyUnavailable = () =>
       { detail: 'Check unavailable', rule: 'policy_judge_unavailable' },
     ],
   });
-
-type World = ReturnType<typeof createPostGroupsWorld>;
 
 /** Creates a release with one paused X target per caption. */
 async function pausedRelease(world: World, captions: string[]) {
@@ -68,12 +48,6 @@ async function pausedRelease(world: World, captions: string[]) {
   const ids = (release.targets ?? []).map(({ id }) => id);
   return { ids, releaseId: release.id };
 }
-
-const approvedPosts = (world: World) =>
-  world
-    .rows('publishApproval')
-    .filter(({ status }) => status === PublishApprovalStatus.APPROVED)
-    .map(({ postId }) => postId);
 
 describe('PostGroupsService creating a release', () => {
   let world: World;

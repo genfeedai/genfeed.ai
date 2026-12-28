@@ -1,5 +1,4 @@
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 /**
  * Articles Operations Controller
@@ -87,7 +86,6 @@ type DeferredCreditsRequest = Request & {
 };
 
 @AutoSwagger()
-@AssignedBrandsOnly('content')
 @Controller('articles')
 @UseInterceptors(CreditsInterceptor)
 @UseGuards(RolesGuard)

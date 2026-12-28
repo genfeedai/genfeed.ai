@@ -3,6 +3,7 @@ import { AccountSubscribeDto } from '@api/collections/newsletter-subscribers/dto
 import { BrandSubscribersService } from '@api/collections/newsletter-subscribers/services/brand-subscribers.service';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
@@ -24,6 +25,7 @@ import type { Request } from 'express';
  * Subscribe button on a public profile for a signed-in reader: the account's
  * own email is the address, so there is no form and no confirmation email.
  */
+@WithoutBrandLimit('own-account')
 @AnyMemberWrite()
 @AutoSwagger()
 @ApiTags('Newsletters')

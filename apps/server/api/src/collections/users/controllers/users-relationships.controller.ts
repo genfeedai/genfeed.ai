@@ -20,6 +20,7 @@ import { UserAccessCacheService } from '@api/common/services/user-access-cache.s
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
@@ -58,6 +59,7 @@ import {
 import { ApiOperation } from '@nestjs/swagger';
 import type { Request } from 'express';
 
+@WithoutBrandLimit('own-account')
 @AutoSwagger()
 @Controller('users')
 @UseGuards(RolesGuard)
@@ -377,9 +379,7 @@ export class UsersRelationshipsController {
       throw new ForbiddenException('Cannot update settings for another user');
     }
 
-    const user = await this.usersService.findOne({
-      id: userId,
-    });
+    const user = await this.usersService.findOne({ id: userId });
     const settings = await this.findUserSettings(user);
 
     if (!user || !settings) {

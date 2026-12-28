@@ -5,6 +5,7 @@ import { CreateCheckoutSessionDto } from '@api/collections/subscriptions/dto/cre
 import { UsersService } from '@api/collections/users/services/users.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -140,6 +141,7 @@ export class StripeController {
     });
   }
 
+  @WithoutBrandLimit('billing')
   @RateLimit(RateLimitPresets.checkout)
   @Post('checkout')
   @RequiredScopes(ApiKeyScope.ADMIN)
@@ -239,6 +241,7 @@ export class StripeController {
     }
   }
 
+  @WithoutBrandLimit('billing')
   @RateLimit(RateLimitPresets.checkout)
   @Post('credits/checkout')
   @RequiredScopes(
@@ -296,6 +299,7 @@ export class StripeController {
     );
   }
 
+  @WithoutBrandLimit('billing')
   @Get('portal')
   async getBillingPortalUrl(
     @CurrentUser() user: User,
