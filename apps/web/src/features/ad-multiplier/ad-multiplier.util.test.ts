@@ -111,9 +111,9 @@ describe('resolvePickedVoices', () => {
     { imageId: 'maya', name: 'Maya', ownVoiceId: 'voice-maya' },
     { imageId: 'sam', name: 'Sam', ownVoiceId: 'voice-elsewhere' },
   ];
-  const voices = [
-    { id: 'voice-maya', name: 'Maya', source: '' },
-    { id: 'voice-2', name: 'Two', source: '' },
+  const voices: AdMultiplierVoice[] = [
+    { id: 'voice-maya', name: 'Maya', source: 'ElevenLabs' },
+    { id: 'voice-2', name: 'Two', source: 'ElevenLabs' },
   ];
   const resolve = (voiceIds: AdMultiplierPicks['voiceIds']) =>
     resolvePickedVoices(
