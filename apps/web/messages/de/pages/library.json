@@ -850,5 +850,11 @@
     "thumbnails": "Vorschaubilder",
     "showAsset": "{name} ansehen",
     "navigation": "Medienvorschau. Mit den Pfeiltasten links und rechts blättern."
+  },
+  "shareVoice": {
+    "action": "Für alle Marken freigeben",
+    "badge": "Alle Marken",
+    "success": "{name} ist jetzt für alle Marken verfügbar.",
+    "error": "Diese Stimme konnte nicht freigegeben werden."
   }
 }

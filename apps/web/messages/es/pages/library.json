@@ -850,5 +850,11 @@
     "thumbnails": "Miniaturas de vista previa",
     "showAsset": "Ver {name}",
     "navigation": "Vista previa. Usa las flechas izquierda y derecha para navegar."
+  },
+  "shareVoice": {
+    "action": "Compartir con todas las marcas",
+    "badge": "Todas las marcas",
+    "success": "{name} ya está disponible para todas las marcas.",
+    "error": "No se pudo compartir esta voz."
   }
 }

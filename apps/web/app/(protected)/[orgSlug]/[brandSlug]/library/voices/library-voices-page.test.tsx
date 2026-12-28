@@ -26,6 +26,8 @@ const mockQuery = {
 };
 const serviceMocks = vi.hoisted(() => ({
   deleteClonedVoice: vi.fn(),
+  canManageOrganization: vi.fn(() => true),
+  shareImportedVoice: vi.fn(),
   unlinkImportedVoice: vi.fn(),
   loggerError: vi.fn(),
   notificationError: vi.fn(),
@@ -137,9 +139,14 @@ vi.mock('@services/ingredients/voice-clone.service', () => ({
 vi.mock('@services/ingredients/voices.service', () => ({
   VoicesService: {
     getInstance: () => ({
+      shareImportedVoice: serviceMocks.shareImportedVoice,
       unlinkImportedVoice: serviceMocks.unlinkImportedVoice,
     }),
   },
+}));
+
+vi.mock('@/features/settings/access/use-can-manage-organization', () => ({
+  useCanManageOrganization: () => serviceMocks.canManageOrganization(),
 }));
 
 vi.mock('./elevenlabs-account-voices-dialog', () => ({
@@ -266,6 +273,7 @@ vi.mock('@/components/shell/use-available-rail-apps', () => ({
 describe('LibraryVoicesPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    serviceMocks.canManageOrganization.mockReturnValue(true);
     mockFilters.provider = '';
     mockFilters.search = '';
     mockFilters.sort = '';
@@ -754,6 +762,73 @@ describe('LibraryVoicesPage', () => {
       expect(refresh).toHaveBeenCalled();
     });
     expect(serviceMocks.deleteClonedVoice).not.toHaveBeenCalled();
+  });
+
+  describe('sharing an imported voice', () => {
+    const refresh = vi.fn().mockResolvedValue(undefined);
+    const renderVoice = (overrides: Partial<Voice>) => {
+      mockUseVoiceCatalog.mockReturnValue({
+        pageTotals: EMPTY_PAGE_TOTALS,
+        isLoading: false,
+        refresh,
+        voices: [createVoice({ voiceSource: 'imported', ...overrides })],
+      });
+      render(<LibraryVoicesPage />);
+    };
+    const shareButton = () =>
+      screen.queryByRole('button', { name: 'Share with every brand' });
+
+    it('shares it and reads the list again', async () => {
+      serviceMocks.shareImportedVoice.mockResolvedValue({});
+      renderVoice({ brandId: 'brand-123' });
+
+      fireEvent.click(shareButton() as HTMLElement);
+
+      await waitFor(() =>
+        expect(serviceMocks.notificationSuccess).toHaveBeenCalledWith(
+          'Rachel is now available to every brand.',
+        ),
+      );
+      expect(serviceMocks.shareImportedVoice).toHaveBeenCalledWith('voice-1');
+      await waitFor(() => expect(refresh).toHaveBeenCalled());
+    });
+
+    it('says so when it fails', async () => {
+      serviceMocks.shareImportedVoice.mockRejectedValue(new Error('down'));
+      renderVoice({ brandId: 'brand-123' });
+
+      fireEvent.click(shareButton() as HTMLElement);
+
+      await waitFor(() =>
+        expect(serviceMocks.notificationError).toHaveBeenCalledWith(
+          'This voice could not be shared.',
+        ),
+      );
+    });
+
+    it('marks a shared voice, which only an owner or admin can delete', () => {
+      serviceMocks.canManageOrganization.mockReturnValue(false);
+      renderVoice({ brandId: undefined });
+
+      expect(screen.getByText('All brands')).toBeInTheDocument();
+      expect(shareButton()).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Delete Rachel' }),
+      ).toBeNull();
+    });
+
+    it.each([
+      ['a member', false, 'imported' as const],
+      ['a voice that was not imported', true, 'cloned' as const],
+    ])('is not offered for %s', (_case, canManage, voiceSource) => {
+      serviceMocks.canManageOrganization.mockReturnValue(canManage);
+      renderVoice({ brandId: 'brand-123', voiceSource });
+
+      expect(shareButton()).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Delete Rachel' }),
+      ).toBeInTheDocument();
+    });
   });
 
   it('opens the ElevenLabs account import with the Integrations link', () => {

@@ -917,7 +917,8 @@ export class BrandRemixRunPlanningService {
     }
     if (
       voice?.category !== IngredientCategory.VOICE ||
-      voice.brandId !== brandId ||
+      // A voice without a brand is shared with every brand.
+      (voice.brandId !== null && voice.brandId !== brandId) ||
       !isMaterializableSavedVoice({
         externalVoiceId: voice.externalVoiceId,
         voiceProvider: voice.voiceProvider,
@@ -925,7 +926,8 @@ export class BrandRemixRunPlanningService {
       })
     ) {
       throw new BadRequestException({
-        detail: 'The selected voice must be a usable saved brand voice.',
+        detail:
+          'The selected voice must be a usable saved voice of this brand or shared with every brand.',
         title: 'Invalid remix voice',
       });
     }

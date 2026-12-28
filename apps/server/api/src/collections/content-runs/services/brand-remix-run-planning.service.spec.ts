@@ -426,6 +426,38 @@ describe('BrandRemixRunPlanningService', () => {
     expect(prisma.ingredient.findMany).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['accepts a voice shared with every brand', null, true],
+    ['refuses the voice of another brand', 'brand-2', false],
+  ])('%s', async (_case, voiceBrandId, isAccepted) => {
+    vi.mocked(prisma.ingredient.findMany).mockResolvedValue([
+      {
+        id: 'avatar-1',
+        brandId: 'brand-1',
+        category: IngredientCategory.AVATAR,
+      },
+      {
+        id: 'voice-1',
+        brandId: voiceBrandId,
+        category: IngredientCategory.VOICE,
+        externalVoiceId: 'voice-external-1',
+      },
+    ] as never);
+
+    const authorized = planning.assertDraftAssetsAuthorized(
+      'org-1',
+      'brand-1',
+      {
+        ...snapshotDraft,
+        identity: { avatarAssetId: 'avatar-1', speechVoiceId: 'voice-1' },
+      },
+    );
+
+    await (isAccepted
+      ? expect(authorized).resolves.toBeUndefined()
+      : expect(authorized).rejects.toBeInstanceOf(BadRequestException));
+  });
+
   it('accepts a shared character avatar owned by another brand', async () => {
     personas.resolveCharacterReferences.mockResolvedValue({
       availableAvatarIds: new Set(['avatar-1']),
