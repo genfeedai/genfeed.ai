@@ -1247,6 +1247,12 @@
       "title": "Partir d'un modèle"
     }
   },
+  "settingsPageRefused": {
+    "billingDescription": "Les codes d’affiliation appartiennent au compte de facturation de cette organisation, et vous n’en faites pas partie.",
+    "billingTitle": "Cette page est réservée au compte de facturation",
+    "managersDescription": "Un propriétaire ou un administrateur de cette organisation peut le faire.",
+    "managersTitle": "Cette page est réservée aux propriétaires et aux administrateurs"
+  },
   "noAssignedBrand": {
     "description": "Demandez à un propriétaire ou à un administrateur de cette organisation de vous donner accès à une marque.",
     "title": "Aucune marque ne vous est attribuée"

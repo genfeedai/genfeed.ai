@@ -46,6 +46,7 @@ import {
   buildSettingsMenuItems,
   type SettingsMenuItem,
 } from '@/config/settings-menu-items.config';
+import { useSettingsPageAccess } from '@/features/settings/access/use-settings-page-access';
 import { UsageFiltersProvider } from '@/features/settings/cost-usage/usage-filters.context';
 import { useDesktopRuntimeContext } from '@/hooks/ui/use-desktop-runtime-context/use-desktop-runtime-context';
 import SettingsModalFrame, {
@@ -256,6 +257,7 @@ function SettingsModalDialog({
   const [query, setQuery] = useState('');
   const [trailElement, setTrailElement] = useState<HTMLElement | null>(null);
   const confirmLeave = useLeaveConfirmation();
+  const { pages: pageAccess } = useSettingsPageAccess();
 
   // The scope the link asked for; one this workspace has no page for (a brand
   // page with no brand in scope) opens on the organization, or the account.
@@ -306,13 +308,17 @@ function SettingsModalDialog({
     scope === 'brand' ? brandSlug : scope === 'organization' ? orgSlug : '';
 
   const needle = query.trim().toLowerCase();
+  // A direct link still opens a refused page, which then says who can use it.
+  const menuItems = items.filter(
+    (item) => pageAccess[item.pageId] !== 'refused',
+  );
   const visibleItems = needle
-    ? items.filter((item) =>
+    ? menuItems.filter((item) =>
         translateMenuLabel(item.label, translateMenu)
           .toLowerCase()
           .includes(needle),
       )
-    : items;
+    : menuItems;
   const hasSeveralGroups = new Set(items.map((item) => item.group)).size > 1;
 
   const pageLabel = translateMenuLabel(activeItem.label, translateMenu);

@@ -18,6 +18,7 @@ import { Text } from '@ui/typography/text';
 import { Gift } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { useSettingsPageAccess } from '@/features/settings/access/use-settings-page-access';
 import AccountUsageCard from '@/features/settings/account-usage/AccountUsageCard';
 import { useDesktopRuntimeContext } from '@/hooks/ui/use-desktop-runtime-context/use-desktop-runtime-context';
 import AddCreditsCard from '../billing/add-credits-card';
@@ -55,6 +56,8 @@ function SettingsCreditsContent() {
   const settingsHref = useSettingsHref();
   const translate = useTranslations('common.settings.creditsBalance');
   const isBillingEnabled = hasOrganizationBillingHint();
+  const { pages } = useSettingsPageAccess();
+  const canOpenAffiliates = pages['organization/referrals'] !== 'refused';
   const hasLocalPaygPrice = Boolean(EnvironmentService.plans.payg);
   const useManagedCloudCheckout =
     isSelfHostedDeployment() && !isBillingEnabled && !hasLocalPaygPrice;
@@ -69,7 +72,7 @@ function SettingsCreditsContent() {
         <AddCreditsCard />
       )}
 
-      {isBillingEnabled && !useManagedCloudCheckout ? (
+      {isBillingEnabled && !useManagedCloudCheckout && canOpenAffiliates ? (
         <Card>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
