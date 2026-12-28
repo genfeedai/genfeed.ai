@@ -1,3 +1,4 @@
+import { HeldVideoRenderService } from '@api/collections/content-runs/services/held-video-render.service';
 import {
   storyboardPublicConfig,
   storyboardStoredRunConfigSchema,
@@ -223,16 +224,18 @@ function setup(initial: StoryboardNativeRunConfig = approvedConfig()) {
   const source = { validatePlanAssets: vi.fn(async () => undefined) };
   const logger = { warn: vi.fn(), error: vi.fn() };
   const service = new StoryboardShotRendersService(
-    prisma as never,
+    new HeldVideoRenderService(
+      prisma as never,
+      byok as never,
+      videos as never,
+      credits as never,
+      logger as never,
+    ),
     store as never,
     source as never,
     capabilities as never,
     models as never,
     estimate as never,
-    byok as never,
-    videos as never,
-    credits as never,
-    logger as never,
   );
   const publicConfig = () =>
     storyboardPublicConfig(storyboardStoredRunConfigSchema.parse(stored));

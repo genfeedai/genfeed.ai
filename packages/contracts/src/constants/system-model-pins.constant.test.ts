@@ -19,6 +19,7 @@ const UNSEEDED_PINNED_KEYS = [
   'cjwbw/demucs',
   'gemini-3.1-flash-image',
   'gemini-omni-1.2-flash',
+  'google/gemini-3.1-flash-lite',
   'grok-imagine-image-2.0',
   'grok-imagine-video-1.5',
   'kling-v2',

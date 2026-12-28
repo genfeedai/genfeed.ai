@@ -18,6 +18,10 @@ import { MODEL_KEYS } from './model-keys.constant';
 // The transcription ledger identifier is not a selectable catalog entry.
 export const TRANSCRIPTION_MODEL_KEY = 'openai/whisper';
 
+// Watches outlier videos for the platform. Google may retire it from 7 May 2027;
+// its named replacement is Gemini 3.5 Flash-Lite. Not a selectable catalog entry.
+export const OUTLIER_VIDEO_ANALYSIS_MODEL_KEY = 'google/gemini-3.1-flash-lite';
+
 export const SYSTEM_MODEL_PINS_CHECKED_ON = '2026-12-26';
 
 /** Lower rank means more urgent, so a model shows its most urgent pin. */
@@ -331,6 +335,20 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
     route: 'Genfeed API',
     status: SystemModelPinStatus.CURRENT,
     usedBy: 'Chrome extension reply with image',
+  },
+  {
+    area: 'Research',
+    checkedAgainst: 'Google pricing and deprecations pages, OpenRouter list',
+    id: 'outlier-video-analysis',
+    modelKey: OUTLIER_VIDEO_ANALYSIS_MODEL_KEY,
+    modelLabel: 'Gemini 3.1 Flash-Lite',
+    note: 'Google may shut it down from 7 May 2027 and names Gemini 3.5 Flash-Lite as the replacement. Limited to 35 videos and $0.25 a week.',
+    operation: 'Outlier video format and breakdown',
+    pinnedIn: 'packages/contracts/src/constants/system-model-pins.constant.ts',
+    provider: ModelProvider.OPENROUTER,
+    route: 'OpenRouter',
+    status: SystemModelPinStatus.CURRENT,
+    usedBy: 'Trends formats and breakdowns',
   },
   {
     area: 'Video and avatar',

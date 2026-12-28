@@ -71,6 +71,8 @@ export interface TwitterTimelinePost {
   contentType?: 'image' | 'tweet' | 'video';
   /** Playable mp4 for video, the photo url for images. */
   mediaUrls?: string[];
+  /** The smallest mp4 X offers, for a reader that must stay under a size. */
+  compactVideoUrl?: string;
   thumbnailUrl?: string;
   createdAt?: Date;
   authorId?: string;

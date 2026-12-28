@@ -48,6 +48,7 @@ vi.mock('node:fs', () => ({
 }));
 
 describe('FilesMetadataController URL download', () => {
+  let measured: Array<Buffer | undefined>;
   let probed: string[];
   let readMetadata: () => { duration: number };
 
@@ -63,6 +64,7 @@ describe('FilesMetadataController URL download', () => {
     {
       getVideoMetadata: async (filePath: string) => {
         probed.push(filePath);
+        measured.push(world.disk.get(filePath));
         return readMetadata();
       },
     } as unknown as FFmpegService,
@@ -76,11 +78,12 @@ describe('FilesMetadataController URL download', () => {
     world.disk.clear();
     world.requests.length = 0;
     world.respond = () => new Response('audio');
+    measured = [];
     probed = [];
     readMetadata = () => ({ duration: 5 });
   });
 
-  it('downloads external narration through the public destination guard and probes the cached copy', async () => {
+  it('downloads external narration through the public destination guard and keeps no copy once it is measured', async () => {
     world.respond = () =>
       new Response('audio', { headers: { 'content-type': 'audio/mpeg' } });
 
@@ -91,12 +94,10 @@ describe('FilesMetadataController URL download', () => {
     expect(world.requests).toEqual([
       { policy: {}, url: 'https://audio.example/narration.mp3' },
     ]);
-    expect(result).toMatchObject({
-      cachedFileName: expect.stringMatching(/\.mp3$/),
-      duration: 5,
-    });
-    expect([...world.disk.values()]).toEqual([Buffer.from('audio')]);
-    expect(probed).toEqual([result.cachedFilePath]);
+    expect(result).toEqual({ duration: 5 });
+    expect(probed).toEqual([expect.stringMatching(/\.mp3$/)]);
+    expect(measured).toEqual([Buffer.from('audio')]);
+    expect(world.disk.size).toBe(0);
   });
 
   it('permits only the exact configured storage origin on a private network', async () => {
@@ -177,6 +178,7 @@ describe('FilesMetadataController URL download', () => {
     await expect(controller.getFileMetadata(request)).rejects.toMatchObject({
       status: 500,
     });
+    expect(world.disk.size).toBe(0);
   });
 
   it('refuses the Cloud files origin even for an authenticated caller', async () => {

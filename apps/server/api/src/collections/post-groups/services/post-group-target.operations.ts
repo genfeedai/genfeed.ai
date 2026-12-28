@@ -724,17 +724,15 @@ async function updateTargetInTransaction(
     });
   }
 
-  if (rescheduling || alignedInput.attachments !== undefined) {
-    await syncAttachmentPostsAfterUpdate(tx, {
-      editableStates: GROUP_ACTION_STATES,
-      groupId: group.id,
-      input: alignedInput,
-      organizationId: params.organizationId,
-      persistenceService: dependencies.persistenceService,
-      targetId: existing.id,
-      userId: params.userId,
-    });
-  }
+  await syncAttachmentPostsAfterUpdate(tx, {
+    editableStates: GROUP_ACTION_STATES,
+    groupId: group.id,
+    input: alignedInput,
+    organizationId: params.organizationId,
+    persistenceService: dependencies.persistenceService,
+    targetId: existing.id,
+    userId: params.userId,
+  });
 
   return {
     manualRetryApproval,
