@@ -282,6 +282,80 @@ describe('character references across handles', () => {
   });
 });
 
+describe('character pictures of a generated video', () => {
+  function createService(
+    savedModel: string | undefined,
+    { pictureCount }: { pictureCount: number },
+  ) {
+    const generateVideo = vi.fn(async (_input: unknown) => ({
+      id: 'video-1',
+      status: 'processing',
+    }));
+    const service = new AgentMediaAssetGenerationService(
+      { error: vi.fn(), warn: vi.fn() } as never,
+      { ingredientsEndpoint: 'https://cdn.example.com/ingredients' } as never,
+      { generateVideo } as never,
+      {
+        checkOnboardingStatus: async () => ({ nextActions: [] }),
+        completeJourneyMission: async () => undefined,
+      } as never,
+      { findOne: async () => ({ id: context.brandId }) } as never,
+      testMediaTaskModel({ 'image-to-video': savedModel, video: savedModel }),
+      undefined,
+      {
+        resolveCharacterHandles: async () => ({
+          characters: [
+            {
+              handle: 'anna',
+              ingredientIds: Array.from(
+                { length: pictureCount },
+                (_, index) => `anna-${index}`,
+              ),
+            },
+          ],
+          unresolvedHandles: [],
+        }),
+      } as never,
+    );
+    return { generateVideo, service };
+  }
+
+  it('says which pictures the saved default model had no room for', async () => {
+    const { generateVideo, service } = createService(
+      MODEL_KEYS.REPLICATE_MINIMAX_HAILUO_2_3,
+      { pictureCount: 3 },
+    );
+
+    const result = await service.generateVideo(
+      { characterHandles: ['anna'], prompt: 'Anna waves' },
+      context,
+    );
+
+    expect(result.success).toBe(true);
+    expect(result.data?.notice).toBe(
+      'The model takes 1 reference image here, so 1 of 3 pictures of @anna was sent.',
+    );
+    expect(JSON.stringify(generateVideo.mock.calls[0]?.[0])).toContain(
+      'anna-0',
+    );
+    expect(JSON.stringify(generateVideo.mock.calls[0]?.[0])).not.toContain(
+      'anna-1',
+    );
+  });
+
+  it('adds no notice when every picture was sent', async () => {
+    const { service } = createService(undefined, { pictureCount: 1 });
+
+    const result = await service.generateVideo(
+      { characterHandles: ['anna'], prompt: 'Anna waves' },
+      context,
+    );
+
+    expect(result.success).toBe(true);
+    expect(result.data).not.toHaveProperty('notice');
+  });
+});
+
 describe('AgentMediaGenerationToolHandler ownership', () => {
   it('routes each public media tool to exactly one family owner (generate routes by type below)', async () => {
     const result = { creditsUsed: 0, success: true };
