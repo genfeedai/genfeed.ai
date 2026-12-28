@@ -114,6 +114,21 @@ describe('VoiceLibraryService', () => {
       ]);
     },
   );
+  it.each([
+    ['eleven', [VoiceProvider.ELEVENLABS]],
+    ['narrator', []],
+  ])('searches %s among the provider names', async (search, matches) => {
+    await service.findAll(
+      user,
+      tenantReadQuery(VoicesQueryDto, { search }),
+      tenantReadRequest(user),
+    );
+    // The database accepts whole providers only, never a part of a name.
+    expect(
+      voicesService.findAll.mock.calls[0][0].where.AND[0].OR,
+    ).toContainEqual({ voiceProvider: { in: matches } });
+  });
+
   it.each(['findAll', 'findCloned'] as const)(
     'reads the names of the voices in %s',
     async (method) => {

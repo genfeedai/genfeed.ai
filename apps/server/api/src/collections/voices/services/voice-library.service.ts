@@ -15,6 +15,7 @@ import { handleQuerySort } from '@api/helpers/utils/sort/sort.util';
 import { scopedWhere } from '@api/index';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import { IngredientCategory } from '@genfeedai/contracts';
+import type { Prisma } from '@genfeedai/prisma';
 import { TenantIsolationError } from '@libs/prisma/tenant-guard';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -112,14 +113,18 @@ export class VoiceLibraryService {
                 mode: 'insensitive',
               },
             },
+            // A provider is one of a fixed set, so it is matched by name here.
             {
               voiceProvider: {
-                contains: normalizedSearch,
-                mode: 'insensitive',
+                in: requestedProviders.filter((provider) =>
+                  provider
+                    .toLowerCase()
+                    .includes(normalizedSearch.toLowerCase()),
+                ),
               },
             },
           ],
-        });
+        } satisfies Prisma.IngredientWhereInput);
       }
 
       const ingredientResult = await this.voicesService.findAll(
