@@ -20,6 +20,7 @@ import { FalService } from '@api/services/integrations/fal/services/fal.service'
 import { HiggsFieldService } from '@api/services/integrations/higgsfield/higgsfield.service';
 import { ManagedInferenceRuntimeService } from '@api/services/integrations/managed-inference-runtime/managed-inference-runtime.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
+import { runFalWithReplicateBackup } from '@api/services/media-generation/replicate-backup';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { authorizeProviderMediaInput } from '@api/services/media-urls/provider-media-input.util';
 import { buildFlux2KleinInput } from '@api/services/prompt-builder/builders/replicate/flux-2-klein.builder';
@@ -33,6 +34,7 @@ import {
   VideoTaskModel,
 } from '@genfeedai/contracts';
 import {
+  FAL_MINIMAX_LIVE_ENDPOINT,
   MODEL_KEYS,
   resolveAgentGenerationDimensions,
 } from '@genfeedai/contracts/constants';
@@ -52,7 +54,7 @@ const MUSIC_BYOK_PROVIDERS: Partial<
 };
 
 const IMAGE_STEP_MODEL = MODEL_KEYS.FAL_FLUX_DEV;
-const VIDEO_STEP_MODEL = 'fal-ai/minimax/video-01-live';
+const VIDEO_STEP_MODEL = FAL_MINIMAX_LIVE_ENDPOINT;
 const DEFAULT_MUSIC_STEP_DURATION_SECONDS = 10;
 
 interface ReplicatePredictionOutput {
@@ -177,7 +179,7 @@ export class StepExecutorService {
         const { height, width } = resolveAgentGenerationDimensions(
           step.aspectRatio,
         );
-        const result = await this.pipelineChargeService.chargeModel(
+        const url = await this.pipelineChargeService.chargeModel(
           context,
           {
             description: 'Image generation',
@@ -188,12 +190,17 @@ export class StepExecutorService {
             usesOwnKey: false,
           },
           () =>
-            this.falService.generateImage(IMAGE_STEP_MODEL, {
-              image_size: { height, width },
-              prompt,
-            }),
+            runFalWithReplicateBackup(
+              { logger: this.logger, replicate: this.replicateService },
+              {
+                endpoint: IMAGE_STEP_MODEL,
+                input: { image_size: { height, width }, prompt },
+              },
+              (endpoint, input) =>
+                this.falService.generateImage(endpoint, input),
+            ),
         );
-        return { contentType: 'image/png', url: result.url };
+        return { contentType: 'image/png', url };
       }
 
       default:
@@ -254,7 +261,7 @@ export class StepExecutorService {
       }
 
       case VideoTaskModel.FAL: {
-        const result = await this.pipelineChargeService.chargeModel(
+        const url = await this.pipelineChargeService.chargeModel(
           context,
           {
             description: 'Video generation',
@@ -264,12 +271,17 @@ export class StepExecutorService {
             usesOwnKey: false,
           },
           () =>
-            this.falService.generateVideo(VIDEO_STEP_MODEL, {
-              image_url: imageUrl,
-              prompt,
-            }),
+            runFalWithReplicateBackup(
+              { logger: this.logger, replicate: this.replicateService },
+              {
+                endpoint: VIDEO_STEP_MODEL,
+                input: { image_url: imageUrl, prompt },
+              },
+              (endpoint, input) =>
+                this.falService.generateVideo(endpoint, input),
+            ),
         );
-        return { contentType: 'video/mp4', url: result.url };
+        return { contentType: 'video/mp4', url };
       }
 
       case VideoTaskModel.COMFYUI: {
