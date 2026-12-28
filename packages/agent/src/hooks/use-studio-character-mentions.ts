@@ -26,6 +26,7 @@ export function useStudioCharacterMentions(
         catalog: mentionsRef.current,
         document: input.document,
         existingReferenceIds: input.existingReferenceIds,
+        modelLimit: input.modelLimit,
         text: input.text,
       }),
     [],

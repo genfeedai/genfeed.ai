@@ -1,3 +1,10 @@
+import {
+  allocateCharacterPictures,
+  type CharacterPictureGroup,
+  describeCutCharacterPictures,
+  MAX_GENERATION_REFERENCES,
+} from './character-picture-allocation.util';
+
 const TRAILING_HANDLE_PUNCTUATION_PATTERN = /[.-]+$/u;
 
 export const CHARACTERS_CHANGED_EVENT = 'genfeed:characters:changed';
@@ -36,10 +43,17 @@ export interface ResolvedCharacterReference {
   referenceId?: string;
 }
 
+/** What the chosen model takes; unknown while Auto still has to choose one. */
+export interface CharacterMentionModelLimit {
+  label: string;
+  maxReferences: number;
+}
+
 export interface CharacterMentionSubmitInput {
   catalog: readonly CharacterMentionCatalogEntry[];
   document: unknown;
   existingReferenceIds: readonly string[];
+  modelLimit?: CharacterMentionModelLimit;
   text: string;
 }
 
@@ -165,7 +179,7 @@ export function applyCharacterMentionsToSubmit(
   );
   const tokens = [...chipTokens, ...typedTokens];
   const catalogById = new Map(params.catalog.map((item) => [item.id, item]));
-  const resolvedIds: string[] = [];
+  const groups: CharacterPictureGroup[] = [];
   const notices: string[] = [];
   let text = params.text;
 
@@ -177,8 +191,7 @@ export function applyCharacterMentionsToSubmit(
       text = text.split(`@${token.handle}`).join(displayName);
     }
     const catalogItem = catalogById.get(token.id);
-    // Every reference in priority order; the model's reference limit caps
-    // the merged list downstream. Older catalogs only carry the primary.
+    // Every reference in priority order. Older catalogs only carry the primary.
     const referenceIds = catalogItem?.referenceIngredientIds?.length
       ? catalogItem.referenceIngredientIds
       : catalogItem?.avatarIngredientId
@@ -188,15 +201,31 @@ export function applyCharacterMentionsToSubmit(
       notices.push(characterMentionMissingReferenceNotice(token));
       continue;
     }
-    resolvedIds.push(...referenceIds);
+    groups.push({ label: displayName, referenceIds });
   }
+
+  const existingIds = dedupeCharacterReferenceIds(
+    params.existingReferenceIds,
+    [],
+  );
+  const maxReferences =
+    params.modelLimit?.maxReferences ?? MAX_GENERATION_REFERENCES;
+  const { cut, referenceIds } = allocateCharacterPictures({
+    groups,
+    sentReferenceIds: existingIds,
+    slots: maxReferences - existingIds.length,
+  });
+  notices.push(
+    ...describeCutCharacterPictures(
+      cut,
+      params.modelLimit?.label ?? 'A generation',
+      maxReferences,
+    ),
+  );
 
   return {
     notices,
-    referenceIds: dedupeCharacterReferenceIds(
-      params.existingReferenceIds,
-      resolvedIds,
-    ),
+    referenceIds: [...existingIds, ...referenceIds],
     text,
   };
 }
