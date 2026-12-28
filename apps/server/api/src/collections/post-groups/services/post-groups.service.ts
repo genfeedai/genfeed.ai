@@ -29,6 +29,7 @@ import {
 } from '@api/collections/post-groups/services/post-group-release-projection.util';
 import {
   approvalFailureReason,
+  moveCommentRows,
   trackStatus,
 } from '@api/collections/post-groups/services/post-group-release-transition.util';
 import {
@@ -914,6 +915,12 @@ export class PostGroupsService {
           );
           if (result.kind === 'stale') continue;
           if (result.alertCommit) commits.push(result.alertCommit);
+          await moveCommentRows(tx, {
+            fromStates,
+            nextState,
+            organizationId,
+            parentId: target.id,
+          });
         } catch (error: unknown) {
           // Resuming (or otherwise re-entering SCHEDULED) fans out over every
           // target in the release. One target failing the channel contract

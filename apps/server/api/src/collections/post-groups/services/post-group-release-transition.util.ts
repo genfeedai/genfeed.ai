@@ -1,8 +1,10 @@
 import type { SchedulerTx } from '@api/collections/post-groups/services/post-group.types';
 import { reapproveEditedTarget } from '@api/collections/post-groups/services/post-group-approvals.util';
+import { ATTACHMENT_POST_LABEL_SUFFIXES } from '@api/collections/post-groups/services/post-group-attachment-posts.util';
 import type { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import type { PostGroupTargetOperationDependencies } from '@api/collections/post-groups/services/post-group-target.operations';
 import { scopedWhere } from '@api/index';
+import type { TargetExecutionState } from '@genfeedai/contracts';
 import { releaseRollupTargetState } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type {
   IReleaseGroup,
@@ -50,6 +52,36 @@ const recordReleaseStatusTransition = traced(
       where: scopedWhere(params.organizationId, { id: params.groupId }),
     });
     return transitions;
+  },
+);
+
+/**
+ * A comment or thread post is delivered behind its parent, and the release
+ * actions (pause, resume, cancel) only reach the parents. Move the children
+ * with the parent so a resumed post does not post without its first comment.
+ */
+export const moveCommentRows = traced(
+  'moveCommentRows',
+  async (
+    tx: Pick<SchedulerTx, 'post'>,
+    move: {
+      fromStates: readonly TargetExecutionState[];
+      nextState: TargetExecutionState;
+      organizationId: string;
+      parentId: string;
+    },
+  ): Promise<void> => {
+    const { fromStates, nextState, organizationId, parentId } = move;
+    await tx.post.updateMany({
+      data: { targetExecutionState: nextState },
+      where: scopedWhere(organizationId, {
+        OR: ATTACHMENT_POST_LABEL_SUFFIXES.map((suffix) => ({
+          label: { endsWith: suffix },
+        })),
+        parentId,
+        targetExecutionState: { in: [...fromStates] },
+      }),
+    });
   },
 );
 
