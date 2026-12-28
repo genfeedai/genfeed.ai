@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { MAX_CHARACTER_REFERENCES } from '@genfeedai/contracts/constants';
 import { Button } from '@ui/primitives/button';
 import { Plus } from 'lucide-react';
@@ -48,9 +48,10 @@ export default function CharacterPictureStrip({
             ariaLabel={translate('references.addFor', {
               name: character.label,
             })}
-            className="size-12 border-dashed p-0"
+            className="size-12 border-dashed"
             icon={<Plus className="size-4" />}
             onClick={() => onAdd(character)}
+            size={ButtonSize.ICON}
             tooltip={translate('references.addPictures')}
             variant={ButtonVariant.SECONDARY}
             withWrapper={false}
