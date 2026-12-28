@@ -44,8 +44,8 @@ vi.mock('./organization-generation-defaults-card', () => ({
   default: () => <div>Organization generation defaults</div>,
 }));
 
-vi.mock('./organization-generation-switches-card', () => ({
-  default: () => <div>Organization generation switches</div>,
+vi.mock('./organization-switches-card', () => ({
+  default: ({ group }: { group: string }) => <div>{group}</div>,
 }));
 
 vi.mock('./organization-prompt-enhancement-card', () => ({

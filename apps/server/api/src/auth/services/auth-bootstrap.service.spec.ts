@@ -8,7 +8,7 @@ import {
   SubscriptionTier,
 } from '@genfeedai/contracts';
 import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
   mockGetIsSuperAdmin,
@@ -79,6 +79,7 @@ vi.mock('@serializers/helpers/plain-json.helper', () => ({
   toPlainJson: (value: unknown) => value,
 }));
 
+/** Self-hosted. `auth-bootstrap.brand-access.spec.ts` covers the hosted brand scope. */
 describe('AuthBootstrapService', () => {
   const accessBootstrapCacheService = {
     get: vi.fn(),
@@ -114,8 +115,11 @@ describe('AuthBootstrapService', () => {
 
   let service: AuthBootstrapService;
 
+  afterEach(() => vi.unstubAllEnvs());
+
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv('GENFEED_CLOUD', '');
 
     service = new AuthBootstrapService(
       accessBootstrapCacheService as never,

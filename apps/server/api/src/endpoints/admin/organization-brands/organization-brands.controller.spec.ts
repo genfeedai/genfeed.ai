@@ -7,7 +7,7 @@ const request = { context: { userId: 'operator' } } as never;
 
 function createController() {
   const brandsService = {
-    create: vi.fn().mockResolvedValue({
+    createAsStaff: vi.fn().mockResolvedValue({
       id: 'brand-1',
       label: 'Gobl',
       slug: 'gobl',
@@ -80,7 +80,7 @@ describe('admin organization brands', () => {
       label: 'Gobl',
     });
 
-    expect(brandsService.create).toHaveBeenCalledWith(
+    expect(brandsService.createAsStaff).toHaveBeenCalledWith(
       expect.objectContaining({
         fontFamily: 'INTER_BOLD',
         label: 'Gobl',
@@ -104,7 +104,7 @@ describe('admin organization brands', () => {
     ]) {
       await expect(controller.create(request, 'org-1', body)).rejects.toThrow();
     }
-    expect(brandsService.create).not.toHaveBeenCalled();
+    expect(brandsService.createAsStaff).not.toHaveBeenCalled();
   });
 
   it('scans a brand that belongs to the path organization', async () => {

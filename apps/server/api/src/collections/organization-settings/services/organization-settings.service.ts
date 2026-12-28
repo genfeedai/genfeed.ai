@@ -575,7 +575,7 @@ export class OrganizationSettingsService extends BaseService<
         isMcpApprovalRequired: false,
         isMarketplaceMemberPurchaseEnabled: false,
         isNotificationsDiscordEnabled: false,
-        isNotificationsTelegramEnabled: false,
+        isNotificationsTelegramEnabled: true,
         isNotificationsEmailEnabled: true,
         isVerifyIngredientEnabled: true,
         isVerifyScriptEnabled: true,

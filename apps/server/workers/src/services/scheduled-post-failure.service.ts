@@ -5,6 +5,7 @@ import type { RecordActivityInput } from '@api/services/activity-recording/activ
 import { createPublishFailedActivity } from '@api/services/activity-recording/publish-failed-activity.util';
 import { TargetExecutionState } from '@genfeedai/contracts';
 import { isManualPostErrorCode } from '@genfeedai/contracts/api-types/contracts/x-quote-post.contract';
+import type { IChannelTargetError } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { SentryReportThrottle } from '@libs/logger/sentry-error-reporter';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -153,6 +154,30 @@ export class ScheduledPostFailureService {
         'publish.platform': readPostString(post, ['platform']) ?? 'unknown',
       },
     });
+  }
+
+  /**
+   * Leaves a post that has not started publishing scheduled, with the reason it
+   * waits. False when another run or a person has changed it since.
+   */
+  async keepScheduled(
+    post: PostEntity,
+    error: IChannelTargetError,
+    lastAttemptAt: Date,
+  ): Promise<boolean> {
+    return this.schedulerPublishStateService.transitionPost(
+      post,
+      {
+        error,
+        executionState: TargetExecutionState.SCHEDULED,
+        lastAttemptAt,
+      },
+      error.message,
+      {
+        expectedUpdatedAt: post.updatedAt,
+        priorExecutionStates: [TargetExecutionState.SCHEDULED],
+      },
+    );
   }
 
   /**

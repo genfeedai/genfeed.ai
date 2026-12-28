@@ -7,6 +7,8 @@ import { DefaultModelFieldsService } from '@api/collections/models/services/defa
 import type { ModelsService } from '@api/collections/models/services/models.service';
 import type { SkillsService } from '@api/collections/skills/services/skills.service';
 import type { WorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
+import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
+import { findStoredBrand } from '@api/shared/testing/brand-store.fixture';
 import { BadRequestException } from '@nestjs/common';
 import type { Request } from 'express';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -80,17 +82,8 @@ describe('BrandsAgentConfigController', () => {
 
     // The brand store merges an agent-config patch into the org's brand.
     const brandsService = {
-      findOne: async (where: {
-        id: string;
-        isDeleted: boolean;
-        organizationId: string;
-      }) =>
-        brands.find(
-          (row) =>
-            row.id === where.id &&
-            row.organizationId === where.organizationId &&
-            row.isDeleted === where.isDeleted,
-        ) ?? null,
+      brandAccessService: brandAccessFixture(),
+      findOne: (where: object) => findStoredBrand(brands, where),
       updateAgentConfig: async (
         id: string,
         organizationId: string,

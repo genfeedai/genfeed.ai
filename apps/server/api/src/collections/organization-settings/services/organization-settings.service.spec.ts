@@ -407,7 +407,7 @@ describe('OrganizationSettingsService.ensureForOrganization', () => {
       isMarketplaceMemberPurchaseEnabled: false,
       isNotificationsDiscordEnabled: false,
       isNotificationsEmailEnabled: true,
-      isNotificationsTelegramEnabled: false,
+      isNotificationsTelegramEnabled: true,
       isVerifyIngredientEnabled: true,
       isVerifyScriptEnabled: true,
       isVerifyVideoEnabled: true,

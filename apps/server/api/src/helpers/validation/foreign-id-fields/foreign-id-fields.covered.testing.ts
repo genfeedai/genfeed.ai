@@ -12,6 +12,17 @@ export interface CoveredForeignIdFieldGroup {
 export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGroup[] =
   [
     {
+      // The original and every picture are looked up inside the caller's
+      // organization and brand: one from another organization has no price, so
+      // no run can start and nothing is stored.
+      fields: [
+        'AdMultiplierAvatarDto.imageId',
+        'AdMultiplierAvatarDto.voiceId',
+        'QuoteAdMultiplierDto.sourceVideoId',
+      ],
+      spec: 'collections/content-runs/services/ad-multiplier-quote.service.spec.ts',
+    },
+    {
       // Preview and confirmation require both the conversation and its brand
       // to belong to the organization. An empty audience cannot be stored.
       fields: [

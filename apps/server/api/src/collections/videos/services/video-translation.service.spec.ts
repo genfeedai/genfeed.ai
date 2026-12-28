@@ -15,14 +15,10 @@ import { generationKindsWithOff } from '@api/shared/services/generation-kind-acc
 import type { SharedService } from '@api/shared/services/shared/shared.service';
 import { IngredientStatus } from '@genfeedai/contracts';
 import type { ContentLanguage } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException, HttpStatus } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('@api/services/media-urls/processing-media-url.util', () => ({
-  resolveIngredientProcessingUrl: async () => 'https://cdn.test/source.mp4',
-}));
 
 const user = {
   brandId: 'brand-1',
@@ -48,7 +44,7 @@ function setup(
   let createdCount = 0;
 
   const submit = vi.fn(
-    async ({ language }: { language: ContentLanguage }) =>
+    async ({ language }: { language: ContentLanguage; videoUrl: string }) =>
       `heygen-translation:${language}`,
   );
   const fund = vi.fn(async (_input: { useCustomerKey: boolean }) => {
@@ -69,6 +65,7 @@ function setup(
       _where: object,
     ): Promise<{
       brandId: string;
+      category?: string;
       id: string;
       status: string;
     } | null> => ({
@@ -113,7 +110,7 @@ function setup(
         return true;
       },
     } as unknown as CacheService,
-    {} as ConfigService,
+    asConfigService({ ingredientsEndpoint: 'https://media.test' }),
     {
       handleFailedVideoGeneration: async (_service: object, id: string) => {
         failed.push(id);
@@ -338,6 +335,26 @@ describe('VideoTranslationService', () => {
     });
 
     expect(videos).toHaveLength(1);
+  });
+
+  it('translates an avatar video from the avatars folder', async () => {
+    context.findOne.mockResolvedValueOnce({
+      brandId: 'brand-2',
+      category: 'AVATAR',
+      id: 'video-1',
+      status: IngredientStatus.GENERATED,
+    });
+
+    await context.service.translateVideo(user, 'video-1', {
+      languages: ['es'],
+    });
+
+    expect(context.findOne.mock.calls[0]?.[0]).toMatchObject({
+      category: { in: ['VIDEO', 'AVATAR'] },
+    });
+    expect(context.submit.mock.calls[0]?.[0].videoUrl).toBe(
+      'https://media.test/avatars/video-1',
+    );
   });
 
   it('looks only in the brands a restricted key may use', async () => {

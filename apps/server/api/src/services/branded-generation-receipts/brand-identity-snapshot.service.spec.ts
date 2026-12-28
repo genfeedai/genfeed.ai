@@ -7,6 +7,7 @@ import {
 import { BrandedGenerationReceiptAccessService } from '@api/services/branded-generation-receipts/branded-generation-receipt-access.service';
 import type { BrandedGenerationReceiptsService } from '@api/services/branded-generation-receipts/branded-generation-receipts.service';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
+import { createMemberTables } from '@api/shared/testing/member-tables.fixture';
 import type { BrandGenerationRulesV1 } from '@genfeedai/contracts/interfaces/content/branded-generation.interface';
 import {
   type BrandOsRevision,
@@ -61,15 +62,13 @@ function revision(id = 'A'): BrandOsRevision {
 }
 function setup() {
   const trace: string[] = [];
+  const members = createMemberTables({
+    brandId: actor.brandId,
+    organizationId: actor.organizationId,
+    userId: actor.actorId,
+  });
   const tx = {
-    organization: { findFirst: vi.fn().mockResolvedValue({ id: 'org' }) },
-    brand: { findFirst: vi.fn().mockResolvedValue({ id: 'brand' }) },
-    member: {
-      findFirst: vi.fn().mockResolvedValue({
-        role: { key: 'user' },
-        brands: [{ id: 'brand' }],
-      }),
-    },
+    ...members.delegates,
     $queryRaw: vi.fn().mockImplementation(async () => {
       trace.push('lock');
       return [{ id: 'brand' }];
@@ -111,7 +110,16 @@ function setup() {
     expect(receipts.recordResolution).not.toHaveBeenCalled();
     expect(receipts.resolveForGeneration).not.toHaveBeenCalled();
   };
-  return { service, tx, prisma, receipts, authorize, trace, noSideEffects };
+  return {
+    service,
+    tx,
+    members,
+    prisma,
+    receipts,
+    authorize,
+    trace,
+    noSideEffects,
+  };
 }
 describe('authenticated immutable identity preview', () => {
   it('queries all fresh asset IDs only in the active tenant/brand scope and reports unavailable bytes without writing', async () => {
@@ -191,10 +199,10 @@ describe('authenticated immutable identity preview', () => {
     s.noSideEffects();
   });
   it.each(['organization', 'brand', 'member'] as const)(
-    'denies deleted/missing active %s before revision access',
+    'denies a deleted %s before revision access',
     async (entity) => {
       const s = setup();
-      s.tx[entity].findFirst.mockResolvedValue(null);
+      s.members.rows[entity].isDeleted = true;
       await expect(s.service.preview(actor)).rejects.toThrow(
         'receipt_access_denied',
       );
@@ -204,26 +212,21 @@ describe('authenticated immutable identity preview', () => {
     },
   );
   it('denies assigned-brand mismatch and rechecks loss of access after waiting for the lock', async () => {
-    const s = setup();
-    s.tx.member.findFirst.mockResolvedValueOnce({
-      role: { key: 'user' },
-      brands: [{ id: 'foreign' }],
+    const unassigned = setup();
+    unassigned.members.assignOtherBrand();
+    const removed = setup();
+    removed.tx.$queryRaw.mockImplementation(async () => {
+      removed.members.rows.member.isActive = false;
+      return [{ id: 'brand' }];
     });
-    await expect(s.service.preview(actor)).rejects.toThrow(
-      'receipt_access_denied',
-    );
-    expect(s.tx.brandOsRevision.findMany).not.toHaveBeenCalled();
-    s.tx.member.findFirst
-      .mockResolvedValueOnce({
-        role: { key: 'user' },
-        brands: [{ id: 'brand' }],
-      })
-      .mockResolvedValueOnce(null);
-    await expect(s.service.preview(actor)).rejects.toThrow(
-      'receipt_access_denied',
-    );
-    expect(s.tx.brandOsRevision.findMany).not.toHaveBeenCalled();
-    s.noSideEffects();
+    for (const s of [unassigned, removed]) {
+      await expect(s.service.preview(actor)).rejects.toThrow(
+        'receipt_access_denied',
+      );
+      expect(s.tx.brandOsRevision.findMany).not.toHaveBeenCalled();
+      s.noSideEffects();
+    }
+    expect(removed.tx.$queryRaw).toHaveBeenCalledOnce();
   });
   it.each([
     { scenario: 'absent', rows: [] },

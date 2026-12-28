@@ -19,6 +19,7 @@ import {
   refreshKnowledgeWorkflowActor,
 } from '@api/collections/contexts/utils/knowledge-workflow-actor.util';
 import { chunkText } from '@api/collections/contexts/utils/text-chunker.util';
+import { MAX_FOR_EACH_ITEMS } from '@api/collections/workflows/system-workflow-for-each.util';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isCloudDeployment } from '@genfeedai/config';
@@ -716,7 +717,10 @@ export class KnowledgeSourceIngestService {
         },
       },
       select: { id: true, sourceId: true },
-      orderBy: { createdAt: 'asc' },
+      // An attempt moves a version to the end, so one that keeps failing does
+      // not hold back the versions a single run has no room for.
+      orderBy: { updatedAt: 'asc' },
+      take: MAX_FOR_EACH_ITEMS,
     });
     return {
       queued: rows.map((row) => ({

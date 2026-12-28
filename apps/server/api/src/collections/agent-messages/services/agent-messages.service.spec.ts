@@ -776,6 +776,58 @@ describe('AgentMessagesService', () => {
       expect(copied()[0].id).not.toBe('m-1');
     });
 
+    it('keeps the messages in their order and at their time', async () => {
+      const linked = { artifactReferences: [postReference('post-1')] };
+      world.seedMessage('m-1', { createdAt: at(1), ...linked });
+      world.seedMessage('m-2', { createdAt: at(2) });
+      // Two of the same moment: the second one has nothing to look up.
+      world.seedMessage('m-3', { createdAt: at(3), ...linked });
+      world.seedMessage('m-4', { createdAt: at(3) });
+      await copy();
+
+      const branch = await world.inOrg(() =>
+        world.service.getMessagesByRoom('branch', ORG),
+      );
+      expect(
+        branch.map(({ content, createdAt }) => [content, createdAt]),
+      ).toEqual([
+        ['m-4', at(3)],
+        ['m-3', at(3)],
+        ['m-2', at(2)],
+        ['m-1', at(1)],
+      ]);
+    });
+
+    it('leaves out only the links that no longer work', async () => {
+      world.row('post', 'post-1').isDeleted = true;
+      world.row('ingredient', 'image-1').status = IngredientStatus.FAILED;
+      world.seedMessage('m-1', {
+        artifactReferences: [
+          postReference('post-1'),
+          imageReference('image-1'),
+          postReference('post-2'),
+        ],
+        artifactVersionPinIds: ['pin-gone', 'pin-1'],
+      });
+      await copy();
+      expect(copied()).toMatchObject([
+        {
+          artifactReferences: [postReference('post-2')],
+          artifactVersionPinIds: ['pin-1'],
+          content: 'm-1',
+        },
+      ]);
+    });
+
+    it('stops when a link cannot be looked up', async () => {
+      world.seedMessage('m-1', {
+        artifactReferences: [postReference('post-1')],
+      });
+      world.failures.set('post.findFirst', new Error('Database is away'));
+      await expect(copy()).rejects.toThrow('Database is away');
+      expect(copied()).toEqual([]);
+    });
+
     it('links the media of an old message that only had cards', async () => {
       world.seedMessage('m-1', {
         isLegacyArtifactReferenceEligible: true,

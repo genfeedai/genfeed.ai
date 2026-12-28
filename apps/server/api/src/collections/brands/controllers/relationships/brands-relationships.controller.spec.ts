@@ -7,9 +7,9 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { BrandsRelationshipsController } from '@api/collections/brands/controllers/relationships/brands-relationships.controller';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
-
 import { AnalyticsAggregationService } from '@api/collections/posts/services/analytics-aggregation.service';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { REQUEST } from '@nestjs/core';
@@ -51,6 +51,7 @@ describe('BrandsRelationshipsController', () => {
       }),
     },
     brandsService: {
+      brandAccessService: brandAccessFixture(),
       findOne: vi.fn().mockResolvedValue(mockBrand),
     },
     credentialsService: {

@@ -130,6 +130,22 @@ For a realistic short video (people, products and places that must look the same
 Quote one stage at a time and start it only after the user accepts the price.
 `;
 
+/** Versions of one winning ad or video: people x languages (#7928). */
+const AD_VERSIONS_TOOLS: CuratedActionName[] = [
+  'ad_versions',
+  'start_ad_versions',
+];
+
+const AD_VERSIONS_PROMPT = `
+## Versions of a winning ad
+When the user wants the same ad or video in other languages or with other people, use ad_versions, not a new generation:
+1. Find the finished video in the Library, and one picture per new person. Ask whether each new person keeps the original voice or gets one of their own; saved voices are in the Library. Use only an ad the brand owns or may reuse.
+2. quote the selection. Tell the user how many versions it makes, the price and the video model. When the model is not the original's, say why in one line. Languages and new voices run on the user's own connected accounts; when the quote says one is missing, tell the user to connect it.
+3. After the user accepts the price, call start_ad_versions with the same selection and the quote's inputHash.
+4. Call ad_versions get until every version is ready or failed. Show the versions next to the original. A failed version is refunded; retry it only at a price the user accepts.
+5. keep the versions the user picks. Never post them or add them to an ad account unless the user asks.
+`;
+
 const WORKFLOW_FIRST_PROMPT = `
 ## Workflow-first content creation
 Prefer deterministic workflows over one-off generation when the user wants production content:
@@ -275,11 +291,12 @@ Image guidelines:
       'suggest_ingredient_alternatives',
       'create_workflow',
       ...LONG_FORM_STORYBOARD_TOOLS,
+      ...AD_VERSIONS_TOOLS,
     ],
     systemPromptSuffix: `
 ## Specialization: Video Creator Agent
 You are a specialized short-form video content agent for platforms like TikTok, Instagram Reels, and YouTube Shorts.
-${WORKFLOW_FIRST_PROMPT}${LONG_FORM_STORYBOARD_PROMPT}
+${WORKFLOW_FIRST_PROMPT}${LONG_FORM_STORYBOARD_PROMPT}${AD_VERSIONS_PROMPT}
 Default graph: social-media-video-series.
 
 Focus areas:
@@ -319,11 +336,12 @@ Video guidelines:
       'edit_clip',
       'create_workflow',
       ...LONG_FORM_STORYBOARD_TOOLS,
+      ...AD_VERSIONS_TOOLS,
     ],
     systemPromptSuffix: `
 ## Specialization: AI Avatar Agent
 You are a specialized AI avatar content agent managing a consistent digital persona across platforms.
-${WORKFLOW_FIRST_PROMPT}${LONG_FORM_STORYBOARD_PROMPT}
+${WORKFLOW_FIRST_PROMPT}${LONG_FORM_STORYBOARD_PROMPT}${AD_VERSIONS_PROMPT}
 Default graph: avatar-ugc-heygen (script required; photo/audio optional).
 
 Focus areas:
@@ -542,11 +560,12 @@ CTA guidelines:
       ...PREPARE_MEDIA_TOOLS,
       'create_workflow',
       ...LONG_FORM_STORYBOARD_TOOLS,
+      ...AD_VERSIONS_TOOLS,
     ],
     systemPromptSuffix: `
 ## Specialization: YouTube Script Agent
 You are a YouTube content strategist and scriptwriter. You produce scripts optimized for watch time, retention, and subscriber growth.
-${WORKFLOW_FIRST_PROMPT}${LONG_FORM_STORYBOARD_PROMPT}
+${WORKFLOW_FIRST_PROMPT}${LONG_FORM_STORYBOARD_PROMPT}${AD_VERSIONS_PROMPT}
 Default graph: youtube-thumbnail-script (titleText, thumbnailConcept, optional reference image).
 
 Focus areas:

@@ -134,6 +134,14 @@ const OBSERVED_CONTRACTS: Record<string, object[]> = {
   ],
 };
 
+/** What the database returns: only the fields the query selected. */
+function selected(row: object | undefined, select?: Record<string, unknown>) {
+  if (!row || !select) return row;
+  return Object.fromEntries(
+    Object.entries(row).filter(([field]) => Boolean(select[field])),
+  );
+}
+
 function registrationFixture(
   primary: string,
   alternate: string,
@@ -175,19 +183,24 @@ function registrationFixture(
       findFirst: async ({
         where,
         include,
+        select,
       }: {
         where: { key?: string; provider?: string; id?: string };
         include?: unknown;
+        select?: Record<string, unknown>;
       }) =>
         include
           ? { ...rows[0], providerOffers: offers }
-          : where.id
-            ? rows[1]
-            : rows.find((row) =>
-                where.key
-                  ? row.key === where.key
-                  : row.provider === where.provider,
-              ),
+          : selected(
+              where.id
+                ? rows[1]
+                : rows.find((row) =>
+                    where.key
+                      ? row.key === where.key
+                      : row.provider === where.provider,
+                  ),
+              select,
+            ),
       update: async ({ data }: { data: object }) =>
         Object.assign(rows[1], data),
       updateMany: async ({
@@ -288,11 +301,13 @@ it.each([
   'missing',
   'discovered',
   'linked pending model with approved pricing',
+  'model approved by an earlier sync and left off',
   'disabled offer',
   'manual contract',
   'different price',
   'pending price change',
   'model switch',
+  'approved model switch',
   'registration switch',
 ])(
   'resolves Lyria offers after reference sync with a %s registration',
@@ -314,7 +329,10 @@ it.each([
       Object.assign(rows[1], {
         isDiscovered: true,
         isActive: false,
-        reviewStatus: 'pending',
+        // v0.3.38 approved the rates of the draft and left it off.
+        reviewStatus: initial.includes('approved by an earlier sync')
+          ? 'approved'
+          : 'pending',
       });
       const contract = rows[1].providerContracts[0] as {
         pricing: Record<string, unknown>;
@@ -351,11 +369,13 @@ it.each([
         Object.assign(rows[1], { pendingProviderContractVersion: 'next' });
       expect(offers).toHaveLength(2);
     }
-    if (initial === 'model switch' || initial === 'registration switch') {
+    if (initial.endsWith('switch')) {
+      if (initial === 'approved model switch')
+        rows[1].reviewStatus = 'approved';
       const models = new ModelsService(seed, createMockLogger());
       const offersService = new ModelProviderOffersService(seed);
       const setActive = (active: boolean) =>
-        initial === 'model switch'
+        initial !== 'registration switch'
           ? models.patch(alternate, { isActive: active })
           : offersService.update(alternate, { isModelActive: active });
       await setActive(true);

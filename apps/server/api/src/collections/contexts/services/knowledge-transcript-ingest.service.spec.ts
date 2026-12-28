@@ -595,6 +595,52 @@ describe('KnowledgeTranscriptIngestService', () => {
       expectNothingPaid();
     });
 
+    it.each<[string, Row]>([
+      ['failed', { processingState: FAILED }],
+      ['was deleted', { isDeleted: true }],
+    ])(
+      'charges nothing when the source %s during the transcription',
+      async (_what, change) => {
+        const { transcribe } = recording;
+        recording.transcribe = async () => {
+          Object.assign(version(), change);
+          return transcribe();
+        };
+
+        await expect(generate()).rejects.toMatchObject({
+          message:
+            'The source stopped being processed, so its transcript was not saved',
+          transcriptState: UNAVAILABLE,
+        });
+
+        expect(holds()).toEqual([[1, RELEASED]]);
+        expectNothingPaid();
+        expect(payload()).not.toHaveProperty('transcriptCues');
+        expect(captured().status).toBe(KnowledgeCaptureRequestStatus.QUEUED);
+      },
+    );
+
+    it('charges once for a source that is processed again after it stopped', async () => {
+      const { transcribe } = recording;
+      recording.transcribe = async () => {
+        version().processingState = FAILED;
+        return transcribe();
+      };
+      await expect(generate()).rejects.toThrow('stopped being processed');
+
+      recording.transcribe = transcribe;
+      version().processingState = PROCESSING;
+      wait(11 * MINUTE);
+      await expect(
+        generate({
+          payload: { ...payload(), isTranscriptGenerationAllowed: true },
+        }),
+      ).resolves.toMatchObject({ cues: HEARD });
+
+      expect(charges()).toEqual([1]);
+      expect(version().transcriptState).toBe(GENERATED);
+    });
+
     it('charges a stored transcript later when the charge failed', async () => {
       const guard = world.world.onQuery;
       world.world.onQuery = (statement, args) => {

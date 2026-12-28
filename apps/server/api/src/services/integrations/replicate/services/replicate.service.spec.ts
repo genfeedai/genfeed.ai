@@ -150,7 +150,10 @@ describe('ReplicateService', () => {
     });
     await expect(
       service.separateDialogue('https://cdn.test/ad.mp4', 'organization-key'),
-    ).resolves.toEqual({ backgroundUrl: 'https://cdn.test/background.wav' });
+    ).resolves.toEqual({
+      backgroundUrl: 'https://cdn.test/background.wav',
+      dialogueUrl: 'https://cdn.test/vocals.wav',
+    });
     expect(predictionsCreate).toHaveBeenCalledWith({
       version:
         '25a173108cff36ef9f80f854c162d01df9e6528be175794b81158fa03836d953',
@@ -179,6 +182,21 @@ describe('ReplicateService', () => {
     await expect(
       service.separateDialogue('https://cdn.test/ad.mp4'),
     ).rejects.toThrow('background audio stem');
+  });
+
+  it('rejects a speech stem that is not served over https', async () => {
+    const { service } = createHarness();
+    wait.mockResolvedValue({
+      status: 'succeeded',
+      output: {
+        other: 'https://cdn.test/background.wav',
+        vocals: 'http://cdn.test/vocals.wav',
+      },
+    });
+
+    await expect(
+      service.separateDialogue('https://cdn.test/ad.mp4'),
+    ).rejects.toThrow('insecure dialogue URL');
   });
 
   describe('construction', () => {

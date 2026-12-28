@@ -37,6 +37,7 @@ describe('AgentScopeContextService', () => {
       updateMany: ReturnType<typeof vi.fn>;
     };
     brand: { findFirst: ReturnType<typeof vi.fn> };
+    member: { findFirst: ReturnType<typeof vi.fn> };
   };
   const logger = { log: vi.fn() };
 
@@ -48,6 +49,11 @@ describe('AgentScopeContextService', () => {
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       brand: { findFirst: vi.fn().mockResolvedValue({ id: BRAND_ID }) },
+      member: {
+        findFirst: vi
+          .fn()
+          .mockResolvedValue({ brands: [], role: { key: 'owner' } }),
+      },
     };
     logger.log.mockClear();
     service = new AgentScopeContextService(

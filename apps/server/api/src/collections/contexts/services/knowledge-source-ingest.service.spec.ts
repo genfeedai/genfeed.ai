@@ -13,6 +13,7 @@ import {
   toSafeFailureReason,
 } from '@api/collections/contexts/services/knowledge-source-ingest.service';
 import { KNOWLEDGE_SOURCE_MAX_BYTES } from '@api/collections/contexts/utils/extract-source-text.util';
+import { MAX_FOR_EACH_ITEMS } from '@api/collections/workflows/system-workflow-for-each.util';
 import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
 import type { Row } from '@api/shared/testing/in-memory-tables';
 import {
@@ -240,6 +241,17 @@ describe('KnowledgeSourceIngestService', () => {
       expect(
         world.rows('contextEntry').map((entry) => entry.knowledgeChunkIndex),
       ).toEqual(chunks.map((_, index) => index));
+    });
+
+    it('keeps the end of a long text', async () => {
+      const text = `${'word '.repeat(39_990)}the end.`;
+      const { request, version } = await capture({ text });
+
+      await ingest(request);
+      await world.embed();
+
+      expect(version.processingState).toBe(READY);
+      expect(String(contents().at(-1)).endsWith('the end.')).toBe(true);
     });
 
     it('shares one library with the sources of the same scope and owner', async () => {
@@ -578,6 +590,29 @@ describe('KnowledgeSourceIngestService', () => {
       });
     });
 
+    it('with more passages than a source may have fails and says why', async () => {
+      const minutes = Array.from(
+        { length: 2501 },
+        (_, minute) =>
+          `${Math.floor(minute / 60) + 10}:${String(minute % 60).padStart(2, '0')}`,
+      );
+      web.page = `WEBVTT\n\n${minutes
+        .map((time) => `${time}:01.000 --> ${time}:02.000\nHello.`)
+        .join('\n\n')}`;
+      web.headers = { 'content-type': 'text/vtt' };
+      const { request, version } = await captureVideo({
+        transcriptUrl: `${VIDEO}.vtt`,
+      });
+
+      await ingest(request);
+
+      expect(version).toMatchObject({
+        processingError: 'Source text is too long to be indexed',
+        processingState: FAILED,
+      });
+      expect(contents()).toEqual([]);
+    });
+
     it('without captions fails and says why', async () => {
       web.page = 'media';
       web.headers = { 'content-type': 'video/mp4' };
@@ -746,7 +781,7 @@ describe('KnowledgeSourceIngestService', () => {
         }),
       );
 
-    it('finds each version in use that is not ready, oldest first', async () => {
+    it('finds each version in use that is not ready, the longest untouched first', async () => {
       const add = async (
         columns: Row,
         dto: Partial<CreateKnowledgeSourceDto> = {},
@@ -778,6 +813,31 @@ describe('KnowledgeSourceIngestService', () => {
         organizationId: ORG,
         sourceId: waiting.sourceId,
       });
+    });
+
+    it('fills one run and leaves the rest for the next, even when all fail', async () => {
+      await capturePage();
+      const [source] = world.rows('knowledgeSource');
+      const [version] = world.rows('knowledgeSourceVersion');
+      for (let index = 1; index <= MAX_FOR_EACH_ITEMS; index += 1) {
+        world.seed('knowledgeSource', { ...source, id: `s${index}` });
+        world.seed('knowledgeSourceVersion', {
+          ...version,
+          id: `v${index}`,
+          sourceId: `s${index}`,
+        });
+      }
+      web.status = 500;
+
+      const first = await scan();
+      vi.setSystemTime(Date.now() + 1000);
+      for (const request of first.queued) await ingest(request);
+      const second = await scan();
+
+      expect(first.queued).toHaveLength(MAX_FOR_EACH_ITEMS);
+      expect(second.queued).toHaveLength(MAX_FOR_EACH_ITEMS);
+      const tried = first.queued.map(({ versionId }) => versionId);
+      expect(tried).not.toContain(second.queued[0].versionId);
     });
 
     it('is for admins', async () => {

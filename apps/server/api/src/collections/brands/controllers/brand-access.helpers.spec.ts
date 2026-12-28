@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { type BrandDocument } from '@api/collections/brands/schemas/brand.schema';
 import type { BrandsService } from '@api/collections/brands/services/brands.service';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
+import { findStoredBrand } from '@api/shared/testing/brand-store.fixture';
 import { HttpStatus } from '@nestjs/common';
 
 import {
@@ -24,10 +25,12 @@ describe('verifyBrandAccess', () => {
     userId: 'user-1',
   } as BrandDocument;
 
-  function createBrandsService() {
+  function createBrandsService(stored: BrandDocument[] = []) {
     return {
       brandAccessService: brandAccessFixture(),
-      findOne: vi.fn<BrandsService['findOne']>(),
+      findOne: vi.fn<BrandsService['findOne']>((where) =>
+        findStoredBrand(stored, where),
+      ),
     };
   }
 
@@ -38,55 +41,41 @@ describe('verifyBrandAccess', () => {
     status: HttpStatus.NOT_FOUND,
   };
 
-  it('resolves the brand inside the session organization only', async () => {
-    const brandsService = createBrandsService();
-    brandsService.findOne.mockResolvedValue(brand);
+  it('resolves the brand inside the session organization', async () => {
+    await expect(
+      verifyBrandAccess(createBrandsService([brand]), 'brand-1', user),
+    ).resolves.toBe(brand);
+  });
+
+  it('does not reach a deleted brand', async () => {
+    const deleted = { ...brand, isDeleted: true } as BrandDocument;
 
     await expect(
-      verifyBrandAccess(brandsService, 'brand-1', user),
-    ).resolves.toBe(brand);
-    expect(brandsService.findOne).toHaveBeenCalledWith({
-      id: 'brand-1',
-      isDeleted: false,
-      organizationId: 'organization-1',
-    });
+      verifyBrandAccess(createBrandsService([deleted]), 'brand-1', user),
+    ).rejects.toMatchObject(notFound);
   });
 
   it('lets a teammate reach a brand another member created in the session organization', async () => {
-    const brandsService = createBrandsService();
     const teammateBrand = { ...brand, userId: 'user-2' } as BrandDocument;
-    brandsService.findOne.mockResolvedValue(teammateBrand);
 
     await expect(
-      verifyBrandAccess(brandsService, 'brand-1', user),
+      verifyBrandAccess(createBrandsService([teammateBrand]), 'brand-1', user),
     ).resolves.toBe(teammateBrand);
   });
 
   it('does not reach a brand the caller created in another organization', async () => {
-    const brandsService = createBrandsService();
     const foreignBrand = {
       ...brand,
       organizationId: 'organization-2',
     } as BrandDocument;
-    // Emulate the database: the row resolves only for its own organization.
-    brandsService.findOne.mockImplementation(async (where) =>
-      (where as { organizationId?: string }).organizationId ===
-      foreignBrand.organizationId
-        ? foreignBrand
-        : null,
-    );
 
     await expect(
-      verifyBrandAccess(brandsService, 'brand-1', user),
+      verifyBrandAccess(createBrandsService([foreignBrand]), 'brand-1', user),
     ).rejects.toMatchObject(notFound);
-    expect(brandsService.findOne).not.toHaveBeenCalledWith(
-      expect.objectContaining({ OR: expect.anything() }),
-    );
   });
 
   it('returns 404 rather than 403 on a member miss', async () => {
     const brandsService = createBrandsService();
-    brandsService.findOne.mockResolvedValue(null);
 
     await expect(
       verifyBrandAccess(brandsService, 'brand-1', user),
@@ -95,7 +84,6 @@ describe('verifyBrandAccess', () => {
 
   it('returns 404 on a superadmin miss', async () => {
     const brandsService = createBrandsService();
-    brandsService.findOne.mockResolvedValue(null);
     const superadmin: User = { ...user, isSuperAdmin: true };
 
     await expect(
@@ -104,8 +92,7 @@ describe('verifyBrandAccess', () => {
   });
 
   it('fails closed without a session organization', async () => {
-    const brandsService = createBrandsService();
-    brandsService.findOne.mockResolvedValue(brand);
+    const brandsService = createBrandsService([brand]);
     const orphan = { ...user, organizationId: '' } as User;
 
     await expect(
@@ -127,17 +114,17 @@ describe('explicit selected brand data scope', () => {
     organizationId: 'selected-org',
     isOrganizationOverride: true,
   };
-  it('uses explicit read org for by-id and slug while keeping the original principal', async () => {
+  it('finds a brand of another organization only through an explicit read scope', async () => {
     const selected = {
       id: 'selected-brand',
       organizationId: 'selected-org',
+      slug: 'selected',
     } as BrandDocument;
+    const find = (where: object) => findStoredBrand([selected], where);
     const service = {
       brandAccessService: brandAccessFixture(),
-      findOne: vi.fn<BrandsService['findOne']>().mockResolvedValue(selected),
-      findOneBySlug: vi
-        .fn<BrandsService['findOneBySlug']>()
-        .mockResolvedValue(selected),
+      findOne: vi.fn<BrandsService['findOne']>(find),
+      findOneBySlug: vi.fn<BrandsService['findOneBySlug']>(find),
     };
     await expect(
       verifyBrandAccess(service, 'selected-brand', user, scope),
@@ -145,30 +132,12 @@ describe('explicit selected brand data scope', () => {
     await expect(
       verifyBrandSlugAccess(service, 'selected', user, scope),
     ).resolves.toBe(selected);
-    expect(service.findOne).toHaveBeenCalledWith({
-      id: 'selected-brand',
-      organizationId: 'selected-org',
-      isDeleted: false,
-    });
-    expect(service.findOneBySlug).toHaveBeenCalledWith({
-      slug: 'selected',
-      organizationId: 'selected-org',
-      isDeleted: false,
-    });
-    expect(user.organizationId).toBe('original-org');
-  });
-  it('keeps default write/unmarked callers constrained to the original org and404 misses', async () => {
-    const service = {
-      brandAccessService: brandAccessFixture(),
-      findOne: vi.fn<BrandsService['findOne']>().mockResolvedValue(null),
-    };
     await expect(
       verifyBrandAccess(service, 'selected-brand', user),
     ).rejects.toMatchObject({ status: 404 });
-    expect(service.findOne).toHaveBeenCalledWith({
-      id: 'selected-brand',
-      organizationId: 'original-org',
-      isDeleted: false,
-    });
+    await expect(
+      verifyBrandSlugAccess(service, 'selected', user),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(user.organizationId).toBe('original-org');
   });
 });
