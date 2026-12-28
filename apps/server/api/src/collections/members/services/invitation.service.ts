@@ -649,10 +649,6 @@ export class InvitationService {
   }
 
   /**
-   * The invitation for a caller about to change it. A caller limited to some
-   * brands may only change one that gives access to nothing else.
-   */
-  /**
    * A new invitation replaces the open one for the same person, so a caller
    * held to some brands may send it only if they could revoke that one.
    */
@@ -689,6 +685,10 @@ export class InvitationService {
     );
   }
 
+  /**
+   * The invitation for a caller about to change it. A caller limited to some
+   * brands may only change one that gives access to nothing else.
+   */
   private async getInvitationToChange(
     invitationId: string,
     organizationId: string,

@@ -267,12 +267,6 @@ const RATE_LIMITED_ROUTES: readonly (readonly [
     'generationStart',
   ],
   [
-    'collections/profiles/controllers/profiles.controller.ts',
-    'Post',
-    "'generate'",
-    'generationStart',
-  ],
-  [
     'collections/prompts/controllers/prompts-operations.controller.ts',
     'Post',
     "'tweet'",
