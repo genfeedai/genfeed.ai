@@ -39,6 +39,7 @@ import { ModelProvider } from '@genfeedai/contracts';
 import {
   KLING_45_OFFER,
   LYRIA_PRO_OFFER,
+  MEDIA_OFFERS,
   STANDBY_OFFERS,
 } from '@genfeedai/contracts/constants';
 import {
@@ -160,6 +161,7 @@ const FAL_GPT_IMAGE_2_6_INPUT_SCHEMA = {
 const ADOPTABLE_OFFERS = [
   { ...LYRIA_PRO_OFFER, category: 'music' },
   ...STANDBY_OFFERS.map((offer) => ({ ...offer, category: 'image' })),
+  { ...MEDIA_OFFERS.SEEDANCE_2_6, category: 'video' },
 ];
 
 /** Input schemas the pre-sheet seeds shipped, for rows that have none yet. */

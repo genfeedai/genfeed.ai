@@ -55,13 +55,54 @@ export const MEDIA_OFFER_INPUTS = {
     resolution: z.enum(['360p', '720p', '1080p', '4k']),
     aspect_ratio: z.enum(['16:9', '9:16']),
   }),
+  [MEDIA_OFFERS.SEEDANCE_2_6.endpoint]: z.strictObject({
+    prompt: z.string().min(1),
+    duration: z.int().min(4).max(30),
+    resolution: z.enum(['720p', '4k']),
+    aspect_ratio: ratio.or(z.enum(['4:3', '3:4', 'adaptive'])),
+    generate_audio: z.boolean(),
+    image: url.optional(),
+    last_frame_image: url.optional(),
+    reference_images: z.array(url).min(1).max(30).optional(),
+  }),
 };
+
+const WHOLE_SECONDS = /^\d+$/;
+/** How fal prompts name a reference picture; Replicate reads `[Image1]`. */
+const FAL_IMAGE_MENTION = /@Image(\d+)\b/g;
+
+/** The request `prepareFalVideoDispatch` builds for Seedance 2.6 on fal. */
+function mapSeedance26(input: Record<string, unknown>) {
+  const { image_url, end_image_url, image_urls, ...fields } = input;
+  const { aspect_ratio, duration, prompt } = fields;
+  return {
+    ...fields,
+    // Both take the shape from the first frame, under another name.
+    aspect_ratio: aspect_ratio === 'auto' ? 'adaptive' : aspect_ratio,
+    duration:
+      typeof duration === 'string' && WHOLE_SECONDS.test(duration)
+        ? Number(duration)
+        : duration,
+    prompt:
+      image_urls !== undefined && typeof prompt === 'string'
+        ? prompt.replace(FAL_IMAGE_MENTION, '[Image$1]')
+        : prompt,
+    ...(image_url !== undefined ? { image: image_url } : {}),
+    ...(end_image_url !== undefined ? { last_frame_image: end_image_url } : {}),
+    ...(image_urls !== undefined ? { reference_images: image_urls } : {}),
+  };
+}
 
 export function mapMediaOfferInput(
   endpoint: string,
   request: ModelCreditQuoteInput,
 ) {
   const input = request.providerInput;
+  if (input && endpoint === MEDIA_OFFERS.SEEDANCE_2_6.endpoint) {
+    if (request.inputDuration) return null;
+    const parsed = MEDIA_OFFER_INPUTS[endpoint].safeParse(mapSeedance26(input));
+    return parsed.success ? parsed.data : null;
+  }
   if (
     !input ||
     request.inputDuration ||
