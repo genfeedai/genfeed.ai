@@ -1,10 +1,4 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -17,9 +11,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogHeaderClose,
-  DialogInlineProvider,
   DialogTitle,
   DialogTrigger,
+  DialogWindow,
+  DialogWindowBridge,
 } from './dialog';
 
 describe('Dialog scrolling', () => {
@@ -135,139 +130,188 @@ describe('Dialog scrolling', () => {
   });
 });
 
-function Rotate({
-  onOpenChange,
-  showCloseButton,
-}: {
-  onOpenChange: (open: boolean) => void;
-  showCloseButton?: boolean;
-}) {
-  const [open, setOpen] = useState(true);
+function Rotate({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) {
+  const [open, setOpen] = useState(false);
   return (
-    <DialogInlineProvider>
-      <p>Page content</p>
+    <>
+      <button onClick={() => setOpen(true)} type="button">
+        Rotate
+      </button>
+      <input aria-label="Draft" />
       <Dialog
         onOpenChange={(next) => {
-          onOpenChange(next);
+          onOpenChange?.(next);
           setOpen(next);
         }}
         open={open}
       >
-        <DialogContent showCloseButton={showCloseButton}>
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Rotate key</DialogTitle>
             <DialogDescription>The old key stops working.</DialogDescription>
           </DialogHeader>
-          <DialogBody>Body</DialogBody>
+          <DialogBody>
+            <Confirm label="Really rotate?" opener="Continue" />
+          </DialogBody>
           <DialogFooter>
             <DialogClose>Cancel</DialogClose>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </DialogInlineProvider>
+    </>
   );
 }
 
-describe('Dialog in place (DialogInlineProvider)', () => {
-  it('renders a section of the page, named by its title, with no modal', () => {
-    render(<Rotate onOpenChange={vi.fn()} />);
+function Confirm({ label, opener }: { label: string; opener: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button onClick={() => setOpen(true)} type="button">
+        {opener}
+      </button>
+      <Dialog onOpenChange={setOpen} open={open}>
+        <DialogContent>
+          <DialogTitle>{label}</DialogTitle>
+          <DialogClose>No</DialogClose>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
 
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    const section = screen.getByRole('region', { name: 'Rotate key' });
-    expect(section).toHaveTextContent('The old key stops working.');
-    expect(section.parentElement).toContainElement(
-      screen.getByText('Page content'),
-    );
-  });
-
-  it('closes once from the default close control, by keyboard too', async () => {
-    const user = userEvent.setup();
-    const onOpenChange = vi.fn();
-    render(<Rotate onOpenChange={onOpenChange} />);
-
-    const close = within(
-      screen.getByRole('region', { name: 'Rotate key' }),
-    ).getByRole('button', { name: 'Close' });
-    close.focus();
-    await user.keyboard('{Enter}');
-
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-    expect(onOpenChange).toHaveBeenCalledWith(false);
-    expect(screen.queryByRole('region', { name: 'Rotate key' })).toBeNull();
-  });
-
-  it('closes on Escape before the modal around it does', async () => {
-    const user = userEvent.setup();
-    const onInlineChange = vi.fn();
-    const onModalChange = vi.fn();
-    render(
-      <Dialog onOpenChange={onModalChange} open>
+/** A window modal with a page, next to a dialog mounted at the app's root. */
+function App({
+  isRootOpen = false,
+  isWindowOpen = true,
+  onRootChange = () => undefined,
+  onRotateChange,
+  onWindowChange = () => undefined,
+}: {
+  isRootOpen?: boolean;
+  isWindowOpen?: boolean;
+  onRootChange?: (open: boolean) => void;
+  onRotateChange?: (open: boolean) => void;
+  onWindowChange?: (open: boolean) => void;
+}) {
+  return (
+    <>
+      <Dialog onOpenChange={onWindowChange} open={isWindowOpen}>
         <DialogContent>
           <DialogTitle>Settings</DialogTitle>
-          <Rotate onOpenChange={onInlineChange} />
+          <DialogWindow backLabel="Back">
+            <Rotate onOpenChange={onRotateChange} />
+          </DialogWindow>
         </DialogContent>
-      </Dialog>,
-    );
-
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('region', { name: 'Rotate key' })).toBeNull();
-    expect(onInlineChange).toHaveBeenCalledExactlyOnceWith(false);
-    expect(onModalChange).not.toHaveBeenCalled();
-
-    await user.keyboard('{Escape}');
-    expect(onModalChange).toHaveBeenCalledExactlyOnceWith(false);
-  });
-
-  it('leaves the default close control out when the caller opts out', () => {
-    render(<Rotate onOpenChange={vi.fn()} showCloseButton={false} />);
-
-    expect(screen.getByRole('region', { name: 'Rotate key' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
-  });
-
-  it('keeps an exempted dialog a modal that returns focus when dismissed', async () => {
-    const user = userEvent.setup();
-    const onPageClose = vi.fn();
-    render(
-      <DialogInlineProvider>
-        <Dialog onOpenChange={onPageClose} open>
+      </Dialog>
+      <DialogWindowBridge>
+        <Dialog onOpenChange={onRootChange} open={isRootOpen}>
           <DialogContent>
-            <DialogTitle>Account</DialogTitle>
-            <DialogInlineProvider isInline={false}>
-              <Dialog>
-                <DialogTrigger>Go live</DialogTrigger>
-                <DialogContent>
-                  <DialogTitle>Facebook Live</DialogTitle>
-                </DialogContent>
-              </Dialog>
-            </DialogInlineProvider>
+            <DialogTitle>Delete brand</DialogTitle>
+            <p>This cannot be undone.</p>
           </DialogContent>
         </Dialog>
-      </DialogInlineProvider>,
-    );
+      </DialogWindowBridge>
+    </>
+  );
+}
 
-    const trigger = screen.getByRole('button', { name: 'Go live' });
-    await user.click(trigger);
-    const live = await screen.findByRole('dialog', { name: 'Facebook Live' });
+describe('DialogWindow', () => {
+  it('shows a dialog in place of the page, never beside it or as a second modal', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(screen.getByLabelText('Draft'), 'kept');
+    await user.click(screen.getByRole('button', { name: 'Rotate' }));
 
-    await user.click(within(live).getByRole('button', { name: 'Close' }));
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    const section = screen.getByRole('region', { name: 'Rotate key' });
+    const page = screen.getByTestId('dialog-window-page');
+    expect(page).not.toContainElement(section);
+    expect(page).toHaveAttribute('inert');
+    expect(page).toHaveClass('invisible');
+    expect(section).toHaveFocus();
 
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+
+    expect(screen.queryByRole('region', { name: 'Rotate key' })).toBeNull();
+    expect(page).not.toHaveAttribute('inert');
+    expect(screen.getByLabelText('Draft')).toHaveValue('kept');
     await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: 'Rotate' })).toHaveFocus(),
     );
-    expect(trigger).toHaveFocus();
-    expect(onPageClose).not.toHaveBeenCalled();
-    expect(screen.getByRole('region', { name: 'Account' })).toBeVisible();
   });
 
-  it('closes through onOpenChange from its close control', () => {
-    const onOpenChange = vi.fn();
-    render(<Rotate onOpenChange={onOpenChange} />);
+  it('goes back one dialog at a time, by Back and by Escape, before the window closes', async () => {
+    const user = userEvent.setup();
+    const onRotateChange = vi.fn();
+    const onWindowChange = vi.fn();
+    render(
+      <App onRotateChange={onRotateChange} onWindowChange={onWindowChange} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Rotate' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(
+      screen.getByRole('region', { name: 'Really rotate?' }),
+    ).toBeVisible();
+    expect(screen.getByText('The old key stops working.')).not.toBeVisible();
 
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText('Really rotate?')).toBeNull();
+    expect(screen.getByRole('region', { name: 'Rotate key' })).toBeVisible();
+    expect(onRotateChange).not.toHaveBeenCalled();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText('Rotate key')).toBeNull();
+    expect(onRotateChange).toHaveBeenCalledExactlyOnceWith(false);
+    expect(onWindowChange).not.toHaveBeenCalled();
+
+    await user.keyboard('{Escape}');
+    expect(onWindowChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('closes from a close control inside the dialog', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Rotate' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
     expect(screen.queryByRole('region', { name: 'Rotate key' })).toBeNull();
+  });
+
+  it('takes in a dialog from the root of the app, and using it does not close the window', async () => {
+    const user = userEvent.setup();
+    const onRootChange = vi.fn();
+    const onWindowChange = vi.fn();
+    render(
+      <App
+        isRootOpen
+        onRootChange={onRootChange}
+        onWindowChange={onWindowChange}
+      />,
+    );
+
+    const section = await screen.findByRole('region', { name: 'Delete brand' });
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toContainElement(
+      section,
+    );
+
+    // Radix listens for outside clicks a tick after it opens.
+    await user.hover(screen.getByText('This cannot be undone.'));
+    await user.click(screen.getByText('This cannot be undone.'));
+    expect(onWindowChange).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(onRootChange).toHaveBeenCalledExactlyOnceWith(false);
+    expect(onWindowChange).not.toHaveBeenCalled();
+  });
+
+  it('leaves a root dialog a modal while no window is open', () => {
+    const { rerender } = render(<App />);
+    rerender(<App isRootOpen isWindowOpen={false} />);
+
+    expect(screen.getByRole('dialog', { name: 'Delete brand' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });
 });
 
@@ -285,24 +329,27 @@ function WithActions({ onOpenChange }: { onOpenChange: () => void }) {
 }
 
 describe('DialogHeaderClose', () => {
-  it.each([
-    ['a modal', false],
-    ['a dialog shown in place', true],
-  ])('closes %s from inside the header row', async (_name, isInline) => {
+  it('closes a modal from inside the header row', async () => {
     const user = userEvent.setup();
     const onOpenChange = vi.fn();
-    render(
-      <DialogInlineProvider isInline={isInline}>
-        <WithActions onOpenChange={onOpenChange} />
-      </DialogInlineProvider>,
-    );
+    render(<WithActions onOpenChange={onOpenChange} />);
 
     const close = screen.getByRole('button', { name: 'Close' });
     expect(screen.getByTestId('header')).toContainElement(close);
     expect(close).not.toHaveClass('absolute');
     await user.click(close);
 
-    expect(onOpenChange).toHaveBeenCalledTimes(1);
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('leaves closing to Back in a window', () => {
+    render(
+      <DialogWindow backLabel="Back">
+        <WithActions onOpenChange={vi.fn()} />
+      </DialogWindow>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Back' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
   });
 });

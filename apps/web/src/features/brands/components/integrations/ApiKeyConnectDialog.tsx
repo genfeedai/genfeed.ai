@@ -20,7 +20,6 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
-  DialogInlineProvider,
   DialogTitle,
 } from '@ui/primitives/dialog';
 import Field from '@ui/primitives/field';
@@ -42,7 +41,6 @@ const TRAILING_SLASHES_PATTERN = /\/+$/;
  */
 export default function ApiKeyConnectDialog({
   brandId,
-  inline = false,
   onConnected,
   onOpenChange,
   open,
@@ -61,7 +59,7 @@ export default function ApiKeyConnectDialog({
   // Bumped on every close and new target: a request still in flight from an
   // earlier opening must not close or fill the form shown now.
   const submissionGeneration = useRef(0);
-  // Inline, leaving the page unmounts the form while its request runs; the
+  // Leaving the page unmounts the form while its request runs; the
   // parent's onOpenChange then belongs to whichever form opened next.
   const mountedRef = useMountedRef();
 
@@ -229,32 +227,6 @@ export default function ApiKeyConnectDialog({
       </DialogFooter>
     </Form>
   );
-
-  // Inside the Settings modal the form is a page of its own, never a
-  // dialog over the modal: the inline provider renders the dialog in place.
-  if (inline) {
-    return (
-      <DialogInlineProvider>
-        <Dialog onOpenChange={handleOpenChange} open={open}>
-          <section
-            aria-labelledby="api-key-connect-title"
-            className="flex flex-col gap-4"
-            data-testid="api-key-connect-page"
-          >
-            <DialogHeader>
-              <DialogTitle id="api-key-connect-title">
-                {translate(`${messages}.title`)}
-              </DialogTitle>
-              <DialogDescription>
-                {translate(`${messages}.description`)}
-              </DialogDescription>
-            </DialogHeader>
-            {form}
-          </section>
-        </Dialog>
-      </DialogInlineProvider>
-    );
-  }
 
   return (
     <Dialog onOpenChange={handleOpenChange} open={open}>

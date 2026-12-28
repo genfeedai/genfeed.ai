@@ -7,6 +7,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { AppProvidersProps } from '@genfeedai/props/providers/app-providers.props';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { DialogWindowBridge } from '@ui/primitives/dialog';
 import { Toaster } from '@ui/primitives/toaster';
 import { TooltipProvider } from '@ui/primitives/tooltip';
 import { ThemeStorageBootstrapScript } from '@ui/theme/ThemeBootstrapScript';
@@ -86,7 +87,9 @@ export default function AppProviders({
           {includeToaster ? <AppToaster /> : null}
           {includeLazyModalErrorDebug && hasMounted ? (
             <Suspense fallback={null}>
-              <LazyModalErrorDebug />
+              <DialogWindowBridge>
+                <LazyModalErrorDebug />
+              </DialogWindowBridge>
             </Suspense>
           ) : null}
         </TooltipProvider>

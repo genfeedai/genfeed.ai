@@ -18,7 +18,6 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
-  DialogInlineProvider,
   DialogTitle,
 } from '@ui/primitives/dialog';
 import Field from '@ui/primitives/field';
@@ -64,9 +63,6 @@ export default function FacebookLiveDialog({
   const [live, setLive] = useState<IFacebookLiveVideo | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [hasError, setHasError] = useState(false);
-  // The control that opened the dialog (Go live on a row). Radix returns focus
-  // only to a DialogTrigger, and this dialog is opened by state.
-  const openerRef = useRef<HTMLElement | null>(null);
   // Bumped when the dialog closes. The dialog is modal, so another Page can
   // only open it after that: a start or end still in flight then belongs to a
   // dialog that is gone, and its answer (a stream key above all) must not land
@@ -164,150 +160,131 @@ export default function FacebookLiveDialog({
     }
   };
 
-  // Always a modal of its own, even on a Connectors page that renders its
-  // other dialogs in place: the stream key belongs over the account table.
   return (
-    <DialogInlineProvider isInline={false}>
-      <Dialog onOpenChange={handleOpenChange} open={open}>
-        <DialogContent
-          onCloseAutoFocus={(event) => {
-            const opener = openerRef.current;
-            openerRef.current = null;
-            if (opener?.isConnected) {
-              event.preventDefault();
-              opener.focus();
-            }
-          }}
-          onOpenAutoFocus={() => {
-            openerRef.current =
-              document.activeElement instanceof HTMLElement
-                ? document.activeElement
-                : null;
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>{translate('title')}</DialogTitle>
-            <DialogDescription>
-              {translate('description', {
-                page: connection.name ?? connection.label ?? '',
-              })}
-            </DialogDescription>
-          </DialogHeader>
+    <Dialog onOpenChange={handleOpenChange} open={open}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{translate('title')}</DialogTitle>
+          <DialogDescription>
+            {translate('description', {
+              page: connection.name ?? connection.label ?? '',
+            })}
+          </DialogDescription>
+        </DialogHeader>
 
-          <DialogBody>
-            {live === null ? (
-              <Form onSubmit={handleStart}>
-                <Field
-                  htmlFor="facebook-live-title"
-                  isRequired
-                  label={translate('titleLabel')}
+        <DialogBody>
+          {live === null ? (
+            <Form onSubmit={handleStart}>
+              <Field
+                htmlFor="facebook-live-title"
+                isRequired
+                label={translate('titleLabel')}
+              >
+                <Input
+                  autoComplete="off"
+                  name="title"
+                  onChange={(event) => setTitle(event.target.value)}
+                  value={title}
+                />
+              </Field>
+              <Field
+                htmlFor="facebook-live-description"
+                label={translate('descriptionLabel')}
+              >
+                <Textarea
+                  name="description"
+                  onChange={(event) => setDescription(event.target.value)}
+                  value={description}
+                />
+              </Field>
+              {hasError ? (
+                <Alert variant="destructive">{translate('startError')}</Alert>
+              ) : null}
+              <DialogFooter>
+                <Button
+                  isDisabled={title.trim() === '' || isBusy}
+                  isLoading={isBusy}
+                  type="submit"
+                  variant={ButtonVariant.DEFAULT}
                 >
-                  <Input
-                    autoComplete="off"
-                    name="title"
-                    onChange={(event) => setTitle(event.target.value)}
-                    value={title}
-                  />
-                </Field>
-                <Field
-                  htmlFor="facebook-live-description"
-                  label={translate('descriptionLabel')}
+                  {translate('start')}
+                </Button>
+              </DialogFooter>
+            </Form>
+          ) : live.state === 'live' ? (
+            <div className="flex flex-col gap-4">
+              {live.streamUrl && live.streamKey ? (
+                <>
+                  <Alert variant="note">
+                    <AlertDescription>
+                      {translate('encoderHelp')}
+                    </AlertDescription>
+                  </Alert>
+                  <Field
+                    htmlFor="facebook-live-stream-url"
+                    label={translate('streamUrlLabel')}
+                  >
+                    <CopyableInput
+                      copiedLabel={translate('copied')}
+                      copyLabel={translate('copyUrl')}
+                      value={live.streamUrl}
+                    />
+                  </Field>
+                  <Field
+                    helpText={translate('streamKeyHelp')}
+                    htmlFor="facebook-live-stream-key"
+                    label={translate('streamKeyLabel')}
+                  >
+                    <CopyableInput
+                      copiedLabel={translate('copied')}
+                      copyLabel={translate('copyKey')}
+                      type="password"
+                      value={live.streamKey}
+                    />
+                  </Field>
+                </>
+              ) : null}
+              {hasError ? (
+                <Alert variant="destructive">{translate('endError')}</Alert>
+              ) : null}
+              <DialogFooter>
+                <Button
+                  isDisabled={isBusy}
+                  isLoading={isBusy}
+                  onClick={() => void handleEnd()}
+                  variant={ButtonVariant.DESTRUCTIVE}
                 >
-                  <Textarea
-                    name="description"
-                    onChange={(event) => setDescription(event.target.value)}
-                    value={description}
-                  />
-                </Field>
-                {hasError ? (
-                  <Alert variant="destructive">{translate('startError')}</Alert>
-                ) : null}
-                <DialogFooter>
-                  <Button
-                    isDisabled={title.trim() === '' || isBusy}
-                    isLoading={isBusy}
-                    type="submit"
-                    variant={ButtonVariant.DEFAULT}
+                  {translate('end')}
+                </Button>
+              </DialogFooter>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-4">
+              <Alert variant="info">
+                <AlertDescription>
+                  {translate('endedDescription')}
+                </AlertDescription>
+              </Alert>
+              {live.permalinkUrl ? (
+                <Button
+                  asChild
+                  className="self-start"
+                  variant={ButtonVariant.LINK}
+                  withWrapper={false}
+                >
+                  <a
+                    href={live.permalinkUrl}
+                    rel="noopener noreferrer"
+                    target="_blank"
                   >
-                    {translate('start')}
-                  </Button>
-                </DialogFooter>
-              </Form>
-            ) : live.state === 'live' ? (
-              <div className="flex flex-col gap-4">
-                {live.streamUrl && live.streamKey ? (
-                  <>
-                    <Alert variant="note">
-                      <AlertDescription>
-                        {translate('encoderHelp')}
-                      </AlertDescription>
-                    </Alert>
-                    <Field
-                      htmlFor="facebook-live-stream-url"
-                      label={translate('streamUrlLabel')}
-                    >
-                      <CopyableInput
-                        copiedLabel={translate('copied')}
-                        copyLabel={translate('copyUrl')}
-                        value={live.streamUrl}
-                      />
-                    </Field>
-                    <Field
-                      helpText={translate('streamKeyHelp')}
-                      htmlFor="facebook-live-stream-key"
-                      label={translate('streamKeyLabel')}
-                    >
-                      <CopyableInput
-                        copiedLabel={translate('copied')}
-                        copyLabel={translate('copyKey')}
-                        type="password"
-                        value={live.streamKey}
-                      />
-                    </Field>
-                  </>
-                ) : null}
-                {hasError ? (
-                  <Alert variant="destructive">{translate('endError')}</Alert>
-                ) : null}
-                <DialogFooter>
-                  <Button
-                    isDisabled={isBusy}
-                    isLoading={isBusy}
-                    onClick={() => void handleEnd()}
-                    variant={ButtonVariant.DESTRUCTIVE}
-                  >
-                    {translate('end')}
-                  </Button>
-                </DialogFooter>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-4">
-                <Alert variant="info">
-                  <AlertDescription>
-                    {translate('endedDescription')}
-                  </AlertDescription>
-                </Alert>
-                {live.permalinkUrl ? (
-                  <Button
-                    asChild
-                    className="self-start"
-                    variant={ButtonVariant.LINK}
-                    withWrapper={false}
-                  >
-                    <a
-                      href={live.permalinkUrl}
-                      rel="noopener noreferrer"
-                      target="_blank"
-                    >
-                      {translate('viewVideo')}
-                    </a>
-                  </Button>
-                ) : null}
-              </div>
-            )}
-          </DialogBody>
-        </DialogContent>
-      </Dialog>
-    </DialogInlineProvider>
+                    {translate('viewVideo')}
+                  </a>
+                </Button>
+              ) : null}
+            </div>
+          )}
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
   );
 }

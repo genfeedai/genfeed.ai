@@ -8,7 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { DialogInlineProvider } from '@ui/primitives/dialog';
+import { DialogWindow } from '@ui/primitives/dialog';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import FacebookLiveDialog from '@/features/brands/components/integrations/FacebookLiveDialog';
@@ -62,11 +62,11 @@ function renderDialog() {
   );
 }
 
-/** A Connectors page: inline dialogs, and a Go live button that opens this one. */
-function ConnectorsPage() {
+/** The Settings window's page area, with a Go live button that opens this one. */
+function SettingsPage() {
   const [isOpen, setIsOpen] = useState(false);
   return (
-    <DialogInlineProvider>
+    <DialogWindow backLabel="Back">
       <button onClick={() => setIsOpen(true)} type="button">
         Go live
       </button>
@@ -75,7 +75,7 @@ function ConnectorsPage() {
         onOpenChange={setIsOpen}
         open={isOpen}
       />
-    </DialogInlineProvider>
+    </DialogWindow>
   );
 }
 
@@ -189,23 +189,22 @@ describe('FacebookLiveDialog', () => {
     ).toBeVisible();
   });
 
-  it('opens as its own dialog on a Connectors page and hands focus back on dismissal', async () => {
+  it('takes over the Settings window and hands focus back on Back', async () => {
     const user = userEvent.setup();
-    render(<ConnectorsPage />);
+    render(<SettingsPage />);
 
     const goLive = screen.getByRole('button', { name: 'Go live' });
     await user.click(goLive);
 
     expect(
-      await screen.findByRole('dialog', { name: 'Go live on Facebook' }),
+      await screen.findByRole('region', { name: 'Go live on Facebook' }),
     ).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Back' }));
 
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
-    expect(goLive).toHaveFocus();
+    expect(screen.queryByRole('region')).not.toBeInTheDocument();
+    await waitFor(() => expect(goLive).toHaveFocus());
   });
 
   it("keeps a start answered after dismissal off another Page's dialog", async () => {
