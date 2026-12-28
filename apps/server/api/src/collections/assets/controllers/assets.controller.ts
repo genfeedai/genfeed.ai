@@ -13,6 +13,7 @@ import {
   resolveBrandKitSlot,
   resolveUpdatedKitSlot,
 } from '@api/collections/assets/utils/brand-kit-slot.util';
+import { assertCanManageOrganizationLogo } from '@api/collections/assets/utils/organization-logo-access.util';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
@@ -70,6 +71,7 @@ export class AssetsController {
     private readonly brandsService: BrandsService,
     private readonly cacheService: CacheService,
     private readonly websocketService: NotificationsPublisherService,
+    private readonly roles: RolesGuard,
   ) {}
 
   @Get()
@@ -172,7 +174,7 @@ export class AssetsController {
 
     const existingAsset = await this.assetsService.findOneSelect(
       { id: validatedId, ...(await this.assetsService.buildOwnedWhere(user)) },
-      { category: true, kitSlot: true },
+      { category: true, kitSlot: true, parentType: true },
     );
 
     if (!existingAsset) {
@@ -184,6 +186,17 @@ export class AssetsController {
       updateAssetDto.category === AssetCategory.FONT
     )
       throw new BadRequestException('font_asset_dedicated_route_required');
+
+    await assertCanManageOrganizationLogo(
+      this.roles,
+      request,
+      user,
+      existingAsset,
+      {
+        category: updateAssetDto.category ?? existingAsset.category,
+        parentType: updateAssetDto.parentType ?? existingAsset.parentType,
+      },
+    );
 
     const resultingSlot = resolveUpdatedKitSlot(updateAssetDto, existingAsset);
 
@@ -315,7 +328,7 @@ export class AssetsController {
 
     const existingAsset = await this.assetsService.findOneSelect(
       { id: validatedId, ...(await this.assetsService.buildOwnedWhere(user)) },
-      { category: true },
+      { category: true, parentType: true },
     );
 
     if (!existingAsset) {
@@ -324,6 +337,13 @@ export class AssetsController {
 
     if (existingAsset.category === AssetCategory.FONT)
       throw new BadRequestException('font_asset_dedicated_route_required');
+
+    await assertCanManageOrganizationLogo(
+      this.roles,
+      request,
+      user,
+      existingAsset,
+    );
 
     const deletedAsset = await this.assetsService.remove(validatedId);
 

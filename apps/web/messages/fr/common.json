@@ -93,6 +93,7 @@
     "lowCtr": "Améliorer les extraits"
   },
   "settings": {
+    "adminOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ces paramètres.",
     "creditsBalance": {
       "marketplaceLabel": "Les membres peuvent acheter sur la marketplace",
       "marketplaceDescription": "Les membres dépensent les crédits de cet espace sans autorisation préalable. Sinon, ils vous envoient une demande.",
