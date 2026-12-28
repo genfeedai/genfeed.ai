@@ -8,7 +8,7 @@
     },
     {
       "category": "broad-include",
-      "count": 2,
+      "count": 1,
       "file": "apps/server/api/src/collections/billing-accounts/services/billing-accounts.service.ts",
       "target": "-"
     },
@@ -910,13 +910,6 @@
       "file": "apps/server/api/src/collections/billing-accounts/services/billing-account-migration.service.ts",
       "growth": "config",
       "target": "organization"
-    },
-    {
-      "category": "unbounded-read",
-      "count": 1,
-      "file": "apps/server/api/src/collections/billing-accounts/services/billing-accounts.service.ts",
-      "growth": "config",
-      "target": "billingAccountMember"
     },
     {
       "category": "unbounded-read",
