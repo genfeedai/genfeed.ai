@@ -1,17 +1,19 @@
 {
   "board": {
     "bulk": {
+      "cancel": "Cancel posts",
       "clearSelection": "Clear selection",
-      "delete": "Delete",
       "scheduleNextSlot": "Schedule at next slot",
       "scheduleNextSlotError": "Couldn't schedule that release at the next available slot",
       "selectedCount": "{count, plural, one {# selected} other {# selected}}"
     },
     "columns": {
+      "attention": "Needs you",
+      "cancelled": "Cancelled",
       "draft": "Draft",
-      "failed": "Failed",
+      "other": "Other",
       "published": "Published",
-      "review": "Awaiting review",
+      "review": "Review",
       "reviewLink": "Open review queue",
       "scheduled": "Scheduled"
     },
@@ -19,7 +21,45 @@
     "dropBlocked": "That release can't be moved right now",
     "dropMissingSchedule": "That release has no scheduled date to move to",
     "dropRefused": "That column can't be changed by dragging a card",
-    "loadError": "We couldn't load the release board"
+    "loadError": "We couldn't load the board",
+    "empty": {
+      "attention": "Nothing needs you",
+      "draft": "No drafts",
+      "review": "Nothing to review",
+      "scheduled": "Nothing scheduled",
+      "published": "Nothing published yet"
+    },
+    "reasons": {
+      "failed": "Failed",
+      "failedWith": "Failed: {message}",
+      "fixConnection": "Failed: reconnect {platform}",
+      "fixContent": "Failed: edit the text or media",
+      "fixCredits": "Failed: add credits",
+      "fixDuplicate": "Failed: this was already posted",
+      "fixManual": "Failed: post it yourself on {platform}",
+      "fixParent": "Failed: fix the first post",
+      "fixQuota": "Failed: {platform} limit reached"
+    },
+    "statuses": {
+      "approved": "Approved",
+      "archived": "Archived",
+      "partiallyPublished": "Partially published",
+      "paused": "Paused",
+      "pending": "Pending",
+      "private": "Private",
+      "processing": "Processing",
+      "proposed": "Proposed",
+      "publishing": "Publishing",
+      "queued": "Queued",
+      "readyForReview": "Waiting for approval",
+      "unlisted": "Unlisted"
+    },
+    "saveError": "We couldn't save that change",
+    "loading": "Loading posts",
+    "noChannel": "No channel yet",
+    "channelIssue": "Check channel",
+    "openPost": "Open {title}",
+    "selectPost": "Select {title}"
   },
   "composer": {
     "account": "Publishing account",
@@ -265,8 +305,6 @@
         "kKey": "k",
         "rKey": "r"
       },
-      "nextAt": "Next at {time}",
-      "noMedia": "No media",
       "open": "Open post",
       "openVariations": "Open post variations",
       "outcome": {
@@ -274,7 +312,6 @@
         "pending": "{count, plural, one {# pending} other {# pending}}",
         "published": "{count, plural, one {# published} other {# published}}"
       },
-      "overflow": "+{count}",
       "segments": {
         "all": "All",
         "draft": "Draft",

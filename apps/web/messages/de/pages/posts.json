@@ -1,17 +1,19 @@
 {
   "board": {
     "bulk": {
+      "cancel": "Beiträge abbrechen",
       "clearSelection": "Auswahl aufheben",
-      "delete": "Löschen",
       "scheduleNextSlot": "Zum nächsten Slot planen",
       "scheduleNextSlotError": "Diese Veröffentlichung konnte nicht für den nächsten verfügbaren Slot geplant werden",
       "selectedCount": "{count, plural, one {# ausgewählt} other {# ausgewählt}}"
     },
     "columns": {
+      "attention": "Braucht Sie",
+      "cancelled": "Abgebrochen",
       "draft": "Entwurf",
-      "failed": "Fehlgeschlagen",
+      "other": "Sonstige",
       "published": "Veröffentlicht",
-      "review": "Wartet auf Prüfung",
+      "review": "Prüfung",
       "reviewLink": "Prüfwarteschlange öffnen",
       "scheduled": "Geplant"
     },
@@ -19,7 +21,45 @@
     "dropBlocked": "Diese Veröffentlichung kann gerade nicht verschoben werden",
     "dropMissingSchedule": "Diese Veröffentlichung hat kein geplantes Datum, auf das sie verschoben werden könnte",
     "dropRefused": "Diese Spalte kann nicht durch Ziehen einer Karte geändert werden",
-    "loadError": "Das Veröffentlichungsboard konnte nicht geladen werden"
+    "loadError": "Das Board konnte nicht geladen werden",
+    "empty": {
+      "attention": "Nichts braucht Sie",
+      "draft": "Keine Entwürfe",
+      "review": "Nichts zu prüfen",
+      "scheduled": "Nichts geplant",
+      "published": "Noch nichts veröffentlicht"
+    },
+    "reasons": {
+      "failed": "Fehlgeschlagen",
+      "failedWith": "Fehlgeschlagen: {message}",
+      "fixConnection": "Fehlgeschlagen: {platform} neu verbinden",
+      "fixContent": "Fehlgeschlagen: Text oder Medien bearbeiten",
+      "fixCredits": "Fehlgeschlagen: Credits hinzufügen",
+      "fixDuplicate": "Fehlgeschlagen: wurde bereits gepostet",
+      "fixManual": "Fehlgeschlagen: selbst auf {platform} posten",
+      "fixParent": "Fehlgeschlagen: ersten Beitrag korrigieren",
+      "fixQuota": "Fehlgeschlagen: Limit von {platform} erreicht"
+    },
+    "statuses": {
+      "approved": "Freigegeben",
+      "archived": "Archiviert",
+      "partiallyPublished": "Teilweise veröffentlicht",
+      "paused": "Pausiert",
+      "pending": "Ausstehend",
+      "private": "Privat",
+      "processing": "Wird verarbeitet",
+      "proposed": "Vorgeschlagen",
+      "publishing": "Wird veröffentlicht",
+      "queued": "In der Warteschlange",
+      "readyForReview": "Wartet auf Freigabe",
+      "unlisted": "Nicht gelistet"
+    },
+    "saveError": "Diese Änderung konnte nicht gespeichert werden",
+    "loading": "Beiträge werden geladen",
+    "noChannel": "Noch kein Kanal",
+    "channelIssue": "Kanal prüfen",
+    "openPost": "{title} öffnen",
+    "selectPost": "{title} auswählen"
   },
   "composer": {
     "account": "Veröffentlichungskonto",
@@ -265,8 +305,6 @@
         "kKey": "k",
         "rKey": "r"
       },
-      "nextAt": "Nächster um {time}",
-      "noMedia": "Keine Medien",
       "open": "Beitrag öffnen",
       "openVariations": "Beitragsvarianten öffnen",
       "outcome": {
@@ -274,7 +312,6 @@
         "pending": "{count, plural, one {# ausstehend} other {# ausstehend}}",
         "published": "{count, plural, one {# veröffentlicht} other {# veröffentlicht}}"
       },
-      "overflow": "+{count}",
       "segments": {
         "all": "Alle",
         "draft": "Entwurf",

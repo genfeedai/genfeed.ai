@@ -26,8 +26,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/web/src/components/analytics/AnalyticsOrganizationSync.test.tsx',
   'apps/web/src/components/analytics/AnalyticsPublicRouteSync.test.tsx',
   'apps/web/src/features/agents/campaigns/AgentCampaignNewPage.test.tsx',
-  // keep: Scheduling a drop issues findNextSlot and update per release, and cancel never issues a hard delete; those calls are the behaviour.
-  'apps/web/src/features/posts/board/release-board.test.tsx',
   'apps/web/src/features/studio/playground/hooks/useStudioPendingPreviews.test.ts',
   'apps/web/src/features/studio/playground/hooks/useStudioPlaygroundDraft.test.ts',
   // keep: The modal requests nothing while closed and queries the videos service for the brand when opened; the requests are the behaviour.

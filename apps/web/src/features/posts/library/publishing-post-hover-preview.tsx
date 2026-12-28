@@ -200,6 +200,7 @@ export function resolvePublishingHoverPreview({
 export default function PublishingPostHoverPreview({
   children,
   className,
+  isBeside = false,
   post,
   postId,
   release,
@@ -207,6 +208,8 @@ export default function PublishingPostHoverPreview({
 }: {
   children: ReactNode;
   className?: string;
+  /** Open next to a narrow card, so the preview never covers its actions. */
+  isBeside?: boolean;
   post?: IPost | null;
   postId?: string;
   release?: IReleaseGroup | null;
@@ -247,10 +250,10 @@ export default function PublishingPostHoverPreview({
           slide moves the card while it is still being measured. */}
       <HoverCardContent
         align="start"
-        avoidCollisions={false}
+        avoidCollisions={isBeside}
         collisionPadding={12}
         className="w-[min(20rem,calc(100vw-1.5rem))] max-h-[min(28rem,calc(var(--radix-hover-card-content-available-height)-0.5rem))] overscroll-contain duration-150 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none"
-        side={side}
+        side={isBeside ? 'right' : side}
       >
         {postId && !post ? (
           <LoadedPostPreview key={postId} postId={postId} fallback={target} />

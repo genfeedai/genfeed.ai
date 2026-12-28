@@ -1,5 +1,6 @@
 'use client';
 
+import { cn } from '@helpers/formatting/cn/cn.util';
 import { getPlatformIconComponent } from '@helpers/ui/platform-icon/platform-icon.helper';
 import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
 import { Avatar } from '@ui/primitives/avatar';
@@ -17,7 +18,12 @@ const MAX_VISIBLE_CHANNELS = 3;
 export default function PublishingContentChannels({
   accounts,
   channels,
+  size = 'md',
 }: PublishingContentChannelsProps) {
+  const frameClassName = cn(
+    'flex shrink-0 items-center justify-center rounded-full border border-border bg-background',
+    size === 'sm' ? 'size-6' : 'size-7',
+  );
   if (accounts && accounts.length > 0) {
     return (
       <div className="flex shrink-0 -space-x-2">
@@ -25,13 +31,13 @@ export default function PublishingContentChannels({
           <ConnectedAccountAvatar
             account={account}
             key={account.id}
-            size="md"
+            size={size}
           />
         ))}
         {accounts.length > MAX_VISIBLE_CHANNELS ? (
           <Avatar
             fallback={`+${accounts.length - MAX_VISIBLE_CHANNELS}`}
-            size="md"
+            size={size}
           />
         ) : null}
       </div>
@@ -49,18 +55,14 @@ export default function PublishingContentChannels({
         const label = formatPublishingContentChannel(channel);
         return (
           <SimpleTooltip key={channel} label={label}>
-            <span
-              role="img"
-              aria-label={label}
-              className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-background"
-            >
-              <Icon className="size-4" />
+            <span role="img" aria-label={label} className={frameClassName}>
+              <Icon className={size === 'sm' ? 'size-3.5' : 'size-4'} />
             </span>
           </SimpleTooltip>
         );
       })}
       {uniqueChannels.length > MAX_VISIBLE_CHANNELS ? (
-        <span className="flex size-7 items-center justify-center rounded-full border border-border bg-background text-xs">
+        <span className={cn(frameClassName, 'text-xs')}>
           +{uniqueChannels.length - MAX_VISIBLE_CHANNELS}
         </span>
       ) : null}

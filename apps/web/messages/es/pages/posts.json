@@ -1,17 +1,19 @@
 {
   "board": {
     "bulk": {
+      "cancel": "Cancelar publicaciones",
       "clearSelection": "Quitar la selección",
-      "delete": "Eliminar",
       "scheduleNextSlot": "Programar en el próximo hueco",
       "scheduleNextSlotError": "No se pudo programar esa publicación en el próximo hueco disponible",
       "selectedCount": "{count, plural, one {# seleccionado} other {# seleccionados}}"
     },
     "columns": {
+      "attention": "Te necesita",
+      "cancelled": "Cancelada",
       "draft": "Borrador",
-      "failed": "Fallida",
+      "other": "Otras",
       "published": "Publicada",
-      "review": "Pendiente de revisión",
+      "review": "Revisión",
       "reviewLink": "Abrir la cola de revisión",
       "scheduled": "Programada"
     },
@@ -19,7 +21,45 @@
     "dropBlocked": "Esa publicación no se puede mover ahora mismo",
     "dropMissingSchedule": "Esa publicación no tiene una fecha programada a la que moverla",
     "dropRefused": "Esa columna no se puede cambiar arrastrando una tarjeta",
-    "loadError": "No pudimos cargar el tablero de publicaciones"
+    "loadError": "No pudimos cargar el tablero",
+    "empty": {
+      "attention": "Nada te necesita",
+      "draft": "Sin borradores",
+      "review": "Nada que revisar",
+      "scheduled": "Nada programado",
+      "published": "Nada publicado todavía"
+    },
+    "reasons": {
+      "failed": "Error",
+      "failedWith": "Error: {message}",
+      "fixConnection": "Error: vuelve a conectar {platform}",
+      "fixContent": "Error: edita el texto o los archivos",
+      "fixCredits": "Error: añade créditos",
+      "fixDuplicate": "Error: ya se publicó",
+      "fixManual": "Error: publícala tú en {platform}",
+      "fixParent": "Error: corrige la primera publicación",
+      "fixQuota": "Error: límite de {platform} alcanzado"
+    },
+    "statuses": {
+      "approved": "Aprobada",
+      "archived": "Archivada",
+      "partiallyPublished": "Publicada en parte",
+      "paused": "En pausa",
+      "pending": "Pendiente",
+      "private": "Privada",
+      "processing": "Procesando",
+      "proposed": "Propuesta",
+      "publishing": "Publicando",
+      "queued": "En cola",
+      "readyForReview": "Pendiente de aprobación",
+      "unlisted": "No listada"
+    },
+    "saveError": "No pudimos guardar ese cambio",
+    "loading": "Cargando publicaciones",
+    "noChannel": "Sin canal todavía",
+    "channelIssue": "Revisa el canal",
+    "openPost": "Abrir {title}",
+    "selectPost": "Seleccionar {title}"
   },
   "composer": {
     "account": "Cuenta de publicación",
@@ -265,8 +305,6 @@
         "kKey": "k",
         "rKey": "r"
       },
-      "nextAt": "Siguiente a las {time}",
-      "noMedia": "Sin medios",
       "open": "Abrir la publicación",
       "openVariations": "Abrir las variantes de la publicación",
       "outcome": {
@@ -274,7 +312,6 @@
         "pending": "{count, plural, one {# pendiente} other {# pendientes}}",
         "published": "{count, plural, one {# publicada} other {# publicadas}}"
       },
-      "overflow": "+{count}",
       "segments": {
         "all": "Todas",
         "draft": "Borrador",

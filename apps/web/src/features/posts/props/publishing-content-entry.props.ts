@@ -45,10 +45,12 @@ export interface PublishingContentChannelsProps {
   /** Target accounts; shown as avatars when known, else platform icons. */
   accounts?: PublishingContentAccount[];
   channels: string[];
+  /** `sm` on a board card; a list row keeps `md`. */
+  size?: 'sm' | 'md';
 }
 
 export interface PublishingContentIdentityProps
-  extends PublishingContentChannelsProps {
+  extends Omit<PublishingContentChannelsProps, 'size'> {
   /**
    * The row's first media item, shown as a thumbnail. `null` marks a text-only
    * post; leave it out where the list has no media to show.
