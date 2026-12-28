@@ -335,6 +335,146 @@ describe('RssSourcesService', () => {
   });
 
   describe('importing a feed', () => {
+    describe('that has more entries than one poll takes', () => {
+      const guids = (count: number) =>
+        Array.from({ length: count }, (_, index) => `entry-${index}`);
+
+      it('takes the first 500 and gets to the rest with the next poll', async () => {
+        const source = await world.follow();
+        const feed = guids(501);
+        publish(rss(...feed.map((guid) => entry(guid))));
+
+        await poll(source);
+
+        expect(statuses()).toEqual(
+          feed.slice(0, 500).map((guid) => [guid, IMPORTED]),
+        );
+        expect(source).toMatchObject({
+          failedCount: 0,
+          importedCount: 500,
+          lastError: null,
+          lastPolledAt: NOW,
+        });
+
+        await poll(source);
+
+        expect(statuses()).toEqual(feed.map((guid) => [guid, IMPORTED]));
+        expect(source).toMatchObject({ failedCount: 0, importedCount: 501 });
+      });
+
+      it('finds what is new behind everything it imported before', async () => {
+        const source = await world.follow();
+        const known = guids(1_000);
+        for (const guid of known)
+          world.seed('rssFeedItem', {
+            guid,
+            organizationId: ORG,
+            rssSourceId: source.id,
+            status: IMPORTED,
+          });
+        publish(rss(...[...known, 'late'].map((guid) => entry(guid))));
+
+        await poll(source);
+
+        expect(titles()).toEqual(['Title late']);
+        expect(source).toMatchObject({ failedCount: 0, importedCount: 1 });
+      });
+
+      describe('and may send entries out by itself', () => {
+        const hoursAgo = (hours: number) =>
+          new Date(NOW.getTime() - hours * 60 * 60 * 1000);
+        const dated = (guid: string, hours: number) =>
+          entry(guid, `<pubDate>${hoursAgo(hours).toUTCString()}</pubDate>`);
+        /** A source with 500 imported entries, and the feed that holds them. */
+        const followLongFeed = async (columns: Row, lastPolledAt: unknown) => {
+          const source = await world.follow({ approvalMode: AUTO, ...columns });
+          source.lastPolledAt = lastPolledAt;
+          for (const guid of guids(500))
+            world.seed('rssFeedItem', {
+              guid,
+              organizationId: ORG,
+              rssSourceId: source.id,
+              status: IMPORTED,
+            });
+          return source;
+        };
+        const known = () => guids(500).map((guid) => entry(guid));
+        /** The entries that wait for a person, and those that do not. */
+        const outcome = () => {
+          const states = world
+            .rows('post')
+            .map(({ label, targetExecutionState }) => [
+              label,
+              targetExecutionState === TargetExecutionState.DRAFT,
+            ]);
+          return {
+            drafts: states.filter(([, isDraft]) => isDraft).map(([id]) => id),
+            sent: states.filter(([, isDraft]) => !isDraft).map(([id]) => id),
+          };
+        };
+
+        it.each<[string, RssImportPolicy, Date | null, string[]]>([
+          ['polled an hour ago', PUBLISH_NOW, hoursAgo(1), ['Title new']],
+          ['polled an hour ago', SCHEDULED, hoursAgo(1), ['Title new']],
+          [
+            'last polled a week ago',
+            PUBLISH_NOW,
+            hoursAgo(7 * 24),
+            ['Title new', 'Title recent'],
+          ],
+          ['never polled', PUBLISH_NOW, null, []],
+          ['never polled', SCHEDULED, null, []],
+        ])(
+          'keeps its old entries as drafts when %s (%s)',
+          async (_when, importPolicy, lastPolledAt, sent) => {
+            const source = await followLongFeed({ importPolicy }, lastPolledAt);
+            publish(
+              rss(
+                dated('new', 0.5),
+                dated('recent', 2),
+                dated('old', 25),
+                entry('undated'),
+                ...known(),
+              ),
+            );
+            await poll(source);
+
+            const all = ['new', 'recent', 'old', 'undated'].map(
+              (guid) => `Title ${guid}`,
+            );
+            expect(outcome()).toEqual({
+              drafts: all.filter((title) => !sent.includes(title)),
+              sent,
+            });
+            expect(world.jobs).toHaveLength(
+              importPolicy === PUBLISH_NOW ? sent.length : 0,
+            );
+            expect(source).toMatchObject({ failedCount: 0, importPolicy });
+          },
+        );
+
+        it('does not take an old entry that was edited for a new one', async () => {
+          const source = await followLongFeed(
+            { importPolicy: PUBLISH_NOW },
+            hoursAgo(1),
+          );
+          const atom = ['edited', ...guids(500)].map(
+            (guid) =>
+              `<entry><title>Title ${guid}</title><id>${guid}</id>` +
+              `<updated>${hoursAgo(0.5).toISOString()}</updated>` +
+              `<published>${hoursAgo(48).toISOString()}</published></entry>`,
+          );
+          publish(
+            `<feed xmlns="http://www.w3.org/2005/Atom">${atom.join('')}</feed>`,
+          );
+          await poll(source);
+
+          expect(outcome()).toEqual({ drafts: ['Title edited'], sent: [] });
+          expect(world.jobs).toEqual([]);
+        });
+      });
+    });
+
     it('makes one draft per entry, for a person to approve', async () => {
       const source = await world.follow();
       publish(

@@ -173,4 +173,72 @@ describe('character-mention.util', () => {
       expect(result.notices).toEqual([]);
     });
   });
+
+  describe('model limits', () => {
+    const catalog = [
+      { id: 'p1', label: 'Anna', pictures: 9 },
+      { id: 'p2', label: 'Bob', pictures: 2 },
+    ].map(({ id, label, pictures }) => ({
+      handle: label.toLowerCase(),
+      hasReferenceImage: true,
+      id,
+      label,
+      referenceIngredientIds: Array.from(
+        { length: pictures },
+        (_, index) => `${label}-${index}`,
+      ),
+    }));
+    const submit = (
+      text: string,
+      existingReferenceIds: string[],
+      modelLimit?: { label: string; maxReferences: number },
+    ) =>
+      applyCharacterMentionsToSubmit({
+        catalog,
+        document: null,
+        existingReferenceIds,
+        modelLimit,
+        text,
+      });
+
+    it('shares the slots so every character is sent, and names the cut', () => {
+      const result = submit('@anna meets @bob', ['mine'], {
+        label: 'Flux 2 Dev',
+        maxReferences: 4,
+      });
+
+      expect(result.referenceIds).toEqual([
+        'mine',
+        'Anna-0',
+        'Anna-1',
+        'Bob-0',
+      ]);
+      expect(result.notices).toEqual([
+        'Flux 2 Dev takes 4 reference images here, so 2 of 9 pictures of Anna were sent.',
+        'Flux 2 Dev takes 4 reference images here, so 1 of 2 pictures of Bob was sent.',
+      ]);
+    });
+
+    it('says when no picture of a character fits', () => {
+      const result = submit('@anna', ['mine'], {
+        label: 'Kling',
+        maxReferences: 1,
+      });
+
+      expect(result.referenceIds).toEqual(['mine']);
+      expect(result.notices).toEqual([
+        'Kling takes 1 reference image here, so no picture of Anna was sent.',
+      ]);
+    });
+
+    it('keeps within the ten images a request accepts when Auto picks', () => {
+      const result = submit('@anna meets @bob', []);
+
+      expect(result.referenceIds).toHaveLength(10);
+      expect(result.referenceIds).toContain('Bob-1');
+      expect(result.notices).toEqual([
+        'A generation takes 10 reference images here, so 8 of 9 pictures of Anna were sent.',
+      ]);
+    });
+  });
 });

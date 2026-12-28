@@ -16,6 +16,7 @@ import {
   ApiKeyScope,
   CredentialPlatform,
   IngredientCategory,
+  PersistedReviewDecision,
   PostCategory,
   PublishApprovalStatus,
   ReleaseStatus,
@@ -24,7 +25,7 @@ import {
 
 vi.unmock('@genfeedai/prisma');
 
-const { FAILED, PAUSED, PUBLISHED, SCHEDULED } = TargetExecutionState;
+const { DRAFT, FAILED, PAUSED, PUBLISHED, SCHEDULED } = TargetExecutionState;
 const { POSTS_DRAFT, POSTS_PUBLISH, POSTS_SCHEDULE } = ApiKeyScope;
 
 const key = (...scopes: ApiKeyScope[]) => ({ isApiKey: true, scopes });
@@ -248,6 +249,58 @@ describe('PostGroupsService with an API key and on edits', () => {
 
     expect(world.rows('post')[0].description).toBe('Edited caption');
     expect(world.rows('publishApproval')).toEqual([]);
+  });
+
+  it('schedules a draft only when the status is sent with the date', async () => {
+    const { id } = await create(draft());
+    const [post] = world.rows('post');
+
+    await edit(id, { scheduledDate: '2031-01-01T09:00:00.000Z' });
+    expect(post.targetExecutionState).toBe(DRAFT);
+
+    await edit(id, {
+      scheduledDate: '2031-01-01T09:00:00.000Z',
+      status: ReleaseStatus.SCHEDULED,
+    });
+    expect(world.rows('post')[0].targetExecutionState).toBe(SCHEDULED);
+    expect(approvedPosts(world)).toHaveLength(1);
+  });
+
+  it.each([
+    ['its own author', MEMBER],
+    ['a member who may not approve posts', 'member-without-approval'],
+  ])(
+    'refuses to let %s schedule a post that waits for approval',
+    async (_who, actor) => {
+      const { id } = await create(draft());
+      Object.assign(world.rows('post')[0], {
+        reviewDecision: null,
+        reviewItemId: 'review-1',
+      });
+      const before = stored();
+
+      await expect(
+        world.service.update(ORG, actor, id, {
+          scheduledDate: '2031-01-01T09:00:00.000Z',
+          status: ReleaseStatus.SCHEDULED,
+        }),
+      ).rejects.toThrow('This post is waiting for approval');
+      expect(stored()).toEqual(before);
+    },
+  );
+
+  it('schedules a post once its review approved it', async () => {
+    const { id } = await create(draft());
+    Object.assign(world.rows('post')[0], {
+      reviewDecision: PersistedReviewDecision.APPROVED,
+      reviewItemId: 'review-1',
+    });
+
+    await edit(id, {
+      scheduledDate: '2031-01-01T09:00:00.000Z',
+      status: ReleaseStatus.SCHEDULED,
+    });
+    expect(world.rows('post')[0].targetExecutionState).toBe(SCHEDULED);
   });
 
   it('moves a release and its posts, sent ones too, to a campaign of its brand', async () => {

@@ -575,7 +575,7 @@ export class OrganizationSettingsService extends BaseService<
         isMcpApprovalRequired: false,
         isMarketplaceMemberPurchaseEnabled: false,
         isNotificationsDiscordEnabled: false,
-        isNotificationsTelegramEnabled: false,
+        isNotificationsTelegramEnabled: true,
         isNotificationsEmailEnabled: true,
         isVerifyIngredientEnabled: true,
         isVerifyScriptEnabled: true,
@@ -583,7 +583,6 @@ export class OrganizationSettingsService extends BaseService<
         isVoiceControlEnabled: false,
         isWatermarkEnabled: true,
         isWebhookEnabled: false,
-        isWhitelabelEnabled: false,
         // Cloud launches app by app: a new organization starts without
         // Storyboard and an operator opens it per organization.
         ...(isCloudDeployment()

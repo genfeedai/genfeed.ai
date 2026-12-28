@@ -10,14 +10,15 @@ import {
 
 describe('card.enum', () => {
   describe('CardVariant', () => {
-    it('should have 3 members', () => {
-      expect(Object.values(CardVariant)).toHaveLength(3);
+    it('should have 4 members', () => {
+      expect(Object.values(CardVariant)).toHaveLength(4);
     });
 
     it('should have correct values', () => {
       expect(CardVariant.DEFAULT).toBe('default');
       expect(CardVariant.BORDERED).toBe('bordered');
       expect(CardVariant.INSET).toBe('inset');
+      expect(CardVariant.RAISED).toBe('raised');
     });
   });
 

@@ -49,6 +49,8 @@ import { testMediaTaskModel } from '@api/services/router/media-task-model.fixtur
 import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { RouterService } from '@api/services/router/router.service';
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
@@ -245,6 +247,10 @@ async function fixture(preparedText: string) {
   };
   const module = await Test.createTestingModule({
     providers: [
+      {
+        provide: GenerationKindAccessService,
+        useValue: generationKindsWithOff(),
+      },
       VideoGenerationService,
       VideoGenerationPreparationService,
       VideoGenerationExecutionService,

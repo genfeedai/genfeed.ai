@@ -361,7 +361,7 @@ test.describe('Admin Organization', () => {
     await expect(main.getByRole('row', { name: /Acme Inc/ })).toHaveCount(0);
 
     await conciergeRow.getByText('Work email').click();
-    const sidebar = adminPage.getByTestId('context-sidebar');
+    const sidebar = adminPage.getByTestId('side-panel-details');
     await expect(
       sidebar.getByRole('heading', { name: 'Concierge handoff' }),
     ).toBeVisible();

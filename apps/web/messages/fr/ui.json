@@ -1605,6 +1605,7 @@
     "showPrompt": "Afficher le prompt"
   },
   "iconLabels": {
+    "back": "Retour",
     "clearReference": "Effacer la référence",
     "close": "Fermer",
     "removeEffect": "Retirer l’effet",

@@ -1,37 +1,11 @@
 import {
-  AGENT_DOCK_STORAGE_KEY,
   AgentDockProvider,
   useAgentDock,
 } from '@genfeedai/contexts/ui/agent-dock-context';
 import type { AgentDockContentReference } from '@props/ui/agent-dock.props';
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import { useEffect } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-const localStorageMock = (() => {
-  let store: Record<string, string> = {};
-  return {
-    clear: () => {
-      store = {};
-    },
-    getItem: (key: string) => store[key] ?? null,
-    key: (index: number) => Object.keys(store)[index] ?? null,
-    get length() {
-      return Object.keys(store).length;
-    },
-    removeItem: (key: string) => {
-      delete store[key];
-    },
-    setItem: (key: string, value: string) => {
-      store[key] = value;
-    },
-  };
-})();
-
-Object.defineProperty(window, 'localStorage', {
-  configurable: true,
-  value: localStorageMock,
-});
+import { act, render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const REFERENCE: AgentDockContentReference = {
   contentTitle: 'Spring launch still',
@@ -42,23 +16,22 @@ const REFERENCE: AgentDockContentReference = {
 
 let latestDock: ReturnType<typeof useAgentDock> = null;
 
-function DockProbe({ isAvailable = true }: { readonly isAvailable?: boolean }) {
-  const dock = useAgentDock();
-  latestDock = dock;
-  const setIsAvailable = dock?.setIsAvailable;
-
-  useEffect(() => {
-    setIsAvailable?.(isAvailable);
-  }, [isAvailable, setIsAvailable]);
-
-  return <p data-testid="dock">{dock?.isOpen ? 'open' : 'closed'}</p>;
+function DockProbe() {
+  latestDock = useAgentDock();
+  return <p data-testid="dock">{latestDock?.isOpen ? 'open' : 'closed'}</p>;
 }
 
-function renderDock(isAvailable = true) {
-  return render(
-    <AgentDockProvider>
-      <DockProbe isAvailable={isAvailable} />
-    </AgentDockProvider>,
+function Host({ isAvailable = true }: { readonly isAvailable?: boolean }) {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <AgentDockProvider
+      isAvailable={isAvailable}
+      isOpen={isOpen}
+      onClose={() => setIsOpen(false)}
+      onOpen={() => setIsOpen(true)}
+    >
+      <DockProbe />
+    </AgentDockProvider>
   );
 }
 
@@ -77,50 +50,11 @@ function pressShortcut(init: KeyboardEventInit = { metaKey: true }) {
 
 describe('AgentDockProvider', () => {
   beforeEach(() => {
-    window.localStorage.clear();
     latestDock = null;
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('starts closed', () => {
-    renderDock();
-
-    expect(screen.getByTestId('dock')).toHaveTextContent('closed');
-  });
-
-  it('restores the open state and persists changes', () => {
-    window.localStorage.setItem(
-      AGENT_DOCK_STORAGE_KEY,
-      JSON.stringify({ height: 9999, isOpen: true }),
-    );
-
-    renderDock();
-
-    expect(screen.getByTestId('dock')).toHaveTextContent('open');
-
-    act(() => {
-      latestDock?.close();
-    });
-
-    expect(screen.getByTestId('dock')).toHaveTextContent('closed');
-    expect(
-      JSON.parse(window.localStorage.getItem(AGENT_DOCK_STORAGE_KEY) ?? '{}'),
-    ).toEqual({ isOpen: false });
-  });
-
-  it('ignores unreadable persisted state', () => {
-    window.localStorage.setItem(AGENT_DOCK_STORAGE_KEY, '{not json');
-
-    renderDock();
-
-    expect(screen.getByTestId('dock')).toHaveTextContent('closed');
-  });
-
-  it('toggles on ⌘J and Ctrl+J while a shell hosts the dock', () => {
-    renderDock();
+  it('opens and closes Chat on ⌘J and Ctrl+J', () => {
+    render(<Host />);
 
     const event = pressShortcut({ metaKey: true });
     expect(event.defaultPrevented).toBe(true);
@@ -130,25 +64,21 @@ describe('AgentDockProvider', () => {
     expect(screen.getByTestId('dock')).toHaveTextContent(/^closed/);
   });
 
-  it('leaves ⌘J alone where no dock is hosted, and ignores other chords', () => {
-    const { rerender } = renderDock(false);
+  it('leaves ⌘J alone where Chat is not offered, and ignores other chords', () => {
+    const { rerender } = render(<Host isAvailable={false} />);
 
     const event = pressShortcut({ metaKey: true });
     expect(event.defaultPrevented).toBe(false);
     expect(screen.getByTestId('dock')).toHaveTextContent(/^closed/);
 
-    rerender(
-      <AgentDockProvider>
-        <DockProbe />
-      </AgentDockProvider>,
-    );
+    rerender(<Host />);
     pressShortcut({ metaKey: true, shiftKey: true });
     pressShortcut({});
     expect(screen.getByTestId('dock')).toHaveTextContent(/^closed/);
   });
 
-  it('attaches through the registered shell handler and opens the dock', () => {
-    renderDock();
+  it('attaches through the registered shell handler and opens Chat', () => {
+    render(<Host />);
     const handler = vi.fn();
 
     let isAttached = false;
@@ -178,28 +108,4 @@ describe('AgentDockProvider', () => {
     });
     expect(isAttached).toBe(false);
   });
-
-  it('opens and closes from its own controls', () => {
-    render(
-      <AgentDockProvider>
-        <DockProbe />
-        <ToggleButton />
-      </AgentDockProvider>,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'toggle' }));
-    expect(screen.getByTestId('dock')).toHaveTextContent(/^open/);
-    fireEvent.click(screen.getByRole('button', { name: 'toggle' }));
-    expect(screen.getByTestId('dock')).toHaveTextContent(/^closed/);
-  });
 });
-
-function ToggleButton() {
-  const dock = useAgentDock();
-
-  return (
-    <button type="button" onClick={dock?.toggle}>
-      toggle
-    </button>
-  );
-}

@@ -18,6 +18,7 @@ import type {
   FileProcessingJob,
   FileQueueService,
 } from '@api/services/files-microservice/queue/file-queue.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { Status, WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -259,6 +260,7 @@ describe('raw-cut clip pipeline integration', () => {
     );
     const workflowRunner = createWorkflowHarness();
     generationService = new ClipperGenerationService(
+      generationKindsWithOff(),
       clipperResultsService as unknown as ClipperResultsService,
       avatarVideoService as unknown as AvatarVideoService,
       rawCutClipService,

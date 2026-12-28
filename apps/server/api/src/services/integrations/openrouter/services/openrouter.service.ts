@@ -96,6 +96,13 @@ const HANDLED_PROVIDER_CLIENT_STATUSES: ReadonlySet<number> = new Set([
   400, 403, 404, 410, 422, 429,
 ]);
 
+/**
+ * OpenRouter answers 403, not 402, once a workspace budget or a key's own
+ * spending limit is used up: "Workspace monthly budget of $5.00 exceeded",
+ * "Key limit exceeded".
+ */
+const SPENDING_LIMIT_PATTERN = /\b(?:budget|limit)\b.{0,60}\bexceeded\b/i;
+
 @Traced()
 @Injectable()
 export class OpenRouterService {
@@ -206,18 +213,46 @@ export class OpenRouterService {
   }
 
   /**
+   * Opens the provider outage alert when OpenRouter refuses the platform's own
+   * key for lack of credit or budget. A customer's key never does.
+   */
+  private reportPlatformRefusal(
+    error: unknown,
+    apiKeyOverride: string | undefined,
+  ): boolean {
+    if (apiKeyOverride) return false;
+    const { providerMessage, transportStatus } =
+      this.getSafeErrorDetails(error);
+    const isRefused =
+      transportStatus === 402 ||
+      (transportStatus === 403 &&
+        SPENDING_LIMIT_PATTERN.test(providerMessage ?? ''));
+    if (isRefused) void this.creditAlerts?.refused('openrouter');
+    return isRefused;
+  }
+
+  /**
    * A request the provider refused as a client error (a bad argument for the
    * model, a model with no endpoint under the account's data policy, a rate
    * limit) is a condition of that call, and the caller still gets the error to
    * handle. The same statuses are not reported when an axios error carries them
    * (see `buildLoggedErrorReport`); this error is flattened first, so it says
    * so here. 401, 402 and 5xx stay errors: a revoked key, spent credits and a
-   * provider outage are ours to see.
+   * provider outage are ours to see. So does our own key's used-up spending
+   * limit, which OpenRouter reports as a 403.
    */
-  private logRequestFailure(message: string, error: unknown): void {
+  private logRequestFailure(
+    message: string,
+    error: unknown,
+    isPlatformRefusal: boolean,
+  ): void {
     const details = this.getSafeErrorDetails(error);
     const status = details.status ?? details.transportStatus;
-    if (status !== undefined && HANDLED_PROVIDER_CLIENT_STATUSES.has(status)) {
+    if (
+      !isPlatformRefusal &&
+      status !== undefined &&
+      HANDLED_PROVIDER_CLIENT_STATUSES.has(status)
+    ) {
       this.loggerService.warn(message, details);
       return;
     }
@@ -291,15 +326,15 @@ export class OpenRouterService {
       if (!apiKeyOverride) void this.creditAlerts?.recovered('openrouter');
       return await this.attachExactUsageCost(data, apiKey);
     } catch (error: unknown) {
-      if (
-        !apiKeyOverride &&
-        this.getSafeErrorDetails(error).transportStatus === 402
-      )
-        void this.creditAlerts?.refused('openrouter');
+      const isPlatformRefusal = this.reportPlatformRefusal(
+        error,
+        apiKeyOverride,
+      );
       params.signal?.throwIfAborted();
       this.logRequestFailure(
         `${this.constructorName}.chatCompletion failed`,
         error,
+        isPlatformRefusal,
       );
       throw error;
     }
@@ -316,14 +351,14 @@ export class OpenRouterService {
       response = await this.postChatCompletion<unknown>(params, apiKey);
       if (!apiKeyOverride) void this.creditAlerts?.recovered('openrouter');
     } catch (error: unknown) {
-      if (
-        !apiKeyOverride &&
-        this.getSafeErrorDetails(error).transportStatus === 402
-      )
-        void this.creditAlerts?.refused('openrouter');
+      const isPlatformRefusal = this.reportPlatformRefusal(
+        error,
+        apiKeyOverride,
+      );
       this.logRequestFailure(
         `${this.constructorName}.chatCompletionWithEvidence failed`,
         error,
+        isPlatformRefusal,
       );
       throw error;
     }
@@ -402,11 +437,7 @@ export class OpenRouterService {
         apiKey,
       );
     } catch (error: unknown) {
-      if (
-        !apiKeyOverride &&
-        this.getSafeErrorDetails(error).transportStatus === 402
-      )
-        void this.creditAlerts?.refused('openrouter');
+      this.reportPlatformRefusal(error, apiKeyOverride);
       // Neither media bytes nor signed asset URLs belong in provider error logs.
       this.loggerService.warn('Media assessment transport unavailable', {
         model: params.model,
@@ -452,11 +483,7 @@ export class OpenRouterService {
       if (!apiKeyOverride) void this.creditAlerts?.recovered('openrouter');
       return response.data;
     } catch (error: unknown) {
-      if (
-        !apiKeyOverride &&
-        this.getSafeErrorDetails(error).transportStatus === 402
-      )
-        void this.creditAlerts?.refused('openrouter');
+      this.reportPlatformRefusal(error, apiKeyOverride);
       const { status } = this.getSafeErrorDetails(error);
       if (status === 400) {
         this.loggerService.warn(`${this.constructorName}.embeddings rejected`, {
@@ -576,11 +603,7 @@ export class OpenRouterService {
         },
       });
     } catch (error: unknown) {
-      if (
-        !apiKeyOverride &&
-        this.getSafeErrorDetails(error).transportStatus === 402
-      )
-        void this.creditAlerts?.refused('openrouter');
+      this.reportPlatformRefusal(error, apiKeyOverride);
       this.loggerService.error(
         `${this.constructorName}.streamChatCompletion failed`,
         this.getSafeErrorDetails(error),
@@ -610,11 +633,7 @@ export class OpenRouterService {
         onToken,
       );
     } catch (error: unknown) {
-      if (
-        !apiKeyOverride &&
-        this.getSafeErrorDetails(error).transportStatus === 402
-      )
-        void this.creditAlerts?.refused('openrouter');
+      this.reportPlatformRefusal(error, apiKeyOverride);
       params.signal?.throwIfAborted();
       this.loggerService.error(
         `${this.constructorName}.streamChatCompletionAggregated failed`,

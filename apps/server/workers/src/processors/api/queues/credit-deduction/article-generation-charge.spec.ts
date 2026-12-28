@@ -33,6 +33,8 @@ import { NotificationsPublisherService } from '@api/services/notifications/publi
 import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { CreditTransactionCategory, ModelCategory } from '@genfeedai/contracts';
 import type { CreditDeductionJobData } from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -89,6 +91,10 @@ describe('the charge of an article generation', () => {
         },
         { provide: CreditsUtilsService, useFactory: () => world.service },
         { provide: LoggerService, useFactory: () => world.logger },
+        {
+          provide: GenerationKindAccessService,
+          useValue: generationKindsWithOff(),
+        },
         { provide: PrismaService, useFactory: () => world.prisma },
         { provide: TextTaskModelService, useValue: testTextTaskModel() },
         { provide: ApiKeysService, useValue: {} },

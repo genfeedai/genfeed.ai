@@ -16,6 +16,7 @@ function fixture() {
     id: 'delivery-1',
     organizationId: 'org-1',
     userId: 'user-1',
+    channel: 'email',
     topic: 'content.weekly',
     attemptCount: 1,
     idempotencyKey: 'key-1',
@@ -61,6 +62,7 @@ function fixture() {
     },
     member: { findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }) },
     organization: { findFirst: vi.fn().mockResolvedValue(null) },
+    organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
     lifecycleEmailDelivery: {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
@@ -258,6 +260,37 @@ describe('EmailPerformanceService durable delivery', () => {
       );
     },
   );
+
+  it('skips an optional email while the organization has email off, and still sends billing mail', async () => {
+    const { notifications, prisma, row, service } = fixture();
+    prisma.organizationSetting.findUnique.mockResolvedValue({
+      isNotificationsEmailEnabled: false,
+      isNotificationsTelegramEnabled: true,
+    });
+
+    await service.deliverClaimed('delivery-1');
+
+    expect(notifications.deliverEmail).not.toHaveBeenCalled();
+    expect(prisma.notificationDelivery.updateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          lastError: 'organization_email_disabled',
+          status: 'skipped',
+        }),
+      }),
+    );
+    expect(prisma.lifecycleEmailDelivery.updateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: 'skipped' }),
+      }),
+    );
+
+    for (const topic of ['billing.credits', 'billing.receipt']) {
+      row.topic = topic;
+      await service.deliverClaimed('delivery-1');
+    }
+    expect(notifications.deliverEmail).toHaveBeenCalledTimes(2);
+  });
 
   it('retries transient provider failures without storing recipient-bearing errors', async () => {
     const f = fixture();

@@ -9,11 +9,13 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { Dialog, DialogContent, DialogTitle } from '@ui/primitives/dialog';
+import { type ReactNode, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsModalTrail } from './settings-modal-trail.context';
 
 const modal = vi.hoisted(() => ({
+  hasDialog: false,
   hasSelectedRow: false,
   hasSubPage: false,
   runtimeStatus: 'web',
@@ -182,6 +184,7 @@ vi.mock('./ConnectionSettingsPages', () => ({
   default: ({ page }: { page: string }) => (
     <>
       <div data-testid="page-stub">{`connection:${page}`}</div>
+      {modal.hasDialog ? <ConnectDialog /> : null}
       {modal.hasSubPage ? (
         <SettingsModalTrail
           onBack={modal.onBack}
@@ -219,8 +222,25 @@ vi.mock('next/dynamic', async () => {
 
 import SettingsModal from './SettingsModal';
 
+function ConnectDialog() {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <button onClick={() => setIsOpen(true)} type="button">
+        Connect
+      </button>
+      <Dialog onOpenChange={setIsOpen} open={isOpen}>
+        <DialogContent>
+          <DialogTitle>Connect an account</DialogTitle>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 describe('SettingsModal', () => {
   beforeEach(() => {
+    modal.hasDialog = false;
     modal.hasSelectedRow = false;
     modal.hasSubPage = false;
     modal.runtimeStatus = 'web';
@@ -244,6 +264,26 @@ describe('SettingsModal', () => {
   });
 
   const menu = () => within(screen.getByTestId('settings-modal-menu'));
+
+  it('shows a dialog of a page in place of the page, with Back', async () => {
+    modal.hasDialog = true;
+    modal.pageId = 'organization/api-keys';
+    render(<SettingsModal />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect' }));
+
+    const title = screen.getByRole('heading', { name: 'Connect an account' });
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByTestId('settings-modal')).toContainElement(title);
+    expect(screen.getByTestId('settings-modal-page')).not.toContainElement(
+      title,
+    );
+    expect(screen.getByTestId('page-stub').closest('[inert]')).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.queryByText('Connect an account')).not.toBeInTheDocument();
+    expect(screen.getByTestId('page-stub').closest('[inert]')).toBeNull();
+    expect(modal.close).not.toHaveBeenCalled();
+  });
 
   it('renders nothing while closed', () => {
     modal.pageId = null;

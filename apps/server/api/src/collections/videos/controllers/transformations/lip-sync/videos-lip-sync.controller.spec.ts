@@ -4,6 +4,8 @@ import { AvatarVideoBillingService } from '@api/collections/videos/services/avat
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 
 vi.mock('@libs/utils/caller/caller.util', () => ({
@@ -193,6 +195,10 @@ describe('VideosLipSyncController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [VideosLipSyncController],
       providers: [
+        {
+          provide: GenerationKindAccessService,
+          useValue: generationKindsWithOff(),
+        },
         {
           provide: AuthorizedMediaUrlService,
           useValue: { issueServerPublish: vi.fn() },

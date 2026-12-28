@@ -1,4 +1,5 @@
 import {
+  buildFalImageQuoteProviderInput,
   buildImageQuoteProviderInput,
   imageGenerationPromptSettings,
   resolveImageDispatchQuality,
@@ -58,6 +59,25 @@ describe('buildImageQuoteProviderInput', () => {
       SUNBURST,
       expect.objectContaining({ quality: 'high' }),
     );
+  });
+});
+
+describe('buildFalImageQuoteProviderInput', () => {
+  it('prices a fal model at the quality it is dispatched with', () => {
+    const flare = MODEL_KEYS.FAL_GPT_IMAGE_2_6_FLARE;
+
+    expect(buildFalImageQuoteProviderInput(flare, 'low')).toEqual({
+      quality: 'low',
+    });
+    expect(buildFalImageQuoteProviderInput(flare, undefined)).toEqual({
+      quality: 'high',
+    });
+  });
+
+  it('adds nothing for a fal model without quality tiers', () => {
+    expect(
+      buildFalImageQuoteProviderInput('fal-ai/flux/dev', 'high'),
+    ).toBeUndefined();
   });
 });
 

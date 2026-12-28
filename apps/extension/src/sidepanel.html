@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Genfeed</title>
+    <!-- Plasmo adds the empty #__plasmo root and the script to this page. While
+         the root stays empty, the script did not start: say so after 3 seconds
+         without depending on any other file of the build. -->
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      #startup-failure {
+        display: none;
+      }
+      body:has(> #__plasmo:empty) > #startup-failure {
+        animation: startup-failure 0s 3s both;
+        display: block;
+        font: 14px/1.5 system-ui, sans-serif;
+        min-width: 288px;
+        padding: 16px;
+      }
+      @keyframes startup-failure {
+        from {
+          visibility: hidden;
+        }
+        to {
+          visibility: visible;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="startup-failure" role="alert">
+      <strong>Genfeed did not open</strong>
+      <p>
+        Close this and open Genfeed again. If it keeps happening, reload the
+        Genfeed extension on your browser's extensions page.
+      </p>
+    </div>
+  </body>
+</html>

@@ -175,6 +175,7 @@ describe('BrandsService', () => {
       async (callback: (tx: unknown) => Promise<unknown>) =>
         callback({
           $queryRaw: txQueryRaw,
+          brand: delegate,
           link: linkDelegate,
         }),
     );

@@ -8,6 +8,7 @@ import { Text } from '@ui/typography/text';
 import Image from 'next/image';
 import { useCallback, useState } from 'react';
 import LoginPage from '~components/pages/LoginPage';
+import { SurfaceErrorBoundary } from '~components/SurfaceErrorBoundary';
 import { BrandSelector } from '~components/settings/BrandSelector';
 import { OutlierScoreSettings } from '~components/settings/OutlierScoreSettings';
 import { useAccountThemeSync } from '~hooks/use-account-theme-sync';
@@ -74,7 +75,7 @@ function PopupContent() {
 
   if (!isLoaded || authState === 'syncing') {
     return (
-      <div className="flex items-center justify-center h-64">
+      <div className="flex h-64 w-80 items-center justify-center">
         <Spinner size={ComponentSize.XL} tone="primary" />
       </div>
     );
@@ -101,20 +102,24 @@ function PopupContent() {
           ) : (
             <InlineMessage tone="muted">Sign in to Genfeed.</InlineMessage>
           )}
-          <Button
-            onClick={() => {
-              void loadWorkspace({ forceRefresh: true }).catch(() => undefined);
-            }}
-          >
-            Retry
-          </Button>
-          <Button
-            onClick={() => {
-              void chrome.tabs.create({ url: appDomain });
-            }}
-          >
-            Open Genfeed
-          </Button>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button
+              onClick={() => {
+                void loadWorkspace({ forceRefresh: true }).catch(
+                  () => undefined,
+                );
+              }}
+            >
+              Retry
+            </Button>
+            <Button
+              onClick={() => {
+                void chrome.tabs.create({ url: appDomain });
+              }}
+            >
+              Open Genfeed
+            </Button>
+          </div>
           <LoginPage />
         </div>
       </div>
@@ -204,8 +209,16 @@ function PopupContent() {
   );
 }
 
-export default function IndexPopup() {
+function ThemedPopup() {
   const isThemeReady = useExtensionTheme();
 
   return isThemeReady ? <PopupContent /> : null;
+}
+
+export default function IndexPopup() {
+  return (
+    <SurfaceErrorBoundary surface="popup">
+      <ThemedPopup />
+    </SurfaceErrorBoundary>
+  );
 }

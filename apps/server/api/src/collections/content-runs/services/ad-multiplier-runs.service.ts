@@ -456,15 +456,23 @@ export class AdMultiplierRunsService {
   private async startTranslation(
     scope: AdMultiplierRunScope,
     config: AdMultiplierStoredConfig,
-    operation: AdMultiplierOperation,
+    { id, language, lookId }: AdMultiplierOperation,
   ): Promise<void> {
-    const source = resolveTranslationSource(config, operation.lookId);
+    const source = resolveTranslationSource(config, lookId);
     if (source.state === 'waiting') return;
+    if (!language || !(await this.claim(scope, id))) return;
+    // Its hold may have been saved after the caller read it. No hold is saved
+    // once it is claimed, so this copy has the one to let go.
+    const { config: claimed } = await this.store.read(
+      scope.organizationId,
+      scope.brandId,
+      scope.runId,
+    );
+    const operation = this.requireVersion(claimed, id);
     if (!source.assetId) {
       await this.failTranslation(scope, operation, 'AD_VERSION_AVATAR_FAILED');
       return;
     }
-    if (!operation.language || !(await this.claim(scope, operation.id))) return;
     // The translation opens its own hold, so the one kept for it is let go.
     if (operation.reservationId)
       await this.credits.releaseReservation({
@@ -483,7 +491,7 @@ export class AdMultiplierRunsService {
         {
           // A worker that takes over gets the first translation, not a second.
           idempotencyKey: operation.id,
-          languages: [operation.language],
+          languages: [language],
           maximumCredits: operation.credits,
           relationKind: IngredientRelationKind.DERIVATIVE,
         },

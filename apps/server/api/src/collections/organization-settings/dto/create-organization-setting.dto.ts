@@ -321,10 +321,6 @@ export class CreateOrganizationSettingDto {
 
   @IsBoolean()
   @ApiProperty({ default: false, required: true })
-  readonly isWhitelabelEnabled!: boolean;
-
-  @IsBoolean()
-  @ApiProperty({ default: false, required: true })
   readonly isVoiceControlEnabled!: boolean;
 
   @IsBoolean()
@@ -337,7 +333,7 @@ export class CreateOrganizationSettingDto {
 
   @IsBoolean()
   @ApiProperty({
-    default: false,
+    default: true,
     description: 'Whether Telegram notifications are enabled',
     required: true,
   })
@@ -440,10 +436,15 @@ export class CreateOrganizationSettingDto {
   @ApiProperty({ default: 3, required: false })
   readonly seatsLimit?: number;
 
-  @IsNumber()
+  @IsInt()
   @IsOptional()
   @Min(0)
-  @ApiProperty({ default: 5, required: false })
+  @ApiProperty({
+    default: 0,
+    description:
+      'The most brands this organization may hold, set by Genfeed staff. 0 follows the plan.',
+    required: false,
+  })
   readonly brandsLimit?: number;
 
   @IsInt()

@@ -33,6 +33,7 @@ import {
   RateLimit,
   RateLimitPresets,
 } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { isCloudDeployment } from '@genfeedai/config';
 import {
   ActivitySource,
@@ -107,6 +108,7 @@ export class AssetsOperationsController {
   private readonly constructorName: string = String(this.constructor.name);
 
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly configService: ConfigService,
     private readonly assetsService: AssetsService,
     private readonly brandsService: BrandsService,
@@ -167,12 +169,7 @@ export class AssetsOperationsController {
         : undefined;
     const { width, height } = platformSpec
       ? resolveBrandKitGenerationSize(platformSpec.width, platformSpec.height)
-      : category === AssetCategory.BANNER
-        ? {
-            height: BRAND_BANNER_GENERATION_HEIGHT,
-            width: BRAND_BANNER_GENERATION_WIDTH,
-          }
-        : { height: 1024, width: 1024 };
+      : this.defaultSize(category);
 
     // The brand scopes the asset to its tenant; a brand that is not found in
     // the caller's organization must fail instead of generating for it.
@@ -185,6 +182,10 @@ export class AssetsOperationsController {
     if (!brand) {
       return returnNotFound('Brand', parentId);
     }
+    await this.generationKinds.assertGenerationKindAllowed(
+      user.organizationId,
+      'image',
+    );
 
     const selectedModel =
       this.configService.isProduction && isCloudDeployment()
@@ -264,5 +265,17 @@ export class AssetsOperationsController {
     }
 
     return serializeSingle(request, AssetSerializer, assetData);
+  }
+
+  private defaultSize(category: AssetCategory): {
+    height: number;
+    width: number;
+  } {
+    return category === AssetCategory.BANNER
+      ? {
+          height: BRAND_BANNER_GENERATION_HEIGHT,
+          width: BRAND_BANNER_GENERATION_WIDTH,
+        }
+      : { height: 1024, width: 1024 };
   }
 }

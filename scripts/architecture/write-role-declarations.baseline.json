@@ -135,7 +135,6 @@
   "apps/server/api/src/collections/posts/controllers/operations/posts-thread-draft.controller.ts": 1,
   "apps/server/api/src/collections/posts/controllers/posts.controller.ts": 1,
   "apps/server/api/src/collections/presets/controllers/presets.controller.ts": 3,
-  "apps/server/api/src/collections/profiles/controllers/profiles.controller.ts": 6,
   "apps/server/api/src/collections/projects/controllers/projects.controller.ts": 2,
   "apps/server/api/src/collections/prompts/controllers/prompts-operations.controller.ts": 2,
   "apps/server/api/src/collections/prompts/controllers/prompts-transformations.controller.ts": 3,

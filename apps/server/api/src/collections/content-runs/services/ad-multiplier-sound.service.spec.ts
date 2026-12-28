@@ -15,7 +15,7 @@ type Where = {
   organizationId?: string;
 };
 
-function setup() {
+function setup({ isDeliveryOn = false } = {}) {
   const stored: Array<{ name: string; source: unknown }> = [];
   const changed: unknown[] = [];
   const row = (id: string, extra = {}) => ({
@@ -89,8 +89,21 @@ function setup() {
       getPresignedDownloadUrlForObjectKey: async (key: string) =>
         `https://storage.test/${key}`,
     } as unknown as FilesClientService,
-    {} as AuthorizedMediaUrlService,
-    asConfigService({ isAuthorizedMediaDeliveryEnabled: false }),
+    {
+      issueServerPublish: async (organizationId: string, ids: string[]) =>
+        new Map(
+          ids.map((id) => {
+            if (
+              !rows.some(
+                (row) => row.id === id && row.organizationId === organizationId,
+              )
+            )
+              throw new Error('Publication media is unavailable');
+            return [id, `https://grant.test/${id}`];
+          }),
+        ),
+    } as unknown as AuthorizedMediaUrlService,
+    asConfigService({ isAuthorizedMediaDeliveryEnabled: isDeliveryOn }),
     {
       separateDialogue: async (url: string) => ({
         backgroundUrl: `${url}/background.wav`,
@@ -222,5 +235,27 @@ describe('AdMultiplierSoundService', () => {
       }),
     ]);
     expect(metadata.get('metadata-edit')).toEqual({ hasAudio: true });
+  });
+
+  it('puts the stored sound on the edit while authorized delivery is on', async () => {
+    const { audioOverlay, service } = setup({ isDeliveryOn: true });
+
+    await service.applyVoiced('org-1', 'brand-1', 'edit', {
+      backgroundKey: 'ingredients/musics/version-1-background',
+      speechKey: 'ingredients/musics/version-1-speech',
+    });
+
+    // The video has a Library record; its stored sound parts have none.
+    expect(audioOverlay.mock.calls.map(([call]) => call)).toEqual([
+      expect.objectContaining({
+        audioUrl: 'https://storage.test/ingredients/musics/version-1-speech',
+        videoUrl: 'https://grant.test/edit',
+      }),
+      expect.objectContaining({
+        audioUrl:
+          'https://storage.test/ingredients/musics/version-1-background',
+        videoUrl: 'https://grant.test/edit',
+      }),
+    ]);
   });
 });

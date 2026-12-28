@@ -1,4 +1,7 @@
-import { buildImageQuoteProviderInput } from '@api/collections/images/services/image-generation-prompt-settings.util';
+import {
+  buildFalImageQuoteProviderInput,
+  buildImageQuoteProviderInput,
+} from '@api/collections/images/services/image-generation-prompt-settings.util';
 import {
   isNativeImageBatch,
   resolveImageBillableOutputs,
@@ -780,7 +783,9 @@ export class AgentGenerationEstimateService {
                 ? (input.editSize ?? 'source')
                 : undefined,
             )
-          : undefined,
+          : provider === 'fal' && input.category !== 'image-edit'
+            ? buildFalImageQuoteProviderInput(modelKey, input.quality)
+            : undefined,
       ...(selected !== undefined
         ? { selectors: { [flux ? 'resolution' : 'quality']: selected } }
         : {}),

@@ -19,7 +19,7 @@ describe('AgentPolicyOverridesService', () => {
   describe('normalizeOverrides', () => {
     it('returns the DTO unchanged when there is no agentPolicy', () => {
       const settingsDto = {
-        isWhitelabelEnabled: true,
+        isVoiceControlEnabled: true,
       } as UpdateOrganizationSettingDto;
 
       expect(service.normalizeOverrides(settingsDto)).toBe(settingsDto);
@@ -190,7 +190,7 @@ describe('AgentPolicyOverridesService', () => {
         service.validateOverrides(
           settingsWithAllowlist,
           {
-            isWhitelabelEnabled: true,
+            isVoiceControlEnabled: true,
           } as UpdateOrganizationSettingDto,
           enabledModelIds,
         ),

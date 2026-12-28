@@ -17,6 +17,7 @@ import { type ActiveTab, SidebarNav } from '~components/navigation/SidebarNav';
 import { ImportedSourcesPage } from '~components/pages/ImportedSourcesPage';
 import { KnowledgeCapturePage } from '~components/pages/KnowledgeCapturePage';
 import LoginPage from '~components/pages/LoginPage';
+import { SurfaceErrorBoundary } from '~components/SurfaceErrorBoundary';
 import { BrandSelector } from '~components/settings/BrandSelector';
 import { OrganizationSelector } from '~components/settings/OrganizationSelector';
 import { SettingsPanel } from '~components/settings/SettingsPanel';
@@ -386,8 +387,16 @@ function SidePanelContent() {
   );
 }
 
-export default function SidePanel() {
+function ThemedSidePanel() {
   const isThemeReady = useExtensionTheme();
 
   return isThemeReady ? <SidePanelContent /> : null;
+}
+
+export default function SidePanel() {
+  return (
+    <SurfaceErrorBoundary surface="side panel">
+      <ThemedSidePanel />
+    </SurfaceErrorBoundary>
+  );
 }

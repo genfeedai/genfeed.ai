@@ -156,7 +156,7 @@ function parseAtomItems(xml: string): ParsedRssFeedItem[] {
         guid,
         imageUrl: firstAttribute(block, 'media:thumbnail', 'url'),
         publishedAt: toIsoDate(
-          firstTag(block, 'updated') ?? firstTag(block, 'published'),
+          firstTag(block, 'published') ?? firstTag(block, 'updated'),
         ),
         summary: firstTag(block, 'summary') ?? firstTag(block, 'content'),
         title,

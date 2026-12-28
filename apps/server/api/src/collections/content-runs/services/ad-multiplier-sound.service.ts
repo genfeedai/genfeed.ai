@@ -102,8 +102,9 @@ export class AdMultiplierSoundService {
     sound: AdMultiplierVoicedSound,
   ): Promise<void> {
     const [speechUrl, backgroundUrl] = await Promise.all(
+      // Neither part is a Library asset, so its stored key is signed directly.
       [sound.speechKey, sound.backgroundKey].map((key) =>
-        this.soundUrl(organizationId, key),
+        this.files.getPresignedDownloadUrlForObjectKey(key),
       ),
     );
     await this.overlay(organizationId, brandId, editedVideoId, {
@@ -148,24 +149,6 @@ export class AdMultiplierSoundService {
     if (typeof s3Key !== 'string' || !s3Key)
       throw new Error('The sound of this version could not be stored.');
     return s3Key;
-  }
-
-  private soundUrl(organizationId: string, objectKey: string): Promise<string> {
-    const name = objectKey.split('/').at(-1) ?? objectKey;
-    return resolveAssetProcessingUrl(
-      {
-        authorizedMediaUrls: this.authorizedMediaUrls,
-        configService: this.config,
-        filesClientService: this.files,
-      },
-      organizationId,
-      {
-        id: name,
-        objectKey,
-        storageKey: name,
-        storageType: SOUND_STORAGE_TYPE,
-      },
-    );
   }
 
   private async locate(

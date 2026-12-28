@@ -10,11 +10,13 @@ import { createPipelineChargeLedger } from '@api/services/content-orchestration/
 import { StepExecutorService } from '@api/services/content-orchestration/step-executor.service';
 import { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
 import { ElevenLabsConnectionService } from '@api/services/integrations/elevenlabs/services/elevenlabs-connection.service';
+import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
 import { HiggsFieldService } from '@api/services/integrations/higgsfield/higgsfield.service';
 import { ManagedInferenceRuntimeService } from '@api/services/integrations/managed-inference-runtime/managed-inference-runtime.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import {
   ImageTaskModel,
   ModelCategory,
@@ -106,6 +108,7 @@ describe('StepExecutorService', () => {
     useLedger = (options) => {
       ledger = createPipelineChargeLedger(options);
       service = new StepExecutorService(
+        generationKindsWithOff(),
         mockLoggerService,
         mockByokService as unknown as ByokService,
         mockFalService as unknown as FalService,
@@ -1067,6 +1070,42 @@ describe('StepExecutorService', () => {
         workloadId: 'execution-1:generate-2',
       });
       expect(ledger.charges).toHaveLength(2);
+    });
+
+    describe('when our fal account is out of credit', () => {
+      beforeEach(() => {
+        const refusal = new FalOutOfCreditError({ isCustomerKey: false });
+        mockFalService.generateImage.mockRejectedValue(refusal);
+        mockFalService.generateVideo.mockRejectedValue(refusal);
+        mockReplicateService.runModel.mockResolvedValue('prediction-1');
+        mockReplicateService.getPrediction.mockResolvedValue({
+          output: 'https://replicate.example/out',
+          status: 'succeeded',
+        });
+      });
+
+      it('makes the image on Replicate and charges the usual price once', async () => {
+        await expect(service.execute(imageStep, baseContext)).resolves.toEqual({
+          contentType: 'image/png',
+          url: 'https://replicate.example/out',
+        });
+        expect(ledger.charges).toEqual([8]);
+      });
+
+      it('makes the video on Replicate from the same first frame', async () => {
+        vi.stubEnv('GENFEED_CLOUD', '');
+
+        await expect(
+          service.execute(videoStep(VideoTaskModel.FAL), baseContext),
+        ).resolves.toEqual({
+          contentType: 'video/mp4',
+          url: 'https://replicate.example/out',
+        });
+        expect(mockReplicateService.runModel.mock.calls[0]?.[1]).toEqual({
+          first_frame_image: 'https://example.com/img.png',
+          prompt: 'a beautiful sunset',
+        });
+      });
     });
 
     it('charges nothing when the provider fails, and keeps nothing held', async () => {

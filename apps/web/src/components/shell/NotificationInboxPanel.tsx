@@ -18,7 +18,7 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import DateText from '@ui/time/DateText';
-import { SHELL_PANEL_HEADER_CLASS } from '@ui-constants/shell-chrome.constant';
+import { SHELL_PANEL_TOOLBAR_CLASS } from '@ui-constants/shell-chrome.constant';
 import {
   CircleAlert,
   CircleCheck,
@@ -72,28 +72,17 @@ function isFinishedGeneration(item: INotificationInboxItem): boolean {
   );
 }
 
-type NotificationInboxPanelProps = {
-  /** Only the visible view loads history and refreshes the unread count. */
-  readonly isActive: boolean;
-  /** Called after a notification's source opens, e.g. to dismiss a sheet. */
-  readonly onNavigate?: () => void;
-};
-
 /**
- * The notifications view of the side panel. It shows alerts only (#5197): each
+ * The Notifications tab of the side panel. It shows alerts only (#5197): each
  * row is an inbox item the alert policy raised from an activity. The full
- * history lives on the activities pages. The bell in the topbar opens and
- * closes it, so it carries no close control of its own.
+ * history lives on the activities pages.
  */
-export default function NotificationInboxPanel({
-  isActive,
-  onNavigate,
-}: NotificationInboxPanelProps) {
+export default function NotificationInboxPanel() {
   const translate = useTranslations('common.notificationInbox');
   const formatActivity = useActivityMessageFormatter();
   const { brands } = useBrand();
   const { orgSlug } = useOrgUrl();
-  const { count, history, read, decision } = useNotificationInbox(isActive);
+  const { count, history, read, decision } = useNotificationInbox(true);
   const marketplace = useTranslations('common.notificationInbox.marketplace');
   const errorStatus = decision?.error
     ? normalizeOperationError('marketplace decision', decision.error).status
@@ -123,11 +112,11 @@ export default function NotificationInboxPanel({
     <section
       aria-label={translate('title')}
       className="flex min-h-0 flex-1 flex-col"
-      hidden={!isActive}
-      id="workspace-notifications-panel"
     >
-      <div className={SHELL_PANEL_HEADER_CLASS}>
-        <h2 className="flex-1 text-sm font-medium">{translate('title')}</h2>
+      <div className={SHELL_PANEL_TOOLBAR_CLASS}>
+        <h2 className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+          {translate(showRead ? 'title' : 'unread')}
+        </h2>
         <Button
           variant={showRead ? ButtonVariant.SECONDARY : ButtonVariant.GHOST}
           size={ButtonSize.ICON}
@@ -390,7 +379,6 @@ export default function NotificationInboxPanel({
                       href={href}
                       onClick={() => {
                         if (!item.readAt) read.mutate([item.id]);
-                        onNavigate?.();
                       }}
                       className="flex min-w-0 flex-1 items-start gap-2.5 py-3 pr-3 outline-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     >
@@ -437,7 +425,6 @@ export default function NotificationInboxPanel({
                       href={item.action.href}
                       onClick={() => {
                         if (!item.readAt) read.mutate([item.id]);
-                        onNavigate?.();
                       }}
                       className="-mt-1.5 mb-3 ml-6.5 inline-flex items-center gap-1.5 self-start rounded-sm text-xs font-medium text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                     >

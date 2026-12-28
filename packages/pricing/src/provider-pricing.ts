@@ -170,8 +170,8 @@ export function getVideoGenerationResolutionCreditMultiplier(
   // Seedance 2.6 on fal bills pixels at a per-resolution token rate and is
   // seeded at 720p: 1080p has 2.25x the pixels and 4K has 9x.
   if (modelKey === 'fal/bytedance/seedance-2.6/text-to-video') {
-    if (normalizedResolution === '1080p') return (2.25 * 0.0248) / 0.0226;
-    if (normalizedResolution === '4k') return (9 * 0.01) / 0.0226;
+    if (normalizedResolution === '1080p') return (2.25 * 0.0256) / 0.0234;
+    if (normalizedResolution === '4k') return (9 * 0.0104) / 0.0234;
     return 1;
   }
   if (modelKey === 'fal/minimax/h3-max/text-to-video') {

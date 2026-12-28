@@ -2,7 +2,7 @@
 import {
   ButtonSize,
   ButtonVariant,
-  type CredentialPlatform,
+  CredentialPlatform,
 } from '@genfeedai/contracts';
 import { groupOAuthConnectPlatforms } from '@genfeedai/helpers/oauth/oauth-connect-platforms';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
@@ -42,21 +42,18 @@ export default function ConnectLink({
     retry: false,
     service: (token: string) => CredentialsService.getInstance(token),
   });
+  // The built-in Genfeed profile channel comes with every brand; the member
+  // never connected it.
   const connections = useMemo<BrandDetailSocialConnection[]>(
     () =>
-      (readinessQuery.data ?? []).flatMap((row) =>
-        row.credentialId
-          ? [
-              {
-                credentialId: row.credentialId,
-                isConnected: true,
-                platform: String(
-                  row.providerKey,
-                ).toLowerCase() as CredentialPlatform,
-              },
-            ]
-          : [],
-      ),
+      (readinessQuery.data ?? []).flatMap((row) => {
+        const platform = String(
+          row.providerKey,
+        ).toLowerCase() as CredentialPlatform;
+        return row.credentialId && platform !== CredentialPlatform.GENFEED
+          ? [{ credentialId: row.credentialId, isConnected: true, platform }]
+          : [];
+      }),
     [readinessQuery.data],
   );
   const groups = useMemo(

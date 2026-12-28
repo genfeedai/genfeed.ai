@@ -25,13 +25,11 @@ import {
 import {
   APP_ROUTES,
   ONBOARDING_BRAND_INTERVIEW_FIELDS,
+  ONBOARDING_BRAND_INTERVIEW_INPUT_LIMIT,
   ONBOARDING_BRAND_INTERVIEW_OPTIONS,
   type OnboardingBrandInterviewField,
 } from '@genfeedai/contracts/constants';
-import type {
-  OnboardingDraftPlatform,
-  SignupPrefillSummary,
-} from '@genfeedai/contracts/interfaces';
+import type { SignupPrefillSummary } from '@genfeedai/contracts/interfaces';
 import { formatPrice } from '@genfeedai/pricing';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
@@ -56,9 +54,16 @@ import { useTranslations } from 'next-intl';
 import { Fragment, useCallback, useMemo, useRef, useState } from 'react';
 import type { OnboardingBrandEdits } from '@/features/onboarding/props/first-drafts.props';
 import type { PlanChoice } from '@/features/onboarding/props/plan-choice.props';
+import { captureOnboardingStep } from '@/lib/onboarding/onboarding-step-analytics';
 import ConnectLink from './connect-link';
 import ContextForm from './context-form';
 import DesktopStep from './desktop-step';
+import {
+  isBrandDescription,
+  isValidOnboardingLink,
+  readOrganizationLabel,
+  resolveRewritePlatform,
+} from './first-drafts.util';
 import OnboardingBrandKitTurn from './onboarding-brand-kit-turn';
 import OnboardingChannelsTurn from './onboarding-channels-turn';
 import OnboardingComposer from './onboarding-composer';
@@ -70,29 +75,6 @@ import OnboardingTrialTurn from './onboarding-trial-turn';
 import { useFirstDrafts } from './use-first-drafts';
 
 const RENAME_COMMAND_PATTERN = /^rename(?:\s+to)?\s+(.+)$/i;
-const REWRITE_COMMAND_PATTERN =
-  /^rewrite(?:\s+(?:the\s+)?)?(x|twitter|instagram|ig|linkedin)(?:\s+post|\s+draft)?$/i;
-
-function resolveRewritePlatform(text: string): OnboardingDraftPlatform | null {
-  const match = REWRITE_COMMAND_PATTERN.exec(text.trim());
-  if (!match) return null;
-  const raw = match[1]?.toLowerCase();
-  if (raw === 'x' || raw === 'twitter') return 'twitter';
-  if (raw === 'instagram' || raw === 'ig') return 'instagram';
-  if (raw === 'linkedin') return 'linkedin';
-  return null;
-}
-
-function readOrganizationLabel(organization: unknown): string | undefined {
-  if (!organization || typeof organization !== 'object') return undefined;
-  if ('label' in organization && typeof organization.label === 'string') {
-    return organization.label.trim() || undefined;
-  }
-  if ('name' in organization && typeof organization.name === 'string') {
-    return organization.name.trim() || undefined;
-  }
-  return undefined;
-}
 
 /**
  * One-thread-focus agent onboarding inside the real Genfeed app shell.
@@ -136,6 +118,9 @@ export default function FirstDraftsOnboarding() {
   const hasTrial = state.stepIds.includes('trial');
   const isLastStep = state.stepIndex === state.stepIds.length - 1;
   const isInterviewActive = phase === 'interview' && Boolean(brandId);
+  const typedAnswer = state.url.trim();
+  // Empty when the member described the brand instead of naming a page.
+  const link = isValidOnboardingLink(typedAnswer) ? typedAnswer : '';
 
   const savedBrandEdits = savedBrandEditsById[brandId];
   const mergeSavedBrandEdits = (edits: OnboardingBrandEdits) =>
@@ -248,6 +233,7 @@ export default function FirstDraftsOnboarding() {
       });
     } catch (caught) {
       logger.error('Failed to start checkout in onboarding', caught);
+      captureOnboardingStep('trial', 'failed');
       setIsStartingCheckout(false);
       setCheckoutFailed(true);
     }
@@ -257,14 +243,13 @@ export default function FirstDraftsOnboarding() {
   const composerInputRequest = useMemo<AgentInputRequest | null>(() => {
     if (loading || phase !== 'url') return null;
 
-    const trimmedUrl = state.url.trim();
     const options = [
-      ...(trimmedUrl
+      ...(link
         ? [
             {
               description: t('conversation.scanUrlDescription'),
               id: 'scan_prefilled',
-              label: t('conversation.scanUrlOption', { url: trimmedUrl }),
+              label: t('conversation.scanUrlOption', { url: link }),
             },
           ]
         : []),
@@ -276,14 +261,14 @@ export default function FirstDraftsOnboarding() {
     ];
     return {
       allowFreeText: true,
-      inputRequestId: `onboarding-entry-${trimmedUrl || 'blank'}`,
+      inputRequestId: `onboarding-entry-${link || 'blank'}`,
       options,
       prompt: t('conversation.quickStartPrompt'),
-      recommendedOptionId: trimmedUrl ? 'scan_prefilled' : undefined,
+      recommendedOptionId: link ? 'scan_prefilled' : undefined,
       threadId: 'onboarding',
       title: t('conversation.quickStartHeader'),
     };
-  }, [loading, phase, state.url, t]);
+  }, [link, loading, phase, t]);
 
   const handleOptionSubmit = (_answer: string, optionIds?: string[]) => {
     const selectedId = optionIds?.[0];
@@ -428,6 +413,14 @@ export default function FirstDraftsOnboarding() {
   const onComposerChange =
     phase === 'url' ? state.onUrlChange : setComposerDraft;
 
+  // What the API accepts for a brand described in words; a link may be longer.
+  const composerMaxLength =
+    phase === 'context' ||
+    phase === 'review' ||
+    (phase === 'url' && isBrandDescription(state.url))
+      ? ONBOARDING_BRAND_INTERVIEW_INPUT_LIMIT
+      : undefined;
+
   const composerPlaceholder =
     phase === 'url'
       ? t('conversation.composerPlaceholderUrl')
@@ -509,6 +502,7 @@ export default function FirstDraftsOnboarding() {
           />
         ) : undefined
       }
+      maxLength={composerMaxLength}
       onChange={onComposerChange}
       onOptionSubmit={handleOptionSubmit}
       onSubmit={(value) => void handleComposerSubmit(value)}
@@ -592,11 +586,11 @@ export default function FirstDraftsOnboarding() {
                   {/* Turn 1A: Website scan & live Brand Kit */}
                   {showUrlDiscoveryTurn ? (
                     <div className="flex flex-col gap-2">
-                      {state.url.trim() ? (
+                      {typedAnswer ? (
                         <AgentChatMessage
                           isReadOnly
                           message={{
-                            content: state.url.trim(),
+                            content: typedAnswer,
                             createdAt: '',
                             id: 'onboarding-user-url',
                             role: 'user',
@@ -615,10 +609,8 @@ export default function FirstDraftsOnboarding() {
                         >
                           <Spinner />
                           <span className="text-xs text-muted-foreground">
-                            {state.url.trim()
-                              ? t('trial.kitReading', {
-                                  link: state.url.trim(),
-                                })
+                            {link
+                              ? t('trial.kitReading', { link })
                               : t('working.scanning')}
                           </span>
                         </div>
@@ -633,8 +625,8 @@ export default function FirstDraftsOnboarding() {
                             className="size-3.5 shrink-0 text-success"
                           />
                           <span className="text-xs text-muted-foreground">
-                            {state.url.trim()
-                              ? t('trial.kitRead', { link: state.url.trim() })
+                            {link
+                              ? t('trial.kitRead', { link })
                               : t('trial.kitManual')}
                           </span>
                         </div>
@@ -672,7 +664,7 @@ export default function FirstDraftsOnboarding() {
                           interviewAnswers={state.interviewAnswers}
                           isEditing={isEditingBrand}
                           isScanning={state.isScanning}
-                          link={state.url}
+                          link={link}
                           onEditingChange={setIsEditingBrand}
                           onRefreshBrand={refreshBrands}
                           onSavedBrandEdit={mergeSavedBrandEdits}
@@ -918,7 +910,9 @@ export default function FirstDraftsOnboarding() {
                       isContinuing={state.isContinuing}
                       isLastStep={isLastStep}
                       isStartingCheckout={isStartingCheckout}
-                      onAdvance={() => state.onAdvance()}
+                      onAdvance={
+                        connectedCount > 0 ? state.onAdvance : state.onSkipStep
+                      }
                       onConnectedChange={setConnectedCount}
                     />
                   ) : null}

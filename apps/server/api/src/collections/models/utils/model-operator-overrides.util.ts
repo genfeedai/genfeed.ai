@@ -39,19 +39,13 @@ export function mergeOperatorOverriddenFields(
   model: {
     operatorOverriddenFields?: readonly string[] | null;
     isDiscovered: boolean;
-    reviewStatus: string | null;
   },
   written: Record<string, unknown>,
 ): string[] {
   const fields = new Set(model.operatorOverriddenFields ?? []);
-  // A pending discovery starts inactive. Remember an explicit disable so
-  // first curation can distinguish that decision from the initial state.
-  if (
-    model.isDiscovered &&
-    model.reviewStatus === 'pending' &&
-    written.isActive === false
-  )
-    fields.add('isActive');
+  // A discovery starts inactive and stays so when only its rates are approved.
+  // Remember an explicit disable so a sync can tell that decision from it.
+  if (model.isDiscovered && written.isActive === false) fields.add('isActive');
   for (const [key, value] of Object.entries(written)) {
     if (value !== undefined && OPERATOR_OVERRIDABLE_MODEL_FIELDS.has(key))
       fields.add(key);

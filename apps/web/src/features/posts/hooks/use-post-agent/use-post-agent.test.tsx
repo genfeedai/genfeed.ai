@@ -33,7 +33,12 @@ const POST = {
 
 function wrapper({ children }: { children: ReactNode }) {
   return (
-    <AgentDockProvider>
+    <AgentDockProvider
+      isAvailable
+      isOpen={false}
+      onClose={vi.fn()}
+      onOpen={vi.fn()}
+    >
       <WorkspaceSurfaceAdapterProvider>
         {children}
       </WorkspaceSurfaceAdapterProvider>

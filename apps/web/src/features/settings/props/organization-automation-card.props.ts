@@ -1,6 +1,6 @@
 import type { IOrganizationSetting } from '@genfeedai/contracts/interfaces';
 
-export type AutomationSettingKey = keyof Pick<
+type AutomationSettingKey = keyof Pick<
   IOrganizationSetting,
   | 'isBreakoutResponsesEnabled'
   | 'isBreakoutAutoPublishEnabled'

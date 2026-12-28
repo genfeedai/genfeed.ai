@@ -310,6 +310,74 @@ describe('AgentMemoryCaptureService', () => {
       expectNothingStored();
     });
 
+    it.each([
+      ['a campaign of a colleague', { brandId: BRAND, userId: TEAMMATE }],
+      ['a campaign of another brand', { brandId: 'brand-3', userId: AUTHOR }],
+    ])(
+      'stores nothing when the library refuses %s, however often it is retried',
+      async (_label, campaign) => {
+        world.seed('brand', { id: 'brand-3', organizationId: ORG });
+        world.seed('agentCampaign', {
+          id: 'campaign-1',
+          organizationId: ORG,
+          ...campaign,
+        });
+
+        for (const _attempt of [1, 2])
+          await expect(
+            world.capture({ ...winner, campaignId: 'campaign-1' }),
+          ).rejects.toBeInstanceOf(ForbiddenException);
+
+        expectNothingStored();
+      },
+    );
+
+    it('files a memory of the own campaign in the library', async () => {
+      world.seed('agentCampaign', {
+        brandId: BRAND,
+        id: 'campaign-1',
+        organizationId: ORG,
+        userId: AUTHOR,
+      });
+
+      await expect(
+        world.capture({ ...winner, campaignId: 'campaign-1' }),
+      ).resolves.toMatchObject({
+        memory: { campaignId: 'campaign-1' },
+        wroteContextMemory: true,
+      });
+      expect(world.live('contextEntry')).toHaveLength(1);
+    });
+
+    it('keeps a memory of the campaign of a colleague that is not for the library', async () => {
+      world.seed('agentCampaign', {
+        brandId: BRAND,
+        id: 'campaign-1',
+        organizationId: ORG,
+        userId: TEAMMATE,
+      });
+
+      await expect(
+        world.capture({ campaignId: 'campaign-1', content: 'Posts at noon' }),
+      ).resolves.toMatchObject({ wroteContextMemory: false });
+      expect(world.live('agentMemory')).toHaveLength(1);
+    });
+
+    it('does not find a campaign of another organization', async () => {
+      world.seed('agentCampaign', {
+        brandId: BRAND,
+        id: 'campaign-9',
+        organizationId: 'org-2',
+        userId: AUTHOR,
+      });
+
+      await expect(
+        world.capture({ ...winner, campaignId: 'campaign-9' }),
+      ).rejects.toMatchObject({ status: 404 });
+
+      expectNothingStored();
+    });
+
     it('refuses a brand memory without a brand', async () => {
       await expect(
         world.capture({ ...winner, brandId: undefined }),
