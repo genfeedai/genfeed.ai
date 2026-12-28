@@ -14,7 +14,9 @@ const GOOD: ScriptAnswers = {
 const DRAFT = 'We cure every cold. Buy the red bike today.';
 const REWRITE = 'Ride the red bike today.';
 
-const input = (overrides: Partial<ScriptCheckInput> = {}): ScriptCheckInput => ({
+const input = (
+  overrides: Partial<ScriptCheckInput> = {},
+): ScriptCheckInput => ({
   brandId: 'brand-1',
   brief: { guardrails: ['Never claim: cure every cold.'], text: 'BRIEF' },
   draft: { content: DRAFT, isCutOff: false },

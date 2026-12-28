@@ -564,19 +564,20 @@ export class AgentMediaTextGenerationService {
       return INSUFFICIENT_TEXT_CREDITS_RESULT;
     }
     const durationSeconds = Number(params.durationSeconds);
-    const { check, content, model, notice } = await this.scriptGeneration.generate({
-      brandId,
-      durationSeconds:
-        Number.isFinite(durationSeconds) && durationSeconds > 0
-          ? Math.round(durationSeconds)
-          : undefined,
-      instructions: readOptionalString(params.instructions),
-      model: await this.writingModel.pickedForLongForm(ctx),
-      organizationId: ctx.organizationId,
-      platform: readOptionalString(params.platform),
-      topic,
-      userId: ctx.userId,
-    });
+    const { check, content, model, notice } =
+      await this.scriptGeneration.generate({
+        brandId,
+        durationSeconds:
+          Number.isFinite(durationSeconds) && durationSeconds > 0
+            ? Math.round(durationSeconds)
+            : undefined,
+        instructions: readOptionalString(params.instructions),
+        model: await this.writingModel.pickedForLongForm(ctx),
+        organizationId: ctx.organizationId,
+        platform: readOptionalString(params.platform),
+        topic,
+        userId: ctx.userId,
+      });
     if (!content) {
       return EMPTY_TEXT_GENERATION_RESULT;
     }
