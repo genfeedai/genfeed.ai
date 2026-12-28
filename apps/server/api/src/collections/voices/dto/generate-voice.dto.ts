@@ -90,11 +90,12 @@ export class GenerateVoiceDto {
 
   @IsNumber()
   @IsOptional()
-  @Min(0.5)
-  @Max(2)
+  @Min(0.7)
+  @Max(1.25)
   @ApiProperty({
     default: 1.0,
-    description: 'Speech speed multiplier (0.5-2.0)',
+    description:
+      'Speech speed multiplier: 0.75-1.25 for HeyGen Voice, 0.7-1.2 for ElevenLabs Multilingual v2 and Flash v2.5. Eleven v4 models speak at 1 only.',
     required: false,
   })
   readonly speed?: number;

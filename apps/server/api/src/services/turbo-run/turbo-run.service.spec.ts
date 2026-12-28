@@ -203,7 +203,7 @@ describe('TurboRunService approval version pins', () => {
       id: 'item-1',
       format: ContentFormat.IMAGE,
       postId: 'post-1',
-      scheduledDate: '2026-07-14T10:00:00.000Z',
+      scheduledDate: '2099-07-14T10:00:00.000Z',
       status: TurboRunItemStatus.COMPLETED,
     };
     turboRunDelegate.findFirst.mockResolvedValue(createTurboRunRecord([item]));
@@ -421,7 +421,7 @@ describe('TurboRunService approval version pins', () => {
           id: 'item-1',
           format: ContentFormat.IMAGE,
           postId: 'post-1',
-          scheduledDate: '2026-07-14T10:00:00.000Z',
+          scheduledDate: '2099-07-14T10:00:00.000Z',
           status: TurboRunItemStatus.COMPLETED,
         },
       ]),

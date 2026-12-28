@@ -733,6 +733,19 @@
       "done": "Lote de revisión descartado",
       "partial": "Los borradores listos se descartaron, pero no se pudieron cancelar los elementos sin terminar. Vuelve a usar Descartar lote para acabar.",
       "failed": "No se pudo descartar el lote de revisión"
+    },
+    "late": {
+      "badge": "Atrasado",
+      "newDate": "Su hora ya pasó. ¿Cuándo debe salir?",
+      "bulkSkipped": "{count, plural, one {# pieza atrasada necesita una nueva fecha. Ábrela para elegirla.} other {# piezas atrasadas necesitan una nueva fecha. Abre cada una para elegirla.}}"
+    },
+    "undo": {
+      "undo": "Deshacer",
+      "openPiece": "Abrirla",
+      "approvedFor": "Aprobado para el {date}.",
+      "approve": "{count, plural, one {Aprobado.} other {# piezas aprobadas.}}",
+      "reject": "{count, plural, one {Rechazado.} other {# piezas rechazadas.}}",
+      "request_changes": "Cambios solicitados."
     }
   },
   "newsletter": {

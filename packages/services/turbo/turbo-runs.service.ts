@@ -31,6 +31,8 @@ export interface TurboRunActionRequest {
   feedback?: string;
   itemIds: string[];
   rejectionReason?: ReviewRejectionReason;
+  /** A new date for the approved drafts; needed when theirs has passed. */
+  scheduledDate?: string;
 }
 
 export interface CreateManualReviewTurboRunRequest {

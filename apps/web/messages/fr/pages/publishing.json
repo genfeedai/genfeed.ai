@@ -733,6 +733,19 @@
       "done": "Lot abandonné",
       "partial": "Les brouillons prêts ont été refusés, mais les éléments inachevés n’ont pas pu être annulés. Relancez l’abandon du lot pour terminer.",
       "failed": "Impossible d’abandonner le lot"
+    },
+    "late": {
+      "badge": "En retard",
+      "newDate": "Son heure est passée. Quand doit-il partir ?",
+      "bulkSkipped": "{count, plural, one {# contenu en retard a besoin d’une nouvelle date. Ouvrez-le pour la choisir.} other {# contenus en retard ont besoin d’une nouvelle date. Ouvrez chacun pour la choisir.}}"
+    },
+    "undo": {
+      "undo": "Annuler",
+      "openPiece": "L’ouvrir",
+      "approvedFor": "Approuvé pour le {date}.",
+      "approve": "{count, plural, one {Approuvé.} other {# contenus approuvés.}}",
+      "reject": "{count, plural, one {Refusé.} other {# contenus refusés.}}",
+      "request_changes": "Modifications demandées."
     }
   },
   "newsletter": {
