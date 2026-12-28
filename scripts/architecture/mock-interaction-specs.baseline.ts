@@ -84,7 +84,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/contexts/services/knowledge-capture.service.spec.ts',
   'apps/server/api/src/collections/contexts/services/knowledge-source-ingest.service.spec.ts',
   'apps/server/api/src/collections/contexts/services/knowledge-transcript-ingest.service.spec.ts',
-  'apps/server/api/src/collections/credits/services/generation-billing.service.spec.ts',
   'apps/server/api/src/collections/dashboard-layouts/services/dashboard-layouts.service.spec.ts',
   'apps/server/api/src/collections/editor-projects/services/editor-render.service.spec.ts',
   'apps/server/api/src/collections/evaluations/services/evaluations-cache-invalidation.spec.ts',
