@@ -25,10 +25,7 @@ import {
   completeReviewGateClaim,
   releaseReviewGateClaim,
 } from '@api/collections/workflow-executions/services/review-gate-claim.util';
-import {
-  resolveRunBrandLimit,
-  withStoredBrandLimit,
-} from '@api/collections/workflow-executions/services/run-brand-limit.util';
+import { withRunBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import {
   syncRunStrategySpend,
   withInheritedSpendStrategy,
@@ -433,9 +430,11 @@ export class WorkflowExecutionsService extends BaseService<
     const metadata = await withInheritedSpendStrategy(
       this.prisma,
       organizationId,
-      withStoredBrandLimit(
+      await withRunBrandLimit(
+        this.prisma,
+        { organizationId, userId },
+        dto,
         withActionOriginMetadata(dto.metadata),
-        await resolveRunBrandLimit(this.prisma, organizationId, dto),
       ),
     );
     const retention = parseWorkflowExecutionRetention(metadata);
