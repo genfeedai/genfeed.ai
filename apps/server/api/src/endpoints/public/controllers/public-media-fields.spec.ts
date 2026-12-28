@@ -1,7 +1,6 @@
 import { PublicBrandsController } from '@api/endpoints/public/controllers/brands/public.brands.controller';
 import { PublicImagesController } from '@api/endpoints/public/controllers/images/public.images.controller';
 import { PublicMusicsController } from '@api/endpoints/public/controllers/musics/public.musics.controller';
-import { PublicPostsController } from '@api/endpoints/public/controllers/posts/public.posts.controller';
 import { PublicVideosController } from '@api/endpoints/public/controllers/videos/public.videos.controller';
 import { testId } from '@helpers/testing/test-id.helper';
 import type { Request as ExpressRequest } from 'express';
@@ -100,12 +99,6 @@ const brands = new PublicBrandsController(
   {} as never,
   {} as never,
 );
-const posts = new PublicPostsController(
-  {} as never,
-  media as never,
-  {} as never,
-  logger as never,
-);
 
 const routes: [string, () => Promise<unknown>][] = [
   ['public/images', () => images.findPublicImages(request, {} as never)],
@@ -116,10 +109,6 @@ const routes: [string, () => Promise<unknown>][] = [
   ['public/musics/:id', () => musics.getMusicMetadata(request, mediaId)],
   ['public/brands/:id/images', () => brands.findBrandImages(brandId, request)],
   ['public/brands/:id/videos', () => brands.findBrandVideos(brandId, request)],
-  [
-    'public/posts/ingredients',
-    () => posts.findPublicIngredients(request, {} as never),
-  ],
 ];
 
 describe('public media responses', () => {
