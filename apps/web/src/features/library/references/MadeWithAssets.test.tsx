@@ -48,7 +48,11 @@ describe('MadeWithAssets', () => {
   });
 
   it('shows the assets and links to all of them in the Library', () => {
-    const asset = { category: 'IMAGE', id: 'asset-1', label: 'Beach still' };
+    const asset = {
+      category: 'IMAGE',
+      id: 'asset-1',
+      metadataLabel: 'Beach still',
+    };
     mocks.assets.data = { items: [asset], total: 24 };
     renderAssets();
 

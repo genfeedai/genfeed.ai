@@ -9,7 +9,7 @@ import type {
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { IngredientsService } from '@services/content/ingredients.service';
 
-const MADE_WITH_LIMIT = 6;
+const MADE_WITH_LIMIT = 9;
 
 /** The newest assets a character appears in, and how many there are. */
 export function useCharacterAssets(characterId: string) {
