@@ -108,7 +108,8 @@ export default function PostTab() {
         <ul className="-mx-2 flex flex-col">
           {posts.map((post) => {
             const PlatformIcon =
-              getPlatformIconComponent(post.platform) ?? FileText;
+              (post.platform && getPlatformIconComponent(post.platform)) ||
+              FileText;
             return (
               <ThreadListRow
                 badge={

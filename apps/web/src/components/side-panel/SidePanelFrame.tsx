@@ -80,6 +80,13 @@ export default function SidePanelFrame({ children }: SidePanelFrameProps) {
     const wasOpen = wasOpenRef.current;
     wasOpenRef.current = isOpen;
     const focused = document.activeElement;
+    const isOnPage =
+      focused instanceof HTMLElement &&
+      focused !== document.body &&
+      !panelRef.current?.contains(focused);
+    if (!wasOpen && isOpen && isOnPage) {
+      returnFocusRef.current = focused;
+    }
     if (
       wasOpen &&
       !isOpen &&
@@ -111,7 +118,7 @@ export default function SidePanelFrame({ children }: SidePanelFrameProps) {
     return null;
   }
 
-  // Focus coming in from the page goes back to where it came from on close.
+  // While it is open, focus coming in from the page moves the way back.
   const handleFocus = (event: ReactFocusEvent<HTMLElement>) => {
     const from = event.relatedTarget;
     if (
