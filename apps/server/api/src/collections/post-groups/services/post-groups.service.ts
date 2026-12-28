@@ -712,7 +712,7 @@ export class PostGroupsService {
           continue;
         }
         const validation = validateChannelTargetSettings({
-          caption: group.baseContent,
+          caption: this.contractService.readPostCaption(group, target),
           credentialId: target.credentialId,
           media: this.contractService.toValidationMedia(
             this.contractService.asMedia(group.media),
