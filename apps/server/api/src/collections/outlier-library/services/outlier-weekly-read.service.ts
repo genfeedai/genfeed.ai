@@ -5,6 +5,7 @@ import {
   OUTLIER_READ_CLAIM_LEASE_MS,
   OUTLIER_WEEKLY_READ_CAPS,
 } from '@api/collections/outlier-library/outlier-library-weekly-read.constants';
+import type { OutlierAnalysisCandidate } from '@api/collections/outlier-library/outlier-video-analysis.types';
 import { OutlierCreatorReaderService } from '@api/collections/outlier-library/readers/outlier-creator-reader.service';
 import { OutlierBrandNicheService } from '@api/collections/outlier-library/services/outlier-brand-niche.service';
 import { OutlierCreatorNicheService } from '@api/collections/outlier-library/services/outlier-creator-niche.service';
@@ -14,6 +15,7 @@ import {
   type ClaimedOutlierCreator,
   OutlierReadClaimService,
 } from '@api/collections/outlier-library/services/outlier-read-claim.service';
+import { OutlierVideoAnalysisService } from '@api/collections/outlier-library/services/outlier-video-analysis.service';
 import {
   OUTLIER_LIBRARY_PLATFORMS,
   type OutlierNiche,
@@ -45,6 +47,9 @@ export interface OutlierPlatformReadTotals {
  * changes nothing on a read too thin to know a typical post, and a failure
  * records no read at all. A run where every read of a platform came back
  * empty is logged as an error, because the scraper reports those as succeeded.
+ *
+ * The videos those reads listed are watched last, under their own weekly limit
+ * (#12311).
  */
 @Traced()
 @Injectable()
@@ -56,6 +61,7 @@ export class OutlierWeeklyReadService {
     private readonly seeds: OutlierCreatorSeedService,
     private readonly niches: OutlierCreatorNicheService,
     private readonly brandNiches: OutlierBrandNicheService,
+    private readonly videoAnalysis: OutlierVideoAnalysisService,
     private readonly logger: LoggerService,
   ) {}
 
@@ -72,6 +78,7 @@ export class OutlierWeeklyReadService {
     const preferredNiches = await this.listBrandNiches();
 
     const totals: OutlierPlatformReadTotals[] = [];
+    const videos: OutlierAnalysisCandidate[] = [];
     for (const platform of OUTLIER_LIBRARY_PLATFORMS) {
       const cap = OUTLIER_WEEKLY_READ_CAPS[platform];
       if (cap <= 0 || !(await this.readers.canRead(platform))) {
@@ -98,7 +105,7 @@ export class OutlierWeeklyReadService {
           break;
         }
         total.attempted += 1;
-        const isRead = await this.readOne(creator, claimId, clock);
+        const isRead = await this.readOne(creator, claimId, clock, videos);
         if (isRead) {
           total.read += 1;
         } else {
@@ -116,7 +123,22 @@ export class OutlierWeeklyReadService {
     }
     await this.nicheListedCreators(clock);
     await this.logNicheCoverage();
+    await this.watchVideos(videos, clock);
     return totals;
+  }
+
+  /** The reads are done and stored; a failure here never undoes them. */
+  private async watchVideos(
+    videos: readonly OutlierAnalysisCandidate[],
+    clock: () => Date,
+  ): Promise<void> {
+    try {
+      await this.videoAnalysis.run(videos, clock);
+    } catch (error: unknown) {
+      this.logger.error('Outlier video analysis run failed', {
+        error: error instanceof Error ? error.message : 'unknown',
+      });
+    }
   }
 
   /** Without the brand niches the run still reads, oldest attempt first. */
@@ -136,6 +158,7 @@ export class OutlierWeeklyReadService {
     creator: ClaimedOutlierCreator,
     claimId: string,
     clock: () => Date,
+    videos: OutlierAnalysisCandidate[],
   ): Promise<boolean> {
     let isRead = false;
     try {
@@ -143,6 +166,9 @@ export class OutlierWeeklyReadService {
       if (posts.length > 0) {
         await this.library.recordRead(creator.id, posts, clock(), claimId);
         isRead = true;
+        videos.push(
+          ...posts.map((post) => ({ platform: creator.platform, post })),
+        );
         await this.assignNiche(creator.id, posts, clock());
       }
     } catch (error: unknown) {
