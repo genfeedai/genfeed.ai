@@ -17,6 +17,7 @@ import { CombinedAuthGuard } from '@api/helpers/guards/combined-auth/combined-au
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
+import { traced } from '@libs/tracing/traced';
 import {
   type CanActivate,
   ForbiddenException,
@@ -44,56 +45,59 @@ export type HeldKey = {
 
 export type ScopeAnswer = 'allowed' | 'refused' | `unexpected ${string}`;
 
-export async function createScopeBoundaryApp(controllers: ControllerClass[]) {
-  let held: HeldKey = { scopes: [] };
-  const module = await Test.createTestingModule({
-    controllers,
-    providers: [
-      ApiKeyAuthGuard,
-      {
-        provide: ApiKeysService,
-        useValue: {
-          ...apiKeysServiceWith(keyWithScopes([])),
-          findByKey: async () =>
-            keyWithScopes([...held.scopes], held.metadata ?? null),
+export const createScopeBoundaryApp = traced(
+  'createScopeBoundaryApp',
+  async (controllers: ControllerClass[]) => {
+    let held: HeldKey = { scopes: [] };
+    const module = await Test.createTestingModule({
+      controllers,
+      providers: [
+        ApiKeyAuthGuard,
+        {
+          provide: ApiKeysService,
+          useValue: {
+            ...apiKeysServiceWith(keyWithScopes([])),
+            findByKey: async () =>
+              keyWithScopes([...held.scopes], held.metadata ?? null),
+          },
         },
-      },
-      { provide: BetterAuthGuard, useValue: { canActivate: () => false } },
-      { provide: LoggerService, useValue: createMockLogger() },
-      {
-        provide: RequestContextMiddleware,
-        useValue: { hydrate: async () => undefined },
-      },
-      { provide: APP_GUARD, useClass: CombinedAuthGuard },
-      { provide: APP_GUARD, useValue: sentinel },
-    ],
-  })
-    // No route runs: the sentinel answers first.
-    .useMocker(() => new Proxy({}, { get: idleMember }))
-    .compile();
-  const app: INestApplication = module.createNestApplication();
-  await app.init();
+        { provide: BetterAuthGuard, useValue: { canActivate: () => false } },
+        { provide: LoggerService, useValue: createMockLogger() },
+        {
+          provide: RequestContextMiddleware,
+          useValue: { hydrate: async () => undefined },
+        },
+        { provide: APP_GUARD, useClass: CombinedAuthGuard },
+        { provide: APP_GUARD, useValue: sentinel },
+      ],
+    })
+      // No route runs: the sentinel answers first.
+      .useMocker(() => new Proxy({}, { get: idleMember }))
+      .compile();
+    const app: INestApplication = module.createNestApplication();
+    await app.init();
 
-  return {
-    close: () => app.close(),
-    /** What `METHOD /path/:param` answers a request with this key. */
-    ask: async (route: string, key: HeldKey): Promise<ScopeAnswer> => {
-      held = key;
-      const [method, path] = route.split(' ');
-      const url = path.replace(/:\w+/g, () => testId('record'));
-      const response = await request(app.getHttpServer())
-        [method === 'POST' ? 'post' : 'get'](url)
-        .set('Authorization', 'Bearer gf_test_key');
-      const { message } = response.body as { message?: unknown };
-      if (response.status === 401 && message === 'Insufficient permissions') {
-        return 'refused';
-      }
-      return response.status === 403 && message === PAST_SCOPE_CHECK
-        ? 'allowed'
-        : `unexpected ${response.status} ${String(message)}`;
-    },
-  };
-}
+    return {
+      close: () => app.close(),
+      /** What `METHOD /path/:param` answers a request with this key. */
+      ask: async (route: string, key: HeldKey): Promise<ScopeAnswer> => {
+        held = key;
+        const [method, path] = route.split(' ');
+        const url = path.replace(/:\w+/g, () => testId('record'));
+        const response = await request(app.getHttpServer())
+          [method === 'POST' ? 'post' : 'get'](url)
+          .set('Authorization', 'Bearer gf_test_key');
+        const { message } = response.body as { message?: unknown };
+        if (response.status === 401 && message === 'Insufficient permissions') {
+          return 'refused';
+        }
+        return response.status === 403 && message === PAST_SCOPE_CHECK
+          ? 'allowed'
+          : `unexpected ${response.status} ${String(message)}`;
+      },
+    };
+  },
+);
 
 /** Constructors may read their services; Nest looks for hooks and `then`. */
 function idleMember(_target: object, name: string | symbol) {
