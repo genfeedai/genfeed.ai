@@ -195,6 +195,7 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-1',
       layers: { brandMemory: false },
       organizationId: 'org-1',
+      userId: 'user-1',
       platform: 'linkedin',
     });
 
@@ -255,6 +256,7 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-1',
       layers: { brandMemory: false },
       organizationId: 'org-1',
+      userId: 'user-1',
       platform: 'linkedin',
     });
 
@@ -278,6 +280,7 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-1',
       layers: { brandMemory: false },
       organizationId: 'org-1',
+      userId: 'user-1',
     });
 
     expect(context?.voice).toMatchObject({
@@ -345,6 +348,7 @@ describe('AgentContextAssemblyService', () => {
         brandId: 'brand-1',
         layers: { brandMemory: false },
         organizationId: 'org-1',
+        userId: 'user-1',
       });
 
       expect(context?.voice).toMatchObject({
@@ -360,6 +364,7 @@ describe('AgentContextAssemblyService', () => {
         brandId: 'brand-1',
         layers: { brandMemory: false },
         organizationId: 'org-1',
+        userId: 'user-1',
       });
       const input = buildHarnessInput({
         brandOsRevision: revision as never,
@@ -381,6 +386,7 @@ describe('AgentContextAssemblyService', () => {
         brandId: 'brand-1',
         layers: { brandMemory: false },
         organizationId: 'org-1',
+        userId: 'user-1',
       });
 
       expect(context?.voice?.tone).toBe('direct');
@@ -394,6 +400,7 @@ describe('AgentContextAssemblyService', () => {
         brandId: 'brand-1',
         layers: { brandMemory: false },
         organizationId: 'org-1',
+        userId: 'user-1',
       });
 
       expect(context?.voice?.tone).toBeUndefined();
@@ -405,6 +412,7 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-1',
       layers: { brandMemory: false },
       organizationId: 'org-1',
+      userId: 'user-1',
       platform: 'linkedin',
     });
 
@@ -423,6 +431,7 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-1',
       layers: { brandMemory: false },
       organizationId: 'org-1',
+      userId: 'user-1',
     })) as AssembledBrandContext;
 
     const prompt = service.buildSystemPrompt('Base prompt.', context);
@@ -481,6 +490,7 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-1',
       layers: { brandMemory: false },
       organizationId: 'org-1',
+      userId: 'user-1',
     })) as AssembledBrandContext;
 
     expect(brandsService.resolveBrandKitAssets).toHaveBeenCalledWith(
@@ -511,6 +521,7 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-1',
       layers: { brandMemory: false },
       organizationId: 'org-1',
+      userId: 'user-1',
     });
 
     expect(context?.visualIdentity?.referenceImages).toEqual([
@@ -543,6 +554,7 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-partial',
       layers: { brandMemory: false },
       organizationId: 'org-1',
+      userId: 'user-1',
     });
 
     expect(context?.brandKitReadiness).toMatchObject({
@@ -579,6 +591,7 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-1',
       layers: { brandMemory: false },
       organizationId: 'org-1',
+      userId: 'user-1',
     })) as AssembledBrandContext;
     const prompt = service.buildSystemPrompt('', context);
 
@@ -614,6 +627,7 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-1',
       layers: { brandMemory: false },
       organizationId: 'org-1',
+      userId: 'user-1',
     })) as AssembledBrandContext;
     const prompt = service.buildSystemPrompt('', context);
 
@@ -941,6 +955,7 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-1',
       layers: { brandMemory: false, recentPosts: false },
       organizationId: 'org-1',
+      userId: 'user-1',
       query: 'pricing',
     })) as AssembledBrandContext;
     const prompt = service.buildSystemPrompt('', context);
@@ -978,11 +993,13 @@ describe('AgentContextAssemblyService', () => {
       brandId: 'brand-1',
       layers: { brandMemory: false, recentPosts: false },
       organizationId: 'org-1',
+      userId: 'user-1',
     });
     await service.assembleContext({
       brandId: 'brand-1',
       layers: { brandKnowledge: false, brandMemory: false, recentPosts: false },
       organizationId: 'org-1',
+      userId: 'user-1',
       query: 'pricing',
     });
 
@@ -1255,6 +1272,7 @@ describe('AgentContextAssemblyService', () => {
           brandId: 'brand-1',
           layers: { brandMemory: false, recentPosts: false },
           organizationId: 'org-1',
+          userId: 'user-1',
         }),
       );
       return context?.voice;
@@ -1296,6 +1314,7 @@ describe('AgentContextAssemblyService', () => {
           brandId: 'brand-1',
           layers: { brandMemory: false, recentPosts: true },
           organizationId: 'org-1',
+          userId: 'user-1',
         }),
       );
     };
