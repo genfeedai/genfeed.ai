@@ -41,11 +41,6 @@ function createHarness() {
     failTerminalValidation: vi
       .fn()
       .mockResolvedValue({ platform: '', success: false }),
-    retryPolicyCheck: vi.fn().mockResolvedValue({
-      executionState: TargetExecutionState.SCHEDULED,
-      platform: '',
-      success: false,
-    }),
     persistRecordedAcceptedPublish: vi.fn().mockResolvedValue(null),
   };
   const discoveryService = {
@@ -74,6 +69,7 @@ function createHarness() {
     completeExecution: vi.fn().mockResolvedValue(undefined),
   };
   const postFailureService = {
+    keepScheduled: vi.fn().mockResolvedValue(true),
     notifyPublishUnverified: vi.fn().mockResolvedValue(undefined),
   };
   const prisma = {
@@ -145,6 +141,7 @@ function createHarness() {
     discoveryService,
     emailMediaUrls,
     logger,
+    postFailureService,
     prisma,
     publishApprovalsService,
     registeredActions,
@@ -709,41 +706,48 @@ describe('failure compensation', () => {
   });
 
   it.each([
-    [
-      'tries the check again when it could not run',
-      'The Policy judge could not check this.',
-      'retryPolicyCheck',
-    ],
-    [
-      'fails a draft the check can never read',
-      BRAND_POLICY_TEXT_TOO_LONG_DETAIL,
-      'failTerminalValidation',
-    ],
-  ] as const)('%s', async (_name, detail, expected) => {
+    {
+      detail: 'The Policy judge could not check this.',
+      isKept: true,
+      name: 'keeps a post scheduled when its Policy check could not run',
+    },
+    {
+      detail: BRAND_POLICY_TEXT_TOO_LONG_DETAIL,
+      isKept: false,
+      name: 'fails a draft the Policy check can never read',
+    },
+  ])('$name', async ({ detail, isKept }) => {
     const h = createHarness();
-    const post = eligiblePost({
-      id: 'approval-1',
-      status: PublishApprovalStatus.QUEUED,
+    h.discoveryService.findEligiblePost.mockResolvedValue({
+      ...eligiblePost({
+        id: 'approval-1',
+        status: PublishApprovalStatus.QUEUED,
+      }),
+      scheduledDate: new Date(Date.now() - 60_000),
+      targetExecutionState: TargetExecutionState.SCHEDULED,
     });
-    h.discoveryService.findEligiblePost.mockResolvedValue(post);
     const { message } = new BrandedPublishHoldException({
       brandId: 'brand-1',
       reason: 'policy_violation',
       violations: [{ detail, rule: 'policy_judge_unavailable' }],
     });
 
-    await fail(h.registeredActions, `Nodes failed: claim-publish: ${message}`);
-
-    const { failTerminalValidation, retryPolicyCheck } = h.deliveryService;
-    const other =
-      expected === 'retryPolicyCheck'
-        ? failTerminalValidation
-        : retryPolicyCheck;
-    expect(h.deliveryService[expected]).toHaveBeenCalledWith(
-      post,
-      new Error(message),
+    const result = await fail(
+      h.registeredActions,
+      `Nodes failed: claim-publish: ${message}`,
     );
-    expect(other).not.toHaveBeenCalled();
+
+    expect(h.postFailureService.keepScheduled).toHaveBeenCalledTimes(
+      isKept ? 1 : 0,
+    );
+    expect(h.deliveryService.failTerminalValidation).toHaveBeenCalledTimes(
+      isKept ? 0 : 1,
+    );
+    if (isKept)
+      expect(result).toMatchObject({
+        executionState: TargetExecutionState.SCHEDULED,
+        success: false,
+      });
   });
 
   it('leaves a held post alone when another approval owns it', async () => {
@@ -760,7 +764,8 @@ describe('failure compensation', () => {
       `Nodes failed: claim-publish: ${BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE}`,
     );
 
-    expect(h.deliveryService.retryPolicyCheck).not.toHaveBeenCalled();
+    expect(h.postFailureService.keepScheduled).not.toHaveBeenCalled();
+    expect(h.deliveryService.failTerminalValidation).not.toHaveBeenCalled();
   });
 
   it('fails the owned post from the last resort when the failure graph also failed (#6655)', async () => {

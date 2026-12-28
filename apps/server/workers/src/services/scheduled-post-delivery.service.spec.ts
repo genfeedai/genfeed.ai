@@ -60,6 +60,7 @@ import {
 import { ScheduledPostChannelRecoveryService } from '@workers/services/scheduled-post-channel-recovery.service';
 import { ScheduledPostDeliveryService } from '@workers/services/scheduled-post-delivery.service';
 import { ScheduledPostFailureService } from '@workers/services/scheduled-post-failure.service';
+import { retryPolicyCheck } from '@workers/services/scheduled-post-policy-check';
 import {
   PROVIDER_PUBLISH_ATTEMPT_LEASE_MS,
   PROVIDER_PUBLISH_LEASE_RENEWAL_MS,
@@ -530,6 +531,12 @@ function createWorld(platform: CredentialPlatform = TWITTER) {
         .map(({ to }) => to),
     insert: tables.insert,
     jobs,
+    retryPolicyCheck: (post: PostEntity, error: Error) =>
+      retryPolicyCheck(
+        { delivery: service, failures, logger, prisma: prisma as never },
+        post,
+        error,
+      ),
     /** The post the way the steps before the delivery load it. */
     loaded: async () =>
       ({
@@ -3309,7 +3316,7 @@ describe('ScheduledPostDeliveryService', () => {
   describe('a due post whose Policy check could not run', () => {
     const HELD = new Error(BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE);
     const retry = async (world: World) =>
-      world.service.retryPolicyCheck(await world.loaded(), HELD);
+      world.retryPolicyCheck(await world.loaded(), HELD);
 
     it('stays scheduled, says so and is due again later, unsent', async () => {
       const world = createWorld();

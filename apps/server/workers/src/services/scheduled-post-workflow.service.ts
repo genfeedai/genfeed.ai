@@ -48,6 +48,7 @@ import { ScheduledPostDeliveryService } from '@workers/services/scheduled-post-d
 import { ScheduledPostDiscoveryService } from '@workers/services/scheduled-post-discovery.service';
 import { ScheduledPostExecutionGuardService } from '@workers/services/scheduled-post-execution-guard.service';
 import { ScheduledPostFailureService } from '@workers/services/scheduled-post-failure.service';
+import { retryPolicyCheck } from '@workers/services/scheduled-post-policy-check';
 import { deferKeptUnsettledApproval } from '@workers/services/scheduled-post-unsettled-approval';
 
 type ScheduledPostClaim = {
@@ -605,7 +606,16 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
       return { reason: 'not_eligible', skipped: true };
     }
     if (reason === BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE) {
-      return this.deliveryService.retryPolicyCheck(post, new Error(reason));
+      return retryPolicyCheck(
+        {
+          delivery: this.deliveryService,
+          failures: this.postFailureService,
+          logger: this.logger,
+          prisma: this.prisma,
+        },
+        post,
+        new Error(reason),
+      );
     }
     return this.deliveryService.failTerminalValidation(
       post,
