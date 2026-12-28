@@ -20,6 +20,13 @@ export type ContextMemoryCaptureAuthority =
   | { origin: 'ACTOR'; actor: WorkflowInitiatingActor }
   | { origin: 'DERIVED_MEMORY' };
 
+/** What a memory and its campaign must agree on. */
+export interface MemoryCampaignScope {
+  brandId?: string | null;
+  campaignId?: string | null;
+  userId: string;
+}
+
 export interface ContextEmbeddingWriteInput {
   contextBaseId: string;
   dto: AddEntryDto;

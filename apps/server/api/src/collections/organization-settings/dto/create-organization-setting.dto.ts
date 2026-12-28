@@ -321,10 +321,6 @@ export class CreateOrganizationSettingDto {
 
   @IsBoolean()
   @ApiProperty({ default: false, required: true })
-  readonly isWhitelabelEnabled!: boolean;
-
-  @IsBoolean()
-  @ApiProperty({ default: false, required: true })
   readonly isVoiceControlEnabled!: boolean;
 
   @IsBoolean()

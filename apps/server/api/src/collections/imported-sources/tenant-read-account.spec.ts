@@ -19,8 +19,8 @@ import { ImportedSourcesService } from '@api/collections/imported-sources/servic
 import { TENANT_READ_ACCOUNT_ROUTES } from '@api/collections/imported-sources/tenant-read-account.registry';
 import { MembersController } from '@api/collections/members/controllers/members.controller';
 import type { MembersService } from '@api/collections/members/services/members.service';
-import { ProfilesController } from '@api/collections/profiles/controllers/profiles.controller';
-import type { ProfilesService } from '@api/collections/profiles/services/profiles.service';
+import { TemplatesController } from '@api/collections/templates/controllers/templates.controller';
+import type { TemplatesService } from '@api/collections/templates/services/templates.service';
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-context/tenant-context.interceptor';
@@ -60,13 +60,13 @@ function context(
 }
 const interceptor = new TenantContextInterceptor();
 describe('account tenant read policies', () => {
-  it('enumerates the settled 55 routes and 25 controllers with actual handler metadata', () => {
-    expect(TENANT_READ_ACCOUNT_ROUTES).toHaveLength(55);
+  it('enumerates the settled 53 routes and 24 controllers with actual handler metadata', () => {
+    expect(TENANT_READ_ACCOUNT_ROUTES).toHaveLength(53);
     expect(
       new Set(TENANT_READ_ACCOUNT_ROUTES.map((r) => r.controller)).size,
-    ).toBe(25);
+    ).toBe(24);
     expect(new Set(TENANT_READ_ACCOUNT_ROUTES.map((r) => r.route)).size).toBe(
-      55,
+      53,
     );
     for (const entry of TENANT_READ_ACCOUNT_ROUTES) {
       const controllerPaths = [
@@ -148,32 +148,36 @@ describe('account tenant read policies', () => {
       }
     });
   }
-  it('returns selected profile rows while preserving the original principal', async () => {
+  it('returns selected template rows while preserving the original principal', async () => {
     const rows = [
-      { id: testId('profile'), organizationId: originalOrg, label: 'original' },
       {
-        id: testId('profile', 2),
+        id: testId('template'),
+        organizationId: originalOrg,
+        label: 'original',
+      },
+      {
+        id: testId('template', 2),
         organizationId: selectedOrg,
         label: 'selected',
       },
     ];
-    const findAll = vi.fn(async (org: string) =>
-      rows.filter((r) => r.organizationId === org),
-    );
+    const findAll = vi.fn(async (org: string) => ({
+      docs: rows.filter((r) => r.organizationId === org),
+    }));
     const controller = Object.assign(
-      Object.create(ProfilesController.prototype),
-      { profilesService: { findAll } as unknown as ProfilesService },
-    ) as ProfilesController;
+      Object.create(TemplatesController.prototype),
+      { templatesService: { findAll } as unknown as TemplatesService },
+    ) as TemplatesController;
     const request = {
       method: 'GET',
       user,
       query: { organizationId: selectedOrg },
-      originalUrl: '/v1/profiles',
+      originalUrl: '/v1/templates',
     } as unknown as RequestWithContext;
     const result = await firstValueFrom(
       interceptor.intercept(
-        context(request, ProfilesController.prototype.findAll),
-        { handle: () => defer(() => controller.findAll(request, user)) },
+        context(request, TemplatesController.prototype.findAll),
+        { handle: () => defer(() => controller.findAll(request, user, {})) },
       ) as Observable<JsonApiCollectionResponse>,
     );
     expect(result.data.map((r) => r.id)).toEqual([rows[1].id]);
