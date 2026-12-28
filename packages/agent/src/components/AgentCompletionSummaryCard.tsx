@@ -4,7 +4,6 @@ import {
   AGENT_CONVERSATION_INLINE_ROW_CLASS,
   AGENT_CONVERSATION_SURFACE_CLASS,
 } from '@genfeedai/agent/constants/conversation-layout.constant';
-import { useOpenAgentResult } from '@genfeedai/agent/hooks/use-open-agent-result';
 import { useWorkflowCanvasHref } from '@genfeedai/agent/hooks/use-workflow-canvas-href';
 import type {
   AgentUiActionCta,
@@ -12,19 +11,16 @@ import type {
   AgentUiActionOf,
   AgentUiActionOutputVariant,
 } from '@genfeedai/agent/models/agent-chat.model';
-import { extractTrendsPlatform } from '@genfeedai/agent/utils/extract-trends-platform';
 import { normalizeAgentAppHref } from '@genfeedai/agent/utils/normalize-agent-app-href';
 import {
   ButtonSize,
   ButtonVariant,
   CardPadding,
   CardVariant,
+  formatPlatformLabel,
 } from '@genfeedai/contracts';
-import {
-  APP_ROUTES,
-  DISCOVERY_MARKET_TRENDS_HREF,
-  parseScopedAppPath,
-} from '@genfeedai/contracts/constants';
+import { parseScopedAppPath } from '@genfeedai/contracts/constants';
+import type { AgentSummaryItem } from '@genfeedai/contracts/interfaces';
 import { keyListItems } from '@genfeedai/helpers/ui/list/key-list-items';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import Card from '@ui/card/Card';
@@ -43,7 +39,6 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useTranslations } from 'next-intl';
 import { type ReactElement, useMemo, useState } from 'react';
 
 interface AgentCompletionSummaryCardProps {
@@ -143,20 +138,43 @@ function CompletionActionButton({
   );
 }
 
-/** Opens the trends of one platform, or of all, over the conversation. */
-function TrendsSeeAllButton({ platform }: { platform: string }): ReactElement {
-  const translate = useTranslations('agent.resultModal');
-  const openResult = useOpenAgentResult();
+const WEB_ADDRESS_PATTERN = /^https?:\/\//i;
 
+/** One story or post a summary lists: its title, what it is, and its link. */
+function SummaryItemRow({
+  item,
+  pathname,
+}: {
+  item: AgentSummaryItem;
+  pathname: string;
+}): ReactElement {
+  // A story's address comes from a feed: only a web address opens.
+  const isExternal = WEB_ADDRESS_PATTERN.test(item.href ?? '');
+  const href = isExternal
+    ? item.href
+    : item.href?.startsWith('/')
+      ? normalizeAgentAppHref(item.href, parseScopedAppPath(pathname))
+      : undefined;
   return (
-    <Button
-      onClick={() => openResult({ id: platform, kind: 'trends' })}
-      size={ButtonSize.SM}
-      variant={ButtonVariant.SECONDARY}
-      withWrapper={false}
-    >
-      {translate('seeAll')}
-    </Button>
+    <li className="py-1.5">
+      {href ? (
+        <Link
+          className="line-clamp-2 text-sm text-foreground hover:underline"
+          href={href}
+          {...(isExternal
+            ? { rel: 'noopener noreferrer', target: '_blank' }
+            : {})}
+        >
+          {item.title}
+        </Link>
+      ) : (
+        <p className="line-clamp-2 text-sm text-foreground">{item.title}</p>
+      )}
+      <MetaLine
+        as="p"
+        items={[formatPlatformLabel(item.platform), ...(item.details ?? [])]}
+      />
+    </li>
   );
 }
 
@@ -171,27 +189,19 @@ export function AgentCompletionSummaryCard({
   onUiAction,
 }: AgentCompletionSummaryCardProps): ReactElement {
   const outputVariants = (action.outputVariants ?? []).slice(0, 4);
-  const trendsPlatform = extractTrendsPlatform(action.id);
+  const items = action.items ?? [];
   const pathname = usePathname();
-  // See all opens brand topics. Keep a direct link for other sources.
-  const target = action.primaryCta?.href;
-  const filteredTrends =
-    trendsPlatform &&
-    target?.startsWith(`${APP_ROUTES.DISCOVERY.TRENDS}?`) &&
-    (target === DISCOVERY_MARKET_TRENDS_HREF ||
-      new URLSearchParams(target.split('?')[1]).get('source') === 'outliers')
-      ? normalizeAgentAppHref(target, parseScopedAppPath(pathname))
-      : undefined;
   const hasRichBody =
     outputVariants.length > 0 ||
     Boolean(action.summaryText?.trim()) ||
     (action.outcomeBullets?.length ?? 0) > 0 ||
+    items.length > 0 ||
     Boolean(action.secondaryCtas?.length);
 
-  // Media previews and trends open by default; other text stays collapsed
-  // (one-line row).
+  // Media previews and listed items open by default; other text stays
+  // collapsed (one-line row).
   const [isExpanded, setIsExpanded] = useState(
-    outputVariants.length > 0 || trendsPlatform !== null,
+    outputVariants.length > 0 || items.length > 0,
   );
   const [feedbackState, setFeedbackState] = useState<
     'positive' | 'negative' | null
@@ -199,11 +209,12 @@ export function AgentCompletionSummaryCard({
 
   const copyValue = useMemo(() => {
     const summary = action.summaryText?.trim() ?? '';
-    const bullets = (action.outcomeBullets ?? []).map(
-      (bullet) => `- ${bullet}`,
-    );
+    const bullets = [
+      ...(action.outcomeBullets ?? []),
+      ...(action.items ?? []).map(({ title }) => title),
+    ].map((bullet) => `- ${bullet}`);
     return [summary, ...bullets].filter(Boolean).join('\n');
-  }, [action.outcomeBullets, action.summaryText]);
+  }, [action.items, action.outcomeBullets, action.summaryText]);
 
   const oneLiner =
     action.summaryText?.trim() ||
@@ -230,9 +241,7 @@ export function AgentCompletionSummaryCard({
         />
       </div>
 
-      {trendsPlatform ? (
-        <TrendsSeeAllButton platform={trendsPlatform} />
-      ) : action.primaryCta ? (
+      {action.primaryCta ? (
         <CompletionActionButton
           cta={action.primaryCta}
           isPrimary
@@ -294,6 +303,14 @@ export function AgentCompletionSummaryCard({
           </ul>
         ) : null}
 
+        {items.length > 0 ? (
+          <ul className="divide-y divide-border/50">
+            {items.map((item) => (
+              <SummaryItemRow item={item} key={item.id} pathname={pathname} />
+            ))}
+          </ul>
+        ) : null}
+
         {outputVariants.length > 0 ? (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {outputVariants.map((variant) => {
@@ -316,13 +333,6 @@ export function AgentCompletionSummaryCard({
               return <div key={variant.id}>{preview}</div>;
             })}
           </div>
-        ) : null}
-
-        {filteredTrends && action.primaryCta ? (
-          <CompletionActionButton
-            cta={{ ...action.primaryCta, href: filteredTrends }}
-            size="compact"
-          />
         ) : null}
 
         {action.secondaryCtas?.length ? (

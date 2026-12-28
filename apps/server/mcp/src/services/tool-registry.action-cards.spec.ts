@@ -158,14 +158,18 @@ describe('ToolRegistryService cards from the app', () => {
       nextActions: [
         {
           id: 'trends-all-1',
-          outcomeBullets: ['Hooks · score 90'],
-          primaryCta: {
-            href: '/discovery/trends?source=trends',
-            label: 'Open trends',
-          },
-          summaryText: 'Loaded 1 trend.',
-          title: 'Trends loaded',
-          type: 'completion_summary_card',
+          posts: [
+            {
+              id: 'out-1',
+              platform: 'twitter',
+              source: 'outlier',
+              title: 'Night shift',
+              views: 1200,
+            },
+          ],
+          primaryCta: { href: '/discovery/trends', label: 'Open trends' },
+          title: 'Trends in AI',
+          type: 'post_list_card',
         },
       ],
       success: true,
@@ -178,7 +182,17 @@ describe('ToolRegistryService cards from the app', () => {
 
     expect(structuredOf(result)?.genfeedCards).toMatchObject({
       title: 'Trends',
-      cards: [{ title: 'Trends loaded' }],
+      cards: [
+        {
+          posts: [
+            {
+              stats: [{ label: 'views', value: '1.2k' }],
+              text: 'Night shift',
+            },
+          ],
+          title: 'Trends in AI',
+        },
+      ],
     });
   });
 

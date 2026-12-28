@@ -27,6 +27,7 @@ import {
   MetricList,
   StatusText,
 } from '@mcp/ui/card-parts';
+import { PostList } from '@mcp/ui/card-post-list';
 import { ReplyHint, useReplyMode } from '@mcp/ui/card-replies';
 import { replyFor } from '@mcp/ui/card-tool-calls';
 import { record, safeUrl, trustedImageUrl } from '@mcp/ui/card-urls';
@@ -224,6 +225,7 @@ export function SummaryCard({
   isActionPending,
   isSelected,
   followUpState,
+  followUps,
   onAction,
   resolvedDecision,
   when,
@@ -374,6 +376,24 @@ export function SummaryCard({
           </ul>
         ) : null}
         {metrics.length ? <MetricList metrics={metrics} /> : null}
+        {item.posts?.length ? (
+          <PostList
+            followUps={followUps}
+            isActionPending={isActionPending}
+            onAction={onAction}
+            origins={bridge.origins}
+            posts={item.posts}
+            onResize={bridge.resize}
+            renderLink={(url, label) => (
+              <IconAction
+                bridge={bridge}
+                icon={<ExternalLink aria-hidden="true" />}
+                label={label}
+                url={url}
+              />
+            )}
+          />
+        ) : null}
         {facts.length ? (
           <DefinitionList
             variant="ruled"

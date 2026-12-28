@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { multipleBadge, tierVariant, viewsBadge } from './outlier-badges';
+import {
+  multipleBadge,
+  tierVariant,
+  viewsBadge,
+} from './outlier-badges.helper';
 
 describe('outlier badge thresholds', () => {
   it.each([

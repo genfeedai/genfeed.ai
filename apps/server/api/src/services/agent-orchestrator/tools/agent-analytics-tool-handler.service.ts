@@ -19,6 +19,7 @@ import {
 import { AgentPublishToolHandler } from '@api/services/agent-orchestrator/tools/agent-publish-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
+import { toOutlierWorkedItem } from '@api/services/agent-orchestrator/tools/outlier-worked-item.util';
 import { OrganicSearchService } from '@api/services/integrations/google-search-console/services/organic-search.service';
 import { PostVisibility } from '@genfeedai/contracts';
 import {
@@ -847,28 +848,7 @@ export class AgentAnalyticsToolHandler {
       platform: listed,
       ...(type ? { type } : {}),
     });
-    return posts.map((post) => ({
-      author: {
-        ...(post.creator.avatarUrl
-          ? { avatarUrl: post.creator.avatarUrl }
-          : {}),
-        handle: post.creator.handle,
-        ...(post.creator.displayName ? { name: post.creator.displayName } : {}),
-      },
-      ...(post.comments === null ? {} : { comments: post.comments }),
-      ...(post.coverUrl ? { coverUrl: post.coverUrl } : {}),
-      id: post.id,
-      ...(post.likes === null ? {} : { likes: post.likes }),
-      multiple: post.outlierRatio,
-      platform: post.platform,
-      postedAt: post.publishedAt.toISOString(),
-      ...(post.saves === null ? {} : { saves: post.saves }),
-      ...(post.shares === null ? {} : { shares: post.shares }),
-      source: 'outlier' as const,
-      title: post.captionExcerpt || `@${post.creator.handle}`,
-      url: post.url,
-      views: post.views,
-    }));
+    return posts.map(toOutlierWorkedItem);
   }
 
   async listOutlierPosts(
