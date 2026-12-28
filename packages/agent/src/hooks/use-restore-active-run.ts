@@ -1,3 +1,4 @@
+import { useConversationComposerShell } from '@genfeedai/agent/components/ConversationComposerShellContext';
 import { captureAgentRunRestore } from '@genfeedai/agent/hooks/agent-chat-stream.restore-guard';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
@@ -13,20 +14,26 @@ function isLocalDesktopCliRunId(runId: string | null | undefined): boolean {
 
 /**
  * Restores the active workflow execution when the user returns to a thread.
- * Without a service it asks for nothing.
+ * A viewer who may not read brand data has no executions to ask for.
  */
 export function useRestoreActiveRun(
-  apiService: AgentApiService | null,
+  apiService: AgentApiService,
   activeThreadId: string | null,
   activeRunId: string | null,
 ): void {
+  const canReadBrandData =
+    useConversationComposerShell()?.canReadBrandData ?? true;
   const clearStaleActiveRun = useAgentChatStore((s) => s.clearStaleActiveRun);
   const markStreamLive = useAgentChatStore((s) => s.markStreamLive);
   const setActiveRun = useAgentChatStore((s) => s.setActiveRun);
 
   // use-effect-audit: ignore restores the running workflow from the API and aborts the request on cleanup
   useEffect(() => {
-    if (!apiService || !activeThreadId || isLocalDesktopCliRunId(activeRunId))
+    if (
+      !canReadBrandData ||
+      !activeThreadId ||
+      isLocalDesktopCliRunId(activeRunId)
+    )
       return;
     const controller = new AbortController();
     const restoredRunId = activeRunId;
@@ -104,6 +111,7 @@ export function useRestoreActiveRun(
     activeRunId,
     activeThreadId,
     apiService,
+    canReadBrandData,
     clearStaleActiveRun,
     markStreamLive,
     setActiveRun,
