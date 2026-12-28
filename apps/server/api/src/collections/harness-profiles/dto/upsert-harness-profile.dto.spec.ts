@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { UpdateHarnessProfileDto } from '@api/collections/harness-profiles/dto/update-harness-profile.dto';
+import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { describe, expect, it } from 'vitest';
@@ -23,4 +24,14 @@ describe('platform rules of a harness profile', () => {
   ])('refuses a rule with %s', async (_reason, rule) => {
     await expect(errorsFor({ guardrails: [rule] })).resolves.toHaveLength(1);
   });
+});
+
+it('ignores the page-level platforms a page opened before the release still sends', async () => {
+  const saved = await new ValidationPipe().transform(
+    { guardrails: ['No hype'], platforms: ['linkedin'], scope: 'founder' },
+    { metatype: UpdateHarnessProfileDto, type: 'body' },
+  );
+
+  expect(saved).toMatchObject({ guardrails: ['No hype'], scope: 'founder' });
+  expect(saved).not.toHaveProperty('platforms');
 });
