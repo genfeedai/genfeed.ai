@@ -68,6 +68,35 @@ vi.mock('@genfeedai/config/license', async (importOriginal) => ({
   hasOrganizationBillingHint: () => mockBilling.value,
 }));
 
+const palette = vi.hoisted(() => ({ isOpen: false }));
+vi.mock('@/hooks/ui/use-command-palette/use-command-palette', () => ({
+  useCommandPalette: () => ({ state: palette }),
+}));
+const viewer = vi.hoisted(() => ({
+  billingRole: 'owner' as string | null,
+  memberRole: 'owner',
+}));
+vi.mock(
+  '@genfeedai/contexts/providers/access-state/access-state.provider',
+  () => ({
+    useAccessState: () => ({
+      accessState: { memberRole: viewer.memberRole },
+      isLoading: false,
+      isSuperAdmin: false,
+    }),
+  }),
+);
+// Holds the account back until something asks for it, as the real hook does.
+vi.mock(
+  '@genfeedai/hooks/data/use-billing-account/use-billing-account',
+  () => ({
+    useBillingAccount: ({ enabled }: { enabled: boolean }) => ({
+      account: enabled ? { callerRole: viewer.billingRole } : null,
+      isLoading: false,
+    }),
+  }),
+);
+
 import { useSettingsCommandsRegistration } from './use-settings-commands-registration';
 
 function getRegisteredIds(): string[] {
@@ -92,6 +121,9 @@ describe('useSettingsCommandsRegistration', () => {
     mockAccess.redirectTarget = null;
     mockDesktop.value = false;
     mockBilling.value = false;
+    palette.isOpen = false;
+    viewer.billingRole = 'owner';
+    viewer.memberRole = 'owner';
     mockPathname.value = '/agent';
     window.history.replaceState({}, '', '/agent');
     mockRegisterCommands.mockImplementation((commands: { id: string }[]) =>
@@ -163,6 +195,40 @@ describe('useSettingsCommandsRegistration', () => {
     expect(ids).toContain('settings-catalog:organization/brands');
     expect(ids).toContain('settings-catalog:organization/credits');
   });
+
+  it.each([
+    { billingRole: null, found: [], memberRole: 'creator' },
+    { billingRole: 'viewer', found: ['referrals'], memberRole: 'creator' },
+    { billingRole: null, found: ['memory'], memberRole: 'admin' },
+    {
+      billingRole: 'owner',
+      found: ['memory', 'referrals'],
+      memberRole: 'owner',
+    },
+  ])(
+    'finds $found for a $memberRole with billing role $billingRole',
+    (viewerCase) => {
+      Object.assign(viewer, viewerCase);
+      mockBilling.value = true;
+      palette.isOpen = true;
+      mockUseRoutedOrganization.mockReturnValue({
+        status: 'unscoped',
+        organizations: [] as RoutedOrganizationSummary[],
+        isRouteConfirmed: true,
+        confirmedOrganizationSlug: 'acme',
+      });
+
+      renderHook(() => useSettingsCommandsRegistration());
+
+      const ids = getRegisteredIds();
+      expect(
+        ['memory', 'referrals'].filter((page) =>
+          ids.includes(`settings-catalog:organization/${page}`),
+        ),
+      ).toEqual(viewerCase.found);
+      expect(ids).toContain('settings-catalog:organization/integrations');
+    },
+  );
 
   it('still does not register brand commands with only an org known', () => {
     mockUseRoutedOrganization.mockReturnValue({
