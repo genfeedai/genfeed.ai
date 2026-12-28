@@ -16,7 +16,6 @@ import { ImportedSourceMediaController } from '@api/collections/imported-sources
 import { ImportedSourcesController } from '@api/collections/imported-sources/controllers/imported-sources.controller';
 import { MembersController } from '@api/collections/members/controllers/members.controller';
 import { TeamMentionsController } from '@api/collections/members/controllers/team-mentions.controller';
-import { ProfilesController } from '@api/collections/profiles/controllers/profiles.controller';
 import { StreaksController } from '@api/collections/streaks/controllers/streaks.controller';
 import { UsersController } from '@api/collections/users/controllers/users.controller';
 import { BrandOsExportController } from '@api/services/brand-os-export/brand-os-export.controller';
@@ -332,18 +331,6 @@ export const TENANT_READ_ACCOUNT_ROUTES = [
     handler: 'getMyCalendar',
     route: '/v1/organizations/{organizationId}/streaks/me/calendar',
     policy: 'owner',
-  },
-  {
-    controller: ProfilesController,
-    handler: 'findAll',
-    route: '/v1/profiles',
-    policy: 'selected',
-  },
-  {
-    controller: ProfilesController,
-    handler: 'findOne',
-    route: '/v1/profiles/{profileId}',
-    policy: 'selected',
   },
   {
     controller: TeamMentionsController,

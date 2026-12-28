@@ -1,6 +1,7 @@
 import { WorkflowLipSyncExecutorRegistrarService } from '@api/collections/workflows/services/workflow-lip-sync-executor-registrar.service';
 import type { WorkflowLipSyncFunding } from '@api/collections/workflows/services/workflow-lip-sync-funding.service';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type {
@@ -130,16 +131,17 @@ function setup(options: {
     ),
   };
   new WorkflowLipSyncExecutorRegistrarService(
-    helper as unknown as Arguments[0],
-    fundingService as unknown as Arguments[1],
-    { generatePhotoAvatarVideo: photo } as unknown as Arguments[2],
-    { runModel } as unknown as Arguments[3],
-    files as unknown as Arguments[4],
+    generationKindsWithOff(),
+    helper as unknown as Arguments[1],
+    fundingService as unknown as Arguments[2],
+    { generatePhotoAvatarVideo: photo } as unknown as Arguments[3],
+    { runModel } as unknown as Arguments[4],
+    files as unknown as Arguments[5],
     {
       isAuthorizedMediaDeliveryEnabled:
         options.isAuthorizedMediaDeliveryEnabled ?? false,
-    } as unknown as Arguments[5],
-    options.issuer as unknown as Arguments[6],
+    } as unknown as Arguments[6],
+    options.issuer as unknown as Arguments[7],
   ).register({
     registerExecutor: (name: string, handler: NodeExecutor) =>
       handlers.set(name, handler),

@@ -4,7 +4,9 @@ import {
   IngredientCategory,
   Platform,
   PostFormat,
+  TargetExecutionState,
 } from '@genfeedai/contracts';
+import { isRefusedSchedule } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { needsLiveCheck } from '@genfeedai/contracts/constants';
 import type {
   ICredential,
@@ -13,9 +15,11 @@ import type {
   IReleaseGroup,
 } from '@genfeedai/contracts/interfaces';
 import { toConnectedAccount } from '@genfeedai/helpers/publisher/connected-account.helper';
+import { isPostAwaitingReview } from '@helpers/content/post-review.helper';
 import { stripHtmlToSingleLine } from '@helpers/security/strip-html.helper';
 import type { Article } from '@models/content/article.model';
 import type { Newsletter } from '@models/content/newsletter.model';
+import { needsPostAttention } from '@/features/posts/list/post-attention.helpers';
 import type {
   PublishingContentAccount,
   PublishingContentFormat,
@@ -39,6 +43,8 @@ export interface PublishingContentLibraryItem {
   removedFromPlatformAt?: string | null;
   /** Its owner has to say whether a post still exists. */
   needsLiveCheck?: boolean;
+  /** A draft someone still has to approve or reject. */
+  isAwaitingReview?: boolean;
   /** First media item of a social post; `null` when the post is text only. */
   media?: PublishingContentMedia | null;
   release?: IReleaseGroup;
@@ -136,6 +142,23 @@ function releaseRemovedAt(release: IReleaseGroup): string | null {
   return removedAt.length === targets.length
     ? (removedAt.at(-1) ?? null)
     : null;
+}
+
+/** A failed or refused post waits for its owner. */
+export function isPublishingItemAttention(
+  item: PublishingContentLibraryItem,
+): boolean {
+  return (
+    item.type === 'post' &&
+    (needsPostAttention(item) ||
+      Boolean(
+        item.release?.targets?.some(
+          (target) =>
+            target.executionState === TargetExecutionState.FAILED ||
+            isRefusedSchedule(target.executionState, target.error),
+        ),
+      ))
+  );
 }
 
 /** The one platform every channel of this row is on, if there is one. */
@@ -376,6 +399,13 @@ export function createPublishingContentLibraryItems({
         ? release.targets
         : []
       ).some(needsLiveCheck),
+      isAwaitingReview: (Array.isArray(release.targets)
+        ? release.targets
+        : []
+      ).some((target) => {
+        const post = postsById.get(target.id);
+        return post !== undefined && isPostAwaitingReview(post);
+      }),
       media: toReleaseMedia(
         release.media,
         ingredientsByAssetId,
@@ -417,6 +447,7 @@ export function createPublishingContentLibraryItems({
       isProviderDraft: post.isProviderDraft === true,
       removedFromPlatformAt: post.removedFromPlatformAt ?? null,
       needsLiveCheck: needsLiveCheck(post),
+      isAwaitingReview: isPostAwaitingReview(post),
       media: toPostMedia(firstLiveIngredient(post.ingredients)),
       publishedAt: post.publishedAt
         ? new Date(post.publishedAt).toISOString()

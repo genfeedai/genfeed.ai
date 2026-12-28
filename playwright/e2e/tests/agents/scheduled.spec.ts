@@ -114,7 +114,7 @@ test.describe('Scheduled', () => {
 
     await row.getByRole('cell').first().click();
     const sidebar = authenticatedPage.getByRole('complementary', {
-      name: 'Side panel',
+      name: 'Side Panel',
     });
     await sidebar.getByRole('button', { name: 'More actions' }).click();
     await expect(
@@ -165,7 +165,7 @@ test.describe('Scheduled', () => {
     await row.getByRole('cell').first().click();
 
     const sidebar = authenticatedPage.getByRole('complementary', {
-      name: 'Side panel',
+      name: 'Side Panel',
     });
     await sidebar.getByRole('button', { name: 'More actions' }).click();
     await expect(

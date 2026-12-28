@@ -75,13 +75,13 @@ export function filmEdition(addons: readonly string[]) {
 const seconds = (ms: number | null | undefined) => ((ms ?? 0) * FPS) / 1000;
 
 /**
- * The shots play back to back in the format of the film, from the first frame,
- * so no picture is ever held. The title lies over the opening shot. The narrator speaks over them: a line longer than its shot runs on into
- * the next one, and the line after it waits.
+ * The shots play back to back from the first frame, so no picture is ever held.
+ * The title lies over the opening shot. The narrator speaks over them: a line
+ * longer than its shot runs on into the next one, and the line after it waits.
  */
-function filmTimeline(film: RenderStory, tv: boolean) {
+function filmTimeline(film: RenderStory) {
   const shots = film.items
-    .filter((i) => i.kind === (tv ? 'wideClip' : 'clip'))
+    .filter((i) => i.kind === 'clip')
     .sort((a, b) => a.position - b.position);
   const voices = film.items
     .filter((i) => i.kind === 'speech')
@@ -136,10 +136,7 @@ export function filmRender(
   base: string,
   tv = false,
 ): IEditorRenderJobParams {
-  const { credits, letter, lines, scenes, song, total } = filmTimeline(
-    film,
-    tv,
-  );
+  const { credits, letter, lines, scenes, song, total } = filmTimeline(film);
   const video = track(EditorTrackType.VIDEO, 0);
   const audio = track(EditorTrackType.AUDIO, 100);
   const music = track(EditorTrackType.AUDIO, 16, 'score');
@@ -157,7 +154,7 @@ export function filmRender(
       throw new Error('Missing film media');
     const clip = segment(item.id, start, length);
     clip.ingredientUrl = `${base}/${item.storageKey.replace(INGREDIENTS, '')}`;
-    // A model's frame is a few pixels off the ratio of the film.
+    // A shot is square, with the people in the middle: each film crops it.
     if (layer === video) clip.placement = 'fill';
     layer.clips.push(clip);
     sourceStorageKeys[clip.id] = item.storageKey;

@@ -1,6 +1,8 @@
 import { GenerationBillingService } from '@api/collections/credits/services/generation-billing.service';
 import { GenerationQuoteGroupService } from '@api/collections/credits/services/generation-quote-group.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 
 vi.mock('@api/helpers/utils/response/response.util', () => ({
   returnBadRequest: vi.fn((response) => {
@@ -156,6 +158,10 @@ describe('VideosReframeController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [VideosReframeController],
       providers: [
+        {
+          provide: GenerationKindAccessService,
+          useValue: generationKindsWithOff(),
+        },
         {
           provide: AuthorizedMediaUrlService,
           useValue: { issueServerPublish: vi.fn() },

@@ -221,7 +221,15 @@ export function compileRemainingVideoGenerationBrief(
       firstFrameAssetId = reference.assetId;
       continue;
     }
-    if (family.isReferenceOnly && reference.role === 'first_frame') {
+    // A model with reference images but no start-frame input takes the first
+    // picture as a reference; dropping it would lose the main one.
+    if (
+      reference.role === 'first_frame' &&
+      (family.isReferenceOnly ||
+        (!supportsFirstFrame &&
+          spec.extraReferenceField &&
+          profile.references.nativeFields.includes(spec.extraReferenceField)))
+    ) {
       extraReferenceAssetIds.push(reference.assetId);
       extraReferenceRoles.add('subject');
       continue;

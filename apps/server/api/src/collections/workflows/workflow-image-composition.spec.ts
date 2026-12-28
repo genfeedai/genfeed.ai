@@ -7,6 +7,8 @@ import { ReplicateModule } from '@api/services/integrations/replicate/replicate.
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { PromptBuilderModule } from '@api/services/prompt-builder/prompt-builder.module';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import {
@@ -30,6 +32,10 @@ it('prepares and registers image generation with the provider exports available 
   );
   const module = await Test.createTestingModule({
     providers: [
+      {
+        provide: GenerationKindAccessService,
+        useValue: generationKindsWithOff(),
+      },
       WorkflowMediaProviderPlanService,
       WorkflowMediaGenerationExecutorRegistrarService,
       {

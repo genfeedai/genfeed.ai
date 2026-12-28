@@ -301,8 +301,14 @@ export function createInMemoryTables({
               ),
         )
       : found;
+    const { cursor } = args;
+    const start = cursor
+      ? kept.findIndex((row) => matches(name, row, cursor as Row))
+      : 0;
+    // As in Prisma, a cursor that is not among the rows gives none.
+    if (start < 0) return [];
     const { skip = 0, take = kept.length } = args as Record<string, number>;
-    return kept.slice(skip, skip + take);
+    return kept.slice(start + skip, start + skip + take);
   };
 
   const countRelated = (name: string, row: Row, wanted: Row): Row =>

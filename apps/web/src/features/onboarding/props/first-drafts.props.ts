@@ -56,6 +56,13 @@ export type FirstDraftsError =
   | 'replay'
   | 'payment';
 
+export interface ResolveStepsOptions {
+  hasDesktop: boolean;
+  hasTrial: boolean;
+  savedPhase: FirstDraftsPhase;
+  workingStep: FirstDraftsWorkingStep;
+}
+
 /** What the scan or the member's own answers say the brand sells, and to whom. */
 export interface FirstDraftsUnderstood {
   audience?: string;
@@ -126,6 +133,8 @@ export interface FirstDraftsState {
   onNotRight: () => void;
   /** Moves to the next step, or leaves onboarding from the last one. */
   onAdvance: () => void;
+  /** The same move, for a step left without doing it. */
+  onSkipStep: () => void;
   onVerdict: (
     draft: IOnboardingFirstDraft,
     verdict: FirstDraftVerdict | null,

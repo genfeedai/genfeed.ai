@@ -6,6 +6,8 @@ export {
   type ConversationShellState,
   type ConversationShellTelemetryContext,
   type ConversationShellTransition,
+  type OnboardingAnalyticsAction,
+  type OnboardingAnalyticsStep,
 } from './analytics-events';
 export {
   captureAnalyticsEvent,

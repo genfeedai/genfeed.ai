@@ -13,7 +13,8 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactElement, ReactNode } from 'react';
+import { DialogWindow } from '@ui/primitives/dialog';
+import { type ReactElement, type ReactNode, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BrandDetailSocialMediaCard from '@/features/brands/components/sidebar/BrandDetailSocialMediaCard';
 import { SettingsModalTrailProvider } from '@/features/settings/modal/settings-modal-trail.context';
@@ -60,6 +61,7 @@ vi.mock(
 );
 
 const getToken = vi.fn(async () => 'token-123');
+const postConnectWithApiKey = vi.fn(async () => {});
 const postConnect = vi.fn(async () => ({
   url: 'https://oauth.example/connect',
 }));
@@ -112,6 +114,7 @@ vi.mock('@services/external/services.service', () => ({
     }
 
     postConnect = postConnect;
+    postConnectWithApiKey = postConnectWithApiKey;
   },
 }));
 
@@ -223,6 +226,20 @@ const render = (ui: ReactElement) =>
 /** Opens Connect account, in place of the empty table. */
 const openConnect = () =>
   fireEvent.click(screen.getByRole('button', { name: 'Connect account' }));
+
+/** Like the chat's dialog host: closing the list removes everything. */
+function ConnectHost() {
+  const [isOpen, setIsOpen] = useState(true);
+  return isOpen ? (
+    <BrandDetailSocialMediaCard
+      brandId="brand-1"
+      connections={[]}
+      isConnectAccountModalOpen
+      onConnectAccountModalOpenChange={setIsOpen}
+      variant="dialog"
+    />
+  ) : null;
+}
 
 /** Opens a row of the accounts table. */
 const openRow = (name: string) =>
@@ -600,23 +617,77 @@ describe('BrandDetailSocialMediaCard', () => {
     },
   );
 
-  it('shows Connect account in place of the table when the page header opens it', () => {
-    const onConnectAccountModalOpenChange = vi.fn();
+  it('goes from the table to the platforms, to a key form, and back one at a time', async () => {
     render(
-      <BrandDetailSocialMediaCard
-        brandId="brand-1"
-        connections={[]}
-        isConnectAccountModalOpen
-        onConnectAccountModalOpenChange={onConnectAccountModalOpenChange}
-      />,
+      <DialogWindow backLabel="Back">
+        <BrandDetailSocialMediaCard brandId="brand-1" connections={[]} />
+      </DialogWindow>,
     );
 
-    expect(screen.getByText('Instagram')).toBeInTheDocument();
-    expect(screen.getByTestId('connect-account-page')).toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    openConnect();
     expect(
-      screen.queryByRole('table', { name: 'Connected accounts' }),
-    ).not.toBeInTheDocument();
+      screen.getByRole('region', { name: 'Connect account' }),
+    ).toBeVisible();
+    expect(screen.getByTestId('dialog-window-page')).toHaveAttribute('inert');
+
+    fireEvent.click(screen.getByText('Ghost'));
+    expect(screen.getByRole('region', { name: 'Connect Ghost' })).toBeVisible();
+    expect(postConnect).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.queryByRole('region', { name: 'Connect Ghost' })).toBeNull();
+    expect(
+      screen.getByRole('region', { name: 'Connect account' }),
+    ).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.getByTestId('dialog-window-page')).not.toHaveAttribute(
+      'inert',
+    );
+  });
+
+  it('keeps the key form open when Connect account runs on its own', () => {
+    render(<ConnectHost />);
+
+    fireEvent.click(screen.getByText('Ghost'));
+
+    expect(
+      screen.getByRole('dialog', { name: 'Connect Ghost' }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['closes once the account is connected', false],
+    ['stays open when a key form left earlier connects', true],
+  ])('%s, run on its own', async (_name, hasMovedOn) => {
+    const user = userEvent.setup();
+    let connect = () => {};
+    postConnectWithApiKey.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          connect = resolve;
+        }),
+    );
+    render(<ConnectHost />);
+    await user.click(screen.getByText('Ghost'));
+    await user.type(screen.getByLabelText(/Site URL/), 'https://blog.test');
+    await user.type(screen.getByLabelText(/Admin API key/), 'abc:def');
+    await user.click(screen.getByRole('button', { name: 'Connect Ghost' }));
+    await waitFor(() => expect(postConnectWithApiKey).toHaveBeenCalledOnce());
+
+    if (hasMovedOn) {
+      await user.keyboard('{Escape}');
+      await user.click(await screen.findByText('dev.to'));
+    }
+    await act(async () => connect());
+
+    if (hasMovedOn) {
+      expect(screen.getByRole('dialog', { name: /dev\.to/i })).toBeVisible();
+    } else {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    }
   });
 
   it('offers Fanvue under Creator in the connect modal and omits unavailable X Ads', () => {
@@ -641,9 +712,8 @@ describe('BrandDetailSocialMediaCard', () => {
 
     expect(postConnect).not.toHaveBeenCalled();
     expect(
-      screen.getByRole('region', { name: 'Connect Ghost' }),
+      screen.getByRole('dialog', { name: 'Connect Ghost' }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Site URL/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Admin API key/)).toBeInTheDocument();
   });

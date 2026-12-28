@@ -45,7 +45,15 @@ export interface AgentCharacterMentionsResponse {
   mentions: AgentCharacterMentionItem[];
 }
 
+export interface CharacterHandlePictures {
+  handle: string;
+  /** Every live reference image of the character, primary first. */
+  ingredientIds: readonly string[];
+}
+
 export interface CharacterHandleResolution {
+  /** Each resolved handle with its own pictures, in request order. */
+  characters: readonly CharacterHandlePictures[];
   /**
    * Every reference image of every resolved handle, flat: handles in request
    * order, each handle's references in position order, first occurrence kept.

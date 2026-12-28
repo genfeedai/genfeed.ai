@@ -29,6 +29,8 @@ export const WIPED_LOCAL_STORAGE_PREFIXES = [
   'genfeed:connect-line:',
   // Which dock thread belongs to which record.
   'genfeed:agent-dock:thread-keys:',
+  // The side panel's open tabs, per organization and brand.
+  'genfeed:side-panel:',
   'genfeed:terminal:sessions',
   'genfeed-agent-dashboard-blocks:',
   'genfeed:streak-announcements:',

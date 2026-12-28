@@ -1603,6 +1603,7 @@
     "showPrompt": "Show prompt"
   },
   "iconLabels": {
+    "back": "Back",
     "clearReference": "Clear reference",
     "close": "Close",
     "removeEffect": "Remove effect",

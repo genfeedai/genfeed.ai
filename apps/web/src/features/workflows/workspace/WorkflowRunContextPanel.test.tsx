@@ -66,8 +66,8 @@ function ShellProbe() {
           ? `${contextSidebar.selection.title}:${contextSidebar.isOpen ? 'open' : 'closed'}`
           : 'none'}
       </p>
-      <button type="button" onClick={contextSidebar?.toggle}>
-        Toggle sidebar
+      <button type="button" onClick={contextSidebar?.reveal}>
+        Open sidebar
       </button>
     </>
   );
@@ -101,14 +101,14 @@ describe('WorkflowRunContextPanel', () => {
     navigation.searchParams = new URLSearchParams();
   });
 
-  it('registers the workflow closed by default and opens from the toggle', () => {
+  it('registers the workflow closed by default and opens on request', () => {
     renderPanel();
 
     expect(screen.getByTestId('sidebar-state')).toHaveTextContent(
       'Workflow:closed',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle sidebar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open sidebar' }));
 
     expect(screen.getByTestId('sidebar-state')).toHaveTextContent(
       'Workflow:open',
@@ -141,7 +141,7 @@ describe('WorkflowRunContextPanel', () => {
 
   it('follows navigation between workflows and clears on the list', () => {
     const { navigateTo } = renderPanel();
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle sidebar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open sidebar' }));
     expect(screen.getByTestId('sidebar-state')).toHaveTextContent(
       'Workflow:open',
     );
@@ -152,7 +152,7 @@ describe('WorkflowRunContextPanel', () => {
     expect(screen.getByTestId('sidebar-state')).toHaveTextContent(
       'Workflow:closed',
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Toggle sidebar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open sidebar' }));
     expect(screen.getByText('Workflow surface inspector')).toHaveAttribute(
       'data-inspector-pathname',
       '/acme/moonrise/automation/workflows/workflow-2',

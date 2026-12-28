@@ -508,16 +508,6 @@ export class PublicService extends HTTPBaseService {
     return new Article(deserializeResource<Partial<Article>>(res.data));
   }
 
-  public async findPublicIngredientsPage(
-    query?: IQueryParams,
-  ): Promise<IPaginatedResponse<Ingredient>> {
-    return this.fetchPage('posts/ingredients', Ingredient, query);
-  }
-
-  public async getPublicIngredient(id: string): Promise<Ingredient | null> {
-    return this.fetchOne(`posts/ingredients/${id}`, Ingredient);
-  }
-
   /** `brandId` scopes the read to one creator: another brand's post is null. */
   public async getPublicPost(
     id: string,

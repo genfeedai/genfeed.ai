@@ -9,6 +9,7 @@ import { returnNotFound } from '@api/helpers/utils/response/response.util';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import {
   AssetCategory,
   AssetParent,
@@ -49,6 +50,7 @@ const PENDING_GENERATION_TTL_MS = 10 * 60 * 1000;
 @Injectable()
 export class OrganizationLogoGenerationService {
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly assetsService: AssetsService,
     private readonly loggerService: LoggerService,
     private readonly organizationsService: OrganizationsService,
@@ -67,6 +69,10 @@ export class OrganizationLogoGenerationService {
       return returnNotFound('Organization', organizationId);
     }
 
+    await this.generationKinds.assertGenerationKindAllowed(
+      organizationId,
+      'image',
+    );
     await this.assertNoPendingGeneration(organizationId);
 
     const description = await this.resolveDescription(organizationId);

@@ -814,7 +814,7 @@ describe('hosted SaaS cost hygiene contract', () => {
       /workers\s*=\s*\{[^}]*cpu = 512[^}]*mem = 2048[^}]*capacity_provider = "FARGATE_SPOT"/,
     );
     expect(locals).toMatch(
-      /files\s*=\s*\{[^}]*cpu = 512[^}]*mem = 2048[^}]*capacity_provider = "FARGATE_SPOT"/,
+      /files\s*=\s*\{[^}]*cpu = 4096[^}]*mem = 8192[^}]*capacity_provider = "FARGATE_SPOT"/,
     );
     expect(locals).toMatch(
       /mcp\s*=\s*\{[^}]*cpu = 256[^}]*mem = 512[^}]*capacity_provider = "FARGATE"/,

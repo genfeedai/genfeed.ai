@@ -1,24 +1,27 @@
 'use client';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   createLibraryBrowserRoute,
 } from '@genfeedai/contracts/constants';
 import type { BrandCharacterListItem } from '@genfeedai/contracts/interfaces';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
-import type { TableAction, TableColumn } from '@props/ui/display/table.props';
+import type {
+  TableAction,
+  TableColumn,
+  TableRowSidebar,
+} from '@props/ui/display/table.props';
 import CardIcon from '@ui/card/icon/CardIcon';
 import SharedCharacterBadge from '@ui/characters/SharedCharacterBadge';
-import { createSummaryRowSidebar } from '@ui/display/table/summary-row-sidebar';
 import AppTable from '@ui/display/table/Table';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { FolderOpen, Images, Plus, Share2, UserRound } from 'lucide-react';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import IngredientThumbnail from '@/components/ingredients/ingredient-thumbnail/IngredientThumbnail';
+import ReferenceDetails from '@/features/library/references/ReferenceDetails';
 import { useIngredientsById } from '@/hooks/media/use-ingredients-by-id';
 import type { CharactersTableProps } from '@/props/characters/characters-page.props';
 
@@ -202,94 +205,46 @@ export default function CharactersTable({
     ],
   );
 
-  const rowSidebar = useMemo(
-    () =>
-      createSummaryRowSidebar<BrandCharacterListItem>({
-        getBadges: (character) =>
-          character.isGranted ? (
-            <Badge icon={<Share2 />}>
-              {translate('grants.grantedByBadge', {
-                organization: character.grantedByOrganizationName ?? '',
-              })}
-            </Badge>
-          ) : character.isShared ? (
-            <SharedCharacterBadge character={character} />
-          ) : null,
-        getFacts: (character) => [
-          {
-            id: 'references',
-            label: translate('references.column'),
-            value:
-              character.referenceIngredientIds.length === 0
-                ? translate('references.empty')
-                : character.referenceIngredientIds.length,
-          },
-          {
-            id: 'availability',
-            label: translate('availability.column'),
-            value:
-              character.isGranted || character.isShared
-                ? undefined
-                : translate('availability.modes.owningBrand.label'),
-          },
-        ],
-        getId: (character) => character.id,
-        getSubtitle: (character) =>
-          character.handle ? `@${character.handle}` : undefined,
-        getTitle: (character) => character.label,
-        kind: 'record',
-        renderExtra: (character) => (
-          <div className="flex flex-col items-start gap-2">
-            {canManageCharacter(character) ? (
-              <Button
-                icon={<Images className="size-3.5" />}
-                label={translate('references.manageFor', {
-                  name: character.label,
-                })}
-                onClick={() => onManageReferences(character)}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.SECONDARY}
-              />
-            ) : null}
-            {canManageSharing && canManageCharacter(character) ? (
-              <Button
-                icon={<Share2 className="size-3.5" />}
-                label={translate('availability.manageFor', {
-                  name: character.label,
-                })}
-                onClick={() => onManageAvailability(character)}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.SECONDARY}
-              />
-            ) : null}
-            <Button
-              asChild
-              icon={<FolderOpen className="size-3.5" />}
-              size={ButtonSize.SM}
-              variant={ButtonVariant.SECONDARY}
-            >
-              <Link
-                href={href(
-                  createLibraryBrowserRoute(APP_ROUTES.LIBRARY.ASSETS, {
-                    characters: [character.id],
-                  }),
-                )}
-              >
-                {translate('list.viewInLibraryFor', { name: character.label })}
-              </Link>
-            </Button>
-          </div>
-        ),
-      }),
-    [
-      canManageCharacter,
-      canManageSharing,
-      href,
-      onManageAvailability,
-      onManageReferences,
-      translate,
-    ],
-  );
+  const renderAvailability = (character: BrandCharacterListItem) =>
+    character.isGranted ? (
+      <Badge icon={<Share2 />}>
+        {translate('grants.grantedByBadge', {
+          organization: character.grantedByOrganizationName ?? '',
+        })}
+      </Badge>
+    ) : character.isShared ? (
+      <SharedCharacterBadge character={character} />
+    ) : (
+      translate('availability.modes.owningBrand.label')
+    );
+
+  const rowSidebar: TableRowSidebar<BrandCharacterListItem> = {
+    getId: (character) => character.id,
+    getTitle: (character) => character.label,
+    hasOwnTitle: true,
+    kind: 'character',
+    render: (character) => {
+      const canManage = canManageCharacter(character);
+      return (
+        <ReferenceDetails
+          availability={renderAvailability(character)}
+          characterId={character.id}
+          coverIngredientId={character.avatarIngredientId}
+          handle={character.handle}
+          label={character.label}
+          onManageAvailability={
+            canManage && canManageSharing
+              ? () => onManageAvailability(character)
+              : undefined
+          }
+          onManageReferences={
+            canManage ? () => onManageReferences(character) : undefined
+          }
+          referenceIngredientIds={character.referenceIngredientIds}
+        />
+      );
+    },
+  };
 
   return (
     <AppTable<BrandCharacterListItem>

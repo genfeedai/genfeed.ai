@@ -26,6 +26,11 @@ import { assertRedactedVideoGenerationBriefEvidence } from '@api/services/genera
 import inputSchema from '@api/services/prompt-builder/builders/replicate/fixtures/kling-v4.5-preview.input.json';
 import { buildGenericVideoPrompt } from '@api/services/prompt-builder/builders/replicate/replicate-generic-video.util';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
+import type {
+  GenerationKind,
+  GenerationKindAccessService,
+} from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import {
   IngredientCategory,
   IngredientOrigin,
@@ -147,6 +152,7 @@ function createWorld() {
     character: noCharacterAdmission(),
     enhance: (prompt: string) => prompt,
     isClaimLost: false,
+    kindsOff: [] as GenerationKind[],
     lostCharacters: new Set<string>(),
     privateModels: new Map<string, string>(),
     select: (_asked: {
@@ -265,6 +271,7 @@ function createWorld() {
     testMediaTaskModel(),
     {
       resolveCharacterHandles: async () => ({
+        characters: [],
         resolvedIngredientIds: [],
         unresolvedHandles: [],
       }),
@@ -436,6 +443,13 @@ function createWorld() {
     unused,
   );
   const service = new VideoGenerationService(
+    {
+      assertGenerationKindAllowed: (organizationId, ...kinds) =>
+        generationKindsWithOff(...world.kindsOff).assertGenerationKindAllowed(
+          organizationId,
+          ...kinds,
+        ),
+    } as GenerationKindAccessService,
     completionService,
     creditsService,
     executionService,
@@ -965,6 +979,39 @@ describe('VideoGenerationService', () => {
         });
         expect([world.jobs, world.videos]).toEqual([[], []]);
       });
+    });
+  });
+
+  describe('when video generation is off', () => {
+    const refusal = { kind: 'video', status: 403 };
+
+    it.each([
+      ['a registered model', KLING],
+      ['a Crun model', 'crun/some-video'],
+    ])('refuses %s before anything starts', async (_, model) => {
+      const world = createWorld();
+      world.kindsOff.push('video');
+
+      await expect(world.generate({ model })).rejects.toMatchObject(refusal);
+
+      expectNothingStarted(world);
+      expect(world.crunJobs).toEqual([]);
+      expect(world.enhancements).toEqual([]);
+    });
+
+    it('still returns the video a provider already accepted', async () => {
+      const world = createWorld();
+      const card = {
+        sourceActionId: 'generation-card',
+        waitForCompletion: false,
+      };
+      await world.generate(card);
+      world.kindsOff.push('video');
+
+      await expect(world.generate(card)).resolves.toMatchObject({
+        data: { id: 'video-1' },
+      });
+      expect(world.jobs).toHaveLength(1);
     });
   });
 
@@ -1592,6 +1639,7 @@ function createCoordinator(
     user: { organizationId: ORG },
   });
   const service = new VideoGenerationService(
+    generationKindsWithOff(),
     {
       complete: async () => {
         steps.push('complete');

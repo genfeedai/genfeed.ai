@@ -4,6 +4,7 @@ import type { PrepareCrunGenerationIntentProps } from '@/features/studio/props/s
 export function prepareCrunGenerationIntent({
   document,
   existingReferenceIds,
+  modelLimit,
   prompt,
   resolvePromptCommands,
   resolveCharacterMentions,
@@ -12,6 +13,7 @@ export function prepareCrunGenerationIntent({
   const prepared = resolveCharacterMentions({
     document,
     existingReferenceIds,
+    ...(modelLimit ? { modelLimit } : {}),
     text: content,
   });
   return { ...prepared, skillSlugs };

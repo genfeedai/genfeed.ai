@@ -1,6 +1,7 @@
 import { MembersModule } from '@api/collections/members/members.module';
 import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { NotificationsPublisherModule } from '@api/services/notifications/publisher/notifications-publisher.module';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { redactSensitiveString } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import { ConfigModule } from '@libs/config/config.module';
@@ -71,6 +72,7 @@ export class AxiosErrorInterceptorSetup implements OnModuleInit {
     HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS }),
     MembersModule,
     NotificationsPublisherModule,
+    GenerationKindAccessService,
     SharedService,
   ],
   imports: [
@@ -79,6 +81,10 @@ export class AxiosErrorInterceptorSetup implements OnModuleInit {
     MembersModule,
     NotificationsPublisherModule,
   ],
-  providers: [AxiosErrorInterceptorSetup, SharedService],
+  providers: [
+    AxiosErrorInterceptorSetup,
+    GenerationKindAccessService,
+    SharedService,
+  ],
 })
 export class SharedModule {}

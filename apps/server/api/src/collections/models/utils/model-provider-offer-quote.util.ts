@@ -9,6 +9,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   HEYGEN_VIDEO_OFFER,
   isRetiredGenerationModel,
+  isStandbyOffer,
   KLING_45_OFFER,
   LYRIA_PRO_OFFER,
   REVIEWED_MEDIA_OFFERS,
@@ -109,11 +110,14 @@ export async function findModelProviderOfferQuote(
   const candidates: {
     profile: RoutedPricingProfile;
     cost: number;
+    isStandby: boolean;
     priority: number;
     id: string;
   }[] = [];
+  let isMainOfferOpen = false;
   for (const offer of model.providerOffers) {
     const source = offer.executionModel;
+    const isStandby = isStandbyOffer(model.key, source.key);
     if (
       ![
         ...(model.category === 'video' ? ['beatapi'] : []),
@@ -140,6 +144,7 @@ export async function findModelProviderOfferQuote(
       (model.pinnedProvider && model.pinnedProvider !== source.provider)
     )
       continue;
+    if (!isStandby) isMainOfferOpen = true;
     const profile = projectModelBillablePricingProfile(
       source,
       source.providerContracts,
@@ -181,6 +186,7 @@ export async function findModelProviderOfferQuote(
     candidates.push({
       id: offer.id,
       priority: offer.priority,
+      isStandby,
       cost: kling
         ? kling45VendorCost(priced.snapshot, priced.snapshot.providerCostUsd)
         : priced.snapshot.providerCostUsd,
@@ -200,12 +206,15 @@ export async function findModelProviderOfferQuote(
   }
   candidates.sort(
     (left, right) =>
+      Number(left.isStandby) - Number(right.isStandby) ||
       left.cost - right.cost ||
       left.priority - right.priority ||
       left.id.localeCompare(right.id),
   );
-  if (!candidates[0]) throw unavailable();
   const selected = candidates[0];
+  // A standby price must not replace a main offer that is on but has no price
+  // for this request: the customer would silently pay the other provider's rate.
+  if (!selected || (selected.isStandby && isMainOfferOpen)) throw unavailable();
   const fallback = candidates.find(
     (candidate) => candidate.profile.provider !== selected.profile.provider,
   );

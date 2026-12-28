@@ -25,8 +25,10 @@ export const issueStatusText: Record<string, string> = {
   blocked: 'text-destructive',
   cancelled: 'text-muted-foreground',
   done: 'text-success',
+  failed: 'text-destructive',
   in_progress: 'text-warning',
   in_review: 'text-info',
+  pending: 'text-warning',
   todo: 'text-info',
 };
 

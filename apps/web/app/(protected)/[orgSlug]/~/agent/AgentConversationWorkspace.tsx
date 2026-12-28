@@ -1,7 +1,5 @@
 'use client';
 
-import { useAgentOutputHost } from '@contexts/ui/agent-output-host-context';
-import { useContextSidebar } from '@contexts/ui/context-sidebar-context';
 import { useCurrentUser } from '@contexts/user/user-context/user-context';
 import {
   AgentThreadOpenProvider,
@@ -9,39 +7,27 @@ import {
   useAgentChatStore,
 } from '@genfeedai/agent';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
-import type { AgentOutputTabDefinition } from '@props/ui/agent-output-shell.props';
-import AgentOutputLayout from '@ui/layout/agent-output-layout/AgentOutputLayout';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
-import { useCallback, useMemo, useState } from 'react';
-import { ShellPanelToggle } from '@/components/shell/topbar-leading/shell-panel-toggle.context';
+import { useCallback } from 'react';
 import { useAgentThreadDirectory } from '@/components/workspace-shell/agent-thread-directory.provider';
-import { isThreadOutputsSelection } from '@/components/workspace-shell/use-output-context-open';
 import type { AgentConversationWorkspaceProps } from '@/features/agents/props/agent-conversation-workspace.props';
 import { AgentWorkspacePageShell } from './AgentWorkspacePageShell';
 import { useAgentWorkspace } from './agent-workspace-context';
-import { publishPagePanelWidth } from './publish-page-panel-width.util';
 import { useMasterThread } from './use-master-thread';
-
-const CONTEXT_TAB_ID = 'context';
-const CLOSED_TAB_ID = 'closed';
 
 /**
  * The agent page: the picked conversation fills it. The sidebar lists the
- * assistant and the threads, from the same directory this page reads.
+ * assistant and the threads, from the same directory this page reads. What the
+ * thread made and its context are the Details tab of the shell's side panel.
  */
 export function AgentConversationWorkspace({
   kind,
   threadId,
 }: AgentConversationWorkspaceProps) {
-  const translate = useTranslations('common.agentOutput');
-  const translateWorkspace = useTranslations('common.agentWorkspace');
   const { push } = useRouter();
   const { orgSlug } = useOrgUrl();
   const { currentUser } = useCurrentUser();
   const { agentApiService, isLoaded } = useAgentWorkspace();
-  const host = useAgentOutputHost();
-  const contextSidebar = useContextSidebar();
   const threads = useAgentChatStore((state) => state.threads);
   const { hasFailed, isLoading, masterThreadId } = useMasterThread(
     agentApiService,
@@ -49,51 +35,11 @@ export function AgentConversationWorkspace({
     orgSlug,
   );
   const { buildThreadHref, resolution } = useAgentThreadDirectory();
-  const [isExpanded, setIsExpanded] = useState(false);
 
   const isAssistant = kind === 'assistant';
-  const onCloseContext = host?.onCloseContext;
-  const onOpenContext = host?.onOpenContext;
-  const isOpen = Boolean(host?.isContextOpen);
-
-  const hasThreadOutputsSelection = isThreadOutputsSelection(
-    contextSidebar?.selection ?? null,
-  );
-
   const openThread = useCallback(
     (nextThreadId: string) => push(buildThreadHref(nextThreadId)),
     [buildThreadHref, push],
-  );
-
-  const togglePanel = () => {
-    if (isOpen) {
-      onCloseContext?.();
-      setIsExpanded(false);
-      return;
-    }
-    onOpenContext?.();
-  };
-
-  const contextPanel = host?.contextPanel ?? null;
-  const tabs = useMemo<AgentOutputTabDefinition[]>(
-    () => [
-      {
-        content: (
-          <div
-            data-output-empty="true"
-            data-testid="agent-right-column-closed"
-          />
-        ),
-        id: CLOSED_TAB_ID,
-        label: translate('output'),
-      },
-      {
-        content: contextPanel,
-        id: CONTEXT_TAB_ID,
-        label: translate(hasThreadOutputsSelection ? 'output' : 'context'),
-      },
-    ],
-    [contextPanel, hasThreadOutputsSelection, translate],
   );
 
   const showStartScreen =
@@ -106,43 +52,20 @@ export function AgentConversationWorkspace({
   return (
     <AgentThreadOpenProvider value={openThread}>
       <AgentThreadResolutionProvider value={resolution}>
-        <ShellPanelToggle
-          collapseLabel={translateWorkspace('hideOutputs')}
-          expand={{
-            collapseLabel: translate('collapseOutput'),
-            expandLabel: translate('expandOutput'),
-            isExpanded,
-            onToggle: () => setIsExpanded((current) => !current),
-          }}
-          expandLabel={translateWorkspace('showOutputs')}
-          isCollapsed={!isOpen}
-          onToggle={togglePanel}
-        />
-        <AgentOutputLayout
-          activeTabId={isOpen ? CONTEXT_TAB_ID : CLOSED_TAB_ID}
-          agent={
-            isAssistantPending ? null : (
-              <AgentWorkspacePageShell
-                showStartScreen={showStartScreen}
-                threadId={
-                  isAssistant ? (masterThreadId ?? undefined) : threadId
-                }
-              />
-            )
-          }
-          isFullHeight
-          isOutputExpanded={isExpanded && isOpen}
-          labels={{
-            agent: translate('agent'),
-            collapseOutput: translate('collapseOutput'),
-            expandOutput: translate('expandOutput'),
-            output: translate('output'),
-            resizePanes: translate('resizePanes'),
-          }}
-          narrowView={isOpen ? 'output' : 'agent'}
-          outputPaneRef={publishPagePanelWidth}
-          tabs={tabs}
-        />
+        {/* A full-height page runs up behind the shell's clear top bar and
+            starts its content below it. */}
+        <div
+          className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background md:pt-[var(--shell-page-clearance,0px)]"
+          data-full-height="true"
+          data-testid="agent-conversation-page"
+        >
+          {isAssistantPending ? null : (
+            <AgentWorkspacePageShell
+              showStartScreen={showStartScreen}
+              threadId={isAssistant ? (masterThreadId ?? undefined) : threadId}
+            />
+          )}
+        </div>
       </AgentThreadResolutionProvider>
     </AgentThreadOpenProvider>
   );

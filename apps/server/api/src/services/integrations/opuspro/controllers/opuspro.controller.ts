@@ -10,6 +10,7 @@ import {
 } from '@api/services/integrations/_shared/serialize-provider-catalog';
 import { OpusProGenerateVideoDto } from '@api/services/integrations/opuspro/dto/opuspro-generate-video.dto';
 import { OpusProService } from '@api/services/integrations/opuspro/services/opuspro.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -52,6 +53,7 @@ export class OpusProController {
   private readonly constructorName: string = String(this.constructor.name);
 
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly loggerService: LoggerService,
     private readonly opusProService: OpusProService,
   ) {}
@@ -126,6 +128,11 @@ export class OpusProController {
   ): Promise<OpusProGenerateResponse> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url);
+
+    await this.generationKinds.assertGenerationKindAllowed(
+      user.organizationId,
+      'video',
+    );
 
     try {
       const videoId = await this.opusProService.generateVideo(

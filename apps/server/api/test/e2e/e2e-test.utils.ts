@@ -426,7 +426,6 @@ export const createTestOrganizationSetting = (
   isVoiceControlEnabled: true,
   isWatermarkEnabled: true,
   isWebhookEnabled: false,
-  isWhitelabelEnabled: false,
   organizationId: generateIdString(),
   quotaInstagram: 100,
   quotaTiktok: 100,

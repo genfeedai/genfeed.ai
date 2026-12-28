@@ -6,6 +6,7 @@ import { VideoGenerationDispatchClaimService } from '@api/collections/videos/ser
 import { VideoGenerationExecutionService } from '@api/collections/videos/services/video-generation-execution.service';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { IngredientStatus } from '@genfeedai/contracts';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import { PrismaClient } from '@genfeedai/prisma';
@@ -246,6 +247,7 @@ describe('durable video dispatch ownership', () => {
         durableClaims,
       );
       return new VideoGenerationService(
+        generationKindsWithOff(),
         {} as never,
         { ensureDeferredCredits: async () => undefined } as never,
         execution,
