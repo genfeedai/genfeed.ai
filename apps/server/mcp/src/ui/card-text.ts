@@ -509,7 +509,15 @@ export function toolDataText(
           restorer(data),
         )
       : wholeText(name, data);
-  const main = [body, ...otherLinks(data, body)].filter(Boolean).join('\n');
+  // What was left out or changed; a card has no field for it.
+  const notice = text(record(data), 'notice');
+  const main = [
+    body,
+    notice && !body.includes(notice) ? notice : '',
+    ...otherLinks(data, body),
+  ]
+    .filter(Boolean)
+    .join('\n');
   return (
     [main, ...(EXTRA_TEXT[name]?.(record(data), data) ?? [])]
       .filter(Boolean)

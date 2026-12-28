@@ -58,6 +58,8 @@ import { useStudioStarterIdea } from '@/features/studio/playground/hooks/useStud
 import { useStudioSubmit } from '@/features/studio/playground/hooks/useStudioSubmit';
 import { useStudioUploadActions } from '@/features/studio/playground/hooks/useStudioUploadActions';
 import { useStudioVoiceInput } from '@/features/studio/playground/hooks/useStudioVoiceInput';
+import { resolveCharacterModelLimit } from '@/features/studio/playground/utils/character-model-limit';
+import { resolveModelKey } from '@/features/studio/playground/utils/studio-playground-settings';
 import {
   pickStarterCharacter,
   pickStarterProductReference,
@@ -441,6 +443,14 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     setIsContentLibraryOpen,
     setType,
   });
+  const characterModelLimit = useMemo(
+    () =>
+      resolveCharacterModelLimit(
+        resolveModelKey(settings, models, capabilities.hasModelSelection),
+        models,
+      ),
+    [capabilities.hasModelSelection, models, settings],
+  );
   const {
     crunModel,
     crunPreparedIntent,
@@ -450,6 +460,7 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
   } = useStudioCrunQuote({
     brandId,
     characterMentions,
+    characterModelLimit,
     crunRestoreStatus,
     hasKnowledgeSelection,
     isUploading,
@@ -476,6 +487,7 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     attachedReferenceSources,
     brandReferences: brandDefaults.request,
     cancelJob,
+    characterModelLimit,
     clearAttachments,
     crunModel,
     crunQuote,

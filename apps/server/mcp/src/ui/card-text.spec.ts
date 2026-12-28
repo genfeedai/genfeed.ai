@@ -3,6 +3,22 @@ import { dataToolResult, toolDataText } from '@mcp/ui/card-text';
 
 const ID = '3f2b8c1d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 
+describe('generation notice', () => {
+  it.each(['generate', 'generate_media'])(
+    'says which character pictures %s did not send',
+    (tool) => {
+      const notice =
+        'The model takes 2 reference images here, so 2 of 3 pictures of @anna were sent.';
+      const shown = toolDataText(
+        { id: ID, kind: 'image', notice, status: 'processing' },
+        tool,
+      );
+
+      expect(shown.split(notice)).toHaveLength(2);
+    },
+  );
+});
+
 describe('visual code catalog text', () => {
   const available = {
     creditsPerSecond: 0.4,

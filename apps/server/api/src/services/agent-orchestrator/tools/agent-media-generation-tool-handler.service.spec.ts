@@ -173,7 +173,9 @@ describe('FLUX generation source admission', () => {
       handles: ['character'],
       personasService: {
         resolveCharacterHandles: async () => ({
-          resolvedIngredientIds: ['character-image'],
+          characters: [
+            { handle: 'character', ingredientIds: ['character-image'] },
+          ],
           unresolvedHandles: [],
         }),
       },
@@ -191,7 +193,7 @@ describe('FLUX generation source admission', () => {
       handles: ['character'],
       personasService: {
         resolveCharacterHandles: async () => ({
-          resolvedIngredientIds: [references[0]],
+          characters: [{ handle: 'character', ingredientIds: [references[0]] }],
           unresolvedHandles: [],
         }),
       },
@@ -210,7 +212,7 @@ describe('FLUX generation source admission', () => {
       handles: ['anna'],
       personasService: {
         resolveCharacterHandles: async () => ({
-          resolvedIngredientIds: characterImages,
+          characters: [{ handle: 'anna', ingredientIds: characterImages }],
           unresolvedHandles: [],
         }),
       },
@@ -224,38 +226,133 @@ describe('FLUX generation source admission', () => {
 });
 
 describe('character references across handles', () => {
-  it('keeps earlier handles first and caps the flat list by the model limit', async () => {
+  const pictures = (name: string, count: number) =>
+    Array.from({ length: count }, (_, index) => `${name}-${index}`);
+  const personasService = (characters: Record<string, number>) => ({
+    resolveCharacterHandles: async () => ({
+      characters: Object.entries(characters).map(([handle, count]) => ({
+        handle,
+        ingredientIds: pictures(handle, count),
+      })),
+      unresolvedHandles: [],
+    }),
+  });
+
+  it('never lets a character with many pictures push out the next one', async () => {
     const result = await resolveGenerationReferences({
       ctx: context,
       handles: ['anna', 'bob'],
-      personasService: {
+      personasService: personasService({ anna: 14, bob: 2 }),
+    });
+    expect(result.references).toEqual([
+      ...pictures('anna', 6),
+      ...pictures('bob', 2),
+    ]);
+    expect(result.notices).toEqual([
+      'The model takes 8 reference images here, so 6 of 14 pictures of @anna were sent.',
+    ]);
+  });
+
+  it('says nothing when every picture fits', async () => {
+    const result = await resolveGenerationReferences({
+      ctx: context,
+      handles: ['anna', 'bob'],
+      personasService: personasService({ anna: 3, bob: 2 }),
+    });
+    expect(result.references).toEqual([
+      ...pictures('anna', 3),
+      ...pictures('bob', 2),
+    ]);
+    expect(result.notices).toEqual([]);
+  });
+
+  it('reports the caller images a one-image model has no room for', async () => {
+    const result = await resolveGenerationReferences({
+      ctx: context,
+      explicitReferences: ['product'],
+      handles: ['anna'],
+      modelKey: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_KONTEXT_PRO,
+      personasService: personasService({ anna: 2 }),
+    });
+    expect(result.references).toEqual(['anna-0']);
+    expect(result.notices).toEqual([
+      'The model takes 1 reference image here, so 1 of 2 pictures of @anna was sent.',
+      'The model takes 1 reference image here, so 1 of your other reference images was not sent.',
+    ]);
+  });
+});
+
+describe('character pictures of a generated video', () => {
+  function createService(
+    savedModel: string | undefined,
+    { pictureCount }: { pictureCount: number },
+  ) {
+    const generateVideo = vi.fn(async (_input: unknown) => ({
+      id: 'video-1',
+      status: 'processing',
+    }));
+    const service = new AgentMediaAssetGenerationService(
+      { error: vi.fn(), warn: vi.fn() } as never,
+      { ingredientsEndpoint: 'https://cdn.example.com/ingredients' } as never,
+      { generateVideo } as never,
+      {
+        checkOnboardingStatus: async () => ({ nextActions: [] }),
+        completeJourneyMission: async () => undefined,
+      } as never,
+      { findOne: async () => ({ id: context.brandId }) } as never,
+      testMediaTaskModel({ 'image-to-video': savedModel, video: savedModel }),
+      undefined,
+      {
         resolveCharacterHandles: async () => ({
-          resolvedIngredientIds: [
-            'anna-0',
-            'anna-1',
-            'anna-2',
-            'anna-3',
-            'anna-4',
-            'anna-5',
-            'bob-0',
-            'bob-1',
-            'bob-2',
+          characters: [
+            {
+              handle: 'anna',
+              ingredientIds: Array.from(
+                { length: pictureCount },
+                (_, index) => `anna-${index}`,
+              ),
+            },
           ],
           unresolvedHandles: [],
         }),
-      },
-    });
-    expect(result.error).toBeUndefined();
-    expect(result.references).toEqual([
+      } as never,
+    );
+    return { generateVideo, service };
+  }
+
+  it('says which pictures the saved default model had no room for', async () => {
+    const { generateVideo, service } = createService(
+      MODEL_KEYS.REPLICATE_MINIMAX_HAILUO_2_3,
+      { pictureCount: 3 },
+    );
+
+    const result = await service.generateVideo(
+      { characterHandles: ['anna'], prompt: 'Anna waves' },
+      context,
+    );
+
+    expect(result.success).toBe(true);
+    expect(result.data?.notice).toBe(
+      'The model takes 1 reference image here, so 1 of 3 pictures of @anna was sent.',
+    );
+    expect(JSON.stringify(generateVideo.mock.calls[0]?.[0])).toContain(
       'anna-0',
+    );
+    expect(JSON.stringify(generateVideo.mock.calls[0]?.[0])).not.toContain(
       'anna-1',
-      'anna-2',
-      'anna-3',
-      'anna-4',
-      'anna-5',
-      'bob-0',
-      'bob-1',
-    ]);
+    );
+  });
+
+  it('adds no notice when every picture was sent', async () => {
+    const { service } = createService(undefined, { pictureCount: 1 });
+
+    const result = await service.generateVideo(
+      { characterHandles: ['anna'], prompt: 'Anna waves' },
+      context,
+    );
+
+    expect(result.success).toBe(true);
+    expect(result.data).not.toHaveProperty('notice');
   });
 });
 
