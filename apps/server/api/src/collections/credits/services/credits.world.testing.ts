@@ -62,6 +62,14 @@ const RELATIONS = {
   ingredient: {
     metadata: { from: 'metadataId', table: 'metadata', to: 'id' },
   },
+  metadata: {
+    ingredients: {
+      from: 'id',
+      isMany: true,
+      table: 'ingredient',
+      to: 'metadataId',
+    },
+  },
   organization: {
     billingAccount,
     billingAccountLinks: {
