@@ -130,6 +130,7 @@ export class ReferralsController {
   }
 
   @Get('admin/rewards')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RolesDecorator('superadmin')
   @RateLimit({ limit: 60, scope: 'user', windowMs: 60_000 })
   async listAdmin(

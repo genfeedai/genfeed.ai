@@ -92,6 +92,7 @@ describe('AssetsController', () => {
           provide: NotificationsPublisherService,
           useValue: mockNotificationsPublisherService,
         },
+        { provide: RolesGuard, useValue: { assertRoles: async () => true } },
       ],
     })
       .overrideGuard(BetterAuthGuard)

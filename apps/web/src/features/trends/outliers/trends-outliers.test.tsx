@@ -3,12 +3,14 @@ import '@testing-library/jest-dom/vitest';
 import { Platform } from '@genfeedai/contracts';
 import type {
   NicheCaptionOpenings,
+  OutlierFormats,
   OutlierLibraryPostResponse,
 } from '@genfeedai/contracts/interfaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   brandNiche: null as string | null,
+  formats: { analysedCount: 0, groups: [] } as OutlierFormats,
   openings: null as NicheCaptionOpenings | null,
   listPosts: vi.fn(),
   openRemix: vi.fn().mockResolvedValue(undefined),
@@ -58,6 +60,7 @@ vi.mock('@hooks/auth/use-authed-query/use-authed-query', () => ({
       data: {
         captionOpenings: mocks.openings,
         docs: mocks.posts,
+        formats: mocks.formats,
         limit: 100,
         page: 1,
         total: mocks.posts.length,
@@ -107,6 +110,7 @@ function post(
   overrides: Partial<OutlierLibraryPostResponse> = {},
 ): OutlierLibraryPostResponse {
   return {
+    breakdown: null,
     captionExcerpt: `Caption ${id}`,
     comments: null,
     countsReadAt: '2026-11-27T06:00:00.000Z',
@@ -148,6 +152,7 @@ describe('TrendsOutliers', () => {
     mocks.params = {};
     mocks.brandNiche = null;
     mocks.openings = null;
+    mocks.formats = { analysedCount: 0, groups: [] };
     mocks.posts = [
       post('a'),
       post('b', {
@@ -170,6 +175,76 @@ describe('TrendsOutliers', () => {
     expect(
       screen.getByText(/the median of their last 20 posts/),
     ).toBeInTheDocument();
+  });
+
+  it('lists formats and names the format of each watched post', () => {
+    mocks.params = { videoFormat: 'demo,made_up' };
+    mocks.formats = {
+      analysedCount: 5,
+      groups: [
+        {
+          creatorCount: 4,
+          examples: [
+            {
+              caption: 'Edit',
+              countsReadAt: '2026-12-26T00:00:00Z',
+              creator: 'pixel',
+              id: 'one',
+              multiple: 11,
+              url: 'https://example.test/one',
+            },
+          ],
+          format: 'demo',
+          medianMultiple: 11.2,
+        },
+      ],
+    };
+    const analysedAt = '2026-12-26T00:00:00Z';
+    mocks.posts = [
+      post('a', {
+        breakdown: {
+          analysedAt,
+          format: 'demo',
+          guess: { whyItWorks: 'The result comes first.' },
+          seen: { opening: 'The result', pacing: 'Fast', structure: [] },
+          status: 'analysed',
+        },
+      }),
+      post('b', {
+        breakdown: {
+          analysedAt,
+          format: null,
+          guess: null,
+          seen: null,
+          status: 'not_analysed',
+        },
+      }),
+      post('c'),
+    ];
+    render(<TrendsOutliers sourceFacet={sourceFacet} title="Trends" />);
+
+    const formats = screen.getByRole('table', { name: 'Formats' });
+    expect(within(formats).getByText('Demo')).toBeInTheDocument();
+    expect(
+      within(formats).getByRole('link', { name: '@pixel' }),
+    ).toHaveAttribute('href', 'https://example.test/one');
+    expect(screen.getByText(/AI watched 5 videos/)).toBeInTheDocument();
+    const rowOf = (id: string) =>
+      within(screen.getByRole('row', { name: new RegExp(`Caption ${id}`) }));
+    expect(rowOf('a').getAllByText('Demo').length).toBeGreaterThan(0);
+    expect(rowOf('b').getAllByText('Not analysed').length).toBeGreaterThan(0);
+    expect(rowOf('c').queryByText('Not analysed')).toBeNull();
+    expect(mocks.listPosts.mock.lastCall?.[0]).toMatchObject({
+      videoFormat: ['demo'],
+    });
+  });
+
+  it('says so when no format has enough creators', () => {
+    render(<TrendsOutliers sourceFacet={sourceFacet} title="Trends" />);
+    expect(
+      screen.getByText(/No format appears across 3 different creators/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: 'Formats' })).toBeNull();
   });
 
   it('distinguishes no niche from too few independent creators', () => {
@@ -431,9 +506,12 @@ describe('TrendsOutliers', () => {
         'Pets',
       ),
     ).toBeInTheDocument();
+    // One dash for the niche, one for the format nobody has read yet.
     expect(
-      within(screen.getByRole('row', { name: /Caption plain/ })).getByText('–'),
-    ).toBeInTheDocument();
+      within(screen.getByRole('row', { name: /Caption plain/ })).getAllByText(
+        '–',
+      ),
+    ).toHaveLength(2);
   });
 
   it('shows what the server returned and hides the original link when the stored link is not a web page', () => {

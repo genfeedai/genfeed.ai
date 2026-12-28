@@ -87,10 +87,8 @@ export class UsersController {
   ) {}
 
   private isActiveSubscriptionStatus(value: unknown): boolean {
-    return (
-      value === SubscriptionStatus.ACTIVE ||
-      value === SubscriptionStatus.TRIALING
-    );
+    const { ACTIVE, TRIALING } = SubscriptionStatus;
+    return value === ACTIVE || value === TRIALING;
   }
 
   private canAccessUser(targetUserId: string, currentUser: User): boolean {
@@ -142,6 +140,7 @@ export class UsersController {
   }
 
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @SetMetadata('roles', ['superadmin'])
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findAll(
@@ -198,8 +197,7 @@ export class UsersController {
 
     const hasAccessByEntitlement =
       getIsSuperAdmin(user, request) ||
-      subscriptionStatus === SubscriptionStatus.ACTIVE ||
-      subscriptionStatus === SubscriptionStatus.TRIALING ||
+      this.isActiveSubscriptionStatus(subscriptionStatus) ||
       hasActiveDbSubscription;
 
     let data = await this.usersService.findOne({
@@ -486,6 +484,7 @@ export class UsersController {
   }
 
   @Get(':userId')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @SetMetadata('roles', ['superadmin'])
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findOne(@Req() request: Request, @Param('userId') userId: string) {

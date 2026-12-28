@@ -90,6 +90,7 @@ function setup() {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
   );
   return { controller, removed };
 }

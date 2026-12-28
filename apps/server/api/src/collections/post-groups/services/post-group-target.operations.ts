@@ -6,7 +6,9 @@ import type {
 } from '@api/collections/post-groups/services/post-group.types';
 import {
   assertRecoverySchedule,
+  changesApprovedVersion,
   resolveManualRetry,
+  startsSchedule,
 } from '@api/collections/post-groups/services/post-group-approvals.util';
 import {
   syncAttachmentPostsAfterUpdate,
@@ -595,13 +597,8 @@ export async function updatePostGroupTarget(
   const result = await dependencies.prisma.$transaction((tx) =>
     updateTargetInTransaction(tx, { ...params, groupId }, input, dependencies),
   );
-  if (
-    input.attachments !== undefined ||
-    input.scheduledDate !== undefined ||
-    input.settings !== undefined ||
-    input.timezone !== undefined ||
-    input.visibility !== undefined
-  ) {
+  const isEdit = changesApprovedVersion(input);
+  if (isEdit || startsSchedule(input, result.previousState)) {
     await reapproveAndRecordPause(
       {
         postLifecycleService: dependencies.postLifecycleService,
@@ -609,6 +606,7 @@ export async function updatePostGroupTarget(
       },
       {
         groupId,
+        isEdit,
         manualRetry: Boolean(result.manualRetryApproval),
         organizationId: params.organizationId,
         release: result.release,
@@ -726,20 +724,19 @@ async function updateTargetInTransaction(
     });
   }
 
-  if (rescheduling || alignedInput.attachments !== undefined) {
-    await syncAttachmentPostsAfterUpdate(tx, {
-      editableStates: GROUP_ACTION_STATES,
-      groupId: group.id,
-      input: alignedInput,
-      organizationId: params.organizationId,
-      persistenceService: dependencies.persistenceService,
-      targetId: existing.id,
-      userId: params.userId,
-    });
-  }
+  await syncAttachmentPostsAfterUpdate(tx, {
+    editableStates: GROUP_ACTION_STATES,
+    groupId: group.id,
+    input: alignedInput,
+    organizationId: params.organizationId,
+    persistenceService: dependencies.persistenceService,
+    targetId: existing.id,
+    userId: params.userId,
+  });
 
   return {
     manualRetryApproval,
+    previousState: existing.targetExecutionState,
     release: await dependencies.persistenceService.hydrateWithDerivedStatus(
       tx,
       params.organizationId,

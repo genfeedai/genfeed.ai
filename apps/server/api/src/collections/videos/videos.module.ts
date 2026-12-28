@@ -103,9 +103,9 @@ import { Module } from '@nestjs/common';
   ],
   exports: [
     VideoExtensionExecutionService,
-    FalVideoGenerationProviderAdapter,
     LiveSessionCreditsService,
     VideoGenerationCreditsService,
+    VideoGenerationProviderDispatchService,
     VideoGenerationService,
     VideoMergeOrchestrationService,
     VideoProvenanceService,

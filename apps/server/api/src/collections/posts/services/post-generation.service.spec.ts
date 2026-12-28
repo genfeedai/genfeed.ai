@@ -150,6 +150,17 @@ describe('writing the new text', () => {
       expect(user).toContain('Tone: professional');
     });
 
+    it('gives it the text as it was written, not escaped for HTML', async () => {
+      const description = `Don't say "R&D" <3 = win`;
+      const prompt = `Keep "R&D" & the <3`;
+
+      await rewrite({ description }, { prompt });
+
+      const [{ user }] = world.requests;
+      expect(user).toContain(`Current post:\n${description}\n`);
+      expect(user).toContain(`Request:\n${prompt}\n`);
+    });
+
     it('writes in the tone that was picked', async () => {
       await rewrite({}, { tone: TweetTone.CASUAL });
 
@@ -473,6 +484,49 @@ describe('writing hooks', () => {
         'Your calendar is lying to you',
         'Nobody reads the notes',
       ]);
+    });
+
+    it.each([
+      ['numbers', '1. Most teams meet too often\n2. Nobody reads the notes'],
+      ['bullets', '- Most teams meet too often\n* Nobody reads the notes'],
+      [
+        'quotes, cut off before its end',
+        '[\n"Most teams meet too often",\n"Nobody reads the notes",\n"And',
+      ],
+    ])('reads a plain list with %s', async (_kind, answer) => {
+      world.answer(answer);
+
+      expect((await write()).hooks).toEqual([
+        'Most teams meet too often',
+        'Nobody reads the notes',
+      ]);
+    });
+
+    it('leaves out what is not text', async () => {
+      world.answer('["Hook one", "  ", null, {"hook": "Hook two"}, " Three "]');
+
+      const { hooks, metadata } = await write();
+
+      expect(hooks).toEqual(['Hook one', 'Three']);
+      expect(metadata.count).toBe(2);
+    });
+
+    it.each([
+      ['nothing', ''],
+      ['an empty list', '[]'],
+      ['a list without text', '["", {"hook": "Hook one"}]'],
+      ['a refusal', "I'm sorry, but I can't write hooks about this topic."],
+    ])('is refused when the model answered %s', async (_kind, answer) => {
+      world.answer(answer);
+
+      await expect(write()).rejects.toThrow(
+        new ServiceUnavailableException(
+          'The AI returned no hooks for this topic. Try again.',
+        ),
+      );
+      expect(world.warnings).toContainEqual(
+        expect.stringContaining('returned no hooks for platform twitter'),
+      );
     });
 
     it('passes on that the provider failed', async () => {

@@ -393,6 +393,7 @@ export class LlmDispatcherService {
     params: Omit<OpenRouterMediaCompletionParams, 'format'> & {
       schema: ZodType<TResult>;
       schemaName: string;
+      maxAttempts?: 1 | 2;
       onAttempt?: (
         response: OpenRouterChatCompletionResponse,
       ) => void | Promise<void>;
@@ -413,6 +414,7 @@ export class LlmDispatcherService {
       toStructuredJsonSchema(params.schema),
     ).json_schema;
     return runStructuredCompletion({
+      maxAttempts: params.maxAttempts,
       schema: params.schema,
       schemaName: params.schemaName,
       attempt: async (repair) => {

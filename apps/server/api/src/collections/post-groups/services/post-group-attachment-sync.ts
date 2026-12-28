@@ -5,7 +5,7 @@ import type {
 } from '@api/collections/post-groups/services/post-group.types';
 import { assertNoRepeatedLinks } from '@api/collections/post-groups/services/post-group-attachment-links.util';
 import {
-  ATTACHMENT_POST_LABEL_SUFFIXES,
+  ATTACHMENT_POST_WHERE,
   attachmentPostLabel,
   buildAttachmentPostData,
   MAX_ATTACHMENT_POSTS_PER_TARGET,
@@ -77,9 +77,7 @@ export const syncReleaseAttachmentPosts = traced(
         },
         take: MAX_ATTACHMENT_POSTS_PER_TARGET,
         where: scopedWhere(params.organizationId, {
-          OR: ATTACHMENT_POST_LABEL_SUFFIXES.map((suffix) => ({
-            label: { endsWith: suffix },
-          })),
+          ...ATTACHMENT_POST_WHERE,
           parentId: target.id,
         }),
       });

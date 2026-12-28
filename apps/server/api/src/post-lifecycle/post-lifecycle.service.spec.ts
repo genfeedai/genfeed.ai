@@ -680,7 +680,11 @@ describe('PostLifecycleService', () => {
           targetExecutionState: TargetExecutionState.CANCELLED,
         },
       });
-      expect(transaction.post.updateMany).toHaveBeenCalledTimes(1);
+      expect(
+        transaction.post.updateMany.mock.calls.filter(
+          ([{ where }]) => where?.id === 'post-1',
+        ),
+      ).toHaveLength(1);
       expect(transaction.activity.create).toHaveBeenCalledTimes(
         kind === 'transitioned' ? 1 : 0,
       );

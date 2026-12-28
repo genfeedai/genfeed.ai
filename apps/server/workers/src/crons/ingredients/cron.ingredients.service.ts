@@ -4,6 +4,7 @@ import {
   INGREDIENT_IMAGE_PROCESSING_TIMEOUT_MS,
   INGREDIENT_PROCESSING_TIMEOUT_ERROR,
   INGREDIENT_PROCESSING_TIMEOUT_MS,
+  INGREDIENT_TIMEOUT_RECOVERY_WINDOW_MS,
 } from '@api/collections/ingredients/constants/processing-timeout.constants';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
@@ -117,8 +118,6 @@ export class CronIngredientsService {
   private static readonly LOCK_KEY_STUCK_INGREDIENTS = 'cron:ingredients:stuck';
   private static readonly LOCK_KEY_METADATA_REFRESH =
     'cron:ingredients:metadata';
-  /** A timed-out prediction is asked about for this long, then left to an operator. */
-  private static readonly TIMEOUT_RECOVERY_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
   private static readonly TIMEOUT_RECOVERY_BATCH = 100;
   // Lock TTL: 10 minutes (should be longer than max expected execution time)
   private static readonly LOCK_TTL_SECONDS = 600;
@@ -280,9 +279,7 @@ export class CronIngredientsService {
     // An accepted video waits for its provider while the recovery reads below
     // still ask about it. Past that window nobody does, so it fails as well.
     const createdAt = {
-      gte: new Date(
-        Date.now() - CronIngredientsService.TIMEOUT_RECOVERY_WINDOW_MS,
-      ),
+      gte: new Date(Date.now() - INGREDIENT_TIMEOUT_RECOVERY_WINDOW_MS),
     };
     return {
       NOT: [
@@ -346,9 +343,7 @@ export class CronIngredientsService {
               is: { externalProvider: 'higgsfield', externalId: { not: null } },
             },
             createdAt: {
-              gte: new Date(
-                Date.now() - CronIngredientsService.TIMEOUT_RECOVERY_WINDOW_MS,
-              ),
+              gte: new Date(Date.now() - INGREDIENT_TIMEOUT_RECOVERY_WINDOW_MS),
               lt: new Date(Date.now() - PROCESSING_TIMEOUT_MS),
             },
             isDeleted: false,
@@ -400,9 +395,7 @@ export class CronIngredientsService {
               : {}),
             createdAt: {
               lt: new Date(Date.now() - PROCESSING_TIMEOUT_MS),
-              gte: new Date(
-                Date.now() - CronIngredientsService.TIMEOUT_RECOVERY_WINDOW_MS,
-              ),
+              gte: new Date(Date.now() - INGREDIENT_TIMEOUT_RECOVERY_WINDOW_MS),
             },
             metadata: {
               is: {
@@ -498,9 +491,7 @@ export class CronIngredientsService {
             organizationId: { not: null },
             updatedAt: {
               lt: new Date(Date.now() - PROCESSING_TIMEOUT_MS),
-              gte: new Date(
-                Date.now() - CronIngredientsService.TIMEOUT_RECOVERY_WINDOW_MS,
-              ),
+              gte: new Date(Date.now() - INGREDIENT_TIMEOUT_RECOVERY_WINDOW_MS),
             },
           },
         },

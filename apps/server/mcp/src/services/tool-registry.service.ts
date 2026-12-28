@@ -910,14 +910,21 @@ export class ToolRegistryService implements OnModuleInit {
         case McpResourceUri.VIDEO_ANALYTICS:
           return jsonResource(
             uri,
-            await this.clientService.getVideoAnalytics(),
+            await this.clientService.listVideoPerformance(),
           );
 
-        case McpResourceUri.ORGANIZATION_ANALYTICS:
-          return jsonResource(
-            uri,
-            await this.clientService.getOrganizationAnalytics(),
+        case McpResourceUri.ORGANIZATION_ANALYTICS: {
+          const overview = await this.clientService.executeAgentTool(
+            'get_analytics',
+            {},
           );
+          if (!overview.success) {
+            throw new Error(
+              overview.error || 'Organization analytics are unavailable.',
+            );
+          }
+          return jsonResource(uri, overview.data);
+        }
 
         default:
           throw new Error(`Unknown resource: ${uri}`);

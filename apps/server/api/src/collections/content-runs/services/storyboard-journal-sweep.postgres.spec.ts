@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
+import { HeldVideoRenderService } from '@api/collections/content-runs/services/held-video-render.service';
 import { StoryboardAssetBibleService } from '@api/collections/content-runs/services/storyboard-asset-bible.service';
 import { storyboardStoredRunConfigSchema } from '@api/collections/content-runs/services/storyboard-imported-run-state.schema';
 import { StoryboardJournalSweepService } from '@api/collections/content-runs/services/storyboard-journal-sweep.service';
@@ -184,16 +185,18 @@ describe.skipIf(!connectionString)(
           logger as never,
         ),
         new StoryboardShotRendersService(
-          prisma,
+          new HeldVideoRenderService(
+            prisma,
+            unused,
+            unused,
+            credits,
+            logger as never,
+          ),
           store,
           unused,
           unused,
           unused,
           unused,
-          unused,
-          unused,
-          credits,
-          logger as never,
         ),
         new StoryboardAssetBibleService(
           prisma,

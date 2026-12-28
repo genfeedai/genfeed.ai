@@ -1,9 +1,19 @@
 import { expect, request } from '@playwright/test';
+import {
+  ONBOARDING_STARTER_OFFER,
+  ONBOARDING_STARTER_PACK,
+} from '../../../../packages/pricing/src/checkout-offers';
 import { apiGet, apiPost, type TwinUser } from './session';
 
 /** The plan every twin user buys: the twin catalog's Pro monthly price. */
 const PRO_MONTHLY = 'price_twinProMonthly';
-const CHECKOUT_HOST = 'https://checkout.stripe.com';
+/** What the onboarding's Pay $5 button sends. */
+export const STARTER_CHECKOUT = {
+  offer: ONBOARDING_STARTER_OFFER,
+  quantity: ONBOARDING_STARTER_PACK.credits,
+  stripePriceId: 'price_twinPayg',
+};
+export const CHECKOUT_HOST = 'https://checkout.stripe.com';
 export const STRIPE_API_HOST = 'https://api.stripe.com';
 
 interface CheckoutResponse {
@@ -15,7 +25,7 @@ interface CreditsResponse {
 }
 
 export interface TwinEvents {
-  data: { id: string; type: string }[];
+  data: { data: { object: { id: string } }; id: string; type: string }[];
   deliveries: { eventId: string; status: number | null }[];
 }
 
@@ -52,15 +62,45 @@ export async function credits(
     .data;
 }
 
-export async function startCheckout(user: TwinUser): Promise<string> {
+export async function startCheckout(
+  user: TwinUser,
+  checkout: { stripePriceId: string } = { stripePriceId: PRO_MONTHLY },
+): Promise<string> {
   const session = await apiPost<CheckoutResponse>(
     '/services/stripe/checkout',
     user,
-    { stripePriceId: PRO_MONTHLY },
+    checkout,
   );
   const { url } = session.data.attributes;
   expect(url).toContain(`${CHECKOUT_HOST}/c/pay/`);
   return url;
+}
+
+/**
+ * Delivers a paid checkout's webhook a second time and returns once the API has
+ * answered it, so credits read next are read after the handler saw the repeat.
+ */
+export async function deliverCheckoutAgain(
+  twin: Awaited<ReturnType<typeof twinRequest>>,
+  payUrl: string,
+): Promise<void> {
+  const completed = (await twinEvents(twin)).data.find(
+    (event) =>
+      event.type === 'checkout.session.completed' &&
+      payUrl.endsWith(`/${event.data.object.id}`),
+  );
+  expect(completed).toBeDefined();
+  const deliveries = async () =>
+    (await twinEvents(twin)).deliveries.filter(
+      (delivery) => delivery.eventId === completed?.id,
+    ).length;
+  const first = await deliveries();
+  expect(first).toBeGreaterThan(0);
+  const redelivery = await twin.post(
+    `${STRIPE_API_HOST}/__twin/events/${completed?.id}/redeliver`,
+  );
+  expect(redelivery.ok()).toBe(true);
+  await expect.poll(deliveries, { timeout: 30000 }).toBeGreaterThan(first);
 }
 
 /** Pays for the plan at the twin's checkout and waits for the credits to land. */

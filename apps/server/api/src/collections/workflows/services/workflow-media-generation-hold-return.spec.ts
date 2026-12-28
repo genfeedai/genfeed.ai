@@ -6,6 +6,7 @@ import type { WorkflowMediaDispatchAdmissionService } from '@api/collections/wor
 import { WorkflowMediaGenerationExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-generation-executor-registrar.service';
 import type { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
 import { recordFundedWorkflowSubmissionIntent } from '@api/collections/workflows/services/workflow-node-continuation-billing.util';
+import { createWorkflowVideoDispatch } from '@api/collections/workflows/services/workflow-video-dispatch.testing';
 import { workflowFundingFixture } from '@api/helpers/utils/credits/workflow-generation-funding.fixture';
 import {
   CreditReservationStatus,
@@ -162,6 +163,10 @@ function fundedRun(options: {
             },
           }),
         } as unknown as WorkflowMediaDispatchAdmissionService,
+        createWorkflowVideoDispatch({
+          helper,
+          runModel: async () => options.provider?.(),
+        }),
       ).register(engine);
 
       const claimId = `claim-${nodeId}`;

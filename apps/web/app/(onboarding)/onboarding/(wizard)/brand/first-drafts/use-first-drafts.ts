@@ -592,9 +592,10 @@ export function useFirstDrafts(): FirstDraftsState {
     [brandId, getService, isRestoring, scopeKey, url],
   );
 
+  // A scan that is over, failed ones included, holds back no later payment.
   const waitForScan = useCallback(
-    () => scanPromise.current ?? Promise.resolve(true),
-    [],
+    () => (isScanning && scanPromise.current) || Promise.resolve(true),
+    [isScanning],
   );
 
   const retryMedia = useCallback(async () => {

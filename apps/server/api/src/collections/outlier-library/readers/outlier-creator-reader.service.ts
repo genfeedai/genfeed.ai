@@ -27,6 +27,20 @@ function toPostFormat(post: CollectedSourcePost): string | null {
   return post.contentType ?? null;
 }
 
+/**
+ * The video's file, where the platform's official read returned one. A TikTok
+ * read only knows the post's page, so it never has one.
+ */
+function readVideoUrl(post: CollectedSourcePost): string | null {
+  if (post.platform === SocialSourcePlatform.TWITTER) {
+    return post.compactVideoUrl ?? null;
+  }
+  return post.platform === SocialSourcePlatform.INSTAGRAM &&
+    post.contentType !== 'post'
+    ? (post.mediaUrls?.[0] ?? null)
+    : null;
+}
+
 function toPostInput(
   post: CollectedSourcePost,
 ): OutlierLibraryPostInput | null {
@@ -50,6 +64,7 @@ function toPostInput(
     saves: post.metrics?.saves ?? null,
     shares: post.metrics?.shares ?? null,
     url: post.contentUrl,
+    videoUrl: readVideoUrl(post),
     views: post.metrics?.views ?? null,
   };
 }

@@ -44,6 +44,7 @@ import type { Request } from 'express';
 export const API_KEY_SCOPES_KEY = 'apiKeyScopes';
 export const API_KEY_ROUTE_ACCESS_KEY = 'apiKeyRouteAccess';
 export const API_KEY_BRAND_LIMIT_REFUSED_KEY = 'apiKeyBrandLimitRefused';
+export const API_KEY_PARTNER_REFUSED_KEY = 'apiKeyPartnerRefused';
 
 function readApiKeyKind(metadata: unknown): string | undefined {
   if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
@@ -376,6 +377,23 @@ export class ApiKeyAuthGuard implements CanActivate {
     }
   }
 
+  /** A partner key (#9200) never reaches a route marked closed to partners. */
+  private assertPartnerKeyReach(
+    apiKey: ApiKeyDocument,
+    context: ExecutionContext,
+  ): void {
+    if (readApiKeyKind(apiKey.metadata) !== PARTNER_API_KEY_KIND) {
+      return;
+    }
+    const isRefused = this.reflector.getAllAndOverride<boolean | undefined>(
+      API_KEY_PARTNER_REFUSED_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (isRefused === true) {
+      throw new UnauthorizedException('Insufficient permissions');
+    }
+  }
+
   private assertRouteScopes(
     apiKey: ApiKeyDocument,
     method: string | undefined,
@@ -385,6 +403,7 @@ export class ApiKeyAuthGuard implements CanActivate {
     this.assertOperatorKeyReach(apiKey, method, context);
     this.assertUnclaimedAgentKeyReach(apiKey, context);
     this.assertBrandLimitedKeyReach(apiKey, context);
+    this.assertPartnerKeyReach(apiKey, context);
     const requiredScopes = this.reflector.getAllAndOverride<
       string[] | undefined
     >(API_KEY_SCOPES_KEY, targets);

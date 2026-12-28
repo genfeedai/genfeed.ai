@@ -3,6 +3,7 @@ import type { WorkflowEngineExecutorHelperService } from '@api/collections/workf
 import type { ValidatedWorkflowMediaDispatch } from '@api/collections/workflows/services/workflow-media-billing-plan.service';
 import { WorkflowMediaGenerationExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-generation-executor-registrar.service';
 import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
+import { createWorkflowVideoDispatch } from '@api/collections/workflows/services/workflow-video-dispatch.testing';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
@@ -166,20 +167,20 @@ function fixture(options: { isDeliveryAuthorized: boolean }) {
   }) => {
     inputs = new Map(Object.entries(input.values));
     const engine = new WorkflowEngine();
+    const runModel = async (_model: string, body: Record<string, unknown>) => {
+      sent.push(body);
+      return 'prediction-1';
+    };
     new WorkflowMediaGenerationExecutorRegistrarService(
       helper,
       { log: () => undefined } as never,
       plan,
       undefined,
-      {
-        runModel: async (_model: string, body: Record<string, unknown>) => {
-          sent.push(body);
-          return 'prediction-1';
-        },
-      } as never,
+      { runModel } as never,
       undefined,
       undefined,
       input.isFunded ? (admission as never) : undefined,
+      createWorkflowVideoDispatch({ helper, runModel }),
     ).register(engine);
     const node = createExecutableActionNode({
       actionId: input.actionId,

@@ -116,6 +116,7 @@ export class SubscriptionsController {
   ) {}
 
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RolesDecorator('superadmin')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findAll(
@@ -301,6 +302,7 @@ export class SubscriptionsController {
   }
 
   @Get('admin/billing')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RolesDecorator('superadmin')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getAdminBilling(
