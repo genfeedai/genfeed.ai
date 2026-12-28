@@ -27,8 +27,9 @@ export type ReplicateVideoGenerationParams = Pick<
   | 'modelInputSchema'
   | 'onProviderSubmissionStarted'
   | 'promptParams'
-  | 'workflowContinuationId'
 > & {
+  /** The workflow step the completion webhook names. */
+  workflowContinuationId?: string;
   /** The caller waits for the output itself, so no completion webhook is set. */
   isCompletionAwaitedByCaller?: boolean;
 };

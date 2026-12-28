@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { GENERATION_CANCELLED_BY_USER } from '@api/collections/ingredients/constants/generation-cancellation.constants';
-import { INGREDIENT_PROCESSING_TIMEOUT_ERROR } from '@api/collections/ingredients/constants/processing-timeout.constants';
+import {
+  INGREDIENT_PROCESSING_TIMEOUT_ERROR,
+  INGREDIENT_TIMEOUT_RECOVERY_WINDOW_MS,
+} from '@api/collections/ingredients/constants/processing-timeout.constants';
 import { MetadataEntity } from '@api/collections/metadata/entities/metadata.entity';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { WorkflowNodeContinuationService } from '@api/collections/workflows/services/workflow-node-continuation.service';
@@ -25,11 +27,12 @@ const INGESTION_LEASE_MS = 15 * 60 * 1000;
 /** Suppliers whose accepted videos the shared poll queue reads and stores. */
 const POLLED_VIDEO_PROVIDERS = ['beatapi', 'fal', 'fliq', 'heygen'];
 const OUTPUT_URL_PREFIX = 'https://';
-/** Failures the supplier never reported: its job may still finish and be billed. */
-const UNPROVEN_FAILURES = [
-  GENERATION_CANCELLED_BY_USER,
-  INGREDIENT_PROCESSING_TIMEOUT_ERROR,
-];
+/**
+ * When the oldest timed-out video the recovery sweep still asks about was made.
+ * A timeout is a guess until then; after it no answer can arrive any more.
+ */
+const recoveryStart = () =>
+  new Date(Date.now() - INGREDIENT_TIMEOUT_RECOVERY_WINDOW_MS);
 function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -185,8 +188,16 @@ export class WorkflowFalOutputFinalizationService {
                     },
                   },
                   {
-                    generationError: { notIn: UNPROVEN_FAILURES },
                     status: IngredientStatus.FAILED,
+                    OR: [
+                      { generationError: null },
+                      {
+                        generationError: {
+                          not: INGREDIENT_PROCESSING_TIMEOUT_ERROR,
+                        },
+                      },
+                      { createdAt: { lt: recoveryStart() } },
+                    ],
                   },
                 ],
               },
@@ -198,7 +209,11 @@ export class WorkflowFalOutputFinalizationService {
     for (const row of rows) await this.finalize(row.id, row.organizationId);
   }
 
-  /** Where the poll queue left a video the supplier accepted as a job. */
+  /**
+   * Where the poll queue left a video the supplier accepted as a job. It only
+   * still reads one that is processing, or that timed out inside the recovery
+   * window; every other failure, a user's cancel included, is final.
+   */
   private async readPolledOutput(
     ingredientId: string,
     organizationId: string,
@@ -206,14 +221,15 @@ export class WorkflowFalOutputFinalizationService {
     { state: 'stored' | 'waiting' } | { error: string; state: 'failed' }
   > {
     const output = await this.prisma.ingredient.findFirst({
-      select: { generationError: true, status: true },
+      select: { createdAt: true, generationError: true, status: true },
       where: { id: ingredientId, organizationId, isDeleted: false },
     });
     if (!output || output.status === IngredientStatus.PROCESSING)
       return { state: 'waiting' };
     if (output.status !== IngredientStatus.FAILED) return { state: 'stored' };
-    const error = output.generationError;
-    return !error || UNPROVEN_FAILURES.includes(error)
+    const error = output.generationError ?? 'Video generation failed';
+    return error === INGREDIENT_PROCESSING_TIMEOUT_ERROR &&
+      output.createdAt >= recoveryStart()
       ? { state: 'waiting' }
       : { error, state: 'failed' };
   }

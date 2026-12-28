@@ -1,5 +1,3 @@
-import { GENERATION_CANCELLED_BY_USER } from '@api/collections/ingredients/constants/generation-cancellation.constants';
-import { INGREDIENT_PROCESSING_TIMEOUT_ERROR } from '@api/collections/ingredients/constants/processing-timeout.constants';
 import { WorkflowFalOutputFinalizationService } from '@api/collections/workflows/services/workflow-fal-output-finalization.service';
 import { IngredientStatus } from '@genfeedai/contracts';
 import { WorkflowNodeContinuationStatus } from '@genfeedai/prisma';
@@ -336,19 +334,6 @@ describe('accepted Fal file finalization recovery', () => {
         true,
       );
       expect(f.saved.settled).toEqual([false]);
-    });
-
-    it.each([
-      INGREDIENT_PROCESSING_TIMEOUT_ERROR,
-      GENERATION_CANCELLED_BY_USER,
-    ])('keeps the credits held after "%s"', async (generationError) => {
-      const f = polledFixture();
-      f.ingredient.status = IngredientStatus.FAILED;
-      f.ingredient.generationError = generationError;
-      await expect(f.service.finalize('continuation', 'org')).resolves.toBe(
-        false,
-      );
-      expect(f.saved.settled).toEqual([]);
     });
 
     it('does not finish a video on a supplier the run never quoted', async () => {

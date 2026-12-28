@@ -100,6 +100,38 @@ describe('credits of a video step that changed supplier', () => {
     ).toBe(5);
   });
 
+  it('settles a video fal delivered in place of the quoted supplier without a fal measurement', async () => {
+    const { allocation, plan } = routedFunding();
+    const routed = allocation.quote?.routedDispatch;
+    if (!allocation.quote || !routed?.fallback)
+      throw new Error('The fixture has no fallback');
+    const { fallback, ...primary } = routed;
+    allocation.quote = {
+      ...allocation.quote,
+      routedDispatch: {
+        ...primary,
+        fallback: { ...fallback, provider: 'fal' },
+        provider: 'replicate',
+      },
+    };
+
+    await expect(
+      workflowOutputProof(
+        {} as Prisma.TransactionClient,
+        {
+          executionId: plan.manifest.executionId,
+          ingredientId: 'output-1',
+          organizationId: plan.manifest.organizationId,
+          provider: 'fal',
+        },
+        allocation,
+        'fal-request:test/video:job-1',
+      ),
+    ).resolves.toMatchObject({
+      completion: { ...allocation.dispatch.quantities, completedOutputs: 1 },
+    });
+  });
+
   it.each([
     ['fal', true],
     ['replicate', true],

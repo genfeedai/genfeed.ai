@@ -593,6 +593,37 @@ describe('WorkflowNodeContinuationService', () => {
       },
     );
   });
+  it.each([
+    ['avatarVideoGenerate', 1],
+    ['videoGen', undefined],
+  ])(
+    'starts the HeyGen avatar poll of a %s step at %s',
+    async (actionId, pollAttempt) => {
+      config.get.mockReturnValueOnce(undefined);
+      workflowNodeContinuation.findFirst.mockResolvedValue({
+        ...baseContinuation,
+        actionId,
+        externalId: null,
+        pollAttempt: null,
+        provider: 'heygen',
+        status: WorkflowNodeContinuationStatus.PENDING_SUBMISSION,
+      });
+      workflowNodeContinuation.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.markProviderSubmitted({
+        continuationId: 'continuation-1',
+        externalId: 'heygen-video-1',
+        organizationId: 'org-1',
+      });
+
+      const [{ data }] = workflowNodeContinuation.updateMany.mock.calls[0];
+      expect(data).toMatchObject({
+        status: WorkflowNodeContinuationStatus.WAITING_PROVIDER,
+      });
+      expect(data.pollAttempt).toBe(pollAttempt);
+    },
+  );
+
   it('persists a pinned pending provider intent in the continuation transaction', async () => {
     prisma.workflowExecution.findFirst.mockResolvedValue({ id: 'execution-1' });
     prisma.ingredient.findFirst.mockResolvedValue({ id: 'ingredient-1' });
