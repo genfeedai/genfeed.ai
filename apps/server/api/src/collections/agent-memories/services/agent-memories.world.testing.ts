@@ -5,6 +5,7 @@ import { AgentMemoryCaptureService } from '@api/collections/agent-memories/servi
 import { BrandMemoryService } from '@api/collections/brand-memory/services/brand-memory.service';
 import { ContextEmbeddingWriteService } from '@api/collections/contexts/services/context-embedding-write.service';
 import { ContextsService } from '@api/collections/contexts/services/contexts.service';
+import { guardTenant } from '@api/shared/testing/guard-tenant';
 import {
   createInMemoryPrisma,
   createInMemoryTables,
@@ -12,12 +13,10 @@ import {
 } from '@api/shared/testing/in-memory-tables';
 import { MemberRole } from '@genfeedai/contracts';
 import type { ContextEmbeddingJobData } from '@genfeedai/contracts/queue';
-import { PRISMA_MODEL_METADATA, type Prisma } from '@genfeedai/prisma';
+import type { Prisma } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import { tenantModelsFromMetadata } from '@libs/prisma/discover-tenant-models';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
-import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 
 export const ORG = 'org-1';
 export const OTHER_ORG = 'org-2';
@@ -26,22 +25,6 @@ export const OTHER_BRAND = 'brand-of-org-2';
 export const AUTHOR = 'user-1';
 export const TEAMMATE = 'user-2';
 const EMBEDDING_MODEL = 'embedding-model';
-
-const TENANT_MODELS: ReadonlySet<string> = new Set(
-  tenantModelsFromMetadata(PRISMA_MODEL_METADATA).map(({ model }) => model),
-);
-
-/** Each query passes the tenant guard of the hosted product first. */
-const guardTenant = (statement: string, args: Row): void => {
-  const [table, operation] = statement.split('.');
-  assertTenantScopedQuery({
-    args,
-    isCloud: true,
-    model: table.charAt(0).toUpperCase() + table.slice(1),
-    operation,
-    tenantModelNames: TENANT_MODELS,
-  });
-};
 
 /** A signed-in person, as the app hands them to the services. */
 const actor = (userId: string = AUTHOR): WorkflowInitiatingActor => ({

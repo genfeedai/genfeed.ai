@@ -76,7 +76,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/content-runs/services/brand-remix-source-media.service.spec.ts',
   'apps/server/api/src/collections/content-runs/services/paused-meta-campaign-draft.service.spec.ts',
   'apps/server/api/src/collections/content-runs/services/paused-x-ads-campaign-draft.service.spec.ts',
-  'apps/server/api/src/collections/contexts/services/knowledge-capture.service.spec.ts',
   'apps/server/api/src/collections/contexts/services/knowledge-source-ingest.service.spec.ts',
   'apps/server/api/src/collections/contexts/services/knowledge-transcript-ingest.service.spec.ts',
   'apps/server/api/src/collections/dashboard-layouts/services/dashboard-layouts.service.spec.ts',
