@@ -104,6 +104,11 @@ async function syncRate(key: string, row: Record<string, unknown>) {
   await seedReviewedProviderRates(seed, [entry]);
 }
 
+/** Catalog keys whose fal endpoint has another name. */
+const FAL_ENDPOINTS: Record<string, string> = {
+  'fal-ai/gpt-image-2.6-flare': 'openai/gpt-image-2.6/flare/text-to-image',
+};
+
 function registrationFixture(
   primary: string,
   alternate: string,
@@ -113,7 +118,7 @@ function registrationFixture(
     ...draft,
     id: key,
     key,
-    endpoint: key,
+    endpoint: FAL_ENDPOINTS[key] ?? key,
     provider: key === primary ? 'fal' : 'replicate',
     category: key === primary ? 'music' : 'audio',
     isActive: key === primary,
@@ -207,7 +212,11 @@ function registrationFixture(
   };
   const seed = asPrismaService(prisma);
   const rates = REVIEWED_RATE_SHEET_ENTRIES.filter((entry) =>
-    [primary, alternate].includes(entry.endpoint),
+    rows.some(
+      (row) =>
+        row.provider === entry.provider &&
+        [row.key, FAL_ENDPOINTS[row.key]].includes(entry.endpoint),
+    ),
   );
   const sync = async () => {
     await seedProviderOfferRegistrations(seed);
@@ -395,3 +404,49 @@ it.each([
   if (override.reviewStatus === 'rejected')
     expect(row.reviewStatus).toBe('rejected');
 });
+
+it.each([
+  ['a new installation', true],
+  ['an untouched discovery draft', false],
+])(
+  'keeps GPT Image 2.6 on fal at its own price with Replicate standing by on %s',
+  async (_label, missing) => {
+    setRuntimeMarginMultiplier(1.5);
+    const primary = 'fal-ai/gpt-image-2.6-flare';
+    const alternate = 'openai/gpt-image-2.6-flare';
+    const { seed, rows, sync } = registrationFixture(
+      primary,
+      alternate,
+      missing,
+    );
+    Object.assign(rows[0], { category: 'image' });
+    const price = (quality: string) =>
+      findModelProviderOfferQuote(seed, primary, 'org', {
+        height: 1080,
+        outputs: 1,
+        providerInput: { quality },
+        requests: 1,
+        width: 1920,
+      });
+
+    await sync();
+
+    expect(await price('high')).toMatchObject({
+      provider: 'fal',
+      routedDispatch: {
+        provider: 'fal',
+        fallback: {
+          endpoint: alternate,
+          provider: 'replicate',
+          providerCostUsd: 0.128,
+        },
+      },
+    });
+    expect(rows[1]).toMatchObject({
+      category: 'image',
+      isActive: true,
+      isProviderVariant: true,
+      isPublic: false,
+    });
+  },
+);

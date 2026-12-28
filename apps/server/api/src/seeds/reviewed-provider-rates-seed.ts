@@ -19,6 +19,7 @@ import {
   FAL_HAPPY_WAN_TEXT_INPUT_SCHEMA,
   FAL_SYNC_LIPSYNC_V2_INPUT_SCHEMA,
   MEDIA_OFFER_REGISTRATIONS,
+  REPLICATE_GPT_IMAGE_2_6_INPUT_SCHEMA,
 } from '@api/seeds/model-provider-offers.seed';
 import type { SchemaFixture } from '@api/seeds/reviewed-provider-rates-seed.types';
 import {
@@ -38,6 +39,7 @@ import { ModelProvider } from '@genfeedai/contracts';
 import {
   KLING_45_OFFER,
   LYRIA_PRO_OFFER,
+  STANDBY_OFFERS,
 } from '@genfeedai/contracts/constants';
 import {
   hashReviewedRateSheetEntry,
@@ -150,6 +152,15 @@ const FAL_GPT_IMAGE_2_6_INPUT_SCHEMA = {
   },
   required: ['prompt'],
 };
+
+/**
+ * Discovery drafts a sync may turn on. An older manual disable can look exactly
+ * like an untouched draft, so only these reviewed offers qualify.
+ */
+const ADOPTABLE_OFFERS = [
+  { ...LYRIA_PRO_OFFER, category: 'music' },
+  ...STANDBY_OFFERS.map((offer) => ({ ...offer, category: 'image' })),
+];
 
 /** Input schemas the pre-sheet seeds shipped, for rows that have none yet. */
 const SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
@@ -450,6 +461,26 @@ const SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
     'image-text-v1',
     FAL_GPT_IMAGE_2_6_INPUT_SCHEMA,
   ),
+  ...Object.fromEntries(
+    STANDBY_OFFERS.map(({ endpoint }) => [
+      endpoint,
+      {
+        schemaFamily: 'replicate-image-v1',
+        openapi: {
+          openapi: '3.1.0',
+          components: {
+            schemas: {
+              Input: REPLICATE_GPT_IMAGE_2_6_INPUT_SCHEMA,
+              Output: {
+                type: 'array',
+                items: { type: 'string', format: 'uri' },
+              },
+            },
+          },
+        },
+      },
+    ]),
+  ),
   'fal-ai/flux/schnell': falImageFixture(
     'image-text-v1',
     FAL_FLUX_SCHNELL_INPUT_SCHEMA,
@@ -556,15 +587,15 @@ async function seedEntry(
   });
   if (!model) return false;
 
-  // Older manual disables can look exactly like untouched discoveries.
-  // Only the reviewed Lyria association is eligible for automatic activation.
-  const isLyriaOffer =
-    model.key === LYRIA_PRO_OFFER.executionModelKey &&
-    model.endpoint === LYRIA_PRO_OFFER.endpoint &&
-    model.provider === LYRIA_PRO_OFFER.provider &&
-    entry.endpoint === model.endpoint &&
-    entry.provider === model.provider;
-  if (isLyriaOffer && model.reviewStatus === 'rejected') return false;
+  const adoptable = ADOPTABLE_OFFERS.find(
+    (offer) =>
+      model.key === offer.executionModelKey &&
+      model.endpoint === offer.endpoint &&
+      model.provider === offer.provider &&
+      entry.endpoint === model.endpoint &&
+      entry.provider === model.provider,
+  );
+  if (adoptable && model.reviewStatus === 'rejected') return false;
 
   const endpoint = model.endpoint || entry.endpoint;
   const version = hashReviewedRateSheetEntry(entry);
@@ -573,7 +604,7 @@ async function seedEntry(
   // approves its rates. Later, an inactive approval cannot be distinguished
   // from a deliberate operator disable, even if it has no named reviewer.
   const adoptDraft =
-    isLyriaOffer &&
+    adoptable !== undefined &&
     !isForced &&
     model.isDiscovered &&
     model.reviewStatus === 'pending' &&
@@ -821,7 +852,7 @@ async function seedEntry(
     }
   }
   const conditions: Prisma.ModelWhereInput[] = platformTenantProof();
-  if (isLyriaOffer) conditions.push({ reviewStatus: model.reviewStatus });
+  if (adoptable) conditions.push({ reviewStatus: model.reviewStatus });
   if (adoptDraft)
     conditions.push({
       key: model.key,
@@ -860,7 +891,7 @@ async function seedEntry(
             isActive: true,
             isPublic: false,
             isDiscovered: false,
-            category: 'music',
+            category: adoptable.category,
             pricingType: 'conditional',
           }
         : {}),
