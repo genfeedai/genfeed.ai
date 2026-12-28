@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { APP_ROUTES } from '../../../../packages/contracts/src/constants/routes.constant';
 import { apiGet, signUpNewTwinUser, type TwinUser } from './session';
 import {
   CHECKOUT_HOST,
@@ -51,7 +52,9 @@ test.describe('Provider twins — a new person starts for $5', () => {
       });
     });
 
-    await page.goto('/onboarding/brand', { waitUntil: 'domcontentloaded' });
+    await page.goto(APP_ROUTES.ONBOARDING.BRAND, {
+      waitUntil: 'domcontentloaded',
+    });
     const questions = page.getByTestId('agent-input-request-drawer');
     await questions.getByRole('button', { name: /website yet/u }).click();
     for (const [index, answer] of ANSWERS.entries()) {
