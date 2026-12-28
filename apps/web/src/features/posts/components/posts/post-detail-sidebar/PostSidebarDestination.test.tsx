@@ -116,14 +116,14 @@ describe('PostSidebarDestination channel picker', () => {
     status: PostStatus.DRAFT,
   } as Partial<IPost> as IPost;
   const linkedin = {
-    externalHandle: 'vitaeai',
-    externalName: 'Vitae',
+    externalHandle: 'northwindai',
+    externalName: 'Northwind',
     id: 'cred-li',
     platform: CredentialPlatform.LINKEDIN,
   } as Partial<ICredential> as ICredential;
   const genfeed = {
-    externalHandle: 'vitae',
-    externalName: 'Vitae',
+    externalHandle: 'northwind',
+    externalName: 'Northwind',
     id: 'cred-gf',
     platform: CredentialPlatform.GENFEED,
   } as Partial<ICredential> as ICredential;
@@ -145,7 +145,9 @@ describe('PostSidebarDestination channel picker', () => {
     expect(within(picker).getAllByRole('radio')).toHaveLength(2);
 
     await userEvent.click(
-      within(picker).getByRole('radio', { name: '@vitae, Genfeed profile' }),
+      within(picker).getByRole('radio', {
+        name: '@northwind, Genfeed profile',
+      }),
     );
 
     expect(onSelectChannel).toHaveBeenCalledWith('cred-gf');
@@ -163,7 +165,7 @@ describe('PostSidebarDestination channel picker', () => {
     );
 
     expect(screen.queryByTestId('post-channel-picker')).not.toBeInTheDocument();
-    expect(screen.getByText('@vitaeai')).toBeInTheDocument();
+    expect(screen.getByText('@northwindai')).toBeInTheDocument();
   });
 
   it('shows no picker when no account is connected or the post is published', () => {

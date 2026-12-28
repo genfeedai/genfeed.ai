@@ -182,7 +182,7 @@ describe('BrandWebsiteParserService', () => {
         <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
       </head>
       <body>
-        <header><a href="/">Vitae</a></header>
+        <header><a href="/">Northwind</a></header>
         <div class="marquee">
           <img alt="Grosvenor Search" src="/customer-logos/grosvenor-search.png">
           <img alt="Quest Search" src="/customer-logos/quest-search.png">

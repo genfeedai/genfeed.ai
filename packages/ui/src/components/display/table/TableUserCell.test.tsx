@@ -13,9 +13,14 @@ describe('TableUserCell', () => {
   });
 
   it('shows the email alone, once, when it is the only name there is', () => {
-    render(<TableUserCell email="poya@vitae.ai" name="poya@vitae.ai" />);
+    render(
+      <TableUserCell
+        email="owner@northwind.example"
+        name="owner@northwind.example"
+      />,
+    );
 
-    expect(screen.getAllByText('poya@vitae.ai')).toHaveLength(1);
+    expect(screen.getAllByText('owner@northwind.example')).toHaveLength(1);
   });
 
   it('leads with the email when the user has no name', () => {

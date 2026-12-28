@@ -116,20 +116,20 @@ describe.skipIf(!connectionString)(
           ('u-work', 'founder@Acme.io'),
           ('u-gmail', 'someone@gmail.com'),
           ('u-proton', 'someone@proton.me'),
-          ('u-work2', 'ceo@vitae.ai'),
+          ('u-work2', 'ceo@windmill.example'),
           ('u-none', NULL);
         INSERT INTO organizations (id, label, "userId", "accountType", "createdAt") VALUES
           ('acme', 'Acme', 'u-work', 'AGENCY', '2026-01-01'),
           ('personal-gmail', 'Personal', 'u-gmail', NULL, '2026-01-02'),
           ('personal-proton', 'Personal', 'u-proton', NULL, '2026-01-03'),
-          ('vitae', 'Vitae', 'u-work2', 'BUSINESS', '2026-01-04'),
+          ('windmill', 'Windmill', 'u-work2', 'BUSINESS', '2026-01-04'),
           ('no-email', 'No email', 'u-none', NULL, '2026-01-05');
         INSERT INTO organizations (id, label, "userId", "isDeleted", "createdAt")
           VALUES ('gone', 'Gone', 'u-work', true, '2026-01-06');
-        -- Lifecycle: acme pays, vitae is still onboarding and was prepared by an operator,
+        -- Lifecycle: acme pays, windmill is still onboarding and was prepared by an operator,
         -- personal-gmail cancelled, personal-proton is in trial but never finished onboarding
         -- (paying wins over onboarding), no-email is free.
-        UPDATE organizations SET "onboardingCompleted" = false WHERE id IN ('vitae', 'personal-proton');
+        UPDATE organizations SET "onboardingCompleted" = false WHERE id IN ('windmill', 'personal-proton');
         INSERT INTO subscriptions (id, "organizationId", status, plan, "createdAt") VALUES
           ('s1', 'acme', 'ACTIVE', 'SCALE', '2026-02-01'),
           ('s2', 'acme', 'CANCELLED', 'OLD', '2026-01-01'),
@@ -138,8 +138,8 @@ describe.skipIf(!connectionString)(
         INSERT INTO subscriptions (id, "organizationId", status, plan, "isDeleted") VALUES
           ('s5', 'no-email', 'ACTIVE', 'GHOST', true);
         INSERT INTO warmup_accounts (id, "organizationId", status, "createdAt") VALUES
-          ('w1', 'vitae', 'DRAFT', '2026-03-01'),
-          ('w2', 'vitae', 'INVITED', '2026-04-01');
+          ('w1', 'windmill', 'DRAFT', '2026-03-01'),
+          ('w2', 'windmill', 'INVITED', '2026-04-01');
         INSERT INTO warmup_accounts (id, "organizationId", status, "isDeleted") VALUES
           ('w3', 'no-email', 'INVITED', true);
         -- Only live GENERATED assets inside the window (2026-10-20 to 2026-10-26) count:
@@ -151,9 +151,9 @@ describe.skipIf(!connectionString)(
           ('i4', 'acme', false, 'UPLOADED', '2026-10-21'),
           ('i5', 'personal-gmail', false, 'GENERATED', '2026-10-25'),
           ('i6', 'personal-proton', false, 'GENERATED', '2025-03-01');
-        -- vitae published one post long before the date window.
+        -- windmill published one post long before the date window.
         INSERT INTO posts (id, "organizationId", "brandId", "isDeleted", "publishedAt") VALUES
-          ('p1', 'vitae', 'b', false, '2025-01-01'),
+          ('p1', 'windmill', 'b', false, '2025-01-01'),
           ('p2', 'no-email', 'b', true, '2026-10-21'),
           ('p3', 'no-email', 'b', false, NULL);
       `);
@@ -234,7 +234,7 @@ describe.skipIf(!connectionString)(
     it('keeps work-email owners and drops every free provider, however it is cased', async () => {
       expect(
         await list({ emailClass: OrganizationEmailClassFilter.COMPANY }),
-      ).toEqual({ ids: ['acme', 'vitae'], total: 2 });
+      ).toEqual({ ids: ['acme', 'windmill'], total: 2 });
     });
 
     it('keeps free-provider owners, including the ones that are not gmail', async () => {
@@ -259,7 +259,7 @@ describe.skipIf(!connectionString)(
       expect([...inactive.ids].sort()).toEqual([
         'no-email',
         'personal-proton',
-        'vitae',
+        'windmill',
       ]);
       expect(inactive.total).toBe(3);
     });
@@ -270,7 +270,7 @@ describe.skipIf(!connectionString)(
           emailClass: OrganizationEmailClassFilter.COMPANY,
           usage: OrganizationUsageFilter.INACTIVE,
         }),
-      ).toEqual({ ids: ['vitae'], total: 1 });
+      ).toEqual({ ids: ['windmill'], total: 1 });
     });
     it('derives each lifecycle status at read time, with paying winning over onboarding', async () => {
       const rows = await listRows();
@@ -281,7 +281,7 @@ describe.skipIf(!connectionString)(
         'no-email': OrganizationLifecycleStatus.FREE,
         'personal-gmail': OrganizationLifecycleStatus.CANCELLED,
         'personal-proton': OrganizationLifecycleStatus.TRIAL,
-        vitae: OrganizationLifecycleStatus.ONBOARDING,
+        windmill: OrganizationLifecycleStatus.ONBOARDING,
       });
     });
 
@@ -294,7 +294,7 @@ describe.skipIf(!connectionString)(
         'no-email': undefined,
         'personal-gmail': 'SCALE',
         'personal-proton': 'SCALE',
-        vitae: undefined,
+        windmill: undefined,
       });
     });
 
@@ -307,13 +307,13 @@ describe.skipIf(!connectionString)(
         'no-email': undefined,
         'personal-gmail': undefined,
         'personal-proton': undefined,
-        vitae: { id: 'w2', status: 'INVITED' },
+        windmill: { id: 'w2', status: 'INVITED' },
       });
     });
 
     it.each([
       [OrganizationLifecycleStatus.SUBSCRIBED, ['acme']],
-      [OrganizationLifecycleStatus.ONBOARDING, ['vitae']],
+      [OrganizationLifecycleStatus.ONBOARDING, ['windmill']],
       [OrganizationLifecycleStatus.TRIAL, ['personal-proton']],
       [OrganizationLifecycleStatus.CANCELLED, ['personal-gmail']],
       [OrganizationLifecycleStatus.FREE, ['no-email']],
@@ -329,7 +329,7 @@ describe.skipIf(!connectionString)(
     it('filters concierge and self-serve organizations', async () => {
       expect(
         await list({ source: OrganizationSourceFilter.CONCIERGE }),
-      ).toEqual({ ids: ['vitae'], total: 1 });
+      ).toEqual({ ids: ['windmill'], total: 1 });
       const selfServe = await list({
         source: OrganizationSourceFilter.SELF_SERVE,
       });
@@ -349,7 +349,7 @@ describe.skipIf(!connectionString)(
           source: OrganizationSourceFilter.CONCIERGE,
           status: OrganizationLifecycleStatus.ONBOARDING,
         }),
-      ).toEqual({ ids: ['vitae'], total: 1 });
+      ).toEqual({ ids: ['windmill'], total: 1 });
       expect(
         await list({
           source: OrganizationSourceFilter.CONCIERGE,
