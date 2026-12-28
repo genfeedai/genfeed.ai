@@ -12,6 +12,7 @@ import {
   buildAdMultiplierEdit,
   isLiveAdMultiplierOperation,
   latestAdMultiplierOperation,
+  pickedVoiceId,
   resolveTranslationSource,
 } from '@api/collections/content-runs/services/ad-multiplier-state';
 import { HeldVideoRenderService } from '@api/collections/content-runs/services/held-video-render.service';
@@ -36,6 +37,7 @@ import {
   AD_MULTIPLIER_SOURCE_ACTION_PREFIX,
   type AdMultiplierQuote,
   type AdMultiplierRun,
+  type AdMultiplierSelection,
   adMultiplierSelectionSchema,
   keepAdMultiplierVersionSchema,
   listAdMultiplierRunsSchema,
@@ -153,6 +155,17 @@ export class AdMultiplierRunsService {
         updatedAt: now,
       }),
     );
+    const hasSourceSound =
+      quote.model !== null &&
+      (await this.sound.hasSound(
+        organizationId,
+        brandId,
+        selection.sourceVideoId,
+      ));
+    if (!hasSourceSound && selection.avatars.some((avatar) => avatar.voiceId))
+      throw new BadRequestException(
+        'This video has no sound, so its avatars cannot get a voice.',
+      );
     const { isNew, runId } = await this.store.create(organizationId, brandId, {
       contract: AD_MULTIPLIER_RUN_CONTRACT,
       clientRequestId: input.clientRequestId,
@@ -161,13 +174,7 @@ export class AdMultiplierRunsService {
       revision: 1,
       selection,
       model: quote.model,
-      hasSourceSound:
-        quote.model !== null &&
-        (await this.sound.hasSound(
-          organizationId,
-          brandId,
-          selection.sourceVideoId,
-        )),
+      hasSourceSound,
       operations,
     });
     const scope = { brandId, organizationId, runId };
@@ -295,18 +302,26 @@ export class AdMultiplierRunsService {
           await this.advanceOperation(scope, id);
         } catch (error: unknown) {
           // One stuck version must not hold up the others.
-          this.logger.error('Ad version could not be advanced', error, {
-            ...scope,
-            versionId: id,
-          });
-          Sentry.captureException(error, {
-            extra: { ...scope, versionId: id },
-            tags: { operation: 'ad-multiplier' },
-          });
+          this.reportStuck(scope, id, error);
         }
       }
     }
     return this.get(organizationId, brandId, runId);
+  }
+
+  private reportStuck(
+    scope: AdMultiplierRunScope,
+    versionId: string,
+    error: unknown,
+  ): void {
+    this.logger.error('Ad version could not be advanced', error, {
+      ...scope,
+      versionId,
+    });
+    Sentry.captureException(error, {
+      extra: { ...scope, versionId },
+      tags: { operation: 'ad-multiplier' },
+    });
   }
 
   private async advanceOperation(
@@ -339,13 +354,21 @@ export class AdMultiplierRunsService {
       operation.assetId &&
       (await this.readAssetState(scope, operation.assetId)) === 'ready'
     ) {
-      const isRestored = await this.restoreSound(
+      const restored = this.restoreSound(
         scope,
-        config.selection.sourceVideoId,
+        config.selection,
         operation,
         operation.assetId,
       );
-      if (!isRestored) return;
+      // A new voice takes minutes, longer than a page or a tool call waits. Its
+      // claim keeps others off, and a later pass charges the finished version.
+      if (pickedVoiceId(config.selection, operation.lookId)) {
+        restored.catch((error: unknown) =>
+          this.reportStuck(scope, operation.id, error),
+        );
+        return;
+      }
+      if (!(await restored)) return;
     }
     const outcome = await this.held.observe(
       renderScope(scope, operation),
@@ -356,18 +379,26 @@ export class AdMultiplierRunsService {
 
   private async restoreSound(
     scope: AdMultiplierRunScope,
-    sourceVideoId: string,
+    selection: AdMultiplierSelection,
     operation: AdMultiplierOperation,
     assetId: string,
   ): Promise<boolean> {
     if (!(await this.claim(scope, operation.id))) return false;
+    const voiceId = pickedVoiceId(selection, operation.lookId);
     try {
-      await this.sound.restore(
-        scope.organizationId,
-        scope.brandId,
-        sourceVideoId,
-        assetId,
-      );
+      if (voiceId)
+        await this.applyVoice(scope, operation, assetId, {
+          sourceVideoId: selection.sourceVideoId,
+          versionId: operation.id,
+          voiceId,
+        });
+      else
+        await this.sound.restore(
+          scope.organizationId,
+          scope.brandId,
+          selection.sourceVideoId,
+          assetId,
+        );
       await this.patch(scope, operation.id, {
         claimedAt: undefined,
         isSoundRestored: true,
@@ -386,7 +417,7 @@ export class AdMultiplierRunsService {
               renderScope(scope, operation),
               toHeldRender(operation),
               error,
-              'AD_VERSION_SOUND_FAILED',
+              voiceId ? 'AD_VERSION_VOICE_FAILED' : 'AD_VERSION_SOUND_FAILED',
             )
           : {};
       await this.patch(scope, operation.id, {
@@ -396,6 +427,21 @@ export class AdMultiplierRunsService {
       });
       return false;
     }
+  }
+
+  private async applyVoice(
+    scope: AdMultiplierRunScope,
+    operation: AdMultiplierOperation,
+    assetId: string,
+    input: { sourceVideoId: string; versionId: string; voiceId: string },
+  ): Promise<void> {
+    const { brandId, organizationId } = scope;
+    const voicedSound =
+      operation.voicedSound ??
+      (await this.sound.makeVoiced(organizationId, brandId, input));
+    if (!operation.voicedSound)
+      await this.patch(scope, operation.id, { voicedSound });
+    await this.sound.applyVoiced(organizationId, brandId, assetId, voicedSound);
   }
 
   private async startTranslation(

@@ -10,6 +10,7 @@ import { IngredientsService } from '@api/collections/ingredients/services/ingred
 import { AvatarVideoBillingService } from '@api/collections/videos/services/avatar-video-billing.service';
 import { quoteSourceVideoEdit } from '@api/collections/videos/services/source-video-edit-quote.util';
 import { SOURCE_VIDEO_CATEGORIES } from '@api/collections/videos/utils/source-video-category.util';
+import { VoiceChangeService } from '@api/collections/voices/services/voice-change.service';
 import { scopedWhere } from '@api/index';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -48,6 +49,7 @@ export class AdMultiplierQuoteService {
     private readonly estimate: AgentGenerationEstimateService,
     private readonly held: HeldVideoRenderService,
     private readonly avatarBilling: AvatarVideoBillingService,
+    private readonly voiceChange: VoiceChangeService,
   ) {}
 
   async quote(
@@ -63,6 +65,10 @@ export class AdMultiplierQuoteService {
       brandId,
       selection.sourceVideoId,
     );
+    // The voice supplier bills the organization's own account, not credits.
+    for (const { voiceId } of selection.avatars)
+      if (voiceId)
+        await this.voiceChange.resolve(organizationId, brandId, voiceId);
     const looks = [...new Set(planned.map((version) => version.lookId))].filter(
       (lookId) => needsEdit(selection, lookId),
     );

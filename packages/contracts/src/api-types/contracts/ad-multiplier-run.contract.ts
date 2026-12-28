@@ -28,6 +28,15 @@ export const adMultiplierChangeSchema = z
   })
   .strict();
 
+/** A person to put in the video, and the voice that person speaks with. */
+export const adMultiplierAvatarSchema = z
+  .object({
+    imageId: assetIdSchema,
+    /** A saved voice. Without one the avatar keeps the original's voice. */
+    voiceId: assetIdSchema.optional(),
+  })
+  .strict();
+
 /**
  * What a person picks: avatars and languages, multiplied. Every avatar also
  * exists in the original language, because its translations start from it.
@@ -35,8 +44,7 @@ export const adMultiplierChangeSchema = z
 export const adMultiplierSelectionSchema = z
   .object({
     sourceVideoId: assetIdSchema,
-    /** Pictures of the people to put in the video. */
-    avatarImageIds: z.array(assetIdSchema).max(AD_MULTIPLIER_MAX_VERSIONS),
+    avatars: z.array(adMultiplierAvatarSchema).max(AD_MULTIPLIER_MAX_VERSIONS),
     /** Whether the original person is kept in the combinations. */
     hasOriginalPerson: z.boolean(),
     /** Languages to translate into, without the one already spoken. */
@@ -48,14 +56,15 @@ export const adMultiplierSelectionSchema = z
   .strict()
   .refine(
     (input) =>
-      new Set(input.avatarImageIds).size === input.avatarImageIds.length &&
+      new Set(input.avatars.map((avatar) => avatar.imageId)).size ===
+        input.avatars.length &&
       new Set(input.languages).size === input.languages.length &&
       new Set(input.changes.map((change) => change.kind)).size ===
         input.changes.length,
     'Pick each avatar, language and change once.',
   )
   .refine(
-    (input) => input.hasOriginalPerson || input.avatarImageIds.length > 0,
+    (input) => input.hasOriginalPerson || input.avatars.length > 0,
     'Keep the original person or pick an avatar.',
   );
 

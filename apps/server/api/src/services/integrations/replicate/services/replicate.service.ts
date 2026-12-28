@@ -724,10 +724,11 @@ export class ReplicateService {
     return input;
   }
 
+  /** Splits a recording into what is said and everything else. */
   public async separateDialogue(
     videoUrl: string,
     apiKeyOverride?: string,
-  ): Promise<{ backgroundUrl: string }> {
+  ): Promise<{ backgroundUrl: string; dialogueUrl: string }> {
     const client = this.getClientForRequest(apiKeyOverride);
     const prediction = await this.observeSubmission(
       client.predictions.create({
@@ -744,23 +745,16 @@ export class ReplicateService {
       !output ||
       typeof output !== 'object' ||
       !('other' in output) ||
-      typeof output.other !== 'string'
+      !('vocals' in output)
     ) {
       throw new Error(
-        'Dialogue separation did not return a background audio stem',
+        'Dialogue separation did not return a dialogue and a background audio stem',
       );
     }
-    let parsed: URL;
-    try {
-      parsed = new URL(output.other);
-    } catch {
-      throw new Error('Dialogue separation returned an invalid background URL');
-    }
-    if (parsed.protocol !== 'https:')
-      throw new Error(
-        'Dialogue separation returned an insecure background URL',
-      );
-    return { backgroundUrl: parsed.href };
+    return {
+      backgroundUrl: readStemUrl(output.other, 'background'),
+      dialogueUrl: readStemUrl(output.vocals, 'dialogue'),
+    };
   }
 
   /** Transcribe audio with a start and end for every word. */
@@ -902,4 +896,13 @@ export class ReplicateService {
       throw error;
     }
   }
+}
+
+function readStemUrl(value: unknown, stem: string): string {
+  const url = typeof value === 'string' ? URL.parse(value) : null;
+  if (!url)
+    throw new Error(`Dialogue separation returned an invalid ${stem} URL`);
+  if (url.protocol !== 'https:')
+    throw new Error(`Dialogue separation returned an insecure ${stem} URL`);
+  return url.href;
 }

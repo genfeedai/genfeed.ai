@@ -26,6 +26,8 @@ import {
   HEYGEN_SPEECH_RETRYABLE_STATUSES,
   HEYGEN_SPEECH_TIMEOUT_MS,
   HEYGEN_SPEECH_URL,
+  HEYGEN_VOICE_CHANGE_TIMEOUT_MS,
+  HEYGEN_VOICE_CHANGE_URL,
   mapHeyGenSpeechFailure,
   readHeyGenErrorEnvelope,
   readHeyGenRetryAfter,
@@ -378,7 +380,59 @@ export class HeyGenService {
       params.apiKeyOverride,
       params.organizationId,
     );
-    const characters = countHeyGenSpeechCharacters(body.text);
+    return readHeyGenSpeech(
+      await this.postAudioModel(
+        HEYGEN_SPEECH_URL,
+        body,
+        {
+          headers: this.getHeaders(apiKey),
+          timeout: HEYGEN_SPEECH_TIMEOUT_MS,
+        },
+        apiKey,
+      ),
+      countHeyGenSpeechCharacters(body.text),
+    );
+  }
+
+  /**
+   * `POST /v3/models/audio/sts`: the same words and timing in another voice.
+   * Only instant voices work. The key makes a repeated request return the
+   * first result without a second charge.
+   */
+  public async changeVoice(params: {
+    apiKey: string;
+    idempotencyKey: string;
+    speechUrl: string;
+    voiceId: string;
+  }): Promise<string> {
+    const { audioUrl } = readHeyGenSpeech(
+      await this.postAudioModel(
+        HEYGEN_VOICE_CHANGE_URL,
+        {
+          audio: { type: 'url', url: params.speechUrl },
+          voice_id: params.voiceId,
+        },
+        {
+          headers: {
+            ...this.getHeaders(params.apiKey),
+            'Idempotency-Key': params.idempotencyKey,
+          },
+          timeout: HEYGEN_VOICE_CHANGE_TIMEOUT_MS,
+        },
+        params.apiKey,
+      ),
+      0,
+    );
+    return audioUrl;
+  }
+
+  /** One synchronous audio request, retried only when HeyGen says it may be. */
+  private async postAudioModel(
+    url: string,
+    body: unknown,
+    options: { headers: Record<string, string>; timeout: number },
+    apiKey: string,
+  ): Promise<unknown> {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     for (let attempt = 1; ; attempt += 1) {
       let status: number;
@@ -386,14 +440,11 @@ export class HeyGenService {
       let retryAfter: number | undefined;
       try {
         const response = await firstValueFrom(
-          this.httpService.post<unknown>(HEYGEN_SPEECH_URL, body, {
-            headers: this.getHeaders(apiKey),
-            timeout: HEYGEN_SPEECH_TIMEOUT_MS,
-          }),
+          this.httpService.post<unknown>(url, body, options),
         );
         this.recordSubmissionStatus(apiKey, response.status);
         if (response.status >= 200 && response.status < 300)
-          return readHeyGenSpeech(response.data, characters);
+          return response.data;
         status = response.status;
         data = response.data;
         retryAfter = readHeyGenRetryAfter(response.headers);
