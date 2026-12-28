@@ -1,12 +1,18 @@
 'use client';
 
 import type { IPrompt } from '@genfeedai/contracts/interfaces';
+import GenerationFileCheck from '@ui/ingredients/tabs/prompts/GenerationFileCheck';
 import GenerationHarnessReceipt from '@ui/ingredients/tabs/prompts/GenerationHarnessReceipt';
 import type { IngredientTabsPromptsProps } from '@/props/content/ingredient.props';
 
 export default function IngredientTabsPrompts({
   ingredient,
 }: IngredientTabsPromptsProps) {
+  const receipt = ingredient?.generationHarness;
+  // A joined or exported video has a file check and was never prompted.
+  if (receipt?.judge && !receipt.originalPrompt && !ingredient?.promptText)
+    return <GenerationFileCheck verdict={receipt.judge} />;
+
   const prompt = ingredient?.prompt as IPrompt;
   const hasCanonicalStructuredPrompt = Boolean(
     ingredient?.generationHarness?.structuredPrompt,

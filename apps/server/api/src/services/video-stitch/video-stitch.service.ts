@@ -5,6 +5,10 @@ import { scopedWhere } from '@api/index';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
+import {
+  FINISHED_VIDEO_READY_EVENT,
+  type FinishedVideoReadyEvent,
+} from '@api/services/output-check/output-check.constants';
 import type {
   VideoStitchContext,
   VideoStitchFinalFile,
@@ -67,6 +71,7 @@ import { Traced } from '@libs/tracing/traced';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { getUserRoomName } from '@libs/websockets/room-name.util';
 import { Injectable, Optional } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 const MUSIC_INGREDIENT_KEY_PATTERN = /^ingredients\/(musics|audio|audios)\/.+/;
 
@@ -124,6 +129,7 @@ export class VideoStitchService {
     private readonly websocketService: NotificationsPublisherService,
     private readonly whisperService: WhisperService,
     @Optional() private readonly configService?: ConfigService,
+    @Optional() private readonly events?: EventEmitter2,
   ) {}
 
   /**
@@ -150,7 +156,7 @@ export class VideoStitchService {
           category: IngredientCategory.VIDEO,
           extension: MetadataExtension.MP4,
           generationSource: videoStitchGenerationSource(request.callerKind),
-          mergeSettings: plan.settings,
+          mergeSettings: { ...plan.settings, clipIds: plan.clipIds },
           order: 1,
           organizationId: request.organizationId,
           ...(request.parentId ? { parentId: request.parentId } : {}),
@@ -618,6 +624,11 @@ export class VideoStitchService {
     // organization's first-asset gate here, before the client hears of it.
     await this.assetGateService.markFirstAssetGenerated(context.organizationId);
 
+    this.announceReady(
+      context,
+      context.settings.isCaptionsEnabled === true && !finalFile.isCaptioned,
+    );
+
     // The output is GENERATED from here on: a failed notification must not
     // report the stitch as failed to its caller.
     try {
@@ -682,6 +693,25 @@ export class VideoStitchService {
       s3Key,
       state: 'generated',
     };
+  }
+
+  /** Lets the video be checked; it is delivered whatever a listener does. */
+  private announceReady(
+    { organizationId, outputId }: VideoStitchContext,
+    isCaptionMissing: boolean,
+  ): void {
+    try {
+      this.events?.emit(FINISHED_VIDEO_READY_EVENT, {
+        ingredientId: outputId,
+        ...(isCaptionMissing ? { isCaptionMissing } : {}),
+        organizationId,
+      } satisfies FinishedVideoReadyEvent);
+    } catch (error: unknown) {
+      this.loggerService.warn(
+        `${this.logContext} could not announce a finished video`,
+        { error: getErrorMessage(error), organizationId, outputId },
+      );
+    }
   }
 
   private async fail(
@@ -822,7 +852,10 @@ export class VideoStitchService {
           content: captionContent,
         });
       }
-      return await this.runCaptionsJob(context, s3Key, captionContent);
+      return {
+        ...(await this.runCaptionsJob(context, s3Key, captionContent)),
+        isCaptioned: true,
+      };
     } catch (error: unknown) {
       // Captions are best effort: the uncaptioned merge is still delivered,
       // muted when the request asked for it.

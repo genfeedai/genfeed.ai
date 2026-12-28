@@ -10,6 +10,8 @@ export interface VideoQaInspectionParams {
   isBorderCheckEnabled?: boolean;
   /** The file is one still picture: measures its brightness and colour range. */
   isStill?: boolean;
+  /** Looks for each of these clips, in order, in the joined video. */
+  shots?: { transitionSeconds: number; urls: string[] };
 }
 
 /** Raw logs from the files service, read by `buildVideoQaReport`. */
@@ -21,4 +23,10 @@ export interface VideoQaInspection {
   contactSheetUrl: string | null;
   /** 0 to 1; null when no end frame was given or it could not be measured. */
   endFrameSsim?: number | null;
+  shots?: {
+    /** At least one clip has sound. */
+    hasSourceSound: boolean;
+    /** 0 to 1 per clip; null when one could not be compared. */
+    similarities: Array<number | null>;
+  };
 }

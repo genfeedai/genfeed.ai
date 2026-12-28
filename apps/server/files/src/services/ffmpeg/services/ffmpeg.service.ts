@@ -13,6 +13,8 @@ import type { IChannelVideoTarget } from '@genfeedai/contracts/interfaces';
 import { Injectable } from '@nestjs/common';
 
 const END_FRAME_COMPARE_SIZE = 128;
+/** A video cropped or padded further than this shows other framing than its clip. */
+const SHOT_SHAPE_TOLERANCE = 0.05;
 const SSIM_ALL_PATTERN = /All:([0-9.]+)/;
 
 /**
@@ -196,16 +198,76 @@ export class FFmpegService {
     inputPath: string,
     endFramePath: string,
   ): Promise<number | null> {
+    return this.measureSimilarity(
+      ['-sseof', '-0.1', '-i', inputPath],
+      ['-i', endFramePath],
+    );
+  }
+
+  /**
+   * Looks for each planned shot where it should be in the joined video: the
+   * middle frame of every clip against the frame at that moment. A moment past
+   * the end scores 0. A shot is null when it cannot be compared, for example
+   * because the video was cropped to another shape.
+   */
+  async compareShots(
+    videoPath: string,
+    clipPaths: readonly string[],
+    transitionSeconds: number,
+  ): Promise<{ hasSourceSound: boolean; similarities: Array<number | null> }> {
+    const video = await this.readShape(videoPath);
+    const similarities: Array<number | null> = [];
+    let hasSourceSound = false;
+    let start = 0;
+    for (const clipPath of clipPaths) {
+      const clip = await this.readShape(clipPath);
+      hasSourceSound ||= clip.hasSound;
+      const middle = clip.duration / 2;
+      const isComparable =
+        Math.abs(clip.ratio / video.ratio - 1) <= SHOT_SHAPE_TOLERANCE;
+      if (start + middle >= video.duration) similarities.push(0);
+      else if (!isComparable) similarities.push(null);
+      else
+        similarities.push(
+          await this.measureSimilarity(
+            ['-ss', String(start + middle), '-i', videoPath],
+            ['-ss', String(middle), '-i', clipPath],
+            ['-frames:v', '1'],
+          ),
+        );
+      start += clip.duration - transitionSeconds;
+    }
+    return { hasSourceSound, similarities };
+  }
+
+  private async readShape(
+    filePath: string,
+  ): Promise<{ duration: number; hasSound: boolean; ratio: number }> {
+    const { format, streams } = await this.core.probe(filePath);
+    const picture = streams.find((stream) => stream.codec_type === 'video');
+    const duration = Number(format?.duration);
+    const ratio = Number(picture?.width) / Number(picture?.height);
+    if (!(duration > 0) || !(ratio > 0))
+      throw new Error('A shot could not be measured');
+    return {
+      duration,
+      hasSound: streams.some((stream) => stream.codec_type === 'audio'),
+      ratio,
+    };
+  }
+
+  private async measureSimilarity(
+    main: readonly string[],
+    reference: readonly string[],
+    output: readonly string[] = [],
+  ): Promise<number | null> {
     const result = await this.core.executeFFmpegCapture([
       '-hide_banner',
-      '-sseof',
-      '-0.1',
-      '-i',
-      inputPath,
-      '-i',
-      endFramePath,
+      ...main,
+      ...reference,
       '-filter_complex',
       `[0:v]scale=${END_FRAME_COMPARE_SIZE}:${END_FRAME_COMPARE_SIZE},format=gray[main];[1:v]scale=${END_FRAME_COMPARE_SIZE}:${END_FRAME_COMPARE_SIZE},format=gray[ref];[main][ref]ssim`,
+      ...output,
       '-an',
       '-f',
       'null',

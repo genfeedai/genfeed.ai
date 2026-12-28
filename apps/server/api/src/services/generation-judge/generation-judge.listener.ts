@@ -2,8 +2,11 @@ import {
   GENERATION_OUTPUT_TERMINAL_EVENT,
   type GenerationOutputTerminalEvent,
 } from '@api/collections/credits/constants/generation-output-events.constants';
+import { FinishedVideoCheckService } from '@api/services/generation-judge/finished-video-check.service';
 import { GenerationJudgeService } from '@api/services/generation-judge/generation-judge.service';
 import {
+  FINISHED_VIDEO_READY_EVENT,
+  type FinishedVideoReadyEvent,
   MEDIA_READY_EVENT,
   type MediaReadyEvent,
 } from '@api/services/output-check/output-check.constants';
@@ -24,6 +27,7 @@ export class GenerationJudgeListener {
 
   constructor(
     private readonly judge: GenerationJudgeService,
+    private readonly finishedVideo: FinishedVideoCheckService,
     private readonly logger: LoggerService,
   ) {}
 
@@ -31,17 +35,30 @@ export class GenerationJudgeListener {
   async handleOutputTerminal(
     event: GenerationOutputTerminalEvent,
   ): Promise<void> {
-    if (event.outcome === 'settled') await this.check(event);
+    if (event.outcome === 'settled')
+      await this.check(event, () =>
+        this.judge.judge(event.organizationId, event.ingredientId),
+      );
   }
 
   @OnEvent(MEDIA_READY_EVENT, { async: true })
   async handleMediaReady(event: MediaReadyEvent): Promise<void> {
-    await this.check(event);
+    await this.check(event, () =>
+      this.judge.judge(event.organizationId, event.ingredientId),
+    );
   }
 
-  private async check(event: MediaReadyEvent): Promise<void> {
+  @OnEvent(FINISHED_VIDEO_READY_EVENT, { async: true })
+  async handleFinishedVideo(event: FinishedVideoReadyEvent): Promise<void> {
+    await this.check(event, () => this.finishedVideo.check(event));
+  }
+
+  private async check(
+    event: MediaReadyEvent,
+    run: () => Promise<void>,
+  ): Promise<void> {
     try {
-      await this.judge.judge(event.organizationId, event.ingredientId);
+      await run();
     } catch (error: unknown) {
       this.logger.error('Failed to judge a generated output', {
         ...this.context,

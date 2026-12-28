@@ -470,13 +470,16 @@
         "black_frames": "Parte del clip está en negro.",
         "blank": "La imagen es de un solo color liso.",
         "borders": "La imagen tiene franjas alrededor.",
+        "captions": "Faltan los subtítulos o no encajan en el vídeo.",
         "decode": "El archivo no se abre correctamente.",
         "duration": "La duración no es la que pediste.",
         "end_frame": "El clip no termina en el fotograma que pediste.",
         "freeze": "La imagen se congela durante un rato.",
         "loudness": "El sonido es mucho más alto o más bajo de lo habitual.",
         "shape": "El formato no es el que pediste.",
+        "shots": "Falta una toma prevista o está en otro lugar.",
         "silence": "La voz está en silencio de principio a fin.",
+        "sound": "Falta el sonido de los clips.",
         "words": "La voz no dice el guion palabra por palabra."
       },
       "state": {

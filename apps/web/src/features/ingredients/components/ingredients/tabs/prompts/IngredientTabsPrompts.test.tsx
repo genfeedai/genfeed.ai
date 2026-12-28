@@ -79,4 +79,34 @@ describe('IngredientTabsPrompts', () => {
     const rootElement = container.firstChild as HTMLElement;
     expect(rootElement).toBeInTheDocument();
   });
+
+  it('shows only the file check for a joined video, which has no prompt', () => {
+    render(
+      <IngredientTabsPrompts
+        ingredient={
+          {
+            generationHarness: {
+              appliedPacks: [],
+              brandId: 'brand-1',
+              enhancedPrompt: '',
+              judge: {
+                checkedAt: '2026-01-01T00:00:00.000Z',
+                checks: [{ code: 'shots', message: 'x', passed: false }],
+                state: 'failed',
+                version: 1,
+              },
+              originalPrompt: '',
+              source: 'request',
+              status: 'skipped',
+            },
+            id: 'ingredient-3',
+          } as unknown as IIngredient
+        }
+      />,
+    );
+    expect(
+      screen.getByText('A planned shot is missing or in the wrong place.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Original prompt')).not.toBeInTheDocument();
+  });
 });

@@ -12,6 +12,7 @@ import type { IFileProcessingJob } from '@genfeedai/contracts/interfaces';
 import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+import type { EventEmitter2 } from '@nestjs/event-emitter';
 
 /**
  * In-memory collaborators for specs that drive the real VideoStitchService
@@ -143,6 +144,8 @@ export class VideoStitchFixture {
   isTranscriptionFailing = false;
   /** Makes the completion socket event throw, as a flaky publisher can. */
   isCompletionEventFailing = false;
+  /** Makes a listener of the finished-video event throw. */
+  isCheckEventFailing = false;
   private sequence = 0;
 
   constructor(isAuthorizedMediaDeliveryEnabled = false) {
@@ -157,6 +160,13 @@ export class VideoStitchFixture {
       this.publisher() as unknown as NotificationsPublisherService,
       this.whisper() as unknown as WhisperService,
       { isAuthorizedMediaDeliveryEnabled } as ConfigService,
+      {
+        emit: (name: string, payload: unknown) => {
+          this.record(name, payload);
+          if (this.isCheckEventFailing) throw new Error('listener failed');
+          return true;
+        },
+      } as unknown as EventEmitter2,
     );
   }
 

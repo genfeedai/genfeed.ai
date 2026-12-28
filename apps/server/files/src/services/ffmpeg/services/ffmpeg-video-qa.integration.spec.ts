@@ -290,4 +290,88 @@ describeRealFFmpeg('real FFmpeg video QA for the judge pass', () => {
       probeJson: '{}',
     });
   });
+
+  it('finds each shot at its place and notices a swapped and a missing one', async () => {
+    const at = (name: string) => path.join(directory, name);
+    const clip = (source: string, name: string, sound: string[] = []) =>
+      encode([
+        '-f',
+        'lavfi',
+        '-i',
+        `${source}=size=180x320:rate=24:duration=2`,
+        ...sound,
+        '-pix_fmt',
+        'yuv420p',
+        '-y',
+        at(name),
+      ]);
+    clip('testsrc', 'one.mp4');
+    clip('smptebars', 'two.mp4', [
+      '-f',
+      'lavfi',
+      '-t',
+      '2',
+      '-i',
+      'sine=frequency=440',
+    ]);
+    clip('rgbtestsrc', 'three.mp4');
+    const join = (names: string[], name: string) =>
+      encode([
+        ...names.flatMap((clipName) => ['-i', at(clipName)]),
+        '-filter_complex',
+        `${names.map((_, index) => `[${index}:v]`).join('')}concat=n=${names.length}:v=1:a=0`,
+        '-pix_fmt',
+        'yuv420p',
+        '-y',
+        at(name),
+      ]);
+    const planned = ['one.mp4', 'two.mp4', 'three.mp4'];
+    join(planned, 'whole.mp4');
+    join(['two.mp4', 'one.mp4', 'three.mp4'], 'swapped.mp4');
+    join(['one.mp4', 'two.mp4'], 'short.mp4');
+    const compare = (name: string) =>
+      service.compareShots(at(name), planned.map(at), 0);
+
+    const whole = await compare('whole.mp4');
+    expect(whole.hasSourceSound).toBe(true);
+    for (const similarity of whole.similarities)
+      expect(similarity).toBeGreaterThan(0.8);
+    const swapped = await compare('swapped.mp4');
+    expect(swapped.similarities[0]).toBeLessThan(0.5);
+    expect(swapped.similarities[1]).toBeLessThan(0.5);
+    expect(swapped.similarities[2]).toBeGreaterThan(0.8);
+    expect((await compare('short.mp4')).similarities[2]).toBe(0);
+  });
+
+  it('counts the overlap of a transition when it looks for a shot', async () => {
+    const at = (name: string) => path.join(directory, name);
+    encode([
+      '-i',
+      at('one.mp4'),
+      '-i',
+      at('three.mp4'),
+      '-filter_complex',
+      '[0:v][1:v]xfade=transition=fade:duration=1:offset=1',
+      '-pix_fmt',
+      'yuv420p',
+      '-y',
+      at('faded.mp4'),
+    ]);
+    const { hasSourceSound, similarities } = await service.compareShots(
+      at('faded.mp4'),
+      [at('one.mp4'), at('three.mp4')],
+      1,
+    );
+    expect(hasSourceSound).toBe(false);
+    expect(similarities[1]).toBeGreaterThan(0.8);
+  });
+
+  it('does not compare a shot that was cropped to another shape', async () => {
+    const { similarities } = await service.compareShots(
+      path.join(directory, 'clip.mp4'),
+      [path.join(directory, 'signals.mp4')],
+      0,
+    );
+    expect(similarities).toEqual([null]);
+  });
 });

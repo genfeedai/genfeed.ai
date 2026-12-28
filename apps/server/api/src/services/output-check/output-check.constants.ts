@@ -1,3 +1,4 @@
+import type { EditorRenderAssessment } from '@genfeedai/contracts/api-types/contracts/video-qa-report.contract';
 import type { OutputCheckMode } from '@genfeedai/contracts/interfaces';
 
 const MICROS_PER_USD = 1_000_000;
@@ -30,4 +31,14 @@ export const MEDIA_READY_EVENT = 'media.ready';
 export interface MediaReadyEvent {
   ingredientId: string;
   organizationId: string;
+}
+
+/** A video put together from clips or exported from the editor is delivered. */
+export const FINISHED_VIDEO_READY_EVENT = 'finished-video.ready';
+
+export interface FinishedVideoReadyEvent extends MediaReadyEvent {
+  /** What the export measured on its own file; absent for joined clips. */
+  exportAssessment?: EditorRenderAssessment;
+  /** Captions were asked for and the video was delivered without them. */
+  isCaptionMissing?: boolean;
 }

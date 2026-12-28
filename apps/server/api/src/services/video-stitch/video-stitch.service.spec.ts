@@ -1,3 +1,4 @@
+import { FINISHED_VIDEO_READY_EVENT } from '@api/services/output-check/output-check.constants';
 import { VideoStitchFixture } from '@api/services/video-stitch/video-stitch.fixture';
 import type { VideoStitchRequest } from '@api/services/video-stitch/video-stitch.types';
 import {
@@ -769,6 +770,39 @@ describe('VideoStitchService', () => {
       expect(fixture.row(handle.outputId).status).toBe(
         IngredientStatus.GENERATED,
       );
+    });
+
+    it.each([
+      [false, {}],
+      [true, { isCaptionMissing: true }],
+    ])('announces the finished video once for its check (captions failing: %s)', async (isFailing, extra) => {
+      fixture.isTranscriptionFailing = isFailing;
+      fixture.isCheckEventFailing = true;
+      const handle = await fixture.service.stitch(
+        request({ settings: { isCaptionsEnabled: true } }),
+      );
+      fixture.completeJob(
+        handle.jobId,
+        `ingredients/videos/${handle.outputId}`,
+      );
+
+      await expect(
+        fixture.service.waitForCompletion(handle),
+      ).resolves.toMatchObject({ state: 'generated' });
+      await fixture.service.waitForCompletion(handle);
+
+      expect(fixture.eventsNamed(FINISHED_VIDEO_READY_EVENT)).toEqual([
+        [
+          {
+            ingredientId: handle.outputId,
+            organizationId: 'org-1',
+            ...extra,
+          },
+        ],
+      ]);
+      expect(fixture.row(handle.outputId).mergeSettings).toMatchObject({
+        clipIds: ['clip-1', 'clip-2'],
+      });
     });
 
     it('transcribes the unmuted merge, then mutes the captioned output', async () => {

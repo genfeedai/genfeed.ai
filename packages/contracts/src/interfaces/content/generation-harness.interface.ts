@@ -180,7 +180,10 @@ export type GenerationJudgeCheckCode =
   | 'shape'
   | 'duration'
   | 'silence'
-  | 'words';
+  | 'words'
+  | 'shots'
+  | 'sound'
+  | 'captions';
 
 export interface GenerationJudgeCheck {
   code: GenerationJudgeCheckCode;
@@ -204,7 +207,8 @@ export interface GenerationJudgeVerdict {
   state: 'passed' | 'failed' | 'skipped' | 'unavailable';
   /**
    * The file is plainly unusable: it does not open, is blank, black, silent or
-   * frozen from start to end, or a voice misses words of its script.
+   * frozen from start to end, or a voice misses words of its script. A finished
+   * video is also unusable without one of its shots, its sound or its captions.
    */
   isBroken?: true;
   checks: GenerationJudgeCheck[];

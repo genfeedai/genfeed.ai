@@ -32,6 +32,9 @@ import { z } from 'zod';
 
 const VIDEO_INGREDIENT_KEY_PREFIX_PATTERN = /^ingredients\/(videos|avatars)\//;
 
+/** What the merge worker uses when a request names a transition but no length. */
+const DEFAULT_TRANSITION_SECONDS = 0.5;
+
 const STITCH_STORAGE_KEY = /^ingredients\/(videos|avatars)\/[^\s]+$/;
 
 export function stitchRequestError(
@@ -246,6 +249,20 @@ export function resolveStitchClipStorageKey(
  * The merge job payload. Identical plans yield identical payloads, whichever
  * caller asked.
  */
+/**
+ * How long neighbouring clips overlap in the joined video, or null when the
+ * join moves the cuts (beat sync, ease to hold) and no clip has a known place.
+ * With music the worker joins with plain cuts.
+ */
+export function stitchOverlapSeconds(
+  settings: IVideoMergeSettings,
+): number | null {
+  if (settings.isBeatSyncEnabled || settings.easeToHold) return null;
+  const transition = settings.transition ?? VideoTransition.NONE;
+  if (settings.music || transition === VideoTransition.NONE) return 0;
+  return settings.transitionDuration || DEFAULT_TRANSITION_SECONDS;
+}
+
 export function buildVideoStitchJobParams(
   plan: VideoStitchPlan,
 ): VideoStitchJobParams {

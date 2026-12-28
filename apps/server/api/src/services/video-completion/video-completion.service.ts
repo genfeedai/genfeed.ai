@@ -1,3 +1,7 @@
+import {
+  FINISHED_VIDEO_READY_EVENT,
+  type FinishedVideoReadyEvent,
+} from '@api/services/output-check/output-check.constants';
 import { RawCutClipCompletionService } from '@api/collections/clipper-projects/services/raw-cut-clip-completion.service';
 import { EditorProjectsService } from '@api/collections/editor-projects/editor-projects.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
@@ -30,7 +34,8 @@ import {
 } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, Optional } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 export type VideoCompletionEvent = {
   ingredientId: string;
@@ -78,6 +83,7 @@ export class VideoCompletionService {
     private readonly channelVideoCompletionService: ChannelVideoCompletionService,
     private readonly cacheService: CacheService,
     private readonly logger: LoggerService,
+    @Optional() private readonly events?: EventEmitter2,
   ) {}
 
   async handleVideoCompletion(data: VideoCompletionEvent) {
@@ -86,7 +92,11 @@ export class VideoCompletionService {
 
       if (data.editorRender) {
         if (status === Status.COMPLETED) {
-          await this.completeEditorRender(data.editorRender, result);
+          await this.completeEditorRender(
+            data.editorRender,
+            result,
+            organizationId,
+          );
         } else {
           await this.failEditorRender(
             data.editorRender,
@@ -291,6 +301,7 @@ export class VideoCompletionService {
   private async completeEditorRender(
     editorRender: IEditorRenderCorrelation,
     result: VideoCompletionEvent['result'],
+    organizationId: string,
   ): Promise<void> {
     let output: IEditorRenderOutputMetadata;
     try {
@@ -344,6 +355,11 @@ export class VideoCompletionService {
         });
       throw error;
     }
+    this.announceReady(
+      editorRender.ingredientId,
+      organizationId,
+      output.qualityAssessment,
+    );
     await this.notificationsPublisher.publishVideoComplete(
       WebSocketPaths.video(editorRender.ingredientId),
       {
@@ -354,6 +370,27 @@ export class VideoCompletionService {
       editorRender.userId,
       editorRender.room,
     );
+  }
+
+  /** Lets the export's own check be recorded; it is delivered either way. */
+  private announceReady(
+    ingredientId: string,
+    organizationId: string,
+    qualityAssessment: IEditorRenderOutputMetadata['qualityAssessment'],
+  ): void {
+    if (!qualityAssessment) return;
+    try {
+      this.events?.emit(FINISHED_VIDEO_READY_EVENT, {
+        exportAssessment: qualityAssessment,
+        ingredientId,
+        organizationId,
+      } satisfies FinishedVideoReadyEvent);
+    } catch (error: unknown) {
+      this.logger.warn('Failed to announce a finished export', {
+        error,
+        ingredientId,
+      });
+    }
   }
 
   private async failEditorRender(

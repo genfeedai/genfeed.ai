@@ -470,13 +470,16 @@
         "black_frames": "Ein Teil des Clips ist schwarz.",
         "blank": "Das Bild ist eine einzige Farbfläche.",
         "borders": "Das Bild hat Balken am Rand.",
+        "captions": "Die Untertitel fehlen oder passen nicht zum Video.",
         "decode": "Die Datei lässt sich nicht fehlerfrei öffnen.",
         "duration": "Die Länge ist nicht die gewünschte.",
         "end_frame": "Der Clip endet nicht auf dem gewünschten Bild.",
         "freeze": "Das Bild friert eine Zeit lang ein.",
         "loudness": "Der Ton ist viel lauter oder leiser als üblich.",
         "shape": "Das Format ist nicht das gewünschte.",
+        "shots": "Eine geplante Einstellung fehlt oder ist an der falschen Stelle.",
         "silence": "Die Stimme ist von Anfang bis Ende stumm.",
+        "sound": "Der Ton der Clips fehlt.",
         "words": "Die Stimme spricht das Skript nicht Wort für Wort."
       },
       "state": {

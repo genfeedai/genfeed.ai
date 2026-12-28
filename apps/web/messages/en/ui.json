@@ -470,13 +470,16 @@
         "black_frames": "Part of the clip is black.",
         "blank": "The picture is one flat colour.",
         "borders": "The picture has bars around it.",
+        "captions": "The captions are missing or do not fit the video.",
         "decode": "The file does not open cleanly.",
         "duration": "The length is not the one you asked for.",
         "end_frame": "The clip does not end on the frame you asked for.",
         "freeze": "The picture freezes for a while.",
         "loudness": "The sound is much louder or quieter than usual.",
         "shape": "The shape is not the one you asked for.",
+        "shots": "A planned shot is missing or in the wrong place.",
         "silence": "The voice is silent from start to end.",
+        "sound": "The sound of the clips is missing.",
         "words": "The voice does not say the script word for word."
       },
       "state": {

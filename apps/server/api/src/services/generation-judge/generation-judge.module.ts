@@ -1,5 +1,6 @@
 import { ServerFunnelCaptureModule } from '@api/services/analytics/server-funnel-capture.module';
 import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
+import { FinishedVideoCheckService } from '@api/services/generation-judge/finished-video-check.service';
 import { GenerationJudgeListener } from '@api/services/generation-judge/generation-judge.listener';
 import { GenerationJudgeService } from '@api/services/generation-judge/generation-judge.service';
 import { MediaVendorCostModule } from '@api/services/media-vendor-cost/media-vendor-cost.module';
@@ -22,6 +23,10 @@ import { Module } from '@nestjs/common';
     ServerFunnelCaptureModule,
     WhisperModule,
   ],
-  providers: [GenerationJudgeListener, GenerationJudgeService],
+  providers: [
+    FinishedVideoCheckService,
+    GenerationJudgeListener,
+    GenerationJudgeService,
+  ],
 })
 export class GenerationJudgeModule {}

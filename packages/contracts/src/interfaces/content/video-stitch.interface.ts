@@ -37,6 +37,8 @@ export function videoStitchGenerationSource(
 export interface IVideoMergeSettings {
   /** Which beats of the music a cut may land on. Defaults to every beat. */
   beatSyncCutStrategy?: BeatSyncCutStrategy;
+  /** Written by the stitch: the clips in the order they were joined. */
+  clipIds?: string[];
   /**
    * Trim each clip so the cuts land on the beat of the music. Needs music and
    * plain cuts; when the music has no steady beat the clips are joined as is.

@@ -7,6 +7,7 @@ import { CacheService } from '@api/services/cache/cache.service';
 import { ChannelVideoCompletionService } from '@api/services/channel-video/channel-video-completion.service';
 import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
+import { FINISHED_VIDEO_READY_EVENT } from '@api/services/output-check/output-check.constants';
 import {
   type VideoCompletionEvent,
   VideoCompletionService,
@@ -20,6 +21,7 @@ import { EDITOR_RENDERER_VERSION } from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { ConflictException } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
 
 describe('VideoCompletionService', () => {
@@ -55,6 +57,8 @@ describe('VideoCompletionService', () => {
   let cacheService: {
     withLock: ReturnType<typeof vi.fn>;
   };
+
+  const events = { emit: vi.fn() };
 
   const mockIngredientId = testId('ingredient');
   const mockUserId = testId('user');
@@ -154,6 +158,7 @@ describe('VideoCompletionService', () => {
           provide: CacheService,
           useValue: cacheService,
         },
+        { provide: EventEmitter2, useValue: events },
         {
           provide: LoggerService,
           useValue: {
@@ -178,6 +183,51 @@ describe('VideoCompletionService', () => {
   });
 
   describe('handleVideoCompletion', () => {
+    it('hands the measurements of an export to the finished-video check', async () => {
+      const qualityAssessment = {
+        checkedAt: '2026-01-01T00:00:00.000Z',
+        reasonCode: 'INSPECTION_FAILED',
+        state: 'unavailable',
+      };
+      events.emit.mockImplementationOnce(() => {
+        throw new Error('listener failed');
+      });
+
+      await service.handleVideoCompletion({
+        editorRender: {
+          ingredientId: mockIngredientId,
+          jobId: 'job-123',
+          metadataId: 'metadata-123',
+          projectId: 'project-123',
+          room: 'user-auth-user',
+          userId: 'auth-user',
+        },
+        ingredientId: mockIngredientId,
+        organizationId: mockOrganizationId,
+        result: {
+          durationFrames: 300,
+          durationSeconds: 10,
+          fps: 30,
+          height: 1080,
+          qualityAssessment,
+          rendererVersion: EDITOR_RENDERER_VERSION,
+          s3Key: 'videos/output.mp4',
+          size: 4096,
+          url: 'https://cdn.example.com/videos/output.mp4',
+          width: 1920,
+        },
+        status: Status.COMPLETED,
+        timestamp: new Date().toISOString(),
+      } as never);
+
+      expect(events.emit).toHaveBeenCalledWith(FINISHED_VIDEO_READY_EVENT, {
+        exportAssessment: qualityAssessment,
+        ingredientId: mockIngredientId,
+        organizationId: mockOrganizationId,
+      });
+      expect(notificationsPublisher.publishVideoComplete).toHaveBeenCalled();
+    });
+
     it('atomically completes an editor render from its durable event', async () => {
       const editorRender = {
         userId: 'auth-user',

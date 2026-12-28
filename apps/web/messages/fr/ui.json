@@ -470,13 +470,16 @@
         "black_frames": "Une partie du clip est noire.",
         "blank": "L’image est d’une seule couleur unie.",
         "borders": "L’image est entourée de bandes.",
+        "captions": "Les sous-titres manquent ou ne correspondent pas à la vidéo.",
         "decode": "Le fichier ne s’ouvre pas correctement.",
         "duration": "La durée n’est pas celle demandée.",
         "end_frame": "Le clip ne se termine pas sur l’image demandée.",
         "freeze": "L’image se fige pendant un moment.",
         "loudness": "Le son est beaucoup plus fort ou plus faible que d’habitude.",
         "shape": "Le format n’est pas celui demandé.",
+        "shots": "Un plan prévu manque ou n’est pas à sa place.",
         "silence": "La voix est silencieuse du début à la fin.",
+        "sound": "Le son des clips manque.",
         "words": "La voix ne dit pas le script mot pour mot."
       },
       "state": {

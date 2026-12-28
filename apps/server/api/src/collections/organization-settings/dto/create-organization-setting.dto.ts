@@ -389,7 +389,8 @@ export class CreateOrganizationSettingDto {
   @IsBoolean()
   @ApiProperty({
     default: true,
-    description: 'Whether video verification is enabled',
+    description:
+      'Whether each finished video is checked: it plays without faults and has every planned shot in order, its sound and its captions. The check is free',
     required: true,
   })
   readonly isVerifyVideoEnabled!: boolean;

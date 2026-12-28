@@ -122,6 +122,8 @@ export interface VideoStitchJobParams {
 /** The object delivered as the output: the merge, or its captioned copy. */
 export interface VideoStitchFinalFile {
   s3Key: string;
+  /** The requested captions are on it. */
+  isCaptioned?: boolean;
   /** Bytes of that object; unknown when the job did not report it. */
   size?: number;
 }

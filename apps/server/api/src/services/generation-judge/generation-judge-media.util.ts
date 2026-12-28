@@ -1,3 +1,4 @@
+import type { EditorRenderAssessment } from '@genfeedai/contracts/api-types/contracts/video-qa-report.contract';
 import {
   AD_DIALOGUE_MAX_WORD_ERROR_RATE,
   diffAdDialogue,
@@ -7,7 +8,11 @@ import type {
   GenerationJudgeVerdict,
   GenerationRequestedMedia,
 } from '@genfeedai/contracts/interfaces';
-import type { VideoQaReport, VideoQaSegment } from '@genfeedai/contracts/types';
+import type {
+  VideoQaFailureCode,
+  VideoQaReport,
+  VideoQaSegment,
+} from '@genfeedai/contracts/types';
 
 /**
  * How far width divided by height may be from the request. Models round sizes
@@ -20,8 +25,29 @@ export const DURATION_TOLERANCE_SECONDS = 1;
 const WHOLE_LENGTH_SHARE = 0.95;
 /** Brightness and colour steps (of 255) within which a picture is one flat colour. */
 const BLANK_RANGE = 3;
+/**
+ * Below this the frame at a shot's place is another picture. The same frame
+ * scores about 1. Provisional until recorded results show the usual spread.
+ */
+export const SHOT_MIN_SIMILARITY = 0.5;
 /** Stage directions such as [whispers] or <break/> are not spoken. */
 const UNSPOKEN_PATTERN = /\[[^\]]*\]|<[^>]*>/g;
+
+const EXPORT_CHECKS: ReadonlyArray<
+  [GenerationJudgeCheck['code'], readonly VideoQaFailureCode[], string]
+> = [
+  ['decode', ['DECODE_FAILED'], 'The file opens.'],
+  ['black_frames', ['BLACK_FRAMES'], 'No black frames.'],
+  ['freeze', ['FREEZE_FRAMES'], 'No frozen stretch.'],
+  ['shape', ['RESOLUTION_MISMATCH'], 'The size is the one asked for.'],
+  ['duration', ['DURATION_MISMATCH'], 'The length is the one planned.'],
+  ['loudness', ['LOUDNESS_OFF_TARGET'], 'The loudness is on target.'],
+  [
+    'captions',
+    ['CAPTION_TIMING_INVALID'],
+    'The captions fit inside the video.',
+  ],
+];
 
 export function toJudgeVerdict(
   checks: GenerationJudgeCheck[],
@@ -180,6 +206,107 @@ export function isSilentReport(report: VideoQaReport): boolean {
   return isWholeLength(
     report.signalAnalysis?.silenceSegments ?? [],
     report.durationSeconds,
+  );
+}
+
+/** What only a video made of several clips can miss. */
+export function buildFinishedVideoVerdict(
+  verdict: GenerationJudgeVerdict,
+  report: VideoQaReport,
+  {
+    isCaptionMissing,
+    isMuted,
+    isMusicAdded,
+    shots,
+  }: {
+    /** Undefined when no captions were asked for. */
+    isCaptionMissing?: boolean;
+    /** The sound of the clips was left out on request; music stays. */
+    isMuted: boolean;
+    isMusicAdded: boolean;
+    shots?: { hasSourceSound: boolean; similarities: Array<number | null> };
+  },
+): GenerationJudgeVerdict {
+  const missing = (shots?.similarities ?? []).flatMap((similarity, index) =>
+    similarity !== null && similarity < SHOT_MIN_SIMILARITY ? [index + 1] : [],
+  );
+  const isCompared = shots?.similarities.some((value) => value !== null);
+  const hasClipSound = shots?.hasSourceSound === true;
+  const isSoundExpected = isMusicAdded || (hasClipSound && !isMuted);
+  const hasSound =
+    report.streams.some((stream) => stream.codecType === 'audio') &&
+    !isSilentReport(report);
+  const checks: GenerationJudgeCheck[] = [
+    ...(isCompared
+      ? [
+          {
+            code: 'shots' as const,
+            message:
+              missing.length > 0
+                ? `Not found where planned: shot ${missing.join(', ')} of ${shots?.similarities.length}.`
+                : 'Every planned shot is there, in order.',
+            passed: missing.length === 0,
+          },
+        ]
+      : []),
+    ...(isSoundExpected
+      ? [
+          {
+            code: 'sound' as const,
+            message: hasSound
+              ? 'The video has sound.'
+              : 'The video should have sound and has none.',
+            passed: hasSound,
+          },
+        ]
+      : []),
+    // Captions come from what the clips say: silent clips have none to miss.
+    ...(isCaptionMissing === undefined || !hasClipSound
+      ? []
+      : [
+          {
+            code: 'captions' as const,
+            message: isCaptionMissing
+              ? 'Captions were asked for and are missing.'
+              : 'The captions are on the video.',
+            passed: !isCaptionMissing,
+          },
+        ]),
+  ];
+  return toJudgeVerdict(
+    [...verdict.checks, ...checks],
+    verdict.isBroken === true || checks.some((check) => !check.passed),
+    verdict.checkedAt,
+  );
+}
+
+/** The verdict from what an editor export measured on its own file. */
+export function buildExportVerdict(
+  assessment: EditorRenderAssessment,
+): GenerationJudgeVerdict {
+  const { checkedAt } = assessment;
+  if (assessment.state === 'unavailable')
+    return { checkedAt, checks: [], state: 'unavailable', version: 1 };
+  const { report } = assessment;
+  const checks = EXPORT_CHECKS.map(([code, failureCodes, passMessage]) => {
+    const failure = report.failures.find((item) =>
+      failureCodes.includes(item.code),
+    );
+    return {
+      code,
+      message: failure ? failure.message.slice(0, 300) : passMessage,
+      passed: !failure,
+      ...(failure && failure.timestamp !== null
+        ? { timestamp: failure.timestamp }
+        : {}),
+    };
+  });
+  return toJudgeVerdict(
+    checks,
+    !report.streams.some((stream) => stream.codecType === 'video') ||
+      isWholeLength(report.blackSegments, report.durationSeconds) ||
+      isWholeLength(report.freezeSegments, report.durationSeconds),
+    checkedAt,
   );
 }
 

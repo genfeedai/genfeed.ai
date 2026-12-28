@@ -353,11 +353,13 @@ export class FilesProcessingController {
       endFrameUrl?: string;
       isBorderCheckEnabled?: boolean;
       isStill?: boolean;
+      shots?: { transitionSeconds: number; urls: string[] };
     },
   ) {
     let videoTempPath: string | undefined;
     let contactSheetPath: string | undefined;
     let endFrameTempPath: string | undefined;
+    const shotTempPaths = new Map<string, string>();
 
     try {
       const { videoUrl, isContactSheetEnabled = false } = body;
@@ -415,6 +417,31 @@ export class FilesProcessingController {
         },
       );
 
+      const shots = body.shots;
+      if (shots) {
+        for (const url of new Set(shots.urls)) {
+          const target = path.resolve(
+            tmpDir,
+            `shot_${timestamp}_${randomSuffix}_${shotTempPaths.size}.mp4`,
+          );
+          shotTempPaths.set(url, target);
+          await downloadPublicMediaToFile(
+            url,
+            target,
+            VIDEO_DOWNLOAD_LIMIT_BYTES,
+            this.configService,
+          );
+        }
+      }
+      const shotComparison =
+        shots && inspection.decodeOk
+          ? await this.ffmpegService.compareShots(
+              videoTempPath,
+              shots.urls.flatMap((url) => shotTempPaths.get(url) ?? []),
+              shots.transitionSeconds,
+            )
+          : undefined;
+
       let contactSheetUrl: string | null = null;
       if (contactSheetPath) {
         const sheetSize = await fs.promises
@@ -442,6 +469,7 @@ export class FilesProcessingController {
         endFrameSsim: inspection.endFrameSsim,
         loudnessLog: inspection.loudnessLog,
         probeJson: inspection.probeJson,
+        ...(shotComparison ? { shots: shotComparison } : {}),
       };
     } catch (error: unknown) {
       this.logger.error('Failed to inspect video QA:', error);
@@ -462,6 +490,7 @@ export class FilesProcessingController {
         videoTempPath,
         contactSheetPath,
         endFrameTempPath,
+        ...shotTempPaths.values(),
       ].filter((file): file is string => Boolean(file));
       await Promise.all(
         filesToClean.map(async (file) => {
