@@ -20,6 +20,7 @@ import {
   getRuntimeMarginMultiplier,
   resolveLiveModelCreditPricing,
 } from '@genfeedai/pricing';
+import { getTenantContext } from '@libs/prisma/tenant-context';
 import { traced } from '@libs/tracing/traced';
 
 const PUBLIC_CATALOG_MODEL_LIMIT = 500;
@@ -52,6 +53,9 @@ export const findPublicSampleOutputs = traced(
       return [];
     }
 
+    // Inside a workspace request the tenant guard wants to know whose request it
+    // is. This names the workspace; `scope: PUBLIC` below still decides the rows.
+    const tenantId = getTenantContext()?.organizationId;
     // tenant-scope-ignore: strictly scoped to AssetScope.PUBLIC, GENERATED, non-deleted visual outputs
     const rows = await prisma.ingredient.findMany({
       include: {
@@ -72,6 +76,18 @@ export const findPublicSampleOutputs = traced(
       orderBy: [{ isHighlighted: 'desc' }, { createdAt: 'desc' }],
       take: limit,
       where: {
+        ...(tenantId
+          ? {
+              AND: [
+                {
+                  OR: [
+                    { organizationId: tenantId },
+                    { scope: AssetScope.PUBLIC },
+                  ],
+                },
+              ],
+            }
+          : {}),
         category: {
           in: [IngredientCategory.IMAGE, IngredientCategory.VIDEO],
         },

@@ -7,6 +7,8 @@ import { ModelLifecycle } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { runWithTenantContext } from '@libs/prisma/tenant-context';
+import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import { ForbiddenException } from '@nestjs/common';
 
 vi.mock('@api/collections/models/utils/model-pricing-attention.util', () => ({
@@ -280,6 +282,41 @@ describe('ModelRegistrationService.listPublicModelSamples', () => {
         }),
       }),
     );
+  });
+
+  it('returns them inside a workspace request, where the tenant guard is on', async () => {
+    const { findFirst, findMany, service } = makeSampleService(async () => [
+      row,
+    ]);
+
+    const samples = await runWithTenantContext({ organizationId }, () =>
+      service.listPublicModelSamples('fal/kling/v4.5'),
+    );
+
+    expect(samples.map(({ id }) => id)).toEqual(['a']);
+    const reads = [
+      { args: findFirst.mock.calls[0][0], model: 'Model' },
+      { args: (findMany.mock.calls as unknown[][])[0][0], model: 'Ingredient' },
+    ];
+    for (const { args, model } of reads) {
+      expect(() =>
+        runWithTenantContext({ organizationId }, () =>
+          assertTenantScopedQuery({
+            args,
+            isCloud: true,
+            model,
+            operation: 'findMany',
+            tenantModelNames: new Set(['Ingredient', 'Model']),
+          }),
+        ),
+      ).not.toThrow();
+    }
+    // Naming the workspace must not open its private rows or its own models.
+    expect(reads[0].args.where).toMatchObject({
+      isPublic: true,
+      organizationId: null,
+    });
+    expect(reads[1].args).toMatchObject({ where: { scope: 'PUBLIC' } });
   });
 
   it('gives none instead of failing the options when the read fails', async () => {
