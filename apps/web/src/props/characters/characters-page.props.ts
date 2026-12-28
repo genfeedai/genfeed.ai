@@ -4,8 +4,10 @@ import type {
   BrandCharacterListItem,
   BrandCharacterSheetStep,
   CharacterGrantItem,
+  CharacterMergePreview,
   CharacterReferenceItem,
   GrantableOrganization,
+  IIngredient,
   IPageTotals,
 } from '@genfeedai/contracts/interfaces';
 
@@ -84,6 +86,7 @@ export interface CharactersPageState {
   isGenerating: boolean;
   isLoading: boolean;
   openCreateDialog: () => void;
+  refreshCharacters: () => Promise<void>;
   setIsCreateDialogOpen: (isOpen: boolean) => void;
   step: BrandCharacterSheetStep;
 }
@@ -99,6 +102,52 @@ export interface CharactersTableProps {
   onCreate?: () => void;
   onManageAvailability: (character: BrandCharacterListItem) => void;
   onManageReferences: (character: BrandCharacterListItem) => void;
+  onMerge: (character: BrandCharacterListItem) => void;
+  onRemove: (character: BrandCharacterListItem) => void;
+}
+
+export interface CharacterPictureStripProps {
+  character: BrandCharacterListItem;
+  ingredients: ReadonlyMap<string, IIngredient>;
+  /** Left out when the viewer may not change the pictures. */
+  onAdd?: (character: BrandCharacterListItem) => void;
+}
+
+/** The dialog a row's menu opened, and for which character. */
+export interface CharacterLifecycleSession {
+  action: 'merge' | 'remove';
+  character: BrandCharacterListItem;
+}
+
+export interface UseCharacterMergeOptions {
+  /** Whether the viewer may change the character that would stay. */
+  canMergeInto: (character: BrandCharacterListItem) => boolean;
+  /** The duplicate: it becomes part of the one that is chosen. */
+  character: BrandCharacterListItem;
+  isOrganizationScope: boolean;
+  onMerged: () => void;
+}
+
+export interface CharacterMergeDialogProps extends UseCharacterMergeOptions {
+  onClose: () => void;
+}
+
+export interface CharacterMergeControls {
+  choose: (characterId: string) => void;
+  error: Error | null;
+  isLoadingTargets: boolean;
+  isMerging: boolean;
+  kept: BrandCharacterListItem | undefined;
+  merge: () => Promise<void>;
+  preview: CharacterMergePreview | undefined;
+  targets: BrandCharacterListItem[];
+}
+
+export interface CharacterDeleteDialogProps {
+  character: BrandCharacterListItem;
+  onClose: () => void;
+  onDeleted: () => void;
+  onMergeInstead: () => void;
 }
 
 export interface CharacterReferencesControls {
@@ -108,6 +157,7 @@ export interface CharacterReferencesControls {
   move: (index: number, direction: -1 | 1) => Promise<void>;
   referenceIds: string[];
   remove: (ingredientId: string) => Promise<void>;
+  upload: () => void;
 }
 
 export interface UseCharacterReferencesOptions {
