@@ -1,4 +1,5 @@
 import type { UpdateAgentStrategyDto } from '@api/collections/agent-strategies/dto/update-agent-strategy.dto';
+import type { AgentStrategyDocument } from '@api/collections/agent-strategies/schemas/agent-strategy.schema';
 import type { AgentStrategyCreateInput } from '@api/collections/agent-strategies/services/agent-strategies.service';
 import type { AgentInitiatingPrincipal } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
 import {
@@ -38,6 +39,8 @@ export type SaveContentAgentRequest =
       videoPreset?: AgentVideoPreset;
       videosPerDay?: number;
       runFrequency?: AgentRunFrequency;
+      /** Creates the agent switched off. */
+      startPaused?: boolean;
       topics?: string[];
       voice?: string;
     }
@@ -134,6 +137,14 @@ export function parseSaveContentAgentArgs(
     return 'autoPublish must be true or false';
   }
 
+  const startPaused = readOptionalBoolean(params.startPaused);
+  if (startPaused === 'invalid') {
+    return 'startPaused must be true or false';
+  }
+  if (startPaused !== undefined && strategyId !== undefined) {
+    return 'startPaused applies only when creating an agent';
+  }
+
   const shared = {
     ...(agentType !== undefined ? { agentType: agentType as AgentType } : {}),
     ...(autoPublish !== undefined ? { autoPublish } : {}),
@@ -158,7 +169,13 @@ export function parseSaveContentAgentArgs(
     if (brandId === undefined) {
       return 'brandId is required to create a content agent';
     }
-    return { ...shared, brandId, label, mode: 'create' };
+    return {
+      ...shared,
+      brandId,
+      label,
+      mode: 'create',
+      ...(startPaused !== undefined ? { startPaused } : {}),
+    };
   }
 
   return {
@@ -198,7 +215,7 @@ export function buildContentAgentCreateInput(input: {
     brandId: input.request.brandId,
     dailyCreditBudget:
       input.request.dailyCreditBudget ?? DEFAULT_DAILY_CREDIT_BUDGET,
-    isActive: true,
+    isActive: input.request.startPaused !== true,
     label: input.request.label,
     organizationId: input.organizationId,
     ...(input.request.platforms !== undefined
@@ -221,6 +238,26 @@ export function buildContentAgentCreateInput(input: {
     ...(input.request.voice !== undefined
       ? { voice: input.request.voice }
       : {}),
+  };
+}
+
+/** What the tool reads back about a new agent: its switch and its limits. */
+export function describeCreatedContentAgent(
+  created: AgentStrategyDocument,
+  autoPublish = false,
+) {
+  return {
+    autoPublishEnabled: autoPublish,
+    autonomyMode: autoPublish
+      ? AgentAutonomyMode.AUTO_PUBLISH
+      : AgentAutonomyMode.SUPERVISED,
+    brandId: created.brandId,
+    dailyCreditBudget: created.dailyCreditBudget,
+    id: created.id,
+    isActive: created.isActive,
+    label: created.label,
+    mode: 'created',
+    postsPerWeek: created.postsPerWeek,
   };
 }
 

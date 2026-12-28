@@ -39,6 +39,7 @@ describe('save_content_agent daily video plan', () => {
     [{ videosPerDay: 1.5 }, 'videosPerDay'],
     [{ dailyCreditBudget: 0 }, 'dailyCreditBudget'],
     [{ videoPreset: 'anime' }, 'videoPreset'],
+    [{ startPaused: true }, 'startPaused'],
   ])('rejects %o', (params, field) => {
     expect(
       parseSaveContentAgentArgs({ ...params, strategyId: 'agent' }),

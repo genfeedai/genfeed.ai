@@ -12,6 +12,7 @@ describe('MCP schema projection (#7178)', () => {
     for (const hidden of [
       'confirmed',
       'contentId',
+      'draftPostId',
       'ingredientId',
       'sourceActionId',
       'targets',

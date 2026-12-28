@@ -287,6 +287,7 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
         findMany: vi.fn().mockResolvedValue([row]),
         update: vi.fn().mockResolvedValue(row),
       },
+      post: { findMany: vi.fn().mockResolvedValue([]) },
     };
     const activityRecorder = {
       afterCommit: vi.fn().mockResolvedValue(undefined),
@@ -609,6 +610,7 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
         postsPerWeek: 4,
       },
       performanceStatus: 'insufficient_data',
+      postsLeft: { thisRun: 1, thisWeek: 4 },
       weeklyPerformance: snapshot,
     });
     expect(dispatch.inputValues.request).toMatchObject({

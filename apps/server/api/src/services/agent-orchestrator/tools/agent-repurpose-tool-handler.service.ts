@@ -122,6 +122,14 @@ export class AgentRepurposeToolHandler {
       await authorizeSourceDraft(this.agentScopeContextService, ctx, brandId);
 
       const result = await this.postRepurposeService?.repurpose({
+        ...(ctx.strategyId
+          ? {
+              agentRun: {
+                strategyId: ctx.strategyId,
+                workflowExecutionId: ctx.runId,
+              },
+            }
+          : {}),
         credentialId: readOptionalString(params.credentialId),
         mode,
         organizationId: ctx.organizationId,

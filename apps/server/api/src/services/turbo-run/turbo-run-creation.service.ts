@@ -1,5 +1,6 @@
 import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
+import { assertAgentPostRoom } from '@api/collections/posts/services/agent-post-limit.util';
 import type { PostCreateInput } from '@api/collections/posts/services/post-create.types';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -97,6 +98,11 @@ export class TurboRunCreationService {
         select: { id: true },
       });
       if (!strategy) throw new NotFoundException('Agent strategy', strategyId);
+      await assertAgentPostRoom(
+        this.prisma,
+        { organizationId: orgId, strategyId },
+        dto.count,
+      );
     }
 
     const platforms = this.normalizeTurboRunPlatforms(dto.platforms);

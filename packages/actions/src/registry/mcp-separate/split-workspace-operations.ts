@@ -479,7 +479,7 @@ export const WORKSPACE_SPLIT_TOOLS: readonly McpSplitToolSpec[] = [
         value: 'list',
         name: 'get_content_agents',
         description:
-          'List the content agents that work for a brand, with their daily budget and video plan. Owners and admins only.',
+          'List the content agents that work for a brand, with every limit: posts, runs, credits, channels, publishing and video plan. Owners and admins only.',
         fields: ['brandId'],
         required: ['brandId'],
         isReadOnly: true,

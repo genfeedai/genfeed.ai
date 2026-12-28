@@ -1,10 +1,13 @@
 import { AgentMediaTurboRunService } from '@api/services/agent-orchestrator/tools/agent-media-turbo-run.service';
+import { ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('AgentMediaTurboRunService internal strategy attribution', () => {
-  it('passes context strategy after idempotency key and rejects before reserve', async () => {
+  it('passes context strategy after idempotency key and gives the reason of a refusal before reserve', async () => {
+    const reason =
+      'This agent may make 1 more today, not 5, at 7 posts a week.';
     const turboRuns = {
-      createTurboRun: vi.fn().mockRejectedValue(new Error('invalid strategy')),
+      createTurboRun: vi.fn().mockRejectedValue(new ConflictException(reason)),
     };
     const credits = { reserveCredits: vi.fn() };
     const service = new AgentMediaTurboRunService(
@@ -32,7 +35,7 @@ describe('AgentMediaTurboRunService internal strategy attribution', () => {
       undefined,
       'trusted',
     );
-    expect(result.success).toBe(false);
+    expect(result).toMatchObject({ error: reason, success: false });
     expect(credits.reserveCredits).not.toHaveBeenCalled();
   });
 });

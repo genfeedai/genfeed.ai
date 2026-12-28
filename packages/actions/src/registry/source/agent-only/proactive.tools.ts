@@ -213,13 +213,19 @@ export const AGENT_PROACTIVE_TOOLS: SourceTool[] = [
           type: 'array',
         },
         postsPerWeek: {
-          description: 'Weekly posting target from 1 to 100. Defaults to 7.',
+          description:
+            "Most posts the agent may make per week, from 1 to 100. Drafts waiting for review count, refused ones do not. A run makes at most a day's share, so 7 a week is 1 a day. Defaults to 7.",
           type: 'number',
         },
         runFrequency: {
           description: 'How often the agent runs. Defaults to daily.',
           enum: Object.values(AgentRunFrequency),
           type: 'string',
+        },
+        startPaused: {
+          description:
+            'True creates the agent switched off. It never runs until the user turns it on. Only when creating.',
+          type: 'boolean',
         },
         strategyId: {
           description: 'Existing content agent id. Omit to create a new agent.',

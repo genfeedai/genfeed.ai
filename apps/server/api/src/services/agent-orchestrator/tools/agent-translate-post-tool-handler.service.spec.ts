@@ -3,6 +3,7 @@ import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tool
 import { AgentTranslatePostToolHandler } from '@api/services/agent-orchestrator/tools/agent-translate-post-tool-handler.service';
 import { ActionOrigin } from '@genfeedai/contracts';
 import {
+  ConflictException,
   ForbiddenException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -137,15 +138,16 @@ describe('AgentTranslatePostToolHandler', () => {
     expect(f.postsService.findOneSelect).not.toHaveBeenCalled();
   });
 
-  it('passes on a reason the caller can act on and charges nothing', async () => {
+  it.each([
+    new UnprocessableEntityException('This post has no text to translate.'),
+    new ConflictException('This agent has made its post for today.'),
+  ])('passes on the reason "$message" and charges nothing', async (refusal) => {
     const f = createHandler();
-    f.translation.translate.mockRejectedValue(
-      new UnprocessableEntityException('This post has no text to translate.'),
-    );
+    f.translation.translate.mockRejectedValue(refusal);
 
     await expect(f.run(params)).resolves.toEqual({
       creditsUsed: 0,
-      error: 'This post has no text to translate.',
+      error: refusal.message,
       success: false,
     });
     expect(f.credits.deductCreditsFromOrganization).not.toHaveBeenCalled();

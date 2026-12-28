@@ -50,12 +50,23 @@ export interface DailyVideoPlan {
 }
 
 export interface ContentAgentSummary {
+  /** True when the agent may publish without a review. */
+  autoPublishEnabled: boolean;
   dailyCreditBudget: number;
   id: string;
   isActive: boolean;
   label: string | null;
+  platforms: string[];
+  /** The day's share of postsPerWeek, enforced by the server. */
+  postsPerDay: number | null;
+  /** Most posts a week, waiting drafts included. A target when publishingCeilingPerWeek is set. */
+  postsPerWeek: number | null;
+  publishingCeilingPerWeek: number | null;
+  readyDraftReserve: number | null;
+  runFrequency: string | null;
   videoPreset: AgentVideoPreset | null;
   videosPerDay: number;
+  weeklyCreditBudget: number;
 }
 
 export interface ChannelPostingTime {
