@@ -479,7 +479,7 @@
         "shape": "Das Format ist nicht das gewünschte.",
         "shots": "Eine geplante Einstellung fehlt oder ist an der falschen Stelle.",
         "silence": "Die Stimme ist von Anfang bis Ende stumm.",
-        "sound": "Der Ton der Clips fehlt.",
+        "sound": "Der Ton fehlt.",
         "words": "Die Stimme spricht das Skript nicht Wort für Wort."
       },
       "state": {

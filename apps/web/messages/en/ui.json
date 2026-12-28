@@ -479,7 +479,7 @@
         "shape": "The shape is not the one you asked for.",
         "shots": "A planned shot is missing or in the wrong place.",
         "silence": "The voice is silent from start to end.",
-        "sound": "The sound of the clips is missing.",
+        "sound": "The sound is missing.",
         "words": "The voice does not say the script word for word."
       },
       "state": {

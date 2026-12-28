@@ -479,7 +479,7 @@
         "shape": "Le format n’est pas celui demandé.",
         "shots": "Un plan prévu manque ou n’est pas à sa place.",
         "silence": "La voix est silencieuse du début à la fin.",
-        "sound": "Le son des clips manque.",
+        "sound": "Le son manque.",
         "words": "La voix ne dit pas le script mot pour mot."
       },
       "state": {
