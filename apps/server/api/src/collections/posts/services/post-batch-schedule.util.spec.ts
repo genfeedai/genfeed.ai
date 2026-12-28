@@ -4,6 +4,7 @@ import {
   type PostBatchScheduleItem,
   type PostBatchScheduleTarget,
 } from '@api/collections/posts/services/post-batch-schedule.util';
+import { paidOrganization } from '@api/shared/testing/paid-organization.fixture';
 import {
   CredentialPlatform,
   IngredientCategory,
@@ -52,6 +53,7 @@ describe('batchSchedulePosts channel target validation (#5193)', () => {
       prisma: {
         $transaction,
         ingredient: { findMany: vi.fn().mockResolvedValue(ingredientRows) },
+        organization: paidOrganization,
         post,
       } as never,
     };

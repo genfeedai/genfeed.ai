@@ -41,6 +41,7 @@ type Delegate = {
   findMany: ReturnType<typeof vi.fn>;
   update: ReturnType<typeof vi.fn>;
   updateMany: ReturnType<typeof vi.fn>;
+  updateManyAndReturn: ReturnType<typeof vi.fn>;
 };
 
 function makeDelegate(): Delegate {
@@ -52,6 +53,8 @@ function makeDelegate(): Delegate {
     findMany: vi.fn().mockResolvedValue([]),
     update: vi.fn().mockResolvedValue({}),
     updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+    // No row back: staff set no brand limit for the organization.
+    updateManyAndReturn: vi.fn().mockResolvedValue([]),
   };
 }
 

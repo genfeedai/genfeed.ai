@@ -387,6 +387,7 @@ describe('admin organization members', () => {
     });
 
     it('lets a self-hosted member be added without brands', async () => {
+      vi.stubEnv('GENFEED_CLOUD', '');
       const { controller, members } = createController();
 
       await controller.add('org-1', member);

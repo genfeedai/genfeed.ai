@@ -177,6 +177,8 @@ describe('BrandsService', () => {
           $queryRaw: txQueryRaw,
           brand: delegate,
           link: linkDelegate,
+          // Staff set no brand limit for this organization.
+          organizationSetting: { updateManyAndReturn: async () => [] },
         }),
     );
     credentialDelegate = { findMany: vi.fn().mockResolvedValue([]) };
