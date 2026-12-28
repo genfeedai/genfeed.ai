@@ -121,7 +121,8 @@ test.describe('Playground asset context panel', () => {
         .getByRole('button', { name: 'Open preview' }),
     ).toBeVisible();
     const actions = page.getByTestId('context-sidebar-header-actions');
-    await expect(page.getByRole('tab')).toHaveCount(0);
+    // The one tab is the panel's own: the sections are in the menu.
+    await expect(page.getByRole('tab')).toHaveText(['Image']);
     await actions.getByRole('button', { name: 'View: Recipe' }).click();
     await expect(page.getByRole('menuitemradio')).toHaveText([
       'Recipe',
