@@ -24,10 +24,6 @@ import {
 import { AGENT_RUNTIME_ACTION_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { scopedWhere } from '@api/index';
-import {
-  MEDIA_READY_EVENT,
-  type MediaReadyEvent,
-} from '@api/services/output-check/output-check.constants';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { toElevenLabsActionableError } from '@api/services/integrations/elevenlabs/elevenlabs-error.util';
@@ -42,6 +38,10 @@ import { countHeyGenSpeechCharacters } from '@api/services/integrations/heygen/h
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { HeyGenSpeechVoicesService } from '@api/services/integrations/heygen/services/heygen-speech-voices.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
+import {
+  MEDIA_READY_EVENT,
+  type MediaReadyEvent,
+} from '@api/services/output-check/output-check.constants';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import {
   ActivityEntityModel,

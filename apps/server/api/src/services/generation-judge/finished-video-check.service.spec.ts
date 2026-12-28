@@ -131,29 +131,35 @@ describe('FinishedVideoCheckService', () => {
     ['clips muted on request', { isMuteVideoAudio: true }, true, []],
     ['silent clips', {}, false, []],
     ['silent clips with music', { music: 'song-1' }, false, ['sound']],
-  ])('a video without sound from %s', async (_name, settings, hasSourceSound, codes) => {
-    const judge = await build({
-      hasSound: false,
-      settings,
-      shots: { hasSourceSound, similarities: [1, 1, 1] },
-    }).check();
+  ])(
+    'a video without sound from %s',
+    async (_name, settings, hasSourceSound, codes) => {
+      const judge = await build({
+        hasSound: false,
+        settings,
+        shots: { hasSourceSound, similarities: [1, 1, 1] },
+      }).check();
 
-    expect(failed(judge)).toEqual(codes);
-  });
+      expect(failed(judge)).toEqual(codes);
+    },
+  );
 
   it.each([
     [true, true, ['captions']],
     [true, false, []],
     // Nothing is said in silent clips, so there is nothing to caption.
     [false, true, []],
-  ])('captions with clip sound %s and missing %s', async (hasSourceSound, isCaptionMissing, codes) => {
-    const judge = await build({
-      settings: { isCaptionsEnabled: true },
-      shots: { hasSourceSound, similarities: [1, 1, 1] },
-    }).check(isCaptionMissing ? { isCaptionMissing } : {});
+  ])(
+    'captions with clip sound %s and missing %s',
+    async (hasSourceSound, isCaptionMissing, codes) => {
+      const judge = await build({
+        settings: { isCaptionsEnabled: true },
+        shots: { hasSourceSound, similarities: [1, 1, 1] },
+      }).check(isCaptionMissing ? { isCaptionMissing } : {});
 
-    expect(failed(judge)).toEqual(codes);
-  });
+      expect(failed(judge)).toEqual(codes);
+    },
+  );
 
   it.each<[string, IVideoMergeSettings, string[] | undefined]>([
     ['cuts follow the beat', { isBeatSyncEnabled: true }, undefined],

@@ -85,8 +85,9 @@ export function shapeCheck(
 ): GenerationJudgeCheck | undefined {
   if (!height || !width || !requested?.height || !requested.width)
     return undefined;
-  const drift =
-    Math.abs(width / height / (requested.width / requested.height) - 1);
+  const drift = Math.abs(
+    width / height / (requested.width / requested.height) - 1,
+  );
   const passed = drift <= SHAPE_TOLERANCE_SHARE;
   return {
     code: 'shape',

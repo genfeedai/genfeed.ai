@@ -89,7 +89,8 @@ function build(options: {
   };
 }
 
-const SCRIPT = 'Try this serum today [whispers] and see the change in seven days';
+const SCRIPT =
+  'Try this serum today [whispers] and see the change in seven days';
 const VOICE = {
   file: { category: 'VOICE', s3Key: 'ingredients/musics/voice-1' },
   harness: { enhancedPrompt: SCRIPT, status: 'skipped' },

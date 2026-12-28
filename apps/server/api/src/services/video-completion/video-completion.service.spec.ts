@@ -186,7 +186,7 @@ describe('VideoCompletionService', () => {
     it('hands the measurements of an export to the finished-video check', async () => {
       const qualityAssessment = {
         checkedAt: '2026-01-01T00:00:00.000Z',
-        reasonCode: 'INSPECTION_FAILED',
+        reason: 'signal_inspection_unavailable',
         state: 'unavailable',
       };
       events.emit.mockImplementationOnce(() => {

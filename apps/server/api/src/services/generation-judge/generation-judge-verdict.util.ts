@@ -1,15 +1,15 @@
-import type {
-  GenerationJudgeCheck,
-  GenerationJudgeVerdict,
-  GenerationRequestedMedia,
-} from '@genfeedai/contracts/interfaces';
-import type { VideoQaReport } from '@genfeedai/contracts/types';
 import {
   durationCheck,
   isWholeLength,
   shapeCheck,
   toJudgeVerdict,
 } from '@api/services/generation-judge/generation-judge-media.util';
+import type {
+  GenerationJudgeCheck,
+  GenerationJudgeVerdict,
+  GenerationRequestedMedia,
+} from '@genfeedai/contracts/interfaces';
+import type { VideoQaReport } from '@genfeedai/contracts/types';
 import { parseFfprobeStreams } from '@genfeedai/workflows/video-qa';
 
 /**

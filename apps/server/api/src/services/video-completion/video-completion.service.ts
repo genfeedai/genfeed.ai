@@ -1,7 +1,3 @@
-import {
-  FINISHED_VIDEO_READY_EVENT,
-  type FinishedVideoReadyEvent,
-} from '@api/services/output-check/output-check.constants';
 import { RawCutClipCompletionService } from '@api/collections/clipper-projects/services/raw-cut-clip-completion.service';
 import { EditorProjectsService } from '@api/collections/editor-projects/editor-projects.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
@@ -15,6 +11,10 @@ import { CacheService } from '@api/services/cache/cache.service';
 import { ChannelVideoCompletionService } from '@api/services/channel-video/channel-video-completion.service';
 import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
+import {
+  FINISHED_VIDEO_READY_EVENT,
+  type FinishedVideoReadyEvent,
+} from '@api/services/output-check/output-check.constants';
 import { GenerationEventWebhookService } from '@api/services/webhook-client/generation-event-webhook.service';
 import {
   IngredientStatus,
