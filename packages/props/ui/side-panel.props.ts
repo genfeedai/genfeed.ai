@@ -85,8 +85,6 @@ export interface SidePanelProviderProps {
 export interface SidePanelFrameProps {
   /** The tabs' content. */
   readonly children: ReactNode;
-  /** The last page element that had focus, to return to on close. */
-  readonly returnFocusRef?: RefObject<HTMLElement | null>;
 }
 
 export interface SidePanelChatProps {

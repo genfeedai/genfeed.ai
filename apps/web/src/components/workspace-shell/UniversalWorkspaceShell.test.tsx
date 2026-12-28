@@ -896,16 +896,18 @@ describe('UniversalWorkspaceShell', () => {
     expect((aside as HTMLElement).style.transition).toBe('');
     expect(content.style.transition).toBe('');
 
-    fireEvent.mouseDown(
-      screen.getByRole('separator', { name: 'Resize Side Panel' }),
-      { clientX: 500 },
-    );
-    fireEvent.mouseMove(window, { clientX: 460 });
+    const divider = screen.getByRole('separator', {
+      name: 'Resize Side Panel',
+    });
+    fireEvent.pointerDown(divider, { clientX: 500 });
+    fireEvent.pointerMove(divider, { clientX: 460 });
     expect(aside).toHaveStyle({ width: '440px' });
     expect(
       layoutRoot.style.getPropertyValue('--workspace-inspector-width'),
     ).toBe('440px');
-    fireEvent.mouseUp(window);
+    fireEvent.pointerUp(divider);
+    fireEvent.pointerMove(divider, { clientX: 300 });
+    expect(aside).toHaveStyle({ width: '440px' });
 
     act(() => contextHandle.current?.close());
 
@@ -1278,11 +1280,11 @@ describe('UniversalWorkspaceShell', () => {
     navigation.searchParams = new URLSearchParams();
     agentState.activeThreadId = 'other-brand-thread';
     render(
-      <AgentDockProvider>
+      <Frame>
         <UniversalWorkspaceShell agentApiService={agentApiService}>
           <div>Workflow graph editor</div>
         </UniversalWorkspaceShell>
-      </AgentDockProvider>,
+      </Frame>,
     );
     expect(agentState.activeThreadId).toBeNull();
   });

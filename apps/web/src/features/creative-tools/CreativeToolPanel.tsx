@@ -17,7 +17,7 @@ import { ExternalLink, PanelRight } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { type ReactElement, useEffect } from 'react';
+import type { ReactElement } from 'react';
 import { WorkspaceContextSidebarRail } from '@/components/workspace-shell/WorkspaceContextSidebar';
 import { useModalHeaderSlot } from '@/features/settings/modal/SettingsModalFrame';
 import type { CreativeToolProps } from './creative-tool-panel.props';
@@ -77,11 +77,6 @@ function CreativeToolFrame({
   // showing the tool. Only a record the person picked opens it by itself.
   const selection = contextSidebar?.selection ?? null;
   const isDetailsOpen = Boolean(selection && contextSidebar?.isOpen);
-  const holdAutomaticSelections = contextSidebar?.holdAutomaticSelections;
-  // use-effect-audit: ignore tells the tool's own context sidebar to wait for a pick
-  useEffect(() => {
-    holdAutomaticSelections?.(true);
-  }, [holdAutomaticSelections]);
 
   return (
     <div
@@ -190,7 +185,7 @@ export default function CreativeToolPanel(): ReactElement | null {
   return (
     <AgentOutputHostContext.Provider value={null}>
       <AppPageIntlProvider pages={messages}>
-        <ContextSidebarProvider>
+        <ContextSidebarProvider isHoldingAutomaticSelections>
           <CreativeToolFrame
             close={close}
             key={`${project.tool}:${project.projectId}`}

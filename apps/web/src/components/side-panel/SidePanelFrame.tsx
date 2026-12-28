@@ -14,10 +14,10 @@ import { SHELL_PANEL_HEADER_CLASS } from '@ui-constants/shell-chrome.constant';
 import { PanelRightClose } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
+  type FocusEvent as ReactFocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
   useCallback,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -49,10 +49,7 @@ function clampWidth(width: number): number {
  * drawer on phones. One 48px row of tabs, then whatever the host renders. The
  * top bar's panel controls sit over the end of the row.
  */
-export default function SidePanelFrame({
-  children,
-  returnFocusRef,
-}: SidePanelFrameProps) {
+export default function SidePanelFrame({ children }: SidePanelFrameProps) {
   const translate = useTranslations('common.sidePanel');
   const panel = useSidePanel();
   const isCompact = useIsCompactViewport();
@@ -61,7 +58,8 @@ export default function SidePanelFrame({
   const isToolInFront = Boolean(panel?.tool) && panel?.activeTab === 'details';
   const [resizedWidth, setResizedWidth] = useState(DEFAULT_WIDTH);
   const panelRef = useRef<HTMLElement>(null);
-  const dragCleanupRef = useRef<(() => void) | null>(null);
+  const dragStartRef = useRef<{ width: number; x: number } | null>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
   const wasOpenRef = useRef(isOpen);
   const toggleRef = panel?.toggleRef;
   const width = isToolInFront ? TOOL_WIDTH : `${resizedWidth}px`;
@@ -69,14 +67,16 @@ export default function SidePanelFrame({
   const visibleWidth = isFullWidth ? FULL_WIDTH : width;
 
   const restoreFocus = useCallback(() => {
-    const target = returnFocusRef?.current;
+    const target = returnFocusRef.current;
+    returnFocusRef.current = null;
     (target?.isConnected ? target : toggleRef?.current)?.focus({
       preventScroll: true,
     });
-  }, [returnFocusRef, toggleRef]);
+  }, [toggleRef]);
 
-  // use-effect-audit: ignore restores keyboard focus after the panel closes
-  useEffect(() => {
+  // The page can close the panel too, by deselecting, so this follows the state
+  // rather than one button. Before paint, so focus is never seen elsewhere.
+  useLayoutEffect(() => {
     const wasOpen = wasOpenRef.current;
     wasOpenRef.current = isOpen;
     const focused = document.activeElement;
@@ -90,9 +90,6 @@ export default function SidePanelFrame({
       restoreFocus();
     }
   }, [isOpen, restoreFocus]);
-
-  // use-effect-audit: ignore releases the resize drag listeners on unmount
-  useEffect(() => () => dragCleanupRef.current?.(), []);
 
   // The column is fixed to the window's edge, so the page and the top bar keep
   // clear of it by this width. It is set before the first paint. At full width
@@ -114,20 +111,32 @@ export default function SidePanelFrame({
     return null;
   }
 
-  const handleResizeStart = (event: ReactMouseEvent<HTMLButtonElement>) => {
+  // Focus coming in from the page goes back to where it came from on close.
+  const handleFocus = (event: ReactFocusEvent<HTMLElement>) => {
+    const from = event.relatedTarget;
+    if (
+      from instanceof HTMLElement &&
+      from !== document.body &&
+      !event.currentTarget.contains(from)
+    ) {
+      returnFocusRef.current = from;
+    }
+  };
+
+  // The captured pointer keeps the drag on this handle, over any frame.
+  const handleResizeStart = (event: ReactPointerEvent<HTMLButtonElement>) => {
     event.preventDefault();
-    dragCleanupRef.current?.();
-    const startX = event.clientX;
-    const handleMouseMove = (moveEvent: MouseEvent): void =>
-      setResizedWidth(clampWidth(resizedWidth + startX - moveEvent.clientX));
-    const cleanup = (): void => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', cleanup);
-      dragCleanupRef.current = null;
-    };
-    dragCleanupRef.current = cleanup;
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', cleanup);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    dragStartRef.current = { width: resizedWidth, x: event.clientX };
+  };
+  const handleResizeMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const start = dragStartRef.current;
+    if (start) {
+      setResizedWidth(clampWidth(start.width + start.x - event.clientX));
+    }
+  };
+  const handleResizeEnd = () => {
+    dragStartRef.current = null;
   };
 
   const handleResizeKeyDown = (
@@ -161,6 +170,7 @@ export default function SidePanelFrame({
             event.preventDefault();
             restoreFocus();
           }}
+          onFocus={handleFocus}
         >
           <DrawerTitle className="sr-only">{translate('label')}</DrawerTitle>
           <DrawerDescription className="sr-only">
@@ -196,6 +206,7 @@ export default function SidePanelFrame({
       data-full-width={isFullWidth}
       id="workspace-context-inspector"
       inert={!isOpen}
+      onFocus={handleFocus}
       ref={panelRef}
       style={{ width: isOpen ? visibleWidth : 0 }}
     >
@@ -206,9 +217,12 @@ export default function SidePanelFrame({
           aria-valuemin={MIN_WIDTH}
           aria-valuenow={resizedWidth}
           ariaLabel={translate('resize')}
-          className="absolute inset-y-0 left-0 z-10 w-1.5 cursor-col-resize"
+          className="absolute inset-y-0 left-0 z-10 w-1.5 cursor-col-resize touch-none"
           onKeyDown={handleResizeKeyDown}
-          onMouseDown={handleResizeStart}
+          onLostPointerCapture={handleResizeEnd}
+          onPointerDown={handleResizeStart}
+          onPointerMove={handleResizeMove}
+          onPointerUp={handleResizeEnd}
           role="separator"
           variant={ButtonVariant.UNSTYLED}
           withWrapper={false}

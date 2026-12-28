@@ -15,6 +15,7 @@ import {
   getPostsPlatformLabel,
   getPublishingPostHref,
 } from '@helpers/content/posts.helper';
+import { getPlatformIconComponent } from '@helpers/ui/platform-icon/platform-icon.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { Post } from '@models/content/post.model';
@@ -26,7 +27,7 @@ import {
 } from '@ui/lists/thread-list/ThreadList';
 import { Button } from '@ui/primitives/button';
 import { SHELL_PANEL_TOOLBAR_CLASS } from '@ui-constants/shell-chrome.constant';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, FileText } from 'lucide-react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -105,34 +106,45 @@ export default function PostTab() {
     >
       <AppPublishingCatalogBoundary>
         <ul className="-mx-2 flex flex-col">
-          {posts.map((post) => (
-            <ThreadListRow
-              badge={
-                <ReleaseTargetStateBadge
-                  executionState={post.targetExecutionState}
-                  isConvertingVideo={post.isConvertingVideo}
-                  isProviderDraft={post.isProviderDraft}
-                  platform={post.platform}
-                />
-              }
-              key={post.id}
-              onSelect={() => setOpenPostId(post.id)}
-              status={null}
-              subtitle={
-                post.platform ? getPostsPlatformLabel(post.platform) : null
-              }
-              time={formatThreadTime(
-                post.publishedAt ?? post.scheduledDate ?? post.createdAt,
-                locale,
-                now,
-              )}
-              title={
-                post.label?.trim() ||
-                stripHtmlToSingleLine(post.description) ||
-                translate('untitledPost')
-              }
-            />
-          ))}
+          {posts.map((post) => {
+            const PlatformIcon =
+              getPlatformIconComponent(post.platform) ?? FileText;
+            return (
+              <ThreadListRow
+                badge={
+                  <ReleaseTargetStateBadge
+                    executionState={post.targetExecutionState}
+                    isConvertingVideo={post.isConvertingVideo}
+                    isProviderDraft={post.isProviderDraft}
+                    platform={post.platform}
+                  />
+                }
+                key={post.id}
+                leading={
+                  <PlatformIcon
+                    aria-hidden="true"
+                    className="size-4 text-muted-foreground"
+                  />
+                }
+                onSelect={() => setOpenPostId(post.id)}
+                pictureSize="lg"
+                status={null}
+                subtitle={
+                  post.platform ? getPostsPlatformLabel(post.platform) : null
+                }
+                time={formatThreadTime(
+                  post.publishedAt ?? post.scheduledDate ?? post.createdAt,
+                  locale,
+                  now,
+                )}
+                title={
+                  post.label?.trim() ||
+                  stripHtmlToSingleLine(post.description) ||
+                  translate('untitledPost')
+                }
+              />
+            );
+          })}
         </ul>
       </AppPublishingCatalogBoundary>
     </SidePanelList>

@@ -59,9 +59,11 @@ describe('ClosableTabs', () => {
   it('names an icon-only tab in a tooltip', async () => {
     render(<Harness />);
 
-    fireEvent.focus(screen.getByRole('tab', { name: 'Post' }));
+    const first = screen.getByRole('tab', { name: 'Maya Rivers' });
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
 
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Post');
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Assets');
   });
 
   it('keeps the close button outside the tab list it belongs beside', () => {

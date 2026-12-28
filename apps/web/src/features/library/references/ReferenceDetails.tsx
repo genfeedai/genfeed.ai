@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { ReferenceDetailsProps } from '@genfeedai/props/ui/side-panel.props';
 import { Button } from '@ui/primitives/button';
 import { Plus } from 'lucide-react';
@@ -9,9 +9,7 @@ import { useMemo } from 'react';
 import IngredientThumbnail from '@/components/ingredients/ingredient-thumbnail/IngredientThumbnail';
 import { useIngredientsById } from '@/hooks/media/use-ingredients-by-id';
 import MadeWithAssets from './MadeWithAssets';
-import ReferenceSection, {
-  REFERENCE_SECTION_ACTION_CLASS,
-} from './ReferenceSection';
+import ReferenceSection from './ReferenceSection';
 
 /**
  * A character, location, style or prop in the side panel: who or what it is,
@@ -69,10 +67,10 @@ export default function ReferenceDetails({
           onManageReferences ? (
             <Button
               ariaLabel={translate('references.manageFor', { name: label })}
-              className={REFERENCE_SECTION_ACTION_CLASS}
+              size={ButtonSize.INLINE}
               label={translate('references.manageShort')}
               onClick={onManageReferences}
-              variant={ButtonVariant.UNSTYLED}
+              variant={ButtonVariant.LINK}
               withWrapper={false}
             />
           ) : null
@@ -105,10 +103,11 @@ export default function ReferenceDetails({
               <li>
                 <Button
                   ariaLabel={translate('references.addFor', { name: label })}
-                  className="flex size-16 items-center justify-center rounded-md border border-dashed border-border text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  className="size-16"
+                  size={ButtonSize.ICON}
                   onClick={onManageReferences}
                   tooltip={translate('references.addFor', { name: label })}
-                  variant={ButtonVariant.UNSTYLED}
+                  variant={ButtonVariant.SECONDARY}
                   withWrapper={false}
                 >
                   <Plus aria-hidden="true" className="size-4" />
@@ -129,9 +128,9 @@ export default function ReferenceDetails({
           {onManageAvailability ? (
             <Button
               ariaLabel={translate('availability.manageFor', { name: label })}
-              className={REFERENCE_SECTION_ACTION_CLASS}
+              size={ButtonSize.INLINE}
               onClick={onManageAvailability}
-              variant={ButtonVariant.UNSTYLED}
+              variant={ButtonVariant.LINK}
               withWrapper={false}
             >
               {availability}

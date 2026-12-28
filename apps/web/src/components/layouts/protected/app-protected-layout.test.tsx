@@ -355,7 +355,10 @@ vi.mock('@contexts/features/command-palette.provider', () => ({
 const noAssignedBrand = vi.hoisted(() => ({ value: false }));
 vi.mock(
   '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand',
-  () => ({ useHasNoAssignedBrand: () => noAssignedBrand.value }),
+  () => ({
+    useCanReadBrandData: () => !noAssignedBrand.value,
+    useHasNoAssignedBrand: () => noAssignedBrand.value,
+  }),
 );
 
 vi.mock('@contexts/user/brand-context/brand-context', () => ({

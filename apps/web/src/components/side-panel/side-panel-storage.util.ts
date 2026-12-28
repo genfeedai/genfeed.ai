@@ -5,7 +5,7 @@ import type {
 
 export const SIDE_PANEL_STORAGE_KEY = 'genfeed:side-panel:v1';
 
-export const SIDE_PANEL_APP_TABS: readonly SidePanelAppTab[] = [
+const SIDE_PANEL_APP_TABS: readonly SidePanelAppTab[] = [
   'chat',
   'assets',
   'references',
@@ -38,8 +38,11 @@ function parseScopeState(value: unknown): SidePanelScopeState | null {
   };
 }
 
+/** What the server renders, before this browser's tabs are known. */
+export const NO_SIDE_PANEL_STATES: SidePanelStates = {};
+
 /** The open tabs of every organization and brand used in this browser. */
-export function readSidePanelStates(): SidePanelStates {
+function readSidePanelStates(): SidePanelStates {
   try {
     const stored: unknown = JSON.parse(
       window.localStorage.getItem(SIDE_PANEL_STORAGE_KEY) ?? '{}',
@@ -58,10 +61,40 @@ export function readSidePanelStates(): SidePanelStates {
   }
 }
 
-export function writeSidePanelStates(states: SidePanelStates): void {
+function writeSidePanelStates(states: SidePanelStates): void {
   try {
     window.localStorage.setItem(SIDE_PANEL_STORAGE_KEY, JSON.stringify(states));
   } catch {
     // Storage can be blocked (private windows); the panel still works per tab.
   }
+}
+
+/**
+ * The open tabs, read from browser storage once and written on every change.
+ * Another window's tabs are its own: they do not move this one's.
+ */
+export function createSidePanelStore() {
+  const listeners = new Set<() => void>();
+  let states: SidePanelStates | null = null;
+  const get = (): SidePanelStates => {
+    states ??= readSidePanelStates();
+    return states;
+  };
+
+  return {
+    get,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    update: (next: (current: SidePanelStates) => SidePanelStates) => {
+      states = next(get());
+      writeSidePanelStates(states);
+      for (const listener of listeners) {
+        listener();
+      }
+    },
+  };
 }

@@ -65,6 +65,7 @@ function isCompactViewport(): boolean {
  */
 export function ContextSidebarProvider({
   children,
+  isHoldingAutomaticSelections = false,
 }: ContextSidebarProviderProps) {
   const [active, setActive] = useState<ActiveRegistration | null>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -74,7 +75,7 @@ export function ContextSidebarProvider({
   const [headerTargets, setHeaderTargets] =
     useState<ContextSidebarHeaderTargets>(EMPTY_HEADER_TARGETS);
   const activeRef = useRef<ActiveRegistration | null>(null);
-  const isAutomaticHeldRef = useRef(false);
+  const isAutomaticHeldRef = useRef(isHoldingAutomaticSelections);
   const openedRef = useRef<{
     readonly key: string | null;
     readonly origin: ContextSidebarSelectionOrigin | null;

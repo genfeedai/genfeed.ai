@@ -1,7 +1,7 @@
 'use client';
 
 import WorkflowExecutionCards from '@app/(protected)/[orgSlug]/[brandSlug]/automation/runs/ActiveRunsPanel';
-import { AppPageCatalogBoundary } from '@app-i18n/AppGlobalModalIntlBoundary';
+import { AppAutomationCatalogBoundary } from '@app-i18n/AppGlobalModalIntlBoundary';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
@@ -33,9 +33,9 @@ export default function WorkflowRunsTab() {
         label: translate('viewAll.runs'),
       }}
     >
-      <AppPageCatalogBoundary scope="automation">
+      <AppAutomationCatalogBoundary>
         <WorkflowExecutionCards executions={executions} />
-      </AppPageCatalogBoundary>
+      </AppAutomationCatalogBoundary>
     </SidePanelList>
   );
 }

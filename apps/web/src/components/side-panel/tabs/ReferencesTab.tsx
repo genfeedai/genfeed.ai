@@ -1,6 +1,6 @@
 'use client';
 
-import { AppPageCatalogBoundary } from '@app-i18n/AppGlobalModalIntlBoundary';
+import { AppLibraryCatalogBoundary } from '@app-i18n/AppGlobalModalIntlBoundary';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
@@ -135,9 +135,9 @@ export default function ReferencesTab() {
         label: translate('viewAll.references'),
       }}
     >
-      <AppPageCatalogBoundary scope="library">
+      <AppLibraryCatalogBoundary>
         <ReferenceRows onOpen={setOpenId} references={references} />
-      </AppPageCatalogBoundary>
+      </AppLibraryCatalogBoundary>
     </SidePanelList>
   );
 }

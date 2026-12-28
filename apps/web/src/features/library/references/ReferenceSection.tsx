@@ -1,8 +1,5 @@
 import type { ReactNode } from 'react';
 
-export const REFERENCE_SECTION_ACTION_CLASS =
-  'shrink-0 rounded-sm text-sm text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring';
-
 /** A heading with its one action on the right, and what it names under it. */
 export default function ReferenceSection({
   action,

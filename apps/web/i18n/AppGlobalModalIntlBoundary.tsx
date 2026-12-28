@@ -131,15 +131,29 @@ export function AppPublishingCatalogBoundary({ children }: LayoutProps) {
   );
 }
 
-/**
- * One page's catalog for a list of that page shown elsewhere, such as a tab of
- * the side panel. Loads only when it mounts.
- */
-export function AppPageCatalogBoundary({
-  children,
-  scope,
-}: LayoutProps & { scope: 'automation' | 'library' | 'studio' }) {
-  const Catalog = CATALOGS[scope];
+/** The automation catalog for runs shown outside Automation, likewise. */
+export function AppAutomationCatalogBoundary({ children }: LayoutProps) {
+  const Catalog = CATALOGS.automation;
+  return (
+    <Suspense fallback={null}>
+      <Catalog>{children}</Catalog>
+    </Suspense>
+  );
+}
+
+/** The library catalog for references shown outside the Library, likewise. */
+export function AppLibraryCatalogBoundary({ children }: LayoutProps) {
+  const Catalog = CATALOGS.library;
+  return (
+    <Suspense fallback={null}>
+      <Catalog>{children}</Catalog>
+    </Suspense>
+  );
+}
+
+/** The studio catalog for storyboards shown outside Studio, likewise. */
+export function AppStudioCatalogBoundary({ children }: LayoutProps) {
+  const Catalog = CATALOGS.studio;
   return (
     <Suspense fallback={null}>
       <Catalog>{children}</Catalog>

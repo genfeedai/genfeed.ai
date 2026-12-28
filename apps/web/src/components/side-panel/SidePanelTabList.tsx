@@ -1,15 +1,20 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
 import { Kbd } from '@ui/primitives/kbd';
 import { useTranslations } from 'next-intl';
-import { type KeyboardEvent, useEffect, useId, useRef } from 'react';
+import { type KeyboardEvent, useId } from 'react';
 import { useSidePanel } from './side-panel.context';
 
 const TYPING_SELECTOR =
   'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+
+/** Moves focus into the list as soon as it is on screen. */
+function focusList(list: HTMLDivElement | null): void {
+  list?.focus({ preventScroll: true });
+}
 
 /**
  * What the panel shows while no tab is in front: everything it can open. Each
@@ -19,15 +24,6 @@ export default function SidePanelTabList() {
   const translate = useTranslations('common.sidePanel');
   const titleId = useId();
   const panel = useSidePanel();
-  const listRef = useRef<HTMLDivElement>(null);
-  const shouldFocusList = panel?.shouldFocusList ?? false;
-
-  // use-effect-audit: ignore moves keyboard focus into the list a person just asked for
-  useEffect(() => {
-    if (shouldFocusList) {
-      listRef.current?.focus({ preventScroll: true });
-    }
-  }, [shouldFocusList]);
 
   if (!panel) {
     return null;
@@ -59,7 +55,8 @@ export default function SidePanelTabList() {
       className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-6 pb-8 pt-[12vh] outline-hidden"
       data-testid="side-panel-list"
       onKeyDown={handleKeyDown}
-      ref={listRef}
+      // Only a list the person asked for takes focus.
+      ref={panel.shouldFocusList ? focusList : undefined}
       role="group"
       tabIndex={-1}
     >
@@ -73,17 +70,16 @@ export default function SidePanelTabList() {
               aria-disabled={blockedReason !== null}
               aria-keyshortcuts={letter}
               className={cn(
-                'flex min-h-10 w-full items-center gap-3 rounded-md px-3 py-1.5 text-left text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-                blockedReason === null
-                  ? 'text-foreground hover:bg-hover'
-                  : 'cursor-not-allowed text-muted-foreground',
+                'h-auto min-h-10 w-full',
+                blockedReason !== null && 'cursor-not-allowed',
               )}
               onClick={() => {
                 if (blockedReason === null) {
                   panel.openTab(id);
                 }
               }}
-              variant={ButtonVariant.UNSTYLED}
+              size={ButtonSize.LG}
+              variant={ButtonVariant.GHOST}
               withWrapper={false}
             >
               <Icon
@@ -91,7 +87,12 @@ export default function SidePanelTabList() {
                 className="size-4 shrink-0 text-muted-foreground"
               />
               <span className="min-w-0 flex-1">
-                <span className="block truncate">
+                <span
+                  className={cn(
+                    'block truncate',
+                    blockedReason === null && 'text-foreground',
+                  )}
+                >
                   {translate(`tabs.${id}`)}
                 </span>
                 {blockedReason === null ? null : (

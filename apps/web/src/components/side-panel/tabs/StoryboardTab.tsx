@@ -1,6 +1,6 @@
 'use client';
 
-import { AppPageCatalogBoundary } from '@app-i18n/AppGlobalModalIntlBoundary';
+import { AppStudioCatalogBoundary } from '@app-i18n/AppGlobalModalIntlBoundary';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useTranslations } from 'next-intl';
@@ -27,9 +27,9 @@ export default function StoryboardTab() {
         label: translate('viewAll.storyboard'),
       }}
     >
-      <AppPageCatalogBoundary scope="studio">
+      <AppStudioCatalogBoundary>
         <StoryboardRunSections {...storyboards} />
-      </AppPageCatalogBoundary>
+      </AppStudioCatalogBoundary>
     </SidePanelList>
   );
 }

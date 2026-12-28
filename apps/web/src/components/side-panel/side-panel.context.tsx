@@ -17,10 +17,11 @@ import {
   createContext,
   use,
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import {
   useIsCompactViewport,
@@ -30,9 +31,8 @@ import { normalizeProtectedPathname } from '@/lib/navigation/operator-shell';
 import { isAgentRoute } from '@/lib/workspace-shell/agent-dock-routes';
 import { isAgentOutputRoute } from '@/lib/workspace-shell/agent-output-routes';
 import {
-  readSidePanelStates,
-  type SidePanelStates,
-  writeSidePanelStates,
+  createSidePanelStore,
+  NO_SIDE_PANEL_STATES,
 } from './side-panel-storage.util';
 import { useSidePanelEntries } from './use-side-panel-entries';
 
@@ -66,8 +66,12 @@ export function SidePanelProvider({
   const pathname = usePathname();
   const route = normalizeProtectedPathname(pathname ?? '');
   const scopeKey = isAdmin ? 'admin' : `${organizationId}:${brandId || '~'}`;
-  const [states, setStates] = useState<SidePanelStates>({});
-  const [hasRestored, setHasRestored] = useState(false);
+  const [store] = useState(createSidePanelStore);
+  const states = useSyncExternalStore(
+    store.subscribe,
+    store.get,
+    () => NO_SIDE_PANEL_STATES,
+  );
   // The phone drawer covers the page, so a reload never reopens it.
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isFullWidthRequested, setIsFullWidthRequested] = useState(false);
@@ -77,19 +81,6 @@ export function SidePanelProvider({
   const [tool, setTool] = useState<SidePanelTool | null>(null);
   const [hiddenToolKey, setHiddenToolKey] = useState<string | null>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
-
-  // use-effect-audit: ignore reads browser storage after mount so server and client markup match
-  useEffect(() => {
-    setStates(readSidePanelStates());
-    setHasRestored(true);
-  }, []);
-
-  // use-effect-audit: ignore persists the open tabs to browser storage
-  useEffect(() => {
-    if (hasRestored) {
-      writeSidePanelStates(states);
-    }
-  }, [hasRestored, states]);
 
   const stored = states[scopeKey] ?? CLOSED;
   const appTabs = useMemo(
@@ -157,18 +148,18 @@ export function SidePanelProvider({
     hasAppTabInFront ||
     isAgentOutputRoute(route) ||
     (isSinglePane && isAgentRoute(route));
-  // use-effect-audit: ignore tells the context sidebar whether an automatic selection may open
-  useEffect(() => {
+  // Known before the sidebar looks at a selection made in the same commit.
+  useLayoutEffect(() => {
     holdAutomaticSelections?.(isAutomaticHeld);
   }, [holdAutomaticSelections, isAutomaticHeld]);
 
   const updateStored = useCallback(
     (update: (current: SidePanelScopeState) => SidePanelScopeState) =>
-      setStates((current) => ({
+      store.update((current) => ({
         ...current,
         [scopeKey]: update(current[scopeKey] ?? CLOSED),
       })),
-    [scopeKey],
+    [scopeKey, store],
   );
 
   const collapseDetails = contextSidebar?.collapse;

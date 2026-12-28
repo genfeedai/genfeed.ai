@@ -1,6 +1,6 @@
 import { ActivityKey, ActivitySource } from '@genfeedai/contracts';
 import type { INotificationInboxItem } from '@genfeedai/contracts/interfaces';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -153,7 +153,7 @@ describe('NotificationInboxPanel', () => {
   it('shows alerts only, with no activity tab or live activity', async () => {
     open();
     expect(
-      screen.getByRole('heading', { name: 'Notifications' }),
+      screen.getByRole('region', { name: 'Notifications' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
@@ -242,7 +242,11 @@ describe('NotificationInboxPanel', () => {
 
   it('exposes unread state, source link, read actions, and older pages', async () => {
     const user = open();
-    expect(screen.getByText('Unread')).toBeInTheDocument();
+    expect(
+      within(screen.getAllByTestId('notification-inbox-row')[0]).getByText(
+        'Unread',
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /My task/ })).toHaveAttribute(
       'href',
       item.sourceHref,
@@ -395,7 +399,11 @@ describe('NotificationInboxPanel', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Could not mark notifications read',
     );
-    expect(screen.getByText('Unread')).toBeInTheDocument();
+    expect(
+      within(screen.getAllByTestId('notification-inbox-row')[0]).getByText(
+        'Unread',
+      ),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(current.read.mutate).toHaveBeenCalledWith(['item-1']);
   });

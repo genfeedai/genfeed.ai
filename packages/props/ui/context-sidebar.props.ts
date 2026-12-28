@@ -92,6 +92,8 @@ export interface ContextSidebarContextValue {
 
 export interface ContextSidebarProviderProps {
   readonly children: ReactNode;
+  /** Starts out as if `holdAutomaticSelections(true)` had been called. */
+  readonly isHoldingAutomaticSelections?: boolean;
 }
 
 export interface ContextSidebarPanelProps {

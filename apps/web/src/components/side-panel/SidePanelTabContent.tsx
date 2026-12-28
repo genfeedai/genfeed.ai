@@ -18,16 +18,33 @@ function TabPending() {
   );
 }
 
-const options = { loading: TabPending, ssr: false };
-
-// Each tab is its own chunk, loaded when the tab is first opened.
+// Each tab is its own chunk, loaded when the tab is first opened. Next.js reads
+// the options at build time, so each call spells them out.
 const TAB_CONTENT: Record<Exclude<SidePanelAppTab, 'chat'>, ComponentType> = {
-  assets: dynamic(() => import('./tabs/AssetsTab'), options),
-  notifications: dynamic(() => import('./tabs/NotificationsTab'), options),
-  post: dynamic(() => import('./tabs/PostTab'), options),
-  references: dynamic(() => import('./tabs/ReferencesTab'), options),
-  storyboard: dynamic(() => import('./tabs/StoryboardTab'), options),
-  'workflow-runs': dynamic(() => import('./tabs/WorkflowRunsTab'), options),
+  assets: dynamic(() => import('./tabs/AssetsTab'), {
+    loading: TabPending,
+    ssr: false,
+  }),
+  notifications: dynamic(() => import('./tabs/NotificationsTab'), {
+    loading: TabPending,
+    ssr: false,
+  }),
+  post: dynamic(() => import('./tabs/PostTab'), {
+    loading: TabPending,
+    ssr: false,
+  }),
+  references: dynamic(() => import('./tabs/ReferencesTab'), {
+    loading: TabPending,
+    ssr: false,
+  }),
+  storyboard: dynamic(() => import('./tabs/StoryboardTab'), {
+    loading: TabPending,
+    ssr: false,
+  }),
+  'workflow-runs': dynamic(() => import('./tabs/WorkflowRunsTab'), {
+    loading: TabPending,
+    ssr: false,
+  }),
 };
 
 /**

@@ -201,7 +201,6 @@ function UniversalWorkspaceShellContent({
     readonly token: symbol;
   } | null>(null);
   const primaryRegionRef = useRef<HTMLElement>(null);
-  const contextReturnFocusRef = useRef<HTMLElement | null>(null);
   const previousPathnameRef = useRef<string | null>(null);
   const previousStateRef = useRef<WorkspaceShellState | null>(null);
   const pendingTransitionRef = useRef<
@@ -968,15 +967,6 @@ function UniversalWorkspaceShellContent({
               )}
               data-testid="workspace-canvas-layout"
               ref={primaryRegionRef}
-              onFocusCapture={(event) => {
-                const target = event.target;
-                if (
-                  target instanceof HTMLElement &&
-                  primaryRegionRef.current?.contains(target)
-                ) {
-                  contextReturnFocusRef.current = target;
-                }
-              }}
               tabIndex={-1}
             >
               {isCanvasFixed ? null : <ScrollFadeStrip />}
@@ -1015,7 +1005,7 @@ function UniversalWorkspaceShellContent({
               ) : null}
             </AgentDock>
           ) : null}
-          <SidePanelFrame returnFocusRef={contextReturnFocusRef}>
+          <SidePanelFrame>
             <SidePanelDetails
               tool={creativeProject ? <LazyCreativeToolPanel /> : undefined}
             />
