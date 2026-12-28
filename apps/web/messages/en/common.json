@@ -738,7 +738,7 @@
         "pictureAlt": "Picture {position} of {name} after the merge",
         "moves": "{media, plural, one {# image or video} other {# images and videos}} and {posts, plural, one {# post} other {# posts}} move to {name}.",
         "handle": "@{handle} keeps working in saved prompts and uses {name}.",
-        "leftOut": "{count, plural, one {# picture does} other {# pictures do}} not fit and only {count, plural, one {stays} other {stay}} in the Library.",
+        "leftOut": "{count, plural, one {# picture does not fit and only stays} other {# pictures do not fit and only stay}} in the Library.",
         "allBrands": "{name} becomes available to every brand.",
         "addedBrands": "{name} becomes available to {brands}.",
         "voice": "The voice moves to {name}.",

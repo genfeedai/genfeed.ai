@@ -277,7 +277,7 @@
         "pictureAlt": "Bild {position} von {name} nach dem Zusammenführen",
         "moves": "{media, plural, one {# Bild oder Video} other {# Bilder und Videos}} und {posts, plural, one {# Beitrag} other {# Beiträge}} gehen an {name}.",
         "handle": "@{handle} funktioniert in gespeicherten Prompts weiter und nutzt {name}.",
-        "leftOut": "{count, plural, one {# Bild passt} other {# Bilder passen}} nicht mehr und {count, plural, one {bleibt} other {bleiben}} nur in der Bibliothek.",
+        "leftOut": "{count, plural, one {# Bild passt nicht mehr und bleibt} other {# Bilder passen nicht mehr und bleiben}} nur in der Bibliothek.",
         "allBrands": "{name} wird für alle Marken verfügbar.",
         "addedBrands": "{name} wird verfügbar für {brands}.",
         "voice": "Die Stimme geht an {name}.",
