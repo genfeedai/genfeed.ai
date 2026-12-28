@@ -238,6 +238,7 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
     'isDefault',
     'label',
     'metadata',
+    'platformRules',
     'positioning',
     'profileType',
     'scope',
