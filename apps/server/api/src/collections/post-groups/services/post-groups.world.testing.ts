@@ -18,6 +18,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   createInMemoryPrisma,
   createInMemoryTables,
+  type InMemoryTablesOptions,
   type Row,
 } from '@api/shared/testing/in-memory-tables';
 import {
@@ -146,16 +147,30 @@ const POST_DEFAULTS = {
  * lifecycle, the version pins and the approvals are the real services on
  * in-memory tables. The brand policy check, the wallet, the channel setup, the
  * alerts and the publish queue are fakes; the last two keep what they receive.
+ * A spec whose services use more tables says what the
+ * database knows about them.
  */
-export function createPostGroupsWorld() {
+export function createPostGroupsWorld({
+  computed,
+  defaults,
+  relations = {},
+  unique,
+}: InMemoryTablesOptions = {}) {
   const tables = createInMemoryTables({
-    defaults: { post: POST_DEFAULTS },
-    relations: RELATIONS,
+    computed,
+    defaults: { post: POST_DEFAULTS, ...defaults },
+    relations: {
+      ...RELATIONS,
+      ...relations,
+      member: { ...RELATIONS.member, ...relations.member },
+      organization: { ...RELATIONS.organization, ...relations.organization },
+    },
     unique: {
       contentVersionPin: ['organizationId', 'idempotencyKey'],
       postGroup: ['organizationId', 'idempotencyKey'],
       postIngredient: ['postId', 'ingredientId'],
       publishApproval: ['organizationId', 'postId', 'scopeDigest'],
+      ...unique,
     },
   });
   const jobs: Row[] = [];
@@ -302,6 +317,7 @@ export function createPostGroupsWorld() {
     connect,
     isInTransaction: () => openTransactions > 0,
     jobs,
+    prisma,
     row,
     /** The rows of a table, oldest first. */
     rows: (table: string): readonly Row[] => tables.table(table),
