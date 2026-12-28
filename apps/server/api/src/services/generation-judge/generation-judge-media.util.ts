@@ -137,9 +137,8 @@ export function buildImageVerdict(
   requested: GenerationRequestedMedia | undefined,
   checkedAt: string,
 ): GenerationJudgeVerdict {
-  const hasPicture = report.streams.some(
-    (stream) => stream.codecType === 'video',
-  );
+  // A file that is no picture is still listed as one, without a size.
+  const hasPicture = Boolean(report.width && report.height);
   const isBlank = isBlankPicture(detectLog);
   const shape = shapeCheck(report, requested);
   return toJudgeVerdict(

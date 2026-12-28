@@ -268,6 +268,27 @@ describe('GenerationJudgeService', () => {
     });
   });
 
+  it('marks an image that does not open as broken', async () => {
+    const { service, verdict } = build({
+      file: { category: 'IMAGE' },
+      harness: { status: 'applied' },
+      inspect: async () => ({
+        contactSheetUrl: null,
+        decodeOk: false,
+        detectLog: '',
+        loudnessLog: null,
+        // ffprobe still lists a stream for a file that is no picture.
+        probeJson: JSON.stringify({
+          streams: [{ codec_type: 'video', height: 0, width: 0 }],
+        }),
+      }),
+    });
+
+    await service.judge('org-1', 'video-1');
+
+    expect(verdict()).toMatchObject({ isBroken: true, state: 'failed' });
+  });
+
   it('passes a voice that says its script, stage directions aside, even when its cost cannot be recorded', async () => {
     const { service, verdict } = build({
       ...VOICE,
