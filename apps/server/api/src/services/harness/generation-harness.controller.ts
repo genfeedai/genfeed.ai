@@ -1,5 +1,4 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -31,7 +30,6 @@ export class UpdateGenerationHarnessSettingsDto
   isEnabled!: boolean | null;
 }
 
-@AssignedBrandsOnly('content')
 @Controller('generation-harness')
 export class GenerationHarnessController {
   constructor(private readonly settings: GenerationHarnessSettingsService) {}

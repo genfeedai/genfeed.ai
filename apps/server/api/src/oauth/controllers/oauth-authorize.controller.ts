@@ -2,6 +2,7 @@ import { BetterAuthGuard } from '@api/auth/better-auth/guards/better-auth.guard'
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { OAuthExceptionFilter } from '@api/oauth/filters/oauth-exception.filter';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
@@ -40,6 +41,7 @@ export class OAuthAuthorizeController {
     };
   }
 
+  @WithoutBrandLimit('own-account')
   @AnyMemberWrite()
   @Post('authorize/decision')
   @RequiredScopes(ApiKeyScope.ADMIN)

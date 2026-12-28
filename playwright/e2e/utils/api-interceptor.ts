@@ -29,6 +29,7 @@ import type {
   IAccountAnalyticsList,
   IAgentBrandContextSnapshot,
   IAnalyticsPeriodOverview,
+  IBillingAccountOwnOrganizationView,
   IBotAccountLinkOverview,
   IBrandInterviewStartResult,
   IBrandMemoryInsight,
@@ -2234,6 +2235,28 @@ export function buildUnhandledApiMockBody(url: string): unknown {
   }
   if (/^(?:\/v1)?\/referrals\/me\/?$/.test(parsedUrl.pathname)) {
     return buildReferralProgramMockBody();
+  }
+  // BillingAccountsController.getCurrent serializes one resource and always
+  // sets `capabilities`. This is what a member without a billing role reads.
+  if (/^(?:\/v1)?\/billing-accounts\/current\/?$/.test(parsedUrl.pathname)) {
+    const view: Omit<IBillingAccountOwnOrganizationView, 'id'> = {
+      budgetPolicy: null,
+      callerRole: null,
+      capabilities: {
+        canCheckout: false,
+        canDetachOrganization: false,
+        canLinkOrganization: false,
+        canManageBudgets: false,
+        canManageMembers: false,
+        canOpenPortal: false,
+      },
+      isLinked: true,
+      kind: 'organization',
+      monthlyBudgetCredits: null,
+      organizationId: 'mock-org-id-e2e-test',
+      usage: 0,
+    };
+    return wrapInJsonApi(view, 'billing-account', 'mock-billing-account');
   }
   // Settings → Personal reads one overview object, not a JSON:API collection.
   if (/^(?:\/v1)?\/bot-account-links\/?$/.test(parsedUrl.pathname)) {

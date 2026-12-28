@@ -3,7 +3,6 @@ import { verifyBrandAccess } from '@api/collections/brands/controllers/brand-acc
 import { BrandLutService } from '@api/collections/brands/services/brand-lut.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -30,7 +29,6 @@ import { ApiConsumes } from '@nestjs/swagger';
 import type { Request } from 'express';
 
 @AutoSwagger()
-@AssignedBrandsOnly('content')
 @Controller('brands/:brandId/lut')
 @UseGuards(RolesGuard)
 export class BrandLutController {

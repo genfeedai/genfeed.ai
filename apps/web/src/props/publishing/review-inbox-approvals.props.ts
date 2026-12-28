@@ -15,20 +15,18 @@ export interface ReviewInboxApprovalsState {
   isLoading: boolean;
   /** Empty selection shows every source. */
   sourceFilters: readonly ReviewInboxItemSource[];
-  decidingItemId: string | null;
-  /** A bulk decision is running, so no other decision may start. */
-  isBulkDeciding: boolean;
+  /** The agent question whose answer is being sent. */
+  answeringItemId: string | null;
   onSourceFilterChange: (sources: ReviewInboxItemSource[]) => void;
   onDecide: (
     item: IReviewInboxItem,
     decision: ReviewInboxDecision,
-    /** Runs once the decision is saved, before the list reloads. */
-    onSettled?: () => void,
   ) => Promise<void>;
   /** Answers an agent question through the thread's own answer route. */
   onAnswer: (
     item: IReviewInboxItem,
     answer: ReviewInboxQuestionAnswer,
+    /** Runs once the answer is saved, before the list reloads. */
     onSettled?: () => void,
   ) => Promise<void>;
   /** Decides the items in one batch request; one summary notification, one refetch. */

@@ -68,7 +68,7 @@ export const readToolBrandLimit = traced(
 
 /**
  * Runs a tool for the brands of the person it acts for, the same limit
- * `@AssignedBrandsOnly()` puts on an HTTP route: every query is filtered, named
+ * `AssignedBrandsGuard` puts on an HTTP route: every query is filtered, named
  * brand or not, and caches other people read are left alone. People who see
  * every brand run unchanged.
  */

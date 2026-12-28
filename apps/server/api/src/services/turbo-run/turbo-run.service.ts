@@ -136,12 +136,16 @@ export class TurboRunService {
     itemIds: string[],
     orgId: string,
     createdByUserId: string,
+    scheduledDate?: string,
   ): Promise<ITurboRunSummary> {
     return this.reviewService.approveItems(
       turboRunId,
       itemIds,
       orgId,
       createdByUserId,
+      false,
+      undefined,
+      scheduledDate,
     );
   }
 

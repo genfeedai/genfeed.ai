@@ -103,7 +103,6 @@ export class PostAnalyticsCollectionStateService
         analyticsCollectionState: TargetAnalyticsCollectionState.FAILED,
         brandId: input.brandId,
         isAnalyticsEnabled: true,
-        parentId: null,
         platform: input.platform,
       }),
     });
@@ -173,7 +172,6 @@ export class PostAnalyticsCollectionStateService
         where: scopedWhere(scope.organizationId, {
           brandId: scope.brandId,
           id: { in: targets.map((target) => target.id) },
-          parentId: null,
           platform: scope.platform,
         }),
       });
@@ -240,7 +238,6 @@ export class PostAnalyticsCollectionStateService
             ...scopedWhere(scope.organizationId, {
               brandId: scope.brandId,
               id: { in: bucketIds },
-              parentId: null,
               platform: scope.platform,
             }),
             analyticsCollectionAttemptKey: scope.attemptKey,
@@ -273,7 +270,6 @@ export class PostAnalyticsCollectionStateService
       analyticsCollectionAttemptKey: target.attemptKey,
       brandId: target.brandId,
       id: target.id,
-      parentId: null,
       platform: target.platform,
     };
     const post = await this.prisma.post.findFirst({
@@ -390,7 +386,6 @@ export class PostAnalyticsCollectionStateService
       const failedPosts = {
         analyticsCollectionAttemptKey: scope.attemptKey,
         brandId: scope.brandId,
-        parentId: null,
         platform: scope.platform,
       };
       const posts = await this.prisma.post.findMany({

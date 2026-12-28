@@ -33,6 +33,7 @@ import {
   isPieceSelectable,
   splitDraftText,
 } from './review-piece.helpers';
+import { isLateDraft } from './review-schedule.helpers';
 import { isReadyToReview } from './review-state';
 
 /** A piece at a glance: its picture, where it goes and how it starts. */
@@ -112,6 +113,11 @@ export default function ReviewCard({
                   ]
             }
           />
+          {isDraft && isLateDraft(piece.item) ? (
+            <Badge casing="normal" variant="warning">
+              {translate('late.badge')}
+            </Badge>
+          ) : null}
           {isDraft && !isReadyToReview(piece.item) ? (
             <Badge status={getReviewItemBadgeStatus(piece.item)}>
               {formatReviewItemStatus(piece.item, translate)}

@@ -14,7 +14,6 @@ import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/
 import type { SystemWorkflowActionExecutor } from '@api/collections/workflows/system-workflow-runner.service';
 import { resolveWorkflowMediaReference } from '@api/collections/workflows/utils/workflow-media-plan-values.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { AssignedBrandsGuard } from '@api/helpers/guards/assigned-brands/assigned-brands.guard';
 import { BrandLimitInterceptor } from '@api/helpers/interceptors/brand-limit/brand-limit.interceptor';
 import { assertRequestWithinKeyBrands } from '@api/helpers/utils/auth/assert-within-key-brands.util';
@@ -65,7 +64,6 @@ const { ALL_BRANDS, OWNING_BRAND, SELECTED_BRANDS } = PersonaAvailabilityMode;
 const route: { work: () => Promise<unknown> } = { work: async () => null };
 
 @Controller('work')
-@AssignedBrandsOnly('content')
 class WorkController {
   @All(':id')
   async byId() {

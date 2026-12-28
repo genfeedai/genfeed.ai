@@ -66,6 +66,11 @@ vi.mock('next-intl', async () => {
 
 // The composer renders scope controls itself; the mocked provider only
 // records what the shell hands it.
+const viewer = vi.hoisted(() => ({ canReadBrandData: true }));
+vi.mock(
+  '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand',
+  () => ({ useCanReadBrandData: () => viewer.canReadBrandData }),
+);
 const composerShell = vi.hoisted(() => ({
   scopeControls: null as unknown,
 }));
@@ -124,6 +129,7 @@ vi.mock('@genfeedai/agent', () => ({
   ConversationComposerShellProvider: ({
     artifactReferences,
     brandId,
+    canReadBrandData,
     children,
     dispatchAction,
     draftScopeKey,
@@ -136,6 +142,7 @@ vi.mock('@genfeedai/agent', () => ({
       reference: { recordId: string };
     }>;
     brandId?: string;
+    canReadBrandData?: boolean;
     children: ReactNode;
     dispatchAction: (invocation: {
       action: {
@@ -158,6 +165,7 @@ vi.mock('@genfeedai/agent', () => ({
         composerShell.scopeControls = scopeControls;
       }}
       data-composer-brand={brandId}
+      data-composer-brand-data={String(canReadBrandData)}
       data-composer-references={artifactReferences
         ?.map((item) => item.reference.recordId)
         .join(',')}
@@ -767,6 +775,23 @@ describe('UniversalWorkspaceShell', () => {
     router.replace.mockClear();
     vi.mocked(captureWorkspaceShellTransition).mockClear();
   });
+
+  it.each([true, false])(
+    'tells the composer whether the viewer may read brand data (%s)',
+    (canReadBrandData) => {
+      viewer.canReadBrandData = canReadBrandData;
+      const { container } = render(
+        <UniversalWorkspaceShell agentApiService={agentApiService}>
+          <div />
+        </UniversalWorkspaceShell>,
+      );
+
+      expect(
+        container.querySelector('[data-composer-brand-data]'),
+      ).toHaveAttribute('data-composer-brand-data', String(canReadBrandData));
+      viewer.canReadBrandData = true;
+    },
+  );
 
   it('renders the registered selection in the context sidebar until the page deselects', () => {
     navigation.pathname = '/acme/moonrise/library/assets';

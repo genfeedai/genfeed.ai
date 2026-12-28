@@ -7,7 +7,6 @@ import {
   BrandIdentityPreviewQueryDto,
 } from '@api/collections/branded-generation-receipts/dto/branded-generation-receipt-query.dto';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -41,7 +40,6 @@ import type { Request } from 'express';
 
 const NON_NEGATIVE_INTEGER_PATTERN = /^(0|[1-9][0-9]{0,9})$/;
 
-@AssignedBrandsOnly('content')
 @Controller('brands/:brandId/generation-receipts')
 @UseGuards(RolesGuard)
 @UsePipes(

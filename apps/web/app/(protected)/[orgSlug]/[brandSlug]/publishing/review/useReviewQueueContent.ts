@@ -9,8 +9,12 @@ import {
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useSelectedIdParam } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
+import { NotificationsService } from '@services/core/notifications.service';
 import { normalizeOperationError } from '@services/core/operation-error';
-import { TurboRunsService } from '@services/turbo/turbo-runs.service';
+import {
+  type TurboRunActionRequest,
+  TurboRunsService,
+} from '@services/turbo/turbo-runs.service';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
@@ -38,6 +42,8 @@ import {
   toPieceRef,
   toRequestPieces,
 } from './components/review-piece.helpers';
+import { isLateDraft } from './components/review-schedule.helpers';
+import { useHeldDecision } from './useHeldDecision';
 import { DEFAULT_REVIEW_FILTERS, useReviewAddress } from './useReviewAddress';
 import {
   REVIEW_RUN_QUERY_KEY,
@@ -63,7 +69,9 @@ export function useReviewQueueContent(
   selectedPostId: string | null;
   setSelectedPostId: (postId: string | null) => void;
 } {
+  const translate = useTranslations('pages.publishing.review');
   const translateInbox = useTranslations('pages.publishing.review.inbox');
+  const notifications = NotificationsService.getInstance();
   const { openConfirm } = useConfirmModal();
   const describeCost = useUsageCostText();
   const queryClient = useQueryClient();
@@ -78,6 +86,7 @@ export function useReviewQueueContent(
   const [selectedPostId, setSelectedPostId] = useSelectedIdParam();
   const { assignDraft, confirmDiscard, decideDrafts, isActioning } =
     useReviewDraftActions();
+  const { decidedKeys, decide, held, pageRef, undo } = useHeldDecision();
   // What an address without a piece shows. Kept, so a new draft that arrives
   // on top never swaps the piece under the reviewer's finger.
   const [pinnedRef, setPinnedRef] = useState<ReviewPieceRef | null>(null);
@@ -140,7 +149,13 @@ export function useReviewQueueContent(
     [linkedRun, listedRuns],
   );
   const batch = runs.find((run) => run.id === turboRunId) ?? null;
-  const drafts = useMemo(() => toDraftPieces(runs), [runs]);
+  const drafts = useMemo(
+    () =>
+      toDraftPieces(runs).filter(
+        (piece) => !decidedKeys.has(getPieceKey(piece)),
+      ),
+    [decidedKeys, runs],
+  );
   const scopedDrafts = useMemo(
     () =>
       turboRunId
@@ -173,10 +188,22 @@ export function useReviewQueueContent(
         : [],
     );
     return [
-      ...(hasRequests ? toRequestPieces(approvals.items) : []),
+      ...(hasRequests
+        ? toRequestPieces(approvals.items).filter(
+            (piece) => !decidedKeys.has(getPieceKey(piece)),
+          )
+        : []),
       ...scopedDrafts.filter((draft) => visibleItems.has(draft.item)),
     ];
-  }, [approvals.items, filters, hasDrafts, hasRequests, scopedDrafts, search]);
+  }, [
+    approvals.items,
+    decidedKeys,
+    filters,
+    hasDrafts,
+    hasRequests,
+    scopedDrafts,
+    search,
+  ]);
 
   const isLoading =
     !isScopeReady ||
@@ -260,47 +287,77 @@ export function useReviewQueueContent(
     changeAddress({ piece: nextRef });
   };
 
-  const onApprove = async (piece: ReviewDraftPiece) => {
-    const { postId, scheduledDate } = piece.item;
-    const isApproved = await decideDrafts(
-      piece.run.id,
-      { action: 'approve', itemIds: [piece.id] },
-      () => moveOn(piece),
-    );
+  const openPiece = (piece: ReviewPiece) =>
+    changeAddress({ piece: toPieceRef(piece), view: 'one' });
+
+  const onApprove: ReviewQueueState['onApprove'] = (piece, scheduledDate) => {
+    const { postId } = piece.item;
     // An approved post with no date still needs one before it can go out.
-    if (isApproved && postId && !scheduledDate) {
-      setSelectedPostId(postId);
-    }
-  };
-
-  const onRefuse: ReviewQueueState['onRefuse'] = async (
-    piece,
-    { note, reason },
-  ) => {
-    await decideDrafts(
-      piece.run.id,
-      {
-        action: 'reject',
-        feedback: note || undefined,
-        itemIds: [piece.id],
-        rejectionReason: reason,
+    const needsDate = Boolean(
+      postId && !scheduledDate && !piece.item.scheduledDate,
+    );
+    const isTaken = decide({
+      action: 'approve',
+      isFinal: needsDate,
+      pieces: [piece],
+      scheduledDate,
+      send: async () => {
+        const isApproved = await decideDrafts(
+          piece.run.id,
+          { action: 'approve', itemIds: [piece.id], scheduledDate },
+          () => openPiece(piece),
+        );
+        if (isApproved && needsDate) setSelectedPostId(postId ?? null);
       },
-      () => moveOn(piece),
-    );
+    });
+    if (isTaken) moveOn(piece);
   };
 
-  const onRequestChanges = async (piece: ReviewDraftPiece, note: string) => {
-    await decideDrafts(
-      piece.run.id,
-      { action: 'request_changes', feedback: note, itemIds: [piece.id] },
-      () => moveOn(piece),
-    );
+  const decideDraft = (
+    piece: ReviewDraftPiece,
+    action: 'reject' | 'request_changes',
+    details: Pick<TurboRunActionRequest, 'feedback' | 'rejectionReason'>,
+  ) => {
+    const isTaken = decide({
+      action,
+      pieces: [piece],
+      send: async () => {
+        await decideDrafts(
+          piece.run.id,
+          { action, itemIds: [piece.id], ...details },
+          () => openPiece(piece),
+        );
+      },
+    });
+    if (isTaken) moveOn(piece);
   };
 
-  const decideSelected = async (decision: ReviewInboxDecision) => {
+  const onDecideRequest: ReviewQueueState['onDecideRequest'] = (
+    piece,
+    decision,
+  ) => {
+    const isTaken = decide({
+      action: decision,
+      pieces: [piece],
+      send: () => approvals.onDecide(piece.request, decision),
+    });
+    if (isTaken) moveOn(piece);
+  };
+
+  const onUndo = () => {
+    const undone = undo();
+    const [piece] = undone?.pieces ?? [];
+    // Undoing one piece shows it again; undoing a selection leaves the cards.
+    if (piece && undone?.pieces.length === 1) openPiece(piece);
+  };
+
+  const sendDecisions = async (
+    decided: readonly ReviewPiece[],
+    decision: ReviewInboxDecision,
+  ) => {
     const draftIdsByRun = new Map<string, string[]>();
     const requests: ReviewRequestPiece[] = [];
-    for (const piece of selectedPieces) {
+    for (const piece of decided) {
       if (piece.kind === 'request') {
         requests.push(piece);
       } else {
@@ -320,13 +377,40 @@ export function useReviewQueueContent(
   };
 
   const onBulkDecide = (decision: ReviewInboxDecision) => {
-    const requests = selectedPieces.filter((piece) => piece.kind === 'request');
+    // Each late piece needs its own new date, so it stays selected.
+    const latePieces =
+      decision === 'approve'
+        ? selectedPieces.filter(
+            (piece) => piece.kind === 'draft' && isLateDraft(piece.item),
+          )
+        : [];
+    const decided = selectedPieces.filter(
+      (piece) => !latePieces.includes(piece),
+    );
+    const decideSelected = () => {
+      if (
+        decided.length > 0 &&
+        !decide({
+          action: decision,
+          pieces: decided,
+          send: () => sendDecisions(decided, decision),
+        })
+      ) {
+        return;
+      }
+      if (latePieces.length > 0) {
+        notifications.warning(
+          translate('late.bulkSkipped', { count: latePieces.length }),
+        );
+      }
+    };
+    const requests = decided.filter((piece) => piece.kind === 'request');
     if (requests.length === 0) {
-      void decideSelected(decision);
+      decideSelected();
       return;
     }
     // A request runs as soon as it is approved, so it asks once more.
-    const count = selectedPieces.length;
+    const count = decided.length;
     const credits = requests.reduce(
       (sum, piece) => sum + (piece.request.estimatedCredits ?? 0),
       0,
@@ -349,7 +433,7 @@ export function useReviewQueueContent(
             ]
               .filter(Boolean)
               .join(' '),
-      onConfirm: () => decideSelected(decision),
+      onConfirm: decideSelected,
     });
   };
 
@@ -375,15 +459,21 @@ export function useReviewQueueContent(
     error: runsQuery.error ?? approvals.error ?? linkedRunQuery.error,
     filterCounts,
     filters,
+    held,
     isActioning,
+    // The address follows a moment after a decision; the piece it still names
+    // was just decided, so it is not missing.
     isLinkedPieceMissing:
-      (address.piece ? linkedPiece === null : turboRunId !== null && !batch) &&
+      (address.piece
+        ? linkedPiece === null && !decidedKeys.has(getPieceKey(address.piece))
+        : turboRunId !== null && !batch) &&
       !isLoading &&
       linkedRunQuery.error === null &&
       approvals.error === null,
     isLoading,
     isRefreshing: runsQuery.isFetching || linkedRunQuery.isFetching,
     isRewriteStarting,
+    isSavingDecision: decidedKeys.size > 0,
     onApprove,
     onAssign: (piece, assigneeId) =>
       assignDraft(piece.run.id, piece.id, assigneeId),
@@ -392,10 +482,9 @@ export function useReviewQueueContent(
     onBulkDecide,
     onBulkRewrite,
     onClearSelection: () => setPickedKeys(new Set()),
-    onDecideRequest: (piece, decision) =>
-      approvals.onDecide(piece.request, decision, () => moveOn(piece)),
+    onDecideRequest,
     onDiscardBatch: () => {
-      if (batch && canDiscardBatch && !isActioning) {
+      if (batch && canDiscardBatch && !isActioning && decidedKeys.size === 0) {
         confirmDiscard(batch, () =>
           changeAddress({ turboRunId: null, piece: null }),
         );
@@ -406,8 +495,13 @@ export function useReviewQueueContent(
     // From the cards, Back returns to them.
     onOpenPiece: (piece) =>
       changeAddress({ piece: toPieceRef(piece), view: 'one' }, view === 'all'),
-    onRefuse,
-    onRequestChanges,
+    onRefuse: (piece, { note, reason }) =>
+      decideDraft(piece, 'reject', {
+        feedback: note || undefined,
+        rejectionReason: reason,
+      }),
+    onRequestChanges: (piece, note) =>
+      decideDraft(piece, 'request_changes', { feedback: note }),
     onRequestSettled: moveOn,
     onSelectAll: () =>
       setPickedKeys(new Set(selectablePieces.map(getPieceKey))),
@@ -417,7 +511,9 @@ export function useReviewQueueContent(
       setPickedKeys(next);
     },
     onUnassign: (piece) => assignDraft(piece.run.id, piece.id, null),
+    onUndo,
     onViewChange: (nextView) => changeAddress({ piece: null, view: nextView }),
+    pageRef,
     pieces,
     refresh,
     rewriteProgress,

@@ -57,6 +57,11 @@ interface UseBrandProviderStateParams {
   initialBootstrap?: ProtectedBootstrapData | null;
 }
 
+const NO_BRAND_SCOPE: { brands: Brand[]; organizationId: string } = {
+  brands: [],
+  organizationId: '',
+};
+
 export function useBrandProviderState({
   initialBootstrap = null,
 }: UseBrandProviderStateParams) {
@@ -171,7 +176,7 @@ export function useBrandProviderState({
   ]);
 
   const {
-    data: brandsData,
+    data: brandScope,
     error: credentialsError,
     isFetched: isBrandsFetched,
     isFetching: credentialsLoading,
@@ -179,13 +184,15 @@ export function useBrandProviderState({
     refetch: refetchBrands,
   } = useQuery({
     enabled: isBrandsFetchEnabled,
-    initialData: hasInitialBootstrap ? initialBrands : undefined,
+    initialData: hasInitialBootstrap
+      ? { brands: initialBrands, organizationId: initialOrganizationId }
+      : undefined,
     initialDataUpdatedAt: hasInitialBootstrap
       ? initialDataUpdatedAt
       : undefined,
     queryFn: async () => {
       if (!isBrandsFetchEnabled) {
-        return [];
+        return NO_BRAND_SCOPE;
       }
 
       try {
@@ -195,7 +202,10 @@ export function useBrandProviderState({
         );
 
         if (bootstrap) {
-          return bootstrap.brands.map((brand) => new Brand(brand));
+          return {
+            brands: bootstrap.brands.map((brand) => new Brand(brand)),
+            organizationId: bootstrap.organizationId,
+          };
         }
       } catch (error) {
         logger.warn('Failed to load client protected bootstrap for brands', {
@@ -205,7 +215,7 @@ export function useBrandProviderState({
       }
 
       if (localBootstrapEnabled) {
-        return [];
+        return NO_BRAND_SCOPE;
       }
 
       const service = await getUsersService();
@@ -213,7 +223,10 @@ export function useBrandProviderState({
         sort: 'label: 1',
       });
 
-      return data.map((brand: Partial<IBrand>) => new Brand(brand));
+      return {
+        brands: data.map((brand: Partial<IBrand>) => new Brand(brand)),
+        organizationId: '',
+      };
     },
     queryKey: ['brand-context-brands', sessionKey],
     staleTime: BRAND_CONTEXT_CACHE_TTL_MS,
@@ -226,7 +239,8 @@ export function useBrandProviderState({
     await refetchBrands();
   }, [refetchBrands]);
 
-  const brands = useMemo(() => brandsData ?? [], [brandsData]);
+  const { brands, organizationId: activeOrganizationId } =
+    brandScope ?? NO_BRAND_SCOPE;
   const routeOrgSlug =
     (typeof params?.orgSlug === 'string' ? params.orgSlug : '') ||
     stripOpaqueRouteParam(pathScope.orgSlug) ||
@@ -347,6 +361,11 @@ export function useBrandProviderState({
       return getBrandOrganizationId(effectiveSelectedBrand) || organizationId;
     }
 
+    // No brand to read the organization from: the server names the active one.
+    if (brands.length === 0 && activeOrganizationId) {
+      return activeOrganizationId;
+    }
+
     if (organizationId) {
       return organizationId;
     }
@@ -354,6 +373,7 @@ export function useBrandProviderState({
     const fallbackBrand = brands[0];
     return fallbackBrand ? getBrandOrganizationId(fallbackBrand) : '';
   }, [
+    activeOrganizationId,
     brands,
     effectiveSelectedBrand,
     organizationId,

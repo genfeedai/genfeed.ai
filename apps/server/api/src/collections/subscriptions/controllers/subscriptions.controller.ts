@@ -13,8 +13,8 @@ import type { RequestWithContext } from '@api/common/middleware/request-context.
 import { SubscriptionCreditGrantService } from '@api/common/subscriptions/subscription-credit-grant.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
@@ -147,6 +147,7 @@ export class SubscriptionsController {
     }
   }
 
+  @WithoutBrandLimit('billing')
   @Patch('current')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   @RequiredScopes(ApiKeyScope.ADMIN)
@@ -186,6 +187,7 @@ export class SubscriptionsController {
     }
   }
 
+  @WithoutBrandLimit('billing')
   @Post('current/preview')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   @RequiredScopes(ApiKeyScope.ADMIN)
@@ -220,7 +222,6 @@ export class SubscriptionsController {
   }
 
   @TenantReadPolicy('mutating')
-  @AssignedBrandsOnly('content')
   @Get('current/credits')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getCreditsBreakdown(

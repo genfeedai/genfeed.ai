@@ -6,6 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mock = vi.hoisted(() => ({
   service: { unreadCount: vi.fn() },
 }));
+const viewer = vi.hoisted(() => ({ canReadBrandData: true }));
+vi.mock(
+  '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand',
+  () => ({ useCanReadBrandData: () => viewer.canReadBrandData }),
+);
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
   useAuthIdentity: () => ({ userId: 'alice', isSignedIn: true }),
 }));
@@ -43,6 +48,18 @@ describe('useMessagesUnreadCount', () => {
       { brandId: 'brand-1' },
       expect.any(AbortSignal),
     );
+  });
+
+  it('asks for nothing while the viewer has no brand', async () => {
+    viewer.canReadBrandData = false;
+    const { rerender, result } = renderHook(() => useMessagesUnreadCount(), {
+      wrapper,
+    });
+    expect(client.isFetching()).toBe(0);
+
+    viewer.canReadBrandData = true;
+    rerender();
+    await waitFor(() => expect(result.current).toBe(4));
   });
 
   it('counts every brand when no brand is in scope', async () => {

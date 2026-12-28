@@ -5,6 +5,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { RequestTimeout } from '@api/helpers/decorators/request-timeout/request-timeout.decorator';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { DesktopKeyActsIn } from '@api/helpers/guards/api-key/desktop-key-organization.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -71,6 +72,7 @@ const ORGANIZATION_ROLE_CHECKED_TOOLS: ReadonlySet<string> = new Set([
   'create_brand_from_url',
 ]);
 
+@WithoutBrandLimit('own-conversation')
 @ApiTags('Agent Tools')
 @FeatureFlag('agent')
 @Controller('agent-tools')

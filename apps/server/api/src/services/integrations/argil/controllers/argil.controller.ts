@@ -1,5 +1,4 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { serializeProviderCatalog } from '@api/services/integrations/_shared/serialize-provider-catalog';
@@ -11,7 +10,6 @@ import { Controller, Get } from '@nestjs/common';
 export class ArgilController {
   constructor(private readonly argilService: ArgilService) {}
 
-  @AssignedBrandsOnly('content')
   @Get('avatars')
   async getAvatars(@CurrentUser() user: User) {
     const organizationId = user.organizationId ?? '';
@@ -22,7 +20,6 @@ export class ArgilController {
     });
   }
 
-  @AssignedBrandsOnly('content')
   @Get('voices')
   async getVoices(@CurrentUser() user: User) {
     const organizationId = user.organizationId ?? '';

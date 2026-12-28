@@ -1,5 +1,4 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import {
@@ -40,7 +39,6 @@ export class HedraController {
     private readonly hedraService: HedraService,
   ) {}
 
-  @AssignedBrandsOnly('content')
   @Get('jobs/:jobId')
   async getJobStatus(
     @Param('jobId') jobId: string,

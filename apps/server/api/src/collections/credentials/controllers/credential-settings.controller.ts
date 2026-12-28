@@ -3,7 +3,6 @@ import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { authorizeCredentialManager } from '@api/collections/credentials/utils/authorize-credential-manager.util';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -29,7 +28,6 @@ const DISCONNECT_PREVIEW_POST_LIMIT = 20;
  * or changed. Nothing here returns a token or a secret.
  */
 @AutoSwagger()
-@AssignedBrandsOnly('content')
 @Controller('credentials/:credentialId/settings')
 export class CredentialSettingsController {
   constructor(

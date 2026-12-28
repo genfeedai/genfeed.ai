@@ -134,7 +134,7 @@ test.describe('Analytics overview — block skeletons', () => {
     await page.getByRole('menuitem', { name: /^Account/ }).hover();
     await expect(
       page.getByRole('menuitemradio', {
-        name: 'Brand instagram · instagram',
+        name: '@brand_instagram Instagram',
         exact: true,
       }),
     ).toBeVisible();

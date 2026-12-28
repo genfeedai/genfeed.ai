@@ -149,16 +149,20 @@ export type PreflightPlanInput = {
   base: string;
   /** Files that exist after the change (added, changed, renamed, untracked). */
   changedFiles: readonly string[];
-  /** Run `turbo lint --affected` too (workspace lint scripts, can rewrite files). */
+  full?: boolean;
+  /** Workspace lint scripts can rewrite files, even in full mode. */
   hasLint?: boolean;
   /** Whether a `gitleaks` binary is on PATH. */
   hasGitleaks: boolean;
   /** Packages to build before the spec ratchet; empty builds every package. */
   specBuildFilters: readonly string[];
+  /** Text of every script, to find the changed files the script tests read. */
+  scriptSources: readonly string[];
   /** Resolved spec typecheck workspaces; empty skips the ratchet. */
   specWorkspaces: readonly string[];
-  /** The Prisma schema or a migration changed. */
-  touchesMigrations: boolean;
+  stages?: readonly PreflightStage[];
+  /** Includes deletions and both sides of renames. */
+  touchedFiles: readonly string[];
   /** Source files changed that the typecheck stage can see. */
   typecheckFilters: readonly string[];
 };
@@ -170,9 +174,9 @@ export function touchesMigrationFiles(files: readonly string[]): boolean {
   return files.some((file) => MIGRATION_PATH_PATTERN.test(file));
 }
 
-export function planPreflight(input: PreflightPlanInput): PreflightStep[] {
+export function planPreflight(input: PreflightPlanInput) {
   const steps: PreflightStep[] = [];
-  const biomeFiles = selectBiomeFiles(input.changedFiles);
+  const biomeFiles = input.full ? ['.'] : selectBiomeFiles(input.changedFiles);
   const secretFiles = selectSecretlintFiles(input.changedFiles);
 
   steps.push(
@@ -257,21 +261,27 @@ export function planPreflight(input: PreflightPlanInput): PreflightStep[] {
         ...biomeFiles,
       ],
       id: 'biome',
-      label: `Biome format and lint (${biomeFiles.length} changed files)`,
+      label: input.full
+        ? 'Biome format and lint (repository)'
+        : `Biome format and lint (${biomeFiles.length} changed files)`,
       stage: 'static',
     });
   }
 
-  if (secretFiles.length > 0) {
+  if (input.full || secretFiles.length > 0) {
     steps.push({
-      command: ['bunx', 'secretlint', ...secretFiles],
+      command: input.full
+        ? ['bun', 'run', 'secretlint']
+        : ['bunx', 'secretlint', ...secretFiles],
       id: 'secretlint',
-      label: `Secretlint (${secretFiles.length} changed files)`,
+      label: input.full
+        ? 'Secretlint (repository)'
+        : `Secretlint (${secretFiles.length} changed files)`,
       stage: 'static',
     });
   }
 
-  if (input.changedFiles.some(touchesWorkflowLint)) {
+  if (input.full || input.touchedFiles.some(touchesWorkflowLint)) {
     steps.push({
       command: ['node', 'scripts/ci/workflow-lint.mjs'],
       id: 'workflow-lint',
@@ -299,7 +309,7 @@ export function planPreflight(input: PreflightPlanInput): PreflightStep[] {
     });
   }
 
-  if (input.touchesMigrations) {
+  if (input.full || touchesMigrationFiles(input.touchedFiles)) {
     steps.push({
       command: [
         'node',
@@ -320,28 +330,30 @@ export function planPreflight(input: PreflightPlanInput): PreflightStep[] {
         'turbo',
         'run',
         'lint',
-        '--affected',
+        ...(input.full ? [] : ['--affected']),
         '--concurrency=1',
       ],
       env: { TURBO_SCM_BASE: input.base },
       id: 'lint',
-      label: 'Workspace lint (affected)',
+      label: input.full ? 'Workspace lint (all)' : 'Workspace lint (affected)',
       stage: 'static',
     });
   }
 
-  if (input.typecheckFilters.length > 0) {
+  if (input.full || input.typecheckFilters.length > 0) {
     steps.push({
       command: [
         'bunx',
         'turbo',
         'run',
         'type-check',
-        ...input.typecheckFilters,
+        ...(input.full ? [] : input.typecheckFilters),
         '--concurrency=2',
       ],
       id: 'typecheck',
-      label: 'Typecheck (affected workspaces)',
+      label: input.full
+        ? 'Typecheck (all workspaces)'
+        : 'Typecheck (affected workspaces)',
       stage: 'typecheck',
     });
   }
@@ -349,7 +361,7 @@ export function planPreflight(input: PreflightPlanInput): PreflightStep[] {
   if (input.specWorkspaces.length > 0) {
     steps.push({
       command:
-        input.specBuildFilters.length > 0
+        !input.full && input.specBuildFilters.length > 0
           ? [
               'bunx',
               'turbo',
@@ -385,58 +397,258 @@ export function planPreflight(input: PreflightPlanInput): PreflightStep[] {
     }
   }
 
-  steps.push(
-    {
-      command: ['bun', 'run', '--cwd', 'packages/contracts', 'build'],
-      id: 'contracts-build',
-      label: 'Build contracts for executable imports',
-      stage: 'contracts',
-    },
-    {
-      command: ['bun', 'run', '--cwd', 'packages/mcp-kit', 'build'],
-      id: 'mcp-kit-build',
-      label: 'Build mcp-kit for executable imports',
-      stage: 'contracts',
-    },
-    {
-      command: ['bun', 'run', 'test:executable-contracts:static'],
-      id: 'contracts-static',
-      label: 'Static executable contracts',
-      stage: 'contracts',
-    },
-    ...repositorySteps(),
-  );
-
-  return steps;
+  const stages = input.stages ?? PREFLIGHT_STAGES;
+  const contracts = stages.includes('contracts')
+    ? planContracts(input)
+    : { skipped: [], steps: [] };
+  // The static workflow pin also imports both dist exports on a clean tree.
+  if (stages.includes('static') || contracts.steps.length) {
+    steps.push(
+      {
+        command: ['bun', 'run', '--cwd', 'packages/contracts', 'build'],
+        id: 'contracts-build',
+        label: 'Build contracts for executable imports',
+        stage: contracts.steps.length ? 'contracts' : 'static',
+      },
+      {
+        command: ['bun', 'run', '--cwd', 'packages/mcp-kit', 'build'],
+        id: 'mcp-kit-build',
+        label: 'Build mcp-kit for executable imports',
+        stage: contracts.steps.length ? 'contracts' : 'static',
+      },
+    );
+  }
+  return {
+    skippedContracts: contracts.skipped,
+    steps: [
+      ...steps.filter((step) => stages.includes(step.stage)),
+      ...contracts.steps,
+    ],
+  };
 }
 
-// Both filters run the same suite as CI. A new or renamed test automatically
-// joins the complement. Match on the suffix so CI may prefix a group name.
-const HEAVY_GUARDS =
-  '(?:import cycles|dead-code ratchet) holds on this repository$';
+// Only narrow known source trees. Shared packages, workspace configuration,
+// scripts (including the checks themselves) and new roots take the full plan.
+// The CLI and scaffolder are leaf packages. Shared packages can affect all apps.
+const CONTRACT_SOURCE =
+  /^(apps\/web\/(?:app|src)|apps\/server\/(?:api|discord|files|mcp|notifications|slack|telegram|workers)|packages\/(?:cli|create))\/(.+)$/u;
+const SOURCE_EXTENSION = /\.[cm]?[jt]sx?$/u;
+const TEST_FILE = /\.(?:spec|test)\.[jt]sx?$/u;
+const SHARED_INPUT = /\/(?:shared|scripts)\/|\.config\.[cm]?[jt]s$/u;
+const INSTRUCTION_FILE = /\/(?:CLAUDE|AGENTS)\.md$/u;
 
-function repositorySteps(): PreflightStep[] {
-  return [
-    { id: 'repository-main', label: 'Graph scans', pattern: HEAVY_GUARDS },
+function contractScope(files: readonly string[]) {
+  if (!files.length) return null;
+  const roots = new Set<string>();
+  for (const file of files) {
+    if (
+      file.startsWith('docs/') &&
+      MARKDOWN_PATTERN.test(file) &&
+      !INSTRUCTION_FILE.test(file)
+    ) {
+      continue;
+    }
+    if (SHARED_INPUT.test(file)) return null;
+    const match = CONTRACT_SOURCE.exec(file);
+    const root = match?.[1];
+    const relative = match?.[2];
+    if (!root || !relative || !SOURCE_EXTENSION.test(file)) return null;
+    if (
+      !root.startsWith('apps/web/') &&
+      !relative.startsWith('src/') &&
+      !relative.startsWith('test/') &&
+      !relative.startsWith('tests/')
+    ) {
+      return null;
+    }
+    roots.add(root);
+  }
+  return {
+    api: roots.has('apps/server/api'),
+    code: roots.size > 0,
+    server: [...roots].some((root) => root.startsWith('apps/server/')),
+    skillCatalog: files.some((file) =>
+      file.startsWith('apps/server/api/src/collections/skills/catalog/'),
+    ),
+    web: roots.has('apps/web/app') || roots.has('apps/web/src'),
+    webTests: files.some(
+      (file) => file.startsWith('apps/web/') && TEST_FILE.test(file),
+    ),
+  };
+}
+
+// These guards read only the named surfaces for a narrow source diff. The
+// complement below keeps global guards (including Knip) and any new guard.
+const API_GUARDS = [
+  'test module providers',
+  'SQL risk audit',
+  'request body validation',
+  'roles decorator needs RolesGuard',
+  'serializer drift',
+  'credit hold failure settlement',
+];
+const SERVER_GUARDS = [
+  'relation alias writes',
+  'tenant scope',
+  'DI value imports',
+  'outbound HTTP timeout',
+  'post execution state writes',
+  'final-attempt failure',
+  'token-refresh disconnect helper',
+];
+
+const API_SOURCE_ROOT = 'apps/server/api/src/';
+
+/**
+ * Changed files that a script names, by path or by `@api/` import. Script tests
+ * pin product files this way: the deploy contract reads the workers' metric
+ * publisher. A script that finds files with a glob names none of them; the
+ * repository guard for that script covers those.
+ */
+function selectFilesNamedByScripts(
+  files: readonly string[],
+  scriptSources: readonly string[],
+): string[] {
+  return files.filter((file) => {
+    // Imports leave the extension out.
+    const name = file.replace(SOURCE_EXTENSION, '');
+    const names = name.startsWith(API_SOURCE_ROOT)
+      ? [name, `@api/${name.slice(API_SOURCE_ROOT.length)}`]
+      : [name];
+    return scriptSources.some((source) =>
+      names.some((candidate) => source.includes(candidate)),
+    );
+  });
+}
+
+function planContracts(input: PreflightPlanInput) {
+  const scope = input.full ? null : contractScope(input.touchedFiles);
+  const steps: PreflightStep[] = [];
+  const skipped: string[] = [];
+
+  function select(step: PreflightStep, reason?: string) {
+    if (reason) skipped.push(`${step.label} (${reason})`);
+    else steps.push(step);
+  }
+
+  const namedByScripts = selectFilesNamedByScripts(
+    input.touchedFiles,
+    input.scriptSources,
+  );
+  // sync-product-skills.test.ts imports the API skill catalog. Tooling scans
+  // API model callers and verifies the web DOM test inventory. Readers can
+  // reach across app trees, so always run both surfaces together.
+  const suites = [
+    {
+      id: 'scripts',
+      label: 'Script contracts',
+      reason:
+        scope && !scope.skillCatalog && !namedByScripts.length
+          ? 'no scripts, skill catalog or files that scripts read changed'
+          : undefined,
+    },
+    {
+      id: 'tooling',
+      label: 'Tooling contracts',
+      reason:
+        scope && !scope.api && !scope.webTests
+          ? 'no tooling, API or web test changes'
+          : undefined,
+    },
+    {
+      id: 'readers',
+      label: 'Web and API source readers',
+      reason:
+        scope && !scope.web && !scope.server
+          ? 'no web or server changes'
+          : undefined,
+    },
+  ];
+  for (const { id, label, reason } of suites) {
+    select(
+      {
+        command: ['bun', 'run', `test:executable-contracts:static:${id}`],
+        id: `contracts-${id}`,
+        label,
+        stage: 'contracts',
+      },
+      reason,
+    );
+  }
+  select(
+    {
+      command: [
+        'node',
+        'scripts/ci/check-migration-safety.mjs',
+        '--base',
+        input.base,
+      ],
+      id: 'contracts-migrations',
+      label: 'Static migration contracts',
+      stage: 'contracts',
+    },
+    scope ? 'no migrations changed' : undefined,
+  );
+
+  if (scope && !scope.code) {
+    skipped.push('All repository guards (documentation only)');
+    return { skipped, steps };
+  }
+
+  const omitted: string[] = [];
+  function omit(names: string[], reason: string) {
+    omitted.push(...names);
+    skipped.push(`${names.join(', ')} (${reason})`);
+  }
+  if (scope) {
+    if (!scope.api) omit(API_GUARDS, 'no API changes');
+    if (!scope.server) omit(SERVER_GUARDS, 'no server changes');
+    if (!scope.web) omit(['product route inventory'], 'no route changes');
+    if (!scope.server && !scope.web) {
+      omit(['relation alias reads'], 'no relation reader changes');
+    }
+    omit(
+      ['Prisma model metadata drift', 'composite tenant relations'],
+      'no schema changes',
+    );
+  }
+
+  // A changed file can be a bridge into another workspace, even through
+  // a spec or generated code. Keep the cached whole-graph scan for code.
+  const heavy = ['import cycles', 'dead-code ratchet'];
+  const excluded = [...heavy, ...omitted].join('|');
+  const suffix = ' holds on this repository$';
+  const prefix = '(?:^| / )';
+  // A new or renamed guard joins the complement. Match on the suffix so CI
+  // may prefix a group name.
+  for (const { id, label, pattern } of [
+    {
+      id: 'repository-main',
+      label: 'Graph scans',
+      pattern: `${prefix}(?:${heavy.join('|')})${suffix}`,
+    },
     {
       id: 'repository-rest',
       label: 'Other repository guards',
-      pattern: `^(?![\\s\\S]*${HEAVY_GUARDS})`,
+      pattern: `^(?![\\s\\S]*${prefix}(?:${excluded})${suffix})`,
     },
-  ].map(({ id, label, pattern }) => ({
-    command: [
-      'bun',
-      'run',
-      'test:repository-contracts',
-      '--silent=false',
-      '--reporter=verbose',
-      '-t',
-      pattern,
-    ],
-    id,
-    label,
-    stage: 'contracts',
-  }));
+  ]) {
+    steps.push({
+      command: [
+        'bun',
+        'run',
+        'test:repository-contracts',
+        '--silent=false',
+        '--reporter=verbose',
+        '-t',
+        pattern,
+      ],
+      id,
+      label,
+      stage: 'contracts',
+    });
+  }
+  return { skipped, steps };
 }
 
 /** Sequential batches of at most two independent lanes. A previous failure
@@ -467,7 +679,7 @@ export function schedulePreflight(
   batch(byStage('static'));
   batch(
     [...byStage('typecheck'), ...byStage('spec-typecheck')],
-    byId('contracts-static'),
+    plan.filter((step) => step.id.startsWith('contracts-')),
   );
   // Static fixtures briefly write source files under packages/. Only start
   // repository-wide scans after those fixtures have been removed.

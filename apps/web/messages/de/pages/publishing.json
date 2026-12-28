@@ -733,6 +733,19 @@
       "done": "Stapel verworfen",
       "partial": "Fertige Entwürfe wurden verworfen, aber unfertige Elemente konnten nicht abgebrochen werden. Verwerfen Sie den Stapel erneut, um abzuschließen.",
       "failed": "Der Stapel konnte nicht verworfen werden"
+    },
+    "late": {
+      "badge": "Verspätet",
+      "newDate": "Die geplante Zeit ist vorbei. Wann soll der Beitrag raus?",
+      "bulkSkipped": "{count, plural, one {# verspäteter Beitrag braucht ein neues Datum. Öffnen Sie ihn, um es zu wählen.} other {# verspätete Beiträge brauchen ein neues Datum. Öffnen Sie jeden, um es zu wählen.}}"
+    },
+    "undo": {
+      "undo": "Rückgängig",
+      "openPiece": "Öffnen",
+      "approvedFor": "Genehmigt für {date}.",
+      "approve": "{count, plural, one {Genehmigt.} other {# Beiträge genehmigt.}}",
+      "reject": "{count, plural, one {Abgelehnt.} other {# Beiträge abgelehnt.}}",
+      "request_changes": "Änderungen angefordert."
     }
   },
   "newsletter": {

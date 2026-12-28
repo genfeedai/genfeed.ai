@@ -2,6 +2,7 @@ import { ReviewRejectionReason } from '@genfeedai/contracts';
 import {
   ArrayMaxSize,
   IsArray,
+  IsDateString,
   IsEnum,
   IsIn,
   IsOptional,
@@ -35,6 +36,11 @@ export class TurboRunActionDto {
   @IsOptional()
   @IsIn(Object.values(ReviewRejectionReason))
   rejectionReason?: ReviewRejectionReason;
+
+  /** When the drafts go out instead. Read for `approve` only. */
+  @IsOptional()
+  @IsDateString({ strict: true })
+  scheduledDate?: string;
 
   @IsEnum(TurboRunAction)
   action!: TurboRunAction;

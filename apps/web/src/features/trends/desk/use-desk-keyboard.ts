@@ -1,15 +1,6 @@
 import { useEffect } from 'react';
 import type { UseDeskKeyboardOptions } from '@/features/trends/props/discovery-desk.props';
-
-const EDITABLE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
-
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
-    return false;
-  }
-
-  return EDITABLE_TAGS.has(target.tagName) || target.isContentEditable;
-}
+import { isEditableTarget } from '@/lib/keyboard/is-editable-target';
 
 function hasModifier(event: KeyboardEvent): boolean {
   return event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
