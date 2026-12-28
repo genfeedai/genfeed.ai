@@ -181,8 +181,13 @@ describe('RssSourcesService', () => {
       });
     });
 
-    it('leaves the channels, feed, brand and switch an edit does not name', async () => {
-      const source = await world.follow({ isEnabled: false });
+    it('leaves every setting an edit does not name', async () => {
+      const source = await world.follow({
+        approvalMode: AUTO,
+        importPolicy: PUBLISH_NOW,
+        isEnabled: false,
+        timezone: 'Europe/Paris',
+      });
       const { brandId, feedUrl, targetChannels } = structuredClone(source);
 
       const edited = await world.sources.updateScoped(
@@ -192,11 +197,14 @@ describe('RssSourcesService', () => {
       );
 
       const expected = {
+        approvalMode: AUTO,
         brandId,
         feedUrl,
+        importPolicy: PUBLISH_NOW,
         isEnabled: false,
         label: 'Renamed',
         targetChannels,
+        timezone: 'Europe/Paris',
       };
       expect(edited).toMatchObject(expected);
       expect(source).toMatchObject(expected);
@@ -384,7 +392,13 @@ describe('RssSourcesService', () => {
       expect(world.jobs).toEqual([]);
       expect(
         await world.sources.findOneScoped(String(source.id), SCOPE),
-      ).toMatchObject({ lastError: null, lastPolledAt: NOW });
+      ).toMatchObject({
+        failedCount: 0,
+        importedCount: 2,
+        lastError: null,
+        lastPolledAt: NOW,
+        skippedCount: 0,
+      });
     });
 
     it('imports only what is new the next time', async () => {
@@ -399,6 +413,11 @@ describe('RssSourcesService', () => {
         ['a', IMPORTED],
         ['b', IMPORTED],
       ]);
+      expect(source).toMatchObject({
+        failedCount: 0,
+        importedCount: 2,
+        skippedCount: 1,
+      });
     });
 
     it('imports the same entry once for each source that has it', async () => {
@@ -574,10 +593,16 @@ describe('RssSourcesService', () => {
       channel.accessTokenExpiry = new Date('2026-07-01T00:00:00.000Z');
       publish(rss(entry('a')));
 
-      await expect(poll(source)).rejects.toThrow('credential is expired');
+      await poll(source);
+      const reason = expect.stringContaining('credential is expired');
       expect(items()).toMatchObject([
-        { error: expect.any(String), postGroupId: null, status: FAILED },
+        { error: reason, postGroupId: null, status: FAILED },
       ]);
+      expect(source).toMatchObject({
+        failedCount: 1,
+        importedCount: 0,
+        lastError: reason,
+      });
       expect(world.jobs).toEqual([]);
 
       channel.accessTokenExpiry = accessTokenExpiry;
@@ -591,6 +616,126 @@ describe('RssSourcesService', () => {
         },
       ]);
       expect(world.jobs).toHaveLength(1);
+      expect(source).toMatchObject({
+        failedCount: 1,
+        importedCount: 1,
+        lastError: null,
+      });
+    });
+
+    describe('when an entry goes wrong', () => {
+      const publishing = { approvalMode: AUTO, importPolicy: PUBLISH_NOW };
+      const {
+        FAILED: UNDELIVERED,
+        PUBLISHED,
+        ...states
+      } = TargetExecutionState;
+      /** The brand policy refuses the posts it is given, until told otherwise. */
+      const refuse = (isRefused: (post: Row) => boolean) => {
+        world.world.onPolicyCheck = async (post) => {
+          if (isRefused(post)) throw new BadRequestException('Needs approval.');
+        };
+      };
+      const sent = () => world.jobs.map(({ postId }) => postId);
+      const postOf = (id: string) =>
+        world
+          .rows('post')
+          .find(({ description }) => String(description).endsWith(`/${id}`));
+
+      it('imports the rest, and sends only what was held back the next time', async () => {
+        const source = await world.follow(publishing);
+        const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
+        publish(rss(...ids.map((id) => entry(id))));
+        refuse(({ description }) => String(description).endsWith('/b'));
+
+        await poll(source);
+
+        const sentFirst = ids.filter((id) => id !== 'b');
+        expect(statuses()).toEqual(
+          ids.map((id) => [id, id === 'b' ? FAILED : IMPORTED]),
+        );
+        expect(sent().sort()).toEqual(
+          sentFirst.map((id) => postOf(id)?.id).sort(),
+        );
+        expect(source).toMatchObject({
+          failedCount: 1,
+          importedCount: 5,
+          lastError: expect.stringContaining('Needs approval.'),
+          lastPolledAt: NOW,
+        });
+
+        refuse(() => false);
+        await poll(source);
+
+        expect(sent().slice(sentFirst.length)).toEqual([postOf('b')?.id]);
+        expect(source).toMatchObject({
+          failedCount: 1,
+          importedCount: 6,
+          lastError: null,
+          skippedCount: 5,
+        });
+      });
+
+      it('sends the post of a refused channel later, and no other one again', async () => {
+        world.connect('cred-linkedin', {
+          platform: CredentialPlatform.LINKEDIN,
+        });
+        world.connect('cred-threads', {
+          platform: CredentialPlatform.THREADS,
+        });
+        const source = await world.follow({
+          ...publishing,
+          targetChannels: [
+            { credentialId: 'cred-x', platform: CredentialPlatform.TWITTER },
+            {
+              credentialId: 'cred-linkedin',
+              platform: CredentialPlatform.LINKEDIN,
+            },
+            {
+              credentialId: 'cred-threads',
+              platform: CredentialPlatform.THREADS,
+            },
+          ],
+        });
+        publish(rss(entry('a')));
+        refuse(({ platform }) => platform !== CredentialPlatform.TWITTER);
+        await poll(source);
+        const [x, linkedin, threads] = world.rows('post').map(({ id }) => id);
+        expect(sent()).toEqual([x]);
+
+        // One channel stays refused; the other one goes out all the same.
+        refuse(({ platform }) => platform === CredentialPlatform.LINKEDIN);
+        await poll(source);
+        expect(sent()).toEqual([x, threads]);
+        expect(statuses()).toEqual([['a', FAILED]]);
+
+        refuse(() => false);
+        await poll(source);
+        expect(sent()).toEqual([x, threads, linkedin]);
+        expect(statuses()).toEqual([['a', IMPORTED]]);
+      });
+
+      it.each([states.SCHEDULED, states.PUBLISHING, PUBLISHED, UNDELIVERED])(
+        'does not send an entry again that is %s but was not marked as imported',
+        async (state) => {
+          const source = await world.follow(publishing);
+          publish(rss(entry('a')));
+          vi.spyOn(world.prisma.rssFeedItem, 'update').mockRejectedValueOnce(
+            new Error('Connection lost'),
+          );
+          await poll(source);
+          expect(statuses()).toEqual([['a', RssFeedItemStatus.PENDING]]);
+          expect(source.lastError).toContain('Connection lost');
+          const [post] = world.rows('post');
+          post.targetExecutionState = state;
+
+          await poll(source);
+
+          expect(sent()).toEqual([post.id]);
+          expect(post.targetExecutionState).toBe(state);
+          expect(statuses()).toEqual([['a', IMPORTED]]);
+        },
+      );
     });
   });
 
@@ -617,7 +762,8 @@ describe('RssSourcesService', () => {
 
       expect(source).toMatchObject({
         failedCount: 1,
-        lastError: expect.any(String),
+        importedCount: 0,
+        lastError: expect.stringContaining(reason),
         lastPolledAt: NOW,
       });
       expect(items()).toEqual([]);
@@ -702,7 +848,7 @@ describe('RssSourcesService', () => {
       await sweep();
 
       expect(titles()).toEqual(['Title a']);
-      expect(broken.lastError).toEqual(expect.any(String));
+      expect(broken.lastError).toContain('status 500');
     });
 
     it('imports nothing while Publishing is switched off', async () => {

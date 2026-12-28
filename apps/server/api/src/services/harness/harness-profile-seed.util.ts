@@ -45,7 +45,6 @@ export type HarnessProfileSeedPayload = {
   handles: Record<string, string>;
   isDefault: boolean;
   label: string;
-  platforms: string[];
   /** Every style, system and evaluation line of the seed, each in its own list. */
   rules: Required<IHarnessProfileRules>;
   scope: 'brand';
@@ -61,7 +60,7 @@ export type HarnessProfileSeedPayload = {
 };
 
 /** Identity of a rule line: case and spacing do not make a different rule. */
-function seedRuleKey(value: string): string {
+export function seedRuleKey(value: string): string {
   return value.trim().replace(WHITESPACE_PATTERN, ' ').toLowerCase();
 }
 
@@ -168,7 +167,6 @@ export function packSeedToProfilePayload(
     handles,
     isDefault: true,
     label: `${seed.brandName} harness`,
-    platforms: [],
     rules,
     scope: 'brand',
     seedRules: {

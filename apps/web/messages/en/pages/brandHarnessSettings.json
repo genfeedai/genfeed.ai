@@ -1,7 +1,4 @@
 {
-  "badges": {
-    "scopePrefix": "scope: {scope}"
-  },
   "brandMissing": "Brand not found.",
   "description": "This brand’s agent runtime profile — structure, delivery knobs, and examples. Scoped to the brand (not org-wide).",
   "fields": {
@@ -18,7 +15,7 @@
       "label": "Anti Examples"
     },
     "bannedPhrases": {
-      "helper": "One disallowed phrase per line.",
+      "helper": "Words and phrases to keep out. Limit one to the platforms it is for.",
       "label": "Banned Phrases"
     },
     "beliefs": {
@@ -42,7 +39,7 @@
       "label": "Good Examples"
     },
     "guardrails": {
-      "helper": "One guardrail per line.",
+      "helper": "What the content must respect. Limit a rule to the platforms it is for.",
       "label": "Guardrails"
     },
     "label": {
@@ -50,7 +47,7 @@
       "label": "Label"
     },
     "lineRules": {
-      "helper": "One formatting rule per line.",
+      "helper": "How lines are written. Limit a rule to the platforms it is for.",
       "label": "Line Rules"
     },
     "longFormSkeleton": {
@@ -61,10 +58,6 @@
       "helper": "One thing this account sells or offers per line.",
       "label": "Offers"
     },
-    "platforms": {
-      "helper": "One platform per line (x, linkedin, instagram, tiktok).",
-      "label": "Platforms"
-    },
     "proofPoints": {
       "helper": "One proof point per line.",
       "label": "Proof Points"
@@ -72,10 +65,6 @@
     "sarcasm": {
       "helper": "How much dry humor to allow.",
       "label": "Sarcasm"
-    },
-    "scope": {
-      "helper": "Locked to brand on this settings page.",
-      "label": "Scope"
     },
     "shortFormSkeleton": {
       "helper": "One beat per line for one-liners and short posts.",
@@ -171,6 +160,14 @@
   },
   "promote": "Promote winners to memory",
   "promoting": "Promoting…",
+  "rules": {
+    "add": "Add rule",
+    "addTo": "Add rule to {label}",
+    "allPlatforms": "All platforms",
+    "platforms": "Platforms for {label} {position}: {platforms}",
+    "remove": "Remove {label} {position}",
+    "text": "{label} {position}"
+  },
   "save": "Save content rules",
   "saving": "Saving…",
   "sections": {

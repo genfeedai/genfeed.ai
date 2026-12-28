@@ -26,7 +26,6 @@ import { OpenRouterModule } from '@api/services/integrations/openrouter/openrout
 import { PushDevicesModule } from '@api/services/notifications/push-devices/push-devices.module';
 import { SeoModule } from '@api/services/seo/seo.module';
 import { SkillWorkflowModule } from '@api/services/skill-executor/skill-executor.module';
-import { SyncModule } from '@api/services/sync/sync.module';
 import { TurboContentModule } from '@api/services/turbo-content/turbo-content.module';
 import { TurboRunModule } from '@api/services/turbo-run/turbo-run.module';
 import { TwitterPipelineModule } from '@api/services/twitter-pipeline/twitter-pipeline.module';
@@ -66,7 +65,6 @@ import { Module } from '@nestjs/common';
     MemoryModule,
     AdsGatewayModule,
     QueuesModule,
-    SyncModule,
     SelfHostedSeedModule,
   ],
 })

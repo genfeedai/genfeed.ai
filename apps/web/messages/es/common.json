@@ -1250,6 +1250,12 @@
       "title": "Empezar desde una plantilla"
     }
   },
+  "settingsPageRefused": {
+    "billingDescription": "Los códigos de afiliado pertenecen a la cuenta de facturación de esta organización y tú no formas parte de ella.",
+    "billingTitle": "Esta página es de la cuenta de facturación",
+    "managersDescription": "Un propietario o administrador de esta organización puede hacerlo.",
+    "managersTitle": "Esta página es para propietarios y administradores"
+  },
   "noAssignedBrand": {
     "description": "Pide a un propietario o administrador de esta organización que te dé acceso a una.",
     "title": "No tienes ninguna marca asignada"

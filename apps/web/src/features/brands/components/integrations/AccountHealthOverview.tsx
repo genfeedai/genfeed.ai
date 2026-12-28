@@ -20,7 +20,7 @@ const UNVERIFIED_AGE_MESSAGE_KEYS: Partial<
   [SocialWarmupSignalStatus.STALE]: 'health.accountAgeStale',
 };
 
-/** An account's health on a platform that has no warm-up program. */
+/** An account's health while no warm-up plan is running. */
 export default function AccountHealthOverview({
   health,
 }: {

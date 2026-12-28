@@ -278,7 +278,6 @@ const observedTemplates = [
   '/v1/services/meta-ads/creatives',
   '/v1/services/meta-ads/top-performers',
   '/v1/skills/{slug}',
-  '/v1/sync/status',
   '/v1/tags/library',
   '/v1/tasks/by-identifier/{identifier}',
   '/v1/tasks/inbox/read-state',
@@ -325,21 +324,21 @@ const observedTemplates = [
 
 describe('combined tenant read policy registry', () => {
   it('covers the exact canonical routes, prefixes and distinct owned controllers', () => {
-    expect(routes).toHaveLength(237);
-    expect(new Set(routes.map((entry) => entry.route)).size).toBe(237);
+    expect(routes).toHaveLength(236);
+    expect(new Set(routes.map((entry) => entry.route)).size).toBe(236);
     expect(new Set(routes.map((entry) => entry.route.split('/')[2])).size).toBe(
-      73,
+      72,
     );
-    expect(new Set(routes.map((entry) => entry.controller)).size).toBe(119);
+    expect(new Set(routes.map((entry) => entry.controller)).size).toBe(118);
     expect(routes.map((entry) => entry.route).sort()).toEqual(
       [...observedTemplates].sort(),
     );
-    expect(cohorts.map((cohort) => cohort.length)).toEqual([55, 62, 120]);
+    expect(cohorts.map((cohort) => cohort.length)).toEqual([55, 62, 119]);
     expect(
       cohorts.map(
         (cohort) => new Set(cohort.map((entry) => entry.controller)).size,
       ),
-    ).toEqual([25, 32, 62]);
+    ).toEqual([25, 32, 61]);
     const owners = new Map<object, number>();
     cohorts.forEach((cohort, index) => {
       cohort.forEach((entry) => {

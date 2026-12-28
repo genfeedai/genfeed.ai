@@ -1250,6 +1250,12 @@
       "title": "Mit einer Vorlage starten"
     }
   },
+  "settingsPageRefused": {
+    "billingDescription": "Affiliate-Codes gehören zum Abrechnungskonto dieser Organisation, und Sie sind dort nicht eingetragen.",
+    "billingTitle": "Diese Seite gehört zum Abrechnungskonto",
+    "managersDescription": "Das kann ein Inhaber oder Admin dieser Organisation tun.",
+    "managersTitle": "Diese Seite ist für Inhaber und Admins"
+  },
   "noAssignedBrand": {
     "description": "Bitten Sie einen Inhaber oder Admin dieser Organisation, Ihnen Zugriff auf eine Marke zu geben.",
     "title": "Ihnen ist keine Marke zugewiesen"

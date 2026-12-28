@@ -1120,6 +1120,7 @@ describe('HarnessGenerationService#resolveSnapshotBrief', () => {
     expect(profile.resolveContributionForBrand).toHaveBeenCalledExactlyOnceWith(
       'org',
       'brand',
+      'linkedin',
     );
     expect(packs.composeBriefLayers).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({

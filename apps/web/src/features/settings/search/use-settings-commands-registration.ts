@@ -26,7 +26,12 @@ import {
   buildSettingsSearchCatalog,
   resolveSettingsSearchHref,
 } from '@/config/settings-search-catalog';
+import {
+  type SettingsPageAccessState,
+  useSettingsPageAccess,
+} from '@/features/settings/access/use-settings-page-access';
 import { useOnboardingRouteAccess } from '@/hooks/navigation/use-onboarding-route-access/use-onboarding-route-access';
+import { useCommandPalette } from '@/hooks/ui/use-command-palette/use-command-palette';
 import { useDesktopRuntimeContext } from '@/hooks/ui/use-desktop-runtime-context/use-desktop-runtime-context';
 import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
 import type { SettingsSearchItem } from '@/props/ui/settings-search/settings-search.props';
@@ -38,6 +43,7 @@ interface BuildScopeCommandsOptions {
   showCredits: boolean;
   navigate: (href: string) => void;
   orgSlug: string;
+  pageAccess: SettingsPageAccessState['pages'];
   /** Boosted priority for a result matching the operator's current module. */
   priority: number;
 }
@@ -100,6 +106,9 @@ function buildCommandsForScope(
     scope,
     showCredits: options.showCredits,
   }).flatMap((item) => {
+    if (options.pageAccess[item.id] === 'refused') {
+      return [];
+    }
     const href = resolveSettingsSearchHref(item, {
       brandSlug: options.brandSlug,
       orgSlug: options.orgSlug,
@@ -176,6 +185,8 @@ export function useSettingsCommandsRegistration(currentApp?: AppContext): void {
     orgSlug && brandOrgSlug === orgSlug ? (selectedBrand?.slug ?? '') : '';
   const isEnterprise = hasOrganizationBillingHint();
   const priority = resolvePriority(currentApp);
+  const { state: palette } = useCommandPalette();
+  const { pages: pageAccess } = useSettingsPageAccess(palette.isOpen);
 
   // use-effect-audit: ignore registers the commands with the command palette
   useEffect(() => {
@@ -186,6 +197,7 @@ export function useSettingsCommandsRegistration(currentApp?: AppContext): void {
       isEnterprise,
       navigate,
       orgSlug,
+      pageAccess,
       priority,
       showCredits,
     };
@@ -236,6 +248,7 @@ export function useSettingsCommandsRegistration(currentApp?: AppContext): void {
     isSubscriptionAvailable,
     navigate,
     orgSlug,
+    pageAccess,
     priority,
     showCredits,
   ]);
