@@ -16,6 +16,7 @@ export const personaAttributes = createEntityAttributes([
   'avatarProvider',
   'avatarExternalId',
   'voice',
+  'voiceIngredientId',
   'voiceProvider',
   'voiceExternalId',
   'contentStrategy',

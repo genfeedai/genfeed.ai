@@ -37,6 +37,7 @@ export class Persona {
   owningBrandName?: string | null;
   /** Ordered reference images; index 0 is the primary (`avatarIngredientId`). */
   referenceIngredientIds?: string[];
+  voiceIngredientId?: string | null;
 
   constructor(partial: Partial<Persona>) {
     Object.assign(this, partial);
@@ -60,6 +61,7 @@ function toCharacterListItems(rows: Persona[]): BrandCharacterListItem[] {
     referenceIngredientIds:
       row.referenceIngredientIds ??
       (row.avatarIngredientId ? [row.avatarIngredientId] : []),
+    voiceIngredientId: row.voiceIngredientId,
   }));
 }
 

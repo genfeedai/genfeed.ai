@@ -165,31 +165,36 @@ describe('QuickActionsConfig', () => {
     [IngredientStatus.UPLOADED, true],
     [IngredientStatus.PROCESSING, false],
     [IngredientStatus.FAILED, false],
-  ])('offers translation of a %s video: %s', (status, isOffered) => {
-    const actions = QuickActionsConfig.buildGeneratedQuickActions({
-      copy: {
-        openInEditor: { label: 'Open Editor', tooltip: 'Open in the editor' },
-        rename: 'Rename',
-        repostVariant: { label: 'Repost variant', tooltip: 'New version' },
-        resize: {
-          [IngredientFormat.LANDSCAPE]: 'Resize to Landscape',
-          [IngredientFormat.PORTRAIT]: 'Resize to Portrait',
-          [IngredientFormat.SQUARE]: 'Resize to Square',
+  ])(
+    'offers translation and versions of a %s video: %s',
+    (status, isOffered) => {
+      const actions = QuickActionsConfig.buildGeneratedQuickActions({
+        copy: {
+          openInEditor: { label: 'Open Editor', tooltip: 'Open in the editor' },
+          rename: 'Rename',
+          repostVariant: { label: 'Repost variant', tooltip: 'New version' },
+          resize: {
+            [IngredientFormat.LANDSCAPE]: 'Resize to Landscape',
+            [IngredientFormat.PORTRAIT]: 'Resize to Portrait',
+            [IngredientFormat.SQUARE]: 'Resize to Square',
+          },
+          multiply: { label: 'Multiply', tooltip: 'Make versions' },
+          translate: { label: 'Translate', tooltip: 'Dub the video' },
         },
-        translate: { label: 'Translate', tooltip: 'Dub the video' },
-      },
-      handlers: { onTranslate: vi.fn() },
-      ingredient: {
-        category: IngredientCategory.VIDEO,
-        id: 'video-1',
-        status,
-      } as IIngredient,
-      isVideo: true,
-      loadingStates: {},
-    });
+        handlers: { onMultiply: vi.fn(), onTranslate: vi.fn() },
+        ingredient: {
+          category: IngredientCategory.VIDEO,
+          id: 'video-1',
+          status,
+        } as IIngredient,
+        isVideo: true,
+        loadingStates: {},
+      });
 
-    expect(actions.some(({ id }) => id === 'translate')).toBe(isOffered);
-  });
+      expect(actions.some(({ id }) => id === 'translate')).toBe(isOffered);
+      expect(actions.some(({ id }) => id === 'multiply')).toBe(isOffered);
+    },
+  );
 
   it.each([
     [true, ['restore']],

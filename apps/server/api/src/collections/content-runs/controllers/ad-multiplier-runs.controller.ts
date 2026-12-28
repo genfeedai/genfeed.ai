@@ -95,6 +95,12 @@ export class AdMultiplierRunsController {
     });
   }
 
+  @Get('accounts')
+  @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
+  accounts(@CurrentUser() user: User) {
+    return this.runs.readAccounts(user.organizationId);
+  }
+
   /** Records what finished since the last look; the page polls it. */
   @Post(':runId/reconcile')
   @RolesDecorator(...MAKER_ROLES)
