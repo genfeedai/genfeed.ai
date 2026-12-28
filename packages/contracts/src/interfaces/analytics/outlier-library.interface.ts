@@ -123,6 +123,8 @@ export interface OutlierLibraryPostInput {
   authorFollowersCount?: number | null;
   /** The creator's profile picture link when the read returned it. */
   authorAvatarUrl?: string | null;
+  /** The platform's link to the video file, used once in memory, never stored. */
+  videoUrl?: string | null;
 }
 
 export interface OutlierLibraryReadResult {
@@ -144,6 +146,8 @@ export interface OutlierLibraryListQuery {
   niche?: readonly OutlierNiche[];
   /** A post matches when it is any of these types. */
   type?: readonly OutlierPostType[];
+  /** Only posts whose video was watched and given one of these formats. */
+  videoFormat?: readonly OutlierVideoFormat[];
   /** A post matches when its creator is in any of these bands. */
   accountSize?: readonly OutlierAccountSize[];
   /** Unknown accounts match neither. */
@@ -184,6 +188,56 @@ export interface NicheCaptionOpenings {
   groups: CaptionOpeningGroup[];
 }
 
+/** The one closed list of video formats a watched video can be given. */
+export const OUTLIER_VIDEO_FORMATS = [
+  'talking_head',
+  'tutorial',
+  'list',
+  'demo',
+  'before_after',
+  'skit',
+  'interview',
+  'reaction',
+  'day_in_life',
+  'voiceover_footage',
+  'text_on_screen',
+  'other',
+] as const;
+
+export type OutlierVideoFormat = (typeof OUTLIER_VIDEO_FORMATS)[number];
+
+/** What the model saw in a video, apart from what it guesses about it. */
+export interface OutlierVideoBreakdown {
+  analysedAt: string;
+  format: OutlierVideoFormat | null;
+  /** The model's guess, never shown as a fact. */
+  guess: { whyItWorks: string } | null;
+  seen: {
+    opening: string;
+    pacing: string;
+    structure: Array<{
+      endSeconds: number;
+      startSeconds: number;
+      what: string;
+    }>;
+  } | null;
+  status: 'analysed' | 'not_analysed';
+}
+
+export const OUTLIER_FORMAT_MIN_CREATORS = 3;
+
+export interface OutlierFormatGroup {
+  creatorCount: number;
+  examples: CaptionOpeningGroup['examples'];
+  format: Exclude<OutlierVideoFormat, 'other'>;
+  medianMultiple: number;
+}
+
+export interface OutlierFormats {
+  analysedCount: number;
+  groups: OutlierFormatGroup[];
+}
+
 /** A listed post with its creator, as a list read returns it. */
 export interface OutlierLibraryPostRecord {
   matchedNiche: OutlierNiche | null;
@@ -209,6 +263,8 @@ export interface OutlierLibraryPostRecord {
   hashtags: string[];
   captionExcerpt: string | null;
   format: string | null;
+  /** Null while the video has not been watched. */
+  breakdown: OutlierVideoBreakdown | null;
   creator: {
     id: string;
     handle: string;
@@ -237,6 +293,7 @@ export interface OutlierLibraryListParams {
   tier?: OutlierLibraryTier;
   niche?: readonly OutlierNiche[];
   type?: readonly OutlierPostType[];
+  videoFormat?: readonly OutlierVideoFormat[];
   accountSize?: readonly OutlierAccountSize[];
   postedBy?: OutlierPostedBy;
 }

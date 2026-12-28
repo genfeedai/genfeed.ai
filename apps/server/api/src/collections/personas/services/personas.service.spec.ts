@@ -237,6 +237,7 @@ describe('PersonasService', () => {
         organizationId: 'org-1',
       }),
     ).resolves.toEqual({
+      characters: [{ handle: 'anna', ingredientIds: ['character-1'] }],
       resolvedIngredientIds: ['character-1'],
       unresolvedHandles: [],
     });
@@ -325,6 +326,12 @@ describe('PersonasService', () => {
         organizationId: 'org-1',
       }),
     ).resolves.toEqual({
+      characters: [
+        { handle: 'anna', ingredientIds: ['anna-1', 'shared'] },
+        { handle: 'bob', ingredientIds: ['bob-1', 'bob-2'] },
+        { handle: 'dan', ingredientIds: ['dan-1', 'shared'] },
+        { handle: 'cleo', ingredientIds: ['legacy'] },
+      ],
       resolvedIngredientIds: [
         'anna-1',
         'shared',
@@ -359,6 +366,7 @@ describe('PersonasService', () => {
         organizationId: 'org-1',
       }),
     ).resolves.toEqual({
+      characters: [],
       resolvedIngredientIds: [],
       unresolvedHandles: ['anna'],
     });
@@ -376,6 +384,7 @@ describe('PersonasService', () => {
         organizationId: 'org-1',
       }),
     ).resolves.toEqual({
+      characters: [],
       resolvedIngredientIds: [],
       unresolvedHandles: ['blank', 'ghost'],
     });
@@ -1271,6 +1280,7 @@ describe('PersonasService', () => {
             organizationId: orgId,
           }),
         ).resolves.toEqual({
+          characters: [],
           resolvedIngredientIds: [],
           unresolvedHandles: ['anna'],
         });
@@ -1436,6 +1446,7 @@ describe('PersonasService', () => {
             organizationId: orgId,
           }),
         ).resolves.toEqual({
+          characters: [{ handle: 'anna', ingredientIds: ['avatar-g'] }],
           resolvedIngredientIds: ['avatar-g'],
           unresolvedHandles: [],
         });

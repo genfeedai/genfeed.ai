@@ -54,6 +54,7 @@ import type {
   AgentCharacterMentionItem,
   CharacterAvailability,
   CharacterAvailabilityInput,
+  CharacterHandlePictures,
   CharacterHandleResolution,
   PopulateOption,
 } from '@genfeedai/contracts/interfaces';
@@ -450,7 +451,11 @@ export class PersonasService extends BaseService<
       .map((handle) => handle.trim())
       .filter((handle) => handle.length > 0);
     if (requested.length === 0) {
-      return { resolvedIngredientIds: [], unresolvedHandles: [] };
+      return {
+        characters: [],
+        resolvedIngredientIds: [],
+        unresolvedHandles: [],
+      };
     }
 
     const uniqueNormalized: string[] = [];
@@ -499,8 +504,10 @@ export class PersonasService extends BaseService<
     }
 
     // Handles in request order, each contributing all of its references in
-    // position order; callers cap the flat list by the model's limit, so the
-    // earlier handles' references come first.
+    // position order. A caller that caps them uses `characters`, so one
+    // character's pictures never push out another's.
+    const characters: CharacterHandlePictures[] = [];
+    const seenHandles = new Set<string>();
     const resolvedIngredientIds: string[] = [];
     const unresolvedHandles: string[] = [];
     const seenIds = new Set<string>();
@@ -514,6 +521,10 @@ export class PersonasService extends BaseService<
           unresolvedHandles.push(handle);
         }
         continue;
+      }
+      if (!seenHandles.has(normalized)) {
+        seenHandles.add(normalized);
+        characters.push({ handle: normalized, ingredientIds });
       }
       for (const ingredientId of ingredientIds) {
         if (seenIds.has(ingredientId)) {
@@ -532,7 +543,7 @@ export class PersonasService extends BaseService<
         path: params.path ?? 'agent-handles',
       });
     }
-    return { resolvedIngredientIds, unresolvedHandles };
+    return { characters, resolvedIngredientIds, unresolvedHandles };
   }
 
   /**

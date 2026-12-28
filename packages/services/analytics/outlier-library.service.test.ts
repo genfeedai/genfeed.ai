@@ -28,7 +28,10 @@ describe('OutlierLibraryService', () => {
           [{ id: 'p1', outlierRatio: 12, platform: 'tiktok' }],
           { pagination: { limit: 50, page: 2, pages: 3, total: 120 } },
         ),
-        meta: { captionOpenings: { groups: [], niche: 'ai' } },
+        meta: {
+          captionOpenings: { groups: [], niche: 'ai' },
+          formats: { analysedCount: 4, groups: [] },
+        },
       }),
     );
 
@@ -37,14 +40,22 @@ describe('OutlierLibraryService', () => {
       platform: Platform.TIKTOK,
       search: 'demo',
       tier: 'breakout',
+      videoFormat: ['demo', 'list'],
     });
 
     expect(http.get).toHaveBeenCalledWith('', {
-      params: { page: 2, platform: 'tiktok', search: 'demo', tier: 'breakout' },
+      params: {
+        page: 2,
+        platform: 'tiktok',
+        search: 'demo',
+        tier: 'breakout',
+        videoFormat: 'demo,list',
+      },
       signal: undefined,
     });
     expect(result).toMatchObject({ limit: 50, page: 2, total: 120 });
     expect(result.captionOpenings).toEqual({ groups: [], niche: 'ai' });
+    expect(result.formats).toEqual({ analysedCount: 4, groups: [] });
     expect(result.docs[0]).toMatchObject({ id: 'p1', outlierRatio: 12 });
   });
 });

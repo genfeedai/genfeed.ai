@@ -48,6 +48,12 @@ export function rankNichePosts(
     );
 }
 
+export function medianMultiple(multiples: readonly number[]): number {
+  const sorted = [...multiples].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
 /** All matching posts contribute to the median. Each creator supplies at most
  * one example and one vote toward the minimum, regardless of posting volume. */
 export function summarizeCaptionOpenings(
@@ -100,15 +106,10 @@ export function summarizeCaptionOpenings(
   const result: CaptionOpeningGroup[] = [];
   for (const [type, { creators, multiples, ...details }] of groups) {
     if (creators.size < CAPTION_OPENING_MIN_CREATORS) continue;
-    multiples.sort((a, b) => a - b);
-    const mid = Math.floor(multiples.length / 2);
     result.push({
       ...details,
       creatorCount: creators.size,
-      medianMultiple:
-        multiples.length % 2
-          ? multiples[mid]
-          : (multiples[mid - 1] + multiples[mid]) / 2,
+      medianMultiple: medianMultiple(multiples),
       type,
     });
   }

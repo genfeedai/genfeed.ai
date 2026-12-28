@@ -259,3 +259,19 @@ describe('runStructuredCompletion', () => {
     }
   });
 });
+
+describe('runStructuredCompletion with one attempt', () => {
+  it('spends one call and fails instead of repairing', async () => {
+    const attempt = vi.fn().mockResolvedValue('{"score":"high"}');
+
+    await expect(
+      runStructuredCompletion({
+        attempt,
+        maxAttempts: 1,
+        schema,
+        schemaName: 'quality',
+      }),
+    ).rejects.toBeInstanceOf(LlmStructuredOutputError);
+    expect(attempt).toHaveBeenCalledTimes(1);
+  });
+});
