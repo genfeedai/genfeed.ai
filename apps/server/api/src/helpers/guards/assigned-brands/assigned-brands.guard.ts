@@ -7,7 +7,6 @@ import { WITHOUT_BRAND_LIMIT_KEY } from '@api/helpers/decorators/scopes/without-
 import { assertRequestWithinKeyBrands } from '@api/helpers/utils/auth/assert-within-key-brands.util';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { isPublicRoute } from '@libs/decorators/public.decorator';
 import {
   type CanActivate,
   type ExecutionContext,
@@ -44,16 +43,19 @@ export class AssignedBrandsGuard implements CanActivate {
       return true;
     }
 
-    const targets = [context.getHandler(), context.getClass()];
     if (
-      isPublicRoute(this.reflector, context) ||
-      this.reflector.getAllAndOverride(WITHOUT_BRAND_LIMIT_KEY, targets)
+      this.reflector.getAllAndOverride(WITHOUT_BRAND_LIMIT_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ])
     ) {
       return true;
     }
 
     const request = context.switchToHttp().getRequest<AssignedBrandsRequest>();
     const user = request.user;
+    // A public route has no user here, unless it reads an API key itself and
+    // runs this guard again after that.
     if (!user?.organizationId || getIsSuperAdmin(user, request)) {
       return true;
     }

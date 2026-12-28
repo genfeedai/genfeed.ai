@@ -1,5 +1,5 @@
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
-import { Public } from '@libs/decorators/public.decorator';
+import { isPublicRoute, Public } from '@libs/decorators/public.decorator';
 /**
  * HTTP-level proof that analytics and publish routes hold a member to their
  * assigned brands, on queries and on cached reads (#14151). The guard,
@@ -28,11 +28,12 @@ import {
   type ExecutionContext,
   Get,
   type INestApplication,
+  Injectable,
   Patch,
   Post,
   Req,
 } from '@nestjs/common';
-import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR, Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 
@@ -59,8 +60,13 @@ const membership = { brandIds: [] as string[], role: MemberRole.USER };
 /** The brands the calling API key is limited to; undefined for a browser. */
 const apiKey = { brandIds: undefined as string[] | undefined };
 
+@Injectable()
 class HeaderAuthGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector) {}
+
   canActivate(context: ExecutionContext): boolean {
+    // Like the real one: nobody is signed in on a public route.
+    if (isPublicRoute(this.reflector, context)) return true;
     const req = context.switchToHttp().getRequest();
     req.context = { brandId: BRAND_3, organizationId: 'org-1' };
     req.user = {
@@ -85,12 +91,16 @@ type SeenRequest = {
   user: { brandId: string };
 };
 
-function seen(req: SeenRequest) {
+function rowsInReach() {
   const limit = getBrandLimit();
+  return ALL_BRANDS.filter((brandId) => limit?.includes(brandId) ?? true);
+}
+
+function seen(req: SeenRequest) {
   return {
     contextBrandId: req.context.brandId,
     defaultBrandId: req.user.brandId,
-    rows: ALL_BRANDS.filter((brandId) => limit?.includes(brandId) ?? true),
+    rows: rowsInReach(),
   };
 }
 
@@ -145,8 +155,8 @@ class RowsController {
 
   @Public()
   @Get('public')
-  open(@Req() req: SeenRequest) {
-    return seen(req);
+  open() {
+    return { rows: rowsInReach() };
   }
 }
 
