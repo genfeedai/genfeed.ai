@@ -14,6 +14,7 @@ vi.mock('@genfeedai/config', async (original) => ({
 describe('WorkflowNotificationDeliveryService', () => {
   it('marks delivery complete only after Resend returns its message id', async () => {
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findUnique: vi.fn().mockResolvedValue({
           attemptCount: 1,
@@ -76,6 +77,7 @@ describe('WorkflowNotificationDeliveryService', () => {
 
   it('skips delivery when the owner disabled the topic', async () => {
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findUnique: vi.fn().mockResolvedValue({
           channel: 'email',
@@ -115,6 +117,7 @@ describe('WorkflowNotificationDeliveryService', () => {
 
   it('retries a transient notifications gateway failure', async () => {
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findUnique: vi.fn().mockResolvedValue({
           attemptCount: 1,
@@ -172,6 +175,7 @@ describe('WorkflowNotificationDeliveryService', () => {
 
   it('marks a transient delivery failure final after retry exhaustion', async () => {
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findUnique: vi.fn().mockResolvedValue({
           attemptCount: 5,
@@ -229,6 +233,7 @@ describe('WorkflowNotificationDeliveryService', () => {
 
   it('does not resend a stale claim after the retry ceiling', async () => {
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findUnique: vi.fn().mockResolvedValue({
           attemptCount: 6,
@@ -283,6 +288,7 @@ describe('WorkflowNotificationDeliveryService', () => {
 
   it('continues a recovery sweep when one queue publish fails', async () => {
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findMany: vi
           .fn()
@@ -337,6 +343,7 @@ describe('agent failure delivery', () => {
       agentStrategy: {
         findFirst: vi.fn().mockResolvedValue({ id: 'strategy' }),
       },
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findUnique: vi.fn().mockResolvedValue({
           channel: 'email',
@@ -487,6 +494,7 @@ describe('agent completion and review notifications', () => {
     eventKey = 'workflow-execution-completed',
   ) {
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findUnique: vi.fn().mockResolvedValue({
           channel: 'email',
@@ -868,6 +876,7 @@ describe('agent messaging report delivery', () => {
       summary: 'Two drafts ready.',
     };
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         findUnique: vi.fn().mockResolvedValue({
@@ -967,6 +976,7 @@ describe('agent messaging report delivery', () => {
 describe('scoped agent report action', () => {
   it('refuses missing, cross-organization or wrong-channel deliveries before claiming', async () => {
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findFirst: vi.fn().mockResolvedValue(null),
         updateMany: vi.fn(),
@@ -1001,6 +1011,7 @@ describe('scoped agent report action', () => {
   });
   it('returns the persisted status after delivery instead of claiming success', async () => {
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findFirst: vi
           .fn()
@@ -1035,6 +1046,7 @@ describe('channel message delivery (#5197)', () => {
   };
   function setup(row: Record<string, unknown> = {}) {
     const prisma = {
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       notificationDelivery: {
         findUnique: vi.fn().mockResolvedValue({
           attemptCount: 1,
@@ -1203,6 +1215,7 @@ describe('channel message delivery (#5197)', () => {
             .fn()
             .mockResolvedValue(options.isMember === false ? null : { id: 'm' }),
         },
+        organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
         notificationDelivery: {
           findUnique: vi.fn().mockResolvedValue(collaborationDelivery),
           updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -1308,6 +1321,7 @@ describe('channel message delivery (#5197)', () => {
       };
       const prisma = {
         member: { findFirst: vi.fn().mockResolvedValue({ id: 'm' }) },
+        organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
         notificationDelivery: {
           findUnique: vi.fn().mockResolvedValue(delivery),
           updateMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -1588,5 +1602,150 @@ describe('channel message delivery (#5197)', () => {
         }),
       );
     });
+  });
+});
+
+describe("the organization's notification switches", () => {
+  const OFF = {
+    isNotificationsEmailEnabled: false,
+    isNotificationsTelegramEnabled: false,
+  };
+  const channelMessage = (channel: string) => ({
+    destination: 'someone',
+    message: { action: 'send', payload: {}, type: channel },
+    user: null,
+    userId: null,
+  });
+
+  function setup(
+    settings: Partial<typeof OFF> | null,
+    row: Record<string, unknown>,
+  ) {
+    const saved: Array<Record<string, unknown>> = [];
+    const sent: string[] = [];
+    const send = (channel: string) => async () => {
+      sent.push(channel);
+      return { messageId: 'provider-1', status: 'delivered' };
+    };
+    const prisma = {
+      member: { findFirst: async () => ({ id: 'member-1' }) },
+      notificationDelivery: {
+        findUnique: async () => ({
+          attemptCount: 1,
+          idempotencyKey: 'key-1',
+          message: null,
+          organizationId: 'org-1',
+          user: { email: 'member@example.test', isDeleted: false },
+          userId: 'member-1',
+          ...row,
+        }),
+        updateMany: async ({ data }: { data: Record<string, unknown> }) => {
+          saved.push(data);
+          return { count: 1 };
+        },
+      },
+      notificationPreference: { findFirst: async () => ({ isEnabled: true }) },
+      organizationSetting: {
+        findUnique: async () =>
+          settings && {
+            isNotificationsEmailEnabled: true,
+            isNotificationsTelegramEnabled: true,
+            ...settings,
+          },
+      },
+    };
+    const service = new WorkflowNotificationDeliveryService(
+      prisma as never,
+      {
+        deliverChannelMessage: send('message'),
+        deliverEmail: send('email'),
+      } as never,
+      { enqueue: async () => undefined } as never,
+      { warn: () => undefined } as never,
+      undefined,
+      undefined,
+      { deliver: send('report') } as never,
+      { deliver: send('push') } as never,
+    );
+    return { outcome: () => saved.at(-1), sent, service };
+  }
+
+  const workflowEmail = {
+    channel: 'email',
+    event: {
+      payload: {
+        error: null,
+        executionId: 'execution-1',
+        status: 'completed',
+        trigger: 'agent',
+        version: 1,
+        workflowId: 'workflow-1',
+        workflowLabel: 'Daily Posts',
+      },
+      sourceType: 'workflow_execution',
+    },
+    topic: 'workflow.status',
+  };
+  const trendSummary = (channel: string) => ({
+    ...channelMessage(channel),
+    channel,
+    event: { payload: {}, sourceType: 'trend_summary' },
+    topic: 'trends.summary',
+  });
+  const agentReport = {
+    channel: 'telegram',
+    event: { payload: {}, sourceType: 'agent_run' },
+    topic: 'agent.status',
+  };
+
+  it.each([
+    ['a workflow email', workflowEmail, 'email'],
+    ['a trend summary email', trendSummary('email'), 'email'],
+    ['a trend summary on Telegram', trendSummary('telegram'), 'telegram'],
+    ['an agent report on Telegram', agentReport, 'telegram'],
+  ])('holds back %s only while its channel is off', async (_, row, channel) => {
+    const held = setup(OFF, row);
+    await held.service.deliver('delivery-1');
+    expect(held.sent).toEqual([]);
+    expect(held.outcome()).toMatchObject({
+      lastError: `organization_${channel}_disabled`,
+      status: 'skipped',
+    });
+
+    const otherChannelOff =
+      channel === 'email'
+        ? { isNotificationsTelegramEnabled: false }
+        : { isNotificationsEmailEnabled: false };
+    for (const settings of [otherChannelOff, null]) {
+      const open = setup(settings, row);
+      await open.service.deliver('delivery-1');
+      expect(open.sent).toHaveLength(1);
+    }
+  });
+
+  it.each([
+    [
+      'an invitation, which shares its topic with optional emails',
+      {
+        ...channelMessage('email'),
+        channel: 'email',
+        event: { payload: {}, sourceType: 'invitation' },
+        topic: 'lifecycle.onboarding',
+      },
+    ],
+    [
+      'a Telegram step a customer put in a workflow',
+      {
+        ...channelMessage('telegram'),
+        channel: 'telegram',
+        event: { payload: {}, sourceType: 'workflow_node' },
+        topic: 'workflow.status',
+      },
+    ],
+    ['a push notification', { ...workflowEmail, channel: 'push' }],
+  ])('always delivers %s', async (_, row) => {
+    const { sent, service } = setup(OFF, row);
+    await service.deliver('delivery-1');
+    expect(sent).toHaveLength(1);
   });
 });

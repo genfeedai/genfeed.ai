@@ -80,6 +80,7 @@ describe('TrendNotificationWorkflowService atomic actions', () => {
       organization: {
         findFirst: vi.fn().mockResolvedValue({ userId: 'owner-1' }),
       },
+      organizationSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       setting: {
         findFirst: vi.fn().mockResolvedValue({
           isTrendNotificationsEmail: true,
@@ -412,6 +413,48 @@ describe('TrendNotificationWorkflowService atomic actions', () => {
     expect(sent.map((event) => JSON.stringify(event)).join()).not.toMatch(
       /other|org-2|user-2|chat-2|example\.org/,
     );
+  });
+
+  it('sends only the bell when the organization has email and Telegram off', async () => {
+    const { prisma, sent, service } = buildService();
+    prisma.organizationSetting.findUnique.mockResolvedValue({
+      isNotificationsEmailEnabled: false,
+      isNotificationsTelegramEnabled: false,
+    });
+    const state = await service.renderTrendSummaryNotifications(
+      RUN,
+      renderInput([clip('Signal')]),
+    );
+
+    const outcomes = [];
+    for (const channel of ['email', 'telegram', 'inApp'] as const)
+      outcomes.push(
+        await service.deliverTrendSummaryChannel(channel, RUN, { state }),
+      );
+
+    expect(outcomes.map(({ sent: count }) => count)).toEqual([0, 0, 1]);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('writes no summary when the only channels the owner chose are off for the organization', async () => {
+    const { prisma, service, trends } = buildService();
+    prisma.setting.findFirst.mockResolvedValue({
+      isTrendNotificationsInApp: false,
+      isTrendNotificationsTelegram: true,
+      trendNotificationsTelegramChatId: 'chat-1',
+    });
+    prisma.organizationSetting.findUnique.mockResolvedValue({
+      isNotificationsEmailEnabled: true,
+      isNotificationsTelegramEnabled: false,
+    });
+
+    const result = await service.renderTrendSummaryNotifications(
+      RUN,
+      renderInput([clip('Signal')]),
+    );
+
+    expect(result).toMatchObject({ reason: 'recipients_missing' });
+    expect(trends.generateDigestAngles).not.toHaveBeenCalled();
   });
 
   it('delivers nothing that the run did not render', async () => {
