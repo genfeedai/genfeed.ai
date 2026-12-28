@@ -109,6 +109,8 @@ export function buildRssSourceWorkflowDefinition(): SystemWorkflowGraphDefinitio
         ]),
         actionNode('workflow.for-each', 'process-items', 180, [], {
           childWorkflowId: RSS_SWEEP_WORKFLOW_IDS.ITEM,
+          // One entry that fails is counted; the rest of the feed goes on.
+          failureMode: 'collect',
           itemInputKey: 'request',
           maxConcurrency: 3,
           mode: 'await',

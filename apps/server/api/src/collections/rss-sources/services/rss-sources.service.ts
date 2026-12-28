@@ -14,6 +14,7 @@ import {
   parseUpdateRssSourceInput,
   type StoredPostingSignatureRow,
   type StoredRssSourceRow,
+  summarizeItemRuns,
   toCredentialPlatform,
 } from '@api/collections/rss-sources/services/rss-source-persistence.helpers';
 import { fetchFeedXml } from '@api/collections/rss-sources/utils/fetch-feed-xml.util';
@@ -29,6 +30,7 @@ import {
   RssApprovalMode,
   RssFeedItemStatus,
   RssImportPolicy,
+  TargetExecutionState,
 } from '@genfeedai/contracts';
 import {
   type ParsedRssFeedItem,
@@ -42,6 +44,12 @@ import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
 const RSS_SCHEDULE_DELAY_MS = 5 * 60 * 1000;
+
+/** A post in one of these was never handed to its channel. */
+const UNSENT_STATES = new Set<TargetExecutionState>([
+  TargetExecutionState.DRAFT,
+  TargetExecutionState.PAUSED,
+]);
 
 const SIGNATURE_SELECT = {
   body: true,
@@ -332,11 +340,38 @@ export class RssSourcesService {
   async publishWorkflowRelease(
     release: RssItemRelease,
   ): Promise<RssItemRelease> {
-    await this.postGroupsService.publishNow(
-      release.context.organizationId,
-      release.context.userId,
+    const { organizationId, userId } = release.context;
+    const { targets = [] } = await this.postGroupsService.getOne(
+      organizationId,
       release.releaseId,
     );
+    // An earlier poll may have sent this entry, or some of its posts, and
+    // stopped before it could say so. Those are not sent a second time.
+    const unsent = targets.filter(({ executionState }) =>
+      UNSENT_STATES.has(executionState),
+    );
+    if (unsent.length === targets.length) {
+      await this.postGroupsService.publishNow(
+        organizationId,
+        userId,
+        release.releaseId,
+      );
+      return release;
+    }
+    const refusals: unknown[] = [];
+    for (const { id } of unsent) {
+      try {
+        await this.postGroupsService.publishTargetNow(
+          organizationId,
+          userId,
+          release.releaseId,
+          id,
+        );
+      } catch (error: unknown) {
+        refusals.push(error);
+      }
+    }
+    if (refusals.length > 0) throw refusals[0];
     return release;
   }
 
@@ -393,49 +428,18 @@ export class RssSourcesService {
     failure?: unknown,
   ): Promise<RssSourceDocument> {
     const source = await this.requireRow(request.sourceId, request);
-    const outcomes = this.readWorkflowOutcomes(results);
+    const outcomes = summarizeItemRuns(results);
     const updated = await this.delegate().update({
       data: {
         failedCount: { increment: failure ? 1 : outcomes.failed },
         importedCount: { increment: outcomes.imported },
-        lastError: failure ? errorMessage(failure) : null,
+        lastError: failure ? errorMessage(failure) : outcomes.firstError,
         lastPolledAt: new Date(),
         skippedCount: { increment: outcomes.skipped },
       },
       where: scopedWhere(request.organizationId, { id: source.id }),
     });
     return this.toDocument(updated);
-  }
-
-  private readWorkflowOutcomes(results: unknown): {
-    failed: number;
-    imported: number;
-    skipped: number;
-  } {
-    const rows =
-      results && typeof results === 'object' && 'results' in results
-        ? (results as { results?: unknown }).results
-        : undefined;
-    if (!Array.isArray(rows)) return { failed: 0, imported: 0, skipped: 0 };
-    const totals = { failed: 0, imported: 0, skipped: 0 };
-    for (const row of rows) {
-      const result =
-        row && typeof row === 'object' && 'result' in row
-          ? (row as { result?: unknown }).result
-          : undefined;
-      const outcome =
-        result && typeof result === 'object' && 'outcome' in result
-          ? (result as { outcome?: unknown }).outcome
-          : undefined;
-      if (
-        outcome === 'failed' ||
-        outcome === 'imported' ||
-        outcome === 'skipped'
-      ) {
-        totals[outcome] += 1;
-      }
-    }
-    return totals;
   }
 
   private resolveReleaseStatus(source: StoredRssSourceRow): ReleaseStatus {
