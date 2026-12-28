@@ -14,7 +14,6 @@ import {
   type RefObject,
   use,
   useCallback,
-  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -363,6 +362,13 @@ function DialogContent({
   );
 }
 
+/** The ref of the top dialog: React calls it when the dialog comes on top. */
+function focusDialog(section: HTMLElement | null): void {
+  if (section && !section.contains(document.activeElement)) {
+    section.focus({ preventScroll: true });
+  }
+}
+
 /** A dialog shown in its window: a Back button, then the dialog's own parts. */
 function WindowDialogContent({
   children,
@@ -376,7 +382,6 @@ function WindowDialogContent({
 }) {
   const slot = use(DialogWindowContext);
   const top = use(TopWindowDialogContext);
-  const sectionRef = useRef<HTMLElement>(null);
   const closeRef = useRef(dialog.close);
   closeRef.current = dialog.close;
   const { id } = dialog;
@@ -385,14 +390,6 @@ function WindowDialogContent({
 
   // use-effect-audit: ignore takes over the window while mounted
   useLayoutEffect(() => show?.(id, () => closeRef.current()), [id, show]);
-
-  // use-effect-audit: ignore moves focus into the dialog once it is on top
-  useEffect(() => {
-    const section = sectionRef.current;
-    if (isOnTop && section && !section.contains(document.activeElement)) {
-      section.focus({ preventScroll: true });
-    }
-  }, [isOnTop]);
 
   if (!slot) {
     return null;
@@ -407,7 +404,7 @@ function WindowDialogContent({
       )}
       data-dialog-window=""
       hidden={!isOnTop}
-      ref={sectionRef}
+      ref={isOnTop ? focusDialog : undefined}
       tabIndex={-1}
     >
       <Button
