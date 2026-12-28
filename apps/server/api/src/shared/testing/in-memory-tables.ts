@@ -3,7 +3,14 @@ import { Prisma } from '@genfeedai/prisma';
 export type Row = Record<string, unknown>;
 
 /** How rows of one table find rows of another. */
-type Relation = { from: string; isMany?: true; table: string; to: string };
+type Relation = {
+  from: string;
+  isMany?: true;
+  /** Columns a row written with its parent takes from it. */
+  shared?: readonly string[];
+  table: string;
+  to: string;
+};
 
 type InMemoryTablesOptions = {
   /** What the database fills in for a column left out of a new row, by table. */
@@ -27,6 +34,12 @@ type UndoLog = Array<() => void>;
 const undoAll = (log: UndoLog): void => {
   for (const undo of log.reverse()) undo();
 };
+
+/** The columns that tie a row written with its parent to that parent. */
+const parentColumns = ({ from, shared = [], to }: Relation, row: Row): Row => ({
+  ...Object.fromEntries(shared.map((column) => [column, row[column]])),
+  [to]: row[from],
+});
 
 const isRow = (value: unknown): value is Row =>
   typeof value === 'object' &&
@@ -305,10 +318,45 @@ export function createInMemoryTables({
       for (const child of nested)
         insert(
           relation.table,
-          { ...child, [relation.to]: row[relation.from] },
+          { ...child, ...parentColumns(relation, row) },
           log,
         );
     return row;
+  };
+
+  /** Writes related rows with their parent: a delete, update and insert list. */
+  const writeRelated = (
+    relation: Relation,
+    row: Row,
+    nested: Row,
+    log: UndoLog,
+  ): void => {
+    const { createMany, deleteMany, updateMany, ...others } = nested;
+    const [unsupported] = Object.keys(others);
+    if (unsupported) throw new Error(`Unsupported nested write ${unsupported}`);
+    const name = relation.table;
+    const related = (where: unknown) =>
+      joined(relation, row).filter((other) =>
+        matches(name, other, where as Row),
+      );
+    for (const other of deleteMany ? related(deleteMany) : []) {
+      const rows = table(name);
+      const index = rows.indexOf(other);
+      rows.splice(index, 1);
+      log.push(() => {
+        rows.splice(index, 0, other);
+      });
+    }
+    for (const { data, where } of [updateMany ?? []].flat() as Row[])
+      for (const other of related(where)) write(other, data as Row, log);
+    if (!isRow(createMany)) return;
+    for (const child of createMany.data as Row[]) {
+      const wanted: Row = { ...child, ...parentColumns(relation, row) };
+      const isKnown = table(name).some((other) =>
+        unique[name]?.every((field) => other[field] === wanted[field]),
+      );
+      if (!(createMany.skipDuplicates && isKnown)) insert(name, wanted, log);
+    }
   };
 
   /** The queries of one table; `log` collects how to undo what they write. */
@@ -326,9 +374,18 @@ export function createInMemoryTables({
     /** Writes every row or, when one breaks a unique key, none. */
     const update = (rows: Row[], data: Row) => {
       const written: UndoLog = [];
+      const columns = { ...data };
+      const nested: Array<[Relation, Row]> = [];
+      for (const [field, relation] of Object.entries(relations[name] ?? {})) {
+        if (columns[field] === undefined) continue;
+        nested.push([relation, columns[field] as Row]);
+        delete columns[field];
+      }
       try {
         for (const row of rows) {
-          write(row, { updatedAt: new Date(), ...data }, written);
+          write(row, { updatedAt: new Date(), ...columns }, written);
+          for (const [relation, related] of nested)
+            writeRelated(relation, row, related, written);
           assertUnique(name, row);
         }
       } catch (error: unknown) {

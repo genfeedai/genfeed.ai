@@ -1,3 +1,5 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { IN_APP_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import {
   createPostGroupsWorld,
   DUE,
@@ -12,6 +14,7 @@ import type { Row } from '@api/shared/testing/in-memory-tables';
 import {
   CredentialPlatform,
   IngredientCategory,
+  PostVisibility,
   PublishApprovalStatus,
   TargetExecutionState,
   TargetValidationState,
@@ -21,7 +24,8 @@ import { BadRequestException } from '@nestjs/common';
 
 vi.unmock('@genfeedai/prisma');
 
-const { CANCELLED, DRAFT, SCHEDULED } = TargetExecutionState;
+const { CANCELLED, DRAFT, FAILED, PAUSED, PUBLISHED, SCHEDULED } =
+  TargetExecutionState;
 const AGENT = {
   agentContextSource: 'explicit',
   agentContextVersion: 3,
@@ -281,6 +285,130 @@ describe('PostGroupsService sending a draft post', () => {
     ).toMatchObject([{ scheduleIntent: { scheduledAt: later } }]);
   });
 
+  it('schedules the comment of a post with it', async () => {
+    const { id, post } = await createDraft({
+      attachments: [{ body: 'First comment', kind: 'comment' }],
+    });
+
+    await schedule({ id, post });
+
+    expect(world.rows('post')).toMatchObject([
+      { id: post.id, targetExecutionState: SCHEDULED },
+      { parentId: post.id, targetExecutionState: SCHEDULED },
+    ]);
+  });
+
+  it('publishes a failed post now with a clean error and fresh attempts', async () => {
+    const { id, post } = await createDraft();
+    Object.assign(post, {
+      lastAttemptAt: NOW,
+      retryCount: 3,
+      targetError: { code: 'provider_refused', message: 'Refused' },
+      targetExecutionState: FAILED,
+    });
+
+    await world.service.publishTargetNow(ORG, MEMBER, id, String(post.id));
+
+    expect(post).toMatchObject({
+      lastAttemptAt: null,
+      retryCount: 0,
+      targetError: null,
+      targetExecutionState: SCHEDULED,
+    });
+    expect(world.jobs).toMatchObject([{ postId: post.id }]);
+  });
+
+  it('keeps the attempts of a post that did not fail', async () => {
+    const created = await createDraft();
+    const attempts = { lastAttemptAt: NOW, retryCount: 2 };
+    Object.assign(created.post, attempts);
+
+    await schedule(created);
+
+    expect(created.post).toMatchObject(attempts);
+  });
+
+  it('publishes a stopped post once when the request comes twice', async () => {
+    const created = await createDraft();
+    const { id, post } = created;
+    await schedule(created);
+    post.targetExecutionState = PAUSED;
+    post.targetError = { code: 'schedule_approval_refused' };
+    vi.setSystemTime(new Date('2026-07-10T00:00:00.000Z'));
+    const recover = () =>
+      world.service.publishTargetNow(
+        ORG,
+        MEMBER,
+        id,
+        String(post.id),
+        undefined,
+        { scheduledDate: DUE, state: PAUSED },
+      );
+
+    await recover();
+    await expect(recover()).rejects.toThrow('This schedule changed');
+
+    expect(world.jobs).toHaveLength(1);
+  });
+
+  describe('a YouTube video', () => {
+    const createYouTubeDraft = async (
+      settings: unknown,
+      visibility: string,
+    ) => {
+      world.connect('cred-youtube', { platform: CredentialPlatform.YOUTUBE });
+      world.seed('ingredient', {
+        category: IngredientCategory.VIDEO,
+        id: 'video-1',
+        organizationId: ORG,
+      });
+      const created = await createDraft({
+        media: [{ assetId: 'video-1', kind: 'video' }],
+        targets: [
+          target({
+            credentialId: 'cred-youtube',
+            platform: CredentialPlatform.YOUTUBE,
+          }),
+        ],
+      });
+      Object.assign(created.post, { targetSettings: settings, visibility });
+      return created;
+    };
+    // Only a member in the app approves a YouTube post.
+    const scheduleInApp = (created: Parameters<typeof schedule>[0]) =>
+      runWithActionOrigin(IN_APP_CALLERS[0][1], () => schedule(created));
+
+    it.each([
+      [PostVisibility.PRIVATE, {}],
+      [PostVisibility.PUBLIC, {}],
+      [PostVisibility.UNLISTED, null],
+    ])(
+      'goes out as %s when its settings are %j',
+      async (visibility, settings) => {
+        const created = await createYouTubeDraft(settings, visibility);
+
+        await scheduleInApp(created);
+
+        expect(created.post).toMatchObject({
+          targetExecutionState: SCHEDULED,
+          targetSettings: { privacyStatus: visibility },
+        });
+      },
+    );
+
+    it('is refused with the name of the wrong setting', async () => {
+      const created = await createYouTubeDraft(
+        { privacyStatus: 'friends' },
+        PostVisibility.PUBLIC,
+      );
+
+      await expect(scheduleInApp(created)).rejects.toThrow(
+        'YouTube setting Privacy must use one of: public, unlisted, private.',
+      );
+      expect(created.post.targetExecutionState).toBe(DRAFT);
+    });
+  });
+
   describe('changes nothing when', () => {
     const credential = () => world.row('credential', 'cred-x');
 
@@ -341,6 +469,13 @@ describe('PostGroupsService sending a draft post', () => {
         'cannot be scheduled from cancelled',
         ({ post }) => {
           post.targetExecutionState = CANCELLED;
+        },
+      ],
+      [
+        'the post was published',
+        'cannot be scheduled from published',
+        ({ post }) => {
+          post.targetExecutionState = PUBLISHED;
         },
       ],
       [
