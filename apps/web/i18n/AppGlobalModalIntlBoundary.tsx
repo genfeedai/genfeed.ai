@@ -131,6 +131,22 @@ export function AppPublishingCatalogBoundary({ children }: LayoutProps) {
   );
 }
 
+/**
+ * One page's catalog for a list of that page shown elsewhere, such as a tab of
+ * the side panel. Loads only when it mounts.
+ */
+export function AppPageCatalogBoundary({
+  children,
+  scope,
+}: LayoutProps & { scope: 'automation' | 'library' | 'studio' }) {
+  const Catalog = CATALOGS[scope];
+  return (
+    <Suspense fallback={null}>
+      <Catalog>{children}</Catalog>
+    </Suspense>
+  );
+}
+
 /** The analytics catalog for numbers shown outside Analytics, likewise. */
 export function AppAnalyticsCatalogBoundary({ children }: LayoutProps) {
   const Catalog = CATALOGS.analytics;

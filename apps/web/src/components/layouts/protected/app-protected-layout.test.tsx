@@ -553,7 +553,6 @@ vi.mock('@/providers/protected-providers/protected-providers', () => ({
     ...props
   }: {
     children: ReactNode;
-    includeAssetSelectionProvider?: boolean;
     includeElementsProvider?: boolean;
     includePromptBarProvider?: boolean;
   }) => {
@@ -2060,7 +2059,6 @@ describe('AppProtectedLayout', () => {
 
     expect(protectedProvidersSpy).toHaveBeenCalledWith(
       expect.objectContaining({
-        includeAssetSelectionProvider: false,
         includeElementsProvider: false,
         includePromptBarProvider: false,
       }),

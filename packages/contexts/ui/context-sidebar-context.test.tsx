@@ -30,8 +30,8 @@ function ShellProbe() {
       <button type="button" onClick={contextSidebar?.close}>
         close
       </button>
-      <button type="button" onClick={contextSidebar?.toggle}>
-        toggle
+      <button type="button" onClick={contextSidebar?.collapse}>
+        collapse
       </button>
       <button type="button" onClick={contextSidebar?.reveal}>
         reveal
@@ -41,6 +41,12 @@ function ShellProbe() {
         onClick={() => contextSidebar?.setIsMobileOpen(true)}
       >
         open drawer
+      </button>
+      <button
+        type="button"
+        onClick={() => contextSidebar?.holdAutomaticSelections(true)}
+      >
+        hold automatic
       </button>
     </div>
   );
@@ -168,7 +174,7 @@ describe('ContextSidebarPanel', () => {
         <Page selection={ASSET} />
       </Shell>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'toggle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'collapse' }));
     expect(readProbe().isOpen).toBe(false);
 
     // Same selection, refreshed title: stays collapsed.
@@ -193,7 +199,7 @@ describe('ContextSidebarPanel', () => {
     });
   });
 
-  it('keeps a closed-by-default selection closed until toggled', () => {
+  it('keeps a closed-by-default selection closed until revealed', () => {
     render(
       <Shell>
         <ContextSidebarPanel
@@ -205,7 +211,7 @@ describe('ContextSidebarPanel', () => {
     );
 
     expect(readProbe()).toMatchObject({ isOpen: false });
-    fireEvent.click(screen.getByRole('button', { name: 'toggle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'reveal' }));
     expect(readProbe()).toMatchObject({ isOpen: true });
   });
 
@@ -323,7 +329,7 @@ describe('ContextSidebarPanel', () => {
         </ContextSidebarPanel>
       </Shell>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'toggle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'collapse' }));
     expect(readProbe()).toMatchObject({ isMobileOpen: false, isOpen: false });
 
     fireEvent.click(screen.getByRole('button', { name: 'reveal' }));
@@ -337,5 +343,47 @@ describe('ContextSidebarPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'reveal' }));
 
     expect(readProbe()).toMatchObject({ isMobileOpen: false, isOpen: false });
+  });
+
+  it('keeps a held automatic selection closed, but opens one a person picks', () => {
+    function Page() {
+      const [selection, setSelection] =
+        useState<ContextSidebarSelection | null>(null);
+
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => setSelection({ ...ASSET, origin: 'automatic' })}
+          >
+            page picks
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelection({ ...ASSET, origin: 'user' })}
+          >
+            person picks
+          </button>
+          <ContextSidebarPanel selection={selection}>
+            <p>asset detail</p>
+          </ContextSidebarPanel>
+        </>
+      );
+    }
+    render(
+      <Shell>
+        <Page />
+      </Shell>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'hold automatic' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'page picks' }));
+    expect(readProbe()).toMatchObject({
+      isOpen: false,
+      selection: 'Launch still',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'person picks' }));
+    expect(readProbe()).toMatchObject({ isOpen: true });
   });
 });

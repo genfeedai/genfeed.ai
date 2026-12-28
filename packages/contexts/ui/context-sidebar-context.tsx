@@ -74,6 +74,7 @@ export function ContextSidebarProvider({
   const [headerTargets, setHeaderTargets] =
     useState<ContextSidebarHeaderTargets>(EMPTY_HEADER_TARGETS);
   const activeRef = useRef<ActiveRegistration | null>(null);
+  const isAutomaticHeldRef = useRef(false);
   const openedRef = useRef<{
     readonly key: string | null;
     readonly origin: ContextSidebarSelectionOrigin | null;
@@ -123,6 +124,11 @@ export function ContextSidebarProvider({
       return;
     }
 
+    if (origin === 'automatic' && isAutomaticHeldRef.current) {
+      setIsOpen(false);
+      return;
+    }
+
     if (isTapOnAutomaticSelection || isOpenByDefault) {
       setIsOpen(true);
     } else {
@@ -154,8 +160,13 @@ export function ContextSidebarProvider({
     }
   }, []);
 
-  const toggle = useCallback(() => {
-    setIsOpen((current) => !current);
+  const collapse = useCallback(() => {
+    setIsOpen(false);
+    setIsMobileOpen(false);
+  }, []);
+
+  const holdAutomaticSelections = useCallback((isHeld: boolean) => {
+    isAutomaticHeldRef.current = isHeld;
   }, []);
 
   const setHeaderTarget = useCallback(
@@ -173,7 +184,9 @@ export function ContextSidebarProvider({
   const value = useMemo<ContextSidebarContextValue>(
     () => ({
       close,
+      collapse,
       headerTargets,
+      holdAutomaticSelections,
       isMobileOpen,
       isOpen,
       portalTarget,
@@ -184,11 +197,12 @@ export function ContextSidebarProvider({
       setHeaderTarget,
       setIsMobileOpen,
       setMobileTarget,
-      toggle,
     }),
     [
       close,
+      collapse,
       headerTargets,
+      holdAutomaticSelections,
       isMobileOpen,
       isOpen,
       portalTarget,
@@ -196,7 +210,6 @@ export function ContextSidebarProvider({
       reveal,
       selection,
       setHeaderTarget,
-      toggle,
     ],
   );
 
@@ -228,6 +241,7 @@ export function ContextSidebarPanel({
     onCloseRef.current = onClose;
   }, [onClose]);
 
+  const hasOwnTitle = selection?.hasOwnTitle;
   const id = selection?.id;
   const isOpenByDefault = selection?.isOpenByDefault;
   const kind = selection?.kind;
@@ -242,9 +256,26 @@ export function ContextSidebarPanel({
 
     return registerSelection({
       onClose: () => onCloseRef.current?.(),
-      selection: { id, isOpenByDefault, kind, origin, subtitle, title },
+      selection: {
+        hasOwnTitle,
+        id,
+        isOpenByDefault,
+        kind,
+        origin,
+        subtitle,
+        title,
+      },
     });
-  }, [id, isOpenByDefault, kind, origin, registerSelection, subtitle, title]);
+  }, [
+    hasOwnTitle,
+    id,
+    isOpenByDefault,
+    kind,
+    origin,
+    registerSelection,
+    subtitle,
+    title,
+  ]);
 
   if (!selection || !contextSidebar?.portalTarget) {
     return null;

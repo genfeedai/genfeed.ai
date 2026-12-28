@@ -85,7 +85,7 @@ function ContextSidebarCloseControl() {
       <button
         type="button"
         aria-expanded={contextSidebar?.isOpen}
-        onClick={contextSidebar?.toggle}
+        onClick={contextSidebar?.collapse}
       >
         Collapse sidebar
       </button>
