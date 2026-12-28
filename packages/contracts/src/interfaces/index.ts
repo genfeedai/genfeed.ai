@@ -186,6 +186,7 @@ export * from './content/edit-job.interface';
 export * from './content/enhancement-response.interface';
 export * from './content/generation-entry.interface';
 export * from './content/generation-harness.interface';
+export * from './content/output-check.interface';
 export * from './content/generation-payload.interface';
 export * from './content/ingredient-time-group.interface';
 export * from './content/library-element.interface';

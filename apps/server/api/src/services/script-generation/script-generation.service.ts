@@ -3,7 +3,14 @@ import { BRAND_CONTEXT_CHARACTER_BUDGET } from '@api/services/agent-context-asse
 import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
-import type { ScriptGenerationRequest } from '@api/services/script-generation/script-generation.interface';
+import {
+  type ScriptCheckInput,
+  ScriptCheckService,
+} from '@api/services/output-check/script-check.service';
+import type {
+  GeneratedScript,
+  ScriptGenerationRequest,
+} from '@api/services/script-generation/script-generation.interface';
 import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -29,11 +36,10 @@ export class ScriptGenerationService {
     private readonly llm: LlmDispatcherService,
     private readonly logger: LoggerService,
     private readonly textTaskModel: TextTaskModelService,
+    private readonly scriptCheck: ScriptCheckService,
   ) {}
 
-  async generate(
-    request: ScriptGenerationRequest,
-  ): Promise<{ content: string; model: string; notice?: string }> {
+  async generate(request: ScriptGenerationRequest): Promise<GeneratedScript> {
     const brief = await this.harness.resolveTextBrief({
       brandId: request.brandId,
       contentType: 'script',
@@ -63,25 +69,44 @@ export class ScriptGenerationService {
       organizationId: request.organizationId,
       platform: request.platform,
     });
+    const messages: ScriptCheckInput['messages'] = [
+      {
+        content: `${SCRIPT_SYSTEM_PROMPT}\n\n${formattedBrief}`,
+        role: 'system',
+      },
+      { content: buildScriptRequestPrompt(request), role: 'user' },
+    ];
     const completion = await this.llm.chatCompletion(
       {
         max_tokens: TEXT_GENERATION_LIMITS.scriptDraft,
-        messages: [
-          {
-            content: `${SCRIPT_SYSTEM_PROMPT}\n\n${formattedBrief}`,
-            role: 'system',
-          },
-          { content: buildScriptRequestPrompt(request), role: 'user' },
-        ],
+        messages: [...messages],
         model,
         temperature: 0.6,
       },
       request.organizationId,
     );
     const notice = briefFallbackNotice(brief);
+    const choice = completion.choices[0];
+    const content = choice?.message?.content?.trim() ?? '';
+    const checkInput: ScriptCheckInput = {
+      brandId: request.brandId,
+      brief: { guardrails: brief.guardrails ?? [], text: formattedBrief },
+      draft: { content, isCutOff: choice?.finish_reason === 'length' },
+      messages,
+      organizationId: request.organizationId,
+      request,
+      userId: request.userId,
+    };
+    if (this.scriptCheck.mode === 'observe') {
+      // Nothing depends on the outcome yet, so nobody waits for it.
+      void this.scriptCheck.observe(checkInput);
+      return { content, model, ...(notice ? { notice } : {}) };
+    }
+    const checked = await this.scriptCheck.checkAndRepair(checkInput);
     return {
-      content: completion.choices[0]?.message?.content?.trim() ?? '',
-      model,
+      check: checked.check,
+      content: checked.content,
+      model: checked.rewriteModel ?? model,
       ...(notice ? { notice } : {}),
     };
   }

@@ -15,7 +15,10 @@ import {
   MEDIA_GENERATION_TYPES,
   type MediaGenerationType,
 } from '@genfeedai/actions';
-import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
+import type {
+  AgentToolResult,
+  ScriptCheck,
+} from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -277,6 +280,19 @@ export class AgentMediaGenerationToolHandler {
             success: false,
           }
         : script;
+    }
+
+    const check = script.data?.check as ScriptCheck | undefined;
+    if (check?.state === 'failed') {
+      return {
+        ...script,
+        error: `The script did not pass the check, so no video was made. ${check.failures
+          .map(({ detail }) => detail)
+          .join(
+            ' ',
+          )} Show the script and these reasons. To go on, call again with the edited script, or this one as it is, as text.`,
+        success: false,
+      };
     }
 
     const avatar = await this.assetGeneration.generateAsIdentity(

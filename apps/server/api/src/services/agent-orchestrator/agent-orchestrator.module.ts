@@ -203,6 +203,7 @@ import { LlmDispatcherModule } from '@api/services/integrations/llm/llm-dispatch
 import { OpenRouterModule } from '@api/services/integrations/openrouter/openrouter.module';
 import { MediaReadinessModule } from '@api/services/media-readiness/media-readiness.module';
 import { MediaUrlsModule } from '@api/services/media-urls/media-urls.module';
+import { OutputCheckModule } from '@api/services/output-check/output-check.module';
 import { RouterModule } from '@api/services/router/router.module';
 import { ScriptGenerationService } from '@api/services/script-generation/script-generation.service';
 import { SeoModule } from '@api/services/seo/seo.module';
@@ -237,6 +238,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     SchedulesModule,
     TextTaskModelModule,
     BrandCopyCheckModule,
+    OutputCheckModule,
     BrandAccessModule,
     FilesClientModule,
     OpenRouterModule,

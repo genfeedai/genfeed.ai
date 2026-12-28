@@ -11,6 +11,7 @@ import {
   ONBOARDING_BRAND_SCANNED_EVENT,
   ONBOARDING_COMPLETED_EVENT,
   ONBOARDING_DRAFTS_GENERATED_EVENT,
+  OUTPUT_CHECKED_EVENT,
   POST_PUBLISHED_EVENT,
 } from '@genfeedai/contracts/constants';
 import { ConfigService } from '@libs/config/config.service';
@@ -34,6 +35,7 @@ type ServerFunnelEventName =
   | typeof FIRST_SUCCESSFUL_GENERATION_EVENT
   | typeof GENERATION_COMPLETED_EVENT
   | typeof GENERATION_FEEDBACK_RATED_EVENT
+  | typeof OUTPUT_CHECKED_EVENT
   | typeof POST_PUBLISHED_EVENT;
 
 export interface IServerFunnelCaptureInput {

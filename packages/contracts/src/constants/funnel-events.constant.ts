@@ -38,6 +38,12 @@ export const ONBOARDING_DRAFTS_GENERATED_EVENT = 'onboarding_drafts_generated';
 export const GENERATION_FEEDBACK_RATED_EVENT = 'generation_feedback_rated';
 
 /**
+ * Server-side: a check on generated output finished. Carries the verdict, the
+ * codes of what failed and what the check cost Genfeed, never the output.
+ */
+export const OUTPUT_CHECKED_EVENT = 'output_checked';
+
+/**
  * Server-side: an event page buyer paid (genfeed.ai/christmas). Sent once per
  * order, on its first payment. Properties carry the event, the number of looks,
  * the amount and the campaign attribution, never the buyer's email.

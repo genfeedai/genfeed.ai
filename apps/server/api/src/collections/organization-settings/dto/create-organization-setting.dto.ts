@@ -372,7 +372,7 @@ export class CreateOrganizationSettingDto {
   @IsBoolean()
   @ApiProperty({
     default: true,
-    description: 'Whether script verification is enabled',
+    description: 'Check each script Genfeed writes against the request and the brand rules, at no cost to the organization',
     required: true,
   })
   readonly isVerifyScriptEnabled!: boolean;

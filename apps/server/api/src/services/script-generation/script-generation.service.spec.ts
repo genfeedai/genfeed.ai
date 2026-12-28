@@ -15,6 +15,10 @@ const request = {
 function createService(
   brief: { text: string } | null = { text: 'BRIEF' },
   textTaskModel = testTextTaskModel(),
+  scriptCheck: Record<string, unknown> = {
+    mode: 'observe',
+    observe: vi.fn().mockResolvedValue(undefined),
+  },
 ) {
   const harness = {
     formatBrief: vi.fn((value: { text: string } | null) => value?.text ?? ''),
@@ -31,8 +35,9 @@ function createService(
     llm as never,
     logger as never,
     textTaskModel,
+    scriptCheck as never,
   );
-  return { harness, llm, service };
+  return { harness, llm, scriptCheck, service };
 }
 
 describe('ScriptGenerationService', () => {
@@ -91,4 +96,40 @@ describe('ScriptGenerationService', () => {
       expect(llm.chatCompletion).not.toHaveBeenCalled();
     },
   );
+
+  it('hands over the script as written while the check only observes', async () => {
+    const { scriptCheck, service } = createService(undefined, undefined, {
+      mode: 'observe',
+      // Still running: the script must not wait for it.
+      observe: vi.fn(() => new Promise(() => {})),
+    });
+
+    await expect(service.generate(request)).resolves.toEqual({
+      content: 'Hook line.\nBeat one.',
+      model: expect.any(String),
+    });
+    expect(scriptCheck.observe).toHaveBeenCalledWith(
+      expect.objectContaining({
+        brief: { guardrails: [], text: 'BRIEF' },
+        draft: { content: 'Hook line.\nBeat one.', isCutOff: false },
+      }),
+    );
+  });
+
+  it('returns the checked script and the model that wrote it once repairs are on', async () => {
+    const { service } = createService(undefined, undefined, {
+      checkAndRepair: vi.fn().mockResolvedValue({
+        check: { failures: [], state: 'repaired' },
+        content: 'Better script.',
+        rewriteModel: 'writer/rewrite',
+      }),
+      mode: 'repair',
+    });
+
+    await expect(service.generate(request)).resolves.toEqual({
+      check: { failures: [], state: 'repaired' },
+      content: 'Better script.',
+      model: 'writer/rewrite',
+    });
+  });
 });

@@ -267,8 +267,11 @@ export class LlmDispatcherService {
     organizationId?: string,
     callContext?: ILlmCompletionCallContext,
   ): Promise<OpenRouterChatCompletionResponse> {
+    const payerOrganizationId = callContext?.isPlatformPaid
+      ? undefined
+      : organizationId;
     const dedicatedRoute = await this.dedicatedTextRouteService.resolve(
-      organizationId,
+      payerOrganizationId,
       params.model,
     );
     if (dedicatedRoute) {
@@ -285,7 +288,7 @@ export class LlmDispatcherService {
 
     const { apiKeyOverride, provider } = await this.resolveRoute(
       params.model,
-      organizationId,
+      payerOrganizationId,
     );
 
     if (apiKeyOverride) {

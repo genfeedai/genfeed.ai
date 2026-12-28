@@ -407,6 +407,33 @@ describe('AgentMediaGenerationToolHandler generateAsIdentity script', () => {
     );
   });
 
+  it('stops before the avatar render when the script failed its check', async () => {
+    const { assetGeneration, handler } = createIdentityHandler({
+      creditsUsed: 2,
+      data: {
+        check: {
+          failures: [{ code: 'off_topic', detail: 'Not about the topic.' }],
+          state: 'failed',
+        },
+        content: 'A script about something else.',
+        type: 'script',
+      },
+      isBillingDelegated: true,
+      success: true,
+    });
+
+    expect(
+      await handler.generateAsIdentity({ topic: 'Launch week' }, context),
+    ).toMatchObject({
+      creditsUsed: 2,
+      data: { content: 'A script about something else.' },
+      error: expect.stringContaining('Not about the topic.'),
+      isBillingDelegated: true,
+      success: false,
+    });
+    expect(assetGeneration.generateAsIdentity).not.toHaveBeenCalled();
+  });
+
   it('writes the script from a topic through the script path, then speaks it', async () => {
     const { assetGeneration, handler, textGeneration } =
       createIdentityHandler();
