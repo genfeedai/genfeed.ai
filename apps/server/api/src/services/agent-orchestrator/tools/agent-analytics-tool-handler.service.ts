@@ -1,3 +1,4 @@
+import { hiddenYoutubeNullableWhere } from '@api/action-origin/youtube-app-only.policy';
 import { DailyCoachService } from '@api/analytics/daily-coach.service';
 import { ArticleAnalyticsService } from '@api/collections/articles/services/article-analytics.service';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
@@ -19,6 +20,12 @@ import {
 import { AgentPublishToolHandler } from '@api/services/agent-orchestrator/tools/agent-publish-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
+import {
+  type ContentChannelAnalytics,
+  contentChannelListCard,
+  summarizeContentChannels,
+  toContentChannels,
+} from '@api/services/agent-orchestrator/tools/content-channel-analytics.util';
 import { toOutlierWorkedItem } from '@api/services/agent-orchestrator/tools/outlier-worked-item.util';
 import { OrganicSearchService } from '@api/services/integrations/google-search-console/services/organic-search.service';
 import { PostVisibility } from '@genfeedai/contracts';
@@ -43,6 +50,9 @@ import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 
 /** Own posts asked for; at most one fewer is shown so an outlier always fits. */
 const WHAT_WORKED_OWN_LIMIT = 4;
+
+/** Posts of one content item read at once; a release is one post per channel. */
+const CONTENT_POSTS_LIMIT = 25;
 
 type AgentOrganizationOverview = {
   avgEngagementRate?: number;
@@ -161,61 +171,77 @@ export class AgentAnalyticsToolHandler {
       items,
     };
   }
-  private async resolveLatestPublishedPostForIngredient(
-    ingredientId: string,
+  /**
+   * Every live post of a content item with its channel's numbers. A release
+   * creates one post per channel, so the newest post alone is one channel.
+   * Only posts of the content's own brand are read: the caller was checked
+   * against that brand and no other.
+   */
+  private async readContentChannels(
+    link: { entityArticleId: string } | { ingredientId: string },
+    brandId: string | undefined,
     organizationId: string,
-  ): Promise<Record<string, unknown> | null> {
-    const results = await this.postsService.findAll(
+  ): Promise<ContentChannelAnalytics> {
+    const { docs, totalDocs } = await this.postsService.findAll(
       {
         where: {
-          ingredientLinks: { some: { ingredientId } },
+          // Articles attach through the `entityArticleId` scalar FK, media
+          // through the `post_ingredients` links.
+          ...('entityArticleId' in link
+            ? link
+            : { ingredientLinks: { some: link } }),
+          ...(brandId ? { brandId } : {}),
           isDeleted: false,
-          organizationId: organizationId,
+          organizationId,
           ...PUBLISHED_AND_LIVE_WHERE,
+          ...hiddenYoutubeNullableWhere('youtube'),
         },
         orderBy: {
           createdAt: -1,
           publicationDate: -1,
         },
       },
-      // Only the newest published post is read — never load the whole history.
-      { limit: 1, page: 1 },
+      { limit: CONTENT_POSTS_LIMIT, page: 1 },
     );
-
-    const [post] =
-      (results.docs as unknown as Record<string, unknown>[] | undefined) ?? [];
-    return post ?? null;
+    const posts = docs as unknown as Record<string, unknown>[];
+    const channels = await Promise.all(
+      posts.map(async (post) =>
+        toContentChannels(
+          post,
+          await this.postAnalyticsService.getPostAnalyticsSummary(
+            String(post.id),
+            organizationId,
+          ),
+        ),
+      ),
+    );
+    return summarizeContentChannels(channels.flat(), totalDocs > posts.length);
   }
 
-  /**
-   * Articles attach to a post through the polymorphic `entityArticleId` scalar
-   * FK, not through the `post_ingredients` links the ingredient lookup
-   * uses — so this needs its own query rather than a shared one.
-   */
-  private async resolveLatestPublishedPostForArticle(
-    articleId: string,
-    organizationId: string,
-  ): Promise<Record<string, unknown> | null> {
-    const results = await this.postsService.findAll(
-      {
-        where: {
-          entityArticleId: articleId,
-          isDeleted: false,
-          organizationId: organizationId,
-          ...PUBLISHED_AND_LIVE_WHERE,
-        },
-        orderBy: {
-          createdAt: -1,
-          publicationDate: -1,
-        },
-      },
-      // Only the newest published post is read — never load the whole history.
-      { limit: 1, page: 1 },
-    );
-
-    const [post] =
-      (results.docs as unknown as Record<string, unknown>[] | undefined) ?? [];
-    return post ?? null;
+  /** The card for content on social channels, or none when nothing is measured. */
+  private contentChannelCards(
+    analytics: ContentChannelAnalytics,
+    contentId: string,
+    title: string,
+  ): AgentUiAction[] {
+    if (!analytics.metricsAvailable) return [];
+    const [first] = analytics.channels;
+    if (analytics.channels.length === 1 && first) {
+      return [
+        this.buildPostAnalyticsSnapshotAction({
+          metrics: this.buildEngagementMetrics({
+            avgEngagementRate: first.engagementRate ?? 0,
+            totalComments: first.comments ?? 0,
+            totalImpressions: first.impressions,
+            totalLikes: first.likes ?? 0,
+            totalViews: first.views ?? 0,
+          }),
+          postId: first.postId,
+          title,
+        }),
+      ];
+    }
+    return [contentChannelListCard(analytics, contentId, title)];
   }
 
   /** The metric card shared by every per-item analytics response. */
@@ -272,9 +298,9 @@ export class AgentAnalyticsToolHandler {
    * Analytics for a `contentId` that names an article.
    *
    * An article carries two independent metric sources: its own on-site rollup in
-   * `article_analytics`, and — once distributed — the post analytics of the post
-   * that published it. Both are returned; the post summary heads the metric card
-   * when it exists, because that is where platform engagement lands.
+   * `article_analytics`, and — once distributed — the numbers of each channel it
+   * was posted to. Both are returned; the channels head the metric card when they
+   * have numbers, because that is where platform engagement lands.
    */
   private async buildArticleAnalyticsResult(
     article: Record<string, unknown>,
@@ -295,24 +321,13 @@ export class AgentAnalyticsToolHandler {
         )
       : null;
 
-    const publishedPost = await this.resolveLatestPublishedPostForArticle(
-      contentId,
+    const analytics = await this.readContentChannels(
+      { entityArticleId: contentId },
+      readOptionalString(article.brandId),
       ctx.organizationId,
     );
-    const postId = publishedPost?.id ? String(publishedPost.id) : undefined;
-    const measuredPost = postId
-      ? await this.postAnalyticsService.getPostAnalyticsSummary(
-          postId,
-          ctx.organizationId,
-        )
-      : null;
-    // A post no platform has reported on has no numbers, not zeros.
-    const postSummary =
-      measuredPost && Object.keys(measuredPost.platforms).length > 0
-        ? measuredPost
-        : null;
 
-    if (!postSummary && !articleSummary) {
+    if (!analytics.metricsAvailable && !articleSummary) {
       return {
         creditsUsed: 0,
         data: {
@@ -325,31 +340,19 @@ export class AgentAnalyticsToolHandler {
       };
     }
 
-    const metrics = this.buildEngagementMetrics(
-      postSummary ?? {
-        avgEngagementRate: articleSummary?.avgEngagementRate ?? 0,
-        totalComments: articleSummary?.totalComments ?? 0,
-        totalLikes: articleSummary?.totalLikes ?? 0,
-        totalViews: articleSummary?.totalViews ?? 0,
-      },
-    );
-
+    const title = 'Article analytics snapshot';
     return {
       creditsUsed: 0,
       data: {
         articleId: contentId,
         articleSummary,
         contentId,
-        ...(postId ? { postId, summary: postSummary } : {}),
+        ...(analytics.channels.length > 0 ? analytics : {}),
       },
-      nextActions: [
-        postId
-          ? this.buildPostAnalyticsSnapshotAction({
-              metrics,
-              postId,
-              title: 'Article analytics snapshot',
-            })
-          : {
+      nextActions: analytics.metricsAvailable
+        ? this.contentChannelCards(analytics, contentId, title)
+        : [
+            {
               ctas: [
                 {
                   href: APP_ROUTES.ANALYTICS.OVERVIEW,
@@ -360,14 +363,20 @@ export class AgentAnalyticsToolHandler {
                   label: 'Open articles',
                 },
               ],
-              description:
-                'On-site analytics for this article. It has not been published to a social post yet.',
+              description: analytics.channels.length
+                ? 'On-site analytics for this article. Its social posts have no numbers yet.'
+                : 'On-site analytics for this article. It has not been published to a social post yet.',
               id: `article-analytics-${contentId}-${Date.now()}`,
-              metrics,
-              title: 'Article analytics snapshot',
+              metrics: this.buildEngagementMetrics({
+                avgEngagementRate: articleSummary?.avgEngagementRate ?? 0,
+                totalComments: articleSummary?.totalComments ?? 0,
+                totalLikes: articleSummary?.totalLikes ?? 0,
+                totalViews: articleSummary?.totalViews ?? 0,
+              }),
+              title,
               type: 'analytics_snapshot_card' as const,
             },
-      ],
+          ],
       success: true,
     };
   }
@@ -656,12 +665,13 @@ export class AgentAnalyticsToolHandler {
       const brandId = readOptionalString(ingredient.brandId);
       this.assertResourceScope(ctx, brandId, 'selected content');
 
-      const publishedPost = await this.resolveLatestPublishedPostForIngredient(
-        contentId,
+      const analytics = await this.readContentChannels(
+        { ingredientId: contentId },
+        brandId,
         ctx.organizationId,
       );
 
-      if (!publishedPost?.id) {
+      if (analytics.channels.length === 0) {
         const publishCardResult =
           await this.publishHandler.buildPublishCardResult(
             {
@@ -683,41 +693,14 @@ export class AgentAnalyticsToolHandler {
         };
       }
 
-      const resolvedPostId = String(publishedPost.id);
-      const summary = await this.postAnalyticsService.getPostAnalyticsSummary(
-        resolvedPostId,
-        ctx.organizationId,
-      );
-      if (!Object.keys(summary.platforms).length) {
-        return {
-          creditsUsed: 0,
-          data: {
-            contentId,
-            message: NO_METRICS_MESSAGE,
-            metricsAvailable: false,
-            postId: resolvedPostId,
-            summary: null,
-          },
-          success: true,
-        };
-      }
-      const metrics = this.buildEngagementMetrics(summary);
-
       return {
         creditsUsed: 0,
-        data: {
+        data: { contentId, ...analytics },
+        nextActions: this.contentChannelCards(
+          analytics,
           contentId,
-          metricsAvailable: true,
-          postId: resolvedPostId,
-          summary,
-        },
-        nextActions: [
-          this.buildPostAnalyticsSnapshotAction({
-            metrics,
-            postId: resolvedPostId,
-            title: 'Content analytics snapshot',
-          }),
-        ],
+          'Content analytics snapshot',
+        ),
         success: true,
       };
     }

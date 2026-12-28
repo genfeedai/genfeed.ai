@@ -1,5 +1,6 @@
 import type { ClientService } from '@mcp/services/client.service';
 import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
+import { withCardActions } from '@mcp/ui/card-action-views';
 import { toolDataText } from '@mcp/ui/card-text';
 
 export const ANALYTICS_TOOL_NAMES: ReadonlySet<string> = new Set<string>([
@@ -48,15 +49,19 @@ async function readContentAnalytics(
     );
   }
 
-  return {
-    structuredContent: { data: result.data },
-    content: [
-      {
-        text: `Analytics for ${contentType} (lifetime totals):\n\n${toolDataText(result.data, name)}`,
-        type: 'text' as const,
-      },
-    ],
-  };
+  return withCardActions(
+    {
+      structuredContent: { data: result.data },
+      content: [
+        {
+          text: `Analytics for ${contentType} (lifetime numbers):\n\n${toolDataText(result.data, name, { actions: result.nextActions })}`,
+          type: 'text' as const,
+        },
+      ],
+    },
+    name,
+    result.nextActions,
+  );
 }
 
 export async function handleAnalyticsTool(
