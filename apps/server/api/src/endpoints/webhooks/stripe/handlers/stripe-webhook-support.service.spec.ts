@@ -776,6 +776,27 @@ describe('StripeWebhookSupportService', () => {
       return w;
     }
 
+    // Self-hosted writes the tier itself; the hosted product hands it to the
+    // retention service, whose fake here refuses every change.
+    beforeEach(() => vi.stubEnv('GENFEED_CLOUD', ''));
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('lets a failed hosted tier update reach Stripe, so it sends the event again', async () => {
+      vi.stubEnv('GENFEED_CLOUD', '1');
+      const w = withSettings();
+
+      await expect(
+        w.service.updateOrganizationTierAndModels(
+          'org_1',
+          SubscriptionTier.SCALE,
+          'test',
+        ),
+      ).rejects.toThrow('Unexpected Cloud tier change');
+
+      expect(w.settings).toEqual([{ id: 'os_1', organizationId: 'org_1' }]);
+      expect(w.journal).toEqual([]);
+    });
+
     it('flags that the organization has had credits, then refreshes its caches', async () => {
       const w = withSettings();
 

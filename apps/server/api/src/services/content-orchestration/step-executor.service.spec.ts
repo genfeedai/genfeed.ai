@@ -128,8 +128,22 @@ describe('StepExecutorService', () => {
         } as unknown as AuthorizedMediaUrlService,
       );
     };
-    useLedger();
+    // The hosted product refuses a model without a price.
+    useLedger({ catalogCredits: { [MODEL_KEYS.FAL_LYRIA3_PRO]: 1 } });
   });
+
+  /** These video models have no price, so hosted runs need the organization's key. */
+  const useOwnVideoKey = (): void => {
+    mockByokService.resolveApiKey.mockResolvedValue({ apiKey: 'own-key' });
+  };
+
+  /** This FAL video model has no price: the hosted product refuses it (see the charges below). */
+  const useSelfHosted = (): void => {
+    vi.stubEnv('GENFEED_CLOUD', '');
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+  };
 
   describe('text-to-image', () => {
     it('should route FAL model to FalService.generateImage', async () => {
@@ -188,6 +202,8 @@ describe('StepExecutorService', () => {
   });
 
   describe('image-to-video', () => {
+    beforeEach(useOwnVideoKey);
+
     describe('with authorized media delivery', () => {
       beforeEach(() => {
         mockConfigService.isAuthorizedMediaDeliveryEnabled = true;
@@ -339,6 +355,7 @@ describe('StepExecutorService', () => {
     });
 
     it('should route FAL video model', async () => {
+      useSelfHosted();
       mockFalService.generateVideo.mockResolvedValue({
         url: 'https://fal.ai/video.mp4',
       });
@@ -764,6 +781,8 @@ describe('StepExecutorService', () => {
   });
 
   describe('image-to-video - configuration options', () => {
+    beforeEach(useOwnVideoKey);
+
     it('sends the DoP model key and ignores step sizing the endpoint cannot take', async () => {
       mockHiggsFieldService.generateImageToVideo.mockResolvedValue({
         requestId: 'req-1',
@@ -904,7 +923,10 @@ describe('StepExecutorService', () => {
   });
 
   describe('image-to-video - FAL with step prompt', () => {
+    beforeEach(useOwnVideoKey);
+
     it('should pass step prompt to FAL service', async () => {
+      useSelfHosted();
       mockFalService.generateVideo.mockResolvedValue({
         url: 'https://fal.ai/video.mp4',
       });
