@@ -4,8 +4,10 @@ import type {
   McpCardAccount,
   McpCardAction,
   McpCardFact,
+  McpCardPost,
   McpCardScheduleReview,
   McpCardScheduleReviewChannel,
+  McpCardStatTone,
 } from '@mcp/shared/interfaces/mcp-app.interface';
 import { readComposer, readGeneration } from '@mcp/ui/card-composer-data';
 import { record, safeUrl, text } from '@mcp/ui/card-urls';
@@ -18,6 +20,8 @@ import { record, safeUrl, text } from '@mcp/ui/card-urls';
 const CARDS_MAX = SCHEDULED_RELEASE_BATCH_MAX + 1;
 /** Slides drawn on one card: the longest carousel a platform takes. */
 export const CARD_MEDIA_MAX = 35;
+/** Posts listed on one card. */
+const POSTS_MAX = 10;
 /** Settings and holds listed on one reviewed post, so none is hidden. */
 const REVIEW_LINES_MAX = 200;
 /** Colours reach a style attribute, so only plain hex passes. */
@@ -107,22 +111,8 @@ function card(value: unknown): McpCard | undefined {
                   : {}),
               },
             ];
-          if (
-            item.kind === 'follow_up' &&
-            text(item.label) &&
-            text(item.prompt)
-          )
-            return [
-              {
-                ...(item.isIndependent === true
-                  ? { isIndependent: true as const }
-                  : {}),
-                kind: 'follow_up',
-                label: text(item.label).slice(0, 40),
-                prompt: text(item.prompt).slice(0, 600),
-              },
-            ];
-          return [];
+          const followUp = readFollowUp(item);
+          return followUp ? [followUp] : [];
         })
       : undefined,
     linkLabel: text(row.linkLabel) || undefined,
@@ -186,6 +176,7 @@ function card(value: unknown): McpCard | undefined {
             : [];
         })
       : undefined,
+    posts: readPosts(row.posts),
     scheduleReview: readScheduleReview(row.scheduleReview),
     isPending: row.isPending === true,
     progress:
@@ -194,6 +185,62 @@ function card(value: unknown): McpCard | undefined {
         : undefined,
     stage: text(row.stage),
   };
+}
+function readTone(value: unknown): McpCardStatTone | undefined {
+  return value === 'info' || value === 'success' ? value : undefined;
+}
+function readFollowUp(value: unknown) {
+  const item = record(value);
+  if (item.kind !== 'follow_up' || !text(item.label) || !text(item.prompt))
+    return undefined;
+  return {
+    ...(item.isIndependent === true ? { isIndependent: true as const } : {}),
+    kind: 'follow_up' as const,
+    label: text(item.label).slice(0, 40),
+    prompt: text(item.prompt).slice(0, 600),
+  };
+}
+function readPosts(value: unknown): McpCardPost[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.slice(0, POSTS_MAX).map((entry, index): McpCardPost => {
+    const item = record(entry);
+    const cover = record(item.cover);
+    const coverUrl = safeUrl(cover.url);
+    const multiple = record(item.multiple);
+    const platform = text(record(item.account).platform);
+    return {
+      account:
+        readAccount(item.account, platform) ??
+        (platform ? { platform } : undefined),
+      actions: (Array.isArray(item.actions) ? item.actions : [])
+        .slice(0, 2)
+        .flatMap((action) => readFollowUp(action) ?? []),
+      cover: coverUrl
+        ? { kind: cover.kind === 'video' ? 'video' : 'image', url: coverUrl }
+        : undefined,
+      date: text(item.date) || undefined,
+      details: strings(item.details),
+      id: text(item.id) || `post-${index}`,
+      linkLabel: text(item.linkLabel) || undefined,
+      multiple: text(multiple.value)
+        ? { tone: readTone(multiple.tone), value: text(multiple.value) }
+        : undefined,
+      stats: (Array.isArray(item.stats) ? item.stats : []).flatMap((entry) => {
+        const stat = record(entry);
+        return text(stat.label) && text(stat.value)
+          ? [
+              {
+                label: text(stat.label),
+                tone: readTone(stat.tone),
+                value: text(stat.value),
+              },
+            ]
+          : [];
+      }),
+      text: text(item.text),
+      url: safeUrl(item.url),
+    };
+  });
 }
 function readFacts(value: unknown, limit: number): McpCardFact[] | undefined {
   if (!Array.isArray(value)) return undefined;

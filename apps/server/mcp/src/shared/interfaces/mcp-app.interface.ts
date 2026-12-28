@@ -119,7 +119,7 @@ interface McpResolveApprovalAction {
 }
 
 /** Sends a follow-up in the conversation about this result: vary it, animate it, schedule it. */
-interface McpFollowUpAction {
+export interface McpFollowUpAction {
   kind: 'follow_up';
   /** Stays available after another button of the card was sent. */
   isIndependent?: true;
@@ -215,6 +215,31 @@ export interface McpCardGeneration {
   samples: McpCardMedia[];
 }
 
+/** Colour of a number that stands out, with the limits the app uses. */
+export type McpCardStatTone = 'info' | 'success';
+
+/** One row of a list: a post with its numbers, a news story, a post to review. */
+export interface McpCardPost {
+  account?: McpCardAccount;
+  /** What this row can start in the conversation. */
+  actions?: McpFollowUpAction[];
+  /** Its picture, or the video whose first frame stands for it. */
+  cover?: { kind: 'image' | 'video'; url: string };
+  /** ISO time it was posted. */
+  date?: string;
+  /** Short facts after the account: whose post it is, its source, its state. */
+  details?: string[];
+  id: string;
+  /** What the link opens, for a screen reader. */
+  linkLabel?: string;
+  /** How far it beat the creator's usual post ("8.4x"). */
+  multiple?: { tone?: McpCardStatTone; value: string };
+  /** The numbers the platform reported, already formatted. */
+  stats: { label: string; tone?: McpCardStatTone; value: string }[];
+  text: string;
+  url?: string;
+}
+
 export interface McpCard {
   id: string;
   title: string;
@@ -250,6 +275,8 @@ export interface McpCard {
   promptFacts?: McpCardFact[];
   /** Headline figures of a summary card, above its facts. */
   metrics?: McpCardMetric[];
+  /** Posts, stories or review items of a summary card, one row each. */
+  posts?: McpCardPost[];
   /** Media kinds attached to a post (image, video, audio), in order. */
   attachments?: McpMediaKind[];
   author?: McpCardAuthor;

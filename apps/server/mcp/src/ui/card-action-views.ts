@@ -24,25 +24,38 @@ import type {
   AgentBriefCardAction,
   AgentCompletionSummaryCardAction,
   AgentOAuthConnectCardAction,
+  AgentPostListCardAction,
+  AgentReviewGateCardAction,
   AgentStudioProjectCardAction,
+  AgentSummaryItem,
   AgentUiAction,
   AgentUiActionCta,
   AgentVersionsCardAction,
   AgentWhatWorkedCardAction,
   AgentWhatWorkedItem,
 } from '@genfeedai/contracts/interfaces';
+import {
+  multipleBadge,
+  viewsBadge,
+} from '@genfeedai/helpers/analytics/outlier-badges.helper';
+import {
+  formatCompactNumber,
+  formatOutlierMultiple,
+} from '@genfeedai/helpers/formatting/format/format.helper';
 import { getPublicAppUrl } from '@mcp/mcp/setup-page';
 import { workflowReview } from '@mcp/services/mcp-workflow-review.util';
 import type {
   McpCard,
   McpCardFact,
-  McpCardMedia,
   McpCardMetric,
+  McpCardPost,
+  McpCardStatTone,
   McpCardView,
 } from '@mcp/shared/interfaces/mcp-app.interface';
 import {
   approvalButtons,
   channelLabel,
+  chips,
   fact,
   formatAmount,
   record,
@@ -231,7 +244,23 @@ function snapshotMetrics(value: unknown): McpCardMetric[] {
   });
 }
 
-/** Trends and the review queue answer with a summary: what was read and the top lines. */
+/** One story or post a summary lists, as a row. */
+function listedItem(item: AgentSummaryItem): McpCardPost {
+  const coverUrl = safeCardUrl(item.imageUrl ?? '');
+  const url = appLink(item.href);
+  return {
+    ...(item.platform ? { account: { platform: item.platform } } : {}),
+    ...(coverUrl ? { cover: { kind: 'image' as const, url: coverUrl } } : {}),
+    ...(item.date ? { date: item.date } : {}),
+    details: item.details ?? [],
+    id: item.id,
+    stats: [],
+    text: item.title,
+    ...(url ? { linkLabel: `Open ${item.title.slice(0, 80)}`, url } : {}),
+  };
+}
+
+/** A summary: what was read in a sentence, then what was found as rows. */
 function summaryActionCard(action: AgentCompletionSummaryCardAction): McpCard {
   const bullets = (action.outcomeBullets ?? []).map((line) => `• ${line}`);
   return summaryCard(action.title, [], {
@@ -240,6 +269,7 @@ function summaryActionCard(action: AgentCompletionSummaryCardAction): McpCard {
       .join('\n')
       .slice(0, 4000),
     id: action.id,
+    ...(action.items?.length ? { posts: action.items.map(listedItem) } : {}),
     ...linkOf(action.primaryCta),
   });
 }
@@ -283,127 +313,204 @@ function oauthCards(action: AgentOAuthConnectCardAction): McpCard[] {
   ];
 }
 
-/** A count the platform did not report says so; it is never shown as zero. */
-function reportedMetric(label: string, value: number | undefined) {
-  return {
-    label,
-    value: value === undefined ? 'Unavailable' : formatAmount(value),
-  };
+/** The post's own Library file, or the platform's cover picture of it. */
+function postCover(item: AgentWhatWorkedItem): McpCardPost['cover'] {
+  const url = safeCardUrl(item.media?.url ?? item.coverUrl ?? '');
+  return url ? { kind: item.media?.kind ?? 'image', url } : undefined;
 }
 
-/** The post's own Library file, or the platform's cover picture of it. */
-function whatWorkedMedia(item: AgentWhatWorkedItem): McpCardMedia[] {
-  if (item.media) {
-    const url = safeCardUrl(item.media.url ?? '');
-    return [
-      {
-        id: item.media.ingredientId,
-        kind: item.media.kind,
-        ...(url ? { url } : {}),
-      },
-    ];
-  }
-  const coverUrl = safeCardUrl(item.coverUrl ?? '');
-  return coverUrl
-    ? [{ id: `${item.id}-cover`, kind: 'image', url: coverUrl }]
-    : [];
+/** The app's colour for a number, or none when it does not stand out. */
+function standOut(
+  variant: 'info' | 'secondary' | 'success',
+): McpCardStatTone | undefined {
+  return variant === 'secondary' ? undefined : variant;
 }
 
 /**
- * What worked: one card per post, showing the post itself with its media,
- * author and numbers. "Use as reference" and "Analyze" send the same prompts the
- * app's card sends. With
- * nothing to show, one card says so and offers to carry on without one.
+ * How often a post was seen, in the platform's own terms. X counts views for
+ * video only, so a text post there has impressions; they are never called views.
  */
-function whatWorkedCards(action: AgentWhatWorkedCardAction): McpCard[] {
+function reachStat({
+  impressions,
+  views,
+}: AgentWhatWorkedItem): McpCardPost['stats'] {
+  if (!views && impressions) {
+    return [{ label: 'impressions', value: formatCompactNumber(impressions) }];
+  }
+  if (views === undefined) return [];
+  const { value, variant } = viewsBadge(views);
+  const tone = standOut(variant);
+  return [
+    { label: views === 1 ? 'view' : 'views', ...(tone ? { tone } : {}), value },
+  ];
+}
+
+/** The numbers a post has, in reading order. One the platform did not report is left out. */
+function postStats(item: AgentWhatWorkedItem): McpCardPost['stats'] {
+  const isRepost = item.platform.toLowerCase() === 'twitter';
+  const counts: [string, number | undefined][] = [
+    ['like', item.likes],
+    ['comment', item.comments],
+    [isRepost ? 'repost' : 'share', item.shares],
+    ['save', item.saves],
+  ];
+  return [
+    ...reachStat(item),
+    ...counts.flatMap(([label, value]) =>
+      value === undefined
+        ? []
+        : [
+            {
+              label: value === 1 ? label : `${label}s`,
+              value: formatCompactNumber(value),
+            },
+          ],
+    ),
+    ...(item.averageWatchSeconds === undefined
+      ? []
+      : [
+          {
+            label: 'average watch',
+            value: `${Math.round(item.averageWatchSeconds)}s`,
+          },
+        ]),
+  ];
+}
+
+/** A post as a row: who posted it, its text, picture, numbers and link. */
+function listedPost(item: AgentWhatWorkedItem): McpCardPost {
+  const cover = postCover(item);
+  const url = safeCardUrl(item.url ?? '');
+  const multiple =
+    item.multiple === undefined ? undefined : multipleBadge(item.multiple);
+  const tone = multiple && standOut(multiple.variant);
+  const who = item.author?.name || item.author?.handle;
+  return {
+    account: { ...item.author, platform: item.platform },
+    ...(cover ? { cover } : {}),
+    ...(item.postedAt ? { date: item.postedAt } : {}),
+    id: item.id,
+    ...(multiple
+      ? { multiple: { ...(tone ? { tone } : {}), value: multiple.value } }
+      : {}),
+    stats: postStats(item),
+    text: item.title,
+    ...(url
+      ? {
+          linkLabel: `Open ${who ? `the post by ${who}` : 'the post'} on ${channelLabel(item.platform)}`,
+          url,
+        }
+      : {}),
+  };
+}
+
+/** Posts with their numbers in one card, then the topics and openings around them. */
+function postListCard(action: AgentPostListCardAction): McpCard {
+  const openings = (action.openings ?? []).map(
+    ({ creatorCount, formula, multiple }) =>
+      `${formula} (${creatorCount} creators, ${formatOutlierMultiple(multiple)} their usual views)`,
+  );
+  return summaryCard(
+    action.title,
+    [
+      ...chips(
+        'Topics now',
+        (action.topics ?? []).map(({ label }) => label),
+      ),
+      ...fact('Openings that work', openings.join('\n')),
+    ],
+    {
+      description:
+        (action.posts.length ? action.description : action.emptyText) ?? '',
+      id: action.id,
+      posts: action.posts.map(listedPost),
+      ...linkOf(action.primaryCta),
+    },
+  );
+}
+
+/**
+ * What worked: the brand's best posts and the strongest ones of other
+ * creators in one list. "Use as reference" and "Analyze" on each row send the
+ * same prompts the app's card sends. With nothing to show, the card says so
+ * and offers to carry on without a reference.
+ */
+function whatWorkedCard(action: AgentWhatWorkedCardAction): McpCard {
   if (action.items.length === 0) {
-    return [
-      summaryCard('Nothing to learn from yet', [], {
+    return summaryCard('Nothing to learn from yet', [], {
+      actions: [
+        {
+          kind: 'follow_up',
+          label: WHAT_WORKED_CONTINUE_WITHOUT_LABEL,
+          prompt: WHAT_WORKED_CONTINUE_WITHOUT_PROMPT,
+        },
+      ],
+      description: `None of your posts in the last ${action.periodDays} days match, and no other creator's post does either.`,
+      id: action.id,
+    });
+  }
+  const platform = action.platform
+    ? ` on ${channelLabel(action.platform)}`
+    : '';
+  return summaryCard(`What worked${platform}`, [], {
+    description: `Your best posts of the last ${action.periodDays} days, and posts by others that beat their usual views. Pick one as the reference for what comes next.`,
+    id: action.id,
+    posts: action.items.map((item): McpCardPost => {
+      const pick = { id: item.id, source: item.source };
+      return {
+        ...listedPost(item),
         actions: [
           {
-            kind: 'follow_up',
-            label: WHAT_WORKED_CONTINUE_WITHOUT_LABEL,
-            prompt: WHAT_WORKED_CONTINUE_WITHOUT_PROMPT,
+            label: WHAT_WORKED_REFERENCE_LABEL,
+            prompt: buildWhatWorkedReferencePrompt(pick),
           },
-        ],
-        description: `None of your posts in the last ${action.periodDays} days match, and the outlier library has nothing for it.`,
-        id: action.id,
-      }),
-    ];
-  }
-  return action.items.map((item) => {
-    const pick = { id: item.id, source: item.source };
-    const url = safeCardUrl(item.url ?? '');
-    const media = whatWorkedMedia(item);
-    const actions = [
-      {
-        label: WHAT_WORKED_REFERENCE_LABEL,
-        prompt: buildWhatWorkedReferencePrompt(pick),
-      },
-      {
-        label: WHAT_WORKED_ANALYZE_LABEL,
-        prompt: buildWhatWorkedAnalyzePrompt(pick),
-      },
-    ].flatMap(({ label, prompt }) =>
-      prompt
-        ? [
-            {
-              isIndependent: true as const,
-              kind: 'follow_up' as const,
-              label,
-              prompt,
-            },
-          ]
-        : [],
-    );
-    const authorName = item.author?.name || item.author?.handle;
-    return {
-      ...(actions.length ? { actions } : {}),
-      ...(item.author
-        ? {
-            author: {
-              ...(item.author.avatarUrl
-                ? { avatarUrl: item.author.avatarUrl }
-                : {}),
-              ...(item.author.handle ? { handle: item.author.handle } : {}),
-              // A creator known only by handle is still that creator.
-              ...(authorName ? { name: authorName } : {}),
-            },
-          }
-        : {}),
-      date: item.postedAt ?? '',
-      description: item.title,
-      id: `${action.id}-${item.source}-${item.id}`,
-      kind: 'post' as const,
-      ...(media.length ? { media } : {}),
-      metrics: [
-        { ...reportedMetric('Views', item.views), isPrimary: true },
-        reportedMetric('Likes', item.likes),
-        reportedMetric('Comments', item.comments),
-        reportedMetric('Reposts', item.shares),
-        reportedMetric('Saves', item.saves),
-        ...(item.multiple !== undefined
-          ? [
-              {
-                label: 'Vs. typical post',
-                value: `${formatAmount(item.multiple)}×`,
-              },
-            ]
-          : item.averageWatchSeconds !== undefined
+          {
+            label: WHAT_WORKED_ANALYZE_LABEL,
+            prompt: buildWhatWorkedAnalyzePrompt(pick),
+          },
+        ].flatMap(({ label, prompt }) =>
+          prompt
             ? [
                 {
-                  label: 'Avg. watch time',
-                  value: `${item.averageWatchSeconds}s`,
+                  isIndependent: true as const,
+                  kind: 'follow_up' as const,
+                  label,
+                  prompt,
                 },
               ]
-            : []),
-      ],
-      platform: item.platform,
-      status: 'published',
-      title: item.source === 'own' ? 'Your post' : 'Outlier',
-      ...(url ? { linkLabel: 'Open post', url } : {}),
-    };
+            : [],
+        ),
+        ...(item.source === 'own' ? { details: ['Your post'] } : {}),
+        id: `${action.id}-${item.source}-${item.id}`,
+      };
+    }),
   });
+}
+
+/** Workflow runs waiting for a decision. The review page takes it, not the card. */
+function reviewGateCard(action: AgentReviewGateCardAction): McpCard[] {
+  const items = action.items ?? [];
+  if (!items.length) return [];
+  const url = appLink(APP_ROUTES.PUBLISHING.APPROVALS);
+  return [
+    summaryCard('Workflows waiting for you', [], {
+      description: 'Each run stops here until someone approves or rejects it.',
+      id: action.id,
+      posts: items.map((item): McpCardPost => {
+        const coverUrl = safeCardUrl(item.previewUrl ?? '');
+        return {
+          ...(coverUrl
+            ? { cover: { kind: 'image' as const, url: coverUrl } }
+            : {}),
+          details: item.type ? [item.type] : [],
+          id: item.id,
+          stats: [],
+          text: item.title ?? 'Workflow review',
+        };
+      }),
+      ...(url ? { linkLabel: 'Open reviews', url } : {}),
+    }),
+  ];
 }
 
 /** The brief as the bar shows it: scenes as the prompt, the rest as one line. */
@@ -646,8 +753,12 @@ function cardOf(action: AgentUiAction): McpCard[] {
       return oauthCards(action);
     case 'studio_project_card':
       return [projectCard(action)];
+    case 'review_gate_card':
+      return reviewGateCard(action);
+    case 'post_list_card':
+      return [postListCard(action)];
     case 'what_worked_card':
-      return whatWorkedCards(action);
+      return [whatWorkedCard(action)];
     case 'brief_card':
       return briefCards(action);
     case 'versions_card':

@@ -84,6 +84,60 @@ describe('cards of operations with no card of their own', () => {
     expect(shownText(view)).not.toMatch(/vendor|example\.com|_|<p>/);
   });
 
+  it('names platforms the way people do, also inside a nested value', () => {
+    const [card] =
+      buildCardView('get_newsletter_results', {
+        byPlatform: { linkedin: 3, twitter: 40 },
+        timeRange: '7d',
+      })?.cards ?? [];
+
+    expect(card.facts).toEqual([
+      { label: 'By platform: LinkedIn', value: '3' },
+      { label: 'By platform: X', value: '40' },
+      { label: 'Period', value: 'Last 7 days' },
+    ]);
+  });
+
+  it('leads a conversation and an approval with who and what', () => {
+    const [conversation] =
+      buildCardView('get_social_conversations', [
+        {
+          inboundSequence: 14,
+          isInboxVisible: true,
+          latestMessageText: 'Do you ship to Norway?',
+          participantHandle: 'maya_makes',
+          participantName: 'Maya Lind',
+          platform: 'twitter',
+          status: 'open',
+          unreadCount: 2,
+        },
+      ])?.cards ?? [];
+    expect(conversation).toMatchObject({
+      description: 'Do you ship to Norway?',
+      facts: [
+        { label: 'Handle', value: '@maya_makes' },
+        { label: 'Unread', value: '2' },
+      ],
+      title: 'Maya Lind',
+    });
+
+    const [approval] =
+      buildCardView('get_inbox', [
+        {
+          actionSummary: 'Schedule a post for Friday',
+          actionTitle: 'Schedule post',
+          brandLabel: 'North Peak',
+          sourceLabel: 'schedule_release',
+          status: 'pending',
+        },
+      ])?.cards ?? [];
+    expect(approval).toMatchObject({
+      description: 'Schedule a post for Friday',
+      facts: [{ label: 'Brand', value: 'North Peak' }],
+      title: 'Schedule post',
+    });
+  });
+
   it('keeps the full total and at most 24 cards of a long list', () => {
     const projects = Array.from({ length: 30 }, (_, index) => ({
       name: `Project ${index}`,

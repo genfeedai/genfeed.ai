@@ -22,11 +22,20 @@ const context: ToolExecutionContext = {
 
 describe('AgentProactiveToolHandler', () => {
   it('reads latest real analytics scoped to the calling strategy and brand', async () => {
+    const readPostFaces = vi
+      .fn()
+      .mockResolvedValue(
+        new Map([['post-1', { author: { handle: 'northpeak' } }]]),
+      );
     const findMany = vi.fn().mockResolvedValue([
       {
         postId: 'post-1',
         platform: 'INSTAGRAM',
-        post: { description: 'Hook' },
+        post: {
+          description: '<p>Hook</p>',
+          publicationDate: new Date('2026-12-20T10:00:00.000Z'),
+          url: 'https://www.instagram.com/p/1',
+        },
         totalLikes: 8,
         totalComments: 2,
         totalShares: 3,
@@ -36,7 +45,7 @@ describe('AgentProactiveToolHandler', () => {
       {
         postId: 'post-2',
         platform: 'TWITTER',
-        post: { description: 'Text post' },
+        post: { description: 'Text post', publicationDate: null, url: null },
         impressions: 120,
         totalLikes: 3,
         totalComments: 0,
@@ -52,6 +61,7 @@ describe('AgentProactiveToolHandler', () => {
       undefined,
       undefined,
       { postAnalytics: { findMany } } as never,
+      { readPostFaces } as never,
     );
     const result = await handler.analyzePerformance(
       { days: 7 },
@@ -88,12 +98,37 @@ describe('AgentProactiveToolHandler', () => {
             id: 'post-2',
             engagement: 3,
             impressions: 120,
-            views: 0,
+            // X gave no view count: that is not zero views.
+            views: null,
             platform: 'twitter',
           },
         ],
       },
+      nextActions: [
+        {
+          description:
+            '2 posts: 1 on Instagram and 1 on X. Ranked by likes, comments, shares and saves.',
+          posts: [
+            {
+              author: { handle: 'northpeak' },
+              id: 'post-1',
+              postedAt: '2026-12-20T10:00:00.000Z',
+              title: 'Hook',
+              url: 'https://www.instagram.com/p/1',
+              views: 200,
+            },
+            { id: 'post-2', impressions: 120, likes: 3, title: 'Text post' },
+          ],
+          title: 'Top posts, last 7 days',
+          type: 'post_list_card',
+        },
+      ],
     });
+    const [card] = result.nextActions ?? [];
+    expect((card as { posts: { views?: number }[] }).posts[1].views).toBe(
+      undefined,
+    );
+    expect(readPostFaces).toHaveBeenCalledWith('org-1', ['post-1', 'post-2']);
     await expect(
       handler.analyzePerformance({ days: -1 }, context),
     ).resolves.toMatchObject({ success: false });

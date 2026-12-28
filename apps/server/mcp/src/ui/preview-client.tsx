@@ -478,6 +478,7 @@ function CardPreview({
   resolvedApprovals,
   leftOutPosts,
   followUpState,
+  followUps,
   isActionPending = false,
   onAction,
   onToggleLeaveOut,
@@ -529,6 +530,7 @@ function CardPreview({
         bridge={bridge}
         isActionPending={isActionPending}
         followUpState={followUpState}
+        followUps={followUps}
         isSelected={Boolean(selectedId) && current.id === selectedId}
         onAction={onAction}
         resolvedDecision={
@@ -1533,8 +1535,11 @@ function Preview({ result, notice, bridge }: PreviewProps) {
                   resolvedApprovals={resolvedApprovals}
                   leftOutPosts={leftOutPosts}
                   followUpState={followUps.get(item.id)}
+                  followUps={followUps}
                   isActionPending={Boolean(pendingBrandId)}
-                  onAction={(action) => runAction(action, item.id)}
+                  onAction={(action, rowId) =>
+                    runAction(action, rowId ?? item.id)
+                  }
                   onToggleLeaveOut={toggleLeaveOut}
                 />
               </CardBoundary>
