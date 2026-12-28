@@ -13,6 +13,7 @@ import {
   toSafeFailureReason,
 } from '@api/collections/contexts/services/knowledge-source-ingest.service';
 import { KNOWLEDGE_SOURCE_MAX_BYTES } from '@api/collections/contexts/utils/extract-source-text.util';
+import { MAX_FOR_EACH_ITEMS } from '@api/collections/workflows/system-workflow-for-each.util';
 import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
 import type { Row } from '@api/shared/testing/in-memory-tables';
 import {
@@ -746,7 +747,7 @@ describe('KnowledgeSourceIngestService', () => {
         }),
       );
 
-    it('finds each version in use that is not ready, oldest first', async () => {
+    it('finds each version in use that is not ready, the longest untouched first', async () => {
       const add = async (
         columns: Row,
         dto: Partial<CreateKnowledgeSourceDto> = {},
@@ -778,6 +779,31 @@ describe('KnowledgeSourceIngestService', () => {
         organizationId: ORG,
         sourceId: waiting.sourceId,
       });
+    });
+
+    it('fills one run and leaves the rest for the next, even when all fail', async () => {
+      await capturePage();
+      const [source] = world.rows('knowledgeSource');
+      const [version] = world.rows('knowledgeSourceVersion');
+      for (let index = 1; index <= MAX_FOR_EACH_ITEMS; index += 1) {
+        world.seed('knowledgeSource', { ...source, id: `s${index}` });
+        world.seed('knowledgeSourceVersion', {
+          ...version,
+          id: `v${index}`,
+          sourceId: `s${index}`,
+        });
+      }
+      web.status = 500;
+
+      const first = await scan();
+      vi.setSystemTime(Date.now() + 1000);
+      for (const request of first.queued) await ingest(request);
+      const second = await scan();
+
+      expect(first.queued).toHaveLength(MAX_FOR_EACH_ITEMS);
+      expect(second.queued).toHaveLength(MAX_FOR_EACH_ITEMS);
+      const tried = first.queued.map(({ versionId }) => versionId);
+      expect(tried).not.toContain(second.queued[0].versionId);
     });
 
     it('is for admins', async () => {
