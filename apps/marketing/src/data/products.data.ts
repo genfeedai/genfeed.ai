@@ -48,6 +48,8 @@ export interface Product {
   }[];
   relatedProducts: string[];
   cta: string;
+  /** The CTA opens the agent connect dialog instead of sign-up. */
+  opensAgentConnect?: boolean;
   /** Final-CTA body copy, authored per product. Defaults to a generic line. */
   ctaBody?: string;
   githubUrl?: string;
@@ -295,6 +297,7 @@ export const products: Product[] = [
     icon: '',
     integrations: ['ChatGPT', 'OpenAI API'],
     name: 'ChatGPT Integration',
+    opensAgentConnect: true,
     pricing: {
       recommended: 'pro',
       why: 'Included on every plan with per-minute API rate limits. Spend credits only on what you generate.',
@@ -408,6 +411,7 @@ export const products: Product[] = [
       'Grok Bot',
     ],
     name: 'MCP Server',
+    opensAgentConnect: true,
     pricing: {
       recommended: 'pro',
       why: 'MCP access comes with every plan. Tool calls have no usage cap, only a standard per-minute rate limit; agents spend credits on what they generate.',

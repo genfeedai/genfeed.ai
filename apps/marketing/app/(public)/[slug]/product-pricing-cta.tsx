@@ -6,12 +6,14 @@ import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
-import ButtonRequestAccess from '@web-components/buttons/request-access/button-request-access/ButtonRequestAccess';
 import Link from 'next/link';
+
+import ProductCTAButton from './product-cta-button';
 
 type Props = {
   cta: Product['cta'];
   githubUrl: Product['githubUrl'];
+  opensAgentConnect: Product['opensAgentConnect'];
   pricing: Product['pricing'];
   status: Product['status'];
 };
@@ -19,6 +21,7 @@ type Props = {
 export default function ProductPricingCTA({
   cta,
   githubUrl,
+  opensAgentConnect,
   pricing,
   status,
 }: Props) {
@@ -37,9 +40,9 @@ export default function ProductPricingCTA({
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
           {status && githubUrl ? (
             <>
-              <ButtonRequestAccess
-                label={cta}
-                variant={ButtonVariant.DEFAULT}
+              <ProductCTAButton
+                cta={cta}
+                opensAgentConnect={opensAgentConnect}
               />
               <Button
                 variant={ButtonVariant.SECONDARY}
@@ -69,9 +72,9 @@ export default function ProductPricingCTA({
             </Button>
           ) : (
             <>
-              <ButtonRequestAccess
-                label={cta}
-                variant={ButtonVariant.DEFAULT}
+              <ProductCTAButton
+                cta={cta}
+                opensAgentConnect={opensAgentConnect}
               />
               <Button
                 variant={ButtonVariant.SECONDARY}

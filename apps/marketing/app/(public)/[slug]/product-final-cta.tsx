@@ -6,16 +6,17 @@ import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
-import ButtonRequestAccess from '@web-components/buttons/request-access/button-request-access/ButtonRequestAccess';
 import Link from 'next/link';
 
 import { GitHubLink } from './github-link';
+import ProductCTAButton from './product-cta-button';
 
 type Props = {
   cta: Product['cta'];
   ctaBody?: Product['ctaBody'];
   githubUrl: Product['githubUrl'];
   name: Product['name'];
+  opensAgentConnect: Product['opensAgentConnect'];
   status: Product['status'];
 };
 
@@ -24,6 +25,7 @@ export default function ProductFinalCTA({
   ctaBody,
   githubUrl,
   name,
+  opensAgentConnect,
   status,
 }: Props) {
   const bodyText = ctaBody ?? `Get started with ${name} on Genfeed.`;
@@ -40,7 +42,10 @@ export default function ProductFinalCTA({
         <div className="flex flex-col sm:flex-row items-center gap-4 justify-center">
           {status && githubUrl ? (
             <>
-              <ButtonRequestAccess label={cta} />
+              <ProductCTAButton
+                cta={cta}
+                opensAgentConnect={opensAgentConnect}
+              />
               <GitHubLink href={githubUrl} variant={ButtonVariant.GHOST}>
                 View Source
               </GitHubLink>
@@ -52,6 +57,8 @@ export default function ProductFinalCTA({
                 View on GitHub →
               </Link>
             </Button>
+          ) : opensAgentConnect ? (
+            <ProductCTAButton cta={cta} opensAgentConnect={opensAgentConnect} />
           ) : (
             <Link
               href={getAppSignUpUrl()}
