@@ -7,6 +7,7 @@ import {
   assertYoutubeMemberApproval,
   YoutubeMemberApprovalRequiredException,
 } from '@api/publish-approvals/youtube-member-approval';
+import { createMemberTables } from '@api/shared/testing/member-tables.fixture';
 import {
   ActionOrigin,
   CredentialPlatform,
@@ -147,6 +148,11 @@ function createService(platform: CredentialPlatform) {
     update: vi.fn().mockResolvedValue(makePost(platform)),
   };
   const prisma = {
+    ...createMemberTables({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      userId: 'user-1',
+    }).delegates,
     $transaction: vi.fn(async (callback) =>
       callback({ post, publishApproval }),
     ),
@@ -298,10 +304,11 @@ describe('PublishApprovalsService YouTube claim', () => {
         credential: {
           findFirst: vi.fn().mockResolvedValue({ id: 'credential-1' }),
         },
-        member: { findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }) },
-        organization: {
-          findFirst: vi.fn().mockResolvedValue({ userId: 'user-1' }),
-        },
+        ...createMemberTables({
+          brandId: 'brand-1',
+          organizationId: 'org-1',
+          userId: 'user-1',
+        }).delegates,
         post: {
           findFirst: vi
             .fn()
