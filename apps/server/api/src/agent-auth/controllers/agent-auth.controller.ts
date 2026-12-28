@@ -18,6 +18,7 @@ import {
   RolesDecorator,
 } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { UnclaimedAgentAccess } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -68,6 +69,7 @@ export class AgentAuthController {
       : this.agentAuthService.register(dto);
   }
 
+  @WithoutBrandLimit('own-account')
   @Post('payment')
   @UnclaimedAgentAccess()
   @UseGuards(RolesGuard)
@@ -109,6 +111,7 @@ export class AgentAuthController {
     return this.agentAuthService.inspectClaim(dto);
   }
 
+  @WithoutBrandLimit('own-account')
   @Post('claim/complete')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiBearerAuth()
@@ -153,6 +156,7 @@ export class AgentAuthController {
     return this.agentSignupClaimService.sendLink(dto);
   }
 
+  @WithoutBrandLimit('own-account')
   @AnyMemberWrite()
   @Post('signup/claim/complete')
   @RequiredScopes(ApiKeyScope.ADMIN)

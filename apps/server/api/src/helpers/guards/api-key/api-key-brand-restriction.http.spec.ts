@@ -63,6 +63,7 @@ interface StoredRecord {
 interface RecordWhere {
   brandId: { not?: null; notIn: string[] };
   id: { in: string[] };
+  NOT?: unknown;
   OR: Array<{ isDeleted: boolean }>;
   organizationId: string;
 }
@@ -79,7 +80,12 @@ const OWN_POST = record('ownpost', OWN_BRAND);
 const SIBLING_POST = record('siblingpost', SIBLING_BRAND);
 const SIBLING_INGREDIENT = record('siblingingredient', SIBLING_BRAND);
 const SHARED_INGREDIENT = record('sharedingredient', null);
+const SIBLING_ACCOUNT = record('siblingaccount', SIBLING_BRAND);
+const UNBRANDED_ACCOUNT = record('unbrandedaccount', null);
 const TRASHED_INGREDIENT = record('trashedingredient', SIBLING_BRAND, true);
+
+/** The other brand's picture of a character it shares. */
+const SHARED_PICTURE = record('sharedpicture', SIBLING_BRAND);
 
 function table(rows: StoredRecord[]) {
   return {
@@ -87,6 +93,7 @@ function table(rows: StoredRecord[]) {
       rows.find(
         (row) =>
           where.id.in.includes(row.id) &&
+          !(where.NOT && row === SHARED_PICTURE) &&
           row.organizationId === where.organizationId &&
           where.OR.some((arm) => arm.isDeleted === row.isDeleted) &&
           !(row.brandId === null && where.brandId.not === null) &&
@@ -140,9 +147,11 @@ const fakePrisma = {
       return id ? { id } : null;
     },
   },
+  credential: table([SIBLING_ACCOUNT, UNBRANDED_ACCOUNT]),
   ingredient: table([
     SIBLING_INGREDIENT,
     SHARED_INGREDIENT,
+    SHARED_PICTURE,
     TRASHED_INGREDIENT,
   ]),
   post: table([OWN_POST, SIBLING_POST]),
@@ -423,6 +432,20 @@ describe('API keys limited to some brands', () => {
       { ids: [TRASHED_INGREDIENT.id] },
       'Ingredient',
     ],
+    [
+      'an account field',
+      'post',
+      '/images',
+      { credentialId: SIBLING_ACCOUNT.id },
+      'Credential',
+    ],
+    [
+      'an account filter',
+      'get',
+      `/images?credentialId=${SIBLING_ACCOUNT.id}`,
+      undefined,
+      'Credential',
+    ],
   ] as const)(
     'answers 404 for a sibling brand record named in %s',
     async (_where, method, path, body, kind) => {
@@ -464,6 +487,24 @@ describe('API keys limited to some brands', () => {
     expect(response.body.detail).toBe('Ingredient not found');
   });
 
+  it('lets a restricted key make things from a shared picture, not open or change it', async () => {
+    const { id } = SHARED_PICTURE;
+    const http = request(app.getHttpServer());
+    const key = ['Authorization', 'Bearer gf_test_restricted'] as const;
+
+    const made = await http
+      .post('/images')
+      .set(...key)
+      .send({ references: [id] });
+    const read = await http.get(`/ingredients/batch?ids=${id}`).set(...key);
+    const changed = await http
+      .patch('/posts/batch')
+      .set(...key)
+      .send({ ids: [id] });
+
+    expect([made.status, read.status, changed.status]).toEqual([201, 404, 404]);
+  });
+
   it('lets a restricted key send its own, shared and unrelated ids', async () => {
     const response = await request(app.getHttpServer())
       .post('/images')
@@ -471,7 +512,7 @@ describe('API keys limited to some brands', () => {
       .send({
         brandId: OWN_BRAND,
         folderId: testId('somefolder'),
-        credentialId: testId('somecredential'),
+        accountIds: [testId('somecredential'), UNBRANDED_ACCOUNT.id],
         parentId: OWN_POST.id,
         references: [SHARED_INGREDIENT.id],
         text: 'compare, contrast and celebrate',

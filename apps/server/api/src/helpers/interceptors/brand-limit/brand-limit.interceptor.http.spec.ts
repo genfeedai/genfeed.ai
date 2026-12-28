@@ -9,7 +9,10 @@ import { RedisCacheInterceptor } from '@api/cache/redis/redis-cache.interceptor'
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { BrandLimitInterceptor } from '@api/helpers/interceptors/brand-limit/brand-limit.interceptor';
 import { CacheService } from '@api/services/cache/cache.service';
-import { getBrandLimit } from '@libs/prisma/brand-limit.context';
+import {
+  getBrandLimit,
+  getFullBrandLimit,
+} from '@libs/prisma/brand-limit.context';
 import {
   type CanActivate,
   Controller,
@@ -63,6 +66,11 @@ class RowsController {
     return { rows: ALL_ROWS.filter((row) => limit?.includes(row) ?? true) };
   }
 
+  @Get('holder')
+  holder() {
+    return { userId: getFullBrandLimit()?.heldByUserId };
+  }
+
   @Get('later')
   later() {
     void new Promise<void>((resolve) => {
@@ -114,6 +122,13 @@ describe('brand-limited requests over HTTP', () => {
     const call = request(app.getHttpServer()).get('/rows');
     return brands ? call.set('x-key-brands', brands) : call;
   };
+
+  it('names whose brands they are', async () => {
+    const { body } = await request(app.getHttpServer())
+      .get('/rows/holder')
+      .set('x-key-brands', 'brand-a');
+    expect(body).toEqual({ userId: 'user-1' });
+  });
 
   it('does not answer a limited key from a wider cached response', async () => {
     expect((await list()).body.rows).toEqual(ALL_ROWS);

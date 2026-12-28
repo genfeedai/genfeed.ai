@@ -23,12 +23,13 @@ describe('OutlierLibraryService', () => {
   it('listPosts GETs the library with its filters and reads the pagination', async () => {
     const http = installMockHttp(service);
     http.get.mockResolvedValue(
-      axiosResponse(
-        collectionDocument(
+      axiosResponse({
+        ...collectionDocument(
           [{ id: 'p1', outlierRatio: 12, platform: 'tiktok' }],
           { pagination: { limit: 50, page: 2, pages: 3, total: 120 } },
         ),
-      ),
+        meta: { captionOpenings: { groups: [], niche: 'ai' } },
+      }),
     );
 
     const result = await service.listPosts({
@@ -43,6 +44,7 @@ describe('OutlierLibraryService', () => {
       signal: undefined,
     });
     expect(result).toMatchObject({ limit: 50, page: 2, total: 120 });
+    expect(result.captionOpenings).toEqual({ groups: [], niche: 'ai' });
     expect(result.docs[0]).toMatchObject({ id: 'p1', outlierRatio: 12 });
   });
 });

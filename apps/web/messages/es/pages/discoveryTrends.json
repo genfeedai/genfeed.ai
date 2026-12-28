@@ -209,6 +209,31 @@
     "views": "Visualizaciones"
   },
   "outliers": {
+    "match": {
+      "creator": "Solo el creador",
+      "post": "Coincide la publicación"
+    },
+    "rankedIntro": "Primero aparecen las publicaciones que mencionan el nicho. En cada grupo se priorizan las cifras leídas en los últimos siete días. Haz clic en una fila para abrirla.",
+    "openings": {
+      "browseTopics": "Ver temas y vídeos",
+      "noPosts": "No hay publicaciones destacadas de {niche} con estos filtros. Prueba otro nicho o borra los filtros.",
+      "choose": "Elige un solo nicho para comparar los inicios de las descripciones.",
+      "creators": "Creadores",
+      "examples": "Ejemplos",
+      "intro": "Primeras palabras de las descripciones de los últimos 45 días. Solo cuentan las publicaciones con texto o etiquetas relacionados con {niche}.",
+      "median": "Mediana",
+      "opening": "Inicio y fórmula",
+      "sparse": "No hay datos suficientes. Con estos filtros, ningún tipo de inicio aparece en publicaciones de {count} creadores distintos.",
+      "title": "Inicios de descripciones",
+      "types": {
+        "pov": "POV",
+        "question": "Pregunta",
+        "list": "Lista",
+        "number": "Número",
+        "command": "Imperativo",
+        "versus": "Comparación"
+      }
+    },
     "empty": "Ningún atípico coincide con estos filtros",
     "filters": {
       "group": "Agrupar por",
@@ -239,6 +264,7 @@
       "textTerms": "Las publicaciones de {platform} se abren en {platform}, con el nombre del creador. Genfeed guarda el enlace, el inicio del texto y las cifras. Cifras leídas el {date}."
     },
     "columns": {
+      "countsReadAt": "Fecha de lectura",
       "multiple": "Múltiplo",
       "niche": "Nicho",
       "platform": "Plataforma",

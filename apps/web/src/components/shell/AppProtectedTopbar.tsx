@@ -1,5 +1,6 @@
 'use client';
 
+import { useBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { APP_DISPLAY_LABELS } from '@genfeedai/contracts/constants';
 import type { TopbarProps } from '@props/navigation/topbar.props';
 import { usePathname } from 'next/navigation';
@@ -56,6 +57,7 @@ function AppProtectedTopbarContent({
   orgSlug,
 }: AppProtectedTopbarProps = {}) {
   const pathname = usePathname();
+  const breadcrumbLeaf = useBreadcrumbLeaf();
   const isAppsRoute = pathname?.split('/').filter(Boolean)[2] === 'apps';
   const translateApps = useTranslations('common.apps');
 
@@ -82,7 +84,7 @@ function AppProtectedTopbarContent({
         )
       }
       isBesideMenu={isBesideMenu}
-      isBreadcrumbOnPhone={isAppsRoute}
+      isBreadcrumbOnPhone={isAppsRoute || Boolean(breadcrumbLeaf)}
       isMenuOpen={isMenuOpen}
       onMenuToggle={onMenuToggle}
       panel={

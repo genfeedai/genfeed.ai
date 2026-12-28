@@ -348,7 +348,10 @@ const WEBSITE_PRODUCT_TARGETS: CaptureTarget[] = [
       await waitRealTime(3_000);
     },
   },
-  { fileName: 'discovery.png', path: brandPath('/discovery/trends') },
+  {
+    fileName: 'discovery.png',
+    path: brandPath('/discovery/trends?source=trends'),
+  },
   { fileName: 'messages.png', path: brandPath('/messages') },
   {
     fileName: 'agent.png',
@@ -385,7 +388,10 @@ const WEBSITE_PRODUCT_TARGETS: CaptureTarget[] = [
  * apps/marketing/src/components/home/_assets.ts (`<name>-dark`).
  */
 const HOME_APP_TARGETS: CaptureTarget[] = [
-  { fileName: 'trends-dark.png', path: brandPath('/discovery/trends') },
+  {
+    fileName: 'trends-dark.png',
+    path: brandPath('/discovery/trends?source=trends'),
+  },
   { fileName: 'ads-dark.png', path: brandPath('/discovery/ads') },
   {
     fileName: 'post-draft-dark.png',
@@ -2303,7 +2309,7 @@ test('capture mocked README assets', async ({ page, context }) => {
     // The home set lands on its first target: the workspace overview page
     // currently panics Turbopack in dev ("Parent client reference not found").
     CAPTURE_SET === 'home'
-      ? orgPath('/discovery/trends')
+      ? orgPath('/discovery/trends?source=trends')
       : orgPath('/workspace/overview'),
   );
   await installReadmeMocks(page);

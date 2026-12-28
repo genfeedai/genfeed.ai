@@ -1344,20 +1344,15 @@ describe('BatchInterpolationController', () => {
           ]),
         );
         // Tenant enforcement: an unscoped lookup finds nothing.
-        const findByActionValue = vi.fn(
-          async (
-            _action: string,
-            ingredientIdValue: string,
-            _userId: string,
-            lookupOrganizationId?: string,
-          ) =>
+        const findFailableGeneration = vi.fn(
+          async (ingredientIdValue: string, lookupOrganizationId: string) =>
             lookupOrganizationId === organizationId
               ? (processingActivities.get(ingredientIdValue) ?? null)
               : null,
         );
         const recorder = { record: vi.fn(), update: vi.fn() };
         const realFailureHandler = new FailedGenerationService(
-          { findByActionValue } as unknown as ActivitiesService,
+          { findFailableGeneration } as unknown as ActivitiesService,
           recorder as unknown as ActivityRecorderService,
           {
             emit: vi.fn(),

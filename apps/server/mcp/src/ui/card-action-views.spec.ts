@@ -143,7 +143,10 @@ describe('cards the app already builds, shown over MCP', () => {
       {
         id: 'trends-all-1',
         outcomeBullets: ['Hooks · score 90', 'Duets · score 70'],
-        primaryCta: { href: '/discovery/trends', label: 'Open trends' },
+        primaryCta: {
+          href: '/discovery/trends?source=trends',
+          label: 'Open trends',
+        },
         status: 'completed',
         summaryText: 'Loaded 2 trends from the cached corpus.',
         title: 'Trends loaded',
@@ -156,7 +159,7 @@ describe('cards the app already builds, shown over MCP', () => {
       description:
         'Loaded 2 trends from the cached corpus.\n• Hooks · score 90\n• Duets · score 70',
       linkLabel: 'Open trends',
-      url: 'https://app.genfeed.ai/discovery/trends',
+      url: 'https://app.genfeed.ai/discovery/trends?source=trends',
     });
   });
 

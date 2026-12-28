@@ -75,6 +75,7 @@ describe('AgentThreadsController', () => {
     assertAccess: ReturnType<typeof vi.fn>;
     attachAccessLevels: ReturnType<typeof vi.fn>;
     mediaScopeFor: ReturnType<typeof vi.fn>;
+    resolveRecordReach: ReturnType<typeof vi.fn>;
     resolveListAccess: ReturnType<typeof vi.fn>;
   };
 
@@ -135,6 +136,7 @@ describe('AgentThreadsController', () => {
       }),
       attachAccessLevels: vi.fn(async (_access, page) => page),
       mediaScopeFor: vi.fn().mockResolvedValue(threadMediaScope),
+      resolveRecordReach: vi.fn().mockResolvedValue({}),
       resolveListAccess: vi.fn().mockResolvedValue({
         ownerWhere: { userId: mockUser.userId },
         scope: null,
@@ -695,8 +697,24 @@ describe('AgentThreadsController', () => {
         'message-id',
         'org_current',
         { client: 'api', deployment: 'server' },
-        undefined,
+        {},
       );
+    });
+
+    it('holds linked records to the brands the reader has now', async () => {
+      const reach = { contentLimit: { brandIds: ['brand-1'] } };
+      accessService.resolveRecordReach.mockResolvedValue(reach);
+      messagesService.resolveMessageArtifactReferences.mockImplementation(
+        async (...args: unknown[]) => [args[4]],
+      );
+
+      await expect(
+        controller.resolveMessageArtifactReferences(
+          'thread-id',
+          'message-id',
+          mockUser,
+        ),
+      ).resolves.toEqual({ data: [reach] });
     });
   });
 

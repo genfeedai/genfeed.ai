@@ -10,7 +10,6 @@ import {
   AlertTitle,
 } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
-import { Checkbox } from '@ui/primitives/checkbox';
 import { useTranslations } from 'next-intl';
 import {
   useChannelVideoActions,
@@ -37,8 +36,7 @@ export default function ChannelVideoAlert({
 }: ChannelVideoAlertProps) {
   const translate = useTranslations('ui.channelVideo');
   const { data } = useChannelVideoStatus(credentialId, assetId);
-  const { convert, isConverting, isSavingSetting, saveSetting } =
-    useChannelVideoActions(credentialId);
+  const { convert, isConverting } = useChannelVideoActions(credentialId);
 
   if (!data) return null;
 
@@ -84,25 +82,11 @@ export default function ChannelVideoAlert({
       variant={ButtonVariant.SECONDARY}
     />
   );
-  const alwaysCheckbox = (
-    <div className="mt-2 text-foreground">
-      <Checkbox
-        className="border-muted-foreground bg-background"
-        isChecked={data.isAutoConvertEnabled}
-        isDisabled={isSavingSetting}
-        label={translate('always', { channel })}
-        name={`always-convert-${credentialId}-${assetId}`}
-        onChange={(event) => void saveSetting(event.target.checked)}
-      />
-    </div>
-  );
-
   if (conversion?.state === 'processing') {
     return (
       <Alert size="sm" variant="info">
         <AlertTitle>{translate('processingTitle', { channel })}</AlertTitle>
         <AlertDescription>{translate('processing')}</AlertDescription>
-        {isReadOnly ? null : alwaysCheckbox}
       </Alert>
     );
   }
@@ -116,7 +100,6 @@ export default function ChannelVideoAlert({
         <AlertDescription>
           {translate(isAttached ? 'attached' : 'ready', { channel })}
         </AlertDescription>
-        {isReadOnly ? null : alwaysCheckbox}
       </Alert>
     );
   }
@@ -140,9 +123,7 @@ export default function ChannelVideoAlert({
 
   const canConvert = data.isAvailable && data.isConvertible;
   const note = canConvert
-    ? data.isAutoConvertEnabled
-      ? 'autoNote'
-      : 'copyNote'
+    ? 'autoNote'
     : data.isAvailable
       ? 'notConvertible'
       : 'unavailable';
@@ -163,12 +144,9 @@ export default function ChannelVideoAlert({
         <p>{translate(note)}</p>
       </AlertDescription>
       {canConvert ? (
-        <>
-          {alwaysCheckbox}
-          <AlertActions>
-            {convertButton(translate('convert', { channel }))}
-          </AlertActions>
-        </>
+        <AlertActions>
+          {convertButton(translate('convert', { channel }))}
+        </AlertActions>
       ) : null}
     </Alert>
   );

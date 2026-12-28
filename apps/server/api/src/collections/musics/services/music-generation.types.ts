@@ -54,6 +54,7 @@ export interface MusicGenerationProviderResult {
 export interface MusicGenerationPreflightRequest {
   instrumental: boolean;
   lyrics?: string;
+  modelEndpoint: string;
   prompt: string;
 }
 
@@ -64,6 +65,13 @@ export interface MusicGenerationProviderAdapter {
    * ingredient document exists. Adapters without extra limits omit it.
    */
   assertSupported?(request: MusicGenerationPreflightRequest): void;
+  /**
+   * Longest prompt that still fits beside the lyrics this provider sends in the
+   * same text. Adapters without a documented limit omit it.
+   */
+  maxPromptLength?(
+    request: Omit<MusicGenerationPreflightRequest, 'prompt'>,
+  ): number | undefined;
   generate(
     request: MusicGenerationProviderRequest,
   ): Promise<MusicGenerationProviderResult>;

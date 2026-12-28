@@ -3,7 +3,11 @@
 import { ContextSidebarPanel } from '@contexts/ui/context-sidebar-context';
 import { useBrandId } from '@contexts/user/brand-context/brand-context';
 import { ButtonVariant, ViewType } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  DISCOVERY_MARKET_TRENDS_HREF,
+  DISCOVERY_TOPICS_HREF,
+} from '@genfeedai/contracts/constants';
 import { AdsPlatform } from '@genfeedai/contracts/interfaces';
 import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
@@ -433,7 +437,7 @@ function SignalDesk() {
   const publishingHref = brandSlug
     ? settingsModalHref('brand/accounts')
     : settingsHref(APP_ROUTES.SETTINGS.BRANDS);
-  const sourceHealthHref = href(APP_ROUTES.DISCOVERY.TRENDS);
+  const sourceHealthHref = href(DISCOVERY_TOPICS_HREF);
 
   const handleRefresh = useCallback(() => {
     refresh().catch(() => {
@@ -553,7 +557,7 @@ function SignalDesk() {
               {translateDesk('overviewDescription')}{' '}
               <a
                 className="underline"
-                href={href(`${APP_ROUTES.DISCOVERY.TRENDS}?relevance=market`)}
+                href={href(DISCOVERY_MARKET_TRENDS_HREF)}
               >
                 {translateDesk('browseMarket')}
               </a>
@@ -777,6 +781,7 @@ function SignalDesk() {
  * and source.
  */
 export default function DiscoveryDesk() {
+  const translateDesk = useTranslations('pages.discoveryTrends.desk');
   const [source, setSource] = useResearchSearchParamState<DeskSourceParam>({
     allowedValues: [...SOURCE_VALUES, 'all', 'outliers'],
     defaultValue: 'all',
@@ -792,7 +797,27 @@ export default function DiscoveryDesk() {
   );
 
   return source === 'outliers' ? (
-    <TrendsOutliers onSourceChange={handleSourceChange} />
+    <TrendsOutliers
+      title={translateDesk('title')}
+      sourceFacet={{
+        defaultValue: 'all',
+        key: 'source',
+        label: translateDesk('filters.source'),
+        onChange: handleSourceChange,
+        options: [
+          { label: translateDesk('sourceTabs.all'), value: 'all' },
+          ...[...SOURCE_VALUES, 'outliers' as const].map((option) => ({
+            label:
+              option === 'following'
+                ? translateDesk('following.title')
+                : translateDesk(`sourceTabs.${option}`),
+            value: option,
+          })),
+        ],
+        selection: 'single',
+        value: source,
+      }}
+    />
   ) : (
     <SignalDesk />
   );

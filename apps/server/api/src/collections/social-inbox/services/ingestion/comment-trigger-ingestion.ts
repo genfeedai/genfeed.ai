@@ -1,3 +1,4 @@
+import { loadOrganizationAccountCheck } from '@api/collections/credentials/utils/organization-account.util';
 import type {
   SocialConversationDocument,
   SocialMessage,
@@ -9,6 +10,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SocialMessageWorkflowTriggerStatus } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
+import { traced } from '@libs/tracing/traced';
 
 const WORKFLOW_TRIGGER_CLAIM_TIMEOUT_MS = 5 * 60 * 1000;
 
@@ -82,6 +84,26 @@ export async function queueSocialCommentTrigger(
     prisma,
   );
 }
+
+/** Whether any connected account of the organization wrote the comment. */
+export const isByOrganizationAccount = traced(
+  'isByOrganizationAccount',
+  async (
+    input: InboundSocialMessageInput,
+    prisma: Parameters<typeof loadOrganizationAccountCheck>[0],
+  ): Promise<boolean> => {
+    if (isAccountOwnComment(input)) return true;
+    const isOrganizationAccount = await loadOrganizationAccountCheck(
+      prisma,
+      input.organizationId,
+      input.platform,
+    );
+    return isOrganizationAccount({
+      externalId: input.participantExternalId,
+      handle: input.participantHandle,
+    });
+  },
+);
 
 /**
  * Whether the connected account wrote the comment itself, such as its own

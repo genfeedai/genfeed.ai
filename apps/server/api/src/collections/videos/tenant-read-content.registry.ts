@@ -59,9 +59,6 @@ import { CostReportingController } from '@api/endpoints/cost-reporting/cost-repo
 import { GoogleAdsController } from '@api/services/integrations/google-ads/controllers/google-ads.controller';
 import { GoogleSearchConsoleController } from '@api/services/integrations/google-search-console/controllers/google-search-console.controller';
 import { MetaAdsController } from '@api/services/integrations/meta-ads/controllers/meta-ads.controller';
-import { MetaAdsBulkController } from '@api/services/integrations/meta-ads/controllers/meta-ads-bulk.controller';
-import { MetaAdsOptimizationController } from '@api/services/integrations/meta-ads/controllers/meta-ads-optimization.controller';
-import { UnipileController } from '@api/services/integrations/unipile/controllers/unipile.controller';
 import { SyncController } from '@api/services/sync/sync.controller';
 
 export const TENANT_READ_CONTENT_ROUTES = [
@@ -612,18 +609,6 @@ export const TENANT_READ_CONTENT_ROUTES = [
     policy: 'owner',
   },
   {
-    controller: MetaAdsBulkController,
-    handler: 'listJobs',
-    route: '/v1/services/meta-ads/bulk/jobs',
-    policy: 'selected',
-  },
-  {
-    controller: MetaAdsBulkController,
-    handler: 'getJobStatus',
-    route: '/v1/services/meta-ads/bulk/jobs/{id}',
-    policy: 'selected',
-  },
-  {
     controller: MetaAdsController,
     handler: 'listCampaigns',
     route: '/v1/services/meta-ads/campaigns',
@@ -648,58 +633,10 @@ export const TENANT_READ_CONTENT_ROUTES = [
     policy: 'owner',
   },
   {
-    controller: MetaAdsOptimizationController,
-    handler: 'listAuditLogs',
-    route: '/v1/services/meta-ads/optimization/audit-logs',
-    policy: 'selected',
-  },
-  {
-    controller: MetaAdsOptimizationController,
-    handler: 'getConfig',
-    route: '/v1/services/meta-ads/optimization/config',
-    policy: 'selected',
-  },
-  {
-    controller: MetaAdsOptimizationController,
-    handler: 'listRecommendations',
-    route: '/v1/services/meta-ads/optimization/recommendations',
-    policy: 'selected',
-  },
-  {
     controller: MetaAdsController,
     handler: 'getTopPerformers',
     route: '/v1/services/meta-ads/top-performers',
     policy: 'owner',
-  },
-  {
-    controller: UnipileController,
-    handler: 'accounts',
-    route: '/v1/services/unipile/accounts',
-    policy: 'selected',
-  },
-  {
-    controller: UnipileController,
-    handler: 'calendarEvents',
-    route: '/v1/services/unipile/calendar/events',
-    policy: 'selected',
-  },
-  {
-    controller: UnipileController,
-    handler: 'emails',
-    route: '/v1/services/unipile/emails',
-    policy: 'selected',
-  },
-  {
-    controller: UnipileController,
-    handler: 'messages',
-    route: '/v1/services/unipile/messages',
-    policy: 'selected',
-  },
-  {
-    controller: UnipileController,
-    handler: 'status',
-    route: '/v1/services/unipile/status',
-    policy: 'selected',
   },
   {
     controller: SyncController,

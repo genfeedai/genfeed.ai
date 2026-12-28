@@ -80,6 +80,7 @@ const prisma = asPrismaService({
         role: { key: state.membership.role },
       },
   },
+  credential: { findFirst: async () => null },
   ingredient: { findFirst: async () => null },
   post: { findFirst: async () => null },
   organization: {

@@ -1,8 +1,11 @@
+import { loadOrganizationAccountCheck } from '@api/collections/credentials/utils/organization-account.util';
 import type { ReplyBotConfigDocument } from '@api/collections/reply-bot-configs/schemas/reply-bot-config.schema';
 import { defaultReplyMaxAgeHours } from '@api/services/reply-bot/reply-intent.util';
 import type { SocialContentData } from '@api/services/reply-bot/social-monitor.service';
-import type { ReplyBotPlatform, ReplyBotType } from '@genfeedai/contracts';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { type ReplyBotPlatform, ReplyBotType } from '@genfeedai/contracts';
 import type { IReplyBotCredentialData } from '@genfeedai/contracts/interfaces';
+import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 const LEADING_AT_SIGN_PATTERN = /^@/;
@@ -29,6 +32,7 @@ type ReplyCandidateSkipReason =
   | 'duplicate'
   | 'excluded_author'
   | 'excluded_author_id'
+  | 'organization_account'
   | 'excluded_url'
   | 'excluded_keyword'
   | 'missing_include_keyword'
@@ -54,19 +58,37 @@ interface NormalizedReplyFilters {
   minViews?: number;
 }
 
+@Traced()
 @Injectable()
 export class ReplyCandidatePrefilterService {
-  prefilter(
+  constructor(private readonly prisma: PrismaService) {}
+
+  async prefilter(
     candidates: SocialContentData[],
     options: ReplyCandidatePrefilterOptions,
-  ): ReplyCandidatePrefilterResult {
+  ): Promise<ReplyCandidatePrefilterResult> {
     const filters = this.normalizeFilters(options);
+    const isOrganizationAccount = await loadOrganizationAccountCheck(
+      this.prisma,
+      options.organizationId,
+      options.platform,
+    );
+    // A person picks the accounts a monitor watches, so another brand's account
+    // is a choice there.
+    const isMonitor = options.botType === ReplyBotType.ACCOUNT_MONITOR;
     const seenTargets = new Set<string>();
     const accepted: ReplyCandidate[] = [];
     const skipCounts: Record<string, number> = {};
 
     for (const candidate of candidates) {
-      const skipReason = this.getSkipReason(candidate, filters);
+      const skipReason =
+        !isMonitor &&
+        isOrganizationAccount({
+          externalId: candidate.authorId,
+          handle: candidate.authorUsername,
+        })
+          ? 'organization_account'
+          : this.getSkipReason(candidate, filters);
       if (skipReason) {
         this.incrementSkip(skipCounts, skipReason);
         continue;

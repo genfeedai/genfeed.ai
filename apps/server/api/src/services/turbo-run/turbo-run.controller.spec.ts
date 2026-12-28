@@ -214,9 +214,7 @@ describe('TurboRunController', () => {
           brandKitGrantBrandId: undefined,
           distributionBrandIds: ['brand-1', 'brand-2'],
           hasBrandKitGrantAllBrands: false,
-          hasNoAssignedBrand: false,
           membershipRole: MemberRole.CREATOR,
-          reachesSharedCharacters: true,
           role: MemberRole.CREATOR,
           where: { organizationId: 'org', isDeleted: false },
         });
@@ -363,6 +361,7 @@ describe('TurboRunController', () => {
           action: 'reject',
           feedback: 'Not aligned with the brief.',
           itemIds: ['item-1'],
+          rejectionReason: 'weak_idea',
         } as never,
         {
           brandId: 'test-object-id',
@@ -379,6 +378,7 @@ describe('TurboRunController', () => {
         'test-object-id',
         'Not aligned with the brief.',
         'test-object-id',
+        'weak_idea',
       );
     });
   });

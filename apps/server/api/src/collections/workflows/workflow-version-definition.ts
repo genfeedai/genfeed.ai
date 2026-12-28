@@ -156,6 +156,17 @@ export function buildWorkflowVersionDefinition(
   return { contentHash, graph, inputSchema };
 }
 
+/**
+ * The saver's brands without who that was: these runs follow whoever starts
+ * them, and the graph is shown to others.
+ */
+function withSavingBrandLimit(graph: WorkflowVersionGraph, limit?: BrandLimit) {
+  return withStoredBrandLimit(
+    graph,
+    limit && { ...limit, heldByUserId: undefined },
+  );
+}
+
 type VersionedWorkflowTransaction = Pick<
   Prisma.TransactionClient,
   'workflow' | 'workflowVersion'
@@ -179,9 +190,7 @@ export async function createVersionedWorkflow(
   // brands, and its runs are held to them (#9130).
   if (options.brandLimit && !identityData.brandId) {
     throw new BadRequestException(
-      options.brandLimit.sharedCharactersIn
-        ? 'Choose one of your brands for the workflow.'
-        : "Choose one of this API key's brands for the workflow.",
+      'Choose one of your brands for the workflow.',
     );
   }
   const definition = buildWorkflowVersionDefinition(definitionInput);
@@ -201,7 +210,7 @@ export async function createVersionedWorkflow(
       contentHash: definition.contentHash,
       createdOrigin: getActionOriginContext().origin,
       graph: toPrismaJson(
-        withStoredBrandLimit(definition.graph, options.brandLimit),
+        withSavingBrandLimit(definition.graph, options.brandLimit),
       ),
       id: versionId,
       inputSchema: toPrismaJson(definition.inputSchema),
@@ -238,7 +247,7 @@ export async function appendWorkflowVersion(
     data: {
       contentHash: definition.contentHash,
       createdOrigin: getActionOriginContext().origin,
-      graph: toPrismaJson(withStoredBrandLimit(definition.graph, brandLimit)),
+      graph: toPrismaJson(withSavingBrandLimit(definition.graph, brandLimit)),
       inputSchema: toPrismaJson(definition.inputSchema),
       organizationId: existing.organizationId,
       userId: existing.userId,

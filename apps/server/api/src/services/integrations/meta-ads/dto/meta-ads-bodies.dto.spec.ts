@@ -1,13 +1,5 @@
 import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { MetaAdsController } from '@api/services/integrations/meta-ads/controllers/meta-ads.controller';
-import { MetaAdsBulkController } from '@api/services/integrations/meta-ads/controllers/meta-ads-bulk.controller';
-import { MetaAdsOptimizationController } from '@api/services/integrations/meta-ads/controllers/meta-ads-optimization.controller';
-import {
-  MetaAdsBulkJobUpdateDto,
-  MetaAdsBulkUploadDto,
-  MetaAdsOptimizationConfigDto,
-  MetaAdsReviewRecommendationDto,
-} from '@api/services/integrations/meta-ads/dto/meta-ads-automation.dto';
 import {
   MetaAdsCreateAdDto,
   MetaAdsCreateAdSetDto,
@@ -20,7 +12,6 @@ import {
 import { type ArgumentMetadata, BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 
-const ID = '0b1f1f77-bcf8-4cd7-9943-9011a2b3c4d5';
 const account = { adAccountId: 'act_1' };
 
 const pipe = new ValidationPipe();
@@ -46,22 +37,6 @@ describe('meta ads bodies', () => {
       [MetaAdsController.prototype, 'createAd', MetaAdsCreateAdDto],
       [MetaAdsController.prototype, 'uploadAdImage', MetaAdsUploadImageDto],
       [MetaAdsController.prototype, 'uploadAdVideo', MetaAdsUploadVideoDto],
-      [
-        MetaAdsOptimizationController.prototype,
-        'updateRecommendation',
-        MetaAdsReviewRecommendationDto,
-      ],
-      [
-        MetaAdsOptimizationController.prototype,
-        'updateConfig',
-        MetaAdsOptimizationConfigDto,
-      ],
-      [
-        MetaAdsBulkController.prototype,
-        'createBulkUpload',
-        MetaAdsBulkUploadDto,
-      ],
-      [MetaAdsBulkController.prototype, 'updateJob', MetaAdsBulkJobUpdateDto],
     ];
 
     for (const [target, method, dto] of wired) {
@@ -192,84 +167,6 @@ describe('meta ads bodies', () => {
       ).resolves.toMatchObject({ imageUrl: 'https://e.co/a.png' });
       await refuses(MetaAdsUploadImageDto, account);
       await refuses(MetaAdsUploadVideoDto, { ...account, videoUrl: 1 });
-    });
-  });
-
-  describe('optimization', () => {
-    it('accepts a review and refuses a status outside it', async () => {
-      await expect(
-        run(MetaAdsReviewRecommendationDto, {
-          reason: 'ok',
-          status: 'approved',
-        }),
-      ).resolves.toMatchObject({ status: 'approved' });
-      await refuses(MetaAdsReviewRecommendationDto, { status: 'executed' });
-      await refuses(MetaAdsReviewRecommendationDto, {});
-    });
-
-    it('stores only the settings, never the raw config object', async () => {
-      const result = await run(MetaAdsOptimizationConfigDto, {
-        config: { organizationId: 'other' },
-        isEnabled: true,
-        maxTotalDailySpend: 100,
-      });
-
-      expect(result).toEqual({ isEnabled: true, maxTotalDailySpend: 100 });
-    });
-
-    it.each([
-      ['a flag that is a string', { isEnabled: 'yes' }],
-      ['a negative limit', { maxCpm: -1 }],
-      ['a window of 0 days', { analysisWindow: 0 }],
-      ['a spend that is a string', { maxTotalDailySpend: '100' }],
-    ])('refuses %s', async (_label, body) => {
-      await refuses(MetaAdsOptimizationConfigDto, body);
-    });
-  });
-
-  describe('bulk upload', () => {
-    const upload = {
-      adAccountId: 'act_1',
-      adSetId: 'adset_1',
-      bodyCopies: ['b'],
-      campaignId: 'camp_1',
-      creativeSource: 'manual-upload',
-      credentialId: ID,
-      headlines: ['h'],
-      images: ['https://e.co/a.jpg'],
-      linkUrl: 'https://example.com',
-      videos: [],
-    };
-
-    it('accepts a job', async () => {
-      await expect(run(MetaAdsBulkUploadDto, upload)).resolves.toMatchObject({
-        credentialId: ID,
-      });
-    });
-
-    it.each([
-      ['a credential that is not an entity id', { credentialId: 'x' }],
-      ['a creative source outside the list', { creativeSource: 'web' }],
-      ['no headlines', { headlines: [] }],
-      [
-        'more than 25 headlines',
-        { headlines: Array.from({ length: 26 }, () => 'h') },
-      ],
-      [
-        'more than 50 images',
-        { images: Array.from({ length: 51 }, () => 'u') },
-      ],
-      ['images that are not strings', { images: [1] }],
-      ['no link', { linkUrl: undefined }],
-    ])('refuses %s', async (_label, patch) => {
-      await refuses(MetaAdsBulkUploadDto, { ...upload, ...patch });
-    });
-
-    it('accepts a known job status only', async () => {
-      await expect(
-        run(MetaAdsBulkJobUpdateDto, { status: 'cancelled' }),
-      ).resolves.toMatchObject({ status: 'cancelled' });
-      await refuses(MetaAdsBulkJobUpdateDto, { status: 'deleted' });
     });
   });
 });

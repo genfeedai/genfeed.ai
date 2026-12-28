@@ -1,5 +1,7 @@
 import { PostGroupBatchService } from '@api/collections/post-groups/services/post-group-batch.service';
+import { reportScheduleRefusals } from '@api/collections/posts/services/post-schedule-refusal.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { CredentialPlatform } from '@genfeedai/contracts';
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 
@@ -420,6 +422,63 @@ describe('PostGroupBatchService.create', () => {
     ]);
     expect(result.errors).toEqual([
       { index: 2, message: 'The scheduled time has passed.' },
+    ]);
+  });
+
+  it('maps a partial approval back to each original batch index by account', async () => {
+    const { service } = build({
+      create: async () => {
+        reportScheduleRefusals(
+          [
+            {
+              targetId: 'held',
+              error: new BadRequestException('The video is too long.'),
+            },
+          ],
+          {
+            release: {
+              id: 'release-1',
+              targets: [
+                {
+                  id: 'held',
+                  platform: CredentialPlatform.LINKEDIN,
+                  credentialId: 'cred-2',
+                },
+                {
+                  id: 'approved',
+                  platform: CredentialPlatform.TWITTER,
+                  credentialId: 'cred-1',
+                },
+              ],
+            },
+            mode: 'scheduled',
+            approvedIds: ['approved'],
+          },
+        );
+        throw new Error('Expected refusal');
+      },
+    });
+    const result = await service.create(
+      'org-1',
+      'user-1',
+      [
+        {
+          title: 'Launch',
+          targets: [{ credentialId: 'cred-1', platform: 'twitter' }],
+        },
+        {
+          title: 'Launch',
+          targets: [{ credentialId: 'cred-2', platform: 'linkedin' }],
+        },
+      ],
+      { keyBase: 'approval-1' },
+    );
+    expect(result.created).toEqual([{ index: 0, releaseId: 'release-1' }]);
+    expect(result.errors).toEqual([
+      {
+        index: 1,
+        message: expect.stringMatching(/LinkedIn.*too long.*X.*do not send/i),
+      },
     ]);
   });
 

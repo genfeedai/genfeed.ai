@@ -66,6 +66,7 @@ import {
   isExplicitAgentMediaGenerationMode,
   resolveAgentTurnGenerationMode,
   toRouterPriority,
+  WorkflowExecutionStatus,
 } from '@genfeedai/contracts';
 import {
   toAgentScopeMetadata,
@@ -705,7 +706,10 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
       turnCost,
     });
 
-    return this.readCompletedTurn(state.threadId, state.organizationId, model);
+    return (
+      (await this.readStoppedTurn(state, model)) ??
+      this.readCompletedTurn(state.threadId, state.organizationId, model)
+    );
   }
 
   /**
@@ -926,6 +930,30 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
       error: params.error,
       threadId: params.threadId,
     });
+  }
+
+  /**
+   * A stopped turn saved no reply. Reading the thread for one would fail on a
+   * first message, and answer with the previous turn's reply on a later one.
+   */
+  private async readStoppedTurn(
+    state: PreparedAgentTurnState,
+    model: string,
+  ): Promise<AgentTurnWorkflowResult | null> {
+    const execution = await this.prisma.workflowExecution.findFirst({
+      select: { status: true },
+      where: scopedWhere(state.organizationId, { id: state.executionId }),
+    });
+    if (execution?.status !== WorkflowExecutionStatus.CANCELLED) return null;
+    return {
+      artifactReferences: [],
+      artifactVersionPinIds: [],
+      content: '',
+      creditsUsed: 0,
+      model,
+      summary: '',
+      threadId: state.threadId,
+    };
   }
 
   private async readCompletedTurn(

@@ -81,7 +81,12 @@ describe('batchSchedulePosts channel target validation (#5193)', () => {
 
     const result = await batchSchedulePosts(context, items, 'org-1', target);
 
-    expect(result.invalidTargetPostIds).toEqual(['post-1']);
+    expect(result.refusedTargets).toEqual([
+      {
+        targetId: 'post-1',
+        reason: expect.stringContaining('requires at least'),
+      },
+    ]);
     expect(result.posts).toEqual([]);
     expect(result.missingPostIds).toEqual([]);
   });
@@ -108,7 +113,7 @@ describe('batchSchedulePosts channel target validation (#5193)', () => {
 
     const result = await batchSchedulePosts(context, items, 'org-1', target);
 
-    expect(result.invalidTargetPostIds).toEqual([]);
+    expect(result.refusedTargets).toEqual([]);
     expect(result.posts).toHaveLength(1);
   });
 
@@ -147,7 +152,12 @@ describe('batchSchedulePosts channel target validation (#5193)', () => {
 
     const result = await batchSchedulePosts(context, items, 'org-1', target);
 
-    expect(result.invalidTargetPostIds).toEqual(['post-invalid']);
+    expect(result.refusedTargets).toEqual([
+      {
+        targetId: 'post-invalid',
+        reason: expect.stringContaining('requires at least'),
+      },
+    ]);
     expect(result.posts.map((post) => (post as { id: string }).id)).toEqual([
       'post-valid',
     ]);
@@ -182,7 +192,7 @@ describe('batchSchedulePosts channel target validation (#5193)', () => {
       { credentialId: 'credential-1', platform: CredentialPlatform.TIKTOK },
     );
 
-    expect(result.invalidTargetPostIds).toEqual([]);
+    expect(result.refusedTargets).toEqual([]);
     expect(updateCalls[0]?.data).toMatchObject({
       category: PostCategory.VIDEO,
     });

@@ -1,5 +1,6 @@
+import { ModuleSwitchedOffException } from '@api/common/organization-modules/module-access-denial.util';
 import type { TrendRefreshHealth } from '@genfeedai/contracts/interfaces';
-import { HttpException, NotFoundException } from '@nestjs/common';
+import { HttpException } from '@nestjs/common';
 import {
   HEALTH_LOOKUP_CONCURRENCY,
   type PendingIngestionAlert,
@@ -474,7 +475,11 @@ describe('TrendIngestionHealthService', () => {
   );
   it.each([
     ['has no paid Discovery', subscriptionRequired, 0],
-    ['has Discovery switched off', new NotFoundException(), 0],
+    [
+      'has Discovery switched off',
+      new ModuleSwitchedOffException('discovery'),
+      0,
+    ],
     [
       'could not have its access verified',
       new HttpException(

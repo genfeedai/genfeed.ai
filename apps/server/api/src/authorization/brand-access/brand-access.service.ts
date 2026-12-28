@@ -19,9 +19,6 @@ import type { BrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 
-/** What a request returns: how a brand performed or gets published, or content. */
-export type AssignedBrandsSurface = 'analytics' | 'content';
-
 export interface BrandAccessActor {
   userId: string;
   organizationId: string;
@@ -29,6 +26,10 @@ export interface BrandAccessActor {
   apiKeyId?: string;
   scopes?: string[];
 }
+
+/** Shown as it is by every app and agent tool. */
+export const NO_ASSIGNED_BRAND_MESSAGE =
+  'No brand is assigned to you. Ask an owner or admin for access.';
 
 /** Members per query when a whole organization is listed, page after page. */
 const MEMBER_PAGE_SIZE = 500;
@@ -172,10 +173,6 @@ export class BrandAccessService {
       // Membership decides here, not the role a key's scopes are capped to.
       distributionBrandIds:
         !isCloudDeployment() || isMembershipPrivileged ? keyBrandIds : brandIds,
-      hasNoAssignedBrand: !isMembershipPrivileged && member.brands.length === 0,
-      // A member uses characters and Library elements shared with their brands.
-      // A key limited to some brands sees those brands only.
-      reachesSharedCharacters: keyBrandIds === undefined,
     };
   }
 
@@ -216,8 +213,8 @@ export class BrandAccessService {
 
   /**
    * The members of an organization who do not see content of one of its brands:
-   * {@link assignedBrandLimit} for content, asked from the brand's side. So a
-   * member without any brand is left as they are; change both together.
+   * {@link assignedBrandLimit}, asked from the brand's side. A member without
+   * any brand is one of them; change both together.
    */
   async membersOutsideBrand(
     organizationId: string,
@@ -237,10 +234,7 @@ export class BrandAccessService {
             role: {
               is: { key: { notIn: [MemberRole.OWNER, MemberRole.ADMIN] } },
             },
-            brands: {
-              some: { organizationId, isDeleted: false },
-              none: { id: brandId },
-            },
+            brands: { none: { id: brandId } },
           },
           orderBy: { id: 'asc' },
           select: { id: true, userId: true },
@@ -254,34 +248,35 @@ export class BrandAccessService {
 
   /**
    * The brands to hold an actor's request to, undefined for no limit. The one
-   * place that decides what somebody without a brand gets: analytics and
-   * publishing refuse them, content holds them only to their key's own limit. A
-   * member who has brands is refused with a key that shares none of them.
+   * place that decides what somebody without a brand gets: a refusal, the same
+   * as a key that shares no brand with its member.
    */
   async assignedBrandLimit(
     actor: BrandAccessActor,
-    surface: AssignedBrandsSurface,
   ): Promise<BrandLimit | undefined> {
-    const {
-      distributionBrandIds,
-      hasNoAssignedBrand,
-      reachesSharedCharacters,
-    } = await this.resolve(actor);
-    if (!distributionBrandIds) {
+    const limit = await this.memberBrandLimit(actor);
+    if (limit?.brandIds.length === 0) {
+      throw new ForbiddenException(NO_ASSIGNED_BRAND_MESSAGE);
+    }
+    return limit;
+  }
+
+  /** {@link assignedBrandLimit} without the refusal: no brand is an empty limit. */
+  async memberBrandLimit(
+    actor: BrandAccessActor,
+  ): Promise<BrandLimit | undefined> {
+    const brandIds = await this.distributionBrandIds(actor);
+    if (!brandIds) {
       return undefined;
     }
-    if (distributionBrandIds.length > 0) {
-      return {
-        brandIds: distributionBrandIds,
-        ...(reachesSharedCharacters
-          ? { sharedCharactersIn: actor.organizationId }
-          : {}),
-      };
-    }
-    if (surface === 'content' && hasNoAssignedBrand) {
-      return undefined;
-    }
-    throw new ForbiddenException('No brand is assigned to you');
+    return {
+      brandIds,
+      heldByUserId: actor.userId,
+      // Work shared with one of these brands, for a limited key as well.
+      ...(brandIds.length > 0
+        ? { sharedCharactersIn: actor.organizationId }
+        : {}),
+    };
   }
 
   /** Refuses publishing to a brand outside {@link distributionBrandIds}. */

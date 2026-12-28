@@ -164,7 +164,9 @@ export class ApiKeyAuthGuard implements CanActivate {
     // Attach user info to request for downstream use
     request.user = {
       actionOrigin: this.apiKeysService.resolveActionOrigin(apiKey),
-      ...(allowedBrandIds ? { allowedBrandIds } : {}),
+      ...(allowedBrandIds
+        ? { allowedBrandIds, sharedCharactersIn: organizationId }
+        : {}),
       ...(defaultBrandId ? { defaultBrandId } : {}),
       apiKeyId,
       canSwitchOrganizations:
@@ -236,7 +238,8 @@ export class ApiKeyAuthGuard implements CanActivate {
   /**
    * A key limited to some brands (#9130) reaches only the ones still live
    * in this organization. Any brand the request names outside that list is
-   * reported as missing, exactly like a brand of another organization.
+   * reported as missing, exactly like a brand of another organization. What is
+   * shared with one of its brands may be read and used, as for a member.
    * `AuthenticatedUser.brandId` is a general request-scoping convenience
    * read by many non-generation endpoints, so it must always resolve to a
    * real brand — never the organizationId (a prior bug here) and never
@@ -271,12 +274,16 @@ export class ApiKeyAuthGuard implements CanActivate {
       throw new UnauthorizedException('API key has no brand left to act on');
     }
     if (allowedBrandIds) {
-      await assertRequestWithinKeyBrands(request, allowedBrandIds, (ids) =>
-        this.apiKeysService.findRecordOutsideBrands(
-          organizationId,
-          allowedBrandIds,
-          ids,
-        ),
+      await assertRequestWithinKeyBrands(
+        request,
+        { brandIds: allowedBrandIds, sharedCharactersIn: organizationId },
+        (ids, usable) =>
+          this.apiKeysService.findRecordOutsideBrands(
+            organizationId,
+            allowedBrandIds,
+            ids,
+            usable,
+          ),
       );
     }
 

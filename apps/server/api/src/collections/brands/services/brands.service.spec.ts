@@ -1,6 +1,7 @@
 import { ASSET_ORIGIN_GENERATION_PENDING } from '@api/collections/assets/constants/asset-origin.constant';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
+import { uniqueViolation } from '@api/shared/testing/unique-violation.fixture';
 
 // Real, schema-derived getModelMeta/PRISMA_MODEL_METADATA.Brand (fontFamily +
 // scope enum fields) via the light @genfeedai/prisma/testing subpath — no
@@ -354,10 +355,7 @@ describe('BrandsService', () => {
     );
 
     it('retries with a deterministic suffix when two creates race on the same slug', async () => {
-      const collision = {
-        code: 'P2002',
-        meta: { target: ['slug'] },
-      };
+      const collision = uniqueViolation('brands_slug_key');
       delegate.create.mockRejectedValueOnce(collision).mockResolvedValueOnce({
         ...createBrandDto,
         id: 'brand-winner',

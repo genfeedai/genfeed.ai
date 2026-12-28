@@ -86,7 +86,11 @@ describe('enhanceCreatedPrompt', () => {
     });
     expect(state.socketEvents).toEqual([
       {
-        audience: { brandId: 'selected-brand', organizationId: 'org' },
+        audience: {
+          brandId: 'selected-brand',
+          organizationId: 'org',
+          startedBy: 'user',
+        },
         path: WebSocketPaths.prompt('prompt'),
         payload: { result: 'Shared enhanced result', status: Status.COMPLETED },
       },
@@ -117,7 +121,11 @@ describe('enhanceCreatedPrompt', () => {
     });
     expect(state.socketEvents).toEqual([
       {
-        audience: { brandId: 'selected-brand', organizationId: 'org' },
+        audience: {
+          brandId: 'selected-brand',
+          organizationId: 'org',
+          startedBy: 'user',
+        },
         path: WebSocketPaths.prompt('prompt'),
         payload: { error: 'Enhancement unavailable', status: Status.FAILED },
       },

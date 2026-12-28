@@ -1,5 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import {
+  ConfirmedReplyCampaignDto,
+  ReplyAudienceChoiceDto,
   SocialReplyCampaignCreateDto,
   SocialReplyCampaignQueryDto,
   SocialReplyCampaignRecipientQueryDto,
@@ -10,7 +12,6 @@ import type { SocialInboxScope } from '@api/collections/social-inbox/services/so
 import { SocialReplyCampaignService } from '@api/collections/social-inbox/services/social-reply-campaign.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -35,6 +36,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   Patch,
@@ -56,7 +58,6 @@ import type { Request } from 'express';
 @AutoSwagger()
 @ApiBearerAuth()
 @OrganizationModule('messages')
-@AssignedBrandsOnly()
 @Controller('message-campaigns')
 @UseGuards(RolesGuard)
 export class SocialReplyCampaignController {
@@ -73,6 +74,38 @@ export class SocialReplyCampaignController {
     const scope = this.buildScope(user, resolveTenantReadScope(user));
     const data = await this.campaignService.list(scope, query);
     return serializeCollection(request, SocialReplyCampaignSerializer, data);
+  }
+
+  @Post('audience')
+  @RequiredScopes(ApiKeyScope.POSTS_DRAFT)
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR)
+  @ApiOperation({ summary: 'Preview the eligible reply campaign audience' })
+  async previewAudience(
+    @CurrentUser() user: User,
+    @Body() body: ReplyAudienceChoiceDto,
+  ) {
+    return {
+      data: await this.campaignService.previewAudience(
+        this.audienceScope(user, body),
+        body,
+      ),
+    };
+  }
+
+  @Post('confirmed')
+  @RequiredScopes(ApiKeyScope.POSTS_DRAFT)
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR)
+  @ApiOperation({ summary: 'Create a draft for the confirmed audience' })
+  async createFromAudience(
+    @Req() request: Request,
+    @CurrentUser() user: User,
+    @Body() body: ConfirmedReplyCampaignDto,
+  ): Promise<JsonApiSingleResponse> {
+    const data = await this.campaignService.createFromAudience(
+      this.audienceScope(user, body),
+      body,
+    );
+    return serializeSingle(request, SocialReplyCampaignSerializer, data);
   }
 
   @Post()
@@ -177,6 +210,18 @@ export class SocialReplyCampaignController {
     const scope = this.buildScope(user);
     const data = await this.campaignService.remove(scope, campaignId);
     return serializeSingle(request, SocialReplyCampaignSerializer, data);
+  }
+
+  private audienceScope(user: User, { brandId }: ReplyAudienceChoiceDto) {
+    const scope = this.buildScope(user);
+    if (
+      brandId &&
+      user.allowedBrandIds &&
+      !user.allowedBrandIds.includes(brandId)
+    ) {
+      throw new ForbiddenException('Brand access denied');
+    }
+    return { ...scope, brandId, allowedBrandIds: user.allowedBrandIds };
   }
 
   private buildScope(

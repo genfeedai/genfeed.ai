@@ -231,7 +231,9 @@ test.describe('Studio Editor — locked template projects', () => {
     await expect(page).toHaveURL(new RegExp(`${projectRoute(COPY_ID)}$`));
     await expectNoErrorOverlay(page);
     await expect(
-      page.getByText('Product story (copy)', { exact: true }),
+      page
+        .getByTestId('workspace-canvas-layout')
+        .getByText('Product story (copy)', { exact: true }),
     ).toBeVisible();
     await expect(banner).toHaveCount(0);
 

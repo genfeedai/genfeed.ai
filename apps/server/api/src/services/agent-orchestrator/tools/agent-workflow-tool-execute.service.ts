@@ -300,7 +300,8 @@ export class AgentWorkflowToolExecuteService {
     // A run belongs to its workflow's brand.
     if (brandWhere.AND) where.workflow = brandWhere;
 
-    const result = await this.workflowExecutionsService.findAll(
+    const result = await this.workflowExecutionsService.findCustomerPage(
+      ctx.organizationId,
       { orderBy: { createdAt: -1 }, where },
       { limit, page },
     );
@@ -328,19 +329,24 @@ export class AgentWorkflowToolExecuteService {
       };
     }
 
-    const run = await this.workflowExecutionsService.findOne({
+    const found = await this.workflowExecutionsService.findOne({
       id: runId,
       organizationId: ctx.organizationId,
       ...buildLimitedCallerRunWhere(ctx.organizationId, ctx.userId),
     });
 
-    if (!run) {
+    if (!found) {
       return {
         creditsUsed: 0,
         error: `Workflow run ${runId} not found`,
         success: false,
       };
     }
+
+    const [run] = await this.workflowExecutionsService.withCharges(
+      ctx.organizationId,
+      [found],
+    );
 
     // A run over a list also reports each item, in the order the list was given.
     const batch = await this.batchWorkflowExecutionService.readBatchResults(

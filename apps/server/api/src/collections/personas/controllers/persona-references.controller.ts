@@ -6,7 +6,6 @@ import {
 import { PersonaReferencesService } from '@api/collections/personas/services/persona-references.service';
 import type { PersonaReferenceScope } from '@api/collections/personas/services/persona-references.types';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -40,7 +39,6 @@ import type { Request } from 'express';
  * controller so `reference-usage` is never read as a persona id.
  */
 @AutoSwagger()
-@AssignedBrandsOnly('content')
 @Controller('personas')
 @UseGuards(RolesGuard)
 export class PersonaReferencesController {

@@ -9,6 +9,7 @@ import { AgentDockProvider } from '@contexts/ui/agent-dock-context';
 import { useAssetSelection } from '@contexts/ui/asset-selection.context';
 import {
   BreadcrumbLeafProvider,
+  breadcrumbRecordPath,
   useBreadcrumbLeaf,
 } from '@contexts/ui/breadcrumb-leaf-context';
 import { ContextSidebarProvider } from '@contexts/ui/context-sidebar-context';
@@ -40,6 +41,7 @@ import { InstalledAppsProvider } from '@/components/shell/installed-apps.provide
 import { RailPreferencesProvider } from '@/components/shell/rail-preferences.provider';
 import WorkspaceFrameSkeleton from '@/components/shell/workspace-frame-skeleton/WorkspaceFrameSkeleton';
 import WorkspacePagePending from '@/components/shell/workspace-frame-skeleton/WorkspacePagePending';
+import NoAssignedBrandState from '@/components/states/NoAssignedBrandState';
 import { AgentThreadDirectoryProvider } from '@/components/workspace-shell/agent-thread-directory.provider';
 import {
   WorkspaceNavPanelProvider,
@@ -47,6 +49,7 @@ import {
 } from '@/components/workspace-shell/WorkspaceNavPanelContext';
 import { useSettingsCommandsRegistration } from '@/features/settings/search/use-settings-commands-registration';
 import StreakNotificationsBridge from '@/features/streaks/components/StreakNotificationsBridge';
+import { useHasNoAssignedBrand } from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 import { normalizeProtectedPathname } from '@/lib/navigation/operator-shell';
 import {
   captureWorkspaceShellError,
@@ -54,10 +57,6 @@ import {
 } from '@/lib/workspace-shell/workspace-shell-telemetry';
 import type { SidebarNavPanel } from '@/props/navigation/menu.props';
 import ProtectedProviders from '@/providers/protected-providers/protected-providers';
-import {
-  extractRunId,
-  truncateBreadcrumbLabel,
-} from './app-protected-layout.breadcrumb';
 import AssetGateGuard from './asset-gate-guard';
 import GlobalTaskComposer from './GlobalTaskComposer';
 import ImpersonationBanner from './impersonation-banner';
@@ -65,9 +64,9 @@ import {
   AgentPageContextBridge,
   AgentThreadBreadcrumbBridge,
   AgentThreadCommandsBridge,
-  resolveAgentBreadcrumbKey,
 } from './ProtectedShellAgentBridges';
 import {
+  isProtectedBrandContentRoute,
   isProtectedEditorCanvasRoute,
   isProtectedWorkspaceRoute,
 } from './protected-route-kind';
@@ -157,6 +156,7 @@ function AppLayoutWithDynamicMenu({
   const translate = useTranslations('pages.organizationLanding');
   const { brands, organizationId, selectedBrand, isBrandScopeResolved } =
     useBrand();
+  const hasNoAssignedBrand = useHasNoAssignedBrand();
   const sidebarPathname = usePathname();
 
   const {
@@ -380,8 +380,6 @@ function AppLayoutWithDynamicMenu({
   // Brand settings: Settings / <brand label> / <page>.
   // Org settings: Settings / <org label> / <page> (General vs brand Profile).
   // Registry seeds parent as :brandSlug / :orgSlug; prefer live display names.
-  // Agent conversation: Agent / <thread title, 25 chars>.
-  // Storyboard run: Storyboard / <run title, 25 chars>, published by the page.
   const breadcrumbLeaf = useBreadcrumbLeaf();
   const layoutBreadcrumb = useMemo(() => {
     const breadcrumb = workspaceShellRoute?.breadcrumb;
@@ -438,21 +436,16 @@ function AppLayoutWithDynamicMenu({
         };
       }
     }
-    if (workspaceShellRoute?.surfaceKey === 'agent-conversation') {
-      const expectedAgentKey = resolveAgentBreadcrumbKey(rawPathname);
-      if (expectedAgentKey && breadcrumbLeaf?.key === expectedAgentKey) {
-        return {
-          ...breadcrumb,
-          leafLabel: breadcrumbLeaf.label,
-        };
+    if (breadcrumbLeaf) {
+      const path = normalizeProtectedPathname(rawPathname);
+      const { key, label } = breadcrumbLeaf;
+      const record = breadcrumbRecordPath(path, key);
+      if (record === path) {
+        return { ...breadcrumb, leafLabel: label };
       }
-    }
-    const runId = extractRunId(rawPathname);
-    if (runId && breadcrumbLeaf?.key === runId) {
-      return {
-        ...breadcrumb,
-        leafLabel: truncateBreadcrumbLabel(breadcrumbLeaf.label),
-      };
+      if (record) {
+        return { ...breadcrumb, parentHref: record, parentLabel: label };
+      }
     }
     return breadcrumb;
   }, [
@@ -464,6 +457,21 @@ function AppLayoutWithDynamicMenu({
     selectedBrand?.label,
     workspaceShellRoute,
   ]);
+
+  let pageContent = children;
+  if (
+    hasNoAssignedBrand &&
+    (brandSlug ||
+      isProtectedBrandContentRoute(normalizeProtectedPathname(rawPathname)))
+  ) {
+    pageContent = <NoAssignedBrandState />;
+  } else if (
+    brandSlug &&
+    isBrandScopeResolved &&
+    !brands.some((brand) => brand.slug === brandSlug)
+  ) {
+    pageContent = <div className="p-6">{translate('brandUnavailable')}</div>;
+  }
 
   // Provided above AppLayout on purpose: the inspector rail and the context
   // sidebar live inside the workspace shell (AppLayout's child) but their
@@ -506,21 +514,11 @@ function AppLayoutWithDynamicMenu({
           {isUniversalWorkspaceShell ? (
             agentApiService ? (
               <LazyUniversalWorkspaceShell agentApiService={agentApiService}>
-                {brandSlug &&
-                isBrandScopeResolved &&
-                !brands.some((brand) => brand.slug === brandSlug) ? (
-                  <div className="p-6">{translate('brandUnavailable')}</div>
-                ) : (
-                  children
-                )}
+                {pageContent}
               </LazyUniversalWorkspaceShell>
             ) : null
-          ) : brandSlug &&
-            isBrandScopeResolved &&
-            !brands.some((brand) => brand.slug === brandSlug) ? (
-            <div className="p-6">{translate('brandUnavailable')}</div>
           ) : (
-            children
+            pageContent
           )}
         </AppLayout>
       </ContextSidebarProvider>
@@ -619,7 +617,7 @@ function AppProtectedLayoutContent({
       >
         <InstalledAppsProvider>
           <RailPreferencesProvider>
-            <BreadcrumbLeafProvider>
+            <BreadcrumbLeafProvider pathname={rawPathname}>
               <AppLayoutWithDynamicMenu initialBootstrap={initialBootstrap}>
                 <OnboardingGuard>
                   <AssetGateGuard>{children}</AssetGateGuard>

@@ -27,7 +27,6 @@ export default function BrandAccounts() {
     hasBrandId,
     isLoading,
     socialConnections,
-    connectedPlatformsCount,
     handleRefreshBrand,
   } = useBrandDetail();
 
@@ -65,12 +64,10 @@ export default function BrandAccounts() {
       ) : (
         <BrandDetailSocialMediaCard
           brandId={brandId}
-          connectedPlatformsCount={connectedPlatformsCount}
           connections={socialConnections}
           isConnectAccountModalOpen={isConnectOpen}
           onConnectAccountModalOpenChange={setIsConnectOpen}
           onRefresh={() => handleRefreshBrand()}
-          variant="page"
         />
       )}
     </Container>

@@ -2,6 +2,7 @@ import {
   classifyTrendProviderError,
   recordTrendProviderOutcome,
 } from '@api/collections/trends/utils/trend-refresh-evidence.util';
+import type { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import type {
   TwitterListResponse,
   TwitterListTimelineOptions,
@@ -13,6 +14,7 @@ import {
   TwitterProviderError,
   toTwitterProviderError,
 } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
+import { observeXRequest } from '@api/services/integrations/twitter/utils/twitter-credit.util';
 import type { ITwitterSearchResult } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -68,6 +70,7 @@ export class TwitterReadService {
     private readonly loggerService: LoggerService,
     private readonly responseMapper: TwitterResponseMapper,
     private readonly resolveClient: () => TwitterApi,
+    private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
 
   private logAndNormalizeError(message: string, error: unknown): Error {
@@ -293,9 +296,12 @@ export class TwitterReadService {
     const url = `TwitterService ${CallerUtil.getCallerName()}`;
 
     try {
-      const response = (await this.resolveClient().v2.get(
-        `trends/by/woeid/${woeid}`,
-        { max_trends: 10, 'trend.fields': 'trend_name,tweet_count' },
+      const response = (await observeXRequest(
+        this.creditAlerts,
+        this.resolveClient().v2.get(`trends/by/woeid/${woeid}`, {
+          max_trends: 10,
+          'trend.fields': 'trend_name,tweet_count',
+        }),
       )) as TwitterTrendResponse;
       return this.responseMapper.mapTrends(response, organizationId, brandId);
     } catch (error: unknown) {

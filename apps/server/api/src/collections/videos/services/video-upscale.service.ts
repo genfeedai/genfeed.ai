@@ -277,14 +277,7 @@ export class VideoUpscaleService {
         );
       if (outputIngredientId && !failureHandled) {
         try {
-          await this.failedGenerationService.handleFailedVideoGeneration(
-            this.videosService,
-            outputIngredientId,
-            user.organizationId,
-            WebSocketPaths.video(outputIngredientId),
-            user.id,
-            getUserRoomName(user.id),
-          );
+          await this.failUpscale(outputIngredientId, user);
         } catch {
           // Preserve the dispatch failure returned to the caller.
         }
@@ -397,14 +390,25 @@ export class VideoUpscaleService {
       }
       return false;
     }
-    await this.failedGenerationService.handleFailedVideoGeneration(
+    await this.failUpscale(ingredientId, user);
+    return true;
+  }
+
+  private failUpscale(ingredientId: string, user: User): Promise<void> {
+    return this.failedGenerationService.handleFailedVideoGeneration(
       this.videosService,
       ingredientId,
       user.organizationId,
       WebSocketPaths.video(ingredientId),
       user.id,
       getUserRoomName(user.id),
+      {
+        key: ActivityKey.VIDEO_UPSCALE_FAILED,
+        organizationId: user.organizationId,
+        source: ActivitySource.VIDEO_UPSCALE,
+        userId: user.userId ?? user.id,
+        value: JSON.stringify({ ingredientId }),
+      },
     );
-    return true;
   }
 }

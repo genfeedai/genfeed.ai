@@ -5,11 +5,14 @@ export type BrandLimit = {
   readonly brandIds: readonly string[];
   /**
    * The organization whose shared characters and Library elements may be read
-   * and used as well. Set for a member, never for a limited API key.
+   * and used as well. Not set for work a limited API key saved before keys
+   * could use those: it keeps to its brands to the end.
    */
   readonly sharedCharactersIn?: string;
   /** Pictures of shared characters this execution was allowed to use. */
   readonly admittedImageIds?: ReadonlySet<string>;
+  /** The user it was read for, to read it again when queued work starts. */
+  readonly heldByUserId?: string;
 };
 
 type BoundBrandLimit = BrandLimit & { readonly admittedImageIds: Set<string> };
@@ -62,21 +65,31 @@ export function runWithBrandLimit<T>(
   work: () => T,
   sharedCharactersIn?: string,
 ): T {
-  return storage.run(
-    {
-      admittedImageIds: new Set(),
-      brandIds: Object.freeze([...brandIds]),
-      sharedCharactersIn,
-    },
-    work,
-  );
+  return runUnderBrandLimit({ brandIds, sharedCharactersIn }, work);
+}
+
+/** Runs the work under a whole limit, or as it is when there is none. */
+export function runUnderBrandLimit<T>(
+  limit: BrandLimit | undefined,
+  work: () => T,
+): T {
+  return limit
+    ? storage.run(
+        {
+          ...limit,
+          admittedImageIds: new Set(),
+          brandIds: Object.freeze([...limit.brandIds]),
+        },
+        work,
+      )
+    : work();
 }
 
 export function getBrandLimit(): readonly string[] | undefined {
   return storage.getStore()?.brandIds;
 }
 
-/** {@link getBrandLimit} with what a member may read on top of their brands. */
+/** {@link getBrandLimit} with what may be read on top of those brands. */
 export function getFullBrandLimit(): BrandLimit | undefined {
   return storage.getStore();
 }
@@ -93,6 +106,9 @@ export function narrowestLimit(
     return undefined;
   }
   const { sharedCharactersIn } = first;
+  const heldByUserId = [first, ...others].find(
+    (limit) => limit.heldByUserId,
+  )?.heldByUserId;
   return {
     brandIds: first.brandIds.filter((id) =>
       others.every((limit) => limit.brandIds.includes(id)),
@@ -101,13 +117,14 @@ export function narrowestLimit(
     others.every((limit) => limit.sharedCharactersIn === sharedCharactersIn)
       ? { sharedCharactersIn }
       : {}),
+    ...(heldByUserId ? { heldByUserId } : {}),
   };
 }
 
 /**
  * Runs a check on shared characters that is wrong when it misses a brand: is
  * the handle free, whose picture is this. It must answer yes or no, or refuse,
- * without another brand's rows or names. A limited API key keeps its limit.
+ * without another brand's rows or names. A limit without shared characters stays.
  */
 export function runSharedCharacterCheck<T>(
   work: () => PromiseLike<T>,

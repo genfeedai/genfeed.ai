@@ -12,7 +12,6 @@ import { PromptsService } from '@api/collections/prompts/services/prompts.servic
 import { toPromptBrandContext } from '@api/collections/prompts/utils/prompt-text.util';
 import { Credits } from '@api/helpers/decorators/credits/credits.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -81,7 +80,6 @@ function toMarketplacePromptTitle(prompt: Prompt): string {
 }
 
 @AutoSwagger()
-@AssignedBrandsOnly('content')
 @Controller('prompts')
 @UseInterceptors(CreditsInterceptor)
 @UseGuards(RolesGuard)

@@ -296,7 +296,6 @@ export const PLATFORM_BALANCE_PROVIDERS = [
   'openai',
   'opuspro',
   'typesafe',
-  'unipile',
 ] as const;
 
 /** A current platform account reading. Activity covers the last 30 days. */
@@ -323,6 +322,7 @@ export interface IProviderBalance {
   estimatedSpendUsd: number | null;
   lastSuccessAt: string | null;
   lastRefusalAt: string | null;
+  refusalSince?: string | null;
 }
 
 export interface IProviderBalanceReport {

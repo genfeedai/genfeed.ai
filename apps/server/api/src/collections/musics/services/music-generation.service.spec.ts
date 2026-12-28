@@ -1,11 +1,3 @@
-import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
-import { asPrismaService } from '@libs/prisma/prisma.mock';
-
-vi.mock('@api/helpers/utils/response/response.util', () => ({
-  serializeSingle: vi.fn((_request, _serializer, data) => ({ data })),
-}));
-
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { GenerationBillingService } from '@api/collections/credits/services/generation-billing.service';
 import { CreateMusicDto } from '@api/collections/musics/dto/create-music.dto';
@@ -18,13 +10,7 @@ import { FalMusicGenerationProviderAdapter } from '@api/collections/musics/servi
 import { MurekaMusicGenerationProviderAdapter } from '@api/collections/musics/services/providers/mureka-music-generation-provider.adapter';
 import { ReplicateMusicGenerationProviderAdapter } from '@api/collections/musics/services/providers/replicate-music-generation-provider.adapter';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
-import { serializeSingle } from '@api/helpers/utils/response/response.util';
-import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
-import { FalService } from '@api/services/integrations/fal/services/fal.service';
-import { MurekaService } from '@api/services/integrations/mureka/services/mureka.service';
-import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
-import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
-import { SkillRuntimeService } from '@api/services/skill-runtime/skill-runtime.service';
+import { MediaPromptEnhancementService } from '@api/services/harness/media-prompt-enhancement.service';
 import { PollTimeoutException } from '@api/shared/services/poll-until/poll-until.exception';
 import {
   ActivityKey,
@@ -34,1516 +20,1381 @@ import {
   PromptCategory,
   RouterPriority,
 } from '@genfeedai/contracts';
-import type { ContentHarnessBrief } from '@genfeedai/harness';
-import { buildMediaPromptFromHarness } from '@genfeedai/harness';
-import { MusicSerializer } from '@genfeedai/serializers';
-import { BadRequestException, HttpException, HttpStatus } from '@nestjs/common';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import type { GenerationHarnessReceipt } from '@genfeedai/contracts/interfaces';
+import { BadRequestException, HttpStatus } from '@nestjs/common';
 import type { Request } from 'express';
 
-describe('MusicGenerationService', () => {
-  const user = {
-    brandId: 'brand-from-user',
-    id: 'auth-user-1',
-    organizationId: 'org-1',
-    userId: 'user-1',
-  } as unknown as User;
-  const request = {
+const user = {
+  brandId: 'brand-1',
+  id: 'auth-user-1',
+  organizationId: 'org-1',
+  userId: 'user-1',
+} as unknown as User;
+
+const TEXT = 'Generate happy background music';
+
+type ModelRow = {
+  category: string;
+  endpoint: unknown;
+  isActive: boolean;
+  provider: string;
+};
+type Track = Record<string, unknown> & { id: string; metadataId: string };
+type Job = { input: Record<string, unknown>; model: string; provider: string };
+type Hold = { amount: number; id: string; status: string };
+
+const musicModel = (overrides: Partial<ModelRow> = {}): ModelRow => ({
+  category: ModelCategory.MUSIC,
+  endpoint: 'meta/musicgen',
+  isActive: true,
+  provider: ModelProvider.REPLICATE,
+  ...overrides,
+});
+
+const buildDto = (overrides: Partial<CreateMusicDto> = {}): CreateMusicDto =>
+  Object.assign(new CreateMusicDto(), {
+    duration: 10,
+    model: 'explicit-model',
+    outputs: 1,
+    seed: 42,
+    text: TEXT,
+    ...overrides,
+  });
+
+const buildRequest = (creditsConfig?: Record<string, unknown>): Request =>
+  ({
     originalUrl: '/api/musics',
     selectedModel: { category: ModelCategory.MUSIC },
-  } as unknown as Request;
+    user,
+    ...(creditsConfig ? { creditsConfig } : {}),
+  }) as unknown as Request;
 
-  const activeMusicModel = {
-    category: ModelCategory.MUSIC,
-    cost: 7,
-    endpoint: 'meta/musicgen',
-    isActive: true,
-    provider: ModelProvider.REPLICATE,
-  };
-
-  const buildDto = (overrides: Partial<CreateMusicDto> = {}): CreateMusicDto =>
-    Object.assign(new CreateMusicDto(), {
-      duration: 10,
-      model: 'explicit-model',
-      outputs: 1,
-      seed: 42,
-      text: 'Generate happy background music',
-      ...overrides,
-    });
-
-  beforeEach(() => {
-    vi.clearAllMocks();
+/** A request whose price is already held, the way the credits guard leaves it. */
+const buildHeldRequest = (amount: number): Request =>
+  buildRequest({
+    amount,
+    description: 'Music generation',
+    modelKey: 'explicit-model',
+    reservationId: 'reservation-1',
+    settlement: 'completion',
   });
 
-  const createService = (skillsAvailable = false) => {
-    const harnessGenerationService = vi.mockObject(
-      HarnessGenerationService.prototype,
-    );
-    harnessGenerationService.resolveBrief.mockResolvedValue(null);
-    const skillRuntime = vi.mockObject(SkillRuntimeService.prototype);
-    skillRuntime.applyAuthorizedSkillPrompt.mockImplementation(
-      async ({ prompt }) => `${prompt}\nSKILL`,
-    );
-    let mediaCount = 0;
-    let generationCount = 0;
-    const activitiesService = {
-      record: vi.fn().mockResolvedValue({ id: 'activity-1' }),
-    };
-    const brandsService = {
-      findOne: vi.fn().mockResolvedValue({
-        defaultMusicModel: 'brand-model',
-        id: 'brand-from-user',
-      }),
-      findOneSelect: delegateFindOneSelect(),
-    };
-    const boundHolds = new Map<
-      string,
-      { amount: number; id: string; organizationId: string; status: string }
-    >();
-    const creditsUtilsService = {
-      bindReservationOutput: vi
-        .fn()
-        .mockImplementation(async ({ amount, organizationId, workloadId }) => {
-          const hold = {
-            amount,
-            id: `hold-${workloadId}`,
-            organizationId: organizationId ?? user.organizationId,
-            status: 'RESERVED',
-          };
-          boundHolds.set(workloadId, hold);
-          return hold;
-        }),
-      checkOrganizationCreditsAvailable: vi.fn().mockResolvedValue(true),
-      deductCreditsFromOrganization: vi.fn().mockResolvedValue(undefined),
-      getOrganizationCreditsBalance: vi.fn().mockResolvedValue(3),
-      findReservationForWorkload: vi
-        .fn()
-        .mockImplementation(async ({ organizationId, workloadId }) => {
-          const hold = boundHolds.get(workloadId);
-          if (!hold || hold.organizationId !== organizationId) {
-            return null;
-          }
-          return hold;
-        }),
-      releaseReservation: vi
-        .fn()
-        .mockImplementation(async ({ reservationId }) => {
-          for (const hold of boundHolds.values()) {
-            if (hold.id === reservationId) {
-              hold.status = 'RELEASED';
-            }
-          }
-        }),
-    };
-    const creditDeductionQueueService = {
-      queueByokUsage: vi.fn().mockResolvedValue(undefined),
-      queueDeduction: vi.fn().mockResolvedValue(undefined),
-    };
-    const failedGenerationService = {
-      handleFailedMusicGeneration: vi.fn().mockResolvedValue(undefined),
-    };
-    const webhooksService = {
-      processMediaForIngredient: vi.fn().mockResolvedValue(undefined),
-    };
-    const ingredientCompletionService = {
-      waitForMultipleIngredientsCompletion: vi.fn(),
-    };
-    const loggerService = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
-    const metadataService = {
-      patch: vi.fn().mockResolvedValue(undefined),
-    };
-    const modelsService = {
-      findOne: vi.fn().mockResolvedValue(activeMusicModel),
-      findOneSelect: delegateFindOneSelect(),
-    };
-    const musicProviderRegistry = {
-      assertSupported: vi.fn(),
-      generate: vi.fn().mockImplementation(() => {
-        generationCount += 1;
-        return Promise.resolve({ externalId: `generation-${generationCount}` });
-      }),
-      providerFor: vi.fn().mockReturnValue('replicate'),
-      supports: vi.fn().mockReturnValue(true),
-    };
-    const musicsService = {
-      patch: vi.fn().mockResolvedValue(undefined),
-    };
-    const organizationSettingsService = {
-      findOne: vi
-        .fn()
-        .mockResolvedValue({ defaultMusicModel: 'organization-model' }),
-      findOneSelect: delegateFindOneSelect(),
-    };
-    const promptsService = {
-      create: vi.fn().mockImplementation((prompt) =>
-        Promise.resolve({
-          ...prompt,
-          id: 'prompt-1',
-        }),
-      ),
-    };
-    const routerService = {
-      // Mirrors RouterService.resolveModelKey: the first configured candidate
-      // wins, otherwise the registry default.
-      resolveModelKey: vi
-        .fn()
-        .mockImplementation(
-          async ({
-            candidates = [],
-          }: {
-            candidates?: Array<string | null | undefined>;
-          }) => {
-            const candidate = candidates.find(Boolean);
-            return candidate
-              ? { key: candidate, source: 'candidate' }
-              : { key: 'system-model', source: 'registry-default' };
-          },
-        ),
-      selectModel: vi.fn().mockResolvedValue({
-        reason: 'best match',
-        selectedModel: 'auto-model',
-      }),
-    };
-    const sharedService = {
-      createMediaDocuments: vi.fn().mockImplementation(() => {
-        mediaCount += 1;
-        return Promise.resolve({
-          ingredientData: {
-            id: `music-${mediaCount}`,
-            status: IngredientStatus.PROCESSING,
-          },
-          metadataData: { id: `metadata-${mediaCount}` },
-        });
-      }),
-    };
-    const websocketService = {
-      publishBackgroundTaskUpdate: vi.fn().mockResolvedValue(undefined),
-    };
+/**
+ * The service with its real prompt, credit, notification and provider
+ * collaborators. Only the edges are replaced: each one keeps what it was given,
+ * so a test reads the saved rows, the jobs a provider received and the wallet.
+ */
+function createStudio() {
+  const models: Record<string, ModelRow> = {
+    'auto-model': musicModel(),
+    'brand-model': musicModel(),
+    'explicit-model': musicModel(),
+    'organization-model': musicModel(),
+    'registry-model': musicModel(),
+  };
+  const state = {
+    activities: [] as Array<Record<string, unknown>>,
+    autoModel: undefined as GenerationHarnessReceipt['autoModel'],
+    autoModelKey: 'auto-model',
+    balance: 100,
+    brandDefault: undefined as string | undefined,
+    charges: [] as unknown[],
+    holds: new Map<string, Hold>(),
+    jobs: [] as Job[],
+    models,
+    organizationDefault: undefined as string | undefined,
+    prompts: [] as Array<Record<string, unknown>>,
+    registryDefault: 'registry-model' as unknown,
+    routed: [] as Array<Record<string, unknown>>,
+    tracks: [] as Track[],
+    updates: [] as Array<Record<string, unknown>>,
+    warnings: [] as Array<Record<string, unknown>>,
+  };
+  const trackWith = (key: 'id' | 'metadataId', value: string): Track => {
+    const track = state.tracks.find((candidate) => candidate[key] === value);
+    if (!track) throw new Error(`No track with ${key} ${value}`);
+    return track;
+  };
+  const holdById = (id: string) =>
+    [...state.holds.values()].find((hold) => hold.id === id);
 
-    const creditsInterceptor = new CreditsInterceptor(
-      creditDeductionQueueService as never,
-      creditsUtilsService as never,
-      loggerService as never,
-      { closeDispatch: vi.fn() } as never,
-    );
-    // Real facade wired onto the same mocks — MusicGenerationService no
-    // longer injects activitiesService/failedGenerationService/musicsService/
-    // websocketService directly (folded here to stay under the
-    // runtime-complexity ratchet's constructor-dependency limit), but every
-    // assertion below still reads those same mock instances.
-    const musicGenerationNotificationsService =
-      new MusicGenerationNotificationsService(
-        activitiesService as never,
-        failedGenerationService as never,
-        musicsService as never,
-        websocketService as never,
-      );
-    const prisma = {
-      creditReservation: {
-        findFirst: vi.fn().mockImplementation(async ({ where }) => {
-          const hold = boundHolds.get(where?.workloadId);
-          if (!hold || hold.organizationId !== where?.organizationId) {
-            return null;
-          }
-          return hold;
-        }),
+  const logger = {
+    debug: () => undefined,
+    error: () => undefined,
+    log: () => undefined,
+    warn: (_message: string, context: Record<string, unknown>) =>
+      state.warnings.push(context),
+  };
+
+  /** What each provider does with a job; a test replaces it to misbehave. */
+  const provider = {
+    fal: async (): Promise<unknown> => ({
+      audio: { url: 'https://cdn.example.com/fal.mp3' },
+    }),
+    replicate: async (job: number): Promise<string> => `generation-${job}`,
+  };
+  const registry = new MusicGenerationProviderRegistryService(
+    new FalMusicGenerationProviderAdapter({
+      run: async (model: string, input: Job['input']) => {
+        state.jobs.push({ input, model, provider: 'fal' });
+        return provider.fal();
       },
-      crunGenerationTask: {
-        findFirst: vi.fn().mockResolvedValue(null),
+    } as never),
+    new MurekaMusicGenerationProviderAdapter({
+      generateSong: async (input: Job['input']) => {
+        state.jobs.push({ input, model: 'mureka', provider: 'mureka' });
+        return {
+          audioUrl: 'https://cdn.example.com/mureka.mp3',
+          taskId: 'mureka-task',
+        };
       },
-    };
-    const generationBilling = new GenerationBillingService(
-      creditsUtilsService as never,
-      creditDeductionQueueService as never,
-      prisma as never,
-      loggerService as never,
+      isConfigured: () => true,
+    } as never),
+    new ReplicateMusicGenerationProviderAdapter(
       {
-        reconcileOutput: vi.fn().mockResolvedValue(false),
-        reconcile: vi.fn().mockResolvedValue(0),
-        closeDispatch: vi.fn(),
-        bindOutput: vi.fn(),
+        buildPrompt: async (
+          _model: string,
+          { duration, prompt, seed }: Job['input'],
+        ) => ({ input: { duration, prompt, seed } }),
       } as never,
-    );
-    const modelCreditQuote = {
-      quoteSnapshotByKey: vi
-        .fn()
-        .mockImplementation(async (modelKey: string, input) => ({
-          credits: 7 * input.outputs,
-          modelKey,
-          provider: input.provider,
-        })),
-    };
-    const musicPromptService = new MusicPromptService(
-      harnessGenerationService,
-      skillsAvailable ? skillRuntime : undefined,
-    );
-    const service = new MusicGenerationService(
-      brandsService as never,
-      loggerService as never,
-      ingredientCompletionService as never,
-      metadataService as never,
-      modelsService as never,
-      new MusicGenerationCreditsService(
-        creditsUtilsService as never,
-        generationBilling,
-        modelCreditQuote as never,
-      ),
-      musicGenerationNotificationsService,
-      musicProviderRegistry as never,
-      organizationSettingsService as never,
-      promptsService as never,
-      routerService as never,
-      sharedService as never,
-      webhooksService as never,
-      musicPromptService,
-    );
-
-    return {
-      boundHolds,
-      harnessGenerationService,
-      skillRuntime,
-      activitiesService,
-      brandsService,
-      creditDeductionQueueService,
-      creditsInterceptor,
-      creditsUtilsService,
-      failedGenerationService,
-      ingredientCompletionService,
-      loggerService,
-      metadataService,
-      modelCreditQuote,
-      modelsService,
-      musicPromptService,
-      musicProviderRegistry,
-      musicsService,
-      organizationSettingsService,
-      promptsService,
-      routerService,
-      service,
-      sharedService,
-      webhooksService,
-      websocketService,
-    };
-  };
-
-  it('preserves the held route and records the actual music provider for settlement', async () => {
-    const created = createService();
-    const model = MODEL_KEYS.FAL_LYRIA3_PRO;
-    created.modelsService.findOne.mockResolvedValue({
-      ...activeMusicModel,
-      provider: ModelProvider.FAL,
-      endpoint: model,
-    });
-    created.musicProviderRegistry.providerFor.mockReturnValue('fal');
-    created.musicProviderRegistry.generate.mockResolvedValue({
-      externalId: 'prediction',
-      provider: 'replicate',
-    });
-    const modelQuote = {
-      modelKey: model,
-      rateVersion: 'v1',
-      routedDispatch: { provider: 'replicate' },
-    };
-    await created.service.generateMusic(user, buildDto({ model }), {
-      ...request,
-      creditsConfig: { modelQuote },
-    } as unknown as Request);
-    expect(
-      created.musicProviderRegistry.generate.mock.calls[0][0],
-    ).toMatchObject({ quote: modelQuote, organizationId: 'org-1' });
-    expect(created.metadataService.patch.mock.calls[0]).toEqual([
-      'metadata-1',
-      { externalProvider: 'replicate', externalId: 'prediction' },
-    ]);
-  });
-
-  it.each([
-    [MODEL_KEYS.REPLICATE_META_MUSICGEN, 30, true],
-    [MODEL_KEYS.FAL_ELEVENLABS_MUSIC, 90, false],
-    [MODEL_KEYS.FAL_LYRIA3_PRO, undefined, false],
-    [MODEL_KEYS.MUREKA_V9, undefined, false],
-  ])(
-    'normalizes resolved Auto %s before metadata and dispatch without mutating the DTO',
-    async (model, duration, instrumental) => {
-      const created = createService();
-      created.routerService.selectModel.mockResolvedValue({
-        reason: 'test',
-        selectedModel: model,
-      });
-      const dto = buildDto({
-        autoSelectModel: true,
-        duration: 90,
-        instrumental: false,
-        lyrics: ' verse ',
-      });
-      await created.service.generateMusic(user, dto, request);
-      expect(created.sharedService.createMediaDocuments).toHaveBeenCalledWith(
-        user,
-        expect.objectContaining({ duration }),
-      );
-      expect(created.musicProviderRegistry.generate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          duration,
-          model,
-          createMusicDto: expect.objectContaining({
-            duration,
-            instrumental,
-            lyrics: instrumental ? undefined : 'verse',
-          }),
-        }),
-      );
-      expect(dto).toMatchObject({
-        duration: 90,
-        instrumental: false,
-        lyrics: ' verse ',
-      });
-    },
+      {
+        runModel: async (model: string, input: Job['input']) =>
+          provider.replicate(
+            state.jobs.push({ input, model, provider: 'replicate' }),
+          ),
+      } as never,
+    ),
+    // No reviewed offer: a model goes to its own provider.
+    { model: { findFirst: async () => null } } as never,
   );
 
-  it('stores why Auto chose the model, and nothing when the request named it', async () => {
-    const created = createService();
-    const autoModel = {
-      prioritize: 'balanced' as const,
-      reasons: ['only_available' as const],
-    };
-    created.routerService.selectModel.mockResolvedValue({
-      autoModel,
-      reason: 'the only model available for this request',
-      selectedModel: 'auto-model',
-    });
-    vi.spyOn(created.musicPromptService, 'compose').mockImplementation(
-      async (_user, brandId, dto) => ({
-        effectiveText: dto.text,
-        generationHarness: {
+  const credits = {
+    bindReservationOutput: async ({
+      amount,
+      workloadId,
+    }: {
+      amount: number;
+      workloadId: string;
+    }) => {
+      const hold = { amount, id: `hold-${workloadId}`, status: 'RESERVED' };
+      state.holds.set(workloadId, hold);
+      return hold;
+    },
+    checkOrganizationCreditsAvailable: async (_id: string, amount: number) =>
+      state.balance >= amount,
+    deductCreditsFromOrganization: async (...charge: unknown[]) => {
+      state.charges.push(charge);
+    },
+    findReservationForWorkload: async ({
+      workloadId,
+    }: {
+      workloadId: string;
+    }) => state.holds.get(workloadId) ?? null,
+    getOrganizationCreditsBalance: async () => state.balance,
+    releaseReservation: async ({
+      reservationId,
+    }: {
+      reservationId: string;
+    }) => {
+      const hold = holdById(reservationId);
+      if (!hold) throw new Error(`No hold ${reservationId}`);
+      hold.status = 'RELEASED';
+    },
+  };
+  const chargeQueue = {
+    queueByokUsage: async (charge: unknown) => state.charges.push(charge),
+    queueDeduction: async (charge: unknown) => state.charges.push(charge),
+  };
+  const creditsService = new MusicGenerationCreditsService(
+    credits as never,
+    new GenerationBillingService(
+      credits as never,
+      chargeQueue as never,
+      {
+        creditReservation: {
+          findFirst: async ({ where }: { where: { workloadId: string } }) =>
+            state.holds.get(where.workloadId) ?? null,
+        },
+        crunGenerationTask: { findFirst: async () => null },
+      } as never,
+      logger as never,
+      { reconcileOutput: async () => false } as never,
+    ),
+    {
+      quoteSnapshotByKey: async (
+        modelKey: string,
+        { outputs }: { outputs: number },
+      ) => ({ credits: 7 * outputs, modelKey }),
+    } as never,
+  );
+
+  const notifications = new MusicGenerationNotificationsService(
+    {
+      record: async (activity: Record<string, unknown>) => ({
+        id: `activity-${state.activities.push(activity)}`,
+      }),
+    } as never,
+    {
+      handleFailedMusicGeneration: async (
+        _musics: unknown,
+        id: string,
+        _path: string,
+        _userId: string,
+        _room: string,
+        activity: Record<string, unknown>,
+        error: string,
+      ) => {
+        state.activities.push(activity);
+        Object.assign(trackWith('id', id), {
+          error,
+          generationError: error,
+          status: IngredientStatus.FAILED,
+        });
+      },
+    } as never,
+    {
+      patch: async (id: string, patch: object) =>
+        Object.assign(trackWith('id', id), patch),
+    } as never,
+    {
+      publishBackgroundTaskUpdate: async (update: Record<string, unknown>) =>
+        state.updates.push(update),
+    } as never,
+  );
+
+  // Enhancement is switched off for the brand, so a prompt keeps its wording.
+  const enhancement = new MediaPromptEnhancementService(
+    { get: async () => ({ isEnabled: false, source: 'brand' }) } as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    logger as never,
+  );
+
+  const media = {
+    finalize: async (id: string, url: string): Promise<void> => {
+      Object.assign(trackWith('id', id), {
+        status: IngredientStatus.GENERATED,
+        url,
+      });
+    },
+  };
+
+  const service = new MusicGenerationService(
+    {
+      findOne: async (where: { id: string; organizationId: string }) =>
+        where.id === 'brand-1' && where.organizationId === 'org-1'
+          ? { defaultMusicModel: state.brandDefault, id: 'brand-1' }
+          : null,
+    } as never,
+    logger as never,
+    {
+      readCurrentIngredient: async (id: string) => trackWith('id', id),
+      waitForMultipleIngredientsCompletion: async (
+        ids: string[],
+        timeoutMs: number,
+      ) => {
+        const tracks = ids.map((id) => trackWith('id', id));
+        if (tracks.some(({ status }) => status === IngredientStatus.PROCESSING))
+          throw new PollTimeoutException('Polling timeout', timeoutMs);
+        return tracks;
+      },
+    } as never,
+    {
+      patch: async (metadataId: string, patch: object) => {
+        const track = trackWith('metadataId', metadataId);
+        Object.assign(track, patch, {
+          wasHeldWhenProviderIdSaved: state.holds.has(track.id),
+        });
+      },
+    } as never,
+    {
+      // Like Prisma, a missing key does not narrow the query.
+      findOne: async ({
+        key,
+        organizationId,
+      }: {
+        key?: string;
+        organizationId: string;
+      }) =>
+        organizationId === 'org-1'
+          ? ((key ? models[key] : Object.values(models)[0]) ?? null)
+          : null,
+    } as never,
+    creditsService,
+    notifications,
+    registry,
+    {
+      findOneSelect: async () => ({
+        defaultMusicModel: state.organizationDefault,
+      }),
+    } as never,
+    {
+      create: async (prompt: object) => {
+        const row = { ...prompt, id: `prompt-${state.prompts.length + 1}` };
+        state.prompts.push(row);
+        return row;
+      },
+    } as never,
+    {
+      // The router's rule: the first configured model that is an active music
+      // row, otherwise the registry default.
+      resolveModelKey: async ({
+        candidates,
+      }: {
+        candidates: Array<string | undefined>;
+      }) => {
+        const key = candidates.find((candidate) => {
+          const row = candidate ? models[candidate] : undefined;
+          return row?.isActive && row.category === ModelCategory.MUSIC;
+        });
+        return key
+          ? { key, source: 'candidate' }
+          : { key: state.registryDefault, source: 'registry-default' };
+      },
+      selectModel: async (options: Record<string, unknown>) => {
+        state.routed.push(options);
+        return {
+          autoModel: state.autoModel,
+          reason: 'best match',
+          selectedModel: state.autoModelKey,
+        };
+      },
+    } as never,
+    {
+      createMediaDocuments: async (_user: User, document: object) => {
+        const number = state.tracks.length + 1;
+        const track: Track = {
+          ...document,
+          id: `music-${number}`,
+          metadataId: `metadata-${number}`,
+        };
+        state.tracks.push(track);
+        return {
+          ingredientData: { id: track.id, status: track.status },
+          metadataData: { id: track.metadataId },
+        };
+      },
+    } as never,
+    {
+      processMediaForIngredient: (id: string, _category: string, url: string) =>
+        media.finalize(id, url),
+    } as never,
+    new MusicPromptService(enhancement),
+  );
+
+  const interceptor = new CreditsInterceptor(
+    chargeQueue as never,
+    credits as never,
+    logger as never,
+    {} as never,
+  );
+
+  return {
+    ...state,
+    /** Answers enhancement with this receipt, and keeps what was asked. */
+    enhanceWith: (receipt: Partial<GenerationHarnessReceipt>) => {
+      const spy = vi
+        .spyOn(enhancement, 'enhance')
+        .mockImplementation(async ({ brandId, prompt }) => ({
           appliedPacks: [],
           brandId,
-          enhancedPrompt: dto.text,
-          originalPrompt: dto.text,
+          enhancedPrompt: prompt,
+          originalPrompt: prompt,
           source: 'brand',
           status: 'applied',
-        },
-      }),
-    );
-
-    await created.service.generateMusic(
-      user,
-      buildDto({ autoSelectModel: true }),
-      request,
-    );
-    await created.service.generateMusic(
-      user,
-      buildDto({ model: 'auto-model' }),
-      request,
-    );
-
-    const receipts = created.sharedService.createMediaDocuments.mock.calls.map(
-      ([, input]) => input.generationHarness,
-    );
-    expect(receipts.map((receipt) => receipt.autoModel)).toEqual([
-      autoModel,
-      undefined,
-    ]);
-  });
-
-  it('persists and dispatches a music generation successfully', async () => {
-    const created = createService();
-
-    const response = await created.service.generateMusic(
-      user,
-      buildDto(),
-      request,
-    );
-
-    expect(created.modelsService.findOne).toHaveBeenCalledWith({
-      key: 'explicit-model',
-      organizationId: 'org-1',
-    });
-    expect(created.promptsService.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        category: PromptCategory.MODELS_PROMPT_MUSIC,
-        model: 'explicit-model',
-        original: 'Generate happy background music',
-      }),
-    );
-    expect(created.sharedService.createMediaDocuments).toHaveBeenCalledWith(
-      user,
-      expect.objectContaining({
-        generationPrompt: 'Generate happy background music',
-        model: 'explicit-model',
-        organizationId: 'org-1',
-        promptId: 'prompt-1',
-      }),
-    );
-    expect(created.activitiesService.record).toHaveBeenCalledWith(
-      expect.objectContaining({ key: ActivityKey.MUSIC_PROCESSING }),
-    );
-    expect(
-      created.websocketService.publishBackgroundTaskUpdate,
-    ).toHaveBeenCalledWith(
-      expect.objectContaining({
-        status: 'processing',
-        taskId: 'music-1',
-      }),
-    );
-    expect(created.musicProviderRegistry.generate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        duration: undefined,
-        model: 'explicit-model',
-        modelCategory: ModelCategory.MUSIC,
-        modelEndpoint: 'meta/musicgen',
-        modelProvider: ModelProvider.REPLICATE,
-        prompt: 'Generate happy background music',
-        seed: 42,
-      }),
-    );
-    expect(created.metadataService.patch).toHaveBeenCalledWith('metadata-1', {
-      externalId: 'generation-1',
-      externalProvider: 'replicate',
-    });
-    expect(serializeSingle).toHaveBeenCalledWith(
-      request,
-      MusicSerializer,
-      expect.objectContaining({
-        id: 'music-1',
-        pendingIngredientIds: ['music-1'],
-      }),
-    );
-    expect(response).toEqual({
-      data: expect.objectContaining({
-        id: 'music-1',
-        pendingIngredientIds: ['music-1'],
-      }),
-    });
-  });
-
-  it('folds style into the prompt text sent to the provider, router, and persisted prompt', async () => {
-    const created = createService();
-
-    await created.service.generateMusic(
-      user,
-      buildDto({ style: 'synthwave, upbeat, 80s retro' }),
-      request,
-    );
-
-    const expectedPrompt =
-      'Generate happy background music (style: synthwave, upbeat, 80s retro)';
-    expect(created.promptsService.create).toHaveBeenCalledWith(
-      expect.objectContaining({ original: expectedPrompt }),
-    );
-    expect(created.sharedService.createMediaDocuments).toHaveBeenCalledWith(
-      user,
-      expect.objectContaining({ generationPrompt: expectedPrompt }),
-    );
-    expect(created.musicProviderRegistry.generate).toHaveBeenCalledWith(
-      expect.objectContaining({ prompt: expectedPrompt }),
-    );
-  });
-
-  it('leaves the prompt untouched when style is blank', async () => {
-    const created = createService();
-
-    await created.service.generateMusic(
-      user,
-      buildDto({ style: '   ' }),
-      request,
-    );
-
-    expect(created.promptsService.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        original: 'Generate happy background music',
-      }),
-    );
-  });
-
-  it('finalizes immediately when the provider returns a completed output URL (fal/Mureka)', async () => {
-    const created = createService();
-    created.musicProviderRegistry.generate.mockResolvedValue({
-      externalId: 'task-1',
-      outputUrl: 'https://cdn.example.com/finished-track.mp3',
-    });
-
-    await created.service.generateMusic(user, buildDto(), request);
-
-    // Finalization runs through the same shared WebhooksService path the
-    // Replicate webhook and worker poll processors use — it owns the
-    // upload/activity/cost/dimension/notification side effects and the
-    // still-PROCESSING guard, so this service only needs to hand off the id,
-    // category, URL, and provider generation id. The service is injected
-    // statically from WebhooksMediaModule (#4715), so a missing provider
-    // fails at boot rather than at first call.
-    expect(
-      created.webhooksService.processMediaForIngredient,
-    ).toHaveBeenCalledWith(
-      'music-1',
-      'MUSIC',
-      'https://cdn.example.com/finished-track.mp3',
-      'task-1',
-    );
-  });
-
-  it('does not finalize when the provider stays async (Replicate — webhook finalizes later)', async () => {
-    const created = createService();
-
-    await created.service.generateMusic(user, buildDto(), request);
-
-    expect(
-      created.webhooksService.processMediaForIngredient,
-    ).not.toHaveBeenCalled();
-  });
-
-  it('rejects a missing prompt with the existing 400 response', async () => {
-    const { service, promptsService } = createService();
-
-    try {
-      await service.generateMusic(user, buildDto({ text: undefined }), request);
-      expect.fail('Expected prompt validation to reject');
-    } catch (error: unknown) {
-      expect(error).toBeInstanceOf(HttpException);
-      expect((error as HttpException).getStatus()).toBe(HttpStatus.BAD_REQUEST);
-      expect((error as HttpException).getResponse()).toEqual({
-        detail: 'Prompt is required',
-        title: 'Prompt validation failed',
-      });
-    }
-    expect(promptsService.create).not.toHaveBeenCalled();
-  });
-
-  it('rejects before creating any job when no eligible music model exists', async () => {
-    const created = createService();
-    created.modelsService.findOne.mockResolvedValue(null as never);
-
-    try {
-      await created.service.generateMusic(user, buildDto(), request);
-      expect.fail('Expected the missing-model rejection to throw');
-    } catch (error: unknown) {
-      expect(error).toBeInstanceOf(HttpException);
-      expect((error as HttpException).getStatus()).toBe(HttpStatus.BAD_REQUEST);
-      expect((error as HttpException).getResponse()).toEqual(
-        expect.objectContaining({ title: 'Music model unavailable' }),
-      );
-    }
-    expect(created.promptsService.create).not.toHaveBeenCalled();
-    expect(created.sharedService.createMediaDocuments).not.toHaveBeenCalled();
-    expect(created.musicProviderRegistry.generate).not.toHaveBeenCalled();
-  });
-
-  it('rejects a request its provider refuses before creating any job', async () => {
-    const created = createService();
-    created.musicProviderRegistry.assertSupported.mockImplementation(() => {
-      throw new BadRequestException({ title: 'Prompt too long' });
-    });
-
-    await expect(
-      created.service.generateMusic(
-        user,
-        buildDto({ style: 'lo-fi' }),
-        request,
-      ),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    expect(created.musicProviderRegistry.assertSupported).toHaveBeenCalledWith(
-      expect.any(String),
-      activeMusicModel.provider,
-      expect.objectContaining({
-        instrumental: expect.any(Boolean),
-        prompt: expect.stringContaining('(style: lo-fi)'),
-      }),
-    );
-    expect(created.promptsService.create).not.toHaveBeenCalled();
-    expect(created.sharedService.createMediaDocuments).not.toHaveBeenCalled();
-    expect(created.musicProviderRegistry.generate).not.toHaveBeenCalled();
-  });
-
-  // #4733: registry metadata is not a validated input. A row whose endpoint
-  // is missing or malformed must produce a controlled 400 before any prompt
-  // or ingredient document exists, never a TypeError from `toLowerCase`.
-  it.each([
-    ['undefined', undefined],
-    ['null', null],
-    ['a number', 42],
-    ['an empty string', ''],
-  ])(
-    'rejects a registry row whose endpoint is %s before creating any job',
-    async (_label, endpoint) => {
-      const created = createService();
-      created.modelsService.findOne.mockResolvedValue({
-        ...activeMusicModel,
-        endpoint,
-      } as never);
-
-      try {
-        await created.service.generateMusic(user, buildDto(), request);
-        expect.fail('Expected the malformed-endpoint rejection to throw');
-      } catch (error: unknown) {
-        expect(error).toBeInstanceOf(BadRequestException);
-        expect(error).not.toBeInstanceOf(TypeError);
-        expect((error as HttpException).getStatus()).toBe(
-          HttpStatus.BAD_REQUEST,
-        );
-        expect((error as HttpException).getResponse()).toEqual(
-          expect.objectContaining({ title: 'Music model unavailable' }),
-        );
-      }
-      expect(created.promptsService.create).not.toHaveBeenCalled();
-      expect(created.sharedService.createMediaDocuments).not.toHaveBeenCalled();
-      expect(created.musicProviderRegistry.generate).not.toHaveBeenCalled();
+          ...receipt,
+        }));
+      return () => spy.mock.calls.map(([input]) => input);
     },
+    enhancement,
+    generate: (
+      dto: CreateMusicDto = buildDto(),
+      request: Request = buildRequest(),
+      actor: User = user,
+    ) => service.generateMusic(actor, dto, request),
+    media,
+    provider,
+    registry,
+    service,
+    settle: (request: Request, response: unknown) =>
+      interceptor.settle(request as never, response),
+    state,
+  };
+}
+
+type Studio = ReturnType<typeof createStudio>;
+
+/** Nothing was saved, sent to a provider, held or charged. */
+const leftovers = ({ state }: Studio) => ({
+  charges: state.charges.length,
+  holds: state.holds.size,
+  jobs: state.jobs.length,
+  prompts: state.prompts.length,
+  tracks: state.tracks.length,
+});
+const NOTHING = { charges: 0, holds: 0, jobs: 0, prompts: 0, tracks: 0 };
+
+const failureOf = async (run: Promise<unknown>) =>
+  run.then(
+    () => expect.fail('Expected the generation to be refused'),
+    (error) => ({
+      body: error.getResponse?.() ?? error,
+      status: error.getStatus?.(),
+    }),
   );
 
-  it.each([
-    ['undefined', undefined],
-    ['null', null],
-    ['a number', 42],
-  ])(
-    'rejects when the resolved model key is %s instead of querying an unscoped row',
-    async (_label, systemDefault) => {
-      const created = createService();
-      created.brandsService.findOne.mockResolvedValue({
-        id: 'brand-from-user',
-      } as never);
-      created.organizationSettingsService.findOne.mockResolvedValue(
-        {} as never,
-      );
-      created.routerService.resolveModelKey.mockResolvedValue({
-        key: systemDefault,
-        source: 'registry-default',
-      } as never);
-
-      try {
-        await created.service.generateMusic(
-          user,
-          buildDto({ model: undefined }),
-          request,
-        );
-        expect.fail('Expected the missing-key rejection to throw');
-      } catch (error: unknown) {
-        expect(error).toBeInstanceOf(BadRequestException);
-        expect(error).not.toBeInstanceOf(TypeError);
-        expect((error as HttpException).getResponse()).toEqual({
-          detail: 'A music model key is required',
-          title: 'Music model unavailable',
-        });
-      }
-      expect(created.modelsService.findOne).not.toHaveBeenCalled();
-      expect(created.sharedService.createMediaDocuments).not.toHaveBeenCalled();
-    },
-  );
-
-  it('accepts a valid registry row whose endpoint uses a different case', async () => {
-    const created = createService();
-    created.modelsService.findOne.mockResolvedValue({
-      ...activeMusicModel,
-      endpoint: 'META/musicgen',
-    } as never);
-
-    await created.service.generateMusic(user, buildDto(), request);
-
-    expect(created.musicProviderRegistry.generate).toHaveBeenCalledWith(
-      expect.objectContaining({ modelEndpoint: 'META/musicgen' }),
-    );
+describe('MusicGenerationService', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
-  it('rejects an inactive registry row even when explicitly requested', async () => {
-    const created = createService();
-    created.modelsService.findOne.mockResolvedValue({
-      ...activeMusicModel,
-      isActive: false,
-    } as never);
+  describe('one track', () => {
+    it('saves the prompt and the track, sends the job and answers with the pending track', async () => {
+      const studio = createStudio();
 
-    await expect(
-      created.service.generateMusic(user, buildDto(), request),
-    ).rejects.toBeInstanceOf(HttpException);
-    expect(created.sharedService.createMediaDocuments).not.toHaveBeenCalled();
-  });
+      const response = await studio.generate();
 
-  it('rejects a non-music category row even when explicitly requested', async () => {
-    const created = createService();
-    created.modelsService.findOne.mockResolvedValue({
-      ...activeMusicModel,
-      category: ModelCategory.IMAGE,
-    } as never);
-
-    await expect(
-      created.service.generateMusic(user, buildDto(), request),
-    ).rejects.toBeInstanceOf(HttpException);
-    expect(created.sharedService.createMediaDocuments).not.toHaveBeenCalled();
-  });
-
-  it('rejects when no provider adapter supports the resolved model', async () => {
-    const created = createService();
-    created.musicProviderRegistry.supports.mockReturnValue(false);
-
-    await expect(
-      created.service.generateMusic(user, buildDto(), request),
-    ).rejects.toBeInstanceOf(HttpException);
-    expect(created.sharedService.createMediaDocuments).not.toHaveBeenCalled();
-  });
-
-  it('uses auto-routing ahead of every configured default', async () => {
-    const created = createService();
-    const dto = buildDto({
-      autoSelectModel: true,
-      model: 'ignored-explicit-model',
-      outputs: 2,
-      prioritize: RouterPriority.QUALITY,
-    });
-
-    await created.service.generateMusic(user, dto, request);
-
-    expect(created.routerService.selectModel).toHaveBeenCalledWith({
-      category: ModelCategory.MUSIC,
-      organizationId: 'org-1',
-      outputs: 2,
-      prioritize: RouterPriority.QUALITY,
-      prompt: dto.text,
-    });
-    expect(created.routerService.resolveModelKey).not.toHaveBeenCalled();
-    expect(created.promptsService.create).toHaveBeenCalledWith(
-      expect.objectContaining({ model: 'auto-model' }),
-    );
-  });
-
-  it.each([
-    {
-      brandDefault: 'brand-model',
-      explicit: 'explicit-model',
-      expected: 'explicit-model',
-      organizationDefault: 'organization-model',
-    },
-    {
-      brandDefault: 'brand-model',
-      explicit: undefined,
-      expected: 'brand-model',
-      organizationDefault: 'organization-model',
-    },
-    {
-      brandDefault: undefined,
-      explicit: undefined,
-      expected: 'organization-model',
-      organizationDefault: 'organization-model',
-    },
-    {
-      brandDefault: undefined,
-      explicit: undefined,
-      expected: 'system-model',
-      organizationDefault: undefined,
-    },
-  ])(
-    'resolves the default model precedence to $expected',
-    async ({ brandDefault, explicit, expected, organizationDefault }) => {
-      const created = createService();
-      created.brandsService.findOne.mockResolvedValue({
-        defaultMusicModel: brandDefault,
-        id: 'brand-from-user',
-      } as never);
-      created.organizationSettingsService.findOne.mockResolvedValue(
-        (organizationDefault
-          ? { defaultMusicModel: organizationDefault }
-          : undefined) as never,
-      );
-
-      await created.service.generateMusic(
-        user,
-        buildDto({ model: explicit }),
-        request,
-      );
-
-      expect(created.promptsService.create).toHaveBeenCalledWith(
-        expect.objectContaining({ model: expected }),
-      );
-    },
-  );
-
-  it('resolves configured defaults through the router in brand → organization order', async () => {
-    const created = createService();
-
-    await created.service.generateMusic(
-      user,
-      buildDto({ model: undefined }),
-      request,
-    );
-
-    expect(created.routerService.resolveModelKey).toHaveBeenCalledWith({
-      candidates: ['brand-model', 'organization-model'],
-      category: ModelCategory.MUSIC,
-      organizationId: 'org-1',
-    });
-    expect(created.loggerService.warn).not.toHaveBeenCalled();
-  });
-
-  it('falls through a retired brand pin to the active registry music default', async () => {
-    const created = createService();
-    created.brandsService.findOne.mockResolvedValue({
-      defaultMusicModel: MODEL_KEYS.REPLICATE_META_MUSICGEN,
-      id: 'brand-from-user',
-    } as never);
-    created.organizationSettingsService.findOne.mockResolvedValue({} as never);
-    // The router only honours candidates that are active music rows; a
-    // retired MusicGen pin is skipped in favour of the registry default.
-    created.routerService.resolveModelKey.mockResolvedValue({
-      key: MODEL_KEYS.FAL_LYRIA3_PRO,
-      source: 'registry-default',
-    } as never);
-
-    await created.service.generateMusic(
-      user,
-      buildDto({ model: undefined }),
-      request,
-    );
-
-    expect(created.modelsService.findOne).toHaveBeenCalledWith({
-      key: MODEL_KEYS.FAL_LYRIA3_PRO,
-      organizationId: 'org-1',
-    });
-    expect(created.promptsService.create).toHaveBeenCalledWith(
-      expect.objectContaining({ model: MODEL_KEYS.FAL_LYRIA3_PRO }),
-    );
-    expect(created.loggerService.warn).toHaveBeenCalledWith(
-      expect.stringContaining('Configured music default'),
-      expect.objectContaining({
-        brandDefault: MODEL_KEYS.REPLICATE_META_MUSICGEN,
-        resolvedModel: MODEL_KEYS.FAL_LYRIA3_PRO,
-        source: 'registry-default',
-      }),
-    );
-  });
-
-  it('keeps an explicit retired model strict instead of swapping it', async () => {
-    const created = createService();
-    created.modelsService.findOne.mockResolvedValue({
-      ...activeMusicModel,
-      isActive: false,
-    } as never);
-
-    await expect(
-      created.service.generateMusic(
-        user,
-        buildDto({ model: MODEL_KEYS.REPLICATE_META_MUSICGEN }),
-        request,
-      ),
-    ).rejects.toBeInstanceOf(HttpException);
-    expect(created.routerService.resolveModelKey).not.toHaveBeenCalled();
-    expect(created.sharedService.createMediaDocuments).not.toHaveBeenCalled();
-  });
-
-  describe('resolveMusicModel (shared with the content pipeline music step)', () => {
-    it('returns the executable registry row for an active explicit model without consulting defaults', async () => {
-      const created = createService();
-
-      const resolved = await created.service.resolveMusicModel({
-        brandId: 'brand-1',
-        explicitModel: 'explicit-model',
-        organizationId: 'org-1',
-      });
-
-      expect(resolved).toEqual({
-        model: 'explicit-model',
-        modelDocument: activeMusicModel,
-      });
-      expect(created.routerService.resolveModelKey).not.toHaveBeenCalled();
-      expect(created.brandsService.findOne).not.toHaveBeenCalled();
-    });
-
-    it('rejects an inactive explicit model instead of swapping it', async () => {
-      const created = createService();
-      created.modelsService.findOne.mockResolvedValue({
-        ...activeMusicModel,
-        isActive: false,
-      } as never);
-
-      await expect(
-        created.service.resolveMusicModel({
-          explicitModel: MODEL_KEYS.REPLICATE_META_MUSICGEN,
+      expect(studio.state.prompts).toEqual([
+        expect.objectContaining({
+          brandId: 'brand-1',
+          category: PromptCategory.MODELS_PROMPT_MUSIC,
+          model: 'explicit-model',
           organizationId: 'org-1',
+          original: TEXT,
+          userId: 'user-1',
         }),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      expect(created.routerService.resolveModelKey).not.toHaveBeenCalled();
+      ]);
+      expect(studio.state.tracks).toEqual([
+        expect.objectContaining({
+          brandId: 'brand-1',
+          externalId: 'generation-1',
+          externalProvider: 'replicate',
+          generationPrompt: TEXT,
+          generationSeed: 42,
+          model: 'explicit-model',
+          organizationId: 'org-1',
+          promptId: 'prompt-1',
+          status: IngredientStatus.PROCESSING,
+        }),
+      ]);
+      expect(studio.state.jobs).toEqual([
+        {
+          input: { duration: undefined, prompt: TEXT, seed: 42 },
+          model: 'meta/musicgen',
+          provider: 'replicate',
+        },
+      ]);
+      expect(studio.state.activities).toEqual([
+        expect.objectContaining({
+          entityId: 'music-1',
+          key: ActivityKey.MUSIC_PROCESSING,
+        }),
+      ]);
+      expect(studio.state.updates).toEqual([
+        expect.objectContaining({ status: 'processing', taskId: 'music-1' }),
+      ]);
+      expect(response).toMatchObject({
+        data: {
+          attributes: { pendingIngredientIds: ['music-1'] },
+          id: 'music-1',
+        },
+      });
     });
 
-    it('falls through a retired brand pin to the active registry default', async () => {
-      const created = createService();
-      created.brandsService.findOne.mockResolvedValue({
-        defaultMusicModel: MODEL_KEYS.REPLICATE_META_MUSICGEN,
-        id: 'brand-1',
-      } as never);
-      created.organizationSettingsService.findOne.mockResolvedValue(
-        {} as never,
-      );
-      created.routerService.resolveModelKey.mockResolvedValue({
-        key: MODEL_KEYS.FAL_LYRIA3_PRO,
-        source: 'registry-default',
-      } as never);
+    it.each([
+      [MODEL_KEYS.FAL_ELEVENLABS_MUSIC, ModelProvider.FAL, 'fal'],
+      [MODEL_KEYS.MUREKA_V9, ModelProvider.MUREKA, 'mureka'],
+    ])(
+      'finishes the track at once when %s returns the audio itself',
+      async (model, provider, host) => {
+        const studio = createStudio();
+        studio.models[model] = musicModel({ endpoint: model, provider });
 
-      const resolved = await created.service.resolveMusicModel({
-        brandId: 'brand-1',
-        organizationId: 'org-1',
-      });
+        await studio.generate(buildDto({ instrumental: true, model }));
 
-      expect(created.brandsService.findOne).toHaveBeenCalledWith({
-        id: 'brand-1',
-        organizationId: 'org-1',
-      });
-      expect(created.routerService.resolveModelKey).toHaveBeenCalledWith({
-        candidates: [MODEL_KEYS.REPLICATE_META_MUSICGEN, undefined],
-        category: ModelCategory.MUSIC,
-        organizationId: 'org-1',
-      });
-      expect(resolved.model).toBe(MODEL_KEYS.FAL_LYRIA3_PRO);
-    });
-
-    it('skips the brand lookup when no brand is in scope and uses the organization default', async () => {
-      const created = createService();
-
-      const resolved = await created.service.resolveMusicModel({
-        organizationId: 'org-1',
-      });
-
-      expect(created.brandsService.findOne).not.toHaveBeenCalled();
-      expect(created.routerService.resolveModelKey).toHaveBeenCalledWith({
-        candidates: [undefined, 'organization-model'],
-        category: ModelCategory.MUSIC,
-        organizationId: 'org-1',
-      });
-      expect(resolved.model).toBe('organization-model');
-    });
-  });
-
-  it('clamps outputs to four and continues after a partial provider failure', async () => {
-    const created = createService();
-    created.musicProviderRegistry.generate
-      .mockResolvedValueOnce({ externalId: 'generation-1' })
-      .mockRejectedValueOnce(new Error('second output failed'))
-      .mockResolvedValueOnce({ externalId: 'generation-3' })
-      .mockResolvedValueOnce({ externalId: 'generation-4' });
-
-    const response = await created.service.generateMusic(
-      user,
-      buildDto({ outputs: 9, seed: 100 }),
-      request,
-    );
-
-    expect(created.sharedService.createMediaDocuments).toHaveBeenCalledTimes(4);
-    expect(created.musicProviderRegistry.generate).toHaveBeenCalledTimes(4);
-    expect(created.musicProviderRegistry.generate.mock.calls).toEqual([
-      [expect.objectContaining({ model: 'explicit-model', seed: 100 })],
-      [expect.objectContaining({ model: 'explicit-model', seed: 101 })],
-      [expect.objectContaining({ model: 'explicit-model', seed: 102 })],
-      [expect.objectContaining({ model: 'explicit-model', seed: 103 })],
-    ]);
-    expect(
-      created.failedGenerationService.handleFailedMusicGeneration,
-    ).toHaveBeenCalledOnce();
-    expect(
-      created.failedGenerationService.handleFailedMusicGeneration,
-    ).toHaveBeenCalledWith(
-      created.musicsService,
-      'music-2',
-      expect.any(String),
-      'auth-user-1',
-      expect.any(String),
-      expect.objectContaining({ key: ActivityKey.MUSIC_FAILED }),
-      'second output failed',
-    );
-    expect(response).toEqual({
-      data: expect.objectContaining({
-        pendingIngredientIds: ['music-1', 'music-2', 'music-3', 'music-4'],
-      }),
-    });
-  });
-
-  it('clamps outputs to one and preserves the random-seed sentinel', async () => {
-    const created = createService();
-
-    await created.service.generateMusic(
-      user,
-      buildDto({ outputs: 0, seed: undefined }),
-      request,
-    );
-
-    expect(created.sharedService.createMediaDocuments).toHaveBeenCalledOnce();
-    expect(created.musicProviderRegistry.generate).toHaveBeenCalledOnce();
-    expect(created.musicProviderRegistry.generate).toHaveBeenCalledWith(
-      expect.objectContaining({ seed: -1 }),
-    );
-  });
-
-  const buildBilledRequest = (amount: number) =>
-    ({
-      creditsConfig: {
-        amount,
-        description: 'Music generation',
-        modelKey: 'explicit-model',
-        reservationId: 'reservation-1',
-        settlement: 'completion',
+        expect(studio.state.tracks[0]).toMatchObject({
+          externalProvider: host,
+          status: IngredientStatus.GENERATED,
+          url: `https://cdn.example.com/${host}.mp3`,
+        });
       },
-      originalUrl: '/api/musics',
-      selectedModel: { category: ModelCategory.MUSIC },
-      user,
-    }) as unknown as Request;
-
-  it('binds each accepted output to its own share and queues nothing on the response', async () => {
-    const created = createService();
-    const billedRequest = buildBilledRequest(21);
-
-    const response = await created.service.generateMusic(
-      user,
-      buildDto({ outputs: 3 }),
-      billedRequest,
     );
-    await created.creditsInterceptor.settle(billedRequest as never, response);
 
-    expect(
-      created.creditsUtilsService.bindReservationOutput,
-    ).toHaveBeenCalledTimes(3);
-    expect(
-      created.creditsUtilsService.bindReservationOutput.mock.calls.map(
-        ([input]) => [input.workloadId, input.amount, input.reservationId],
-      ),
-    ).toEqual([
-      ['music-1', 7, 'reservation-1'],
-      ['music-2', 7, 'reservation-1'],
-      ['music-3', 7, 'reservation-1'],
-    ]);
-    expect(
-      created.creditDeductionQueueService.queueDeduction,
-    ).not.toHaveBeenCalled();
-    expect(
-      created.creditsUtilsService.deductCreditsFromOrganization,
-    ).not.toHaveBeenCalled();
+    it('records the provider that took the job when the held route is another one', async () => {
+      const studio = createStudio();
+      const model = MODEL_KEYS.FAL_LYRIA3_PRO;
+      studio.models[model] = musicModel({
+        endpoint: model,
+        provider: ModelProvider.FAL,
+      });
+      const modelQuote = {
+        modelKey: model,
+        rateVersion: 'v1',
+        routedDispatch: { provider: 'replicate' },
+      };
+      const generate = vi
+        .spyOn(studio.registry, 'generate')
+        .mockResolvedValue({ externalId: 'prediction', provider: 'replicate' });
+
+      await studio.generate(buildDto({ model }), buildRequest({ modelQuote }));
+
+      expect(generate.mock.calls[0]?.[0]).toMatchObject({
+        organizationId: 'org-1',
+        quote: modelQuote,
+      });
+      expect(studio.state.tracks[0]).toMatchObject({
+        externalId: 'prediction',
+        externalProvider: 'replicate',
+      });
+    });
+
+    it.each([
+      [MODEL_KEYS.REPLICATE_META_MUSICGEN, ModelProvider.REPLICATE, 30],
+      [MODEL_KEYS.FAL_ELEVENLABS_MUSIC, ModelProvider.FAL, 90],
+      [MODEL_KEYS.FAL_LYRIA3_PRO, ModelProvider.FAL, undefined],
+      [MODEL_KEYS.MUREKA_V9, ModelProvider.MUREKA, undefined],
+    ])(
+      'fits the length to what %s can make and leaves the request as it was',
+      async (model, provider, duration) => {
+        const studio = createStudio();
+        studio.models[model] = musicModel({ endpoint: model, provider });
+        studio.state.autoModelKey = model;
+        const dto = buildDto({
+          autoSelectModel: true,
+          duration: 90,
+          instrumental: false,
+          lyrics: ' verse ',
+        });
+
+        await studio.generate(dto);
+
+        expect(studio.state.tracks[0]).toMatchObject({ duration, model });
+        expect(dto).toMatchObject({
+          duration: 90,
+          instrumental: false,
+          lyrics: ' verse ',
+        });
+      },
+    );
   });
 
-  it.each([
-    ['the saved default', {}, 'brand-model'],
-    ['Auto', { autoSelectModel: true }, 'auto-model'],
-  ])(
-    'prices a request without a model on %s before any document exists',
-    async (_label, overrides, expectedModel) => {
-      const created = createService();
-      created.creditsUtilsService.checkOrganizationCreditsAvailable.mockResolvedValue(
-        false,
-      );
+  describe('the prompt the provider receives', () => {
+    const lyrics = 'My explicit lyrics';
+
+    it.each([
+      [
+        MODEL_KEYS.REPLICATE_META_MUSICGEN,
+        ModelProvider.REPLICATE,
+        (prompt: string) => ({ duration: 10, prompt, seed: 42 }),
+      ],
+      [
+        MODEL_KEYS.FAL_ELEVENLABS_MUSIC,
+        ModelProvider.FAL,
+        (prompt: string) => ({
+          force_instrumental: false,
+          music_length_ms: 10_000,
+          prompt: `${prompt}\n\nLyrics:\n${lyrics}`,
+        }),
+      ],
+      [
+        MODEL_KEYS.MUREKA_V9,
+        ModelProvider.MUREKA,
+        (prompt: string) => ({ instrumental: false, lyrics, prompt }),
+      ],
+    ])(
+      'is the composed prompt for every %s output',
+      async (model, provider, inputFor) => {
+        const studio = createStudio();
+        studio.models[model] = musicModel({ endpoint: model, provider });
+        studio.state.autoModelKey = model;
+        studio.enhanceWith({
+          brandSound: 'Tone: warm.',
+          enhancedPrompt: 'Slow jazz with brushed drums.',
+        });
+        const composed = `${TEXT}. Slow jazz with brushed drums.\n\nTone: warm.`;
+
+        await studio.generate(
+          buildDto({
+            autoSelectModel: true,
+            instrumental: false,
+            lyrics,
+            outputs: 2,
+            seed: undefined,
+          }),
+        );
+
+        const input = inputFor(composed);
+        const expected = 'seed' in input ? { ...input, seed: -1 } : input;
+        expect(studio.state.jobs.map((job) => job.input)).toEqual([
+          expected,
+          expected,
+        ]);
+        expect(studio.state.routed).toMatchObject([{ prompt: composed }]);
+        expect(
+          studio.state.tracks.map((track) => track.generationPrompt),
+        ).toEqual([composed, composed]);
+      },
+    );
+
+    it('keeps the words the person typed next to the prompt that was sent', async () => {
+      const studio = createStudio();
+      studio.enhanceWith({ enhancedPrompt: 'Warm brand jazz' });
+
+      await studio.generate();
+
+      expect(studio.state.prompts).toEqual([
+        expect.objectContaining({
+          original: TEXT,
+          renderedPrompt: `${TEXT}. Warm brand jazz`,
+        }),
+      ]);
+    });
+
+    it('carries the chosen style and mood when enhancement is off', async () => {
+      const studio = createStudio();
+
+      await studio.generate(buildDto({ mood: 'dreamy', style: 'synthwave' }));
+
+      const [job] = studio.state.jobs;
+      expect(job?.input.prompt).toContain(TEXT);
+      expect(job?.input.prompt).toMatch(/synthwave/i);
+      expect(job?.input.prompt).toMatch(/dreamy/i);
+      expect(studio.state.tracks[0]?.generationPrompt).toBe(job?.input.prompt);
+    });
+
+    it('is the typed text when the style is blank', async () => {
+      const studio = createStudio();
+
+      await studio.generate(buildDto({ style: '   ' }));
+
+      expect(studio.state.jobs[0]?.input.prompt).toBe(TEXT);
+    });
+
+    it('takes the style without a brand', async () => {
+      const studio = createStudio();
+
+      await studio.generate(buildDto({ style: 'jazz' }), buildRequest(), {
+        ...user,
+        brandId: '',
+      });
+
+      expect(studio.state.jobs[0]?.input.prompt).toBe(`${TEXT} (style: jazz)`);
+    });
+
+    it('refuses a chosen skill without a brand', async () => {
+      const studio = createStudio();
 
       await expect(
-        created.service.generateMusic(
-          user,
-          buildDto({ model: undefined, outputs: 2, ...overrides }),
-          {
-            creditsConfig: {
+        studio.generate(
+          buildDto({ requestedSkillSlugs: ['sound'] }),
+          buildRequest(),
+          { ...user, brandId: '' },
+        ),
+      ).rejects.toThrow('A selected skill is unavailable');
+
+      expect(studio.state.jobs).toEqual([]);
+    });
+
+    describe('when the brand has a lot to say', () => {
+      const brandSound = Array.from(
+        { length: 9 },
+        (_, index) => `Layer ${index} of slow tape strings.`,
+      ).join(' ');
+      const PICKS = 'Synthwave, dreamy mood.';
+
+      it.each<
+        [
+          string,
+          ModelProvider,
+          number,
+          Pick<Partial<CreateMusicDto>, 'instrumental' | 'lyrics'>,
+        ]
+      >([
+        [MODEL_KEYS.MUREKA_V9, ModelProvider.MUREKA, 1_024, { lyrics }],
+        [
+          MODEL_KEYS.MUREKA_V9,
+          ModelProvider.MUREKA,
+          1_024,
+          { instrumental: true },
+        ],
+        [MODEL_KEYS.MUREKA_V9, ModelProvider.MUREKA, 2_000, {}],
+        [MODEL_KEYS.FAL_ELEVENLABS_MUSIC, ModelProvider.FAL, 4_100, { lyrics }],
+        [MODEL_KEYS.FAL_LYRIA3_PRO, ModelProvider.FAL, 5_000, { lyrics }],
+        [
+          MODEL_KEYS.FAL_LYRIA3_PRO,
+          ModelProvider.FAL,
+          5_000,
+          { instrumental: true },
+        ],
+      ])(
+        '%s from %s still takes a text close to its %i characters',
+        async (model, provider, limit, settings) => {
+          const extra = provider === ModelProvider.FAL ? 60 : 0;
+          const hint = settings.instrumental ? 20 : 0;
+          for (const room of [0, 30, 100, 600]) {
+            const studio = createStudio();
+            studio.models[model] = musicModel({ endpoint: model, provider });
+            studio.enhanceWith({
+              brandSound,
+              enhancedPrompt: `Slow jazz. ${'Brushed drums. '.repeat(30)}`,
+            });
+            const text = 'x'.repeat(
+              limit - extra - hint - room - PICKS.length - 2,
+            );
+
+            await studio.generate(
+              buildDto({
+                ...settings,
+                model,
+                mood: 'dreamy',
+                style: 'synthwave',
+                text,
+              }),
+            );
+
+            const [job] = studio.state.jobs;
+            const prompt = String(job?.input.prompt);
+            expect(prompt.startsWith(`${text}. ${PICKS.slice(0, -1)}`)).toBe(
+              true,
+            );
+            expect(prompt.length).toBeLessThanOrEqual(limit);
+            // A brand sentence is sent whole or not at all.
+            expect(prompt).not.toMatch(/Layer \d(?! of slow tape strings\.)/);
+            if (settings.lyrics)
+              expect(
+                provider === ModelProvider.MUREKA
+                  ? job?.input.lyrics
+                  : prompt.split('Lyrics:\n')[1],
+              ).toBe(lyrics);
+            const [track] = studio.state.tracks;
+            const receipt =
+              track?.generationHarness as GenerationHarnessReceipt;
+            expect(receipt.enhancedPrompt).toBe(track?.generationPrompt);
+            expect(prompt).toContain(receipt.brandSound ?? '');
+          }
+        },
+      );
+    });
+
+    it('stays instrumental, whatever lyrics are left in the request', async () => {
+      const prompts: Record<string, unknown> = {};
+      for (const [model, provider] of [
+        [MODEL_KEYS.FAL_ELEVENLABS_MUSIC, ModelProvider.FAL],
+        [MODEL_KEYS.FAL_LYRIA3_PRO, ModelProvider.FAL],
+        [MODEL_KEYS.MUREKA_V9, ModelProvider.MUREKA],
+      ]) {
+        const studio = createStudio();
+        studio.models[model] = musicModel({ endpoint: model, provider });
+        studio.enhanceWith({
+          enhancedPrompt: 'Jazz. Instrumental only.',
+          slotProvenance: { genre: 'enhanced', vocals: 'user' },
+          structuredPrompt: {
+            assetType: 'music',
+            genre: 'jazz',
+            vocals: 'Instrumental only',
+          },
+        });
+
+        await studio.generate(buildDto({ instrumental: true, lyrics, model }));
+
+        prompts[model] = studio.state.jobs[0]?.input;
+      }
+
+      const prompt = `${TEXT}. Jazz. Instrumental only.`;
+      expect(prompts).toEqual({
+        [MODEL_KEYS.FAL_ELEVENLABS_MUSIC]: {
+          force_instrumental: true,
+          music_length_ms: 10_000,
+          prompt,
+        },
+        [MODEL_KEYS.FAL_LYRIA3_PRO]: {
+          prompt: `${prompt} (instrumental, no vocals or lyrics)`,
+        },
+        [MODEL_KEYS.MUREKA_V9]: {
+          instrumental: true,
+          lyrics: undefined,
+          prompt,
+        },
+      });
+    });
+
+    it('does not let enhancement decide against vocals', async () => {
+      const studio = createStudio();
+      studio.enhanceWith({
+        enhancedPrompt: 'Jazz. Instrumental only.',
+        slotProvenance: { genre: 'enhanced', vocals: 'enhanced' },
+        structuredPrompt: {
+          assetType: 'music',
+          genre: 'jazz',
+          vocals: 'Instrumental only',
+        },
+      });
+
+      await studio.generate(buildDto({ lyrics }));
+
+      expect(studio.state.jobs[0]?.input.prompt).toBe(`${TEXT}. Jazz.`);
+      expect(studio.state.tracks[0]?.generationHarness).toMatchObject({
+        slotProvenance: { genre: 'enhanced' },
+        structuredPrompt: { assetType: 'music', genre: 'jazz' },
+      });
+      expect(studio.state.prompts[0]).not.toHaveProperty('vocals');
+    });
+
+    it('is composed for the person who asked, with the limits of their API key', async () => {
+      const studio = createStudio();
+      const asked = studio.enhanceWith({});
+
+      await studio.generate(buildDto(), buildRequest(), {
+        ...user,
+        apiKeyId: 'key-1',
+        isApiKey: true,
+        scopes: ['brand:read'],
+      } as User);
+
+      expect(asked()).toEqual([
+        expect.objectContaining({
+          actorUserId: 'user-1',
+          apiKeyId: 'key-1',
+          brandId: 'brand-1',
+          isApiKey: true,
+          organizationId: 'org-1',
+          scopes: ['brand:read'],
+        }),
+      ]);
+    });
+
+    it('stores why Auto chose the model, and nothing when the request named it', async () => {
+      const studio = createStudio();
+      studio.state.autoModel = {
+        prioritize: 'balanced',
+        reasons: ['only_available'],
+      };
+
+      await studio.generate(buildDto({ autoSelectModel: true }));
+      await studio.generate(buildDto({ model: 'auto-model' }));
+
+      expect(
+        studio.state.tracks.map(
+          ({ generationHarness }) =>
+            (generationHarness as GenerationHarnessReceipt).autoModel,
+        ),
+      ).toEqual([studio.state.autoModel, undefined]);
+    });
+  });
+
+  describe('refusals leave nothing behind', () => {
+    it('asks for a prompt', async () => {
+      const studio = createStudio();
+
+      expect(
+        await failureOf(studio.generate(buildDto({ text: undefined }))),
+      ).toEqual({
+        body: {
+          detail: 'Prompt is required',
+          title: 'Prompt validation failed',
+        },
+        status: HttpStatus.BAD_REQUEST,
+      });
+      expect(leftovers(studio)).toEqual(NOTHING);
+    });
+
+    // A malformed registry row must give a readable 400, never a TypeError
+    // after the prompt and the track exist (#4733).
+    it.each<[string, ModelRow | undefined]>([
+      ['is not in the registry', undefined],
+      ['is inactive', musicModel({ isActive: false })],
+      ['makes images', musicModel({ category: ModelCategory.IMAGE })],
+      ['has no provider that runs it', musicModel({ provider: 'unknown' })],
+      ['has no endpoint', musicModel({ endpoint: undefined })],
+      ['has a null endpoint', musicModel({ endpoint: null })],
+      ['has a number as endpoint', musicModel({ endpoint: 42 })],
+      ['has an empty endpoint', musicModel({ endpoint: '' })],
+    ])('when the named model %s', async (_label, row) => {
+      const studio = createStudio();
+      if (row) studio.models['explicit-model'] = row;
+      else delete studio.models['explicit-model'];
+
+      expect(await failureOf(studio.generate())).toEqual({
+        body: {
+          detail: 'No active music model is available for "explicit-model"',
+          title: 'Music model unavailable',
+        },
+        status: HttpStatus.BAD_REQUEST,
+      });
+      expect(leftovers(studio)).toEqual(NOTHING);
+    });
+
+    it.each([undefined, null, 42])(
+      'when the registry default is %s instead of a model key',
+      async (registryDefault) => {
+        const studio = createStudio();
+        studio.state.registryDefault = registryDefault;
+
+        expect(
+          await failureOf(studio.generate(buildDto({ model: undefined }))),
+        ).toEqual({
+          body: {
+            detail: 'A music model key is required',
+            title: 'Music model unavailable',
+          },
+          status: HttpStatus.BAD_REQUEST,
+        });
+        expect(leftovers(studio)).toEqual(NOTHING);
+      },
+    );
+
+    it.each([
+      [MODEL_KEYS.MUREKA_V9, ModelProvider.MUREKA, 2_000],
+      [MODEL_KEYS.FAL_LYRIA3_PRO, ModelProvider.FAL, 5_000],
+    ])(
+      "when the person's own words and picks are longer than %s accepts",
+      async (model, provider, limit) => {
+        const studio = createStudio();
+        studio.models[model] = musicModel({ endpoint: model, provider });
+
+        expect(
+          await failureOf(
+            studio.generate(
+              buildDto({ model, mood: 'dreamy', text: 'x'.repeat(limit) }),
+            ),
+          ),
+        ).toMatchObject({
+          body: { title: 'Prompt too long' },
+          status: HttpStatus.BAD_REQUEST,
+        });
+        expect(leftovers(studio)).toEqual(NOTHING);
+      },
+    );
+
+    it('when the brand is not theirs, before a model is chosen', async () => {
+      const studio = createStudio();
+      const refusal = new BadRequestException('foreign brand');
+      vi.spyOn(studio.enhancement, 'enhance').mockRejectedValue(refusal);
+
+      await expect(
+        studio.generate(
+          buildDto({ autoSelectModel: true, brandId: 'foreign-brand' }),
+          buildHeldRequest(7),
+        ),
+      ).rejects.toBe(refusal);
+      expect(studio.state.routed).toEqual([]);
+      expect(leftovers(studio)).toEqual(NOTHING);
+    });
+
+    it('when skills are chosen while enhancement is off', async () => {
+      const studio = createStudio();
+
+      await expect(
+        studio.generate(buildDto({ requestedSkillSlugs: ['sound'] })),
+      ).rejects.toThrow('Enable enhancement or remove selected skills');
+      expect(leftovers(studio)).toEqual(NOTHING);
+    });
+
+    it.each([
+      ['the saved default', {}],
+      ['Auto', { autoSelectModel: true }],
+    ])(
+      'when the balance does not cover the price on %s',
+      async (_label, overrides) => {
+        const studio = createStudio();
+        studio.state.balance = 3;
+
+        await expect(
+          studio.generate(
+            buildDto({ model: undefined, outputs: 2, ...overrides }),
+            buildRequest({
               amount: 0,
               deferred: true,
               settlement: 'completion',
-            },
-            originalUrl: '/api/musics',
-            user,
-          } as unknown as Request,
-        ),
-      ).rejects.toMatchObject({
-        message: 'Insufficient credits: 14 required, 3 available',
-        status: HttpStatus.PAYMENT_REQUIRED,
-      });
-
-      expect(created.modelCreditQuote.quoteSnapshotByKey).toHaveBeenCalledWith(
-        expectedModel,
-        expect.objectContaining({ outputs: 2 }),
-      );
-      expect(created.promptsService.create).not.toHaveBeenCalled();
-      expect(created.sharedService.createMediaDocuments).not.toHaveBeenCalled();
-      expect(created.musicProviderRegistry.generate).not.toHaveBeenCalled();
-    },
-  );
-
-  it('binds the hold before the provider id is persisted so a fast webhook finds it', async () => {
-    const created = createService();
-    const order: string[] = [];
-    created.creditsUtilsService.bindReservationOutput.mockImplementation(
-      async ({ amount, workloadId }) => {
-        order.push(`bind:${workloadId}`);
-        return { amount, id: `hold-${workloadId}` };
-      },
-    );
-    created.metadataService.patch.mockImplementation(async (_id, patch) => {
-      if (patch?.externalId) order.push(`external:${patch.externalId}`);
-    });
-
-    await created.service.generateMusic(
-      user,
-      buildDto({ outputs: 1 }),
-      buildBilledRequest(7),
-    );
-
-    expect(order.indexOf('bind:music-1')).toBeLessThan(
-      order.findIndex((entry) => entry.startsWith('external:')),
-    );
-  });
-
-  it('releases the request hold and charges nothing when no output was accepted', async () => {
-    const created = createService();
-    created.musicProviderRegistry.generate.mockResolvedValue({
-      externalId: '',
-    } as never);
-    const billedRequest = buildBilledRequest(21);
-
-    const response = await created.service.generateMusic(
-      user,
-      buildDto({ outputs: 3 }),
-      billedRequest,
-    );
-    await created.creditsInterceptor.settle(billedRequest as never, response);
-
-    expect(
-      created.creditsUtilsService.bindReservationOutput,
-    ).not.toHaveBeenCalled();
-    expect(
-      created.creditDeductionQueueService.queueDeduction,
-    ).not.toHaveBeenCalled();
-    expect(
-      created.creditsUtilsService.deductCreditsFromOrganization,
-    ).not.toHaveBeenCalled();
-    expect(created.creditsUtilsService.releaseReservation).toHaveBeenCalledWith(
-      { organizationId: 'org-1', reservationId: 'reservation-1' },
-    );
-    expect(created.sharedService.createMediaDocuments).toHaveBeenCalledOnce();
-    expect(
-      created.failedGenerationService.handleFailedMusicGeneration,
-    ).toHaveBeenCalledOnce();
-  });
-
-  it('maps the existing polling timeout to a 504 response', async () => {
-    const created = createService();
-    created.ingredientCompletionService.waitForMultipleIngredientsCompletion.mockRejectedValue(
-      new PollTimeoutException('Polling timeout', 180_000),
-    );
-
-    try {
-      await created.service.generateMusic(
-        user,
-        buildDto({ waitForCompletion: true }),
-        request,
-      );
-      expect.fail('Expected completion polling to time out');
-    } catch (error: unknown) {
-      expect(error).toBeInstanceOf(HttpException);
-      expect((error as HttpException).getStatus()).toBe(
-        HttpStatus.GATEWAY_TIMEOUT,
-      );
-      expect((error as HttpException).getResponse()).toEqual({
-        detail:
-          'Music generation did not complete within 3 minutes. Current status: PROCESSING',
-        title: 'Generation timeout',
-      });
-    }
-    expect(
-      created.ingredientCompletionService.waitForMultipleIngredientsCompletion,
-    ).toHaveBeenCalledWith(['music-1'], 180_000, 3_000, expect.any(Array));
-  });
-  const musicBrief: ContentHarnessBrief = {
-    appliedPacks: ['core-baseline'],
-    packs: ['core-baseline'],
-    metadata: { contentType: 'music', objective: 'awareness' },
-    systemDirectives: ['Approved warm restrained expression'],
-    styleDirectives: [],
-    guardrails: [],
-    evaluationCriteria: [],
-    providerHints: [],
-    sources: [],
-  };
-
-  it.each([
-    [MODEL_KEYS.REPLICATE_META_MUSICGEN, ModelProvider.REPLICATE],
-    [MODEL_KEYS.FAL_ELEVENLABS_MUSIC, ModelProvider.FAL],
-    [MODEL_KEYS.MUREKA_V9, ModelProvider.MUREKA],
-  ])(
-    'propagates exact advisory text through routing, persistence and %s dispatch',
-    async (model, provider) => {
-      const created = createService(true);
-      created.harnessGenerationService.resolveBrief.mockResolvedValue(
-        musicBrief,
-      );
-      created.routerService.selectModel.mockResolvedValue({
-        reason: 'fixture',
-        selectedModel: model,
-      });
-      created.modelsService.findOne.mockResolvedValue({
-        ...activeMusicModel,
-        provider,
-        endpoint: model,
-      });
-      const fal = vi.mockObject(FalService.prototype);
-      fal.run.mockResolvedValue({
-        audio: { url: 'https://fixture.example/audio.mp3' },
-      });
-      const mureka = vi.mockObject(MurekaService.prototype);
-      mureka.isConfigured.mockReturnValue(true);
-      mureka.generateSong.mockResolvedValue({
-        audioUrl: 'https://fixture.example/audio.mp3',
-        taskId: 'mureka-fixture',
-      });
-      const replicate = vi.mockObject(ReplicateService.prototype);
-      replicate.runModel.mockResolvedValue('replicate-fixture');
-      const builder = vi.mockObject(PromptBuilderService.prototype);
-      builder.buildPrompt.mockImplementation(async (_model, params) => ({
-        input: { prompt: params.prompt },
-      }));
-      const registry = new MusicGenerationProviderRegistryService(
-        new FalMusicGenerationProviderAdapter(fal),
-        new MurekaMusicGenerationProviderAdapter(mureka),
-        new ReplicateMusicGenerationProviderAdapter(builder, replicate),
-        asPrismaService({}),
-      );
-      created.musicProviderRegistry.generate.mockImplementation(
-        registry.generate.bind(registry),
-      );
-      created.musicProviderRegistry.assertSupported.mockImplementation(
-        registry.assertSupported.bind(registry),
-      );
-      created.musicProviderRegistry.providerFor.mockImplementation(
-        registry.providerFor.bind(registry),
-      );
-      const dto = buildDto({
-        autoSelectModel: true,
-        style: 'jazz',
-        lyrics: 'My explicit lyrics',
-        instrumental: false,
-        requestedSkillSlugs: ['sound'],
-      });
-      await created.service.generateMusic(user, dto, request);
-      const composed = buildMediaPromptFromHarness(
-        'Generate happy background music (style: jazz)',
-        musicBrief,
-      );
-      const effective = `${composed}\nSKILL`;
-      expect(
-        created.harnessGenerationService.resolveBrief,
-      ).toHaveBeenCalledExactlyOnceWith({
-        userId: 'user-1',
-        organizationId: 'org-1',
-        brandId: 'brand-from-user',
-        isApiKey: undefined,
-        apiKeyId: undefined,
-        scopes: undefined,
-        contentType: 'music',
-        surface: 'media',
-        topic: 'Generate happy background music (style: jazz)',
-        includeContentMemory: true,
-      });
-      expect(
-        created.skillRuntime.applyAuthorizedSkillPrompt,
-      ).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({
-          prompt: composed,
-          modality: 'audio',
-          requestedSkillSlugs: ['sound'],
-        }),
-      );
-      expect(created.routerService.selectModel).toHaveBeenCalledWith(
-        expect.objectContaining({ prompt: effective }),
-      );
-      expect(created.promptsService.create).toHaveBeenCalledWith(
-        expect.objectContaining({ original: effective }),
-      );
-      expect(created.sharedService.createMediaDocuments).toHaveBeenCalledWith(
-        user,
-        expect.objectContaining({ generationPrompt: effective }),
-      );
-      expect(created.musicProviderRegistry.generate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          prompt: effective,
-          createMusicDto: expect.objectContaining({
-            text: effective,
-            seed: 42,
-          }),
-        }),
-      );
-      if (provider === ModelProvider.FAL) {
-        expect(fal.run).toHaveBeenCalledWith(
-          model,
-          {
-            prompt: `${effective}\n\nLyrics:\nMy explicit lyrics`,
-            force_instrumental: false,
-            music_length_ms: 10000,
-          },
-          undefined,
-        );
-      } else if (provider === ModelProvider.MUREKA) {
-        expect(mureka.generateSong).toHaveBeenCalledWith({
-          prompt: effective,
-          instrumental: false,
-          lyrics: 'My explicit lyrics',
+            }),
+          ),
+        ).rejects.toMatchObject({
+          message: 'Insufficient credits: 14 required, 3 available',
+          status: HttpStatus.PAYMENT_REQUIRED,
         });
-      } else {
-        expect(builder.buildPrompt).toHaveBeenCalledWith(
-          model,
-          expect.objectContaining({
-            prompt: effective,
-            seed: 42,
-            duration: 10,
-          }),
-        );
-        expect(replicate.runModel).toHaveBeenCalledWith(
-          model,
-          { prompt: effective },
-          undefined,
-        );
-      }
-      expect(dto.lyrics).toBe('My explicit lyrics');
-      expect(dto.instrumental).toBe(false);
-    },
-  );
-
-  it('forwards API actors and rejects unauthorized brands before routing, credits or dispatch', async () => {
-    const created = createService();
-    const actor = {
-      ...user,
-      isApiKey: true,
-      apiKeyId: 'key-1',
-      scopes: ['brand:read'],
-    };
-    const rejected = new BadRequestException('foreign brand');
-    created.harnessGenerationService.resolveBrief.mockRejectedValue(rejected);
-    await expect(
-      created.service.generateMusic(
-        actor,
-        buildDto({ autoSelectModel: true, brandId: 'foreign-brand' }),
-        buildBilledRequest(7),
-      ),
-    ).rejects.toBe(rejected);
-    expect(created.harnessGenerationService.resolveBrief).toHaveBeenCalledWith(
-      expect.objectContaining({
-        userId: 'user-1',
-        isApiKey: true,
-        apiKeyId: 'key-1',
-        scopes: ['brand:read'],
-        brandId: 'foreign-brand',
-      }),
-    );
-    expect(created.routerService.selectModel).not.toHaveBeenCalled();
-    expect(created.modelsService.findOne).not.toHaveBeenCalled();
-    expect(created.promptsService.create).not.toHaveBeenCalled();
-    expect(
-      created.creditsUtilsService.bindReservationOutput,
-    ).not.toHaveBeenCalled();
-    expect(created.musicProviderRegistry.generate).not.toHaveBeenCalled();
-  });
-
-  it('skips harness without a brand and preserves unavailable and rejected skill behavior', async () => {
-    const created = createService();
-    await created.service.generateMusic(
-      { ...user, brandId: '' },
-      buildDto(),
-      request,
-    );
-    expect(
-      created.harnessGenerationService.resolveBrief,
-    ).not.toHaveBeenCalled();
-    await expect(
-      created.service.generateMusic(
-        user,
-        buildDto({ requestedSkillSlugs: ['missing'] }),
-        request,
-      ),
-    ).rejects.toThrow('Selected skills are unavailable');
-    const skilled = createService(true);
-    skilled.skillRuntime.applyAuthorizedSkillPrompt.mockRejectedValue(
-      new BadRequestException('Invalid skill slug'),
-    );
-    await expect(
-      skilled.service.generateMusic(
-        user,
-        buildDto({ requestedSkillSlugs: ['INVALID'] }),
-        request,
-      ),
-    ).rejects.toThrow('Invalid skill slug');
-    expect(skilled.musicProviderRegistry.generate).not.toHaveBeenCalled();
-  });
-
-  it('dispatches additional music outputs concurrently while preserving output ordering', async () => {
-    const created = createService();
-
-    let activeAdditional = 0;
-    let maxConcurrentAdditional = 0;
-    let releaseSecond!: () => void;
-    let thirdStarted!: () => void;
-    const secondGate = new Promise<void>((resolve) => {
-      releaseSecond = resolve;
-    });
-    const thirdStartedPromise = new Promise<void>((resolve) => {
-      thirdStarted = resolve;
-    });
-
-    let generateCalls = 0;
-    created.musicProviderRegistry.generate.mockImplementation(async () => {
-      generateCalls += 1;
-      const call = generateCalls;
-      if (call === 1) {
-        return { externalId: 'ext-1', provider: 'replicate' };
-      }
-      activeAdditional += 1;
-      maxConcurrentAdditional = Math.max(
-        maxConcurrentAdditional,
-        activeAdditional,
-      );
-      if (call === 2) {
-        await secondGate;
-      } else if (call === 3) {
-        thirdStarted();
-      }
-      activeAdditional -= 1;
-      return { externalId: `ext-${call}`, provider: 'replicate' };
-    });
-
-    created.ingredientCompletionService.waitForMultipleIngredientsCompletion.mockResolvedValue(
-      [{ id: 'music-1', status: IngredientStatus.GENERATED }],
-    );
-
-    const generationPromise = created.service.generateMusic(
-      user,
-      buildDto({ outputs: 3, waitForCompletion: true }),
-      request,
-    );
-
-    await thirdStartedPromise;
-    expect(maxConcurrentAdditional).toBe(2);
-    releaseSecond();
-
-    await generationPromise;
-    expect(
-      created.ingredientCompletionService.waitForMultipleIngredientsCompletion,
-    ).toHaveBeenCalledWith(
-      ['music-1', 'music-2', 'music-3'],
-      expect.any(Number),
-      expect.any(Number),
-      expect.any(Object),
-    );
-  });
-
-  it('releases a bound credit hold when finalizing a returned music output fails', async () => {
-    const created = createService();
-    created.musicProviderRegistry.generate.mockResolvedValue({
-      externalId: 'fal-job-1',
-      outputUrl: 'https://fal.media/audio/output.mp3',
-    });
-    created.webhooksService.processMediaForIngredient.mockRejectedValue(
-      new Error('Failed to download provider audio'),
-    );
-
-    const billingRequest = buildBilledRequest(7);
-
-    await created.service.generateMusic(
-      user,
-      buildDto({ outputs: 1 }),
-      billingRequest,
-    );
-
-    expect(created.boundHolds.get('music-1')?.status).toBe('RELEASED');
-    expect(created.creditsUtilsService.releaseReservation).toHaveBeenCalledWith(
-      {
-        organizationId: user.organizationId,
-        reason: 'release',
-        reservationId: 'hold-music-1',
+        expect(leftovers(studio)).toEqual(NOTHING);
       },
     );
+  });
+
+  describe('which model runs', () => {
+    it.each([
+      ['explicit-model', 'explicit-model', 'brand-model', 'organization-model'],
+      ['brand-model', undefined, 'brand-model', 'organization-model'],
+      ['organization-model', undefined, undefined, 'organization-model'],
+      ['registry-model', undefined, undefined, undefined],
+    ])(
+      '%s, for request %s, brand default %s and organization default %s',
+      async (expected, model, brandDefault, organizationDefault) => {
+        const studio = createStudio();
+        Object.assign(studio.state, { brandDefault, organizationDefault });
+
+        await studio.generate(buildDto({ model }));
+
+        expect(studio.state.tracks[0]?.model).toBe(expected);
+        expect(studio.state.prompts[0]?.model).toBe(expected);
+        expect(studio.state.warnings).toEqual([]);
+      },
+    );
+
+    it('the one Auto picks, ahead of the named model and the defaults', async () => {
+      const studio = createStudio();
+      studio.state.brandDefault = 'brand-model';
+
+      await studio.generate(
+        buildDto({
+          autoSelectModel: true,
+          outputs: 2,
+          prioritize: RouterPriority.QUALITY,
+        }),
+      );
+
+      expect(studio.state.routed).toEqual([
+        {
+          category: ModelCategory.MUSIC,
+          organizationId: 'org-1',
+          outputs: 2,
+          prioritize: RouterPriority.QUALITY,
+          prompt: TEXT,
+        },
+      ]);
+      expect(studio.state.tracks.map(({ model }) => model)).toEqual([
+        'auto-model',
+        'auto-model',
+      ]);
+    });
+
+    it('the registry default when the brand default is retired, with a warning', async () => {
+      const studio = createStudio();
+      studio.models['brand-model'] = musicModel({ isActive: false });
+      studio.state.brandDefault = 'brand-model';
+
+      await studio.generate(buildDto({ model: undefined }));
+
+      expect(studio.state.tracks[0]?.model).toBe('registry-model');
+      expect(studio.state.warnings).toEqual([
+        expect.objectContaining({
+          brandDefault: 'brand-model',
+          resolvedModel: 'registry-model',
+          source: 'registry-default',
+        }),
+      ]);
+    });
+
+    describe('for the content pipeline', () => {
+      it('returns the registry row with the key', async () => {
+        const studio = createStudio();
+        studio.state.brandDefault = 'brand-model';
+
+        expect(
+          await studio.service.resolveMusicModel({
+            brandId: 'brand-1',
+            explicitModel: 'explicit-model',
+            organizationId: 'org-1',
+          }),
+        ).toEqual({
+          model: 'explicit-model',
+          modelDocument: studio.models['explicit-model'],
+        });
+      });
+
+      it('refuses a retired named model instead of swapping it', async () => {
+        const studio = createStudio();
+        studio.models['explicit-model'] = musicModel({ isActive: false });
+
+        await expect(
+          studio.service.resolveMusicModel({
+            explicitModel: 'explicit-model',
+            organizationId: 'org-1',
+          }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      });
+
+      it('uses the organization default when no brand is given', async () => {
+        const studio = createStudio();
+        studio.state.brandDefault = 'brand-model';
+        studio.state.organizationDefault = 'organization-model';
+
+        const { model } = await studio.service.resolveMusicModel({
+          organizationId: 'org-1',
+        });
+
+        expect(model).toBe('organization-model');
+      });
+
+      it('does not read the default of a brand in another organization', async () => {
+        const studio = createStudio();
+        studio.state.brandDefault = 'brand-model';
+
+        await expect(
+          studio.service.resolveMusicModel({
+            brandId: 'brand-1',
+            organizationId: 'org-2',
+          }),
+        ).rejects.toThrow(BadRequestException);
+      });
+    });
+  });
+
+  describe('several outputs', () => {
+    it('makes at most four, each with its own seed, and keeps the rest when one fails', async () => {
+      const studio = createStudio();
+      studio.provider.replicate = async (job) => {
+        if (job === 2) throw new Error('second output failed');
+        return `generation-${job}`;
+      };
+
+      const response = await studio.generate(
+        buildDto({ outputs: 9, seed: 100 }),
+      );
+
+      expect(studio.state.jobs.map(({ input }) => input.seed)).toEqual([
+        100, 101, 102, 103,
+      ]);
+      expect(
+        studio.state.tracks.map(({ error, externalId, status }) => ({
+          error,
+          externalId,
+          status,
+        })),
+      ).toEqual([
+        {
+          error: undefined,
+          externalId: 'generation-1',
+          status: IngredientStatus.PROCESSING,
+        },
+        {
+          error: 'second output failed',
+          externalId: undefined,
+          status: IngredientStatus.FAILED,
+        },
+        {
+          error: undefined,
+          externalId: 'generation-3',
+          status: IngredientStatus.PROCESSING,
+        },
+        {
+          error: undefined,
+          externalId: 'generation-4',
+          status: IngredientStatus.PROCESSING,
+        },
+      ]);
+      expect(
+        studio.state.activities.filter(
+          ({ key }) => key === ActivityKey.MUSIC_FAILED,
+        ),
+      ).toHaveLength(1);
+      expect(response).toMatchObject({
+        data: {
+          attributes: {
+            pendingIngredientIds: ['music-1', 'music-2', 'music-3', 'music-4'],
+          },
+        },
+      });
+    });
+
+    it('gives every output the same prompt, tags and generation details', async () => {
+      const studio = createStudio();
+      studio.enhanceWith({ enhancedPrompt: 'Warm brand jazz' });
+
+      await studio.generate(buildDto({ outputs: 2, tags: ['tag-1'] }));
+
+      const [first, second] = studio.state.tracks.map(
+        ({ externalId, id, metadataId, ...shared }) => shared,
+      );
+      expect(second).toMatchObject({
+        generationHarness: first?.generationHarness,
+        generationPrompt: `${TEXT}. Warm brand jazz`,
+        promptId: 'prompt-1',
+        tagIds: ['tag-1'],
+      });
+    });
+
+    it('makes one with a random seed when the request asks for none', async () => {
+      const studio = createStudio();
+
+      await studio.generate(buildDto({ outputs: 0, seed: undefined }));
+
+      expect(studio.state.tracks).toHaveLength(1);
+      expect(studio.state.jobs.map(({ input }) => input.seed)).toEqual([-1]);
+    });
+
+    it('sends the further outputs at the same time and lists them in order', async () => {
+      const studio = createStudio();
+      let releaseSecond!: () => void;
+      const second = new Promise<void>((resolve) => {
+        releaseSecond = resolve;
+      });
+      const finished: number[] = [];
+      studio.provider.replicate = async (job) => {
+        // The second job only ends after the third one has started.
+        if (job === 2) await second;
+        if (job === 3) releaseSecond();
+        finished.push(job);
+        return `generation-${job}`;
+      };
+
+      const response = await studio.generate(buildDto({ outputs: 3 }));
+
+      expect(finished).toEqual([1, 3, 2]);
+      expect(response).toMatchObject({
+        data: {
+          attributes: {
+            pendingIngredientIds: ['music-1', 'music-2', 'music-3'],
+          },
+        },
+      });
+    });
+  });
+
+  describe('credits', () => {
+    const withPool = (studio: Studio, amount: number) =>
+      studio.state.holds.set('request', {
+        amount,
+        id: 'reservation-1',
+        status: 'RESERVED',
+      });
+
+    it('holds an equal share for each accepted output and charges nothing yet', async () => {
+      const studio = createStudio();
+      const request = buildHeldRequest(21);
+
+      const response = await studio.generate(buildDto({ outputs: 3 }), request);
+      await studio.settle(request, response);
+
+      expect(Object.fromEntries(studio.state.holds)).toEqual({
+        'music-1': { amount: 7, id: 'hold-music-1', status: 'RESERVED' },
+        'music-2': { amount: 7, id: 'hold-music-2', status: 'RESERVED' },
+        'music-3': { amount: 7, id: 'hold-music-3', status: 'RESERVED' },
+      });
+      expect(studio.state.charges).toEqual([]);
+    });
+
+    it('holds the share before the provider id is saved, so a fast webhook finds it', async () => {
+      const studio = createStudio();
+
+      await studio.generate(buildDto(), buildHeldRequest(7));
+
+      expect(studio.state.tracks[0]).toMatchObject({
+        externalId: 'generation-1',
+        wasHeldWhenProviderIdSaved: true,
+      });
+    });
+
+    it('gives the whole hold back when the provider accepts nothing', async () => {
+      const studio = createStudio();
+      studio.provider.replicate = async () => '';
+      withPool(studio, 21);
+      const request = buildHeldRequest(21);
+
+      const response = await studio.generate(buildDto({ outputs: 3 }), request);
+      await studio.settle(request, response);
+
+      expect([...studio.state.holds.values()]).toEqual([
+        { amount: 21, id: 'reservation-1', status: 'RELEASED' },
+      ]);
+      expect(studio.state.charges).toEqual([]);
+      expect(studio.state.tracks.map(({ status }) => status)).toEqual([
+        IngredientStatus.FAILED,
+      ]);
+    });
+
+    it('gives the share back when the finished audio cannot be saved', async () => {
+      const studio = createStudio();
+      const model = MODEL_KEYS.FAL_ELEVENLABS_MUSIC;
+      studio.models[model] = musicModel({
+        endpoint: model,
+        provider: ModelProvider.FAL,
+      });
+      studio.media.finalize = async () => {
+        throw new Error('Failed to download provider audio');
+      };
+
+      await studio.generate(buildDto({ model }), buildHeldRequest(7));
+
+      expect(studio.state.holds.get('music-1')?.status).toBe('RELEASED');
+      expect(studio.state.tracks[0]).toMatchObject({
+        error: 'Failed to download provider audio',
+        status: IngredientStatus.FAILED,
+      });
+    });
+  });
+
+  describe('waiting for the result', () => {
+    it.each([false, true])(
+      'reports the first refusal with its reason (wait=%s)',
+      async (waitForCompletion) => {
+        const studio = createStudio();
+        studio.provider.replicate = async () => {
+          throw new BadRequestException({
+            detail: 'Provider refused the request',
+          });
+        };
+        const response = await studio.generate(
+          buildDto({ outputs: 3, waitForCompletion }),
+        );
+        expect(response.data).toMatchObject({
+          id: 'music-1',
+          attributes: {
+            status: IngredientStatus.FAILED,
+            generationError: 'Provider refused the request',
+          },
+        });
+        expect(studio.state.tracks).toHaveLength(1);
+      },
+    );
+
+    it('returns the saved result when the provider finished during submission', async () => {
+      const studio = createStudio();
+      const model = MODEL_KEYS.FAL_ELEVENLABS_MUSIC;
+      studio.models[model] = musicModel({
+        endpoint: model,
+        provider: ModelProvider.FAL,
+      });
+      const response = await studio.generate(
+        buildDto({ model, waitForCompletion: false }),
+      );
+      expect(response.data).toMatchObject({
+        id: 'music-1',
+        attributes: { status: IngredientStatus.GENERATED },
+      });
+    });
+
+    it('answers with the finished track', async () => {
+      const studio = createStudio();
+      const model = MODEL_KEYS.FAL_ELEVENLABS_MUSIC;
+      studio.models[model] = musicModel({
+        endpoint: model,
+        provider: ModelProvider.FAL,
+      });
+
+      expect(
+        await studio.generate(buildDto({ model, waitForCompletion: true })),
+      ).toMatchObject({
+        data: {
+          attributes: { status: IngredientStatus.GENERATED },
+          id: 'music-1',
+        },
+      });
+    });
+
+    it('answers 504 when the track is not ready in time', async () => {
+      const studio = createStudio();
+
+      expect(
+        await failureOf(studio.generate(buildDto({ waitForCompletion: true }))),
+      ).toEqual({
+        body: {
+          detail:
+            'Music generation did not complete within 3 minutes. Current status: PROCESSING',
+          title: 'Generation timeout',
+        },
+        status: HttpStatus.GATEWAY_TIMEOUT,
+      });
+    });
   });
 });

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
+import { MemberRole } from '@genfeedai/contracts';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { InputHTMLAttributes, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +18,18 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
 });
+const viewer = vi.hoisted(() => ({
+  memberRole: undefined as string | undefined,
+}));
+
+vi.mock('@genfeedai/contexts/user/user-context/user-context', () => ({
+  useOptionalUser: () => viewer,
+}));
+vi.mock(
+  '@genfeedai/hooks/data/use-billing-account/use-billing-account',
+  () => ({ useBillingAccount: () => ({ account: null }) }),
+);
+
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => async () => ({
     createCheckoutSession: createCheckoutSessionMock,
@@ -80,6 +93,7 @@ describe('AddCreditsCard', () => {
   let locationState: { href: string };
 
   beforeEach(() => {
+    viewer.memberRole = MemberRole.ADMIN;
     createCheckoutSessionMock.mockReset();
     loggerErrorMock.mockReset();
     notificationErrorMock.mockReset();
@@ -102,6 +116,17 @@ describe('AddCreditsCard', () => {
     for (const label of ['$10', '$20', '$50', '$100', '$1,000', 'Custom']) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
+  });
+
+  it('tells a member who can add credits instead of offering amounts', () => {
+    viewer.memberRole = MemberRole.CREATOR;
+
+    render(<AddCreditsCard />);
+
+    expect(
+      screen.getByText('An owner or admin can do this.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('$10')).toBeNull();
   });
 
   it('requires an explicit credit amount selection before checkout', () => {

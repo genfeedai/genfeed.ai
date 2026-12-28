@@ -235,7 +235,15 @@ describe('AnalyticsOutliers', () => {
     await waitFor(() =>
       expect(screen.getByText('TikTok · Video')).toBeInTheDocument(),
     );
-    expect(screen.getByText('10x')).toBeInTheDocument();
+    expect(screen.getByText('10x').closest('[data-slot="badge"]')).toHaveClass(
+      'text-success',
+    );
+    expect(
+      screen.getByText('breakout').closest('[data-slot="badge"]'),
+    ).toHaveClass('text-success');
+    expect(
+      screen.getByText('300.0k').closest('[data-slot="badge"]'),
+    ).toHaveClass('text-info');
     expect(screen.getByText('1 post')).toBeInTheDocument();
     expect(screen.getByText('breakout')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'analyzeHook' })).toHaveAttribute(

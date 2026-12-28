@@ -1,4 +1,18 @@
 {
+  "connectionPicker": {
+    "account": "{platform}-Konto",
+    "adAccount": "Werbekonto",
+    "advanced": "Erweitert",
+    "connect": "Verbinde ein {platform}-Konto in den Markeneinstellungen.",
+    "credential": "{platform}-Anmelde-ID",
+    "loading": "Konten werden geladen…",
+    "login": "Verbundenes Konto",
+    "noAccounts": "Keine Werbekonten gefunden. Prüfe die Verbindung oder nutze die erweiterten Optionen.",
+    "noLogin": "Verbinde ein Werbekonto für diese Marke.",
+    "none": "Kein Konto ausgewählt",
+    "retry": "Konten erneut laden",
+    "saved": "Gespeichertes Konto nicht verfügbar"
+  },
   "avatarScenes": {
     "change": "Szene wechseln",
     "title": "Szenen der Person",
@@ -36,6 +50,7 @@
     "revoke": "Widerrufen"
   },
   "organicSearch": {
+    "period": "Zeitraum des Suchberichts",
     "aiSearch": "Google Übersichten mit KI und KI-Modus",
     "archive": "Tagesverlauf herunterladen (CSV)",
     "noArchive": "Der Verlauf erscheint nach der ersten Synchronisierung mit Daten.",
@@ -318,6 +333,18 @@
       "unreleasedTitle": "{module} ist noch nicht veröffentlicht",
       "unreleasedHelp": "Bestehende Projekte bleiben les- und exportierbar. Neue Arbeit wird freigeschaltet, sobald das Modul veröffentlicht ist."
     },
+    "leave": {
+      "title": "Ohne Speichern verlassen?",
+      "message": "Ihre Änderungen auf dieser Seite sind nicht gespeichert. Sie gehen verloren.",
+      "stay": "Weiter bearbeiten",
+      "discard": "Ohne Speichern verlassen"
+    },
+    "scope": {
+      "switchOrganization": "Organisation wechseln, {name}",
+      "switchBrand": "Marke wechseln, {name}",
+      "searchOrganizations": "Organisationen suchen",
+      "searchBrands": "Marken suchen"
+    },
     "multiOrg": {
       "allOrganizationsLabel": "Alle Organisationen ({count})",
       "appliedAll": "Auf {count} Organisationen angewendet",
@@ -387,7 +414,13 @@
     "creatives": "Anzeigenmotive",
     "recommendations": "Empfehlungen",
     "affiliates": "Partner",
-    "agentSettings": "Agent-Einstellungen",
+    "contentRules": "Inhaltsregeln",
+    "context": "Kontext",
+    "defaults": "Standards",
+    "generations": "Generierungen",
+    "learning": "Lernen",
+    "receipts": "Belege",
+    "workflowRuns": "Workflow-Ausführungen",
     "brandKit": "Brand Kit",
     "credits": "Credits",
     "earnings": "Einnahmen",
@@ -437,7 +470,8 @@
     "back": "Zurück",
     "customize": "Seitenleiste anpassen",
     "done": "Fertig",
-    "reorderPage": "{page} verschieben"
+    "reorderPage": "{page} verschieben",
+    "approvalsBadge": "{count, plural, one {# Inhalt wartet auf Ihre Entscheidung} other {# Inhalte warten auf Ihre Entscheidung}}"
   },
   "appRail": {
     "apps": "Apps",
@@ -644,6 +678,10 @@
     "newsletter": {
       "label": "Newsletter",
       "description": "Ausgaben schreiben, Abonnenten verwalten und E-Mail-Zustellung verfolgen."
+    },
+    "approvals": {
+      "label": "Freigaben",
+      "description": "Geben Sie frei oder lehnen Sie ab, was erstellt wurde."
     }
   },
   "seatRetention": {
@@ -1209,6 +1247,10 @@
       "title": "Mit einer Vorlage starten"
     }
   },
+  "noAssignedBrand": {
+    "description": "Bitten Sie einen Inhaber oder Admin dieser Organisation, Ihnen Zugriff auf eine Marke zu geben.",
+    "title": "Ihnen ist keine Marke zugewiesen"
+  },
   "brandRequired": {
     "description": "Wählen Sie oben in der Leiste eine aus, um fortzufahren.",
     "loading": "Ausgewählte Marke wird geladen…",
@@ -1273,13 +1315,15 @@
     "actions": "Aktionen für {title}",
     "empty": "Keine aktiven Threads",
     "filters": {
+      "rowSize": "Zeilengröße",
+      "large": "Groß",
+      "compact": "Kompakt",
       "owner": "Inhaber",
       "ownerAll": "Alle",
       "ownerMine": "Meine",
       "ownerShared": "Mit mir geteilt"
     },
     "groups": {
-      "earlier": "Früher",
       "needsYou": "Braucht Sie",
       "readyForReview": "Bereit zur Prüfung",
       "resolved": "Erledigt",
@@ -1304,7 +1348,6 @@
     "loadMoreResolved": "Weitere erledigte laden",
     "loading": "Threads werden geladen",
     "noMatches": "Keine passenden Threads.",
-    "nothingNeedsYou": "Nichts braucht Sie.",
     "reopen": "Wieder öffnen",
     "resolve": "Erledigen",
     "resolved": "Erledigt",
@@ -1374,6 +1417,9 @@
     "title": "Threads"
   },
   "contextSidebar": {
+    "copyStepId": "Schritt-ID für {name} kopieren",
+    "removedStep": "Nicht mehr in diesem Workflow",
+    "stepNumber": "Schritt {number}",
     "close": "Details schließen",
     "collapse": "Details einklappen",
     "drawerDescription": "Details zum ausgewählten Element.",

@@ -1,4 +1,7 @@
-import { TurboRunStatus } from '@genfeedai/contracts';
+import {
+  type ReviewRejectionReason,
+  TurboRunStatus,
+} from '@genfeedai/contracts';
 import { API_ENDPOINTS } from '@genfeedai/contracts/constants';
 import type {
   ITurboRewriteJob,
@@ -16,6 +19,8 @@ import { logger } from '@services/core/logger.service';
 
 export interface TurboRunListQuery {
   brandId?: string;
+  /** Only runs that still hold a draft waiting for a decision. */
+  needsReview?: boolean;
   status?: TurboRunStatus;
   limit?: number;
   offset?: number;
@@ -25,6 +30,7 @@ export interface TurboRunActionRequest {
   action: 'approve' | 'reject' | 'request_changes';
   feedback?: string;
   itemIds: string[];
+  rejectionReason?: ReviewRejectionReason;
 }
 
 export interface CreateManualReviewTurboRunRequest {

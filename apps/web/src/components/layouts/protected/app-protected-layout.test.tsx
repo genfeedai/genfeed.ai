@@ -31,7 +31,9 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return {
     useTranslations: (namespace: string) =>
-      namespace === 'pages.organizationLanding' || namespace === 'common.menu'
+      namespace === 'pages.organizationLanding' ||
+      namespace === 'common.menu' ||
+      namespace === 'common.noAssignedBrand'
         ? translateFromCatalog(namespace)
         : (key: string) => SIDEBAR_TRANSLATIONS[key] ?? key,
   };
@@ -350,6 +352,12 @@ vi.mock('@contexts/features/command-palette.provider', () => ({
   ),
 }));
 
+const noAssignedBrand = vi.hoisted(() => ({ value: false }));
+vi.mock(
+  '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand',
+  () => ({ useHasNoAssignedBrand: () => noAssignedBrand.value }),
+);
+
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({
     brandId: mockBrandState.brandId,
@@ -468,6 +476,12 @@ vi.mock('next/dynamic', () => ({
           throw new Error('workspace shell render failed');
         }
         return <div data-testid="universal-workspace-shell">{children}</div>;
+      };
+    }
+
+    if (source.includes('SettingsModal')) {
+      return function LazySettingsModalStub() {
+        return <div data-testid="settings-window" />;
       };
     }
 
@@ -626,6 +640,7 @@ describe('AppProtectedLayout', () => {
     mockStudioNav.appsWithSecondPage.clear();
     vi.mocked(useUserRole).mockReturnValue(MemberRole.USER);
     vi.mocked(useAgentPageContext).mockClear();
+    noAssignedBrand.value = false;
     mockPathname.value = '/workspace';
     mockAgentStore.activeThreadId = null;
     mockAgentStore.threads = [];
@@ -1048,8 +1063,8 @@ describe('AppProtectedLayout', () => {
     [
       '/org-123/brand-123/discovery/trends/trend-1',
       'Discovery',
-      'Trend Detail',
-      { parentHref: '/discovery/trends', parentLabel: 'Trends' },
+      'Trend',
+      { parentHref: '/discovery/trends?source=trends', parentLabel: 'Trends' },
     ],
     ['/org-123/brand-123/automation/workflows', 'Automation', 'Workflows'],
     [
@@ -1132,6 +1147,45 @@ describe('AppProtectedLayout', () => {
         breadcrumb?: { leafLabel: string };
       };
       expect(layoutProps.breadcrumb?.leafLabel).toBe(leafLabel);
+    });
+  });
+
+  it('drops the previous post while the next post loads', () => {
+    mockPathname.value = '/org-123/brand-123/publishing/posts/run-1';
+    const page = (
+      <AppProtectedLayout>
+        <RunTitle label="First post" />
+      </AppProtectedLayout>
+    );
+    const { rerender } = render(page);
+    expect(appLayoutSpy.mock.lastCall?.[0]).toMatchObject({
+      breadcrumb: { leafLabel: 'First post' },
+    });
+    mockPathname.value = '/org-123/brand-123/publishing/posts/run-2';
+    rerender(
+      <AppProtectedLayout>
+        <RunTitle label="First post" />
+      </AppProtectedLayout>,
+    );
+    expect(appLayoutSpy.mock.lastCall?.[0]).toMatchObject({
+      breadcrumb: { leafLabel: 'Post' },
+    });
+  });
+
+  it('links the named campaign above its calendar', () => {
+    mockPathname.value =
+      '/org-123/brand-123/publishing/campaigns/run-1/calendar';
+    render(
+      <AppProtectedLayout>
+        <RunTitle label="Winter launch" />
+      </AppProtectedLayout>,
+    );
+    expect(appLayoutSpy.mock.lastCall?.[0]).toMatchObject({
+      breadcrumb: {
+        leafLabel: 'Calendar',
+        parentLabel: 'Winter launch',
+        parentHref: '/publishing/campaigns/run-1',
+      },
     });
   });
 
@@ -1314,6 +1368,62 @@ describe('AppProtectedLayout', () => {
         topbarComponent: expect.any(Function),
       }),
     );
+  });
+
+  describe('for a member no brand is assigned to', () => {
+    const visit = (pathname: string, brandSlug = '') => {
+      noAssignedBrand.value = true;
+      mockPathname.value = pathname;
+      mockRouteParams.brandSlug = brandSlug;
+      render(
+        <AppProtectedLayout>
+          <div>Page content</div>
+        </AppProtectedLayout>,
+      );
+    };
+
+    it.each<[string, string?]>([
+      ['/'],
+      ['/org-123'],
+      ['/org-123/~/library/assets'],
+      ['/org-123/~/publishing/posts'],
+      ['/org-123/~/analytics/overview'],
+      ['/org-123/~/messages'],
+      ['/org-123/~/automation/workflows'],
+      ['/org-123/~/workspace'],
+      ['/org-123/brand-9/library/assets', 'brand-9'],
+    ])(
+      'says whom to ask on %s and keeps settings and the organization switcher',
+      (path, brandSlug) => {
+        visit(path, brandSlug);
+
+        expect(
+          screen.getByText('No brand is assigned to you'),
+        ).toBeInTheDocument();
+        expect(screen.getByText(/Ask an owner or admin/)).toBeInTheDocument();
+        expect(screen.queryByText('Page content')).not.toBeInTheDocument();
+        expect(
+          screen.queryByText('Brand unavailable.'),
+        ).not.toBeInTheDocument();
+        expect(screen.getByTestId('settings-window')).toBeInTheDocument();
+        expect(appLayoutSpy).toHaveBeenCalledWith(
+          expect.objectContaining({ sidebarHeader: expect.anything() }),
+        );
+      },
+    );
+
+    it.each([
+      '/org-123/~/apps',
+      '/org-123/~/agent',
+      '/org-123/~/agent/threads',
+    ])('opens %s', (path) => {
+      visit(path);
+
+      expect(screen.getByText('Page content')).toBeInTheDocument();
+      expect(
+        screen.queryByText('No brand is assigned to you'),
+      ).not.toBeInTheDocument();
+    });
   });
 
   it('disables prompt bar and elements providers on workspace home routes', () => {

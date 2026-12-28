@@ -34,7 +34,6 @@ import {
   TransformationCategory,
 } from '@genfeedai/contracts';
 import type {
-  ChannelVideoSetting,
   ChannelVideoStatus,
   MediaReadinessDiagnostic,
 } from '@genfeedai/contracts/api-types/contracts';
@@ -92,49 +91,6 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
     private readonly loggerService: LoggerService,
   ) {}
 
-  async getSetting(
-    organizationId: string,
-    credentialId: string,
-    caller?: BrandRestrictedCaller,
-  ): Promise<ChannelVideoSetting> {
-    const credential = await this.requireCredential(
-      organizationId,
-      credentialId,
-      caller,
-    );
-    return {
-      isAutoConvertEnabled: credential.isAutoConvertEnabled,
-      isAvailable: this.isAvailable(credential.platform),
-    };
-  }
-
-  async updateSetting(
-    organizationId: string,
-    credentialId: string,
-    isAutoConvertEnabled: boolean,
-    caller?: BrandRestrictedCaller,
-  ): Promise<ChannelVideoSetting> {
-    const credential = await this.requireCredential(
-      organizationId,
-      credentialId,
-      caller,
-    );
-    const isAvailable = this.isAvailable(credential.platform);
-    if (isAutoConvertEnabled && !isAvailable) {
-      throw new BadRequestException(
-        'Videos cannot be converted for this channel yet.',
-      );
-    }
-    await this.prisma.credential.updateMany({
-      data: { isVideoAutoConvertEnabled: isAutoConvertEnabled },
-      where: scopedWhere(organizationId, {
-        id: credentialId,
-        ...brandRestrictionWhere(caller),
-      }),
-    });
-    return { isAutoConvertEnabled, isAvailable };
-  }
-
   async getStatus(request: IChannelVideoRequest): Promise<ChannelVideoStatus> {
     const { organizationId } = request;
     const credential = await this.requireCredential(
@@ -164,7 +120,6 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
       conversion:
         copy && conversion ? { copyId: copy.id, ...conversion } : null,
       diagnostics,
-      isAutoConvertEnabled: credential.isAutoConvertEnabled,
       isAvailable: this.isAvailable(credential.platform),
       isConvertible: target !== null,
     };
@@ -222,17 +177,11 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
       return true;
     }
     return (
-      credential.isAutoConvertEnabled &&
       (await this.check(organizationId, sourceId, platform)).target !== null
     );
   }
 
-  /**
-   * Points a post at the converted copies of its off-spec videos. A copy
-   * someone already made is used; a new one is made only when the account
-   * converts automatically. Anything else keeps the original, which the media
-   * gate then reports.
-   */
+  /** Attach a channel copy before approval pins the scheduled post. */
   async preparePostMedia(input: IPreparePostMediaInput): Promise<boolean> {
     const { organizationId, platform } = input;
     if (!this.isAvailable(platform) || input.assetIds.length === 0) {
@@ -249,22 +198,11 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
       return false;
     }
 
-    const credential = await this.requireCredential(
-      organizationId,
-      input.credentialId,
-    );
+    await this.requireCredential(organizationId, input.credentialId);
     const nextIds: string[] = [];
     for (const assetId of input.assetIds) {
       const row = videos.get(assetId);
-      nextIds.push(
-        row
-          ? await this.resolvePostVideo(
-              row,
-              input,
-              credential.isAutoConvertEnabled,
-            )
-          : assetId,
-      );
+      nextIds.push(row ? await this.resolvePostVideo(row, input) : assetId);
     }
     if (nextIds.every((id, index) => id === input.assetIds[index])) {
       return false;
@@ -280,7 +218,6 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
   private async resolvePostVideo(
     row: VideoRow,
     input: IPreparePostMediaInput,
-    isAutoConvertEnabled: boolean,
   ): Promise<string> {
     const sourceId = this.readSourceId(row, input.platform);
     const isUsableCopy =
@@ -288,17 +225,6 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
       readChannelVideoConversion(row)?.state !== 'failed';
     if (isUsableCopy) {
       return row.id;
-    }
-    const copy = await this.findUsableCopy(
-      input.organizationId,
-      sourceId,
-      input.platform,
-    );
-    if (copy) {
-      return copy.id;
-    }
-    if (!isAutoConvertEnabled) {
-      return sourceId;
     }
     const copyId = await this.findOrStartCopy({
       brandId: row.brandId ?? input.brandId,
@@ -539,13 +465,11 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
     caller?: BrandRestrictedCaller,
   ): Promise<{
     brandId: string | null;
-    isAutoConvertEnabled: boolean;
     platform: CredentialPlatform;
   }> {
     const credential = await this.prisma.credential.findFirst({
       select: {
         brandId: true,
-        isVideoAutoConvertEnabled: true,
         platform: true,
       },
       where: scopedWhere(organizationId, {
@@ -562,7 +486,6 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
     assertPlatformAvailable(platform);
     return {
       brandId: credential.brandId,
-      isAutoConvertEnabled: credential.isVideoAutoConvertEnabled,
       platform,
     };
   }

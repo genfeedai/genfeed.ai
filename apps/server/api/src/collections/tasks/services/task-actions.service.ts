@@ -506,12 +506,12 @@ export class TaskActionsService {
       this.notificationsPublisher.emit(
         WebSocketPaths.workspaceTask(taskId),
         payload,
-        { brandId: updated.brandId, organizationId },
+        { brandId: updated.brandId, organizationId, startedBy: updated.userId },
       ),
       this.notificationsPublisher.emit(
         WebSocketPaths.workspaceTaskOverview(organizationId),
         payload,
-        { brandId: updated.brandId, organizationId },
+        { brandId: updated.brandId, organizationId, startedBy: updated.userId },
       ),
     ]);
   }

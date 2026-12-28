@@ -55,6 +55,33 @@ async function setup() {
 }
 
 describe('NotificationInboxService', () => {
+  it('links operator credit failures to the provider balances page', async () => {
+    const { service, prisma } = await setup();
+    const failure = {
+      title: 'Replicate is out of credit',
+      summary: 'Generations on Replicate are failing.',
+      recovery: null,
+    };
+    prisma.notificationInboxItem.findMany.mockResolvedValue([
+      fixture(1, {
+        topic: 'operator.alerts',
+        event: {
+          sourceId: 'replicate',
+          sourceType: 'provider_credit',
+          eventKey: 'provider.credit.refused',
+          payload: { failure },
+        },
+      }),
+    ]);
+    expect((await service.list('org', 'operator')).docs).toMatchObject([
+      {
+        outcome: 'failed',
+        sourceHref: '/admin/economics/costs',
+        failure,
+      },
+    ]);
+  });
+
   it('rejects revoked membership for history, count, and both mutations', async () => {
     const { service, prisma } = await setup();
     prisma.member.findFirst.mockResolvedValue(null);
@@ -979,6 +1006,43 @@ describe('NotificationInboxService', () => {
       await service.count('org', 'recipient');
       expect(prisma.notificationInboxItem.updateMany).not.toHaveBeenCalled();
     });
+  });
+
+  it('links a refusal to its post only in a visible brand', async () => {
+    const { service, prisma } = await setup();
+    prisma.notificationInboxItem.findMany.mockResolvedValue([
+      fixture(1, {
+        topic: 'publishing.status',
+        event: {
+          sourceId: 'activity-1',
+          sourceType: 'activity',
+          eventKey: 'content-publish-failed',
+          payload: {
+            kind: 'alert_email',
+            event: 'post_failed',
+            postId: 'p1',
+            brandId: 'brand-1',
+            version: 1,
+            label: 'Launch',
+            headline: 'This post won’t go out on X',
+            summary: 'Needs approval.',
+          },
+        },
+      }),
+    ]);
+    prisma.brand.findMany
+      .mockResolvedValueOnce([{ id: 'brand-1', slug: 'main' }])
+      .mockResolvedValueOnce([]);
+    expect((await service.list('org', 'recipient')).docs[0]).toMatchObject({
+      sourceHref: '/acme/main/publishing/posts/p1',
+      failure: {
+        title: 'This post won’t go out on X',
+        summary: 'Needs approval.',
+      },
+    });
+    expect(
+      (await service.list('org', 'recipient')).docs[0].sourceHref,
+    ).toBeNull();
   });
 
   describe('drafts ready alerts', () => {

@@ -220,6 +220,59 @@ describe('TasksController', () => {
       );
     });
 
+    describe('of a subtask', () => {
+      const parentId = testId('parent');
+      const parentBrandId = testId('brand', 3);
+      const createSubtask = (dto: Partial<CreateTaskDto> = {}) =>
+        controller.create(mockRequest, mockUser, {
+          parentId,
+          title: 'Subtask',
+          ...dto,
+        } as CreateTaskDto);
+
+      beforeEach(() => {
+        organizationsService.findOne.mockResolvedValue({ prefix: 'GENA' });
+        taskCountersService.getNextNumber.mockResolvedValue(20);
+        tasksService.create.mockResolvedValue({ id: testId('task', 3) });
+        tasksService.findOne.mockResolvedValue({ brandId: parentBrandId });
+      });
+
+      it("takes the parent's brand when none is given", async () => {
+        await createSubtask();
+
+        expect(tasksService.create).toHaveBeenCalledWith(
+          expect.objectContaining({ brandId: parentBrandId, parentId }),
+        );
+      });
+
+      it('keeps the brand it is given', async () => {
+        const requestedBrandId = testId('brand', 2);
+
+        await createSubtask({ brandId: requestedBrandId });
+
+        expect(tasksService.create).toHaveBeenCalledWith(
+          expect.objectContaining({ brandId: requestedBrandId }),
+        );
+      });
+
+      it('takes the current brand under a parent without one', async () => {
+        tasksService.findOne.mockResolvedValue({ brandId: null });
+
+        await createSubtask();
+
+        expect(tasksService.create).toHaveBeenCalledWith(
+          expect.objectContaining({ brandId }),
+        );
+      });
+
+      it('is refused under a parent the caller cannot see', async () => {
+        tasksService.findOne.mockResolvedValue(null);
+
+        await expect(createSubtask()).rejects.toThrow(NotFoundException);
+        expect(tasksService.create).not.toHaveBeenCalled();
+      });
+    });
+
     it('rejects creation when the organization is missing a prefix', async () => {
       organizationsService.findOne.mockResolvedValue({ prefix: undefined });
 

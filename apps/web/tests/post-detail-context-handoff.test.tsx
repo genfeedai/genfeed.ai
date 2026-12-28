@@ -189,6 +189,7 @@ function createHookData(
     post,
     publishedDisplay: '',
     refreshPost: vi.fn(),
+    scheduleCheckedAt: 0,
     scheduleDraft: '',
     selectedIngredients: [],
     setChildDescription: vi.fn(),

@@ -1,5 +1,6 @@
 'use client';
 
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useRouteParams } from '@genfeedai/hooks/navigation/use-route-params';
@@ -97,6 +98,7 @@ export default function AgentCampaignDetailPage() {
   const { errorUpdatedAt, isError, isPending, isRefetching, refetch } =
     campaignQuery;
   const campaign = campaignQuery.data?.campaign ?? null;
+  useRegisterBreadcrumbLeaf(campaignId, campaign?.label);
   const status = campaignQuery.data?.status ?? null;
 
   useNotifyOnLoadError({

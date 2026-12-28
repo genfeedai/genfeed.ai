@@ -5,10 +5,7 @@ import { usePostRepurposeModal } from '@genfeedai/contexts/providers/global-moda
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { OutlierPerformanceResponse } from '@genfeedai/contracts/interfaces';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
-import {
-  formatCompactNumber,
-  formatOutlierMultiple,
-} from '@helpers/formatting/format/format.helper';
+import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import {
   isCollectionFetchReady,
@@ -33,6 +30,11 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { analyticsPostLabel } from '@/features/analytics/components/analytics-post-label';
 import { useOutlierRepurpose } from '@/features/analytics/hooks/use-outlier-repurpose/use-outlier-repurpose';
+import {
+  multipleBadge,
+  tierVariant,
+  viewsBadge,
+} from '@/features/analytics/outliers/outlier-badges';
 import type { AnalyticsOutliersProps } from '@/features/analytics/props/analytics-outliers.props';
 import { useOptionalDiscoveryRemix } from '@/features/research/remix/DiscoveryRemixProvider';
 import OutlierBaselinePanel from './outlier-baseline-panel';
@@ -143,7 +145,7 @@ export default function AnalyticsOutliers({
         ),
         key: 'views',
         render: (post) =>
-          post.views == null ? '-' : formatCompactNumber(post.views),
+          post.views == null ? '-' : <Badge {...viewsBadge(post.views)} />,
       },
       {
         className: 'text-right tabular-nums min-w-28',
@@ -160,9 +162,11 @@ export default function AnalyticsOutliers({
         key: 'outlierRatio',
         render: (post) => (
           <>
-            <span className="font-semibold">
-              {formatOutlierMultiple(post.outlierRatio)}
-            </span>
+            {post.outlierRatio == null ? (
+              '-'
+            ) : (
+              <Badge {...multipleBadge(post.outlierRatio)} />
+            )}
             {post.platform === 'youtube' ? (
               <span className="block text-xs text-foreground/60">
                 {translate('calculatedByGenfeed')}
@@ -176,7 +180,14 @@ export default function AnalyticsOutliers({
         header: translate('tier'),
         key: 'outlierTier',
         render: (post) =>
-          post.outlierTier ? <Badge value={post.outlierTier} /> : '-',
+          post.outlierTier ? (
+            <Badge
+              value={post.outlierTier}
+              variant={tierVariant(post.outlierTier)}
+            />
+          ) : (
+            '-'
+          ),
       },
     ],
     [translate],

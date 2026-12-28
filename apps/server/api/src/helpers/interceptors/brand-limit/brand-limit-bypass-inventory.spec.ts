@@ -42,9 +42,25 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
     'brand-filtered': 1,
   },
   'endpoints/analytics/account-analytics.service.ts': { 'brand-filtered': 4 },
+  // One brand its callers checked: the totals of that brand.
+  'collections/brands/services/brand-reach.service.ts': {
+    'checked-records': 1,
+  },
   'endpoints/analytics/analytics.service.ts': { 'brand-filtered': 11 },
   'endpoints/analytics/entity-leaderboard.service.ts': { 'brand-filtered': 4 },
   'endpoints/cost-reporting/cost-reporting.service.ts': { 'brand-filtered': 2 },
+  // Plan caps cover every brand; only whether something fits is answered.
+  'collections/newsletter-sends/services/newsletter-usage.service.ts': {
+    'across-brands': 2,
+  },
+  // Also hides other people's internal runs that have no brand.
+  'endpoints/cost-reporting/cost-report-workflow-runs.query.ts': {
+    'brand-filtered': 1,
+  },
+  // Asks which brands the person behind a paused run still has.
+  'collections/workflows/services/workflow-resume-actor.util.ts': {
+    'across-brands': 1,
+  },
   // Evaluations have no brand column: these follow the content they are about.
   'collections/evaluations/services/evaluation-brand-limit.query.ts': {
     'brand-filtered': 2,
@@ -91,6 +107,9 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
   'collections/evaluations/services/content-evaluation-projection.service.ts': {
     'checked-records': 1,
   },
+  'collections/outliers/services/breakout-baseline-receipt.util.ts': {
+    'checked-records': 1,
+  },
   'collections/outliers/services/outlier-inputs.service.ts': {
     'checked-records': 1,
   },
@@ -125,6 +144,14 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
   'collections/workflows/services/workflow-webhook.service.ts': {
     'checked-records': 1,
   },
+  // Queues work that is not the caller's: clean-up after a run, and mail about
+  // the person's account.
+  'collections/workflows/services/workflow-artifact-lifecycle.service.ts': {
+    'across-brands': 1,
+  },
+  'services/lifecycle-emails/lifecycle-email-workflow.service.ts': {
+    'across-brands': 1,
+  },
   // Looks for a personal skill of the same name, which has no brand.
   'collections/skills/services/skill-package-import.ts': {
     'brand-filtered': 1,
@@ -133,9 +160,10 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
   'collections/workflow-executions/services/workflow-execution-charges.util.ts':
     { 'brand-filtered': 1 },
   // What decides a run's own limit: the saved version, schedule, strategy and
-  // key, and the execution's stored brands. Only brand ids come back.
+  // key, the execution's stored brands, and those its starter still has. Only
+  // brand ids come back.
   'collections/workflow-executions/services/run-brand-limit.util.ts': {
-    'across-brands': 2,
+    'across-brands': 3,
   },
   'collections/workflow-executions/services/review-gate-claim.util.ts': {
     'checked-records': 3,
@@ -167,6 +195,16 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
   // file. The first two answer yes, no or a refusal that names nothing.
   'collections/personas/services/personas.service.ts': { 'across-brands': 2 },
   'collections/personas/services/persona-references.service.ts': {
+    'across-brands': 1,
+  },
+  // What a request names from a brand the caller does not have. Only the kind of
+  // record comes back, for a refusal.
+  'collections/api-keys/utils/find-record-outside-brands.util.ts': {
+    'across-brands': 1,
+  },
+  // Whether another brand's connected account of the organization wrote a
+  // comment, so that no automation answers it. Only the yes or no comes back.
+  'collections/credentials/utils/organization-account.util.ts': {
     'across-brands': 1,
   },
   // A Library move. Its targets are held to the caller's own access in each

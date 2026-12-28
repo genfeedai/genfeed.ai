@@ -66,6 +66,11 @@ describe('isWorkflowExecutionResumable', () => {
         'Insufficient organization credits. Available: 29.86763799999426, Required: 30, Max overdraft: 0',
       failedNodeId: 'lip-sync',
       generationBilling: settledMediaFunding(),
+      nodeResults: [
+        { nodeId: 'lip-sync', nodeType: 'lipSync' },
+        { nodeId: 'video', nodeType: 'videoGen' },
+        { nodeId: 'post', nodeType: 'publish' },
+      ],
     };
 
     it.each([
@@ -78,6 +83,8 @@ describe('isWorkflowExecutionResumable', () => {
         false,
       ],
       ['a media step', { failedNodeId: 'video' }, false],
+      // It may have acted before it charged.
+      ['a step that is not a provider step', { failedNodeId: 'post' }, false],
       [
         'a run with media that was not delivered',
         {

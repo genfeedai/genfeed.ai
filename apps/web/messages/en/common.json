@@ -1,4 +1,18 @@
 {
+  "connectionPicker": {
+    "account": "{platform} account",
+    "adAccount": "Ad account",
+    "advanced": "Advanced",
+    "connect": "Connect a {platform} account in brand settings.",
+    "credential": "{platform} credential ID",
+    "loading": "Loading accounts…",
+    "login": "Connected account",
+    "noAccounts": "No ad accounts found. Check the connection or use Advanced.",
+    "noLogin": "Connect an advertising account for this brand.",
+    "none": "No account selected",
+    "retry": "Retry loading accounts",
+    "saved": "Saved account unavailable"
+  },
   "avatarScenes": {
     "change": "Change scene",
     "title": "Presenter scenes",
@@ -36,6 +50,7 @@
     "revoke": "Revoke"
   },
   "organicSearch": {
+    "period": "Search report period",
     "aiSearch": "Google AI Overviews and AI Mode",
     "archive": "Download daily history (CSV)",
     "noArchive": "History will appear after the first daily sync with data.",
@@ -505,6 +520,10 @@
       "title": "Start from a template"
     }
   },
+  "noAssignedBrand": {
+    "description": "Ask an owner or admin of this organization to give you access to one.",
+    "title": "No brand is assigned to you"
+  },
   "brandRequired": {
     "description": "Pick one in the top bar to continue.",
     "loading": "Loading the selected brand…",
@@ -769,6 +788,18 @@
       "unreleasedTitle": "{module} is not released yet",
       "unreleasedHelp": "Existing projects remain readable and exportable. New work opens when the module is released."
     },
+    "leave": {
+      "title": "Leave without saving?",
+      "message": "Your changes on this page are not saved. They will be lost.",
+      "stay": "Keep editing",
+      "discard": "Leave without saving"
+    },
+    "scope": {
+      "switchOrganization": "Switch organization, {name}",
+      "switchBrand": "Switch brand, {name}",
+      "searchOrganizations": "Search organizations",
+      "searchBrands": "Search brands"
+    },
     "multiOrg": {
       "allOrganizationsLabel": "All organizations ({count})",
       "appliedAll": "Applied to {count} organizations",
@@ -836,13 +867,15 @@
     "actions": "Actions for {title}",
     "empty": "No active threads",
     "filters": {
+      "rowSize": "Row size",
+      "large": "Large",
+      "compact": "Compact",
       "owner": "Owner",
       "ownerAll": "All",
       "ownerMine": "Mine",
       "ownerShared": "Shared with me"
     },
     "groups": {
-      "earlier": "Earlier",
       "needsYou": "Needs you",
       "readyForReview": "Ready for review",
       "resolved": "Resolved",
@@ -867,7 +900,6 @@
     "loadMoreResolved": "Load more resolved",
     "loading": "Loading threads",
     "noMatches": "No threads match.",
-    "nothingNeedsYou": "Nothing needs you.",
     "reopen": "Reopen",
     "resolve": "Resolve",
     "resolved": "Resolved",
@@ -937,6 +969,9 @@
     "title": "Threads"
   },
   "contextSidebar": {
+    "copyStepId": "Copy step ID for {name}",
+    "removedStep": "No longer in this workflow",
+    "stepNumber": "Step {number}",
     "close": "Close details",
     "collapse": "Collapse details",
     "drawerDescription": "Details for the selected item.",
@@ -1788,7 +1823,8 @@
     "back": "Back",
     "customize": "Customize sidebar",
     "done": "Done",
-    "reorderPage": "Reorder {page}"
+    "reorderPage": "Reorder {page}",
+    "approvalsBadge": "{count, plural, one {# piece waiting for your decision} other {# pieces waiting for your decision}}"
   },
   "appRail": {
     "apps": "Apps",
@@ -1995,6 +2031,10 @@
     "newsletter": {
       "label": "Newsletter",
       "description": "Write issues, manage subscribers and track email delivery."
+    },
+    "approvals": {
+      "label": "Approvals",
+      "description": "Approve or refuse what was made."
     }
   },
   "navigationProgress": {
@@ -2108,7 +2148,13 @@
     "creatives": "Creatives",
     "recommendations": "Recommendations",
     "affiliates": "Affiliates",
-    "agentSettings": "Agent settings",
+    "contentRules": "Content rules",
+    "context": "Context",
+    "defaults": "Defaults",
+    "generations": "Generations",
+    "learning": "Learning",
+    "receipts": "Receipts",
+    "workflowRuns": "Workflow runs",
     "brandKit": "Brand Kit",
     "credits": "Credits",
     "earnings": "Earnings",

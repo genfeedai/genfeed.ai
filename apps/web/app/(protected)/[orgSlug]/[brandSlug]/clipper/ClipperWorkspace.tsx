@@ -1,5 +1,6 @@
 'use client';
 
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import {
   ButtonSize,
   ButtonVariant,
@@ -104,6 +105,7 @@ function ClipperProjectWorkspace({ projectId }: { projectId: string }) {
   const t = useTranslations('pages.studioClipper');
   const clipperPage = useStudioClipperPage({ projectId });
   const projectName = clipperPage.project?.name;
+  useRegisterBreadcrumbLeaf(projectId, projectName);
   // With a project open, change requests belong to it; the agent only needs
   // to know which one that is.
   const creativeApp = useMemo<CreativeAppAgentContext>(

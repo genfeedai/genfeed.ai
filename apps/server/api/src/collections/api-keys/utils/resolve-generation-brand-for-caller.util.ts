@@ -100,6 +100,9 @@ export async function resolveGenerationBrandIdForCaller(
     userId: user.userId ?? user.id,
   });
 
+  if (explicitBrandId && !resolved) {
+    throw new NotFoundException('Brand');
+  }
   if (
     !resolved?.id ||
     (allowedBrandIds && !allowedBrandIds.includes(String(resolved.id)))

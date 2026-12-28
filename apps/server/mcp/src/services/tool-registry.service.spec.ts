@@ -1570,6 +1570,9 @@ describe('ToolRegistryService', () => {
       uri: 'genfeed://analytics/videos',
     });
 
+    expect(JSON.stringify(logger.debug.mock.calls)).not.toContain(
+      'genfeed://analytics/videos',
+    );
     expect(clientService.getVideoAnalytics).toHaveBeenCalled();
     expect((result as { contents: { uri: string }[] }).contents[0].uri).toBe(
       'genfeed://analytics/videos',

@@ -1,11 +1,14 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { ByokService } from '@api/services/byok/byok.service';
 import { OpenAiOAuthVerifyDto } from '@api/services/integrations/openai-llm/dto/openai-oauth-verify.dto';
 import { OpenAiOAuthService } from '@api/services/integrations/openai-llm/services/openai-oauth.service';
-import { ApiKeyScope, ByokProvider } from '@genfeedai/contracts';
+import { ApiKeyScope, ByokProvider, MemberRole } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
   Body,
@@ -14,10 +17,13 @@ import {
   HttpException,
   HttpStatus,
   Post,
+  UseGuards,
 } from '@nestjs/common';
 
+@WithoutBrandLimit('organization-directory')
 @AutoSwagger()
 @Controller('services/openai')
+@UseGuards(RolesGuard)
 export class OpenAiOAuthController {
   private readonly constructorName = String(this.constructor.name);
 
@@ -32,6 +38,7 @@ export class OpenAiOAuthController {
    * Returns an authorization URL to redirect the user to.
    */
   @Post('connect')
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   @RequiredScopes(ApiKeyScope.ADMIN)
   async connect(@CurrentUser() user: User) {
     try {
@@ -54,6 +61,7 @@ export class OpenAiOAuthController {
    * Exchanges the authorization code for tokens and stores them encrypted.
    */
   @Post('verify')
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(HttpStatus.OK)
   async verify(@CurrentUser() user: User, @Body() body: OpenAiOAuthVerifyDto) {

@@ -331,6 +331,7 @@ export default function GenerationReceiptsContent() {
   return (
     <Container
       fullWidth
+      label={t('title')}
       refresh={
         <ButtonRefresh
           onClick={() => {

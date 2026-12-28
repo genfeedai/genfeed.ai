@@ -165,6 +165,8 @@ describe('SeparateToolRegistry', () => {
       expect.anything(),
       undefined,
     );
+    expect(result.isError).toBeUndefined();
+    expect(JSON.stringify(result.content)).toContain('Not done yet');
     expect(result.structuredContent).toMatchObject({
       approvalId: 'approval-1',
     });

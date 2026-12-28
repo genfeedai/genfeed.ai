@@ -5,6 +5,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { ResearchScanStatus } from '@genfeedai/contracts/interfaces';
 import { RESEARCH_SCAN_LIMITS } from '@genfeedai/pricing';
 import { useSettingsHref } from '@hooks/navigation/use-settings-href';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import {
   Alert,
   AlertActions,
@@ -61,15 +62,17 @@ export default function ResearchScanLimitAlert({
       </AlertDescription>
       {status.hasPlan ? null : (
         <AlertActions>
-          <Button
-            asChild
-            size={ButtonSize.SM}
-            variant={ButtonVariant.SECONDARY}
-          >
-            <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
-              {translate('seePlans')}
-            </Link>
-          </Button>
+          <BuyerOnly>
+            <Button
+              asChild
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
+            >
+              <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
+                {translate('seePlans')}
+              </Link>
+            </Button>
+          </BuyerOnly>
         </AlertActions>
       )}
     </Alert>

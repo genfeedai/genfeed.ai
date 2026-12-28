@@ -1,3 +1,4 @@
+import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import {
   type BrandAccessActor,
   BrandAccessService,
@@ -9,8 +10,10 @@ import type {
   AgentThreadListAccess,
   AgentThreadListAccessScope,
 } from '@api/collections/agent-threads/interfaces/agent-thread-access.interface';
+import { buildAgentThreadActor } from '@api/collections/agent-threads/utils/agent-thread-actor.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { resolveApiKeyEffectiveMemberRole } from '@api/helpers/utils/auth/api-key-role.util';
+import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
@@ -23,6 +26,11 @@ import {
 } from '@genfeedai/contracts';
 import type { MediaDeliveryScope } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
+import {
+  type BrandLimit,
+  getFullBrandLimit,
+  narrowestLimit,
+} from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 
@@ -142,6 +150,32 @@ export class AgentThreadAccessService {
   ): Promise<MediaDeliveryScope> {
     const { thread } = await this.assertAccess(actor, threadId, 'view');
     return this.mediaScopeFor(actor.userId, thread);
+  }
+
+  /**
+   * What the messages of an opened thread may show `user`: which messages, and
+   * the brands whose linked records they see now, undefined for every brand.
+   * An own thread keeps its messages after its owner loses the brand, but what
+   * they link to is read as it is today, so that follows the brands of today.
+   */
+  async resolveRecordReach(
+    user: User,
+    opened: Pick<AgentThreadAccess, 'historyBrandIds' | 'thread'> & {
+      userId: string;
+    },
+  ): Promise<{ contentLimit?: BrandLimit; historyBrandIds?: string[] }> {
+    const { historyBrandIds, thread, userId } = opened;
+    return {
+      contentLimit: getIsSuperAdmin(user)
+        ? undefined
+        : narrowestLimit([
+            await this.brandAccess.memberBrandLimit(
+              buildAgentThreadActor(user, thread.organizationId, userId),
+            ),
+            getFullBrandLimit(),
+          ]),
+      historyBrandIds,
+    };
   }
 
   /** The media scope of a thread the caller already proved access to. */

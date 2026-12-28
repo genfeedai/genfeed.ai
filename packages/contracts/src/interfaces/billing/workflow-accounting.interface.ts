@@ -73,10 +73,3 @@ export interface WorkflowAccounting {
   estimatedCredits: number | null;
   varianceCredits: number | null;
 }
-
-export interface WorkflowCostReportExecution {
-  id: string;
-  workflowId: string;
-  createdAt: string;
-  accounting: WorkflowAccounting | null;
-}

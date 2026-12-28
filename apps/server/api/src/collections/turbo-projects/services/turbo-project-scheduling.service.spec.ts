@@ -177,7 +177,7 @@ describe('TurboProjectSchedulingService', () => {
       ]);
       postsService.create.mockResolvedValue({ id: 'clone-post-1' });
       postsService.batchSchedule.mockImplementation(async (items) => ({
-        invalidTargetPostIds: [],
+        refusedTargets: [],
         missingPostIds: [],
         posts: items.map((item: { postId: string }) => ({ id: item.postId })),
       }));
@@ -843,7 +843,7 @@ describe('TurboProjectSchedulingService', () => {
 
     it('counts a destination the channel rejects as failed', async () => {
       postsService.batchSchedule.mockResolvedValue({
-        invalidTargetPostIds: ['review-post-1'],
+        refusedTargets: [{ targetId: 'review-post-1', reason: 'Add a video.' }],
         missingPostIds: [],
         posts: [],
       });

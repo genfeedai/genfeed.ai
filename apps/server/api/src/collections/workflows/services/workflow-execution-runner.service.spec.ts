@@ -194,6 +194,12 @@ describe('WorkflowExecutionRunnerService.resumeAfterDelay — never strands a ru
     expect(
       finalizer.settleClipChainReservationForWorkflow,
     ).toHaveBeenCalledWith(expect.objectContaining({ actorUserId: actor }));
+    expect(progressService.emitEvent).toHaveBeenCalledWith(
+      expect.anything(),
+      actor,
+      'error',
+      expect.anything(),
+    );
     expect(queued.triggerEvent.userId).toBe('queue-event-actor');
     expect(doc.userId).toBe('creator');
   });
@@ -239,6 +245,29 @@ describe('WorkflowExecutionRunnerService.resumeAfterDelay — never strands a ru
       expect.stringContaining('no longer an active member'),
     );
     expect(documentService.findPinnedWorkflow).not.toHaveBeenCalled();
+    expect(graphRunner.executeNodeGraph).not.toHaveBeenCalled();
+  });
+
+  it('stops a delayed run before funding or running anything when its actor lost the brand (#14732)', async () => {
+    vi.stubEnv('GENFEED_CLOUD', '1');
+    prisma.member.findFirst.mockResolvedValue({
+      brands: [{ id: 'brand-kept' }],
+      id: 'member-1',
+      role: { key: 'creator' },
+    });
+    executionsService.findOne.mockResolvedValue({
+      metadata: { brandLimit: ['brand-lost'] },
+      status: WorkflowExecutionStatus.PENDING,
+      userId: 'user-1',
+      workflowVersionId: 'version-1',
+    });
+
+    const result = await runner.resumeAfterDelay(jobData);
+    vi.unstubAllEnvs();
+
+    expect(result.status).toBe(WorkflowExecutionStatus.FAILED);
+    expect(result.error).toContain('no longer has access to a brand');
+    expect(renewFunding).not.toHaveBeenCalled();
     expect(graphRunner.executeNodeGraph).not.toHaveBeenCalled();
   });
 

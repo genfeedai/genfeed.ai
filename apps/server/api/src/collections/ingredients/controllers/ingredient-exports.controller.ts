@@ -2,7 +2,6 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { ExportIngredientDto } from '@api/collections/ingredients/dto/export-ingredient.dto';
 import { IngredientExportService } from '@api/collections/ingredients/services/ingredient-export.service';
 import { RequestTimeout } from '@api/helpers/decorators/request-timeout/request-timeout.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -25,7 +24,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-@AssignedBrandsOnly('content')
 @Controller('ingredients')
 @UseGuards(RolesGuard)
 export class IngredientExportsController {

@@ -46,14 +46,15 @@ export function useOrganizationSwitch() {
   // than after the switch has been confirmed.
   const activeOrganizationId = pendingOrganizationId ?? confirmedOrganizationId;
 
+  /** Resolves with whether the app is on its way to the organization. */
   const selectOrganization = useCallback(
-    async (organizationId: string, brandSlug?: string) => {
+    async (organizationId: string, brandSlug?: string): Promise<boolean> => {
       if (isSwitching || organizationId === activeOrganizationId) {
-        return;
+        return false;
       }
       const target = organizations.find(({ id }) => id === organizationId);
       if (!target?.slug) {
-        return;
+        return false;
       }
       // Prepare the destination while the activate call runs, so the address
       // can change the moment the switch is confirmed instead of waiting on a
@@ -77,6 +78,7 @@ export function useOrganizationSwitch() {
           ),
         );
       }
+      return confirmedSlug !== null;
     },
     [
       activeOrganizationId,

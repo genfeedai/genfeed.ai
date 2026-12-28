@@ -121,6 +121,9 @@ async function authFetch<T>(
       Accept: 'application/json',
       'Content-Type': 'application/json',
       ...(cookieHeader ? { Cookie: cookieHeader } : {}),
+      ...(cookieHeader && requestOptions.method === 'POST'
+        ? { Origin: new URL(AUTH_BASE_URL).origin }
+        : {}),
       ...headers,
     },
   });

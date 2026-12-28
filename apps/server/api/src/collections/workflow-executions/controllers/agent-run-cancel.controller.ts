@@ -6,6 +6,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { RunCreditsInterceptor } from '@api/helpers/interceptors/run-credits/run-credits.interceptor';
@@ -36,6 +37,7 @@ import type { Request } from 'express';
  * themselves must keep working when the automation platform switch is off, or
  * the turn runs on and keeps spending credits.
  */
+@WithoutBrandLimit('own-conversation')
 @ApiTags('Agent Runs')
 @ApiBearerAuth()
 @FeatureFlag('agent')

@@ -49,8 +49,6 @@ export class SocialMessagesClient {
   listConversations(
     params: SocialConversationListParams = {},
   ): Promise<SocialConversationListResult> {
-    this.base.logger.debug('Listing social conversations', { params });
-
     return this.base.request(
       'listing social conversations',
       async (http) => {
@@ -61,12 +59,11 @@ export class SocialMessagesClient {
         };
       },
       this.base.failWithDetail('Failed to list social conversations'),
+      { debugArguments: params },
     );
   }
 
   getConversation(conversationId: string): Promise<Record<string, unknown>> {
-    this.base.logger.debug('Getting social conversation', { conversationId });
-
     return this.base.request(
       'getting social conversation',
       async (http) => {
@@ -81,11 +78,6 @@ export class SocialMessagesClient {
     conversationId: string,
     params: SocialMessageListParams = {},
   ): Promise<Record<string, unknown>[]> {
-    this.base.logger.debug('Listing social messages', {
-      conversationId,
-      params,
-    });
-
     return this.base.request(
       'listing social messages',
       async (http) => {
@@ -98,6 +90,7 @@ export class SocialMessagesClient {
         return this.mapCollection(response.data?.data);
       },
       this.base.failWithDetail('Failed to list social messages'),
+      { debugArguments: params },
     );
   }
 

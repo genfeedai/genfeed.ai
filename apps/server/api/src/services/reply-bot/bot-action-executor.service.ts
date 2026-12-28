@@ -1,8 +1,10 @@
 import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-optional-provider.util';
 import { assertSenderPublishesBrand } from '@api/publish-approvals/publish-approval-authorization';
 import { assertYoutubeMemberApproval } from '@api/publish-approvals/youtube-member-approval';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
+import { observeXRequest } from '@api/services/integrations/twitter/utils/twitter-credit.util';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import {
   normalizeReplyBotPlatform,
@@ -47,6 +49,7 @@ export class BotActionExecutorService {
     @Optional() private readonly youtubeService: YoutubeService | undefined,
     @Optional() private readonly twitterService: TwitterService | undefined,
     @Optional() private readonly moduleRef?: ModuleRef,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
 
   /**
@@ -115,19 +118,28 @@ export class BotActionExecutorService {
     const cleanText = cleanYouTubeLinksInText(text);
     const client = this.createTwitterClient(credential);
     if (options?.inReplyToTweetId) {
-      const result = await client.v2.tweet(cleanText, {
-        reply: { in_reply_to_tweet_id: options.inReplyToTweetId },
-      });
+      const result = await observeXRequest(
+        this.creditAlerts,
+        client.v2.tweet(cleanText, {
+          reply: { in_reply_to_tweet_id: options.inReplyToTweetId },
+        }),
+      );
       return result.data.id;
     }
     if (options?.quoteTweetId) {
-      const result = await client.v2.tweet(cleanText, {
-        quote_tweet_id: options.quoteTweetId,
-      });
+      const result = await observeXRequest(
+        this.creditAlerts,
+        client.v2.tweet(cleanText, {
+          quote_tweet_id: options.quoteTweetId,
+        }),
+      );
       return result.data.id;
     }
 
-    const result = await client.v2.tweet(cleanText);
+    const result = await observeXRequest(
+      this.creditAlerts,
+      client.v2.tweet(cleanText),
+    );
     return result.data.id;
   }
 
@@ -169,8 +181,11 @@ export class BotActionExecutorService {
 
     try {
       const client = this.createTwitterClient(credential);
-      const me = await client.v2.me();
-      await client.v2.retweet(me.data.id, tweetId);
+      const me = await observeXRequest(this.creditAlerts, client.v2.me());
+      await observeXRequest(
+        this.creditAlerts,
+        client.v2.retweet(me.data.id, tweetId),
+      );
 
       this.loggerService.log(`${url} success`, {
         platform: ReplyBotPlatform.TWITTER,
@@ -484,9 +499,12 @@ export class BotActionExecutorService {
     try {
       const client = this.createTwitterClient(credential);
 
-      await client.v2.sendDmToParticipant(recipientUserId, {
-        text: cleanYouTubeLinksInText(message),
-      });
+      await observeXRequest(
+        this.creditAlerts,
+        client.v2.sendDmToParticipant(recipientUserId, {
+          text: cleanYouTubeLinksInText(message),
+        }),
+      );
 
       this.loggerService.log(`${url} success`, {
         messageLength: message.length,
@@ -590,7 +608,10 @@ export class BotActionExecutorService {
     try {
       const client = this.createTwitterClient(credential);
       const cleanUsername = username.replace(LEADING_AT_SIGN_PATTERN, '');
-      const result = await client.v2.userByUsername(cleanUsername);
+      const result = await observeXRequest(
+        this.creditAlerts,
+        client.v2.userByUsername(cleanUsername),
+      );
 
       if (!result.data?.id) {
         this.loggerService.warn(`${url} user not found`, {

@@ -28,6 +28,7 @@ import { WORKFLOW_STATUS_NOTIFICATION_TOPIC } from '@api/services/notifications/
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   type ActivityAlertPolicy,
+  type ActivityAlertRoute,
   type AlertChannel,
   defaultInAppNotificationPreference,
   defaultPushNotificationPreference,
@@ -370,7 +371,13 @@ async function raiseAlert(
     deliveries.set(delivery.idempotencyKey, delivery);
   };
 
-  for (const route of policy.recipients) {
+  const routes: readonly ActivityAlertRoute[] = alert?.isOwnerAlerted
+    ? [
+        ...policy.recipients,
+        { channels: ['in_app'], recipient: 'organization-owner' },
+      ]
+    : policy.recipients;
+  for (const route of routes) {
     const channels = narrow(route.channels);
     if (channels.length === 0) continue;
 

@@ -268,6 +268,7 @@ describe('WorkflowExecutionProgressService', () => {
 
     await service.emitEvent(
       { brandId: 'brand-1', id: 'workflow-1', organizationId: 'org-1' },
+      'user-1',
       'started',
       {},
     );
@@ -278,12 +279,13 @@ describe('WorkflowExecutionProgressService', () => {
         id: 'internal-workflow',
         organizationId: 'org-1',
       },
+      'user-1',
       'started',
       {},
     );
 
     expect(audiences).toEqual([
-      { brandId: 'brand-1', organizationId: 'org-1' },
+      { brandId: 'brand-1', organizationId: 'org-1', startedBy: 'user-1' },
     ]);
   });
 });

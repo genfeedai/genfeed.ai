@@ -12,7 +12,7 @@ import { buildImageGenerationBody } from '@api/services/agent-orchestrator/tools
 import {
   buildImageGenerationResult,
   buildMediaAssetData,
-  readImageDispatchResult,
+  readMediaDispatchResult,
 } from '@api/services/agent-orchestrator/tools/agent-image-generation-result';
 import {
   buildMediaGenerationIncompleteResult,
@@ -25,11 +25,9 @@ import {
   resolveGenerationReferences,
 } from '@api/services/agent-orchestrator/tools/agent-media-generation-references';
 import {
-  readMediaAssetUrl,
   readMediaGenerationHarnessFields,
   readMediaResponseString,
   readMediaResponseValue,
-  readUsableCdnAssetUrl,
   toMediaResponseRecord,
 } from '@api/services/agent-orchestrator/tools/agent-media-generation-response-readers';
 import {
@@ -254,9 +252,10 @@ export class AgentMediaAssetGenerationService {
       });
     }
 
-    const output = readImageDispatchResult(
+    const output = readMediaDispatchResult(
       response,
       this.configService.ingredientsEndpoint,
+      'image',
     );
     if ('error' in output) {
       this.loggerService.warn(
@@ -339,26 +338,13 @@ export class AgentMediaAssetGenerationService {
           principal: this.toPrincipal(ctx),
         }),
       );
-      const id = readMediaResponseString(response, 'id');
-      const url = readUsableCdnAssetUrl(
+      const output = readMediaDispatchResult(
         response,
         this.configService.ingredientsEndpoint,
+        'image',
       );
-      if (!id)
-        return {
-          success: false,
-          isBillingDelegated: true,
-          creditsUsed: 0,
-          error: 'Image editing returned no asset id.',
-        };
-      const status = readMediaResponseString(response, 'status')?.toLowerCase();
-      if (!url && status !== Status.PROCESSING)
-        return {
-          success: false,
-          isBillingDelegated: true,
-          creditsUsed: 0,
-          error: 'Image editing did not produce a usable image.',
-        };
+      if ('error' in output) return this.failedAsset(output);
+      const { id, cdnUrl: url } = output;
       const result = buildImageGenerationResult(
         id,
         url,
@@ -416,36 +402,16 @@ export class AgentMediaAssetGenerationService {
         resourceId: imageId,
       }),
     );
-    const id = readMediaResponseString(response, 'id');
-    const cdnUrl = readMediaAssetUrl(
+    const result = this.buildSimpleAssetResult({
       response,
-      this.configService.ingredientsEndpoint,
-    );
-
-    return {
-      creditsUsed: 0,
-      data: { id, sourceImageId: imageId, status: Status.GENERATED },
-      nextActions: id
-        ? [
-            {
-              assetId: id,
-              assetKind: 'image',
-              ctas: [
-                {
-                  href: createLibraryAssetRoute(IngredientCategory.IMAGE, id),
-                  label: 'View Library',
-                },
-              ],
-              description: `Reframed to ${aspectRatio}`,
-              id: `image-reframe-${id}`,
-              images: cdnUrl ? [cdnUrl] : [],
-              title: 'Image reframed',
-              type: 'content_preview_card',
-            },
-          ]
-        : [],
-      success: true,
-    };
+      billingDelegated: false,
+      endpoint: 'image',
+      idPrefix: 'image-reframe',
+      title: 'Image reframed',
+      description: `Reframed to ${aspectRatio}`,
+      pendingTitle: 'Reframing image',
+    });
+    return { ...result, data: { ...result.data, sourceImageId: imageId } };
   }
 
   async upscaleImage(
@@ -465,11 +431,10 @@ export class AgentMediaAssetGenerationService {
       }),
     );
     return this.buildSimpleAssetResult({
-      billingDelegated: true,
+      pendingTitle: 'Upscaling image',
       description: 'Image upscaled',
       endpoint: 'image',
       idPrefix: 'image-upscale',
-      mediaKey: 'images',
       response,
       title: 'Image upscaled',
     });
@@ -575,26 +540,22 @@ export class AgentMediaAssetGenerationService {
         promptPreview,
       });
     }
-    const id = readMediaResponseString(response, 'id');
-    const cdnUrl = readMediaAssetUrl(
+    const output = readMediaDispatchResult(
       response,
       this.configService.ingredientsEndpoint,
+      'video',
     );
-
-    if (!id) {
-      const error = 'Video generation returned no asset id.';
-      this.loggerService.warn(
-        `generateVideo returned no asset for org=${ctx.organizationId}`,
-      );
+    if ('error' in output)
       return buildMediaGenerationIncompleteResult({
         assetKind: 'video',
-        error,
+        assetId: output.id,
+        error: output.error,
         promptPreview,
-        status: Status.PROCESSING,
+        status: output.id ? Status.FAILED : Status.PROCESSING,
       });
-    }
+    const { id, cdnUrl } = output;
 
-    if (id && cdnUrl) {
+    if (cdnUrl) {
       // Fire-and-forget quality scoring must not delay the generation result.
       this.scoreAsset(id, 'video', ctx.organizationId);
     }
@@ -643,7 +604,7 @@ export class AgentMediaAssetGenerationService {
           ...(model ? { model } : { autoSelectModel: true }),
           duration: (params.duration as number) || 10,
           text: params.text as string,
-          waitForCompletion: true,
+          waitForCompletion: false,
           ...pickMediaGenerationOverrides(params),
           ...pickStructuredPromptDtoFields('music', params),
           ...(ctx.runId ? { workflowExecutionId: ctx.runId } : {}),
@@ -653,10 +614,9 @@ export class AgentMediaAssetGenerationService {
       }),
     );
     const result = this.buildSimpleAssetResult({
-      billingDelegated: true,
+      pendingTitle: 'Music generating',
       description: `Music generated from: "${(params.text as string).substring(0, 80)}"`,
       endpoint: 'music',
-      mediaKey: 'audio',
       response,
       title: 'Music generated',
     });
@@ -702,40 +662,16 @@ export class AgentMediaAssetGenerationService {
         principal: this.toPrincipal(ctx),
       }),
     );
-    const id = readMediaResponseString(response, 'id');
-    const cdnUrl =
-      readMediaResponseString(response, 'audioUrl') ??
-      readMediaAssetUrl(response, this.configService.ingredientsEndpoint);
-
-    const status = cdnUrl ? Status.GENERATED : Status.PROCESSING;
+    const result = this.buildSimpleAssetResult({
+      response,
+      endpoint: 'voice',
+      title: 'Voice generated',
+      pendingTitle: 'Voice generating',
+      description: `Speech generated: "${(params.text as string).substring(0, 80)}"`,
+    });
     return {
-      creditsUsed: 0,
-      data: {
-        ...(id ? buildMediaAssetData(id, status, cdnUrl) : { status }),
-        ...readMediaGenerationHarnessFields(response),
-      },
-      isBillingDelegated: true,
-      nextActions: id
-        ? [
-            {
-              assetId: id,
-              assetKind: 'voice',
-              audio: cdnUrl ? [cdnUrl] : [],
-              ctas: [
-                {
-                  href: createLibraryAssetRoute(IngredientCategory.VOICE, id),
-                  label: 'View Library',
-                },
-              ],
-              description: `Speech ${cdnUrl ? 'generated' : 'is generating'}: "${(params.text as string).substring(0, 80)}"`,
-              id: `voice-gen-${id}`,
-              status: cdnUrl ? 'completed' : 'processing',
-              title: cdnUrl ? 'Voice generated' : 'Voice generating',
-              type: 'content_preview_card',
-            },
-          ]
-        : [],
-      success: Boolean(id),
+      ...result,
+      data: { ...result.data, ...readMediaGenerationHarnessFields(response) },
     };
   }
 
@@ -881,52 +817,71 @@ export class AgentMediaAssetGenerationService {
     return body;
   }
 
+  private failedAsset(
+    output: { id?: string; error: string },
+    billingDelegated = true,
+  ): AgentToolResult {
+    return {
+      success: false,
+      creditsUsed: 0,
+      ...(billingDelegated ? { isBillingDelegated: true } : {}),
+      error: output.error,
+      data: { id: output.id, status: Status.FAILED },
+    };
+  }
+
   private buildSimpleAssetResult(params: {
-    assetUrl?: string;
-    billingDelegated: boolean;
+    billingDelegated?: boolean;
     description: string;
-    endpoint: 'image' | 'music';
-    id?: string;
+    endpoint: 'image' | 'music' | 'voice';
     idPrefix?: string;
-    mediaKey: 'audio' | 'images';
+    pendingTitle: string;
     response: Record<string, unknown>;
     title: string;
   }): AgentToolResult {
-    const id = params.id ?? readMediaResponseString(params.response, 'id');
-    const assetUrl =
-      params.assetUrl ??
-      readMediaAssetUrl(
-        params.response,
-        this.configService.ingredientsEndpoint,
-      );
+    const output = readMediaDispatchResult(
+      params.response,
+      this.configService.ingredientsEndpoint,
+      params.endpoint,
+    );
+    if ('error' in output)
+      return this.failedAsset(output, params.billingDelegated);
+    const { id, cdnUrl } = output;
+    const category = {
+      image: IngredientCategory.IMAGE,
+      music: IngredientCategory.MUSIC,
+      voice: IngredientCategory.VOICE,
+    }[params.endpoint];
     return {
       creditsUsed: 0,
-      data: id
-        ? buildMediaAssetData(id, Status.GENERATED, assetUrl)
-        : { status: Status.GENERATED },
-      ...(params.billingDelegated ? { isBillingDelegated: true } : {}),
-      nextActions: id
-        ? [
+      data: buildMediaAssetData(
+        id,
+        cdnUrl ? Status.GENERATED : Status.PROCESSING,
+        cdnUrl,
+      ),
+      ...(params.billingDelegated === false
+        ? {}
+        : { isBillingDelegated: true }),
+      nextActions: [
+        {
+          assetId: id,
+          assetKind: params.endpoint,
+          ctas: [
             {
-              assetId: id,
-              assetKind: params.endpoint,
-              ctas: [
-                {
-                  href: createLibraryAssetRoute(
-                    mediaAssetLibraryCategory(params.endpoint),
-                    id,
-                  ),
-                  label: 'View Library',
-                },
-              ],
-              description: params.description,
-              id: `${params.idPrefix ?? `${params.endpoint}-gen`}-${id}`,
-              [params.mediaKey]: assetUrl ? [assetUrl] : [],
-              title: params.title,
-              type: 'content_preview_card',
+              href: createLibraryAssetRoute(category, id),
+              label: 'View Library',
             },
-          ]
-        : [],
+          ],
+          description: cdnUrl ? params.description : params.pendingTitle,
+          id: `${params.idPrefix ?? `${params.endpoint}-gen`}-${id}`,
+          [params.endpoint === 'image' ? 'images' : 'audio']: cdnUrl
+            ? [cdnUrl]
+            : [],
+          status: cdnUrl ? 'completed' : 'processing',
+          title: cdnUrl ? params.title : params.pendingTitle,
+          type: 'content_preview_card',
+        },
+      ],
       success: true,
     };
   }
@@ -976,16 +931,5 @@ export class AgentMediaAssetGenerationService {
           error,
         ),
       );
-  }
-}
-
-function mediaAssetLibraryCategory(
-  endpoint: 'image' | 'music',
-): IngredientCategory {
-  switch (endpoint) {
-    case 'music':
-      return IngredientCategory.MUSIC;
-    default:
-      return IngredientCategory.IMAGE;
   }
 }

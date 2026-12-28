@@ -2,7 +2,6 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { resolveOwnedAnalyticsTenantScope } from '@api/endpoints/analytics/analytics-tenant-scope';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -35,7 +34,6 @@ class BriefSchedule extends BriefQuery {
 }
 @AutoSwagger()
 @OrganizationModule('analytics')
-@AssignedBrandsOnly()
 @Controller('analytics')
 @UseGuards(RolesGuard)
 export class DailyCoachController {

@@ -14,13 +14,8 @@ import {
   isAccessTokenExpired,
 } from '@ui/modals/brands/brand/ModalBrand.types';
 
-// Re-exported from ModalBrand.types.ts, where the derivation actually
-// lives: `packages/hooks` needs the same status logic as this pages-layer
-// package (for use-brand-detail.ts's connectedPlatformsCount), and reaches
-// `packages/ui` via the same alias it already used for
-// `buildSocialConnections` — so the pure functions live there instead of
-// here. Every existing pages-layer import of this file keeps working
-// unchanged.
+// Re-exported from ModalBrand.types.ts, where the derivation lives beside
+// `buildSocialConnections`.
 export { getAccountConnectionStatus, isAccessTokenExpired };
 
 /** Maps every `AccountHealthSummary['state']` to its translation key — the

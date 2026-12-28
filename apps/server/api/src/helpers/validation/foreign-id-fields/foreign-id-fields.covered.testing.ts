@@ -12,6 +12,15 @@ export interface CoveredForeignIdFieldGroup {
 export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGroup[] =
   [
     {
+      // Preview and confirmation require both the conversation and its brand
+      // to belong to the organization. An empty audience cannot be stored.
+      fields: [
+        'ReplyAudienceChoiceDto.brandId',
+        'ConfirmedReplyCampaignDto.brandId',
+      ],
+      spec: 'collections/social-inbox/services/social-reply-campaign.service.spec.ts',
+    },
+    {
       // The thread must be the member's own, in their organization, and run on
       // the computer that asks: one of another organization is refused and no
       // request is stored.
@@ -111,13 +120,6 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
         'AgentWorkObjectActionDto.brandId',
       ],
       spec: 'agent-context/agent-scope-context.service.spec.ts',
-    },
-    {
-      // The bulk upload job resolves the credential inside the organization
-      // of the job before any Meta call; one of another organization is
-      // unavailable and nothing is uploaded.
-      fields: ['MetaAdsBulkUploadDto.credentialId'],
-      spec: 'collections/workflows/services/ad-bulk-upload-workflow.service.spec.ts',
     },
     {
       // The credential is looked up inside the caller's organization before

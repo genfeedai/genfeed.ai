@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { withStoredBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import { AGENT_CONVERSATION_WORKFLOW_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
 import type {
   DelayResumeJobData,
@@ -6,6 +7,7 @@ import type {
 } from '@api/collections/workflows/services/workflow-executor.types';
 import { isProtectedSystemWorkflowMetadata } from '@api/collections/workflows/system-workflow.contract';
 import type { RunSystemWorkflowInput } from '@api/collections/workflows/system-workflow-definition';
+import { readModuleAccessDenial } from '@api/common/organization-modules/module-access-denial.util';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import {
   getOrganizationModuleExecutionContext,
@@ -17,13 +19,14 @@ import {
   getActionOriginContext,
   sanitizeActionOriginContext,
 } from '@api/index';
-import { reserveIdempotentJob } from '@api/queues/idempotent-job';
+import { hasLiveJob, reserveIdempotentJob } from '@api/queues/idempotent-job';
 import {
   ActionOrigin,
   type ActionOriginContext,
   type WorkflowExecutionStatus,
   WorkflowStatus,
 } from '@genfeedai/contracts';
+import type { OrganizationModuleId } from '@genfeedai/contracts/constants';
 import type { WorkflowTriggerQueueOptions } from '@genfeedai/contracts/interfaces';
 import {
   AGENT_TURN_QUEUE,
@@ -34,9 +37,10 @@ import {
   WORKFLOW_EXECUTION_QUEUE,
 } from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
+import { getFullBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { InjectQueue } from '@nestjs/bullmq';
-import { HttpException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Queue } from 'bullmq';
 
 export interface WorkflowExecutionJobData {
@@ -84,6 +88,14 @@ export interface WorkflowExecutionJobData {
       workflowLabel: string;
     };
   };
+}
+
+/**
+ * What a `delay-resume` job returns when the run's module was refused before
+ * anything ran: the run still waits, so its job id may be used again.
+ */
+export interface SkippedDelayResume {
+  skippedModuleId: string;
 }
 
 interface SystemWorkflowFailureReference {
@@ -234,6 +246,11 @@ const ENQUEUED_JOB_STATES = new Set<string>([
   'failed',
 ]);
 
+function readSkippedModuleId(result: unknown): OrganizationModuleId | null {
+  const { skippedModuleId } = (result ?? {}) as Partial<SkippedDelayResume>;
+  return skippedModuleId ? (skippedModuleId as OrganizationModuleId) : null;
+}
+
 /** One resume job per run and node, however often it is asked for. */
 function delayedResumeJobId(executionId: string, nodeId: string): string {
   const identity = createHash('sha256')
@@ -334,11 +351,7 @@ export class WorkflowExecutionQueueService {
     } catch (error: unknown) {
       // An optional trigger must not fail the Publishing/Library operation
       // that emitted it. Unavailable policy (503) still fails closed visibly.
-      if (
-        data.type === 'trigger' &&
-        error instanceof HttpException &&
-        error.getStatus() === 403
-      ) {
+      if (data.type === 'trigger' && readModuleAccessDenial(error)) {
         this.logger.debug(
           `${this.logContext} skipped unavailable automation trigger`,
           {
@@ -448,26 +461,31 @@ export class WorkflowExecutionQueueService {
     }
     const job = await targetQueue.add(
       'system-run',
-      {
-        actionContext: sanitizeActionOriginContext(getActionOriginContext()),
-        systemRun: {
-          ...(options.expireAfterMs !== undefined
-            ? { expiresAt: Date.now() + options.expireAfterMs }
+      // The worker starts outside the request, so the job keeps its brands.
+      withStoredBrandLimit<WorkflowExecutionJobData>(
+        {
+          actionContext: sanitizeActionOriginContext(getActionOriginContext()),
+          systemRun: {
+            ...(options.expireAfterMs !== undefined
+              ? { expiresAt: Date.now() + options.expireAfterMs }
+              : {}),
+            ...(options.failureWorkflow
+              ? { failureWorkflow: options.failureWorkflow }
+              : {}),
+            input,
+            ...(options.priorExecution
+              ? { priorExecution: options.priorExecution }
+              : {}),
+          },
+          type: 'system-run',
+          ...(options.publishProvider
+            ? { publishProvider: options.publishProvider }
             : {}),
-          ...(options.failureWorkflow
-            ? { failureWorkflow: options.failureWorkflow }
-            : {}),
-          input,
-          ...(options.priorExecution
-            ? { priorExecution: options.priorExecution }
-            : {}),
+          ...moduleContext,
         },
-        type: 'system-run',
-        ...(options.publishProvider
-          ? { publishProvider: options.publishProvider }
-          : {}),
-        ...moduleContext,
-      },
+        // Upkeep that an owner's stand-in may run covers every brand.
+        input.canStandInForOwner ? undefined : getFullBrandLimit(),
+      ),
       {
         attempts: options.attempts ?? 3,
         backoff: { delay: 5000, type: 'exponential' },
@@ -531,7 +549,8 @@ export class WorkflowExecutionQueueService {
   /**
    * Queue the job that resumes a run after its delay. Asked again for the same
    * delay it changes nothing, whichever queue holds the first job: the wait is
-   * neither repeated nor started over.
+   * neither repeated nor started over. Only a job that was skipped because its
+   * module was refused gives its id back, once that module is available (#14819).
    */
   async queueDelayedResume(
     data: DelayResumeJobData,
@@ -540,9 +559,29 @@ export class WorkflowExecutionQueueService {
   ): Promise<string> {
     const jobId = delayedResumeJobId(data.executionId, data.delayNodeId);
     for (const queue of this.systemWorkflowQueues()) {
-      if (await queue.getJob(jobId)) return jobId;
+      const job = await queue.getJob(jobId);
+      if (!job) continue;
+      const skippedModuleId = readSkippedModuleId(job.returnvalue);
+      if (!skippedModuleId) return jobId;
+      await this.moduleAccess.assertAccess(
+        data.organizationId,
+        skippedModuleId,
+      );
+      await job.remove();
     }
     return this.addResumeJob(data, delayMs, queueName);
+  }
+
+  /** Whether a job that will resume the run is still queued or running. */
+  async hasLiveDelayedResume(
+    executionId: string,
+    delayNodeId: string,
+  ): Promise<boolean> {
+    const jobId = delayedResumeJobId(executionId, delayNodeId);
+    for (const queue of this.systemWorkflowQueues()) {
+      if (await hasLiveJob(queue, jobId)) return true;
+    }
+    return false;
   }
 
   private async addResumeJob(

@@ -1,6 +1,7 @@
 'use client';
 
 import { useAnalyticsContext } from '@contexts/analytics/analytics-context';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import {
   AnalyticsMetric,
   ButtonVariant,
@@ -67,6 +68,7 @@ export default function AnalyticsAccountDetail() {
 
   const title =
     detail?.identity.label || detail?.identity.externalHandle || 'Account';
+  useRegisterBreadcrumbLeaf(credentialId, title);
   const columns: TableColumn<ITopContent>[] = useMemo(
     () => [
       {

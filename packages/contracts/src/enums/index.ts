@@ -131,6 +131,7 @@ export * from './reply.enum';
 export * from './reply-bot.enum';
 export * from './review-decision.enum';
 export * from './review-gate.enum';
+export * from './review-rejection-reason.enum';
 export * from './router.enum';
 export * from './rss-source.enum';
 export * from './scheduler.enum';

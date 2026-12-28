@@ -22,6 +22,7 @@ import { getApiErrorMessage } from '@utils/error/error-handler.util';
 import { Pencil } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
+import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 import type { MemberDetailsProps } from '@/features/settings/props/members-list.props';
 import { getMemberBrandAccess } from './member-brand-access';
 
@@ -107,6 +108,7 @@ export default function MemberDetails({
         void save();
       }}
     >
+      <UnsavedChanges isDirty={isEditing} />
       <TableRowSummary
         facts={[
           {

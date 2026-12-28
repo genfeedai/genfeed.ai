@@ -7,6 +7,7 @@ import {
 import { InvalidChannelTargetScheduleException } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
+import type { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
 import type { CacheService } from '@api/services/cache/cache.service';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
 import {
@@ -54,7 +55,7 @@ describe('PostsService batchSchedule', () => {
   };
   const logger = createMockLogger();
 
-  function makeService() {
+  function makeService(lifecycle?: PostLifecycleService) {
     const campaign = {
       findFirst: vi.fn().mockResolvedValue({ id: 'campaign-1' }),
     };
@@ -179,6 +180,7 @@ describe('PostsService batchSchedule', () => {
         undefined,
         publishApprovalsService as unknown as PublishApprovalsService,
         postPublishQueueService as never,
+        lifecycle,
       ),
     };
   }
@@ -600,6 +602,93 @@ describe('PostsService batchSchedule', () => {
       'A credential and platform are required before scheduling or publishing a post.',
     );
     expect(post.create).not.toHaveBeenCalled();
+  });
+
+  describe('Instagram Reel scheduling', () => {
+    const reel = {
+      brandId: 'brand-1',
+      category: PostCategory.REEL,
+      credentialId: 'credential-1',
+      description: 'Reel',
+      label: 'Reel',
+      organizationId: 'org-1',
+      platform: CredentialPlatform.INSTAGRAM,
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+      targetSettings: { placement: 'reel' },
+      userId: 'user-1',
+      visibility: PostVisibility.PUBLIC,
+    };
+    const photo = { id: 'photo', category: 'IMAGE' };
+
+    it('checks the attached file even if the post category says Reel', async () => {
+      const { ingredient, service } = makeService();
+      ingredient.findMany.mockReturnValue([photo]);
+      const error = await captureChannelTargetError(
+        service.create({ ...reel, ingredients: [photo.id] }, []),
+      );
+      expect(error.getResponse()).toMatchObject({
+        detail: expect.stringContaining('Add a video'),
+      });
+    });
+
+    it.each([{ ingredients: ['photo'] }, { description: 'New caption' }])(
+      'checks new and existing photos on a scheduled Reel edit %j',
+      async (edit) => {
+        const { ingredient, post, service } = makeService();
+        ingredient.findMany.mockReturnValue([photo]);
+        post.findFirst.mockResolvedValue({
+          ...reel,
+          id: 'post-1',
+          isDeleted: false,
+          parentId: null,
+          publishApprovalId: null,
+          _count: { children: 0, ingredientLinks: 1 },
+          ingredientLinks: [
+            {
+              ingredient: edit.ingredients
+                ? { id: 'clip', category: 'VIDEO' }
+                : photo,
+            },
+          ],
+        });
+        const error = await captureChannelTargetError(
+          service.patch('post-1', edit, []),
+        );
+        expect(error.getResponse()).toMatchObject({
+          detail: expect.stringContaining('Add a video'),
+        });
+      },
+    );
+
+    it('reports the reason for an image-only Reel skipped in a batch', async () => {
+      const { ingredient, post, service } = makeService();
+      ingredient.findMany.mockReturnValue([photo]);
+      post.findMany.mockResolvedValue([
+        { ...reel, id: 'post-1', parentId: null },
+      ]);
+      const result = await service.batchSchedule(
+        [
+          {
+            ingredientIds: [photo.id],
+            postId: 'post-1',
+            scheduledDate: '2027-01-01T10:00:00Z',
+            text: 'Reel',
+          },
+        ],
+        reel.organizationId,
+        reel,
+        reel.userId,
+      );
+      expect(result).toMatchObject({
+        posts: [],
+        refusedTargets: [
+          {
+            targetId: 'post-1',
+            reason: expect.stringContaining('Add a video'),
+          },
+        ],
+      });
+    });
   });
 
   describe('channel target validation choke point on create (#5193)', () => {
@@ -1129,6 +1218,54 @@ describe('PostsService batchSchedule', () => {
     );
   });
 
+  it('routes a refused batch schedule through the lifecycle that alerts the owner', async () => {
+    const stopped: unknown[] = [];
+    const { service, post, publishApprovalsService, $transaction } =
+      makeService({
+        transition: async (input: unknown) => {
+          stopped.push(input);
+          return { kind: 'transitioned' };
+        },
+      } as unknown as PostLifecycleService);
+    const scheduledDate = '2099-11-27T14:30:00Z';
+    post.findMany.mockResolvedValue([
+      { id: 'root-1', parentId: null, publishApprovalId: null },
+    ]);
+    $transaction.mockImplementationOnce(async (writes) =>
+      (writes as Array<{ kind: string }>).map((write) =>
+        write.kind === 'update'
+          ? {
+              ...publishTarget,
+              id: 'root-1',
+              organizationId: 'org-1',
+              scheduledDate,
+              targetExecutionState: TargetExecutionState.SCHEDULED,
+            }
+          : write,
+      ),
+    );
+    publishApprovalsService.createForCurrentPost.mockRejectedValueOnce(
+      new BadRequestException('Video too long'),
+    );
+    await expect(
+      service.batchSchedule(
+        [{ postId: 'root-1', scheduledDate, text: 'First' }],
+        'org-1',
+        publishTarget,
+        'user-1',
+      ),
+    ).rejects.toThrow('Video too long');
+    expect(stopped).toEqual([
+      expect.objectContaining({
+        postId: 'root-1',
+        organizationId: 'org-1',
+        notifyFailure: true,
+        nextState: TargetExecutionState.PAUSED,
+        error: expect.objectContaining({ message: 'Video too long' }),
+      }),
+    ]);
+  });
+
   it('skips the database entirely for an empty batch', async () => {
     const { $transaction, post, service } = makeService();
 
@@ -1140,7 +1277,7 @@ describe('PostsService batchSchedule', () => {
     );
 
     expect(result).toEqual({
-      invalidTargetPostIds: [],
+      refusedTargets: [],
       missingPostIds: [],
       posts: [],
     });
@@ -1254,7 +1391,7 @@ describe('PostsService batchSchedule', () => {
     expect($transaction).not.toHaveBeenCalled();
     expect(cacheService.invalidateByTags).not.toHaveBeenCalled();
     expect(result).toEqual({
-      invalidTargetPostIds: [],
+      refusedTargets: [],
       missingPostIds: ['post-foreign'],
       posts: [],
     });

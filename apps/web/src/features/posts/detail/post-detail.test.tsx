@@ -4,6 +4,10 @@ import {
   useContextSidebar,
 } from '@contexts/ui/context-sidebar-context';
 import {
+  BreadcrumbLeafProvider,
+  useBreadcrumbLeaf,
+} from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
+import {
   PageScope,
   Platform,
   PostCategory,
@@ -296,12 +300,41 @@ function SidebarProbe() {
   );
 }
 
+function RegisteredTitle() {
+  const title = useBreadcrumbLeaf();
+  return (
+    <output data-testid="registered-title">{title?.label ?? 'Post'}</output>
+  );
+}
+
 describe('PostDetail', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockFailedTargets.mockReturnValue([]);
     mockUsePostDetail.mockReturnValue(buildHookData());
   });
+
+  it.each([
+    ['My title', 'My caption', 'My title'],
+    ['  ', '<p>My caption</p>', 'My caption'],
+    ['', '<p></p>', 'Post'],
+  ])(
+    'publishes the title or plain post text for %j',
+    (label, description, expected) => {
+      mockUsePostDetail.mockReturnValue(
+        buildHookData({ post: buildPost({ label, description }) }),
+      );
+      render(
+        <BreadcrumbLeafProvider>
+          <PostDetail postId="post-1" scope={PageScope.PUBLISHING} />
+          <RegisteredTitle />
+        </BreadcrumbLeafProvider>,
+      );
+      expect(screen.getByTestId('registered-title')).toHaveTextContent(
+        expected,
+      );
+    },
+  );
 
   it('passes the text from the inline composer to the reply handler', async () => {
     const user = userEvent.setup();

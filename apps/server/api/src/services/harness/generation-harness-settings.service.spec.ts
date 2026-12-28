@@ -50,6 +50,13 @@ function setup() {
         return { count: targets.length };
       },
     },
+    member: {
+      // `creator` is a member who may not manage the workspace.
+      findFirst: async ({ where }: { where: Row }) =>
+        where.organizationId === 'org' && where.userId === 'admin'
+          ? { id: 'member' }
+          : null,
+    },
     organization: {
       findFirst: async ({ where }: { where: Row }) =>
         organizations.find((row) => matches(row, where)) ?? null,
@@ -90,13 +97,16 @@ describe('GenerationHarnessSettingsService', () => {
       source: 'default',
     });
 
-    await service.set('org', { scope: 'organization', isEnabled: false });
+    await service.set('org', 'admin', {
+      scope: 'organization',
+      isEnabled: false,
+    });
     expect(await service.get('org', 'brand')).toMatchObject({
       isEnabled: false,
       source: 'organization',
     });
 
-    await service.set('org', {
+    await service.set('org', 'admin', {
       scope: 'brand',
       brandId: 'brand',
       isEnabled: true,
@@ -113,7 +123,11 @@ describe('GenerationHarnessSettingsService', () => {
     'sets or resets only the authorized brand field (%s)',
     async (isEnabled) => {
       const { brands, organizationSettings, service } = setup();
-      await service.set('org', { scope: 'brand', brandId: 'brand', isEnabled });
+      await service.set('org', 'admin', {
+        scope: 'brand',
+        brandId: 'brand',
+        isEnabled,
+      });
       expect(brands[0]).toMatchObject({
         isPromptEnhancementEnabled: isEnabled,
       });
@@ -130,7 +144,7 @@ describe('GenerationHarnessSettingsService', () => {
 
   it('uses the existing organization settings row without overwriting other preferences', async () => {
     const { brands, organizationSettings, service } = setup();
-    const result = await service.set('org', {
+    const result = await service.set('org', 'admin', {
       scope: 'organization',
       isEnabled: false,
     });
@@ -145,10 +159,31 @@ describe('GenerationHarnessSettingsService', () => {
     expect(brands[0]).toMatchObject({ isPromptEnhancementEnabled: null });
   });
 
+  it('keeps the workspace value for owners and admins, and the brand value for members', async () => {
+    const { brands, organizationSettings, service } = setup();
+
+    await expect(
+      service.set('org', 'creator', {
+        scope: 'organization',
+        isEnabled: false,
+      }),
+    ).rejects.toThrow('Only owners and admins');
+    expect(organizationSettings[0]).toMatchObject({
+      isPromptEnhancementEnabled: null,
+    });
+
+    await service.set('org', 'creator', {
+      scope: 'brand',
+      brandId: 'brand',
+      isEnabled: false,
+    });
+    expect(brands[0]).toMatchObject({ isPromptEnhancementEnabled: false });
+  });
+
   it('rejects brands of another organization and leaves them unchanged', async () => {
     const { brands, organizationSettings, service } = setup();
     await expect(
-      service.set('org', {
+      service.set('org', 'admin', {
         scope: 'brand',
         brandId: 'foreign',
         isEnabled: true,
@@ -166,16 +201,16 @@ describe('GenerationHarnessSettingsService', () => {
   it('requires a brand and a strict boolean or null', async () => {
     const { service } = setup();
     await expect(
-      service.set('org', { scope: 'brand', isEnabled: true }),
+      service.set('org', 'admin', { scope: 'brand', isEnabled: true }),
     ).rejects.toThrow('brandId');
     await expect(
-      service.set('org', {
+      service.set('org', 'admin', {
         scope: 'organization',
         isEnabled: 'false',
       } as unknown as UpdateGenerationHarnessSettings),
     ).rejects.toThrow('boolean');
     await expect(
-      service.set('org', {
+      service.set('org', 'admin', {
         scope: 'organization',
       } as unknown as UpdateGenerationHarnessSettings),
     ).rejects.toThrow('boolean');

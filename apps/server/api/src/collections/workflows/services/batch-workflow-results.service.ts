@@ -138,9 +138,31 @@ export class BatchWorkflowResultsService {
       failedCount,
       itemCount,
       items,
-      status: parent.status,
+      status: resolveBatchStatus(parent.status, items),
     };
   }
+}
+
+/**
+ * The batch execution ends once every item was started, while an item can wait
+ * minutes for its provider. The batch is only as finished as its items.
+ */
+export function resolveBatchStatus(
+  parentStatus: string,
+  items: readonly Pick<ListItemResult, 'status'>[],
+): string {
+  if (items.some((item) => item.status === 'running')) {
+    return WorkflowExecutionStatus.RUNNING;
+  }
+  if (
+    parentStatus !== WorkflowExecutionStatus.COMPLETED &&
+    parentStatus !== WorkflowExecutionStatus.FAILED
+  ) {
+    return parentStatus;
+  }
+  return items.every((item) => item.status === 'failed')
+    ? WorkflowExecutionStatus.FAILED
+    : WorkflowExecutionStatus.COMPLETED;
 }
 
 function readItemCount(parentResult: unknown): number {

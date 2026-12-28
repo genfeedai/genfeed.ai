@@ -1,3 +1,5 @@
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
+import { isPublicRoute, Public } from '@libs/decorators/public.decorator';
 /**
  * HTTP-level proof that analytics and publish routes hold a member to their
  * assigned brands, on queries and on cached reads (#14151). The guard,
@@ -8,7 +10,6 @@
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { RedisCacheInterceptor } from '@api/cache/redis/redis-cache.interceptor';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RefuseBrandLimitedKeys } from '@api/helpers/decorators/scopes/refuse-brand-limited-keys.decorator';
 import { AssignedBrandsGuard } from '@api/helpers/guards/assigned-brands/assigned-brands.guard';
 import { BrandLimitInterceptor } from '@api/helpers/interceptors/brand-limit/brand-limit.interceptor';
@@ -23,13 +24,16 @@ import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   type CanActivate,
   Controller,
+  Delete,
   type ExecutionContext,
   Get,
   type INestApplication,
+  Injectable,
+  Patch,
   Post,
   Req,
 } from '@nestjs/common';
-import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR, Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 
@@ -46,12 +50,23 @@ const ALL_BRANDS = [BRAND_1, BRAND_2, BRAND_3];
 /** A file of brand 3, attached to a character shared with every brand. */
 const SHARED_PICTURE = 'clh4444444444444444444444';
 
+/** A file of brand 3 that is shared with nobody. */
+const OTHER_PICTURE = 'clh5555555555555555555555';
+/** A social account connected to a brand the member does not have. */
+const OTHER_ACCOUNT = 'clh7777777777777777777777';
+const OWN_RECORD = 'clh6666666666666666666666';
+
 const membership = { brandIds: [] as string[], role: MemberRole.USER };
 /** The brands the calling API key is limited to; undefined for a browser. */
 const apiKey = { brandIds: undefined as string[] | undefined };
 
+@Injectable()
 class HeaderAuthGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector) {}
+
   canActivate(context: ExecutionContext): boolean {
+    // Like the real one: nobody is signed in on a public route.
+    if (isPublicRoute(this.reflector, context)) return true;
     const req = context.switchToHttp().getRequest();
     req.context = { brandId: BRAND_3, organizationId: 'org-1' };
     req.user = {
@@ -76,44 +91,43 @@ type SeenRequest = {
   user: { brandId: string };
 };
 
-function seen(req: SeenRequest) {
+function rowsInReach() {
   const limit = getBrandLimit();
+  return ALL_BRANDS.filter((brandId) => limit?.includes(brandId) ?? true);
+}
+
+function seen(req: SeenRequest) {
   return {
     contextBrandId: req.context.brandId,
     defaultBrandId: req.user.brandId,
-    rows: ALL_BRANDS.filter((brandId) => limit?.includes(brandId) ?? true),
+    rows: rowsInReach(),
   };
 }
 
 @Controller()
 class RowsController {
-  @AssignedBrandsOnly()
   @Get('analytics')
   @Cache({ ttl: 60 })
   analytics(@Req() req: SeenRequest) {
     return seen(req);
   }
 
-  @AssignedBrandsOnly()
   @Post('publish')
   publish(@Req() req: SeenRequest) {
     return seen(req);
   }
 
-  @AssignedBrandsOnly()
   @RefuseBrandLimitedKeys()
   @Get('costs')
   costs(@Req() req: SeenRequest) {
     return seen(req);
   }
 
-  @AssignedBrandsOnly('content')
   @Get('library')
   library(@Req() req: SeenRequest) {
     return seen(req);
   }
 
-  @AssignedBrandsOnly('content')
   @Post('library')
   make() {
     const limit = getFullBrandLimit();
@@ -123,9 +137,26 @@ class RowsController {
     };
   }
 
-  @Get('content')
-  content(@Req() req: SeenRequest) {
+  @Patch('library/:id')
+  change() {
+    return { isChanged: true };
+  }
+
+  @Delete('library')
+  discard() {
+    return { isDiscarded: true };
+  }
+
+  @WithoutBrandLimit('own-account')
+  @Get('account')
+  account(@Req() req: SeenRequest) {
     return seen(req);
+  }
+
+  @Public()
+  @Get('public')
+  open() {
+    return { rows: rowsInReach() };
   }
 }
 
@@ -136,13 +167,25 @@ describe('assigned brands over HTTP', () => {
   beforeAll(async () => {
     const prisma = asPrismaService({
       brand: { findFirst: async () => null },
+      credential: {
+        findFirst: async ({
+          where,
+        }: {
+          where: { brandId: { notIn: string[] }; id: { in: string[] } };
+        }) =>
+          where.id.in.includes(OTHER_ACCOUNT) &&
+          !where.brandId.notIn.includes(BRAND_3)
+            ? { id: OTHER_ACCOUNT }
+            : null,
+      },
       ingredient: {
         findFirst: async ({
           where,
         }: {
           where: { id: { in: string[] }; NOT?: unknown };
         }) =>
-          where.id.in.includes(SHARED_PICTURE) && !where.NOT
+          where.id.in.includes(OTHER_PICTURE) ||
+          (where.id.in.includes(SHARED_PICTURE) && !where.NOT)
             ? { id: SHARED_PICTURE }
             : null,
       },
@@ -247,22 +290,18 @@ describe('assigned brands over HTTP', () => {
       expect(response.body.rows).toEqual([BRAND_1]);
     });
 
-    it('hosted: keeps content as it is without an assignment', async () => {
-      membership.brandIds = [];
-
-      const response = await request(app.getHttpServer())
-        .get('/library')
-        .expect(200);
-
-      expect(response.body.rows).toEqual(ALL_BRANDS);
-    });
-
     it('hosted: has no brand without an assignment', async () => {
       membership.brandIds = [];
 
       await read().expect(403);
+      const library = await request(app.getHttpServer())
+        .get('/library')
+        .expect(403);
+      expect(library.body.message).toBe(
+        'No brand is assigned to you. Ask an owner or admin for access.',
+      );
       await publish(BRAND_1).expect(403);
-      await request(app.getHttpServer()).get('/content').expect(200);
+      await request(app.getHttpServer()).get('/account').expect(200);
     });
 
     it.each([
@@ -330,6 +369,22 @@ describe('assigned brands over HTTP', () => {
     expect(response.body.rows).toEqual(ALL_BRANDS);
   });
 
+  it("refuses a request that names another brand's social account", async () => {
+    membership.role = MemberRole.CREATOR;
+    const make = () =>
+      request(app.getHttpServer())
+        .post('/library')
+        .send({ credentialId: OTHER_ACCOUNT });
+
+    membership.brandIds = [BRAND_1];
+    await make().expect(404);
+    membership.brandIds = [BRAND_1, BRAND_3];
+    await make().expect(201);
+    membership.role = MemberRole.OWNER;
+    membership.brandIds = [];
+    await make().expect(201);
+  });
+
   describe('a picture of a shared character in a request', () => {
     const make = () =>
       request(app.getHttpServer())
@@ -351,14 +406,45 @@ describe('assigned brands over HTTP', () => {
         .expect(404);
     });
 
-    it('stays closed to a brand-limited API key', async () => {
-      apiKey.brandIds = [BRAND_1];
+    it('may go into a saved record, not be the record that is changed', async () => {
+      const references = [SHARED_PICTURE];
+      const http = request(app.getHttpServer());
 
-      await make().expect(404);
-      const other = await request(app.getHttpServer())
-        .post('/library')
-        .expect(201);
-      expect(other.body).toEqual({ limit: [BRAND_1] });
+      await http
+        .patch(`/library/${OWN_RECORD}`)
+        .send({ references })
+        .expect(200);
+      await http.patch(`/library/${SHARED_PICTURE}`).send({}).expect(404);
+      await http
+        .patch(`/library/${OWN_RECORD}?id=${SHARED_PICTURE}`)
+        .send({})
+        .expect(404);
+      for (const targets of [
+        { ids: references },
+        { id: SHARED_PICTURE },
+        [{ id: SHARED_PICTURE }],
+      ]) {
+        await http.patch(`/library/${OWN_RECORD}`).send(targets).expect(404);
+      }
+      await http.delete('/library').send({ references }).expect(404);
+      await http
+        .patch(`/library/${OWN_RECORD}`)
+        .send({ references: [OTHER_PICTURE] })
+        .expect(404);
+    });
+
+    it('is the same for a brand-limited API key, within its member', async () => {
+      for (const brandIds of [[BRAND_1], [BRAND_1, BRAND_2]]) {
+        apiKey.brandIds = brandIds;
+
+        expect((await make().expect(201)).body).toEqual({
+          limit: [BRAND_1],
+          sharedCharactersIn: 'org-1',
+        });
+        await request(app.getHttpServer())
+          .get(`/library?id=${SHARED_PICTURE}`)
+          .expect(404);
+      }
     });
   });
 
@@ -369,17 +455,11 @@ describe('assigned brands over HTTP', () => {
       membership.role = MemberRole.CREATOR;
     });
 
-    it('stays limited when its member has no brand', async () => {
+    it('is refused when its member has no brand', async () => {
       membership.brandIds = [];
       apiKey.brandIds = [BRAND_2];
 
-      const response = await library().expect(200);
-
-      expect(response.body).toEqual({
-        contextBrandId: BRAND_3,
-        defaultBrandId: BRAND_2,
-        rows: [BRAND_2],
-      });
+      await library().expect(403);
     });
 
     it('sees only the brands its member has too', async () => {
@@ -410,14 +490,19 @@ describe('assigned brands over HTTP', () => {
     });
   });
 
-  it('leaves unmarked routes unchanged', async () => {
-    membership.role = MemberRole.CREATOR;
-    membership.brandIds = [BRAND_1];
+  it.each(['account', 'public'])(
+    'leaves the %s route open to a member of some brands or none',
+    async (route) => {
+      membership.role = MemberRole.CREATOR;
+      for (const brandIds of [[BRAND_1], []]) {
+        membership.brandIds = brandIds;
 
-    const response = await request(app.getHttpServer())
-      .get('/content')
-      .expect(200);
+        const response = await request(app.getHttpServer())
+          .get(`/${route}`)
+          .expect(200);
 
-    expect(response.body.rows).toEqual(ALL_BRANDS);
-  });
+        expect(response.body.rows).toEqual(ALL_BRANDS);
+      }
+    },
+  );
 });

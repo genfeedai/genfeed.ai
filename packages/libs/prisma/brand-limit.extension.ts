@@ -177,7 +177,7 @@ export function createBrandLimitExtension() {
               brandOwnedTablePattern().test(statement)
             ) {
               throw new ForbiddenException(
-                'This action is not available to an API key limited to certain brands.',
+                'This action covers every brand and is not available with access to some brands.',
               );
             }
             return query(args);

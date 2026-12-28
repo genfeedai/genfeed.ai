@@ -208,17 +208,19 @@ export class ApiKeysService extends BaseService<
     return allowedBrandIds.filter((brandId) => live.has(brandId));
   }
 
-  /** A brand, post or ingredient among `ids` outside `allowedBrandIds`. */
+  /** The kind of record among `ids` that is outside `allowedBrandIds`. */
   findRecordOutsideBrands(
     organizationId: string,
     allowedBrandIds: readonly string[],
     ids: readonly string[],
+    usableIngredients?: Record<string, unknown>,
   ): Promise<RecordOutsideBrands | null> {
     return findRecordOutsideBrands(
       this.prisma,
       organizationId,
       allowedBrandIds,
       ids,
+      usableIngredients,
     );
   }
 

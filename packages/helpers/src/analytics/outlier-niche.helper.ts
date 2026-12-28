@@ -255,3 +255,25 @@ export function classifyOutlierNiche(
   }
   return best.niche;
 }
+
+const NON_TOPIC_TEXT = /https?:\/\/\S+|@\S+|\S*…$/giu;
+const CAPTION_WORDS = /[\p{L}\p{N}]+/gu;
+
+/** Keep short terms whole. Check compact phrases such as "machine learning" too. */
+export function postMatchesOutlierNiche(
+  niche: OutlierNiche,
+  caption: string | null,
+  hashtags: readonly string[],
+): boolean {
+  if (hashtags.some((tag) => matchesNiche(normalizeTag(tag), niche)))
+    return true;
+  const words =
+    caption?.toLowerCase().replace(NON_TOPIC_TEXT, ' ').match(CAPTION_WORDS) ??
+    [];
+  const vocabulary = OUTLIER_NICHE_WORDS[niche];
+  return words.some(
+    (word, index) =>
+      vocabulary.includes(word) ||
+      vocabulary.includes(word + (words[index + 1] ?? '')),
+  );
+}

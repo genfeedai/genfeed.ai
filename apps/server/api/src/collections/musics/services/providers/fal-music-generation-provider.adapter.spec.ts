@@ -212,4 +212,50 @@ describe('FalMusicGenerationProviderAdapter', () => {
       /returned no audio/,
     );
   });
+
+  it.each([
+    [MODEL_KEYS.FAL_ELEVENLABS_MUSIC, 4100],
+    [MODEL_KEYS.FAL_LYRIA3_PRO, 5000],
+  ])(
+    'sends %s at most %i characters, lyrics and hint included',
+    async (model, limit) => {
+      for (const settings of [
+        { instrumental: false },
+        { instrumental: false, lyrics: 'la '.repeat(600).trim() },
+        { instrumental: true, lyrics: 'left over' },
+      ]) {
+        const preflight = { ...settings, modelEndpoint: model };
+        const prompt = 'a'.repeat(adapter.maxPromptLength(preflight) ?? 0);
+        expect(() =>
+          adapter.assertSupported({ ...preflight, prompt }),
+        ).not.toThrow();
+        expect(() =>
+          adapter.assertSupported({ ...preflight, prompt: `${prompt}a` }),
+        ).toThrow(BadRequestException);
+
+        runs = [];
+        await adapter.generate(
+          buildRequest({
+            createMusicDto: Object.assign(new CreateMusicDto(), {
+              ...settings,
+              text: prompt,
+            }),
+            model,
+            modelEndpoint: model,
+            prompt,
+          }),
+        );
+        expect(runs[0]?.input.prompt).toHaveLength(limit);
+      }
+    },
+  );
+
+  it('sets no limit for a fal model without a documented one', () => {
+    const preflight = { instrumental: false, modelEndpoint: 'fal-ai/other' };
+
+    expect(adapter.maxPromptLength(preflight)).toBeUndefined();
+    expect(() =>
+      adapter.assertSupported({ ...preflight, prompt: 'a'.repeat(9_000) }),
+    ).not.toThrow();
+  });
 });

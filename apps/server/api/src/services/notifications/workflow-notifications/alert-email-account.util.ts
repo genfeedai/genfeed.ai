@@ -13,6 +13,29 @@ import {
 import { formatAccountHandle } from '@helpers/publisher/connected-account.helper';
 import { traced } from '@libs/tracing/traced';
 
+async function canReadBrand(
+  prisma: Pick<PrismaService, 'member'>,
+  organizationId: string,
+  userId: string,
+  brandId: string | null,
+): Promise<boolean> {
+  const member = await prisma.member.findFirst({
+    select: {
+      brands: {
+        select: { id: true },
+        where: { isDeleted: false, organizationId },
+      },
+      role: { select: { key: true } },
+    },
+    where: scopedWhere(organizationId, { isActive: true, userId }),
+  });
+  return (
+    !!member &&
+    (!isHeldToAssignedBrands(member.role.key, member.brands.length) ||
+      member.brands.some((brand) => brand.id === brandId))
+  );
+}
+
 /**
  * The account an alert names, or null once it was deleted or the recipient no
  * longer reaches its brand.
@@ -22,7 +45,11 @@ export const readAlertEmailAccount = traced(
   async (
     prisma: Pick<PrismaService, 'credential' | 'member'>,
     emailMedia: Pick<EmailMediaUrlService, 'avatarUrl'> | undefined,
-    input: { credentialId: string; organizationId: string; userId: string },
+    input: {
+      credentialId: string;
+      organizationId: string;
+      userId: string;
+    },
   ): Promise<AlertEmailAccount | null> => {
     const { credentialId, organizationId, userId } = input;
     const credential = await prisma.credential.findFirst({
@@ -40,21 +67,10 @@ export const readAlertEmailAccount = traced(
       where: scopedWhere(organizationId, { id: credentialId }),
     });
     if (!credential) return null;
-    const member = await prisma.member.findFirst({
-      select: {
-        brands: {
-          select: { id: true },
-          where: { isDeleted: false, organizationId },
-        },
-        role: { select: { key: true } },
-      },
-      where: scopedWhere(organizationId, { isActive: true, userId }),
-    });
-    const isBrandReachable =
-      member &&
-      (!isHeldToAssignedBrands(member.role.key, member.brands.length) ||
-        member.brands.some((brand) => brand.id === credential.brandId));
-    if (!isBrandReachable) return null;
+    if (
+      !(await canReadBrand(prisma, organizationId, userId, credential.brandId))
+    )
+      return null;
 
     const { brand, organization } = credential;
     return {
@@ -77,5 +93,32 @@ export const readAlertEmailAccount = traced(
             )
           : null,
     };
+  },
+);
+
+/** A post stays reachable after a channel is disconnected or reassigned. */
+export const readAlertPostPath = traced(
+  'readAlertPostPath',
+  async (
+    prisma: Pick<PrismaService, 'post' | 'member'>,
+    input: { postId: string; organizationId: string; userId: string },
+  ): Promise<string | undefined> => {
+    const { organizationId, postId, userId } = input;
+    const post = await prisma.post.findFirst({
+      where: scopedWhere(organizationId, { id: postId }),
+      select: {
+        brand: { select: { id: true, slug: true, isDeleted: true } },
+        organization: { select: { slug: true } },
+      },
+    });
+    if (!post?.brand?.slug || post.brand.isDeleted || !post.organization?.slug)
+      return;
+    if (!(await canReadBrand(prisma, organizationId, userId, post.brand.id)))
+      return;
+    return createBrandAppRoute(
+      post.organization.slug,
+      post.brand.slug,
+      `${APP_ROUTES.PUBLISHING.POSTS}/${encodeURIComponent(postId)}`,
+    );
   },
 );

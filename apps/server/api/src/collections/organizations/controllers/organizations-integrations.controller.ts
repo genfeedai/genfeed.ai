@@ -4,6 +4,7 @@ import { UpdateIntegrationDto } from '@api/endpoints/integrations/dto/update-int
 import { IntegrationsService } from '@api/endpoints/integrations/integrations.service';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import {
@@ -28,6 +29,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 
+@WithoutBrandLimit('organization-directory')
 @Controller('organizations/:organizationId/integrations')
 @RequiredScopes(ApiKeyScope.ADMIN)
 @UseGuards(RolesGuard)

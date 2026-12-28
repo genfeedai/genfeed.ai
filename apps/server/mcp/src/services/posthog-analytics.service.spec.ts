@@ -1,3 +1,4 @@
+import { McpApprovalStatus } from '@genfeedai/contracts';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { ConfigService } from '@mcp/config/config.service';
@@ -93,6 +94,35 @@ describe('PostHogAnalyticsService', () => {
       ...event,
       properties: { $mcp_tool_name: 'create_post' },
     });
+  });
+
+  it('never counts an approval that waits as a call that worked', () => {
+    const service = new PostHogAnalyticsService(
+      makeConfig(),
+      createMockLogger(),
+    );
+    service.instrumentServer({} as Server);
+    const options = mocks.instrument.mock.calls[0][2];
+    const sent = (approvalStatus: string) =>
+      options.beforeSend({
+        event: '$mcp_tool_call',
+        properties: {
+          $mcp_is_error: false,
+          $mcp_response: {
+            structuredContent: {
+              approvalId: 'approval-1',
+              approvalStatus,
+              code: 'approval_pending',
+            },
+          },
+        },
+      }).properties;
+
+    expect(sent(McpApprovalStatus.PENDING)).toEqual({
+      $mcp_is_error: true,
+      mcp_approval_pending: true,
+    });
+    expect(sent(McpApprovalStatus.APPROVED)).toEqual({ $mcp_is_error: false });
   });
 
   it('does nothing when the project token is absent', () => {

@@ -4,13 +4,11 @@ import {
   ContextSidebarProvider,
   useContextSidebar,
 } from '@contexts/ui/context-sidebar-context';
-import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { isDesktopClient } from '@genfeedai/config/deployment';
 import {
   hasOrganizationBillingHint,
   shouldShowCreditsNav,
 } from '@genfeedai/config/license';
-import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
 import { CardEmptySize, SettingsSurface } from '@genfeedai/contracts';
 import {
   getSettingsModalPageId,
@@ -20,9 +18,9 @@ import {
   type SettingsModalScope,
 } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import { useAuthUser } from '@genfeedai/hooks/auth/use-auth-user/use-auth-user';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import { getDesktopCreditsVisibility } from '@genfeedai/services/core/desktop-runtime.service';
+import Loading from '@ui/loading/default/Loading';
 import { Breadcrumb, BreadcrumbList } from '@ui/primitives/breadcrumb';
 import { DialogInlineProvider } from '@ui/primitives/dialog';
 import { EmptyState } from '@ui/primitives/empty-state';
@@ -48,14 +46,18 @@ import {
   buildSettingsMenuItems,
   type SettingsMenuItem,
 } from '@/config/settings-menu-items.config';
+import { UsageFiltersProvider } from '@/features/settings/cost-usage/usage-filters.context';
 import { useDesktopRuntimeContext } from '@/hooks/ui/use-desktop-runtime-context/use-desktop-runtime-context';
 import SettingsModalFrame, {
   ModalPageCrumb,
   ModalPageToolbar,
   useModalHeaderSlot,
 } from './SettingsModalFrame';
+import SettingsScopeSwitcher from './SettingsScopeSwitcher';
 import { SettingsModalTrailProvider } from './settings-modal-trail.context';
+import { useLeaveConfirmation } from './use-leave-confirmation';
 import { useSettingsModal } from './use-settings-modal';
+import { useSettingsScope } from './use-settings-scope';
 
 const BrandSettingsPages = dynamic(() => import('./BrandSettingsPages'), {
   loading: () => null,
@@ -211,9 +213,9 @@ function SettingsModalSidebar(): ReactElement | null {
 /**
  * Settings over whatever page the person is on. Each gear opens one scope: an
  * organization's gear its organization pages, a brand's gear its brand pages,
- * the avatar menu the account pages. The modal never switches scope and never
- * changes the app behind it; pick another organization or brand with its own
- * gear. A page's actions sit in a toolbar at its top.
+ * the avatar menu the account pages. The name at the top of the menu switches to
+ * another organization or brand: the app moves there and the window stays open
+ * on the same page. A page's actions sit in a toolbar at its top.
  */
 export default function SettingsModal(): ReactElement | null {
   const { close, pageId, select } = useSettingsModal();
@@ -224,7 +226,9 @@ export default function SettingsModal(): ReactElement | null {
 
   return (
     <ModalOrganizationScopeProvider>
-      <SettingsModalDialog close={close} pageId={pageId} select={select} />
+      <UsageFiltersProvider>
+        <SettingsModalDialog close={close} pageId={pageId} select={select} />
+      </UsageFiltersProvider>
     </ModalOrganizationScopeProvider>
   );
 }
@@ -251,10 +255,7 @@ function SettingsModalDialog({
   const { refs, slot } = useModalHeaderSlot();
   const [query, setQuery] = useState('');
   const [trailElement, setTrailElement] = useState<HTMLElement | null>(null);
-  const { selectedBrand } = useBrand();
-  const { user } = useAuthUser();
-  const { confirmedOrganizationId, organizations, pendingOrganizationId } =
-    useRoutedOrganization();
+  const confirmLeave = useLeaveConfirmation();
 
   // The scope the link asked for; one this workspace has no page for (a brand
   // page with no brand in scope) opens on the organization, or the account.
@@ -266,6 +267,7 @@ function SettingsModalDialog({
       : requestedScope === 'personal' || !orgSlug
         ? 'personal'
         : 'organization';
+  const context = useSettingsScope(scope);
 
   const items = useMemo(
     () =>
@@ -278,12 +280,14 @@ function SettingsModalDialog({
     [isAllOrganizations, isSubscriptionAvailable, scope, showCredits],
   );
 
+  // A page inside a page lights its own entry, or its parent's when it has none.
   const requestedItem = requested
-    ? items.find(
+    ? (items.find((item) => item.pageId === pageId) ??
+      items.find(
         (item) =>
           item.pageId ===
           getSettingsModalPageId(requested.scope, requested.page),
-      )
+      ))
     : undefined;
   const activeItem = requestedItem ?? items[0];
   if (!activeItem) {
@@ -311,31 +315,6 @@ function SettingsModalDialog({
     : items;
   const hasSeveralGroups = new Set(items.map((item) => item.group)).size > 1;
 
-  const activeOrganization = organizations.find(
-    (organization) =>
-      organization.id === (pendingOrganizationId ?? confirmedOrganizationId),
-  );
-  const context =
-    scope === 'brand'
-      ? {
-          caption: translate('brandSettings'),
-          imageUrl: selectedBrand?.logoUrl,
-          label: selectedBrand?.label ?? translate('brandSettings'),
-        }
-      : scope === 'organization'
-        ? {
-            caption: translate('organizationSettings'),
-            imageUrl: activeOrganization?.logoUrl,
-            label:
-              activeOrganization?.label ?? translate('organizationSettings'),
-            offersAllOrganizations: true,
-          }
-        : {
-            caption: translate('accountSettings'),
-            imageUrl: user?.imageUrl,
-            label: user?.fullName?.trim() || translate('account'),
-          };
-
   const pageLabel = translateMenuLabel(activeItem.label, translateMenu);
 
   return (
@@ -346,7 +325,18 @@ function SettingsModalDialog({
       >
         <SettingsModalFrame
           aside={<SettingsModalSidebar />}
-          context={context}
+          context={
+            <SettingsScopeSwitcher
+              {...context}
+              switcher={
+                context.switcher && {
+                  ...context.switcher,
+                  onSelect: (id) =>
+                    confirmLeave(() => context.switcher?.onSelect(id)),
+                }
+              }
+            />
+          }
           headerContent={
             <ModalPageCrumb
               label={pageLabel}
@@ -391,7 +381,7 @@ function SettingsModalDialog({
                       <MenuItem
                         isActive={item.pageId === activeItem.pageId}
                         label={translateMenuLabel(item.label, translateMenu)}
-                        onClick={() => select(item.pageId)}
+                        onClick={() => confirmLeave(() => select(item.pageId))}
                         outline={item.outline}
                         solid={item.outline}
                         variant="icon"
@@ -402,7 +392,7 @@ function SettingsModalDialog({
               </ul>
             )
           }
-          onClose={close}
+          onClose={() => confirmLeave(close)}
           onQueryChange={setQuery}
           query={query}
           slot={slot}
@@ -413,14 +403,18 @@ function SettingsModalDialog({
               <ModalPageToolbar refs={refs} />
               <MultiOrgScopeBanner />
               <DialogInlineProvider>
-                <Suspense fallback={null}>
-                  <ScopePage
-                    id={activeItem.pageId}
-                    key={`${activeItem.pageId}@${scopeEntity ?? ''}`}
-                    scope={scope}
-                    subpage={subpage}
-                  />
-                </Suspense>
+                {context.isSwitching ? (
+                  <Loading isFullSize={false} />
+                ) : (
+                  <Suspense fallback={null}>
+                    <ScopePage
+                      id={activeItem.pageId}
+                      key={`${activeItem.pageId}@${scopeEntity ?? ''}`}
+                      scope={scope}
+                      subpage={subpage}
+                    />
+                  </Suspense>
+                )}
               </DialogInlineProvider>
             </div>
           </div>

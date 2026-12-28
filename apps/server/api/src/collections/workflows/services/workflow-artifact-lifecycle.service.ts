@@ -15,6 +15,7 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runAcrossBrands } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 
@@ -656,23 +657,26 @@ export class WorkflowArtifactLifecycleService implements OnModuleInit {
     const definition = buildWorkflowArtifactCleanupExecutionDefinition(
       WORKFLOW_ARTIFACT_ACTION_IDS.CLEANUP,
     );
-    await this.workflowQueue.queueSystemWorkflow(
-      {
-        actionType: definition.canonicalId,
-        canonicalId: definition.canonicalId,
-        inputValues: {
-          reason,
-          targetExecutionId: input.executionId,
+    // Clean-up belongs to the run it follows, whoever's request ended that.
+    await runAcrossBrands(() =>
+      this.workflowQueue.queueSystemWorkflow(
+        {
+          actionType: definition.canonicalId,
+          canonicalId: definition.canonicalId,
+          inputValues: {
+            reason,
+            targetExecutionId: input.executionId,
+          },
+          organizationId: input.organizationId,
+          source: `workflow_artifact_${reason}_cleanup`,
+          userId: input.userId,
         },
-        organizationId: input.organizationId,
-        source: `workflow_artifact_${reason}_cleanup`,
-        userId: input.userId,
-      },
-      `${WORKFLOW_ARTIFACT_ACTION_IDS.CLEANUP}-${jobIdentity}`,
-      {
-        attempts: 3,
-        dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
-      },
+        `${WORKFLOW_ARTIFACT_ACTION_IDS.CLEANUP}-${jobIdentity}`,
+        {
+          attempts: 3,
+          dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
+        },
+      ),
     );
   }
 

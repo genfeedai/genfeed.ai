@@ -5,6 +5,8 @@
   "unlocking": "Wird freigeschaltet…",
   "subscribersTitle": "„{article}“ ist für Abonnenten",
   "subscribersDescription": "Abonnieren Sie diesen Creator, um ihn und alles andere, was er veröffentlicht, zu lesen.",
+  "brandAccessTitle": "„{article}“ gehört zu einer Marke, auf die Sie keinen Zugriff haben",
+  "brandAccessDescription": "Bitten Sie einen Inhaber oder Admin des Workspaces um Zugriff auf diese Marke.",
   "openTitle": "Sie können „{article}“ lesen",
   "openDescription": "Der vollständige Artikel steht Ihnen auf genfeed.ai offen.",
   "read": "Artikel lesen",

@@ -4,6 +4,10 @@ import type { RecordActivityInput } from '@api/services/activity-recording/activ
 import { TargetExecutionState } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import * as Sentry from '@sentry/nestjs';
+import {
+  SCHEDULED_POST_MISSED_CODE,
+  SCHEDULED_POST_MISSED_MESSAGE,
+} from '@workers/services/scheduled-post.constants';
 import { ScheduledPostFailureService } from '@workers/services/scheduled-post-failure.service';
 import type { SchedulerPublishStateService } from '@workers/services/scheduler-publish-state.service';
 
@@ -118,6 +122,29 @@ describe('ScheduledPostFailureService', () => {
       );
 
       expect(state.activities).toHaveLength(1);
+      expect(Sentry.captureException).not.toHaveBeenCalled();
+    });
+
+    it('shows a missed post in the app only, and any other failure everywhere', async () => {
+      const { service, state } = createHarness();
+
+      for (const code of [
+        SCHEDULED_POST_MISSED_CODE,
+        'publish_validation_failed',
+      ]) {
+        await service.notifyTerminalFailure(
+          post(),
+          code,
+          SCHEDULED_POST_MISSED_MESSAGE,
+        );
+      }
+
+      expect(
+        state.activities.map(({ alert, value }) => [value, alert?.channels]),
+      ).toEqual([
+        [SCHEDULED_POST_MISSED_MESSAGE, ['in_app']],
+        [SCHEDULED_POST_MISSED_MESSAGE, undefined],
+      ]);
       expect(Sentry.captureException).not.toHaveBeenCalled();
     });
 

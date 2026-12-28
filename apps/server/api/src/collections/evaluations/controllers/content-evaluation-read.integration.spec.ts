@@ -1,4 +1,3 @@
-import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -232,10 +231,6 @@ describe.skipIf(!databaseUrl || !redisUrl)(
           EvaluationsController,
         ],
         providers: [
-          {
-            provide: BrandAccessService,
-            useValue: { assignedBrandLimit: vi.fn() },
-          },
           ContentEvaluationProjectionService,
           RedisCacheInterceptor,
           Reflector,

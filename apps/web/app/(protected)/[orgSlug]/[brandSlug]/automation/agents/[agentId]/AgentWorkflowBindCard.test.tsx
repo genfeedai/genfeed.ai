@@ -17,6 +17,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => async () => ({
     findAll: mocks.findAll,
+    listPage: async (params: unknown) => ({
+      items: await mocks.findAll(params),
+      pagination: { pages: 2 },
+    }),
     update: mocks.update,
   }),
 }));
@@ -79,7 +83,7 @@ function renderCard(client = createTestQueryClient()) {
 describe('AgentWorkflowBindCard', () => {
   beforeEach(() => {
     mocks.findAll.mockResolvedValue([
-      { id: 'workflow-1', label: 'Weekly digest' },
+      { id: 'workflow-1', brandId: 'brand-1', label: 'Weekly digest' },
     ]);
   });
 
@@ -110,6 +114,45 @@ describe('AgentWorkflowBindCard', () => {
     expect(screen.getByRole('button', { name: 'Save binding' })).toBeEnabled();
   });
 
+  it('keeps the authorized organization collection for an agent without a brand', async () => {
+    mocks.findAll.mockImplementation(async ({ brandId }) =>
+      brandId ? [] : [{ id: 'one', label: 'Shared digest' }],
+    );
+    render(
+      <AgentWorkflowBindCard
+        agentId="agent-1"
+        onBound={vi.fn()}
+        strategy={{ ...strategy, brandId: undefined }}
+      />,
+      { wrapper: queryClientWrapper() },
+    );
+    expect(
+      await screen.findByRole('option', { name: 'Shared digest' }),
+    ).toBeVisible();
+  });
+  it('keeps the selected workflow when browsing another authorized page without showing opaque IDs', async () => {
+    mocks.findAll.mockImplementation(async ({ page, brandId }) =>
+      page === 2
+        ? [
+            { id: 'secret-node-42', label: '', brandId },
+            { id: 'other', label: 'Hidden', brandId: 'other-brand' },
+          ]
+        : Array.from({ length: 12 }, (_, i) => ({
+            id: `workflow-${i}`,
+            brandId: 'brand-1',
+            label: `Digest ${i}`,
+          })),
+    );
+    renderCard();
+    await screen.findByRole('option', { name: 'Digest 1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Next workflow page' }));
+    expect(
+      await screen.findByRole('option', { name: /Untitled workflow/ }),
+    ).toBeVisible();
+    expect(screen.queryByText('Hidden')).toBeNull();
+    expect(screen.queryByText(/secret-node/)).toBeNull();
+    expect(screen.getByRole('option', { name: 'Digest 1' })).toBeVisible();
+  });
   it('keeps the override being typed when the agent is read again', () => {
     const client = createTestQueryClient();
     const wrapper = queryClientWrapper(client);

@@ -1,5 +1,13 @@
-import { ContentPlansService } from '@api/collections/content-plans/services/content-plans.service';
+import {
+  ContentPlansService,
+  type CreateContentPlanInternal,
+} from '@api/collections/content-plans/services/content-plans.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import {
+  createInMemoryPrisma,
+  createInMemoryTables,
+  type Row,
+} from '@api/shared/testing/in-memory-tables';
 import { ContentPlanStatus } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -9,319 +17,345 @@ import {
   TenantIsolationError,
 } from '@libs/prisma/tenant-guard';
 import { BadRequestException } from '@nestjs/common';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-describe('ContentPlansService.patch', () => {
-  const organizationId = 'org-1';
-  const planId = 'plan-1';
-  const findFirst = vi.fn();
-  const update = vi.fn();
-  const service = new ContentPlansService(
-    asPrismaService({ contentPlan: { findFirst, update } }),
-    createMockLogger(),
-  );
+vi.unmock('@genfeedai/prisma');
 
-  beforeEach(() => {
-    findFirst.mockReset();
-    update.mockReset();
+const ORG = 'org-1';
+const BRAND = 'brand-1';
+const PERIOD_START = new Date('2026-07-06T00:00:00.000Z');
+const PERIOD_END = new Date('2026-07-13T00:00:00.000Z');
+
+const provenance = {
+  connectToSchedulePlatforms: ['linkedin'],
+  corpusSourceIds: ['source-1'],
+  harnessProfileId: 'profile-1',
+  knowledgeReceipts: [],
+  source: 'expert-first-system',
+};
+
+/**
+ * The real plan service on an in-memory table. Each query passes the tenant
+ * guard of the hosted product first, as the signed-in organization.
+ */
+function createPlansWorld() {
+  const tables = createInMemoryTables({
+    defaults: { contentPlan: { config: {}, executedCount: 0 } },
   });
-
-  it('scopes the lookup to organizationId and never the organization alias', async () => {
-    const existing = {
-      config: { name: 'Plan' },
-      createdById: 'user-1',
-      id: planId,
-      label: 'Plan',
-      organizationId,
-    };
-    findFirst.mockResolvedValue(existing);
-    update.mockResolvedValue({
-      ...existing,
-      config: { name: 'Renamed', status: ContentPlanStatus.DRAFT },
-      label: 'Renamed',
-    });
-
-    await service.patch(planId, {
-      name: 'Renamed',
-      organizationId,
-    });
-
-    expect(findFirst).toHaveBeenCalledWith({
-      where: {
-        id: planId,
-        isDeleted: false,
-        organizationId,
+  const prisma = asPrismaService(
+    createInMemoryPrisma(tables, {
+      onQuery: (statement, args) => {
+        const [, operation] = statement.split('.');
+        assertTenantScopedQuery({
+          args,
+          isCloud: true,
+          model: 'ContentPlan',
+          operation,
+          tenantModelNames: new Set(['ContentPlan']),
+        });
       },
+    }) as object,
+  );
+  const service = new ContentPlansService(prisma, createMockLogger());
+  const as = <T>(organizationId: string, work: () => Promise<T>): Promise<T> =>
+    runWithTenantContext({ organizationId }, work);
+
+  return {
+    as,
+    create: (columns: Partial<CreateContentPlanInternal> = {}) =>
+      as(columns.organizationId ?? ORG, () =>
+        service.createInternal({
+          brandId: BRAND,
+          createdBy: 'user-1',
+          description: 'A week about cash flow',
+          isDeleted: false,
+          itemCount: 7,
+          name: 'July',
+          organizationId: ORG,
+          periodEnd: PERIOD_END,
+          periodStart: PERIOD_START,
+          status: ContentPlanStatus.DRAFT,
+          ...columns,
+        }),
+      ),
+    read: (planId: string, organizationId = ORG) =>
+      as(organizationId, () => service.getByIdOrFail(organizationId, planId)),
+    rows: (): readonly Row[] => tables.table('contentPlan'),
+    service,
+  };
+}
+
+describe('ContentPlansService', () => {
+  let world: ReturnType<typeof createPlansWorld>;
+  let planId: string;
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ now: new Date('2026-07-06T08:00:00.000Z') });
+    world = createPlansWorld();
+    planId = String((await world.create()).id);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('reads back a plan as it was created', async () => {
+    const seeds = {
+      advertiserIds: ['advertiser-1'],
+      isColdStart: true,
+      isImportedHistoryIncluded: true,
+      isPatternsIncluded: false,
+      sourceIds: [],
+    };
+    const { id } = await world.create({
+      seeds,
+      status: ContentPlanStatus.ACTIVE,
+    });
+
+    expect(await world.read(String(id))).toMatchObject({
+      brand: BRAND,
+      createdBy: 'user-1',
+      description: 'A week about cash flow',
+      executedCount: 0,
+      itemCount: 7,
+      label: 'July',
+      name: 'July',
+      organization: ORG,
+      periodEnd: PERIOD_END,
+      periodStart: PERIOD_START,
+      provenance: null,
+      seeds,
+      status: ContentPlanStatus.ACTIVE,
     });
   });
 
-  it('fails closed when organizationId is missing', async () => {
-    await expect(
-      service.patch(planId, {
-        name: 'Renamed',
-        organization: organizationId,
-      } as never),
-    ).rejects.toBeInstanceOf(BadRequestException);
+  it('reads a row without settings as an empty draft with its label', async () => {
+    Object.assign(world.rows()[0], { config: {}, label: 'Old plan' });
 
-    expect(findFirst).not.toHaveBeenCalled();
-    expect(update).not.toHaveBeenCalled();
+    expect(await world.read(planId)).toMatchObject({
+      description: null,
+      itemCount: 0,
+      name: 'Old plan',
+      seeds: null,
+      status: ContentPlanStatus.DRAFT,
+    });
   });
-});
 
-describe('ContentPlansService.incrementExecutedCount', () => {
-  it('increments the scalar column atomically instead of a JSON RMW', async () => {
-    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
-    const service = new ContentPlansService(
-      {
-        contentPlan: {
-          updateMany,
-        },
-      } as never,
-      { debug: vi.fn(), error: vi.fn(), log: vi.fn(), warn: vi.fn() } as never,
+  describe('when a plan is edited', () => {
+    const edit = (changes: Parameters<ContentPlansService['patch']>[1]) =>
+      world.as(ORG, () =>
+        world.service.patch(planId, { organizationId: ORG, ...changes }),
+      );
+
+    it('changes what the edit names and keeps the rest', async () => {
+      await edit({
+        description: 'A week about hiring',
+        name: 'Hiring week',
+        periodEnd: '2026-07-20T00:00:00.000Z',
+        periodStart: '2026-07-14T00:00:00.000Z',
+      });
+      await edit({ status: ContentPlanStatus.ACTIVE });
+
+      expect(await world.read(planId)).toMatchObject({
+        description: 'A week about hiring',
+        itemCount: 7,
+        label: 'Hiring week',
+        name: 'Hiring week',
+        periodEnd: new Date('2026-07-20T00:00:00.000Z'),
+        periodStart: new Date('2026-07-14T00:00:00.000Z'),
+        status: ContentPlanStatus.ACTIVE,
+      });
+    });
+
+    it('refuses a brand the plan does not belong to', async () => {
+      await expect(
+        edit({ brandId: 'brand-2', name: 'Taken' }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect((await edit({ brandId: BRAND, name: 'Mine' })).name).toBe('Mine');
+    });
+
+    it('refuses an edit that does not say which organization it is for', async () => {
+      await expect(
+        edit({ name: 'Taken', organizationId: undefined }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect((await world.read(planId)).name).toBe('July');
+    });
+  });
+
+  it('records what shaped a plan next to its settings', async () => {
+    await world.as(ORG, () =>
+      world.service.recordProvenance(ORG, planId, provenance),
     );
 
-    await service.incrementExecutedCount('org-1', 'plan-1', 'brand-1');
-
-    expect(updateMany).toHaveBeenCalledWith({
-      data: { executedCount: { increment: 1 } },
-      where: {
-        brandId: 'brand-1',
-        id: 'plan-1',
-        isDeleted: false,
-        organizationId: 'org-1',
-      },
+    expect(await world.read(planId)).toMatchObject({
+      itemCount: 7,
+      name: 'July',
+      provenance,
     });
   });
-});
 
-describe('ContentPlansService.pauseForUsage', () => {
-  const findFirst = vi.fn();
-  const update = vi.fn(({ data }) =>
-    Promise.resolve({ ...data, id: 'plan-1', organizationId: 'org-1' }),
-  );
-  const service = new ContentPlansService(
-    asPrismaService({ contentPlan: { findFirst, update } }),
-    createMockLogger(),
-  );
+  it('pauses a plan with the price it waits for', async () => {
+    await world.as(ORG, () => world.service.pauseForUsage(ORG, planId, 8));
 
-  it('keeps the plan and records the price it waits for', async () => {
-    findFirst.mockResolvedValue({
-      config: { itemCount: 7, status: ContentPlanStatus.EXECUTING },
-      id: 'plan-1',
-      organizationId: 'org-1',
-    });
-
-    await expect(
-      service.pauseForUsage('org-1', 'plan-1', 8),
-    ).resolves.toMatchObject({
+    expect(await world.read(planId)).toMatchObject({
       config: { pausedRequiredCredits: 8 },
       itemCount: 7,
       status: ContentPlanStatus.PAUSED,
     });
   });
 
-  it('does not pause a plan of another organization', async () => {
-    findFirst.mockResolvedValue(null);
-
-    await expect(
-      service.pauseForUsage('org-2', 'plan-1', 8),
-    ).rejects.toBeInstanceOf(NotFoundException);
-  });
-});
-
-describe('ContentPlansService.recordProvenance', () => {
-  const organizationId = 'org-1';
-  const planId = 'plan-1';
-  const findFirst = vi.fn();
-  const update = vi.fn();
-  const service = new ContentPlansService(
-    asPrismaService({ contentPlan: { findFirst, update } }),
-    createMockLogger(),
-  );
-
-  const provenance = {
-    connectToSchedulePlatforms: ['linkedin'],
-    corpusSourceIds: ['source-1'],
-    harnessProfileId: 'profile-1',
-    knowledgeReceipts: [],
-    source: 'expert-first-system',
-  };
-
-  beforeEach(() => {
-    findFirst.mockReset();
-    update.mockReset();
-  });
-
-  it('merges provenance into the plan config without dropping existing keys', async () => {
-    findFirst.mockResolvedValue({
-      config: { itemCount: 7, name: 'First content system' },
-      id: planId,
-      organizationId,
-    });
-    update.mockImplementation(({ data }) =>
-      Promise.resolve({ config: data.config, id: planId, organizationId }),
-    );
-
-    const plan = await service.recordProvenance(
-      organizationId,
-      planId,
-      provenance,
-    );
-
-    expect(update).toHaveBeenCalledWith({
-      data: {
-        config: {
-          itemCount: 7,
-          name: 'First content system',
-          provenance,
-        },
-      },
-      where: { id: planId, isDeleted: false, organizationId },
-    });
-    expect(plan.provenance).toEqual(provenance);
-  });
-
-  it('refuses to write provenance onto another organization plan', async () => {
-    findFirst.mockResolvedValue(null);
-
-    await expect(
-      service.recordProvenance(organizationId, planId, provenance),
-    ).rejects.toThrow();
-    expect(update).not.toHaveBeenCalled();
-  });
-});
-
-describe('ContentPlansService CLOUD tenant guard', () => {
-  const organizationId = 'org-1';
-  const planId = 'plan-1';
-  const existing = {
-    config: { name: 'Plan', status: ContentPlanStatus.DRAFT },
-    createdById: 'user-1',
-    id: planId,
-    label: 'Plan',
-    organizationId,
-  };
-  const findFirst = vi.fn();
-  const update = vi.fn();
-  const service = new ContentPlansService(
-    asPrismaService({ contentPlan: { findFirst, update } }),
-    createMockLogger(),
-  );
-
-  function guard(operation: string, args: unknown): void {
-    assertTenantScopedQuery({
-      args,
-      isCloud: true,
-      model: 'ContentPlan',
-      operation,
-      tenantModelNames: new Set(['ContentPlan']),
-    });
-  }
-
-  beforeEach(() => {
-    findFirst.mockReset();
-    update.mockReset();
-    findFirst.mockImplementation(async (args: unknown) => {
-      guard('findFirst', args);
-      return existing;
-    });
-    update.mockImplementation(
-      async (args: { data: Record<string, unknown> }) => {
-        guard('update', args);
-        return { ...existing, ...args.data };
-      },
-    );
-  });
-
-  it('patch writes with the organization in the where', async () => {
-    await runWithTenantContext({ organizationId }, () =>
-      service.patch(planId, { name: 'Renamed', organizationId }),
-    );
-
-    expect(update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { id: planId, isDeleted: false, organizationId },
-      }),
-    );
-  });
-
-  it('updateStatus writes with the organization in the where', async () => {
-    await runWithTenantContext({ organizationId }, () =>
-      service.updateStatus(organizationId, planId, ContentPlanStatus.EXECUTING),
-    );
-
-    expect(update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { id: planId, isDeleted: false, organizationId },
-      }),
-    );
-  });
-
-  it('softDelete writes with the organization in the where', async () => {
-    await runWithTenantContext({ organizationId }, () =>
-      service.softDelete(organizationId, planId),
-    );
-
-    expect(update).toHaveBeenCalledWith({
-      data: { isDeleted: true },
-      where: { id: planId, isDeleted: false, organizationId },
-    });
-  });
-
-  it('rejects a plan write that targets another tenant', async () => {
-    await expect(
-      runWithTenantContext({ organizationId: 'org-other' }, () =>
-        service.updateStatus(
-          organizationId,
+  it('changes the status only for the brand that is named', async () => {
+    const setStatus = (brandId?: string) =>
+      world.as(ORG, () =>
+        world.service.updateStatus(
+          ORG,
           planId,
           ContentPlanStatus.EXECUTING,
+          brandId,
         ),
-      ),
-    ).rejects.toBeInstanceOf(TenantIsolationError);
-    expect(update).not.toHaveBeenCalled();
-  });
-});
+      );
 
-describe('ContentPlansService.listByBrand', () => {
-  it('returns one tenant-scoped page with a total from the same filter', async () => {
-    const findMany = vi.fn().mockResolvedValue([
-      {
-        config: { name: 'Plan' },
-        id: 'plan-1',
-        label: 'Plan',
-        organizationId: 'org-1',
-      },
-    ]);
-    const count = vi.fn().mockResolvedValue(31);
-    const service = new ContentPlansService(
-      asPrismaService({ contentPlan: { count, findMany } }),
-      createMockLogger(),
+    await expect(setStatus('brand-2')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect((await world.read(planId)).status).toBe(ContentPlanStatus.DRAFT);
+
+    await setStatus(BRAND);
+    expect(await world.read(planId)).toMatchObject({
+      itemCount: 7,
+      status: ContentPlanStatus.EXECUTING,
+    });
+  });
+
+  it('counts every item that finishes at the same moment', async () => {
+    const count = (brandId?: string) =>
+      world.service.incrementExecutedCount(ORG, planId, brandId);
+    await world.as(ORG, () =>
+      Promise.all([count(), count(), count(BRAND), count('brand-2')]),
     );
 
-    const result = await service.listByBrand('org-1', 'brand-1', {
-      limit: 15,
-      page: 3,
-      skip: 30,
+    expect((await world.read(planId)).executedCount).toBe(3);
+  });
+
+  it('leaves the other plans of the brand alone', async () => {
+    const { id } = await world.create({ itemCount: 3, name: 'August' });
+    const other = String(id);
+    const before = await world.read(planId);
+
+    await world.as(ORG, async () => {
+      await world.service.patch(other, { name: 'New', organizationId: ORG });
+      await world.service.incrementExecutedCount(ORG, other);
     });
 
-    const where = {
-      brandId: 'brand-1',
-      isDeleted: false,
-      organizationId: 'org-1',
-    };
-    expect(findMany).toHaveBeenCalledWith({
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      skip: 30,
-      take: 15,
-      where,
+    expect(await world.read(planId)).toEqual(before);
+    expect(await world.read(other)).toMatchObject({
+      executedCount: 1,
+      itemCount: 3,
+      name: 'New',
     });
-    expect(count).toHaveBeenCalledWith({ where });
-    expect(result).toMatchObject({
-      limit: 15,
-      page: 3,
-      totalDocs: 31,
-      totalPages: 3,
+  });
+
+  it('no longer finds, edits or counts a deleted plan', async () => {
+    const remove = (brandId?: string) =>
+      world.as(ORG, () => world.service.softDelete(ORG, planId, brandId));
+
+    await expect(remove('brand-2')).rejects.toBeInstanceOf(NotFoundException);
+    await remove(BRAND);
+
+    await expect(world.read(planId)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(remove()).rejects.toBeInstanceOf(NotFoundException);
+    await world.as(ORG, () =>
+      world.service.incrementExecutedCount(ORG, planId),
+    );
+    expect(world.rows()).toMatchObject([{ executedCount: 0, isDeleted: true }]);
+  });
+
+  describe('when the plans of a brand are listed', () => {
+    const list = (page: number, limit = 2) =>
+      world.as(ORG, () =>
+        world.service.listByBrand(ORG, BRAND, {
+          limit,
+          page,
+          skip: (page - 1) * limit,
+        }),
+      );
+
+    it('gives the newest first, one page at a time, with the total', async () => {
+      vi.setSystemTime(new Date('2026-07-07T08:00:00.000Z'));
+      // Two plans of the same moment keep one order on every page.
+      await world.create({ name: 'August' });
+      await world.create({ name: 'September' });
+
+      const first = await list(1);
+      const second = await list(2);
+
+      expect(first).toMatchObject({
+        limit: 2,
+        page: 1,
+        totalDocs: 3,
+        totalPages: 2,
+      });
+      expect(first.docs.map(({ name }) => name)).toEqual([
+        'September',
+        'August',
+      ]);
+      expect(second.page).toBe(2);
+      expect(second.docs.map(({ name }) => name)).toEqual(['July']);
     });
-    expect(result.docs).toHaveLength(1);
+
+    it('leaves out other brands, other organizations and deleted plans', async () => {
+      await world.create({ brandId: 'brand-2' });
+      await world.create({ organizationId: 'org-2' });
+      await world.create({ isDeleted: true });
+
+      const { docs, totalDocs } = await list(1, 10);
+
+      expect(docs.map(({ id }) => id)).toEqual([planId]);
+      expect(totalDocs).toBe(1);
+    });
+  });
+
+  describe('for another organization', () => {
+    const attempts: [string, (org: string) => Promise<unknown>][] = [
+      ['read', (org) => world.service.getByIdOrFail(org, planId)],
+      [
+        'edit',
+        (org) =>
+          world.service.patch(planId, { name: 'Taken', organizationId: org }),
+      ],
+      ['pause', (org) => world.service.pauseForUsage(org, planId, 8)],
+      [
+        'explain',
+        (org) => world.service.recordProvenance(org, planId, provenance),
+      ],
+      [
+        'run',
+        (org) =>
+          world.service.updateStatus(org, planId, ContentPlanStatus.EXECUTING),
+      ],
+      ['delete', (org) => world.service.softDelete(org, planId)],
+    ];
+
+    it.each(attempts)('does not %s the plan', async (_name, attempt) => {
+      const before = structuredClone(world.rows());
+
+      await expect(
+        world.as('org-2', () => attempt('org-2')),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      // The guard also stops a caller that names the owner's organization.
+      await expect(
+        world.as('org-2', () => attempt(ORG)),
+      ).rejects.toBeInstanceOf(TenantIsolationError);
+
+      expect(world.rows()).toEqual(before);
+    });
+
+    it('does not count an item on the plan', async () => {
+      await world.as('org-2', () =>
+        world.service.incrementExecutedCount('org-2', planId),
+      );
+
+      expect((await world.read(planId)).executedCount).toBe(0);
+    });
   });
 });

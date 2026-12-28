@@ -15,4 +15,5 @@ export interface BreadcrumbLeafContextValue {
 
 export interface BreadcrumbLeafProviderProps {
   readonly children: ReactNode;
+  readonly pathname?: string;
 }
