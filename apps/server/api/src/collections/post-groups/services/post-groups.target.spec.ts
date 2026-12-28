@@ -401,6 +401,33 @@ describe('PostGroupsService reading and editing the posts of a release', () => {
         expect(statuses()).toEqual([INVALIDATED]);
       });
 
+      it('stays when a paused post was not edited', async () => {
+        const created = await createScheduled();
+        const before = structuredClone(world.rows('publishApproval'));
+        await setState(created, PAUSED);
+
+        await setState(created, SCHEDULED);
+
+        expect(world.rows('publishApproval')).toEqual(before);
+        expect(created.posts[0]).toMatchObject({
+          publishApprovalId: before[0].id,
+          targetExecutionState: SCHEDULED,
+        });
+      });
+
+      it('is not ended by a refusal, which pauses the post again', async () => {
+        const created = await createScheduled();
+        await setState(created, PAUSED);
+        refuse();
+
+        await expect(setState(created, SCHEDULED)).rejects.toThrow(
+          'Needs approval.',
+        );
+
+        expect(statuses()).toEqual([APPROVED]);
+        expect(created.posts[0].targetExecutionState).toBe(PAUSED);
+      });
+
       it('stays as it is for a post that already was scheduled', async () => {
         const created = await createScheduled();
         const before = structuredClone(world.rows('publishApproval'));

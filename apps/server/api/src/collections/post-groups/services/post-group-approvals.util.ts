@@ -89,25 +89,32 @@ export const invalidateReleaseApprovals = traced(
   },
 );
 
-/**
- * Whether an update of a channel target needs a new approval: it changes what
- * was approved, or it schedules a post that was not scheduled. A manual retry
- * brings its own approval.
- */
-export function needsNewApproval(
+/** Whether an update of a channel target changes what was approved. */
+export function changesApprovedVersion(
   input: UpdateChannelTargetInput,
-  previousState: string,
-  isManualRetry: boolean,
 ): boolean {
   return (
     input.attachments !== undefined ||
     input.scheduledDate !== undefined ||
     input.settings !== undefined ||
     input.timezone !== undefined ||
-    input.visibility !== undefined ||
-    (input.executionState === TargetExecutionState.SCHEDULED &&
-      previousState !== TargetExecutionState.SCHEDULED &&
-      !isManualRetry)
+    input.visibility !== undefined
+  );
+}
+
+/**
+ * Whether an update schedules a post that was not scheduled. A manual retry
+ * brings its own approval.
+ */
+export function startsSchedule(
+  input: UpdateChannelTargetInput,
+  previousState: string,
+  isManualRetry: boolean,
+): boolean {
+  return (
+    input.executionState === TargetExecutionState.SCHEDULED &&
+    previousState !== TargetExecutionState.SCHEDULED &&
+    !isManualRetry
   );
 }
 
@@ -167,6 +174,8 @@ export const reapproveEditedTarget = traced(
     },
     params: {
       groupId: string;
+      /** False when the post is only scheduled: a valid approval still counts. */
+      isEdit: boolean;
       manualRetry: boolean;
       organizationId: string;
       release: IReleaseGroup;
@@ -175,12 +184,13 @@ export const reapproveEditedTarget = traced(
     },
   ): Promise<void> => {
     try {
-      await dependencies.publishApprovalsService.invalidatePost(
-        params.organizationId,
-        params.targetId,
-        'The channel settings, schedule or schedule state of the post changed.',
-        params.userId,
-      );
+      if (params.isEdit)
+        await dependencies.publishApprovalsService.invalidatePost(
+          params.organizationId,
+          params.targetId,
+          'Channel destination settings or protected schedule intent changed.',
+          params.userId,
+        );
       await approveEditedTarget(dependencies.publishApprovalsService, params);
     } catch (error: unknown) {
       const edited = params.release.targets?.find(

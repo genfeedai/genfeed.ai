@@ -6,8 +6,9 @@ import type {
 } from '@api/collections/post-groups/services/post-group.types';
 import {
   assertRecoverySchedule,
-  needsNewApproval,
+  changesApprovedVersion,
   resolveManualRetry,
+  startsSchedule,
 } from '@api/collections/post-groups/services/post-group-approvals.util';
 import {
   syncAttachmentPostsAfterUpdate,
@@ -597,7 +598,8 @@ export async function updatePostGroupTarget(
     updateTargetInTransaction(tx, { ...params, groupId }, input, dependencies),
   );
   const manualRetry = Boolean(result.manualRetryApproval);
-  if (needsNewApproval(input, result.previousState, manualRetry)) {
+  const isEdit = changesApprovedVersion(input);
+  if (isEdit || startsSchedule(input, result.previousState, manualRetry)) {
     await reapproveAndRecordPause(
       {
         postLifecycleService: dependencies.postLifecycleService,
@@ -605,6 +607,7 @@ export async function updatePostGroupTarget(
       },
       {
         groupId,
+        isEdit,
         manualRetry,
         organizationId: params.organizationId,
         release: result.release,
