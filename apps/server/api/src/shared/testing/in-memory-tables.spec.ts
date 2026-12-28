@@ -52,6 +52,8 @@ describe('in-memory tables', () => {
     ['dates not in a list', { date: { notIn: [new Date(EARLY)] } }, ['b']],
     ['no related row', { channel: null }, ['b', 'c']],
     ['no related row, long form', { channel: { is: null } }, ['b', 'c']],
+    ['the start of a text', { status: { startsWith: 'acc' } }, ['a']],
+    ['the end of a text', { status: { endsWith: 'ting' } }, ['b']],
     ['a related row', { channel: { is: { id: 'channel-1' } } }, ['a']],
   ])('finds the rows for %s', async (_name, where, expected) => {
     expect(await createWorld().ids({ where })).toEqual(expected);
@@ -99,6 +101,37 @@ describe('in-memory tables', () => {
     await expect(query(prisma)).rejects.toMatchObject({ code: 'P2002' });
 
     expect(tables.table('post')).toEqual(before);
+  });
+
+  it('fills in defaults, stores rows created with their parent, and undoes both', async () => {
+    const tables = createInMemoryTables({
+      defaults: { post: { status: 'draft' } },
+      relations: {
+        post: {
+          links: { from: 'id', isMany: true, table: 'link', to: 'postId' },
+        },
+      },
+    });
+    const prisma = createInMemoryPrisma(tables) as Client;
+    const data = { id: 'a', links: { create: [{ url: 'one' }] } };
+
+    await expect(
+      prisma.$transaction(async (tx) => {
+        await tx.post.create({ data });
+        throw new Error('Stopped');
+      }),
+    ).rejects.toThrow('Stopped');
+    expect([...tables.table('post'), ...tables.table('link')]).toEqual([]);
+
+    await expect(
+      prisma.post.create({ data, include: { links: true } }),
+    ).resolves.toMatchObject({
+      links: [{ postId: 'a', url: 'one' }],
+      status: 'draft',
+    });
+    await expect(
+      prisma.post.create({ data: { links: { connect: [{ id: 'x' }] } } }),
+    ).rejects.toThrow('Unsupported nested write post.links');
   });
 
   it('takes back only the writes of the transaction that fails', async () => {

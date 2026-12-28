@@ -6,6 +6,8 @@ export type Row = Record<string, unknown>;
 type Relation = { from: string; isMany?: true; table: string; to: string };
 
 type InMemoryTablesOptions = {
+  /** What the database fills in for a column left out of a new row, by table. */
+  defaults?: Record<string, Row>;
   /** Relations by table, then by field. A table is named like its delegate. */
   relations?: Record<string, Record<string, Relation>>;
   /** Columns two rows of a table may not share. */
@@ -41,6 +43,7 @@ const comparable = (value: unknown): unknown =>
   value instanceof Date ? value.getTime() : value;
 
 const SCALAR_OPERATORS: ReadonlySet<string> = new Set([
+  'endsWith',
   'gt',
   'gte',
   'in',
@@ -48,6 +51,7 @@ const SCALAR_OPERATORS: ReadonlySet<string> = new Set([
   'lte',
   'not',
   'notIn',
+  'startsWith',
 ]);
 
 /**
@@ -77,6 +81,10 @@ function passes(value: unknown, operator: string, operand: unknown): boolean {
       return (operand as unknown[]).map(comparable).includes(actual);
     case 'notIn':
       return !(operand as unknown[]).map(comparable).includes(actual);
+    case 'endsWith':
+      return String(actual).endsWith(String(wanted));
+    case 'startsWith':
+      return String(actual).startsWith(String(wanted));
     case 'gt':
       return (actual as number) > (wanted as number);
     case 'gte':
@@ -96,6 +104,7 @@ function passes(value: unknown, operator: string, operand: unknown): boolean {
  * instead of which query was sent.
  */
 export function createInMemoryTables({
+  defaults = {},
   relations = {},
   unique = {},
 }: InMemoryTablesOptions = {}) {
@@ -262,14 +271,26 @@ export function createInMemoryTables({
       });
   };
 
-  const insert = (name: string, data: Row, log: UndoLog = []): Row => {
+  const insert = (name: string, input: Row, log: UndoLog = []): Row => {
     const now = new Date();
+    const data = { ...input };
+    /** Rows of other tables written with this one, as `{ create: [...] }`. */
+    const children: Array<{ relation: Relation; rows: Row[] }> = [];
+    for (const [field, relation] of Object.entries(relations[name] ?? {})) {
+      const { [field]: nested } = data;
+      if (nested === undefined) continue;
+      if (!relation.isMany || !isRow(nested) || !('create' in nested))
+        throw new Error(`Unsupported nested write ${name}.${field}`);
+      children.push({ relation, rows: [nested.create].flat() as Row[] });
+      delete data[field];
+    }
     const row = write(
       {
         createdAt: now,
         id: `${name}-${created + 1}`,
         isDeleted: false,
         updatedAt: now,
+        ...structuredClone(defaults[name]),
       },
       data,
     );
@@ -280,6 +301,13 @@ export function createInMemoryTables({
     log.push(() => {
       rows.splice(rows.indexOf(row), 1);
     });
+    for (const { relation, rows: nested } of children)
+      for (const child of nested)
+        insert(
+          relation.table,
+          { ...child, [relation.to]: row[relation.from] },
+          log,
+        );
     return row;
   };
 
