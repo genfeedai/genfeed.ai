@@ -48,6 +48,7 @@ export function projectAdMultiplierRun(
         isSoundRestored: _isSoundRestored,
         reservationId: _reservationId,
         soundAttempts: _soundAttempts,
+        voicedSound: _voicedSound,
         ...version
       }) => version,
     ),

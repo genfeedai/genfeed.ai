@@ -14,7 +14,7 @@ import type { FailedGenerationService } from '@api/shared/services/failed-genera
 import type { SharedService } from '@api/shared/services/shared/shared.service';
 import { IngredientStatus } from '@genfeedai/contracts';
 import type { ContentLanguage } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException, HttpStatus } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -103,7 +103,7 @@ function setup(options: { bindingKind?: 'byok' | 'platform' } = {}) {
         return true;
       },
     } as unknown as CacheService,
-    { ingredientsEndpoint: 'https://media.test' } as unknown as ConfigService,
+    asConfigService({ ingredientsEndpoint: 'https://media.test' }),
     {
       handleFailedVideoGeneration: async (_service: object, id: string) => {
         failed.push(id);

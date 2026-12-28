@@ -89,7 +89,6 @@ export class FilesMetadataController {
 
     let filePath: string | undefined;
     let tempFilePath: string | undefined;
-    let shouldCleanup = true; // Flag to control cleanup
 
     try {
       const { filePath: bodyFilePath, url } = body;
@@ -105,7 +104,6 @@ export class FilesMetadataController {
         const download = await this.downloadMetadataFile(url);
         filePath = download.filePath;
         tempFilePath = download.tempFilePath;
-        shouldCleanup = false;
       } else {
         filePath = bodyFilePath;
       }
@@ -116,15 +114,7 @@ export class FilesMetadataController {
 
       this.logger.log(`Getting metadata for file: ${filePath}`);
 
-      const metadata = await this.ffmpegService.getVideoMetadata(filePath);
-
-      return {
-        ...metadata,
-        ...(tempFilePath && {
-          cachedFileName: path.basename(tempFilePath),
-          cachedFilePath: tempFilePath,
-        }),
-      };
+      return await this.ffmpegService.getVideoMetadata(filePath);
     } catch (error: unknown) {
       const parsedError = error as { name?: string };
       const errorMessage = getErrorMessage(error, {
@@ -159,9 +149,8 @@ export class FilesMetadataController {
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     } finally {
-      // Only clean up temporary file if shouldCleanup flag is true
-      // (i.e., if there was an error or it wasn't a URL download)
-      if (shouldCleanup && tempFilePath && fs.existsSync(tempFilePath)) {
+      // A download is only measured, never kept.
+      if (tempFilePath && fs.existsSync(tempFilePath)) {
         try {
           fs.unlinkSync(tempFilePath);
           this.logger.log(`Cleaned up temporary file: ${tempFilePath}`);

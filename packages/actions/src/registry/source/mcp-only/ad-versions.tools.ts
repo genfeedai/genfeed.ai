@@ -18,13 +18,29 @@ const selection = {
       description:
         'The finished Library video to start from, from get_assets. Only an ad the brand owns or may reuse.',
     },
-    avatarImageIds: {
+    avatars: {
       type: 'array',
       maxItems: AD_MULTIPLIER_MAX_VERSIONS,
-      uniqueItems: true,
-      items: { ...id, maxLength: 100 },
       description:
-        'Library pictures of the people to put in the video, one per person. Empty for languages only.',
+        'The people to put in the video, each one once. Empty for languages only.',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          imageId: {
+            ...id,
+            maxLength: 100,
+            description: 'Library picture of the person.',
+          },
+          voiceId: {
+            ...id,
+            maxLength: 100,
+            description:
+              'Optional voice for this person, from get_assets type voice. Omit it to keep the voice of the original. Needs a video with sound.',
+          },
+        },
+        required: ['imageId'],
+      },
     },
     hasOriginalPerson: {
       type: 'boolean',
@@ -65,19 +81,14 @@ const selection = {
         'Optional video model. Omit it to use the model that made the original, or one that can edit it.',
     },
   },
-  required: [
-    'sourceVideoId',
-    'avatarImageIds',
-    'hasOriginalPerson',
-    'languages',
-  ],
+  required: ['sourceVideoId', 'avatars', 'hasOriginalPerson', 'languages'],
 };
 
 export const MCP_AD_VERSIONS_TOOLS: SourceTool[] = [
   {
     name: 'ad_versions',
     description:
-      'Make versions of a winning ad or any finished video in other languages and with other people, and compare them with the original. quote prices a selection: the credits of each version, the total, the video model and why it was picked, and the inputHash that start_ad_versions needs. list finds the earlier runs of a video. get collects what finished and shows every version with its state and Library asset id; repeat it until none is pending or submitted. keep marks or unmarks a finished version as a pick. A new person keeps the original voice. Never charges credits, posts or changes an ad account.',
+      'Make versions of a winning ad or any finished video in other languages and with other people, and compare them with the original. quote prices a selection: the credits of each version, the total, the video model and why it was picked, and the inputHash that start_ad_versions needs. list finds the earlier runs of a video. get collects what finished and shows every version with its state and Library asset id; repeat it until none is pending or submitted. keep marks or unmarks a finished version as a pick. A new person keeps the original voice unless you pass a voiceId. On Genfeed Cloud, languages and new voices cost no credits: they run on the translation and voice accounts the customer connected, and the quote is refused without one. Never charges credits, posts or changes an ad account.',
     parameters: {
       type: 'object',
       additionalProperties: false,

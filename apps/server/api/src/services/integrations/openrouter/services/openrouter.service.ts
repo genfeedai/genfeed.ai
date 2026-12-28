@@ -382,6 +382,7 @@ export class OpenRouterService {
             provider: {
               ...OPENROUTER_FIRST_PARTY_PROVIDER_POLICY,
               require_parameters: true,
+              ...(params.maxPrice ? { max_price: params.maxPrice } : {}),
             },
           },
           {

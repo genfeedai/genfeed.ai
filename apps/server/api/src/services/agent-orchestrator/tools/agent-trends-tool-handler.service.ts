@@ -21,10 +21,12 @@ import {
   CAPTION_OPENING_MIN_CREATORS,
   type NicheCaptionOpenings,
   OUTLIER_ACCOUNT_SIZES,
+  OUTLIER_FORMAT_MIN_CREATORS,
   OUTLIER_LIBRARY_LISTED_PLATFORMS,
   OUTLIER_NICHES,
   OUTLIER_POST_TYPES,
   OUTLIER_POSTED_BY,
+  OUTLIER_VIDEO_FORMATS,
   type OutlierLibraryTier,
   type OutlierNiche,
 } from '@genfeedai/contracts/interfaces';
@@ -345,6 +347,7 @@ export class AgentTrendsToolHandler {
         captionOpenings: null,
         captionOpeningsNote:
           'The outlier library does not cover this platform.',
+        formats: null,
         outlierHref: null,
         outliers: [],
       };
@@ -352,6 +355,7 @@ export class AgentTrendsToolHandler {
     const niche = readOutlierNiche(params.outlierNiche, brandTerms);
     const tier = readOneOf(params.outlierTier, OUTLIER_TIERS);
     const type = readOneOf(params.outlierType, OUTLIER_POST_TYPES);
+    const videoFormat = readOneOf(params.outlierFormat, OUTLIER_VIDEO_FORMATS);
     const postedBy = readOneOf(params.outlierPostedBy, OUTLIER_POSTED_BY);
     const accountSize = readOneOf(
       params.outlierAccountSize,
@@ -366,8 +370,10 @@ export class AgentTrendsToolHandler {
       ...(postedBy ? { postedBy } : {}),
       ...(tier ? { tier } : {}),
       ...(type ? { type: [type] } : {}),
+      ...(videoFormat ? { videoFormat: [videoFormat] } : {}),
     });
     const outliers = result.docs.map((post) => ({
+      breakdown: post.breakdown,
       caption: post.captionExcerpt,
       countsReadAt: post.countsReadAt.toISOString(),
       creator: post.creator.handle,
@@ -390,6 +396,7 @@ export class AgentTrendsToolHandler {
     if (platform) filters.set('platform', platform);
     if (tier) filters.set('tier', tier);
     if (type) filters.set('type', type);
+    if (videoFormat) filters.set('videoFormat', videoFormat);
     if (accountSize) filters.set('size', accountSize);
     if (postedBy) filters.set('postedBy', postedBy);
     return {
@@ -401,6 +408,7 @@ export class AgentTrendsToolHandler {
         params.outlierNiche === 'all' ||
         tier ||
         type ||
+        videoFormat ||
         accountSize ||
         postedBy
           ? `${APP_ROUTES.DISCOVERY.TRENDS}?${filters}`
@@ -411,6 +419,12 @@ export class AgentTrendsToolHandler {
         : captionOpenings.groups.length === 0
           ? `Not enough data. No caption opening type matches at least ${CAPTION_OPENING_MIN_CREATORS} distinct creators in this niche.`
           : 'First words of caption excerpts only. Creator-only matches are excluded. Read dates cover all matching posts per type.',
+      formats: result.formats,
+      formatsNote: `Formats and breakdowns come from an AI that watched the top Instagram and X videos. seen is what the video shows; guess is the AI's opinion, never a measured cause. A null breakdown was not watched, and not_analysed could not be read. ${
+        result.formats.groups.length === 0
+          ? `Not enough data: no format appears across ${OUTLIER_FORMAT_MIN_CREATORS} distinct creators here.`
+          : `Each format has at least ${OUTLIER_FORMAT_MIN_CREATORS} distinct creators.`
+      }`,
       outlierPaging: {
         niche: niche ?? null,
         page: result.page,

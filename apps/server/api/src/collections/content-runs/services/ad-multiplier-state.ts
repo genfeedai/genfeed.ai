@@ -10,8 +10,16 @@ import {
 } from '@genfeedai/contracts/api-types/contracts/ad-multiplier-run.contract';
 import { z } from 'zod';
 
+/** What the original says, in the new voice, and everything else it plays. */
+const adMultiplierVoicedSoundSchema = z
+  .object({
+    backgroundKey: z.string().min(1),
+    speechKey: z.string().min(1),
+  })
+  .strict();
+
 /** A version as the run stores it: the public one plus its billing journal. */
-export const adMultiplierOperationSchema = adMultiplierVersionSchema
+const adMultiplierOperationSchema = adMultiplierVersionSchema
   .extend({
     actorUserId: z.string().min(1),
     reservationId: z.string().min(1).optional(),
@@ -19,6 +27,8 @@ export const adMultiplierOperationSchema = adMultiplierVersionSchema
     claimedAt: z.string().datetime().optional(),
     isSoundRestored: z.boolean().optional(),
     soundAttempts: z.number().int().nonnegative().optional(),
+    /** Stored sound of an avatar with a voice of its own, so it is made once. */
+    voicedSound: adMultiplierVoicedSoundSchema.optional(),
   })
   .strict();
 
@@ -37,6 +47,9 @@ export const adMultiplierStoredConfigSchema = z
   .strict();
 
 export type AdMultiplierOperation = z.infer<typeof adMultiplierOperationSchema>;
+export type AdMultiplierVoicedSound = z.infer<
+  typeof adMultiplierVoicedSoundSchema
+>;
 export type AdMultiplierStoredConfig = z.infer<
   typeof adMultiplierStoredConfigSchema
 >;
@@ -58,7 +71,7 @@ export function planAdMultiplierVersions(
 ): PlannedVersion[] {
   const looks = [
     ...(selection.hasOriginalPerson ? [AD_MULTIPLIER_ORIGINAL_LOOK] : []),
-    ...selection.avatarImageIds,
+    ...selection.avatars.map((avatar) => avatar.imageId),
   ];
   return looks.flatMap((lookId): PlannedVersion[] => [
     ...(needsEdit(selection, lookId)
@@ -78,6 +91,14 @@ export function needsEdit(
   lookId: string,
 ): boolean {
   return lookId !== AD_MULTIPLIER_ORIGINAL_LOOK || selection.changes.length > 0;
+}
+
+/** The voice picked for a new person; none keeps the original's voice. */
+export function pickedVoiceId(
+  selection: AdMultiplierSelection,
+  lookId: string,
+): string | undefined {
+  return selection.avatars.find((avatar) => avatar.imageId === lookId)?.voiceId;
 }
 
 export function describeAdMultiplierPlanError(

@@ -30,6 +30,7 @@ describe('OutlierWeeklyReadService.run', () => {
         },
       } as never,
       { listNiches: vi.fn().mockResolvedValue([]) } as never,
+      { run: vi.fn() } as never,
       { error: vi.fn(), log: vi.fn(), warn: vi.fn() } as never,
     );
 

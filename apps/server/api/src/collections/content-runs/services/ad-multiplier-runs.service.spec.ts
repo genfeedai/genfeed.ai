@@ -7,12 +7,12 @@ import { HeldVideoRenderService } from '@api/collections/content-runs/services/h
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import type { VideoGenerationService } from '@api/collections/videos/services/video-generation.service';
 import type { VideoTranslationService } from '@api/collections/videos/services/video-translation.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type {
   AdMultiplierRun,
   AdMultiplierSelection,
 } from '@genfeedai/contracts/api-types/contracts/ad-multiplier-run.contract';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@sentry/nestjs', async (importOriginal) => ({
@@ -51,7 +51,7 @@ interface RunRow {
 }
 
 const selection: AdMultiplierSelection = {
-  avatarImageIds: ['maya'],
+  avatars: [{ imageId: 'maya' }],
   changes: [],
   hasOriginalPerson: true,
   languages: ['es'],
@@ -64,10 +64,14 @@ function setup() {
     balance: 10_000,
     editPrice: EDIT_PRICE,
     holds: new Map<string, Hold>(),
+    hasSound: true,
     isSoundFailing: false,
     refusedLanguages: new Set<string>(),
     runs: [] as RunRow[],
     soundRestoredOn: [] as string[],
+    voicedOn: [] as string[],
+    voiceDelay: Promise.resolve(),
+    voicesMade: [] as string[],
     translatedFrom: [] as string[],
   };
   const addAsset = (id: string) =>
@@ -119,7 +123,7 @@ function setup() {
       return { count: 1 };
     },
   };
-  const prisma = {
+  const prisma = asPrismaService({
     $transaction: async (run: (tx: unknown) => unknown) => run({ contentRun }),
     contentRun,
     ingredient: {
@@ -142,7 +146,7 @@ function setup() {
         return { count: asset ? 1 : 0 };
       },
     },
-  } as unknown as PrismaService;
+  });
   const credits = {
     checkOrganizationCreditsAvailable: async (_org: string, amount: number) =>
       world.balance >= amount,
@@ -228,7 +232,20 @@ function setup() {
     },
   } as unknown as AdMultiplierQuoteService;
   const sound = {
-    hasSound: async () => true,
+    applyVoiced: async (_org: string, _brand: string, edited: string) => {
+      if (world.isSoundFailing) throw new Error('ffmpeg failed');
+      world.voicedOn.push(edited);
+    },
+    hasSound: async () => world.hasSound,
+    makeVoiced: async (
+      _org: string,
+      _brand: string,
+      input: { voiceId: string },
+    ) => {
+      world.voicesMade.push(input.voiceId);
+      await world.voiceDelay;
+      return { backgroundKey: 'background', speechKey: 'speech' };
+    },
     restore: async (
       _org: string,
       _brand: string,
@@ -257,9 +274,12 @@ function setup() {
       selection: picked,
     });
   const version = (run: AdMultiplierRun, lookId: string, language?: string) => {
-    const found = run.versions.findLast(
-      (item) => item.lookId === lookId && item.language === (language ?? null),
-    );
+    const found = run.versions
+      .filter(
+        (item) =>
+          item.lookId === lookId && item.language === (language ?? null),
+      )
+      .at(-1);
     if (!found) throw new Error(`No ${lookId} ${language}`);
     return found;
   };
@@ -352,6 +372,86 @@ describe('AdMultiplierRunsService', () => {
       state: 'failed',
     });
     expect(total('settled')).toBe(0);
+  });
+
+  describe('with a voice for the avatar', () => {
+    const voiced: AdMultiplierSelection = {
+      ...selection,
+      avatars: [{ imageId: 'maya', voiceId: 'maya-voice' }],
+    };
+    /** The voice is made outside the request; let it finish. */
+    const settle = () => vi.advanceTimersByTimeAsync(0);
+
+    it('charges and translates the edit only once it has the new voice', async () => {
+      const { advance, finish, start, total, version, world } = setup();
+      const started = await start(voiced);
+      const editId = version(started, 'maya').assetId;
+      finish(editId);
+
+      const waiting = await advance(started);
+      expect(version(waiting, 'maya').state).toBe('submitted');
+      expect(total('settled')).toBe(0);
+      expect(world.translatedFrom).toEqual(['source']);
+      await settle();
+      const finished = await advance(started);
+
+      expect(version(finished, 'maya')).toMatchObject({
+        billing: 'settled',
+        state: 'ready',
+      });
+      expect(world.voicedOn).toEqual([editId]);
+      expect(world.soundRestoredOn).toEqual([]);
+      expect(world.translatedFrom).toEqual(['source', editId]);
+    });
+
+    it('makes the voice once and refunds the edit when it cannot be used', async () => {
+      const { advance, finish, start, total, version, world } = setup();
+      const started = await start(voiced);
+      world.isSoundFailing = true;
+      finish(version(started, 'maya').assetId);
+
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await advance(started);
+        await settle();
+      }
+      const failed = await advance(started);
+
+      expect(world.voicesMade).toEqual(['maya-voice']);
+      expect(version(failed, 'maya')).toMatchObject({
+        billing: 'released',
+        errorCode: 'AD_VERSION_VOICE_FAILED',
+        state: 'failed',
+      });
+      expect(total('settled')).toBe(0);
+    });
+
+    it('does not pay for a second voice while a slow one is still being made', async () => {
+      const { advance, finish, start, version, world } = setup();
+      const started = await start(voiced);
+      let finishVoice = () => {};
+      world.voiceDelay = new Promise((resolve) => {
+        finishVoice = resolve;
+      });
+      finish(version(started, 'maya').assetId);
+
+      await advance(started);
+      await vi.advanceTimersByTimeAsync(15 * 60_000);
+      await advance(started);
+      finishVoice();
+      await settle();
+
+      expect(world.voicesMade).toEqual(['maya-voice']);
+      expect(version(await advance(started), 'maya').state).toBe('ready');
+    });
+
+    it('refuses a voice for a silent video before anything is held', async () => {
+      const { start, total, world } = setup();
+      world.hasSound = false;
+
+      await expect(start(voiced)).rejects.toThrow('has no sound');
+      expect(total('reserved')).toBe(0);
+      expect(world.runs).toEqual([]);
+    });
   });
 
   it('charges a finished edit once when several pages poll together', async () => {

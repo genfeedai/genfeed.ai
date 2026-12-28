@@ -90,6 +90,7 @@ import { HiggsFieldModule } from '@api/services/integrations/higgsfield/higgsfie
 import { LlmDispatcherModule } from '@api/services/integrations/llm/llm-dispatcher.module';
 import { MetaAdsModule } from '@api/services/integrations/meta-ads/meta-ads.module';
 import { OpenRouterModule } from '@api/services/integrations/openrouter/openrouter.module';
+import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
 import { XAdsModule } from '@api/services/integrations/x-ads/x-ads.module';
 import { MediaPerceptionModule } from '@api/services/media-perception/media-perception.module';
 import { MediaUrlsModule } from '@api/services/media-urls/media-urls.module';
@@ -141,6 +142,7 @@ import { Module } from '@nestjs/common';
     MediaPerceptionModule,
     MediaUrlsModule,
     LlmDispatcherModule,
+    ReplicateModule,
     RouterModule,
     OpenRouterModule,
     WhisperModule,

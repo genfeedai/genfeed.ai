@@ -40,6 +40,10 @@ function summarizeRun(run: AdMultiplierRun) {
       /** Null for the person already in the video. */
       avatarImageId:
         version.lookId === AD_MULTIPLIER_ORIGINAL_LOOK ? null : version.lookId,
+      /** Null when the version keeps the voice of the original. */
+      voiceId:
+        run.selection.avatars.find(({ imageId }) => imageId === version.lookId)
+          ?.voiceId ?? null,
       language: version.language,
       state: version.state,
       credits: version.credits,

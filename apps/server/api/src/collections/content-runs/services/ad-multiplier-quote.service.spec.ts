@@ -2,11 +2,13 @@ import { AdMultiplierQuoteService } from '@api/collections/content-runs/services
 import type { HeldVideoRenderService } from '@api/collections/content-runs/services/held-video-render.service';
 import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import type { AvatarVideoBillingService } from '@api/collections/videos/services/avatar-video-billing.service';
+import type { VoiceChangeService } from '@api/collections/voices/services/voice-change.service';
 import type { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MetadataExtension } from '@genfeedai/contracts';
 import type { AdMultiplierSelection } from '@genfeedai/contracts/api-types/contracts/ad-multiplier-run.contract';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 
 const FLASH = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH;
@@ -16,7 +18,7 @@ const MUSE = MODEL_KEYS.FAL_META_MUSE_VIDEO_2;
 const selection = (
   overrides: Partial<AdMultiplierSelection> = {},
 ): AdMultiplierSelection => ({
-  avatarImageIds: ['maya'],
+  avatars: [{ imageId: 'maya' }],
   changes: [],
   hasOriginalPerson: true,
   languages: ['es'],
@@ -81,12 +83,12 @@ function setup(
     ) ?? null;
   const translatedSeconds: number[] = [];
   const service = new AdMultiplierQuoteService(
-    {
+    asPrismaService({
       ingredient: {
         findFirst: ({ where }: { where: Record<string, unknown> }) =>
           find(where),
       },
-    } as unknown as PrismaService,
+    }),
     { findOne: find } as unknown as IngredientsService,
     {
       estimateWithSnapshot: async ({ modelKey }: { modelKey: string }) => ({
@@ -104,6 +106,12 @@ function setup(
         return { billingMode: 'platform', credits: 41 };
       },
     } as unknown as AvatarVideoBillingService,
+    {
+      resolve: async (org: string, brand: string, voiceId: string) => {
+        if (`${org}/${brand}/${voiceId}` !== 'org-1/brand-1/maya-voice')
+          throw new BadRequestException('Voice refused');
+      },
+    } as unknown as VoiceChangeService,
   );
   const quote = (
     picked: Partial<AdMultiplierSelection> = {},
@@ -186,10 +194,24 @@ describe('AdMultiplierQuoteService', () => {
     });
   });
 
+  it('checks a picked voice and adds no credits for it', async () => {
+    const { quote } = setup();
+    const withVoice = (voiceId: string) =>
+      quote({ avatars: [{ imageId: 'maya', voiceId }] });
+
+    const [plain, voiced] = [await quote(), await withVoice('maya-voice')];
+
+    expect(voiced.total).toBe(plain.total);
+    expect(voiced.inputHash).not.toBe(plain.inputHash);
+    await expect(withVoice('other-brand-voice')).rejects.toThrow(
+      'Voice refused',
+    );
+  });
+
   it('needs no edit model when only the language changes', async () => {
     const { quote } = setup();
 
-    const result = await quote({ avatarImageIds: [] });
+    const result = await quote({ avatars: [] });
 
     expect(result.model).toBeNull();
     expect(result.total).toBe(41);
@@ -220,8 +242,14 @@ describe('AdMultiplierQuoteService', () => {
   });
 
   it.each([
-    ['avatar of another brand', { avatarImageIds: ['other-brand-photo'] }],
-    ['avatar of another organization', { avatarImageIds: ['other-org-photo'] }],
+    [
+      'avatar of another brand',
+      { avatars: [{ imageId: 'other-brand-photo' }] },
+    ],
+    [
+      'avatar of another organization',
+      { avatars: [{ imageId: 'other-org-photo' }] },
+    ],
     [
       'product photo of another brand',
       {

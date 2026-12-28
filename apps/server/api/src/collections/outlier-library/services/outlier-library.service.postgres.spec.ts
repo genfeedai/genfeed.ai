@@ -99,6 +99,7 @@ describe.skipIf(!connectionString)(
           '20261214110000_outlier_library_x_platform',
           '20261215100000_outlier_post_cover_link',
           '20261224190000_outlier_creator_posted_by',
+          '20261228120000_outlier_video_analyses',
         ]) {
           const sql = readMigration(name);
           // platform_settings is not part of this fixture.

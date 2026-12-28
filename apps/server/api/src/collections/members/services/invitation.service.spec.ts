@@ -452,6 +452,45 @@ describe('InvitationService', () => {
       },
     );
 
+    it.each([
+      ['also gives another brand', ['brand_a', 'brand_b']],
+      ['gives every brand', []],
+    ])(
+      'is not replaced by a caller limited to one brand when it %s',
+      async (_case, brandIds) => {
+        const { notificationsService, prisma, service } = buildHosted({
+          brandIds,
+        });
+        prisma.role.findFirst.mockResolvedValue({ id: roleId, key: 'user' });
+
+        await expect(
+          runWithBrandLimit(['brand_a'], () => create(service, ['brand_a'])),
+        ).rejects.toMatchObject({ status: 409 });
+        expect(prisma.invitation.updateMany).not.toHaveBeenCalled();
+        expect(prisma.invitation.create).not.toHaveBeenCalled();
+        expect(notificationsService.sendEmail).not.toHaveBeenCalled();
+      },
+    );
+
+    it('is replaced by a limited caller who has all of its brands', async () => {
+      const { prisma, service } = buildHosted({ brandIds: ['brand_a'] });
+      prisma.role.findFirst.mockResolvedValue({ id: roleId, key: 'user' });
+
+      await expect(
+        runWithBrandLimit(['brand_a'], () => create(service, ['brand_a'])),
+      ).resolves.toMatchObject({ brandIds: ['brand_a'] });
+      expect(prisma.invitation.updateMany).toHaveBeenCalled();
+    });
+
+    it('is replaced by an owner or admin whatever brands it gives', async () => {
+      const { prisma, service } = buildHosted({ brandIds: ['brand_b'] });
+      prisma.role.findFirst.mockResolvedValue({ id: roleId, key: 'user' });
+
+      await expect(create(service, ['brand_a'])).resolves.toMatchObject({
+        brandIds: ['brand_a'],
+      });
+    });
+
     it('is not delivered again, and keeps its link', async () => {
       const { notificationsService, prisma, service } = buildHosted();
 

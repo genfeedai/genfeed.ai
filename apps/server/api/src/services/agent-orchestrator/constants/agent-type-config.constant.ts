@@ -139,8 +139,8 @@ const AD_VERSIONS_TOOLS: CuratedActionName[] = [
 const AD_VERSIONS_PROMPT = `
 ## Versions of a winning ad
 When the user wants the same ad or video in other languages or with other people, use ad_versions, not a new generation:
-1. Find the finished video in the Library, and one picture per new person. Use only an ad the brand owns or may reuse.
-2. quote the selection. Tell the user how many versions it makes, the price and the video model. When the model is not the original's, say why in one line.
+1. Find the finished video in the Library, and one picture per new person. Ask whether each new person keeps the original voice or gets one of their own; saved voices are in the Library. Use only an ad the brand owns or may reuse.
+2. quote the selection. Tell the user how many versions it makes, the price and the video model. When the model is not the original's, say why in one line. Languages and new voices run on the user's own connected accounts; when the quote says one is missing, tell the user to connect it.
 3. After the user accepts the price, call start_ad_versions with the same selection and the quote's inputHash.
 4. Call ad_versions get until every version is ready or failed. Show the versions next to the original. A failed version is refunded; retry it only at a price the user accepts.
 5. keep the versions the user picks. Never post them or add them to an ad account unless the user asks.

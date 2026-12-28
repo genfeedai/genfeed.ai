@@ -18,7 +18,7 @@ const ctx = {
   userId: 'user-1',
 } as ToolExecutionContext;
 const selection = {
-  avatarImageIds: ['maya'],
+  avatars: [{ imageId: 'maya', voiceId: 'maya-voice' }],
   hasOriginalPerson: true,
   languages: ['es' as const],
   sourceVideoId: 'winner',
@@ -141,8 +141,14 @@ describe('ad versions tools', () => {
           id: VERSION_ID,
           language: 'es',
           state: 'ready',
+          voiceId: null,
         },
-        { assetId: null, avatarImageId: 'maya', state: 'pending' },
+        {
+          assetId: null,
+          avatarImageId: 'maya',
+          state: 'pending',
+          voiceId: 'maya-voice',
+        },
       ],
     });
   });

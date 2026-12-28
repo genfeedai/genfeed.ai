@@ -1067,7 +1067,7 @@ describe('ToolRegistryService', () => {
       { contentId: 'art-1' },
     );
     const text = (result as { content: { text: string }[] }).content[0].text;
-    expect(text).toContain('lifetime totals');
+    expect(text).toContain('lifetime numbers');
     expect(text).toContain('get_analytics');
   });
 

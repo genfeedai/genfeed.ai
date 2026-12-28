@@ -1,3 +1,4 @@
+import { toOutlierVideoBreakdown } from '@api/collections/outlier-library/outlier-video-breakdown.util';
 import {
   type NicheCandidate,
   rankNichePosts,
@@ -19,6 +20,9 @@ import { traced } from '@libs/tracing/traced';
 const DEFAULT_LIST_LIMIT = 50;
 const NICHE_READ_BATCH = 500;
 const MAX_LIST_LIMIT = 100;
+
+/** Above the 35 a week the listed window of 45 days can hold. */
+export const OUTLIER_ANALYSES_LISTED_MAX = 500;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /**
@@ -45,6 +49,11 @@ export function oldestAllowedRead(now: Date) {
   return new Date(now.getTime() - OUTLIER_COUNTS_MAX_AGE_DAYS * DAY_MS);
 }
 
+/** The oldest publish date a listed post may have. */
+export function oldestListedPublish(now: Date) {
+  return new Date(now.getTime() - OUTLIER_LISTED_MAX_AGE_DAYS * DAY_MS);
+}
+
 export function outlierListLimit(limit?: number): number {
   return Math.min(MAX_LIST_LIMIT, Math.max(1, limit ?? DEFAULT_LIST_LIMIT));
 }
@@ -57,7 +66,7 @@ export function listedWhere(query: OutlierLibraryListQuery, now: Date) {
     },
     isDeleted: false,
     publishedAt: {
-      gte: new Date(now.getTime() - OUTLIER_LISTED_MAX_AGE_DAYS * DAY_MS),
+      gte: oldestListedPublish(now),
     },
     ...(search
       ? {
@@ -117,13 +126,41 @@ function creatorWhere(query: OutlierLibraryListQuery) {
   };
 }
 
+/**
+ * `listedWhere` plus the video format, which lives with the analyses. There are
+ * at most 35 of those a week, so the few in the listed window are named.
+ */
+export const listedQueryWhere = traced(
+  'listedQueryWhere',
+  async (prisma: PrismaService, query: OutlierLibraryListQuery, now: Date) => {
+    const where = listedWhere(query, now);
+    if (!query.videoFormat?.length) {
+      return where;
+    }
+    const analyses = await prisma.outlierVideoAnalysis.findMany({
+      select: { externalId: true, platform: true },
+      take: OUTLIER_ANALYSES_LISTED_MAX,
+      where: {
+        analysedAt: { gte: oldestListedPublish(now) },
+        status: 'analysed',
+        videoFormat: { in: [...query.videoFormat] },
+      },
+    });
+    // Prisma reads a nested empty OR as "everything", so none is said outright.
+    return {
+      ...where,
+      AND: [analyses.length > 0 ? { OR: analyses } : { id: { in: [] } }],
+    };
+  },
+);
+
 export const readRankedOutliers = traced(
   'readRankedOutliers',
   async (prisma: PrismaService, query: OutlierLibraryListQuery, now: Date) => {
     const limit = outlierListLimit(query.limit);
     const offset = Math.max(0, query.offset ?? 0);
     const freshSince = new Date(now.getTime() - OUTLIER_FRESH_DAYS * DAY_MS);
-    const where = listedWhere(query, now);
+    const where = await listedQueryWhere(prisma, query, now);
     const niches = query.niche ?? [];
     if (niches.length > 0) {
       // Rank the whole filtered niche, never just the requested page. Read in
@@ -233,7 +270,35 @@ async function readPosts(
     where,
   });
 
+  const analyses = rows.length
+    ? await prisma.outlierVideoAnalysis.findMany({
+        select: {
+          analysedAt: true,
+          externalId: true,
+          guess: true,
+          platform: true,
+          seen: true,
+          status: true,
+          videoFormat: true,
+        },
+        take: rows.length,
+        where: {
+          OR: rows.map(({ externalId, platform }) => ({
+            externalId,
+            platform,
+          })),
+        },
+      })
+    : [];
+  const breakdowns = new Map(
+    analyses.map((analysis) => [
+      `${analysis.platform}:${analysis.externalId}`,
+      toOutlierVideoBreakdown(analysis),
+    ]),
+  );
+
   return rows.map((row) => ({
+    breakdown: breakdowns.get(`${row.platform}:${row.externalId}`) ?? null,
     captionExcerpt: row.captionExcerpt,
     comments: row.comments,
     countsReadAt: row.countsReadAt,
