@@ -6,6 +6,8 @@ import ElementsProvider from '@providers/elements/elements.provider';
 import PromptBarProvider from '@providers/promptbar/promptbar.provider';
 import dynamic from 'next/dynamic';
 import type { ReactElement } from 'react';
+import NoAssignedBrandState from '@/components/states/NoAssignedBrandState';
+import { useHasNoAssignedBrand } from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 
 const LOADING = () => null;
 
@@ -110,6 +112,9 @@ const UsagePages = dynamic(
   },
 );
 
+/** Pages that hold nothing but what the brands made, spent or earned. */
+const BRAND_DATA_PAGES: readonly string[] = ['earnings', 'memory', 'usage'];
+
 /**
  * The organization pages the Settings modal shows, inside the catalogs they read.
  */
@@ -120,6 +125,12 @@ export default function OrganizationSettingsPages({
   page: string;
   subpage?: string;
 }): ReactElement | null {
+  const hasNoAssignedBrand = useHasNoAssignedBrand();
+
+  if (hasNoAssignedBrand && BRAND_DATA_PAGES.includes(page)) {
+    return <NoAssignedBrandState />;
+  }
+
   return (
     <AppPageIntlProvider pages={organizationMessages}>
       {renderPage(page, subpage)}

@@ -2,14 +2,22 @@ import { MemberRole } from '@genfeedai/contracts';
 import { render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it, vi } from 'vitest';
+import commonMessages from '../../../../../../../messages/en/common.json';
 import messages from '../../../../../../../messages/en/ui.json';
 import OrganizationPromptEnhancementCard from './organization-prompt-enhancement-card';
 
-const viewer = vi.hoisted(() => ({ role: undefined as unknown }));
+const viewer = vi.hoisted(() => ({
+  hasNoAssignedBrand: false,
+  role: undefined as unknown,
+}));
 
 vi.mock('@/hooks/auth/use-user-role/use-user-role', () => ({
   useUserRole: () => viewer.role,
 }));
+vi.mock(
+  '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand',
+  () => ({ useHasNoAssignedBrand: () => viewer.hasNoAssignedBrand }),
+);
 vi.mock('@hooks/data/generation/use-generation-harness-settings', () => ({
   useGenerationHarnessSettings: () => ({
     error: null,
@@ -43,5 +51,21 @@ describe('OrganizationPromptEnhancementCard', () => {
       screen.getByRole('group', { name: 'Organization prompt enhancement' }),
     ).getByRole('button', { name: 'Off' });
     expect(off.hasAttribute('disabled')).toBe(!canChange);
+  });
+
+  it('tells a member without a brand whom to ask instead of loading', () => {
+    viewer.role = MemberRole.CREATOR;
+    viewer.hasNoAssignedBrand = true;
+    render(
+      <NextIntlClientProvider
+        locale="en"
+        messages={{ common: commonMessages, ui: messages }}
+      >
+        <OrganizationPromptEnhancementCard />
+      </NextIntlClientProvider>,
+    );
+
+    screen.getByText('No brand is assigned to you');
+    expect(screen.queryByRole('group')).toBeNull();
   });
 });
