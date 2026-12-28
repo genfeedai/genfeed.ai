@@ -1,3 +1,4 @@
+export * from '@serializers/server/content/ad-multiplier-run.serializer';
 // Auto-generated barrel file
 export * from '@serializers/server/content/agent-publish-audit.serializer';
 export * from '@serializers/server/content/article.serializer';

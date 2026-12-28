@@ -1,6 +1,6 @@
 import type { CreateContentRunBriefDto } from '@api/collections/content-runs/dto/create-content-run-brief.dto';
 import {
-  assertNotStoryboardRun,
+  assertNotJournaledRun,
   hydrateContentRun,
   hydrateContentRuns,
   isContentRunRecord,
@@ -243,7 +243,7 @@ export class ContentRunsService {
     if (!existing) {
       throw new NotFoundException('ContentRun', runId);
     }
-    assertNotStoryboardRun(existing);
+    assertNotJournaledRun(existing);
     assertContentRunAvailable(existing.config);
 
     const config = {
@@ -274,7 +274,7 @@ export class ContentRunsService {
     if (!existing) {
       throw new NotFoundException('ContentRun', runId);
     }
-    assertNotStoryboardRun(existing);
+    assertNotJournaledRun(existing);
     assertContentRunAvailable(existing.config);
 
     const hydrated = hydrateContentRun(existing) ?? existing;
