@@ -74,6 +74,9 @@ jobs:
         with:
           node-version: ${{ steps.node.outputs.version }}
           test-mode: 'false'
+          # The launcher runs the API in Cloud mode; the web app has to match, or
+          # it hides billing and never asks a new person to pay.
+          genfeed-cloud: 'true'
           api-endpoint: http://localhost:3010/v1
           better-auth-secret: ${{ env.BETTER_AUTH_SECRET }}
 

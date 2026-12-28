@@ -109,3 +109,17 @@ test('the twin workflow runs the agent browser tests, which no pull request does
     ),
   );
 });
+
+test('the twin web app is built for Cloud, like the API the launcher starts', () => {
+  const launcher = readFileSync(
+    path.join(REPOSITORY_ROOT, 'scripts', 'twins', 'run-twins-e2e.mjs'),
+    'utf8',
+  );
+  const steps = parseYaml(readWorkflow('e2e-twins.yml')).jobs.twins.steps;
+  const build = steps.find(
+    (step) => step.uses === './.github/actions/setup-playwright-app',
+  );
+
+  assert.match(launcher, /GENFEED_CLOUD: '1'/);
+  assert.equal(build?.with?.['genfeed-cloud'], 'true');
+});
