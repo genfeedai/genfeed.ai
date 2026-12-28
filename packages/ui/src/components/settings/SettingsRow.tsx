@@ -21,6 +21,11 @@ export interface SettingsRowProps {
   /** Anchor target, so a deep link can scroll to the row. */
   id?: string;
   /**
+   * Keeps the control beside the label at every width, for one as small as a
+   * switch.
+   */
+  isInline?: boolean;
+  /**
    * Puts the control under the label at full width, for a control too wide for
    * the right-hand column: a textarea, a list, a grid of options.
    */
@@ -42,6 +47,7 @@ export default function SettingsRow({
   error,
   htmlFor,
   id,
+  isInline = false,
   isStacked = false,
   label,
 }: SettingsRowProps) {
@@ -52,8 +58,10 @@ export default function SettingsRow({
       id={id}
       className={cn(
         'grid min-w-0 scroll-mt-20 gap-2',
-        !isStacked &&
-          'sm:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] sm:items-center sm:gap-8',
+        isInline
+          ? 'grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4'
+          : !isStacked &&
+              'sm:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] sm:items-center sm:gap-8',
         className,
       )}
     >

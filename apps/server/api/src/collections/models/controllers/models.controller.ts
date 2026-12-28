@@ -248,7 +248,8 @@ export class ModelsController extends BaseCRUDController<
 
   /**
    * Override findAll to add organization filtering support
-   * When organizationId is provided, filter by its enabled model IDs.
+   * When organizationId is provided, filter by its enabled model IDs, unless
+   * includeDisabled asks for its whole catalog.
    */
   @Get()
   async findAll(
@@ -275,7 +276,7 @@ export class ModelsController extends BaseCRUDController<
       Boolean(requestedOrgId) &&
       (isSuperAdmin || requestedOrgId === authenticatedOrgId);
 
-    if (canReadRequestedOrg && requestedOrgId) {
+    if (canReadRequestedOrg && requestedOrgId && !query.includeDisabled) {
       const enabledModelIds =
         await this.getOrganizationSettingsService().resolveEnabledModelIds(
           requestedOrgId,

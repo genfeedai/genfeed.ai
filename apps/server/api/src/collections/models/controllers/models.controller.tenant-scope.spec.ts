@@ -51,6 +51,36 @@ describe('ModelsController tenant reads (#6176)', () => {
     expect(fieldValues(read, 'brandId')).not.toContain(sessionBrandId);
   });
 
+  it('lists the models an organization turned off only when asked', async () => {
+    const isEnabledFilter = { id: { in: ['model-1'] } };
+    const read = async (query: ModelsQueryDto) => {
+      const { controller, mock } = setup();
+      await controller.findAll(
+        tenantReadRequest(adminUser, query),
+        adminUser,
+        query,
+      );
+      return mock.mock.calls[0]?.[0].where;
+    };
+
+    const enabledOnly = await read(
+      tenantReadQuery(ModelsQueryDto, { organizationId: targetOrganizationId }),
+    );
+    expect(enabledOnly.AND).toContainEqual(isEnabledFilter);
+
+    const catalog = await read(
+      tenantReadQuery(ModelsQueryDto, {
+        includeDisabled: true,
+        organizationId: targetOrganizationId,
+      }),
+    );
+    expect(catalog.AND ?? []).not.toContainEqual(isEnabledFilter);
+    expect(catalog.OR).toEqual([
+      { organizationId: null },
+      { organizationId: targetOrganizationId },
+    ]);
+  });
+
   it('rejects a member foreign organization before reading', async () => {
     const { controller, mock } = setup();
     const user = memberUser;

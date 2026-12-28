@@ -10,6 +10,8 @@ export interface SettingsSectionProps {
   action?: ReactNode;
   children?: ReactNode;
   className?: string;
+  /** Two columns from `sm` up, for a long list of switches. */
+  columns?: 1 | 2;
   'data-testid'?: string;
   description?: ReactNode;
   /** Anchor target, so a deep link can scroll to the section. */
@@ -39,6 +41,17 @@ const SURFACE_CLASS = cn(
 );
 
 /**
+ * The same surface in two columns: each cell rules its own top and left edge,
+ * and the surface clips the outer ones.
+ */
+const TWO_COLUMN_SURFACE_CLASS = cn(
+  CARD_SURFACE_BASE_CLASS,
+  'overflow-hidden bg-gray-alpha-100 shadow-border',
+);
+const TWO_COLUMN_GRID_CLASS =
+  '-ml-px -mt-px grid sm:grid-cols-2 [&>*]:border-l [&>*]:border-t [&>*]:border-border/60 [&>*]:px-4 [&>*]:py-3.5';
+
+/**
  * A titled group of settings rows. The title and description sit on the page;
  * the rows sit together on one surface, ruled apart, like a desktop app's
  * settings, so no input sits in a box of its own.
@@ -52,6 +65,7 @@ export default function SettingsSection({
   action,
   children,
   className,
+  columns = 1,
   'data-testid': dataTestId,
   description,
   id,
@@ -98,9 +112,15 @@ export default function SettingsSection({
       ) : null}
       {!children ? null : hasSurface ? (
         <SettingsSurfaceContext value>
-          <div className={SURFACE_CLASS} data-settings-surface="">
-            {children}
-          </div>
+          {columns === 2 ? (
+            <div className={TWO_COLUMN_SURFACE_CLASS} data-settings-surface="">
+              <div className={TWO_COLUMN_GRID_CLASS}>{children}</div>
+            </div>
+          ) : (
+            <div className={SURFACE_CLASS} data-settings-surface="">
+              {children}
+            </div>
+          )}
         </SettingsSurfaceContext>
       ) : (
         <div className="flex flex-col gap-5">{children}</div>

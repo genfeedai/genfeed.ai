@@ -136,7 +136,6 @@
     "apps/web/app/(protected)/admin/content/tags/use-tags-list.ts": 2,
     "apps/web/app/(protected)/admin/content/templates/[id]/template-detail.tsx": 1,
     "apps/web/app/(protected)/admin/customers/organizations/components/concierge/concierge-handoff.tsx": 1,
-    "apps/web/app/(protected)/admin/customers/organizations/components/organization-settings-table.tsx": 1,
     "apps/web/app/(protected)/admin/customers/organizations/hooks/use-organization-settings.ts": 1,
     "apps/web/app/(protected)/admin/customers/users/user-detail-page.tsx": 1,
     "apps/web/app/(protected)/admin/customers/users/users-list.tsx": 1,

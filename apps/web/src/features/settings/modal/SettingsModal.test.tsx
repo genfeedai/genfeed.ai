@@ -252,6 +252,13 @@ describe('SettingsModal', () => {
     expect(screen.queryByTestId('settings-modal')).not.toBeInTheDocument();
   });
 
+  it("leaves a customer's settings to their own window", () => {
+    modal.pageId = 'customer/apps';
+    render(<SettingsModal />);
+
+    expect(screen.queryByTestId('settings-modal')).not.toBeInTheDocument();
+  });
+
   it.each([
     'organization/agents',
     'organization/credits',

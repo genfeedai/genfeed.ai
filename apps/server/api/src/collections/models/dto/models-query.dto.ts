@@ -114,6 +114,17 @@ export class ModelsQueryDto extends BaseQueryDto {
   organizationId?: string;
 
   @ApiProperty({
+    description:
+      'With organizationId: also list the models this organization turned off, so they can be turned back on',
+    required: false,
+  })
+  @IsOptional()
+  @ValidateIf((o) => o.includeDisabled !== undefined)
+  @Transform(toBooleanOrUnset)
+  @IsBoolean()
+  includeDisabled?: boolean;
+
+  @ApiProperty({
     description: 'Filter by active status',
     required: false,
   })

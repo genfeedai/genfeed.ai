@@ -62,7 +62,6 @@ describe('modal.enum', () => {
       expect(ModalEnum.UPLOAD).toBe('modal-upload');
       expect(ModalEnum.UPGRADE_PROMPT).toBe('modal-upgrade-prompt');
       expect(ModalEnum.WORKFLOW).toBe('modal-workflow');
-      expect(ModalEnum.EDIT_SETTING).toBe('modal-edit-setting');
     });
   });
 });
