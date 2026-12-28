@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { SPEECH_TO_TEXT_PRICE_LABEL } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { PROMPT_BAR_ICON_BUTTON_CLASS } from '@ui/constants/shell-chrome.constant';
 import { Button } from '@ui/primitives/button';
@@ -77,7 +78,7 @@ export default function PromptBarVoiceControl({
       isDisabled={isDisabled}
       onClick={onStartListening}
       size={ButtonSize.ICON}
-      tooltip="Voice input"
+      tooltip={`Voice input: ${SPEECH_TO_TEXT_PRICE_LABEL}`}
       variant={isPrimary ? ButtonVariant.DEFAULT : ButtonVariant.GHOST}
       withWrapper={false}
     />

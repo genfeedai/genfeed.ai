@@ -106,6 +106,11 @@ const routes = [
     'processing/video-qa',
   ],
   [
+    FilesMetadataController.prototype.getSpeechLength,
+    RequestMethod.POST,
+    'speech-length',
+  ],
+  [
     FilesMetadataController.prototype.getFileMetadata,
     RequestMethod.POST,
     'metadata',

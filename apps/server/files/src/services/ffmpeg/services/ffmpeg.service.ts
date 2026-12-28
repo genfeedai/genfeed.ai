@@ -41,6 +41,13 @@ export class FFmpegService {
     return this.core.hasAudioStream(inputPath);
   }
 
+  async measureAudioSeconds(
+    inputPath: string,
+    limitSeconds: number,
+  ): Promise<number> {
+    return this.core.measureAudioSeconds(inputPath, limitSeconds);
+  }
+
   async getVideoMetadata(videoPath: string): Promise<FFprobeData> {
     return this.core.getVideoMetadata(videoPath);
   }

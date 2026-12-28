@@ -261,7 +261,7 @@
       "videoUrl": "URL vidéo",
       "transcriptUrl": "URL du fichier de sous-titres (facultatif)",
       "generateTranscript": "Générer une transcription",
-      "generateTranscriptHint": "Déduit de votre quota lorsque la page n’a pas de sous-titres. Les sources désactivées échouent au lieu de générer.",
+      "generateTranscriptHint": "Si la page n’a pas de sous-titres, cela coûte 1 crédit par tranche de {seconds} secondes, jusqu’à {minutes} minutes. Les sources désactivées échouent au lieu de générer.",
       "sourceType": "Type de source",
       "titleLabel": "Titre",
       "titlePlaceholder": "Page des tarifs",

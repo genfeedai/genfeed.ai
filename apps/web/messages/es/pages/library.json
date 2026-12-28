@@ -261,7 +261,7 @@
       "videoUrl": "URL de vídeo",
       "transcriptUrl": "URL del archivo de subtítulos (opcional)",
       "generateTranscript": "Generar transcripción",
-      "generateTranscriptHint": "Cuenta para tu uso cuando la página no tiene subtítulos. Las fuentes desactivadas fallan en lugar de generar.",
+      "generateTranscriptHint": "Si la página no tiene subtítulos, cuesta 1 crédito por cada {seconds} segundos, hasta {minutes} minutos. Las fuentes desactivadas fallan en lugar de generar.",
       "sourceType": "Tipo de fuente",
       "titleLabel": "Título",
       "titlePlaceholder": "Página de precios",

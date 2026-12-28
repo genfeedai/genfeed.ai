@@ -6,6 +6,10 @@ import {
   KnowledgeSourceKind,
   KnowledgeSourcePurpose,
 } from '@genfeedai/contracts';
+import {
+  SPEECH_TO_TEXT_MAX_SECONDS,
+  SPEECH_TO_TEXT_SECONDS_PER_CREDIT,
+} from '@genfeedai/contracts/constants';
 import type { KnowledgeAddSourceSheetProps } from '@props/content/knowledge-library.props';
 import { Button } from '@ui/primitives/button';
 import {
@@ -215,7 +219,10 @@ export default function KnowledgeAddSourceSheet({
                 />
               </Field>
               <Field
-                helpText={translate('generateTranscriptHint')}
+                helpText={translate('generateTranscriptHint', {
+                  minutes: SPEECH_TO_TEXT_MAX_SECONDS / 60,
+                  seconds: SPEECH_TO_TEXT_SECONDS_PER_CREDIT,
+                })}
                 label={translate('generateTranscript')}
               >
                 <Switch
