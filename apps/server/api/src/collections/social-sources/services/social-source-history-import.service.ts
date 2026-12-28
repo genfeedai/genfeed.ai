@@ -367,7 +367,17 @@ export class SocialSourceHistoryImportService {
     source: SocialSourceDocument,
     patch: Partial<SocialSourceHistoryImport>,
   ): Promise<void> {
-    const metadata = readMetadata(source.metadata);
+    const where = scopedWhere(source.organizationId, {
+      brandId: source.brandId,
+      id: source.id,
+    });
+    // Read again: the caller's copy is as old as the start of the import.
+    const stored = await this.prisma.socialSource.findFirst({
+      select: { metadata: true },
+      where,
+    });
+    if (!stored) return;
+    const metadata = readMetadata(stored.metadata);
     const current: SocialSourceHistoryImport = metadata.historyImport ?? {
       credentialId: source.credentialId ?? '',
       requestedAt: new Date().toISOString(),
@@ -381,10 +391,7 @@ export class SocialSourceHistoryImportService {
           historyImport: { ...current, ...patch },
         }),
       },
-      where: scopedWhere(source.organizationId, {
-        brandId: source.brandId,
-        id: source.id,
-      }),
+      where,
     });
   }
 
