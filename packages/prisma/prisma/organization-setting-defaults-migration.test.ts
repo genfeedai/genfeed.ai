@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Pool, type PoolClient } from 'pg';
@@ -25,7 +26,7 @@ async function withSettings(
   const pool = new Pool({ connectionString: databaseUrl, max: 1 });
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
+    // Session-scoped, not one transaction: the migrations commit their own.
     await client.query(`
       CREATE TEMP TABLE "organization_settings" (
         "id" text PRIMARY KEY,
@@ -33,8 +34,8 @@ async function withSettings(
         "isNotificationsEmailEnabled" boolean NOT NULL DEFAULT true,
         "brandsLimit" integer NOT NULL DEFAULT 0,
         "seatsLimit" integer NOT NULL DEFAULT 1
-      ) ON COMMIT DROP;
-      SET LOCAL search_path TO pg_temp, public;
+      );
+      SET search_path TO pg_temp, public;
       INSERT INTO "organization_settings" VALUES
         ('old-default', false, false, 5, 3),
         ('already-current', true, true, 0, 1),
@@ -42,8 +43,7 @@ async function withSettings(
     `);
     await run(client);
   } finally {
-    await client.query('ROLLBACK');
-    client.release();
+    client.release(true);
     await pool.end();
   }
 }
@@ -97,4 +97,54 @@ describePostgres('organization setting defaults on PostgreSQL', () => {
       expect(await readRows(client)).toEqual(first);
     });
   });
+
+  it.each([
+    ['Telegram default', telegramMigration],
+    ['brand limit', brandLimitMigration],
+  ])(
+    'stops the %s cleanly while another session holds the table, and completes later',
+    async (_, migration) => {
+      const pool = new Pool({ connectionString: databaseUrl, max: 2 });
+      const schema = `setting_defaults_${randomUUID().replaceAll('-', '')}`;
+      const migrator = await pool.connect();
+      const writer = await pool.connect();
+      try {
+        await migrator.query(`
+          CREATE SCHEMA ${schema};
+          CREATE TABLE ${schema}."organization_settings" (
+            "id" text PRIMARY KEY,
+            "isNotificationsTelegramEnabled" boolean NOT NULL DEFAULT false,
+            "brandsLimit" integer NOT NULL DEFAULT 5
+          );
+          INSERT INTO ${schema}."organization_settings" ("id") VALUES ('org');
+          SET search_path TO ${schema};
+        `);
+        await writer.query(
+          `BEGIN; UPDATE ${schema}."organization_settings" SET "id" = 'org'`,
+        );
+
+        await expect(
+          migrator.query(migration.replaceAll("'5s'", "'100ms'")),
+        ).rejects.toMatchObject({ code: '55P03' });
+        await migrator.query('ROLLBACK');
+        await writer.query('COMMIT');
+
+        await migrator.query(migration);
+        const { rows } = await migrator.query(
+          `SELECT "isNotificationsTelegramEnabled" AS telegram, "brandsLimit" AS brands FROM "organization_settings"`,
+        );
+        expect(rows).toEqual([
+          migration === telegramMigration
+            ? { brands: 5, telegram: true }
+            : { brands: 0, telegram: false },
+        ]);
+      } finally {
+        await writer.query('ROLLBACK');
+        await migrator.query(`ROLLBACK; DROP SCHEMA ${schema} CASCADE`);
+        migrator.release(true);
+        writer.release(true);
+        await pool.end();
+      }
+    },
+  );
 });

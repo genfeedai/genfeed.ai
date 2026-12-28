@@ -6,7 +6,13 @@
 -- set by Genfeed staff.
 --
 -- The old release ignores the column, so this is safe while it still serves.
--- Idempotent: a row already at 0 no longer matches.
+-- A busy table stops the migration after five seconds instead of blocking
+-- writes. Safe to run again: a row already at 0 no longer matches.
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+
 UPDATE "organization_settings"
   SET "brandsLimit" = 0
   WHERE "brandsLimit" <> 0;
+
+COMMIT;
