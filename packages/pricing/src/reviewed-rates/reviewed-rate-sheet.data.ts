@@ -3105,6 +3105,134 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-10-06T09:45:37.901Z',
   },
   {
+    endpoint: 'openai/gpt-image-2.6-flare',
+    provider: 'replicate',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.25,
+        when: { model_variant: 'auto' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.05,
+        when: { model_variant: 'low' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.09,
+        when: { model_variant: 'medium' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.128,
+        when: { model_variant: 'high' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.25,
+        when: { model_variant: 'xhigh' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.5,
+        when: { model_variant: 'max' },
+      },
+    ],
+    variantRules: [
+      {
+        criterionTitle: 'model variant',
+        selectorKey: 'model_variant',
+        derive: {
+          kind: 'field',
+          field: 'quality',
+          valueMap: {
+            auto: 'auto',
+            low: 'low',
+            medium: 'medium',
+            high: 'high',
+            xhigh: 'xhigh',
+            max: 'max',
+          },
+          fieldType: 'string',
+          default: 'auto',
+        },
+      },
+    ],
+    sourceUrl: 'https://replicate.com/openai/gpt-image-2.6-flare',
+    verifiedAt: '2026-12-28T00:00:00.000Z',
+  },
+  {
+    endpoint: 'openai/gpt-image-2.6-sunburst',
+    provider: 'replicate',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.25,
+        when: { model_variant: 'auto' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.05,
+        when: { model_variant: 'low' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.09,
+        when: { model_variant: 'medium' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.128,
+        when: { model_variant: 'high' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.25,
+        when: { model_variant: 'xhigh' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.5,
+        when: { model_variant: 'max' },
+      },
+    ],
+    variantRules: [
+      {
+        criterionTitle: 'model variant',
+        selectorKey: 'model_variant',
+        derive: {
+          kind: 'field',
+          field: 'quality',
+          valueMap: {
+            auto: 'auto',
+            low: 'low',
+            medium: 'medium',
+            high: 'high',
+            xhigh: 'xhigh',
+            max: 'max',
+          },
+          fieldType: 'string',
+          default: 'auto',
+        },
+      },
+    ],
+    sourceUrl: 'https://replicate.com/openai/gpt-image-2.6-sunburst',
+    verifiedAt: '2026-12-28T00:00:00.000Z',
+  },
+  {
     endpoint: 'openai/gpt-image-2.5-flare',
     provider: 'replicate',
     rates: [

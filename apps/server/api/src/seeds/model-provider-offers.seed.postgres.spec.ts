@@ -408,9 +408,9 @@ describe.skipIf(!connectionString)(
         }),
       }));
 
-      // Two switches, five BeatAPI models, five Fliq, thirteen fal and three Replicate.
+      // Two switches, five BeatAPI models, five Fliq, thirteen fal and five Replicate.
       expect(result).toEqual({
-        first: 28,
+        first: 30,
         kling: {
           isActive: true,
           isPublic: false,

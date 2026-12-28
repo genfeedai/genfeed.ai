@@ -9,6 +9,7 @@ import {
   LYRIA_PRO_OFFER,
   MODEL_PROVIDER_ASSOCIATIONS,
   REVIEWED_MEDIA_OFFERS,
+  STANDBY_OFFERS,
 } from '@genfeedai/contracts/constants';
 import { type Prisma, toPrismaJson } from '@genfeedai/prisma';
 import { platformTenantProof } from '@libs/prisma/platform-scope';
@@ -278,6 +279,26 @@ export const FAL_SYNC_LIPSYNC_V2_INPUT_SCHEMA = {
   required: ['video_url', 'audio_url'],
 };
 
+/**
+ * GPT Image 2.6 on Replicate, text only (schema read 2026-12-28). The prompt is
+ * not required: a price is quoted before the prompt is composed.
+ */
+export const REPLICATE_GPT_IMAGE_2_6_INPUT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    prompt: { type: 'string', minLength: 1 },
+    aspect_ratio: {
+      type: 'string',
+      enum: ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16'],
+    },
+    quality: { type: 'string', enum: ['low', 'medium', 'high'] },
+    number_of_images: { type: 'integer', const: 1 },
+    output_format: { type: 'string', const: 'png' },
+  },
+  required: ['aspect_ratio', 'quality'],
+};
+
 export const MEDIA_OFFER_REGISTRATIONS = [
   ...REVIEWED_MEDIA_OFFERS.map((offer) => {
     return {
@@ -312,6 +333,15 @@ export const MEDIA_OFFER_REGISTRATIONS = [
 
 const PROVIDER_REGISTRATIONS = [
   ...MEDIA_OFFER_REGISTRATIONS,
+  ...STANDBY_OFFERS.map((offer) => ({
+    category: 'image',
+    provider: offer.provider,
+    key: offer.executionModelKey,
+    endpoint: offer.endpoint,
+    label: offer.executionModelKey,
+    schemaFamily: 'replicate-image-v1',
+    schema: REPLICATE_GPT_IMAGE_2_6_INPUT_SCHEMA,
+  })),
   {
     category: 'video',
     provider: KLING_45_OFFER.provider,
