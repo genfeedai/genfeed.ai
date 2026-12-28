@@ -8,7 +8,13 @@ import { uniqueViolationIndex } from '@api/shared/utils/unique-violation.util';
 vi.unmock('@genfeedai/prisma');
 
 type Queries = Record<
-  'create' | 'findMany' | 'update' | 'updateMany' | 'upsert',
+  | 'create'
+  | 'findMany'
+  | 'findUnique'
+  | 'groupBy'
+  | 'update'
+  | 'updateMany'
+  | 'upsert',
   (args: Row) => Promise<unknown>
 >;
 type Client = {
@@ -311,6 +317,71 @@ describe('in-memory tables', () => {
     }
     expect(uniqueViolationIndex(broken)).toBe('post_slug_key');
     expect(tables.table('post')).toHaveLength(3);
+  });
+
+  it('keeps every unique index of a table', async () => {
+    const tables = createInMemoryTables({
+      unique: {
+        post: [
+          { columns: ['slug'], index: 'post_slug_key' },
+          {
+            columns: ['organizationId', 'title'],
+            index: 'post_main_key',
+            where: { isMain: true },
+          },
+        ],
+      },
+    });
+    const main = { isMain: true, organizationId: 'org', title: 'A' };
+    const attempt = (row: Row) => {
+      try {
+        tables.insert('post', row);
+        return 'stored';
+      } catch (error: unknown) {
+        return uniqueViolationIndex(error);
+      }
+    };
+
+    expect([
+      attempt({ ...main, slug: 'a' }),
+      attempt({ ...main, isMain: false, slug: 'b' }),
+      attempt({ ...main, slug: 'c' }),
+      attempt({ slug: 'a', title: 'B' }),
+    ]).toEqual(['stored', 'stored', 'post_main_key', 'post_slug_key']);
+    const prisma = createInMemoryPrisma(tables) as Client;
+    await expect(
+      prisma.post.findUnique({
+        select: { slug: true },
+        where: { organizationId_title: { organizationId: 'org', title: 'A' } },
+      }),
+    ).resolves.toEqual({ slug: 'a' });
+  });
+
+  it('counts and adds up the rows of each group', async () => {
+    const tables = createInMemoryTables();
+    for (const row of [
+      { status: 'live', views: 2 },
+      { status: 'draft', views: null },
+      { status: 'live', views: 3 },
+      { isDeleted: true, status: 'live', views: 100 },
+    ])
+      tables.insert('post', row);
+    const prisma = createInMemoryPrisma(tables) as Client;
+
+    await expect(
+      prisma.post.groupBy({
+        _count: { _all: true },
+        _sum: { views: true },
+        by: ['status'],
+        where: { isDeleted: false },
+      }),
+    ).resolves.toEqual([
+      { _count: { _all: 2 }, _sum: { views: 5 }, status: 'live' },
+      { _count: { _all: 1 }, _sum: { views: null }, status: 'draft' },
+    ]);
+    await expect(
+      prisma.post.groupBy({ by: ['status'], having: {} }),
+    ).rejects.toThrow('Unsupported groupBy having');
   });
 
   it('updates the row that is there and adds the one that is not', async () => {
