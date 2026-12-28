@@ -626,7 +626,9 @@ test.describe('Discovery — deep interactions', () => {
       await expect(posts.getByText('160.0k')).toBeVisible();
       await expect(posts.getByText('84.0k')).toBeVisible();
       await captureEvidence(page, testInfo, `trends-${theme}`);
-      await page.setViewportSize({ width: 390, height: 844 });
+      // Tall enough for all three tables: this is about nothing being cut off
+      // sideways on a phone.
+      await page.setViewportSize({ width: 390, height: 1800 });
       await expect(
         page.getByRole('heading', { name: /^Caption openings/ }),
       ).toBeVisible();
@@ -647,6 +649,48 @@ test.describe('Discovery — deep interactions', () => {
       await expect(openings).toHaveCount(0);
     });
   }
+
+  test('Trends shows the formats of watched videos and what was seen apart from the guess', async ({
+    authenticatedPage: page,
+  }, testInfo) => {
+    const { requestedUrls } = await mockOutlierLibrary(page);
+    await page.setViewportSize({ width: 1680, height: 1400 });
+    await assertRouteRenders(page, `${BASE}/trends?source=outliers&niche=ai`);
+
+    const formats = page.getByRole('table', { name: 'Formats' });
+    await expect(formats.getByRole('row', { name: /Demo/ })).toContainText(
+      '11x',
+    );
+    const posts = page.getByRole('table', { name: 'Outlier posts' });
+    await expect(posts.getByText('Not analysed')).toBeVisible();
+
+    await posts.getByRole('row', { name: /@pixel/ }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Seen in the video' }),
+    ).toBeVisible();
+    await expect(page.getByText('0:03–0:22')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Why it may work' }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('This part is an AI guess, not a measured cause.'),
+    ).toBeVisible();
+    await captureEvidence(page, testInfo, 'trends-breakdown');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const guess = page.getByText(/The result comes before the explanation/);
+    await guess.scrollIntoViewIfNeeded();
+    await expect(guess).toBeInViewport({ ratio: 1 });
+    await captureEvidence(page, testInfo, 'trends-breakdown-mobile');
+
+    await page.setViewportSize({ width: 1680, height: 1400 });
+    const format = await openFilterFacet(page, 'Format');
+    await format.getByRole('menuitemcheckbox', { name: /^Demo/ }).click();
+    await expect(page).toHaveURL(/videoFormat=demo/);
+    await expect
+      .poll(() => requestedUrls.some((url) => url.includes('videoFormat=demo')))
+      .toBe(true);
+  });
 
   test('Source Outliers lists videos that beat their creator and plays one on its platform', async ({
     authenticatedPage,

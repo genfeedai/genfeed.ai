@@ -64,3 +64,36 @@ export function startOfReadWeek(now: Date): Date {
  * Raising this is a reviewed commit, never an environment variable.
  */
 export const OUTLIER_NICHE_MODEL_DAILY_CAP = 20;
+
+/**
+ * Video analysis (#12311), approved by the owner on 2026-12-28: 35 videos or
+ * $0.25 a week for the whole platform, whichever comes first. Raising either is
+ * a reviewed commit, never an environment variable.
+ */
+export const OUTLIER_ANALYSIS_WEEKLY_CAP = 35;
+export const OUTLIER_ANALYSIS_WEEKLY_COST_USD = 0.25;
+/** The daily run takes at most a fifth of the week, like the creator reads. */
+export const OUTLIER_ANALYSIS_DAILY_CAP =
+  OUTLIER_ANALYSIS_WEEKLY_CAP / OUTLIER_DAILY_READ_SHARE;
+/** Videos one run may open, so a day of unusable files ends. */
+export const OUTLIER_ANALYSIS_DAILY_FILE_CAP = 3 * OUTLIER_ANALYSIS_DAILY_CAP;
+export const OUTLIER_ANALYSIS_MAX_SECONDS = 90;
+export const OUTLIER_ANALYSIS_MAX_OUTPUT_TOKENS = 2_000;
+/**
+ * The most one call can cost, taken from the week before the call and settled
+ * to the real cost after it. At the highest regional price: 90 frames of 280
+ * tokens and 1,200 tokens of text at $0.275 per million, 90 seconds of audio at
+ * 32 tokens and $0.55, and 2,000 tokens of answer at $1.65, about $0.0122.
+ * A call that costs more proves this wrong and stops every later call until
+ * the analyzer version changes. The usual 30-second video is about $0.0035.
+ */
+export const OUTLIER_ANALYSIS_MAX_CALL_USD = 0.0125;
+/** Changes with the prompt, the model or the limits above. */
+export const OUTLIER_ANALYZER_VERSION = 'v1';
+/** A claim older than this belongs to a run that died. */
+export const OUTLIER_ANALYSIS_CLAIM_MS = 60 * 60 * 1000;
+/** Only platforms whose official read returns the video's file. */
+export const OUTLIER_ANALYSIS_PLATFORMS: readonly OutlierLibraryPlatform[] = [
+  Platform.INSTAGRAM,
+  Platform.TWITTER,
+];

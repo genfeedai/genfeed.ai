@@ -1037,6 +1037,7 @@ describe('AgentToolExecutorService', () => {
         listOutlierPage: vi.fn().mockResolvedValue({
           captionOpenings: null,
           docs: [],
+          formats: { analysedCount: 0, groups: [] },
           limit: 10,
           page: 1,
           totalDocs: 0,
@@ -5504,6 +5505,8 @@ describe('AgentToolExecutorService', () => {
       note: 'The organization has no brand, so this is the shared market feed, not a niche.',
       captionOpeningsNote:
         'Select one outlierNiche to compare caption openings.',
+      formats: { analysedCount: 0, groups: [] },
+      formatsNote: expect.stringContaining('no format appears across 3'),
       outlierPaging: { niche: null, page: 1, pageSize: 10, total: 0 },
       outliers: [],
       relevance: 'market',
@@ -5581,6 +5584,7 @@ describe('AgentToolExecutorService', () => {
         'Cached market topics refreshed within the window, including last-good results.',
       note: 'The organization has no brand, so this is the shared market feed, not a niche.',
       captionOpeningsNote: 'The outlier library does not cover this platform.',
+      formats: null,
       outliers: [],
       relevance: 'market',
       timeframe: '24h',
@@ -5632,6 +5636,8 @@ describe('AgentToolExecutorService', () => {
       note: 'The organization has no brand, so this is the shared market feed, not a niche.',
       captionOpeningsNote:
         'Select one outlierNiche to compare caption openings.',
+      formats: { analysedCount: 0, groups: [] },
+      formatsNote: expect.stringContaining('no format appears across 3'),
       outlierPaging: { niche: null, page: 1, pageSize: 10, total: 0 },
       outliers: [],
       relevance: 'market',
@@ -6927,6 +6933,7 @@ describe('AgentToolExecutorService', () => {
           listOutlierPage: vi.fn().mockResolvedValue({
             captionOpenings: null,
             docs: [],
+            formats: { analysedCount: 0, groups: [] },
             limit: 10,
             page: 1,
             totalDocs: 0,

@@ -23,5 +23,6 @@ export const outlierLibraryPostAttributes = createEntityAttributes([
   'hashtags',
   'captionExcerpt',
   'format',
+  'breakdown',
   'creator',
 ]);

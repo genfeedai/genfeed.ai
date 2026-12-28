@@ -6,10 +6,13 @@ import {
   CAPTION_OPENING_MIN_CREATORS,
   type CaptionOpeningGroup,
   OUTLIER_ACCOUNT_SIZES,
+  OUTLIER_FORMAT_MIN_CREATORS,
   OUTLIER_LIBRARY_LISTED_PLATFORMS,
   OUTLIER_NICHES,
   OUTLIER_POST_TYPES,
   OUTLIER_POSTED_BY,
+  OUTLIER_VIDEO_FORMATS,
+  type OutlierFormatGroup,
   type OutlierLibraryPostResponse,
   type OutlierLibraryTier,
 } from '@genfeedai/contracts/interfaces';
@@ -36,7 +39,7 @@ import { Text } from '@ui/typography/text';
 import { ExternalLink, TrendingUp } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   multipleBadge,
   tierVariant,
@@ -115,6 +118,12 @@ export default function TrendsOutliers({
     key: 'type',
     maxLength: 400,
   });
+  const [videoFormatParam, setVideoFormatParam] =
+    useResearchSearchParamState<string>({
+      defaultValue: '',
+      key: 'videoFormat',
+      maxLength: 400,
+    });
   const [sizeParam, setSizeParam] = useResearchSearchParamState<string>({
     defaultValue: '',
     key: 'size',
@@ -147,6 +156,7 @@ export default function TrendsOutliers({
           ? [brandNiche]
           : [];
   const types = readList(typeParam, OUTLIER_POST_TYPES);
+  const videoFormats = readList(videoFormatParam, OUTLIER_VIDEO_FORMATS);
   const sizes = readList(sizeParam, OUTLIER_ACCOUNT_SIZES);
   const postedByValues = readList(postedByParam, OUTLIER_POSTED_BY);
   const postedBy = onlyOne(postedByValues, OUTLIER_POSTED_BY);
@@ -156,6 +166,7 @@ export default function TrendsOutliers({
     tier ?? '',
     niches.join(','),
     types.join(','),
+    videoFormats.join(','),
     sizes.join(','),
     postedBy ?? '',
     query,
@@ -174,6 +185,7 @@ export default function TrendsOutliers({
             ...(tier ? { tier } : {}),
             ...(niches.length > 0 ? { niche: niches } : {}),
             ...(types.length > 0 ? { type: types } : {}),
+            ...(videoFormats.length > 0 ? { videoFormat: videoFormats } : {}),
             ...(sizes.length > 0 ? { accountSize: sizes } : {}),
             ...(postedBy ? { postedBy } : {}),
           },
@@ -190,6 +202,7 @@ export default function TrendsOutliers({
       tier ?? null,
       niches.join(','),
       types.join(','),
+      videoFormats.join(','),
       sizes.join(','),
       postedBy ?? null,
       query,
@@ -251,6 +264,17 @@ export default function TrendsOutliers({
       values: types,
     },
     {
+      key: 'videoFormat',
+      label: translate('formats.format'),
+      onChange: (values) => setVideoFormatParam(values.join(',')),
+      options: OUTLIER_VIDEO_FORMATS.map((value) => ({
+        label: translate(`formats.types.${value}.name`),
+        value,
+      })),
+      selection: 'multiple',
+      values: videoFormats,
+    },
+    {
       key: 'size',
       label: translate('filters.size'),
       onChange: (values) => setSizeParam(values.join(',')),
@@ -302,6 +326,7 @@ export default function TrendsOutliers({
   const openings = postsQuery.data?.captionOpenings;
   const groups =
     openings && openings.niche === selectedNiche ? openings.groups : [];
+  const formats = postsQuery.data?.formats;
   const renderReadDates = (group: CaptionOpeningGroup) => (
     <div className="whitespace-nowrap">
       <TableDateCell hasTime={false} value={group.oldestCountsReadAt} />
@@ -313,7 +338,7 @@ export default function TrendsOutliers({
       )}
     </div>
   );
-  const renderExamples = (group: CaptionOpeningGroup) => (
+  const renderExamples = (group: Pick<CaptionOpeningGroup, 'examples'>) => (
     <div className="flex flex-wrap gap-2 md:min-w-56">
       {group.examples.map((example) => {
         const url = getSafeExternalUrl(example.url);
@@ -335,6 +360,58 @@ export default function TrendsOutliers({
       })}
     </div>
   );
+  const formatColumns: TableColumn<OutlierFormatGroup>[] = [
+    {
+      className: 'min-w-44 max-w-96 whitespace-normal',
+      header: translate('formats.format'),
+      key: 'format',
+      render: (group) => (
+        <>
+          <Text as="div" size="sm" weight="medium">
+            {translate(`formats.types.${group.format}.name`)}
+          </Text>
+          <MetaLine
+            as="div"
+            items={[translate(`formats.types.${group.format}.description`)]}
+          />
+          {!isDesktop && (
+            <div className="mt-2 space-y-1">
+              <MetaLine
+                as="div"
+                items={[
+                  translate('openings.creators'),
+                  group.creatorCount.toString(),
+                  translate('openings.median'),
+                  <Badge
+                    key="median"
+                    {...multipleBadge(group.medianMultiple)}
+                  />,
+                ]}
+              />
+              {renderExamples(group)}
+            </div>
+          )}
+        </>
+      ),
+      sortable: false,
+    },
+    {
+      header: translate('openings.creators'),
+      key: 'creatorCount',
+      render: (group) => group.creatorCount,
+    },
+    {
+      header: translate('openings.median'),
+      key: 'medianMultiple',
+      render: (group) => <Badge {...multipleBadge(group.medianMultiple)} />,
+    },
+    {
+      header: translate('openings.examples'),
+      key: 'examples',
+      render: renderExamples,
+      sortable: false,
+    },
+  ];
   const openingColumns: TableColumn<CaptionOpeningGroup>[] = [
     {
       className: 'min-w-44',
@@ -395,6 +472,16 @@ export default function TrendsOutliers({
     },
   ];
 
+  const formatLabel = useCallback(
+    (post: OutlierLibraryPostResponse) =>
+      post.breakdown?.format
+        ? translate(`formats.types.${post.breakdown.format}.name`)
+        : post.breakdown
+          ? translate('formats.notAnalysed')
+          : null,
+    [translate],
+  );
+
   const columns = useMemo<TableColumn<OutlierLibraryPostResponse>[]>(
     () => [
       {
@@ -422,6 +509,9 @@ export default function TrendsOutliers({
               />
               {!isDesktop && (
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  {formatLabel(post) && (
+                    <Text size="xs">{formatLabel(post)}</Text>
+                  )}
                   <Badge {...viewsBadge(post.views)} />
                   <Text size="xs" color="muted">
                     {translate('columns.views')}
@@ -447,6 +537,13 @@ export default function TrendsOutliers({
             </div>
           </div>
         ),
+        sortable: false,
+      },
+      {
+        className: 'hidden whitespace-nowrap md:table-cell',
+        header: translate('columns.format'),
+        key: 'breakdown',
+        render: (post) => formatLabel(post) ?? '–',
         sortable: false,
       },
       {
@@ -532,7 +629,7 @@ export default function TrendsOutliers({
         sortValue: (post) => post.publishedAt,
       },
     ],
-    [isDesktop, translate],
+    [formatLabel, isDesktop, translate],
   );
 
   const handleRemix = (post: OutlierLibraryPostResponse) => {
@@ -576,6 +673,7 @@ export default function TrendsOutliers({
               setTierParam('');
               setNicheParam(brandNiche ? NICHE_CLEARED : '');
               setTypeParam('');
+              setVideoFormatParam('');
               setSizeParam('');
               setPostedByParam('');
               setGroup('none');
@@ -584,6 +682,35 @@ export default function TrendsOutliers({
         </SearchField>
       }
     >
+      <section className="space-y-2">
+        <Text as="h2" size="base" weight="semibold">
+          <MetaLine
+            isInline
+            items={[
+              translate('formats.title'),
+              selectedNiche && translate(`niches.${selectedNiche}`),
+            ]}
+          />
+        </Text>
+        {formats && (
+          <Text as="p" color="muted" size="sm">
+            {formats.groups.length
+              ? translate('formats.intro', { count: formats.analysedCount })
+              : translate('formats.sparse', {
+                  count: OUTLIER_FORMAT_MIN_CREATORS,
+                })}
+          </Text>
+        )}
+        {formats && formats.groups.length > 0 && (
+          <Table<OutlierFormatGroup>
+            enableDragScroll
+            ariaLabel={translate('formats.title')}
+            columns={isDesktop ? formatColumns : formatColumns.slice(0, 1)}
+            getRowKey={(group) => group.format}
+            items={formats.groups}
+          />
+        )}
+      </section>
       <section className="space-y-2">
         <Text as="h2" size="base" weight="semibold">
           <MetaLine
@@ -682,7 +809,7 @@ export default function TrendsOutliers({
           }
           renderExpandedRow={(post) =>
             post.id === openId ? (
-              <div className="max-w-4xl whitespace-normal p-4">
+              <div className="sticky left-0 w-[calc(100vw-4.75rem)] whitespace-normal py-4 md:p-4 md:static md:w-auto md:max-w-4xl">
                 <OutlierPostPlayer
                   isRemixAvailable={Boolean(remix)}
                   onRemix={handleRemix}

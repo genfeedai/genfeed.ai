@@ -10293,6 +10293,58 @@ model OutlierPost {
   @@map("outlier_posts")
 }
 
+/// What an AI saw in one outlier video (#12311), one row per video for good. It
+/// has no relation to `OutlierPost`: a post is purged after it leaves the list,
+/// and the row must stay so the video is never paid for again.
+model OutlierVideoAnalysis {
+  id              String    @id @default(cuid())
+  platform        String
+  externalId      String
+  /// The creator, so a removal request deletes the row. No foreign key.
+  creatorId       String
+  /// Monday 00:00 UTC of the week that paid for it.
+  weekStart       DateTime
+  /// claimed | analysed | not_analysed
+  status          String
+  /// Why a video ended as not_analysed; never shown to a customer.
+  failureReason   String?
+  /// OutlierVideoFormat in contracts.
+  videoFormat     String?
+  /// What the video shows, as OutlierVideoBreakdown.seen in contracts.
+  seen            Json?
+  /// The model's guess about why it works, kept apart from what it saw.
+  guess           String?
+  model           String
+  analyzerVersion String
+  costUsd         Decimal?  @db.Decimal(10, 6)
+  analysedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([platform, externalId])
+  @@index([creatorId])
+  @@index([status, analysedAt])
+  @@map("outlier_video_analyses")
+}
+
+/// Videos and dollars taken for video analysis per week (#12311). One
+/// conditional update takes a video and its worst-case cost before the call,
+/// so runs that overlap never pass the limits kept in the code.
+model OutlierAnalysisBudget {
+  id        String   @id @default(cuid())
+  /// Monday 00:00 UTC of the week.
+  weekStart DateTime @unique
+  claimed   Int      @default(0)
+  spentUsd  Decimal  @default(0) @db.Decimal(10, 6)
+  /// The analyzer version one of whose calls cost more than planned. That
+  /// version makes no further call, in any week.
+  overrunVersion String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("outlier_analysis_budgets")
+}
+
 /// Immutable provider measurements collected prospectively. These observations
 /// carry evidence, never generation or publication authority.
 model PostExposureObservation {
