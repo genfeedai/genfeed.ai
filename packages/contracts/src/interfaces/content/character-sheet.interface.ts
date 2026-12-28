@@ -35,6 +35,8 @@ export interface BrandCharacterListItem {
   owningBrandName?: string | null;
   /** Every live reference image of the character, primary first. */
   referenceIngredientIds: string[];
+  /** The Library voice saved with the character. */
+  voiceIngredientId?: string | null;
 }
 
 /**

@@ -67,14 +67,16 @@ import {
   UserRound,
   Video,
 } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import IngredientOriginBadge from '@/components/ingredients/ingredient-origin-badge';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
 import { dispatchLibraryAssetsRefresh } from '@/features/ingredients/hooks/library-assets-refresh';
 import IngredientReviewPanel from '@/features/library/review/ingredient-review-panel';
+import { readRelationshipId } from '@/features/library-remix/library-remix-reference';
 import type { IngredientInspectorRailProps } from '@/props/content/ingredient.props';
 import IngredientLineageStrip from './IngredientLineageStrip';
 import IngredientMetadataFields from './IngredientMetadataFields';
@@ -88,6 +90,10 @@ import {
   LIBRARY_SHELF_BADGE_VARIANTS,
 } from './ingredient-shelf.util';
 import { requestLibraryAssetRename } from './library-asset-metadata-event';
+
+const AdMultiplierDialog = dynamic(
+  () => import('@/features/ad-multiplier/AdMultiplierDialog'),
+);
 
 const TYPE_ICONS: Record<LibraryTypeKey, LucideIcon> = {
   audio: Music,
@@ -232,6 +238,11 @@ export default function IngredientInspectorRail({
     },
     [href, push],
   );
+  const brandId = readRelationshipId(ingredient.brand) ?? ingredient.brandId;
+  const [multipliedId, setMultipliedId] = useState<string | null>(null);
+  const handleMultiply = useCallback((video: IIngredient) => {
+    setMultipliedId(video.id);
+  }, []);
   const handleUsePrompt = useCallback(
     (source: IIngredient) => {
       if (source.promptText) {
@@ -321,6 +332,9 @@ export default function IngredientInspectorRail({
             ingredient.category === IngredientCategory.IMAGE
               ? handleCreateVariation
               : undefined
+          }
+          onMultiply={
+            isPlaygroundAvailable && brandId ? handleMultiply : undefined
           }
           onPublish={handlers.handlePublish}
           onRename={handleRename}
@@ -483,6 +497,17 @@ export default function IngredientInspectorRail({
         direction={IngredientLineageDirection.USED_IN}
         ingredientId={ingredient.id}
       />
+      {brandId && multipliedId === ingredient.id ? (
+        <AdMultiplierDialog
+          brandId={brandId}
+          onClose={() => setMultipliedId(null)}
+          onCreatePost={(version) => {
+            setMultipliedId(null);
+            openPostBatchModal(version);
+          }}
+          video={ingredient}
+        />
+      ) : null}
     </aside>
   );
 }

@@ -77,6 +77,7 @@
     "modelUnavailable": "Dieses 3D-Modell konnte nicht geladen werden.",
     "openPreview": "Vorschau in voller Größe öffnen",
     "origin": "Herkunft",
+    "originallyFrom": "Das wiederum erstellt aus",
     "prompt": "Prompt",
     "provider": "Anbieter",
     "renameFailed": "Dieses Asset konnte nicht umbenannt werden. Versuchen Sie es erneut.",

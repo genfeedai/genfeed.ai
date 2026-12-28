@@ -1,0 +1,216 @@
+import { VoiceProvider } from '@genfeedai/contracts';
+import type {
+  AdMultiplierRun,
+  AdMultiplierVersion,
+} from '@genfeedai/contracts/api-types/contracts/ad-multiplier-run.contract';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import type { Voice } from '@models/ingredients/voice.model';
+import { describe, expect, it } from 'vitest';
+import {
+  AD_MULTIPLIER_MODELS,
+  countAdMultiplierVersions,
+  EMPTY_AD_MULTIPLIER_PICKS,
+  groupLatestVersions,
+  isAdMultiplierRunLive,
+  resolvePickedVoices,
+  sumRunCredits,
+  toAdMultiplierSelection,
+} from './ad-multiplier.util';
+import { canChangeIntoVoice } from './hooks/use-ad-multiplier-options';
+import type { AdMultiplierPicks } from './props/ad-multiplier.props';
+
+const picks = (patch: Partial<AdMultiplierPicks>): AdMultiplierPicks => ({
+  ...EMPTY_AD_MULTIPLIER_PICKS,
+  ...patch,
+});
+const select = (patch: Partial<AdMultiplierPicks>) =>
+  toAdMultiplierSelection('video-1', picks(patch), new Map());
+
+const version = (patch: Partial<AdMultiplierVersion>): AdMultiplierVersion => ({
+  billing: 'settled',
+  billingMode: 'platform',
+  credits: 284,
+  id: 'v1',
+  isKept: false,
+  kind: 'edit',
+  language: null,
+  lookId: 'maya',
+  state: 'ready',
+  updatedAt: '2026-12-28T10:00:00.000Z',
+  ...patch,
+});
+const run = (versions: AdMultiplierVersion[]): AdMultiplierRun => ({
+  brandId: 'brand-1',
+  createdAt: '2026-12-28T10:00:00.000Z',
+  id: 'run-1',
+  model: null,
+  organizationId: 'org-1',
+  selection: select({ imageIds: ['maya'] }),
+  updatedAt: '2026-12-28T10:00:00.000Z',
+  versions,
+});
+
+describe('countAdMultiplierVersions', () => {
+  it('multiplies people by languages and leaves the untouched original out', () => {
+    expect(
+      countAdMultiplierVersions(
+        select({ imageIds: ['maya', 'jonas'], languages: ['es', 'de'] }),
+      ),
+    ).toBe(8);
+  });
+
+  it('counts the original person once something about it changes', () => {
+    expect(
+      countAdMultiplierVersions(
+        select({ changes: { product: { instruction: 'a black bottle' } } }),
+      ),
+    ).toBe(1);
+  });
+
+  it('makes nothing before anything is picked', () => {
+    expect(countAdMultiplierVersions(select({}))).toBe(0);
+  });
+});
+
+describe('toAdMultiplierSelection', () => {
+  it('sends only changes that say what to do', () => {
+    expect(
+      select({
+        changes: {
+          clothing: { imageId: 'shirt', instruction: '   ' },
+          setting: { imageId: 'kitchen', instruction: ' a bright kitchen ' },
+        },
+      }).changes,
+    ).toEqual([
+      { imageId: 'kitchen', instruction: 'a bright kitchen', kind: 'setting' },
+    ]);
+  });
+
+  it('sends the resolved voice of each person', () => {
+    expect(
+      toAdMultiplierSelection(
+        'video-1',
+        picks({ imageIds: ['maya', 'jonas'] }),
+        new Map([['maya', 'voice-maya']]),
+      ).avatars,
+    ).toEqual([
+      { imageId: 'maya', voiceId: 'voice-maya' },
+      { imageId: 'jonas' },
+    ]);
+  });
+});
+
+describe('resolvePickedVoices', () => {
+  const people = [
+    { imageId: 'maya', name: 'Maya', ownVoiceId: 'voice-maya' },
+    { imageId: 'sam', name: 'Sam', ownVoiceId: 'voice-elsewhere' },
+  ];
+  const voices = [
+    { id: 'voice-maya', name: 'Maya', source: '' },
+    { id: 'voice-2', name: 'Two', source: '' },
+  ];
+  const resolve = (voiceIds: AdMultiplierPicks['voiceIds']) =>
+    resolvePickedVoices(
+      picks({ imageIds: ['maya', 'sam'], voiceIds }),
+      people,
+      voices,
+    );
+
+  it("starts from the character's own voice, unless it cannot be used here", () => {
+    expect([...resolve({})]).toEqual([['maya', 'voice-maya']]);
+  });
+
+  it('keeps a chosen original voice over the saved one', () => {
+    expect(resolve({ maya: null }).has('maya')).toBe(false);
+  });
+
+  it('takes the voice chosen by hand', () => {
+    expect(resolve({ sam: 'voice-2' }).get('sam')).toBe('voice-2');
+  });
+});
+
+describe('canChangeIntoVoice', () => {
+  const voice = (patch: Partial<Voice>) => patch as Voice;
+
+  it('offers stock and saved ElevenLabs voices and HeyGen clones', () => {
+    expect(
+      canChangeIntoVoice(
+        voice({ externalVoiceId: 'x', provider: VoiceProvider.ELEVENLABS }),
+        'brand-1',
+      ),
+    ).toBe(true);
+    expect(
+      canChangeIntoVoice(
+        voice({
+          brandId: 'brand-1',
+          isCloned: true,
+          provider: VoiceProvider.HEYGEN,
+        }),
+        'brand-1',
+      ),
+    ).toBe(true);
+  });
+
+  it("leaves out another brand's voice and stock HeyGen voices", () => {
+    expect(
+      canChangeIntoVoice(
+        voice({
+          brandId: 'brand-2',
+          externalVoiceId: 'x',
+          provider: VoiceProvider.ELEVENLABS,
+        }),
+        'brand-1',
+      ),
+    ).toBe(false);
+    expect(
+      canChangeIntoVoice(voice({ provider: VoiceProvider.HEYGEN }), 'brand-1'),
+    ).toBe(false);
+  });
+});
+
+describe('run results', () => {
+  it('shows the newest take of a retried version', () => {
+    expect(
+      groupLatestVersions(
+        run([
+          version({ billing: 'released', id: 'first', state: 'failed' }),
+          version({ id: 'spanish', kind: 'translation', language: 'es' }),
+          version({ id: 'second' }),
+        ]),
+      ),
+    ).toMatchObject([
+      { lookId: 'maya', versions: [{ id: 'second' }, { id: 'spanish' }] },
+    ]);
+  });
+
+  it('adds up what was spent and what is held, never what failed', () => {
+    expect(
+      sumRunCredits(
+        run([
+          version({ credits: 100 }),
+          version({ billing: 'reserved', credits: 30, state: 'submitted' }),
+          version({ billing: 'released', credits: 50, state: 'failed' }),
+        ]),
+      ),
+    ).toEqual({ held: 30, spent: 100 });
+  });
+
+  it('is live until every version is finished', () => {
+    expect(isAdMultiplierRunLive(run([version({ state: 'pending' })]))).toBe(
+      true,
+    );
+    expect(isAdMultiplierRunLive(run([version({ state: 'failed' })]))).toBe(
+      false,
+    );
+  });
+});
+
+it('offers only the models that can edit a video', () => {
+  expect(AD_MULTIPLIER_MODELS.map(({ key }) => key).sort()).toEqual(
+    [
+      MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+      MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+      MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+    ].sort(),
+  );
+});

@@ -18,7 +18,8 @@ import { Check, FileText, ImageIcon, Play } from 'lucide-react';
 import Image from 'next/image';
 import type { ReactElement } from 'react';
 
-const TILE_MIN_WIDTH = 150;
+// Two columns still fit in a dialog on a 360 px phone.
+const TILE_MIN_WIDTH = 130;
 const TILE_GAP = 8;
 
 function isVideoKind(kind: string): boolean {
