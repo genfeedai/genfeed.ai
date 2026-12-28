@@ -5,6 +5,7 @@ import { AgentMemoryCaptureService } from '@api/collections/agent-memories/servi
 import { BrandMemoryService } from '@api/collections/brand-memory/services/brand-memory.service';
 import { ContextEmbeddingWriteService } from '@api/collections/contexts/services/context-embedding-write.service';
 import { ContextsService } from '@api/collections/contexts/services/contexts.service';
+import { executeEntryCount } from '@api/collections/contexts/utils/entry-count.testing';
 import { guardTenant } from '@api/shared/testing/guard-tenant';
 import {
   createInMemoryPrisma,
@@ -125,24 +126,7 @@ export function createAgentMemoriesWorld() {
     throw new Error(`Unexpected query ${sql}`);
   };
   const methods = (client: unknown): Row => ({
-    $executeRaw: async ({ sql, values }: Prisma.Sql) => {
-      const base = live('contextBase').find(({ id }) => values.includes(id));
-      if (!sql.includes("ARRAY['entryCount']") || !base)
-        throw new Error(`Unexpected statement ${sql}`);
-      const data = base.data as Row;
-      const change = Number(values.find((value) => typeof value === 'number'));
-      const entryCount =
-        Number(data.entryCount ?? 0) +
-        (sql.includes('::int - ') ? -change : change);
-      const { contextBase } = client as {
-        contextBase: { update: (args: Row) => Promise<Row> };
-      };
-      await contextBase.update({
-        data: { data: { ...data, entryCount: Math.max(0, entryCount) } },
-        where: { id: base.id, organizationId: base.organizationId },
-      });
-      return 1;
-    },
+    $executeRaw: executeEntryCount(client),
     $queryRaw: answerSql,
   });
   const prisma = asPrismaService(

@@ -1,10 +1,14 @@
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import type { KnowledgeActor } from '@api/collections/contexts/interfaces/knowledge-actor.interface';
+import { ContextEmbeddingWriteService } from '@api/collections/contexts/services/context-embedding-write.service';
 import { KnowledgeCaptureService } from '@api/collections/contexts/services/knowledge-capture.service';
 import { KnowledgeEmbeddingCompletionService } from '@api/collections/contexts/services/knowledge-embedding-completion.service';
 import { KnowledgeRecordsService } from '@api/collections/contexts/services/knowledge-records.service';
 import { KnowledgeRefreshService } from '@api/collections/contexts/services/knowledge-refresh.service';
+import { KnowledgeSourceIngestService } from '@api/collections/contexts/services/knowledge-source-ingest.service';
 import { KnowledgeSourceIngestWorkflowService } from '@api/collections/contexts/services/knowledge-source-ingest-workflow.service';
+import { KnowledgeTranscriptIngestService } from '@api/collections/contexts/services/knowledge-transcript-ingest.service';
+import { executeEntryCount } from '@api/collections/contexts/utils/entry-count.testing';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { guardTenant } from '@api/shared/testing/guard-tenant';
 import {
@@ -19,6 +23,7 @@ import {
   KnowledgeRetrievalState,
   MemberRole,
 } from '@genfeedai/contracts';
+import type { ContextEmbeddingJobData } from '@genfeedai/contracts/queue';
 import type { Prisma } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -37,14 +42,17 @@ type QueuedRun = { inputValues: unknown; jobId: string; state: string };
 /**
  * An organization with an admin and a plain member of one brand, and a
  * stranger in another organization. Capturing, the stored records, the refresh
- * of a source, the queueing of its ingestion and the access checks are the real
- * services on in-memory tables. Only the queue in Redis is a fake.
+ * of a source, its ingestion and the access checks are the real services on
+ * in-memory tables. The queues in Redis and the embedding model are fakes, and
+ * `embed` stands in for the worker that stores the embeddings.
  */
-export function createKnowledgeCaptureWorld() {
+export function createKnowledgeWorld() {
   const failures = new Map<string, Error>();
   /** The runs in Redis by job id, and the cron schedules. */
   const runs = new Map<string, QueuedRun>();
   const redis = { isDown: false, schedules: new Set<string>() };
+  /** The chunks handed to the embedding worker. */
+  const embeddings: ContextEmbeddingJobData[] = [];
   const organization = {
     from: 'organizationId',
     table: 'organization',
@@ -53,6 +61,7 @@ export function createKnowledgeCaptureWorld() {
   const brand = { from: 'brandId', table: 'brand', to: 'id' };
   const tables = createInMemoryTables({
     defaults: {
+      contextEmbeddingJob: { dimension: 1024, status: 'PENDING' },
       knowledgeSource: {
         consecutiveFailures: 0,
         isRefreshEnabled: false,
@@ -67,6 +76,13 @@ export function createKnowledgeCaptureWorld() {
       },
     },
     relations: {
+      contextEmbeddingJob: {
+        contextEntry: {
+          from: 'contextEntryId',
+          table: 'contextEntry',
+          to: 'id',
+        },
+      },
       knowledgeSource: { brand, organization },
       knowledgeSourceVersion: {
         source: { from: 'sourceId', table: 'knowledgeSource', to: 'id' },
@@ -79,6 +95,12 @@ export function createKnowledgeCaptureWorld() {
       },
     },
     unique: {
+      contextEmbeddingJob: ['contextEntryId', 'generation'],
+      contextEntry: ['knowledgeEmbeddingManifestId', 'knowledgeChunkIndex'],
+      knowledgeEmbeddingManifest: [
+        { columns: ['versionId', 'generation'] },
+        { columns: ['versionId', 'admissionExecutionId'] },
+      ],
       knowledgeCaptureRequest: ['organizationId', 'idempotencyKey'],
       knowledgeSourceRefreshRun: [
         { columns: ['organizationId', 'sourceId', 'tickKey'] },
@@ -101,17 +123,55 @@ export function createKnowledgeCaptureWorld() {
       ],
     },
   });
+  const rows = (name: string): readonly Row[] => tables.table(name);
+  const live = (name: string): Row[] =>
+    tables.table(name).filter((row) => row.isDeleted === false);
+  const row = (name: string, id: unknown): Row => {
+    const found = rows(name).find((other) => other.id === id);
+    if (!found) throw new Error(`No ${name} ${id}`);
+    return found;
+  };
+
+  /** The locks, whether a version is still valid, and its embedded chunks. */
+  const answerSql = async (
+    query: Prisma.Sql | TemplateStringsArray,
+  ): Promise<unknown> => {
+    if (!('sql' in query)) {
+      const sql = query.join('?');
+      if (sql.includes('pg_advisory_xact_lock')) return [];
+      throw new Error(`Unexpected query ${sql}`);
+    }
+    const { sql, values } = query;
+    if (sql.includes('AS "valid"')) {
+      const { expiresAt } = row('knowledgeSourceVersion', values[0]);
+      return [{ valid: !expiresAt || (expiresAt as Date) > new Date() }];
+    }
+    if (sql.includes('COUNT(*)::int AS "count"')) {
+      const [, manifestId, generation] = values;
+      const stored = live('contextEmbeddingJob').filter((job) => {
+        const entry = row('contextEntry', job.contextEntryId);
+        return (
+          entry.knowledgeEmbeddingManifestId === manifestId &&
+          entry.embeddingStoredGeneration === generation &&
+          job.generation === generation &&
+          job.status === 'SUCCEEDED'
+        );
+      });
+      return [{ count: stored.length }];
+    }
+    if (sql.includes('LIMIT 201 FOR UPDATE'))
+      return live('contextEntry')
+        .filter((entry) => entry.knowledgeSourceVersionId === values[2])
+        .map(({ id }) => ({ id }));
+    if (sql.includes('FOR UPDATE') || sql.includes('set_config')) return [];
+    throw new Error(`Unexpected query ${sql}`);
+  };
   const prisma = asPrismaService(
     createInMemoryPrisma(tables, {
-      methods: {
-        // The locks, and whether a version has not expired yet.
-        $queryRaw: async (query: Prisma.Sql | TemplateStringsArray) => {
-          const sql = 'sql' in query ? query.sql : query.join('?');
-          if (sql.includes('pg_advisory_xact_lock')) return [];
-          if (sql.includes('AS "valid"')) return [{ valid: true }];
-          throw new Error(`Unexpected query ${sql}`);
-        },
-      },
+      methods: (client) => ({
+        $executeRaw: executeEntryCount(client),
+        $queryRaw: answerSql,
+      }),
       onQuery: (statement, args) => {
         guardTenant(statement, args);
         const failure = failures.get(statement);
@@ -162,18 +222,50 @@ export function createKnowledgeCaptureWorld() {
   type CompletionArgs = ConstructorParameters<
     typeof KnowledgeEmbeddingCompletionService
   >;
+  const model = {
+    selectModel: async () => 'embedding-model',
+  } as unknown as CompletionArgs[2];
+  const embeddingQueue = {
+    enqueueMany: async (jobs: ContextEmbeddingJobData[]) => {
+      assertRedis();
+      embeddings.push(...jobs);
+    },
+  } as unknown as CompletionArgs[3];
   const completion = new KnowledgeEmbeddingCompletionService(
     prisma,
-    {} as unknown as CompletionArgs[1],
-    {} as unknown as CompletionArgs[2],
-    {} as unknown as CompletionArgs[3],
+    new ContextEmbeddingWriteService(
+      prisma,
+      access,
+      model,
+      embeddingQueue,
+      logger,
+    ),
+    model,
+    embeddingQueue,
   );
   const records = new KnowledgeRecordsService(prisma, access, completion);
   type IngestArgs = ConstructorParameters<
     typeof KnowledgeSourceIngestWorkflowService
   >;
+  type TranscriptArgs = ConstructorParameters<
+    typeof KnowledgeTranscriptIngestService
+  >;
+  const ingestion = new KnowledgeSourceIngestService(
+    prisma,
+    access,
+    records,
+    completion,
+    // Published captions only: what transcribes audio, and bills it, is absent.
+    new KnowledgeTranscriptIngestService(
+      prisma,
+      {} as unknown as TranscriptArgs[1],
+      {} as unknown as TranscriptArgs[2],
+      {} as unknown as TranscriptArgs[3],
+      logger,
+    ),
+  );
   const ingest = new KnowledgeSourceIngestWorkflowService(
-    {} as unknown as IngestArgs[0],
+    ingestion,
     queue,
     {} as unknown as IngestArgs[2],
     prisma,
@@ -217,7 +309,6 @@ export function createKnowledgeCaptureWorld() {
     organizationId: ORG,
   });
 
-  const rows = (name: string): readonly Row[] => tables.table(name);
   return {
     /** Runs `work` as a signed-in person who works on the brand. */
     as: <T>(
@@ -233,13 +324,33 @@ export function createKnowledgeCaptureWorld() {
         }),
       );
     },
+    /** Ends every embedding that is due, the way its worker would. */
+    embed: (status: 'FAILED' | 'SUCCEEDED' = 'SUCCEEDED'): Promise<void> =>
+      runWithTenantContext({ organizationId: ORG }, async () => {
+        const due = live('contextEmbeddingJob').filter(
+          (job) => job.status === 'PENDING',
+        );
+        for (const job of due) {
+          job.status = status;
+          if (status === 'SUCCEEDED')
+            row('contextEntry', job.contextEntryId).embeddingStoredGeneration =
+              job.generation;
+        }
+        for (const { generation, id, organizationId } of due)
+          await completion.completeWhenSettled({
+            generation: Number(generation),
+            jobId: String(id),
+            organizationId: String(organizationId),
+          });
+      }),
+    embeddings,
     failures,
+    /** The steps of an ingestion, as its workflow runs them for a tenant. */
+    ingest: <T>(work: (service: KnowledgeSourceIngestService) => T): T =>
+      runWithTenantContext({ organizationId: ORG }, () => work(ingestion)),
+    live,
     redis,
-    row: (name: string, id: unknown): Row => {
-      const found = rows(name).find((row) => row.id === id);
-      if (!found) throw new Error(`No ${name} ${id}`);
-      return found;
-    },
+    row,
     rows,
     /** What waits in Redis for a worker. */
     get waiting(): QueuedRun[] {
