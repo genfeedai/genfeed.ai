@@ -21,6 +21,7 @@ import {
 import { PUBLISH_DESTINATION_DISCONNECTED_MESSAGE } from '@api/publish-approvals/publish-destination-disconnected.constants';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { isDatabaseClientText } from '@api/services/agent-orchestrator/tools/agent-tool-failure.util';
+import { BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE } from '@api/services/brand-publish-policy/brand-policy-check.constants';
 import { EmailMediaUrlService } from '@api/services/email-media/email-media-url.service';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
 import {
@@ -602,6 +603,9 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
         postId: request.postId,
       });
       return { reason: 'not_eligible', skipped: true };
+    }
+    if (reason === BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE) {
+      return this.deliveryService.retryPolicyCheck(post, new Error(reason));
     }
     return this.deliveryService.failTerminalValidation(
       post,

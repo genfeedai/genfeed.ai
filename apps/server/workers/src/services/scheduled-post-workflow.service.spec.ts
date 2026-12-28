@@ -6,6 +6,11 @@ import {
 import type { SystemWorkflowTerminalFailureHandler } from '@api/collections/workflows/system-workflow-runner.service';
 import { PUBLISH_DESTINATION_DISCONNECTED_MESSAGE } from '@api/publish-approvals/publish-destination-disconnected.constants';
 import {
+  BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE,
+  BRAND_POLICY_TEXT_TOO_LONG_DETAIL,
+} from '@api/services/brand-publish-policy/brand-policy-check.constants';
+import { BrandedPublishHoldException } from '@api/services/branded-text-generation/branded-publish-hold.service';
+import {
   PublishApprovalStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
@@ -36,6 +41,11 @@ function createHarness() {
     failTerminalValidation: vi
       .fn()
       .mockResolvedValue({ platform: '', success: false }),
+    retryPolicyCheck: vi.fn().mockResolvedValue({
+      executionState: TargetExecutionState.SCHEDULED,
+      platform: '',
+      success: false,
+    }),
     persistRecordedAcceptedPublish: vi.fn().mockResolvedValue(null),
   };
   const discoveryService = {
@@ -696,6 +706,61 @@ describe('failure compensation', () => {
 
     const [, error] = h.deliveryService.failTerminalValidation.mock.calls[0];
     expect(error.message).toBe(stored);
+  });
+
+  it.each([
+    [
+      'tries the check again when it could not run',
+      'The Policy judge could not check this.',
+      'retryPolicyCheck',
+    ],
+    [
+      'fails a draft the check can never read',
+      BRAND_POLICY_TEXT_TOO_LONG_DETAIL,
+      'failTerminalValidation',
+    ],
+  ] as const)('%s', async (_name, detail, expected) => {
+    const h = createHarness();
+    const post = eligiblePost({
+      id: 'approval-1',
+      status: PublishApprovalStatus.QUEUED,
+    });
+    h.discoveryService.findEligiblePost.mockResolvedValue(post);
+    const { message } = new BrandedPublishHoldException({
+      brandId: 'brand-1',
+      reason: 'policy_violation',
+      violations: [{ detail, rule: 'policy_judge_unavailable' }],
+    });
+
+    await fail(h.registeredActions, `Nodes failed: claim-publish: ${message}`);
+
+    const { failTerminalValidation, retryPolicyCheck } = h.deliveryService;
+    const other =
+      expected === 'retryPolicyCheck'
+        ? failTerminalValidation
+        : retryPolicyCheck;
+    expect(h.deliveryService[expected]).toHaveBeenCalledWith(
+      post,
+      new Error(message),
+    );
+    expect(other).not.toHaveBeenCalled();
+  });
+
+  it('leaves a held post alone when another approval owns it', async () => {
+    const h = createHarness();
+    h.discoveryService.findEligiblePost.mockResolvedValue(
+      eligiblePost({
+        id: 'approval-2',
+        status: PublishApprovalStatus.APPROVED,
+      }),
+    );
+
+    await fail(
+      h.registeredActions,
+      `Nodes failed: claim-publish: ${BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE}`,
+    );
+
+    expect(h.deliveryService.retryPolicyCheck).not.toHaveBeenCalled();
   });
 
   it('fails the owned post from the last resort when the failure graph also failed (#6655)', async () => {

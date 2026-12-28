@@ -37,7 +37,10 @@ import {
   logPublishFailure,
   toPublishFailureCause,
 } from '@workers/crons/posts/post-publish-error.util';
-import { SCHEDULED_POST_RETRY_BACKOFF_SECONDS } from '@workers/services/scheduled-post.constants';
+import {
+  POLICY_CHECK_UNAVAILABLE_CODE,
+  SCHEDULED_POST_RETRY_BACKOFF_SECONDS,
+} from '@workers/services/scheduled-post.constants';
 import {
   readPostString,
   resolveAppliedVisibility,
@@ -60,7 +63,11 @@ import {
   readScheduledDeliveryResult,
 } from '@workers/services/scheduled-post-delivery-input.util';
 import { ScheduledPostFailureService } from '@workers/services/scheduled-post-failure.service';
-import { describeTerminalFailure } from '@workers/services/scheduled-post-missed.util';
+import {
+  describeTerminalFailure,
+  isScheduledTimeMissed,
+} from '@workers/services/scheduled-post-missed.util';
+import { planPolicyCheckRetry } from '@workers/services/scheduled-post-policy-check.util';
 import { ScheduledPostPreparedUploads } from '@workers/services/scheduled-post-prepared-uploads';
 import { ScheduledPostProviderAttempts } from '@workers/services/scheduled-post-provider-attempts';
 import {
@@ -492,6 +499,59 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
     this.followUps.emitPublishFailedWebhook(post, errorMessage);
 
     return createFailedPublishResult('', errorMessage);
+  }
+
+  /**
+   * The brand Policy check of a due post could not run. The post stays
+   * scheduled and the sweep claims it again later, which runs the check again
+   * before anything is sent. It fails once the give-up window has passed, when
+   * it missed its time, or when it cannot be kept scheduled.
+   */
+  async retryPolicyCheck(
+    post: PostEntity,
+    error: Error,
+  ): Promise<PublishResult> {
+    // A post in PUBLISHING may already be with its provider.
+    const plan =
+      post.targetExecutionState === TargetExecutionState.SCHEDULED &&
+      !(await isScheduledTimeMissed(this.prisma, post))
+        ? planPolicyCheckRetry(post)
+        : null;
+    if (plan?.kind !== 'wait')
+      return this.failTerminalValidation(
+        post,
+        plan ? new Error(plan.message) : error,
+      );
+
+    let isWaiting: boolean;
+    try {
+      isWaiting = await this.persistPublishState(
+        post,
+        {
+          error: createChannelTargetError(
+            POLICY_CHECK_UNAVAILABLE_CODE,
+            plan.message,
+            true,
+            plan.firstFailedAt,
+          ),
+          executionState: TargetExecutionState.SCHEDULED,
+          lastAttemptAt: plan.lastAttemptAt,
+        },
+        plan.message,
+        { priorExecutionStates: [TargetExecutionState.SCHEDULED] },
+      );
+    } catch (persistError: unknown) {
+      this.logger.warn('Could not keep a post scheduled for its Policy check', {
+        error: getPublishErrorMessage(persistError),
+        postId: post.id,
+      });
+      return this.failTerminalValidation(post, error);
+    }
+    this.logger.warn('Brand Policy check could not run', {
+      isWaiting,
+      postId: post.id,
+    });
+    return createRetryScheduledResult(post.platform ?? '');
   }
 
   /** Keeps an unverifiable provider outcome PUBLISHING (see the deferral). */

@@ -16,6 +16,7 @@ import {
 } from '@api/index';
 import { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
 import type { RecordActivityInput } from '@api/services/activity-recording/activity-recording.types';
+import { BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE } from '@api/services/brand-publish-policy/brand-policy-check.constants';
 import { BeehiivProviderError } from '@api/services/integrations/beehiiv/errors/beehiiv-provider.error';
 import { BeehiivPublisherService } from '@api/services/integrations/publishers/beehiiv-publisher.service';
 import { GhostPublisherService } from '@api/services/integrations/publishers/ghost-publisher.service';
@@ -3296,6 +3297,104 @@ describe('ScheduledPostDeliveryService', () => {
       expect(world.notices).toMatchObject([
         { alert: { channels: ['in_app'] } },
       ]);
+
+      expectFailed(
+        world,
+        SCHEDULED_POST_MISSED_CODE,
+        SCHEDULED_POST_MISSED_MESSAGE,
+      );
+    });
+  });
+
+  describe('a due post whose Policy check could not run', () => {
+    const HELD = new Error(BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE);
+    const retry = async (world: World) =>
+      world.service.retryPolicyCheck(await world.loaded(), HELD);
+
+    it('stays scheduled, says so and is due again later, unsent', async () => {
+      const world = createWorld();
+      const post = world.addPost();
+
+      const result = await retry(world);
+
+      expect(result).toMatchObject({
+        executionState: SCHEDULED,
+        success: false,
+      });
+      expect(post).toMatchObject({
+        retryCount: 0,
+        targetError: {
+          code: 'policy_check_unavailable',
+          isRetryable: true,
+          message: expect.stringContaining('The check runs again at'),
+        },
+        targetExecutionState: SCHEDULED,
+      });
+      expect((post.lastAttemptAt as Date).getTime()).toBeGreaterThan(
+        Date.now(),
+      );
+      expect(world.sent).toEqual([]);
+      expect(world.notices).toEqual([]);
+      expectUntold(world);
+    });
+
+    it.each([
+      ['keeps waiting inside the window', 23 * HOUR, 48 * HOUR, SCHEDULED],
+      ['fails once the window has passed', 25 * HOUR, 48 * HOUR, FAILED],
+      ['starts a new window for a new date', 25 * HOUR, MINUTE, SCHEDULED],
+    ])('%s', async (_name, failedAgo, dueAgo, state) => {
+      const world = createWorld();
+      const failedAt = ago(failedAgo).toISOString();
+      const post = world.addPost({
+        lastAttemptAt: ago(MINUTE),
+        scheduledDate: ago(dueAgo),
+        targetError: {
+          code: 'policy_check_unavailable',
+          failedAt,
+          isRetryable: true,
+          message: 'waiting',
+        },
+      });
+
+      await retry(world);
+
+      expect(post.targetExecutionState).toBe(state);
+      expect(world.sent).toEqual([]);
+      if (state === FAILED) {
+        expectFailed(
+          world,
+          'publish_validation_failed',
+          expect.stringContaining('could not run for 24 hours'),
+        );
+        expect(world.notices).toMatchObject([{ key: ActivityKey.POST_FAILED }]);
+      } else if (dueAgo > failedAgo) {
+        expect(post.targetError).toMatchObject({ failedAt });
+      }
+    });
+
+    it.each([
+      ['has no date the sweep would read', { scheduledDate: null }],
+      [
+        'may already be with its provider',
+        { targetExecutionState: PUBLISHING },
+      ],
+    ])('fails at once when it %s', async (_name, columns) => {
+      const world = createWorld();
+      world.addPost(columns);
+
+      await retry(world);
+
+      expectFailed(world, 'publish_validation_failed', HELD.message);
+    });
+
+    it('is not kept alive when it missed its time long ago', async () => {
+      const world = createWorld();
+      world.addPost({
+        groupId: 'never-a-release',
+        scheduledDate: ago(90 * 24 * HOUR),
+      });
+
+      await retry(world);
 
       expectFailed(
         world,
