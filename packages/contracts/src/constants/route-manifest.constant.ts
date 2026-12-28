@@ -262,10 +262,6 @@ export const ROUTE_MANIFEST_ADMIN_PAGES: readonly RouteManifestAdminPage[] = [
         title: 'Organization Library',
       },
       {
-        path: '/admin/customers/organizations/:id/settings',
-        title: 'Organization Settings',
-      },
-      {
         path: '/admin/customers/organizations/:id/spending',
         title: 'Organization Spending',
       },

@@ -1,9 +1,11 @@
 import { UsersService } from '@api/collections/users/services/users.service';
+import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import {
   returnNotFound,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
+import { ApiKeyScope } from '@genfeedai/contracts';
 import { UserSignupNetworkSerializer } from '@genfeedai/serializers';
 import {
   Controller,
@@ -23,6 +25,7 @@ export class UsersSignupNetworkController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get(':userId/signup-network')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @Header('Cache-Control', 'private, no-store')
   @SetMetadata('roles', ['superadmin'])
   @ApiExcludeEndpoint()

@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import OrganizationDetailPage from './organization-detail-page';
@@ -22,23 +22,27 @@ vi.mock('@contexts/analytics/analytics-context', () => ({
     triggerRefresh: vi.fn(),
   }),
 }));
-vi.mock(
-  '@protected/customers/organizations/hooks/use-organization-settings',
-  () => ({
-    useOrganizationSettings: () => ({
-      error: null,
-      isLoading: false,
-      isRefreshing: false,
-      refresh: vi.fn(),
-      settings: null,
-      updateSettings: vi.fn(),
-    }),
-  }),
-);
+const settingsModal = vi.hoisted(() => ({
+  open: vi.fn(),
+  pageId: null as string | null,
+}));
+vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+  useSettingsModal: () => settingsModal,
+}));
+vi.mock('next/dynamic', () => ({
+  default:
+    () =>
+    ({ organizationName }: { organizationName: string }) => (
+      <p>Settings of {organizationName}</p>
+    ),
+}));
 vi.mock(
   '@protected/customers/organizations/hooks/use-organization-profile',
   () => ({
-    useOrganizationProfile: () => ({ data: null, isLoading: false }),
+    useOrganizationProfile: () => ({
+      data: { name: 'Acme Studio' },
+      isLoading: false,
+    }),
   }),
 );
 vi.mock('@/features/admin/learning/use-learning-report', () => ({
@@ -67,13 +71,20 @@ vi.mock('@ui/primitives/date-range-picker', () => ({ default: () => null }));
 vi.mock('@ui/layout/admin-page-shell/AdminPageShell', () => ({
   default: ({
     children,
+    secondaryActions,
     tabs,
   }: {
     children: ReactNode;
+    secondaryActions?: ReactNode;
     tabs?: { ariaLabel: string; tabs: ShellTab[] };
   }) => {
     shell.tabs = tabs ?? null;
-    return <main>{children}</main>;
+    return (
+      <main>
+        {secondaryActions}
+        {children}
+      </main>
+    );
   },
 }));
 
@@ -89,7 +100,27 @@ describe('OrganizationDetailPage', () => {
       ['learning', '/admin/customers/organizations/org-1/learning'],
       ['library', '/admin/customers/organizations/org-1/library'],
       ['community', '/admin/customers/organizations/org-1/community'],
-      ['settings', '/admin/customers/organizations/org-1/settings'],
     ]);
+  });
+
+  it('opens the settings window from its button on every tab', () => {
+    render(<OrganizationDetailPage activeTab="analytics" />);
+
+    expect(screen.queryByText(/Settings of/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'openSettingsOf' }));
+    expect(settingsModal.open).toHaveBeenCalledWith('customer/apps');
+  });
+
+  it("opens the customer's window from a direct link, never for the person's own settings", () => {
+    settingsModal.pageId = 'customer/features';
+    const { rerender } = render(
+      <OrganizationDetailPage activeTab="analytics" />,
+    );
+    expect(screen.getByText('Settings of Acme Studio')).toBeInTheDocument();
+
+    settingsModal.pageId = 'organization/general';
+    rerender(<OrganizationDetailPage activeTab="analytics" />);
+    expect(screen.queryByText(/Settings of/)).not.toBeInTheDocument();
+    settingsModal.pageId = null;
   });
 });

@@ -13,9 +13,16 @@ const ID_FIELD = /(?:^|[ _-])ids?$|^uuid$/i;
 const PRIVATE_FIELD =
   /token$|secret|password|^authorization$|^authorizationCode$|credentials|^headers$|^uploadUrl$|cursor|^generationHarness$/i;
 const LABELS: Readonly<Record<string, string>> = {
+  actionDetails: 'Details',
+  brandLabel: 'Brand',
+  conversationType: 'Type',
   currentBalance: 'Credits available',
   isOnboardingCompleted: 'Account setup complete',
+  participantHandle: 'Handle',
+  requestedByLabel: 'Requested by',
+  timeRange: 'Period',
   trendPercentage: 'Usage change (%)',
+  unreadCount: 'Unread',
   usage7Days: 'Credits used in the last 7 days',
   usage30Days: 'Credits used in the last 30 days',
 };

@@ -546,20 +546,31 @@ export function createInMemoryTables({
       }
       log.push(...written);
     };
+    /** Adds every row or, when one breaks a unique key, none. */
+    const insertAll = ({ data, skipDuplicates }: Row): Row[] => {
+      const written: UndoLog = [];
+      const added: Row[] = [];
+      try {
+        for (const row of [data].flat() as Row[])
+          if (!(skipDuplicates && findBrokenIndex(name, row)))
+            added.push(insert(name, row, written));
+      } catch (error: unknown) {
+        undoAll(written);
+        throw error;
+      }
+      log.push(...written);
+      return added;
+    };
     return {
       count: async (args: Row) => find(args).length,
       create: async (args: Row) =>
         project(name, insert(name, args.data as Row, log), args),
-      createMany: async (args: Row) => {
-        const rows = [args.data].flat() as Row[];
-        let count = 0;
-        for (const row of rows) {
-          if (args.skipDuplicates && findBrokenIndex(name, row)) continue;
-          insert(name, row, log);
-          count += 1;
-        }
-        return { count };
-      },
+      createMany: async (args: Row) => ({ count: insertAll(args).length }),
+      // Newest first: the order of `RETURNING` is not part of its contract.
+      createManyAndReturn: async (args: Row) =>
+        insertAll(args)
+          .map((row) => project(name, row, args))
+          .reverse(),
       findFirst,
       findFirstOrThrow: findOrThrow,
       findMany: async (args: Row) =>

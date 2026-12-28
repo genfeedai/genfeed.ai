@@ -48,6 +48,11 @@ const RELEASE_FIELDS_SHOWN = new Set([
   'title',
 ]);
 
+const SCHEDULED_RELEASE_FIELDS_SHOWN = new Set([
+  ...RELEASE_FIELDS_SHOWN,
+  'status',
+]);
+
 /** Whether this call schedules posts that a review card shows first. */
 export function isScheduleReviewCall(
   name: string,
@@ -204,7 +209,13 @@ export function scheduleReviewDetails(
       ),
       index,
       settings: [
-        ...fieldLines(record, RELEASE_FIELDS_SHOWN),
+        ...fieldLines(
+          record,
+          // "status: scheduled" under a post that still waits reads as done.
+          record.status === 'scheduled'
+            ? SCHEDULED_RELEASE_FIELDS_SHOWN
+            : RELEASE_FIELDS_SHOWN,
+        ),
         ...targetSettings,
       ],
     };

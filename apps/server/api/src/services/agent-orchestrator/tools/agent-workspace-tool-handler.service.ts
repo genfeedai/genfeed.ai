@@ -411,11 +411,20 @@ export class AgentWorkspaceToolHandler {
     return {
       creditsUsed: 0,
       data: {
+        // A character another organization granted is use-only: its pictures
+        // are not in this Library, so their ids are left out.
         characters: mentions.map((mention) => ({
           description: mention.label,
           handle: mention.handle,
           hasReferenceImage: mention.hasReferenceImage,
+          id: mention.id,
           label: mention.label,
+          ...(mention.isGranted
+            ? {
+                grantedByOrganizationName: mention.grantedByOrganizationName,
+                isGranted: true,
+              }
+            : { pictureAssetIds: mention.referenceIngredientIds }),
         })),
       },
       success: true,

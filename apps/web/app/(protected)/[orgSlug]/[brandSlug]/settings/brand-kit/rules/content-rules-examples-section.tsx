@@ -1,5 +1,6 @@
 import { Label } from '@ui/primitives/label';
 import SettingsSection from '@ui/settings/SettingsSection';
+import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import LazyRichTextEditor from '@/components/editors/LazyRichTextEditor';
 import type { HarnessExamplesSectionProps } from '@/features/settings/props/content-rules.props';
@@ -7,12 +8,12 @@ import {
   harnessEditorHtmlToLines,
   harnessLinesToEditorHtml,
 } from './content-rules-content.helpers';
+import ContentRulesRuleList from './content-rules-rule-list';
 
 export default function ContentRulesExamplesSection({
   draft,
   onListChange,
-  onDraftChange,
-  splitLines,
+  onRuleRowsChange,
 }: HarnessExamplesSectionProps) {
   const translate = useTranslations('pages.brandHarnessSettings');
 
@@ -47,21 +48,16 @@ export default function ContentRulesExamplesSection({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="harness-guardrails">
+        <Text as="h4" size="sm" weight="medium">
           {translate('fields.guardrails.label')}
-        </Label>
+        </Text>
         <p className="text-xs leading-5 text-muted-foreground">
           {translate('fields.guardrails.helper')}
         </p>
-        <LazyRichTextEditor
-          onChange={(html) =>
-            onDraftChange(
-              'guardrails',
-              splitLines(harnessEditorHtmlToLines(html)),
-            )
-          }
-          toolbarMode="minimal"
-          value={harnessLinesToEditorHtml(draft.guardrails)}
+        <ContentRulesRuleList
+          field="guardrails"
+          onChange={onRuleRowsChange}
+          rows={draft.ruleRows.guardrails}
         />
       </div>
     </SettingsSection>

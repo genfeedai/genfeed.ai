@@ -227,6 +227,28 @@ describe('ModelsList', () => {
     expect(mockOpenModal).not.toHaveBeenCalled();
   });
 
+  it("lists a customer's catalog, the models it turned off included", async () => {
+    renderModelsList(PageScope.ORGANIZATION, undefined, {
+      customerOrganizationId: 'customer-1',
+    });
+
+    const customerQuery = {
+      includeDisabled: true,
+      includeRetired: false,
+      isActive: true,
+      organizationId: 'customer-1',
+    };
+    await waitFor(() => {
+      expect(mockFindAllPage).toHaveBeenCalledWith(
+        expect.objectContaining(customerQuery),
+        expect.anything(),
+      );
+      expect(mockFindAllPages).toHaveBeenCalledWith(
+        expect.objectContaining(customerQuery),
+      );
+    });
+  });
+
   it('requests only active models outside the admin scope', async () => {
     renderModelsList();
 

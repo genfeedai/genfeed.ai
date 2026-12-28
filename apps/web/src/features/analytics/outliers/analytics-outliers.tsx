@@ -4,6 +4,11 @@ import { useOptionalAnalyticsContext } from '@genfeedai/contexts/analytics/analy
 import { usePostRepurposeModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { OutlierPerformanceResponse } from '@genfeedai/contracts/interfaces';
+import {
+  multipleBadge,
+  tierVariant,
+  viewsBadge,
+} from '@genfeedai/helpers/analytics/outlier-badges.helper';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
@@ -30,11 +35,6 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { analyticsPostLabel } from '@/features/analytics/components/analytics-post-label';
 import { useOutlierRepurpose } from '@/features/analytics/hooks/use-outlier-repurpose/use-outlier-repurpose';
-import {
-  multipleBadge,
-  tierVariant,
-  viewsBadge,
-} from '@/features/analytics/outliers/outlier-badges';
 import type { AnalyticsOutliersProps } from '@/features/analytics/props/analytics-outliers.props';
 import { useOptionalDiscoveryRemix } from '@/features/research/remix/DiscoveryRemixProvider';
 import OutlierBaselinePanel from './outlier-baseline-panel';

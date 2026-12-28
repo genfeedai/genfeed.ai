@@ -65,7 +65,6 @@ export function buildSignupHarnessProfile(
   dto.scope = 'brand';
   dto.status = 'active';
   dto.isDefault = true;
-  dto.platforms = readStringList(strategy.platforms);
   dto.audience = readStringList(voice.audience);
   dto.guardrails = [
     ...BASELINE_GUARDRAILS,

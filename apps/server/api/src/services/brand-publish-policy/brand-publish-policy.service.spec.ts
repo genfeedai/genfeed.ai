@@ -209,6 +209,41 @@ describe('BrandPublishPolicyService', () => {
     });
   });
 
+  it('checks rules limited to some platforms only on a draft for them', async () => {
+    db.harnessProfile.findMany.mockResolvedValue([
+      {
+        content: {
+          platformRules: {
+            bannedPhrases: [{ platforms: ['twitter'], text: 'thread' }],
+            guardrails: [{ platforms: ['linkedin'], text: 'No emoji' }],
+          },
+        },
+        isDefault: true,
+        status: 'active',
+      },
+    ]);
+    const evaluate = async (platform: string) => {
+      const judge = makeJudge();
+      const input = await makeService(db, judge).buildEvaluation(
+        { ...FACTS, platform },
+        { isJudgeEnabled: true },
+      );
+      return {
+        bannedPhrases: input.policy?.bannedPhrases,
+        guardrails: judge.judge.mock.calls[0]?.[0].guardrails,
+      };
+    };
+
+    await expect(evaluate('twitter')).resolves.toEqual({
+      bannedPhrases: ['synergy', 'thread'],
+      guardrails: ['Do not sound like: a used car advert'],
+    });
+    await expect(evaluate('linkedin')).resolves.toEqual({
+      bannedPhrases: ['synergy'],
+      guardrails: ['No emoji', 'Do not sound like: a used car advert'],
+    });
+  });
+
   it('skips the judge when the Policy and the guardrails list nothing', async () => {
     db.harnessProfile.findMany.mockResolvedValue([]);
     db.brandOsRevision.findFirst.mockResolvedValue({

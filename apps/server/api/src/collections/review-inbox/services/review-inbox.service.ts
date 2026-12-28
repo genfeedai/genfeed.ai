@@ -19,6 +19,11 @@ import type {
 } from '@api/collections/review-inbox/review-inbox.types';
 import { resolveAllowedBrandIds } from '@api/collections/review-inbox/utils/review-inbox-brand-scope.util';
 import {
+  describeScheduledRelease,
+  type ReleaseAccount,
+  releaseCredentialIds,
+} from '@api/collections/review-inbox/utils/scheduled-release-summary.util';
+import {
   RolesGuard,
   type RolesGuardRequest,
 } from '@api/helpers/guards/roles/roles.guard';
@@ -40,6 +45,7 @@ import {
   type IReviewInboxQuestion,
   type IReviewInboxQuestionOption,
   readScheduledReleaseBatch,
+  readScheduledReleases,
 } from '@genfeedai/contracts/interfaces';
 import {
   McpApprovalStatus,
@@ -73,29 +79,25 @@ const REVIEW_GATE_ROLES: MemberRole[] = [
 const DEFAULT_REVIEW_GATE_TIMEOUT_HOURS = 24;
 const MEDIA_ARGUMENT_KEYS = ['mediaUrl', 'imageUrl', 'videoUrl'] as const;
 
-function releaseCredentialIds(release: unknown): string[] {
-  const targets =
-    isRecord(release) && Array.isArray(release.targets) ? release.targets : [];
-  return targets.flatMap((target) =>
-    isRecord(target) ? (readString(target.credentialId) ?? []) : [],
-  );
-}
-
-/** Every brand a week's releases and their channel accounts belong to. */
-function batchBrandIds(
-  batch: readonly unknown[] | null,
-  accountBrandIds: ReadonlyMap<string, string | null>,
+/** Every brand the releases and their channel accounts belong to. */
+function releaseBrandIds(
+  releases: readonly unknown[],
+  accounts: ReadonlyMap<string, ReleaseAccount>,
 ): string[] {
-  return (batch ?? []).flatMap((release) => {
+  return releases.flatMap((release) => {
     const releaseBrandId = isRecord(release)
       ? readString(release.brandId)
       : null;
-    const accounts = releaseCredentialIds(release).flatMap((credentialId) => {
-      const accountBrandId = accountBrandIds.get(credentialId);
-      // An account with no brand is outside every brand-limited member's reach.
-      return accountBrandId === undefined ? [] : [accountBrandId ?? ''];
-    });
-    return releaseBrandId ? [releaseBrandId, ...accounts] : accounts;
+    const accountBrandIds = releaseCredentialIds(release).flatMap(
+      (credentialId) => {
+        const account = accounts.get(credentialId);
+        // An account with no brand is outside every brand-limited member's reach.
+        return account ? [account.brandId ?? ''] : [];
+      },
+    );
+    return releaseBrandId
+      ? [releaseBrandId, ...accountBrandIds]
+      : accountBrandIds;
   });
 }
 
@@ -419,9 +421,7 @@ export class ReviewInboxService {
     );
     const approvals = pending.filter((approval) => !lateIds.has(approval.id));
 
-    const accountBrandIds = allowedBrandIds
-      ? await this.loadBatchAccountBrandIds(organizationId, approvals)
-      : new Map<string, string | null>();
+    const accounts = await this.loadReleaseAccounts(organizationId, approvals);
 
     const isHiddenYoutube = await findHiddenYoutubeCalls(
       this.prisma,
@@ -434,15 +434,23 @@ export class ReviewInboxService {
       // A request for YouTube waits in the app, out of an outside caller's list.
       if (isHiddenYoutube(args)) return [];
       const batch = readScheduledReleaseBatch(approval.toolName, args);
-      const firstRelease = batch && isRecord(batch[0]) ? batch[0] : null;
+      const releases = readScheduledReleases(approval.toolName, args);
+      const firstRelease = isRecord(releases[0]) ? releases[0] : null;
+      const single =
+        !batch && firstRelease
+          ? describeScheduledRelease(firstRelease, accounts)
+          : null;
       const brandId =
-        readString(args.brandId) ?? readString(firstRelease?.brandId);
+        readString(args.brandId) ??
+        readString(firstRelease?.brandId) ??
+        // A single post without a brand goes out under its account's brand.
+        (single ? releaseBrandIds(releases, accounts)[0] || null : null);
       // The row names the first release's brand, but a week may span brands:
       // the review page and the approval check every one, so the row is hidden
       // from a member who may not see any of them.
       const rowBrandIds = [
         ...(brandId ? [brandId] : []),
-        ...batchBrandIds(batch, accountBrandIds),
+        ...releaseBrandIds(releases, accounts),
       ];
       if (
         allowedBrandIds &&
@@ -453,7 +461,7 @@ export class ReviewInboxService {
       const definition = getToolByName(approval.toolName);
       const caption = (
         firstRelease
-          ? [readString(firstRelease.baseContent)]
+          ? [single?.text ?? readString(firstRelease.baseContent)]
           : MCP_APPROVAL_CAPTION_ARGUMENT_KEYS.map((key) =>
               readString(args[key]),
             )
@@ -477,7 +485,9 @@ export class ReviewInboxService {
             details: null,
             title: `Schedule ${batch.length} ${batch.length === 1 ? 'post' : 'posts'}`,
           }
-        : describeMcpApprovalAction(approval.toolName, args);
+        : single
+          ? { details: single.details, title: 'Schedule 1 post' }
+          : describeMcpApprovalAction(approval.toolName, args);
       const details =
         [action.details, quote?.pricingSummary].filter(Boolean).join(' · ') ||
         null;
@@ -679,31 +689,32 @@ export class ReviewInboxService {
     });
   }
 
-  /**
-   * The brand of every channel account a pending week posts to, by account id.
-   * An account with no brand maps to null, which no brand-limited member may see.
-   */
-  private async loadBatchAccountBrandIds(
+  /** The channel accounts the pending scheduling requests post to, by id. */
+  private async loadReleaseAccounts(
     organizationId: string,
     approvals: readonly { arguments: unknown; toolName: string }[],
-  ): Promise<Map<string, string | null>> {
+  ): Promise<Map<string, ReleaseAccount>> {
     const credentialIds = [
       ...new Set(
         approvals.flatMap((approval) =>
-          (
-            readScheduledReleaseBatch(approval.toolName, approval.arguments) ??
-            []
-          ).flatMap(releaseCredentialIds),
+          readScheduledReleases(approval.toolName, approval.arguments).flatMap(
+            releaseCredentialIds,
+          ),
         ),
       ),
     ];
     if (credentialIds.length === 0) return new Map();
     const credentials = await this.prisma.credential.findMany({
-      select: { brandId: true, id: true },
+      select: {
+        brandId: true,
+        externalHandle: true,
+        externalName: true,
+        id: true,
+      },
       where: scopedWhere(organizationId, { id: { in: credentialIds } }),
     });
     return new Map(
-      credentials.map((credential) => [credential.id, credential.brandId]),
+      credentials.map(({ id, ...account }) => [id, account] as const),
     );
   }
 

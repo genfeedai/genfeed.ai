@@ -31,6 +31,7 @@ export class FeaturedWorkflowsController {
   ) {}
 
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'List the pinned Featured workflows in order' })
   async list(): Promise<IFeaturedWorkflowPinsResponse> {
     return { data: await this.featuredWorkflowsService.listPinned() };

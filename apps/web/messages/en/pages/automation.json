@@ -159,11 +159,10 @@
   "agentDetail": {
     "loadOlder": "Load older activity",
     "dailyVideos": {
-      "budget": "Daily budget",
-      "count": "Videos per day",
+      "count": "Videos a day",
       "countOff": "Off",
       "off": "Turn on daily videos to get new ones to approve every day, based on your brand, news and trends.",
-      "on": "Every video waits for your approval. The budget covers everything this agent makes, so a small one means fewer videos that day.",
+      "on": "Every video waits for your approval. A small daily spending limit means fewer videos that day.",
       "saveError": "Could not save the daily video plan",
       "saved": "Daily video plan saved",
       "style": "Style",
@@ -174,7 +173,8 @@
         "product_demo": "Product demo",
         "ugc": "User-generated (UGC)"
       },
-      "title": "Daily videos"
+      "title": "Daily videos",
+      "styleHelp": "The look the videos follow."
     },
     "activate": "Activate",
     "activityDailyReport": "Daily report",
@@ -208,12 +208,22 @@
       "title": "Limits",
       "runs": "Runs",
       "postsPerWeek": "Posts a week",
-      "postsPerDay": "Posts a day",
       "publishedPerWeek": "Published a week",
       "draftsReady": "Drafts kept ready",
-      "videosPerDay": "Videos a day",
       "spendPerDay": "Spending a day",
-      "spendPerWeek": "Spending a week"
+      "spendPerWeek": "Spending a week",
+      "noLimit": "No limit",
+      "runsHelp": "How often the agent starts work.",
+      "postsPerWeekPace": "The agent's own runs make at most {count} a day. Drafts waiting in Approvals count, refused ones do not.",
+      "postsPerWeekHelp": "Drafts waiting in Approvals count, refused ones do not.",
+      "postsPerWeekInvalid": "Enter a whole number from 1 to 100.",
+      "publishedPerWeekHelp": "The most this agent may publish in a week.",
+      "draftsReadyHelp": "Drafts the agent keeps waiting for review.",
+      "spendPerDayHelp": "Covers everything this agent makes.",
+      "spendPerDayCapped": "Your organization holds each agent to {amount} a day.",
+      "spendPerWeekHelp": "Changing the daily amount sets this to 7 times that amount.",
+      "saved": "Limit saved",
+      "saveError": "Could not save this limit"
     },
     "latestReport": "Latest report",
     "loadError": "Could not load this agent.",
@@ -249,20 +259,18 @@
     "untitledPost": "Untitled post",
     "usage": "Usage",
     "publishing": {
-      "title": "Earned auto-publish",
-      "enable": "Earn auto-publish per platform",
+      "title": "Publishing",
+      "enable": "Earn auto-publish",
       "confirm": "Lets this agent publish on a platform without your review once it earns it",
-      "threshold": "Approvals to graduate",
-      "progressTitle": "Platform progress",
+      "threshold": "Approvals needed",
       "choosePlatform": "Add a platform to this agent to track its progress.",
       "approvalStreak": "{count}/{requiredApprovals} approvals in a row",
-      "approvalStreakLabel": "{platform} progress toward auto-publish",
       "graduated": "Publishes on its own",
-      "reviewRequired": "Review required",
-      "graduationRequirements": "A graduated platform still needs the brand's auto-publish setting, a connected account and every publishing check to pass. Editing or rejecting a draft sends that platform back to review.",
-      "off": "Auto-publish is off, so every draft waits for review.",
+      "reviewRequired": "Every draft waits for your review.",
       "saved": "Auto-publish settings saved",
-      "saveError": "Could not save auto-publish settings"
+      "saveError": "Could not save auto-publish settings",
+      "enableHelp": "A platform can publish by itself after enough approvals in a row. It still needs the brand's auto-publish setting, a connected account and every publishing check to pass.",
+      "thresholdHelp": "Editing or refusing a draft sends that platform back to review."
     },
     "opportunityPanel": {
       "expectedTraffic": "Expected traffic",
@@ -455,7 +463,8 @@
     },
     "templateDefault": "Template default:",
     "title": "Bound workflow",
-    "unbound": "Use template default / unbound"
+    "unbound": "Use template default / unbound",
+    "workflow": "Workflow"
   },
   "workflowExecutions": {
     "cancel": "Cancel",

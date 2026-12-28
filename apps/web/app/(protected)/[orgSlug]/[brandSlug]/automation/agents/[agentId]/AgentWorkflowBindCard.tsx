@@ -1,11 +1,10 @@
-import { ButtonSize, ButtonVariant, CardGap } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useDraft } from '@hooks/utils/use-draft/use-draft';
 import type { AgentStrategy } from '@services/automation/agent-strategies.service';
 import { AgentStrategiesService } from '@services/automation/agent-strategies.service';
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
-import Card from '@ui/card/Card';
 import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
@@ -16,6 +15,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
+import SettingsRow from '@ui/settings/SettingsRow';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
@@ -141,93 +142,74 @@ export default function AgentWorkflowBindCard({
   const currentTemplate = strategy.preferredWorkflowTemplateId;
 
   return (
-    <Card gap={CardGap.LG}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0 flex-1 space-y-2">
-          <h3 className="text-sm font-semibold text-foreground">
-            {translate('title')}
-          </h3>
-          <p className="text-xs text-foreground/60">
+    <SettingsSection title={translate('title')}>
+      <SettingsRow
+        description={
+          <>
             {translate('description')}
-          </p>
-          {currentTemplate && !strategy.preferredWorkflowId ? (
-            <p className="text-xs text-foreground/50">
-              {translate('templateDefault')}{' '}
-              <span className="font-medium text-foreground">
-                {currentTemplate}
-              </span>
-            </p>
-          ) : null}
-          <Select
-            value={selectedId || CLEAR_BINDING}
-            onValueChange={(id) => {
-              setSelectedId(id);
-              const choice = options.find((option) => option.id === id);
-              if (choice) setPicked(choice);
-            }}
-            disabled={isLoading || isSaving}
-          >
-            <SelectTrigger aria-label="Select workflow to bind">
-              <SelectValue
-                placeholder={
-                  isLoading ? 'Loading workflows…' : 'Select a workflow'
-                }
-              />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={CLEAR_BINDING}>
-                {translate('unbound')}
+            {currentTemplate && !strategy.preferredWorkflowId
+              ? ` ${translate('templateDefault')} ${currentTemplate}`
+              : null}
+          </>
+        }
+        htmlFor="agent-bound-workflow"
+        label={translate('workflow')}
+      >
+        <Select
+          value={selectedId || CLEAR_BINDING}
+          onValueChange={(id) => {
+            setSelectedId(id);
+            const choice = options.find((option) => option.id === id);
+            if (choice) setPicked(choice);
+          }}
+          disabled={isLoading || isSaving}
+        >
+          <SelectTrigger className="w-full" id="agent-bound-workflow">
+            <SelectValue
+              placeholder={
+                isLoading ? 'Loading workflows…' : 'Select a workflow'
+              }
+            />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={CLEAR_BINDING}>
+              {translate('unbound')}
+            </SelectItem>
+            {selectedId && selectedId !== CLEAR_BINDING && !current && (
+              <SelectItem value={selectedId}>{selectedLabel}</SelectItem>
+            )}
+            {options.map((option) => (
+              <SelectItem key={option.id} value={option.id}>
+                {option.label}
               </SelectItem>
-              {selectedId && selectedId !== CLEAR_BINDING && !current && (
-                <SelectItem value={selectedId}>{selectedLabel}</SelectItem>
-              )}
-              {options.map((option) => (
-                <SelectItem key={option.id} value={option.id}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {error && (
-            <Button
-              variant={ButtonVariant.GHOST}
-              onClick={retry}
-              label={translate('retry')}
-            />
-          )}
-          {(page > 1 || hasNextPage) && (
-            <PaginationStepper
-              hasNext={hasNextPage}
-              hasPrevious={page > 1}
-              isDisabled={isLoading || isSaving}
-              onNext={() => changePage(page + 1)}
-              onPrevious={() => changePage(page - 1)}
-              previousLabel={translate('previous')}
-              nextLabel={translate('next')}
-              status={pager('library.pageStatus', { page, pages })}
-            />
-          )}
-        </div>
-      </div>
-
-      <div className="space-y-2 border-t border-foreground/10 pt-3">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h4 className="text-sm font-medium text-foreground">
-              {translate('overrides.title')}
-            </h4>
-            <p className="text-xs text-foreground/50">
-              {translate('overrides.description')}
-            </p>
-          </div>
+            ))}
+          </SelectContent>
+        </Select>
+        {error && (
           <Button
-            label="Add row"
-            size={ButtonSize.SM}
-            variant={ButtonVariant.SECONDARY}
-            disabled={isSaving}
-            onClick={() => setOverrides((prev) => [...prev, newOverrideRow()])}
+            variant={ButtonVariant.GHOST}
+            onClick={retry}
+            label={translate('retry')}
           />
-        </div>
+        )}
+        {(page > 1 || hasNextPage) && (
+          <PaginationStepper
+            hasNext={hasNextPage}
+            hasPrevious={page > 1}
+            isDisabled={isLoading || isSaving}
+            onNext={() => changePage(page + 1)}
+            onPrevious={() => changePage(page - 1)}
+            previousLabel={translate('previous')}
+            nextLabel={translate('next')}
+            status={pager('library.pageStatus', { page, pages })}
+          />
+        )}
+      </SettingsRow>
+      <SettingsRow
+        description={translate('overrides.description')}
+        isStacked
+        label={translate('overrides.title')}
+      >
         <div className="space-y-2">
           {overrides.map((row, index) => (
             <div
@@ -278,17 +260,23 @@ export default function AgentWorkflowBindCard({
             </div>
           ))}
         </div>
-      </div>
-
-      <div className="flex justify-end">
-        <Button
-          label={isSaving ? 'Saving…' : 'Save binding'}
-          size={ButtonSize.SM}
-          variant={ButtonVariant.DEFAULT}
-          disabled={isLoading || isSaving}
-          onClick={() => void handleSave()}
-        />
-      </div>
-    </Card>
+        <div className="flex justify-between gap-2 pt-1.5">
+          <Button
+            label="Add row"
+            size={ButtonSize.SM}
+            variant={ButtonVariant.SECONDARY}
+            disabled={isSaving}
+            onClick={() => setOverrides((prev) => [...prev, newOverrideRow()])}
+          />
+          <Button
+            label={isSaving ? 'Saving…' : 'Save binding'}
+            size={ButtonSize.SM}
+            variant={ButtonVariant.DEFAULT}
+            disabled={isLoading || isSaving}
+            onClick={() => void handleSave()}
+          />
+        </div>
+      </SettingsRow>
+    </SettingsSection>
   );
 }

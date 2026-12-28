@@ -42,6 +42,7 @@ export class WaitlistController {
   ) {}
 
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'List waitlist entries' })
   async list(@Query() query: ListWaitlistQueryDto, @Req() request: Request) {
     try {

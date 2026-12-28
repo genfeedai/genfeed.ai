@@ -343,6 +343,7 @@ export class OrganizationsSettingsController {
   }
 
   @Get(':organizationId/settings/byok')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @AllowTargetOrganizationMembership()
   @SetMetadata('roles', ['superadmin', MemberRole.OWNER, MemberRole.ADMIN])
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -363,6 +364,7 @@ export class OrganizationsSettingsController {
   }
 
   @Get(':organizationId/settings/byok/:provider')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @AllowTargetOrganizationMembership()
   @SetMetadata('roles', ['superadmin', MemberRole.OWNER, MemberRole.ADMIN])
   @ApiParam({ enum: ByokProvider, name: 'provider', type: String })

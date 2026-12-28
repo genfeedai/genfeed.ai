@@ -97,6 +97,7 @@ export class AiInfluencerController {
   }
 
   @Get('posts')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'List generated AI influencer posts' })
   async listPosts(@Query() query: ListPostsQueryDto) {
     try {

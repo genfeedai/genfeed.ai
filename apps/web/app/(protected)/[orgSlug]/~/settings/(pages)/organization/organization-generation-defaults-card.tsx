@@ -15,6 +15,7 @@ import RetiredModelAlert from '@/components/models/RetiredModelAlert';
 import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
 import { useEnabledTextModelOptions } from '@/features/models/hooks/useEnabledTextModelOptions';
 import { useRetiredModels } from '@/features/models/hooks/useRetiredModels';
+import { useCanManageOrganization } from '@/features/settings/access/use-can-manage-organization';
 import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 import { resolveMultiOrgField } from '@/features/settings/modal/multi-org-settings.util';
 import {
@@ -45,6 +46,8 @@ export default function OrganizationGenerationDefaultsCard() {
     'pages.organizationSettings.generationDefaults',
   );
 
+  const translateSettings = useTranslations('common.settings');
+  const canManage = useCanManageOrganization();
   const notifications = NotificationsService.getInstance();
   const { organizationId } = useBrand();
   const { refresh, settings } = useOrganization();
@@ -260,7 +263,10 @@ export default function OrganizationGenerationDefaultsCard() {
   );
 
   return (
-    <SettingsSection title={translate('generationDefaults')}>
+    <SettingsSection
+      description={canManage ? undefined : translateSettings('adminOnly')}
+      title={translate('generationDefaults')}
+    >
       <div className="flex flex-col gap-10">
         <UnsavedChanges isDirty={dirtyFields.size > 0} />
         {isAllOrganizations
@@ -272,6 +278,7 @@ export default function OrganizationGenerationDefaultsCard() {
         <OrganizationGenerationDefaultsTextSection
           textModelOptions={textModelOptions}
           values={defaults}
+          isReadOnly={!canManage}
           mixedFields={textMixedFields}
           onChange={updateField}
         />
@@ -279,6 +286,7 @@ export default function OrganizationGenerationDefaultsCard() {
         <OrganizationGenerationDefaultsMediaSection
           models={mediaModels}
           values={defaults}
+          isReadOnly={!canManage}
           mixedFields={mediaMixedFields}
           onChange={updateField}
         />
@@ -287,23 +295,25 @@ export default function OrganizationGenerationDefaultsCard() {
           {translate('brandLevelDefaultsCanOverride')}
         </p>
 
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            onClick={() => {
-              handleSave().catch((error) => {
-                logger.error(
-                  'Failed to save organization generation defaults',
-                  error,
-                );
-              });
-            }}
-            isDisabled={isSaving}
-            withWrapper={false}
-          >
-            {isSaving ? 'Saving...' : 'Save Generation Defaults'}
-          </Button>
-        </div>
+        {canManage ? (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              onClick={() => {
+                handleSave().catch((error) => {
+                  logger.error(
+                    'Failed to save organization generation defaults',
+                    error,
+                  );
+                });
+              }}
+              isDisabled={isSaving}
+              withWrapper={false}
+            >
+              {isSaving ? 'Saving...' : 'Save Generation Defaults'}
+            </Button>
+          </div>
+        ) : null}
       </div>
     </SettingsSection>
   );

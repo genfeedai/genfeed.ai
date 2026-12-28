@@ -4,6 +4,7 @@ import type {
   IWinnerPost,
   WinnerSignalEvidence,
 } from '@genfeedai/contracts/interfaces';
+import { tierVariant } from '@genfeedai/helpers/analytics/outlier-badges.helper';
 import { formatNumberWithCommas } from '@helpers/formatting/format/format.helper';
 import type { TableAction, TableColumn } from '@props/ui/display/table.props';
 import Table from '@ui/display/table/Table';
@@ -13,7 +14,6 @@ import { MetaLine } from '@ui/typography/meta-line';
 import { Repeat2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
-import { tierVariant } from '@/features/analytics/outliers/outlier-badges';
 import type { AnalyticsWinnersTableProps } from '@/features/analytics/props/analytics-winners-table.props';
 import { useOptionalDiscoveryRemix } from '@/features/research/remix/DiscoveryRemixProvider';
 import { useClientPagination } from '@/hooks/data/pagination/use-client-pagination/use-client-pagination';

@@ -85,7 +85,7 @@ describe('review result follow-ups', () => {
     expect(
       requireUiAction(result.nextActions, 'completion_summary_card')
         .summaryText,
-    ).toContain('1 workflow review gate is waiting for a decision.');
+    ).toContain('1 workflow run waits for a decision.');
   });
 
   it('still lists the inbox when review gates cannot be loaded', async () => {

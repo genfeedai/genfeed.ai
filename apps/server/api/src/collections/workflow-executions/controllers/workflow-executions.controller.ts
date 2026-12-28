@@ -191,6 +191,7 @@ export class WorkflowExecutionsController {
   }
 
   @Get('admin/failures')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RolesDecorator('superadmin')
   @ApiOperation({ summary: 'List agent failures across organizations' })
   async findAdminFailures(

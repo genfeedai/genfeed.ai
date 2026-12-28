@@ -224,8 +224,15 @@ vi.mock('@ui/primitives/select', () => ({
   SelectValue: () => null,
 }));
 
+const access = vi.hoisted(() => ({ canManage: true }));
+
+vi.mock('@/features/settings/access/use-can-manage-organization', () => ({
+  useCanManageOrganization: () => access.canManage,
+}));
+
 describe('OrganizationGenerationDefaultsCard', () => {
   beforeEach(() => {
+    access.canManage = true;
     vi.clearAllMocks();
     mocks.retiredKeys = {};
     mocks.organizationId = 'org-1';
@@ -418,5 +425,20 @@ describe('OrganizationGenerationDefaultsCard', () => {
     render(<OrganizationGenerationDefaultsCard />);
 
     expect(screen.queryByText(/was retired/)).not.toBeInTheDocument();
+  });
+
+  it('keeps every default readable but offers no change to a member who cannot save', () => {
+    access.canManage = false;
+    render(<OrganizationGenerationDefaultsCard />);
+
+    const controls = screen.getAllByRole('combobox');
+    expect(controls).toHaveLength(11);
+    for (const control of controls) expect(control).toBeDisabled();
+    expect(
+      screen.queryByRole('button', { name: 'Save Generation Defaults' }),
+    ).toBeNull();
+    expect(
+      screen.getByText('Only owners and admins can change these settings.'),
+    ).toBeVisible();
   });
 });

@@ -120,6 +120,10 @@ function createWorkflowEngineAdapterForTest(
     ),
     dependency(17),
     dependency(19),
+    undefined,
+    undefined,
+    undefined,
+    dependency(19),
   );
   const lipSync = new WorkflowLipSyncExecutorRegistrarService(
     helper,

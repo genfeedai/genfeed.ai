@@ -17,6 +17,7 @@ import {
   PostDraftGenerationService,
 } from '@api/collections/posts/services/post-draft-generation.service';
 import { extractPostGenerationLabel } from '@api/collections/posts/services/post-generation-text.util';
+import { readGeneratedHooks } from '@api/collections/posts/services/post-hook-text.util';
 import { PostThreadGenerationService } from '@api/collections/posts/services/post-thread-generation.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import type { TextDispatch } from '@api/collections/posts/services/text-dispatch.types';
@@ -51,10 +52,6 @@ import {
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-
-const JSON_ARRAY_PATTERN = /\[[\s\S]*\]/;
-const LIST_NUMBER_PREFIX_PATTERN = /^\d+[.)]\s*/;
-const EDGE_QUOTES_PATTERN = /^["']|["']$/g;
 
 /**
  * Identity fields threaded through the generation pipeline. Derived from
@@ -433,33 +430,20 @@ Requirements:
       byokApiKeyOverride,
     );
 
-    let hooks: string[] = [];
-    try {
-      // Try to parse JSON from the response
-      const jsonMatch = result.match(JSON_ARRAY_PATTERN);
-      if (jsonMatch) {
-        hooks = JSON.parse(jsonMatch[0]);
-      }
-    } catch {
-      // Fallback: split by newlines and clean up
-      hooks = result
-        .split('\n')
-        .map((line: string) =>
-          line
-            .replace(LIST_NUMBER_PREFIX_PATTERN, '')
-            .replace(EDGE_QUOTES_PATTERN, '')
-            .trim(),
-        )
-        .filter((line: string) => line.length > 10)
-        .slice(0, count);
+    const hooks = readGeneratedHooks(result).slice(0, count);
+    if (hooks.length === 0) {
+      this.logger.warn(
+        `Hook generation returned no hooks for platform ${dto.platform} (model ${modelKey})`,
+      );
+      throw new ServiceUnavailableException(
+        'The AI returned no hooks for this topic. Try again.',
+      );
     }
 
-    const returnedHooks = hooks.slice(0, count);
-
     return {
-      hooks: returnedHooks,
+      hooks,
       metadata: {
-        count: returnedHooks.length,
+        count: hooks.length,
         generatedAt: new Date().toISOString(),
         platform: dto.platform,
         topic: dto.topic,

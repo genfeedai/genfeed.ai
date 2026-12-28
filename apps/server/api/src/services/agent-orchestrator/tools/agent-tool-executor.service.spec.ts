@@ -519,7 +519,7 @@ describe('AgentToolExecutorService', () => {
     const postAnalyticsService = {
       getPostAnalyticsSummary: vi.fn().mockResolvedValue({
         avgEngagementRate: 6.4,
-        platforms: {},
+        platforms: { twitter: { totalViews: 1200 } },
         totalComments: 18,
         totalLikes: 92,
         totalSaves: 0,
@@ -3391,6 +3391,41 @@ describe('AgentToolExecutorService', () => {
     ]);
   });
 
+  it('says the numbers are unavailable when no platform reported on the post', async () => {
+    const { ingredientsService, postAnalyticsService, postsService, service } =
+      createService();
+    ingredientsService.findOne.mockResolvedValue({
+      brandId: testId('brandanalytics'),
+      category: 'video',
+      id: testId('ingredientunmeasured'),
+    });
+    postsService.findAll.mockResolvedValue({
+      docs: [{ id: testId('postunmeasured') }],
+    });
+    postAnalyticsService.getPostAnalyticsSummary.mockResolvedValueOnce({
+      avgEngagementRate: 0,
+      platforms: {},
+      totalComments: 0,
+      totalLikes: 0,
+      totalSaves: 0,
+      totalShares: 0,
+      totalViews: 0,
+    });
+
+    const result = await service.executeTool(
+      'get_analytics',
+      { contentId: testId('ingredientunmeasured') },
+      { organizationId: testId('org'), userId: testId('user') },
+    );
+
+    expect(result.data).toMatchObject({
+      message: expect.stringContaining('unavailable'),
+      metricsAvailable: false,
+      summary: null,
+    });
+    expect(result.nextActions).toBeUndefined();
+  });
+
   it('rejects direct post analytics outside the validated brand scope', async () => {
     const {
       agentScopeContextService,
@@ -5212,6 +5247,7 @@ describe('AgentToolExecutorService', () => {
       items: [
         {
           id: testId('reviewitem'),
+          caption: 'Spring menu <b>launch</b>',
           format: 'image',
           platform: 'instagram',
           reviewDecision: undefined,
@@ -5255,18 +5291,26 @@ describe('AgentToolExecutorService', () => {
     expect(result.nextActions).toEqual([
       expect.objectContaining({
         id: `review-queue-${testId('batchreview')}`,
-        outcomeBullets: [
-          'Instagram · image · unset',
-          'LinkedIn · image · approved',
+        items: [
+          expect.objectContaining({
+            details: ['Image', 'Being made'],
+            href: expect.stringContaining(testId('reviewitem')),
+            platform: 'instagram',
+            title: 'Spring menu launch',
+          }),
+          expect.objectContaining({
+            details: ['Image', 'Approved'],
+            platform: 'linkedin',
+            title: 'No caption yet',
+          }),
         ],
         primaryCta: {
           href: `/publishing/approvals/${testId('batchreview')}?filter=ready`,
           label: 'Open reviews',
         },
         status: 'completed',
-        summaryText:
-          'Loaded 2 items from this batch. 0 items are ready for review right now.',
-        title: 'Reviews loaded',
+        summaryText: '2 posts in this batch, 0 ready for review.',
+        title: 'Posts to review',
         type: 'completion_summary_card',
       }),
     ]);
@@ -5317,6 +5361,7 @@ describe('AgentToolExecutorService', () => {
       10,
     );
     expect(result.data).toMatchObject({
+      note: 'That Turbo run id was not valid, so this is the full queue.',
       pendingCount: 1,
       readyCount: 2,
       scope: 'brand',
@@ -5326,13 +5371,11 @@ describe('AgentToolExecutorService', () => {
         href: '/publishing/approvals?filter=ready',
         label: 'Open reviews',
       },
-      title: 'Reviews loaded',
+      items: [{ details: ['Image'], title: 'Ready for review' }],
+      summaryText: '2 posts ready for review and 1 still being made.',
+      title: 'Posts to review',
       type: 'completion_summary_card',
     });
-    expect(
-      requireUiAction(result.nextActions, 'completion_summary_card')
-        .summaryText,
-    ).toContain('ignored an invalid Turbo run id');
   });
 
   it('loads the review inbox when get_review_queue is called without a turboRunId', async () => {
@@ -5457,7 +5500,7 @@ describe('AgentToolExecutorService', () => {
     );
   });
 
-  it('should return a completion summary card when get_trends finds cached trends', async () => {
+  it('returns the live topics as chips when there is no outlier post', async () => {
     const { service, trendsService } = createService();
     const updatedAt = new Date(Date.now() - 2 * 3_600_000);
 
@@ -5528,18 +5571,19 @@ describe('AgentToolExecutorService', () => {
     expect(result.nextActions).toEqual([
       expect.objectContaining({
         id: expect.stringMatching(/^trends-tiktok-/),
-        outcomeBullets: [
-          'Founder confession hooks · score 91',
-          'Behind-the-scenes product build · score 78',
-        ],
+        emptyText:
+          'No post to show yet. These topics are moving on TikTok now.',
+        posts: [],
         primaryCta: {
           href: '/discovery/trends?source=trends&relevance=market',
           label: 'Open trends',
         },
-        status: 'completed',
-        summaryText: 'Found 2 cached TikTok topics.',
-        title: 'TikTok trends loaded',
-        type: 'completion_summary_card',
+        title: 'Trends on TikTok',
+        topics: [
+          { label: 'Founder confession hooks', platform: 'tiktok' },
+          { label: 'Behind-the-scenes product build', platform: 'tiktok' },
+        ],
+        type: 'post_list_card',
       }),
     ]);
   });
@@ -5589,19 +5633,17 @@ describe('AgentToolExecutorService', () => {
     expect(result.nextActions).toEqual([
       expect.objectContaining({
         id: expect.stringMatching(/^trends-youtube-/),
-        outcomeBullets: [
-          'YouTube cached corpus returned 0 trends',
-          'Live fetch fallback is disabled for this tool',
-        ],
-        summaryText:
-          'No cached topics matched. Open Trends to review filters and source coverage.',
-        title: 'YouTube trends unavailable',
-        type: 'completion_summary_card',
+        emptyText:
+          'Nothing new in the last 24 hours. Open trends to change the niche or the platform.',
+        posts: [],
+        title: 'Trends on YouTube',
+        topics: [],
+        type: 'post_list_card',
       }),
     ]);
   });
 
-  it('should return an empty-state completion summary card when get_trends finds no cached trends', async () => {
+  it('returns an empty trends card when there is no post and no topic', async () => {
     const { service, trendsService } = createService();
 
     trendsService.getTrends.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
@@ -5641,19 +5683,16 @@ describe('AgentToolExecutorService', () => {
     expect(result.nextActions).toEqual([
       expect.objectContaining({
         id: expect.stringMatching(/^trends-tiktok-/),
-        outcomeBullets: [
-          'TikTok cached corpus returned 0 trends',
-          'Live fetch fallback is disabled for this tool',
-        ],
+        emptyText:
+          'Nothing new in the last 24 hours. Open trends to change the niche or the platform.',
+        posts: [],
         primaryCta: {
           href: '/discovery/trends?source=trends&relevance=market',
           label: 'Open trends',
         },
-        status: 'completed',
-        summaryText:
-          'No cached topics matched. Open Trends to review filters and source coverage.',
-        title: 'TikTok trends unavailable',
-        type: 'completion_summary_card',
+        title: 'Trends on TikTok',
+        topics: [],
+        type: 'post_list_card',
       }),
     ]);
   });

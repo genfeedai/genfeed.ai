@@ -112,6 +112,15 @@ export interface CuratedActionCatalogEntry {
  */
 export const CURATED_ACTION_CATALOG = [
   {
+    annotationHint: 'non-destructive-write',
+    category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
+    mutationPolicy: 'direct',
+    name: 'add_character_pictures',
+    surfaces: ['mcp'],
+    toolset: 'content',
+  },
+  {
     category: 'other',
     mutationPolicy: 'approval-required',
     name: 'add_first_comment',
@@ -148,7 +157,7 @@ export const CURATED_ACTION_CATALOG = [
     name: 'analyze_performance',
     surfaces: ['agent', 'mcp'],
     toolset: 'analytics',
-    uiActionType: 'analytics_snapshot_card',
+    uiActionType: 'post_list_card',
   },
   {
     annotationHint: 'destructive',
@@ -1403,7 +1412,7 @@ export const CURATED_ACTION_CATALOG = [
     name: 'get_trends',
     surfaces: ['agent', 'mcp'],
     toolset: 'insights',
-    uiActionType: 'trending_topics_card',
+    uiActionType: 'post_list_card',
   },
   {
     category: 'analytics',
@@ -1877,6 +1886,17 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'social-inbox',
   },
   {
+    annotationHint: 'destructive',
+    category: 'content',
+    isMcpAgentConfirmed: true,
+    mcpApproval: 'removal',
+    mcpBrandRequiredWhenMultiple: true,
+    mutationPolicy: 'approval-required',
+    name: 'remove_character_picture',
+    surfaces: ['mcp'],
+    toolset: 'content',
+  },
+  {
     category: 'content',
     mcpBrandRequiredWhenMultiple: true,
     mutationPolicy: 'direct',
@@ -1917,6 +1937,15 @@ export const CURATED_ACTION_CATALOG = [
     name: 'render_dashboard',
     surfaces: ['agent'],
     toolset: 'ui',
+  },
+  {
+    annotationHint: 'non-destructive-write',
+    category: 'content',
+    mcpBrandRequiredWhenMultiple: true,
+    mutationPolicy: 'direct',
+    name: 'reorder_character_pictures',
+    surfaces: ['mcp'],
+    toolset: 'content',
   },
   {
     category: 'other',

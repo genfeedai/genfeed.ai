@@ -25,12 +25,6 @@ export interface ExpertPositioningDraftResult {
   score: IExpertPositioningScore;
 }
 
-function readStringList(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === 'string')
-    : [];
-}
-
 /**
  * Expert Path positioning: persists interview answers as typed brand memory
  * and turns them into a scored harness profile draft.
@@ -122,7 +116,6 @@ export class ExpertPositioningService {
       answers,
       brandId: brand.id,
       brandLabel: brand.label?.trim() || 'Brand',
-      platforms: readStringList(readRecord(agentConfig.strategy).platforms),
       score,
       voice: readRecord(agentConfig.voice),
     });

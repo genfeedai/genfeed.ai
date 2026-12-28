@@ -18,4 +18,3 @@ export {
 } from '@genfeedai/agent/services/agent-api-error';
 export type { AgentApiConfig } from '@genfeedai/agent/services/agent-base-api.service';
 export { AgentBaseApiService } from '@genfeedai/agent/services/agent-base-api.service';
-export { AgentStrategyApiService } from '@genfeedai/agent/services/agent-strategy-api.service';

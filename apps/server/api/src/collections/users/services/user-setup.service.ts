@@ -271,7 +271,7 @@ export class UserSetupService {
     userId: string,
   ): Promise<OrganizationDocument | null> {
     const membership = await this.membersService.findOneSelect(
-      { isActive: true, userId: userId },
+      { isActive: true, organization: { isDeleted: false }, userId },
       { organizationId: true },
     );
 

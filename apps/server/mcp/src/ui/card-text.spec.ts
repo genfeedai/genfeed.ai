@@ -219,7 +219,7 @@ describe('tool result text', () => {
         },
       ]),
     ).toBe(
-      '- Winter · Actions: Click: value 3 · Ctr: 0.0123 · Currency: EUR · Spend: 12.3456',
+      '- Winter · Actions: Click: value 3 · CTR: 0.0123 · Currency: EUR · Spend: 12.3456',
     );
   });
 

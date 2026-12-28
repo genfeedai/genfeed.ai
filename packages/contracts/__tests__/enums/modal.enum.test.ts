@@ -3,8 +3,8 @@ import { ModalEnum } from '../../src/enums/modal.enum';
 
 describe('modal.enum', () => {
   describe('ModalEnum', () => {
-    it('should have 57 members', () => {
-      expect(Object.values(ModalEnum)).toHaveLength(57);
+    it('should have 56 members', () => {
+      expect(Object.values(ModalEnum)).toHaveLength(56);
     });
 
     it('should have correct values', () => {
@@ -62,7 +62,6 @@ describe('modal.enum', () => {
       expect(ModalEnum.UPLOAD).toBe('modal-upload');
       expect(ModalEnum.UPGRADE_PROMPT).toBe('modal-upgrade-prompt');
       expect(ModalEnum.WORKFLOW).toBe('modal-workflow');
-      expect(ModalEnum.EDIT_SETTING).toBe('modal-edit-setting');
     });
   });
 });

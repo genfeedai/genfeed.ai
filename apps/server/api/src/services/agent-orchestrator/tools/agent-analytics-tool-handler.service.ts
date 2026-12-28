@@ -19,6 +19,7 @@ import {
 import { AgentPublishToolHandler } from '@api/services/agent-orchestrator/tools/agent-publish-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
+import { toOutlierWorkedItem } from '@api/services/agent-orchestrator/tools/outlier-worked-item.util';
 import { OrganicSearchService } from '@api/services/integrations/google-search-console/services/organic-search.service';
 import { PostVisibility } from '@genfeedai/contracts';
 import {
@@ -55,6 +56,9 @@ type AgentOrganizationOverview = {
   totalPosts?: number;
   totalViews?: number;
 };
+
+const NO_METRICS_MESSAGE =
+  'No numbers have been collected for this post yet, so its analytics are unavailable.';
 
 /**
  * Analytics tools extracted from AgentToolExecutorService per #519.
@@ -296,12 +300,17 @@ export class AgentAnalyticsToolHandler {
       ctx.organizationId,
     );
     const postId = publishedPost?.id ? String(publishedPost.id) : undefined;
-    const postSummary = postId
+    const measuredPost = postId
       ? await this.postAnalyticsService.getPostAnalyticsSummary(
           postId,
           ctx.organizationId,
         )
       : null;
+    // A post no platform has reported on has no numbers, not zeros.
+    const postSummary =
+      measuredPost && Object.keys(measuredPost.platforms).length > 0
+        ? measuredPost
+        : null;
 
     if (!postSummary && !articleSummary) {
       return {
@@ -511,7 +520,12 @@ export class AgentAnalyticsToolHandler {
       return {
         creditsUsed: 0,
         success: true,
-        data: { postId, metricsAvailable: false, summary: null },
+        data: {
+          postId,
+          message: NO_METRICS_MESSAGE,
+          metricsAvailable: false,
+          summary: null,
+        },
       };
     }
     const metrics = this.buildEngagementMetrics(summary);
@@ -674,12 +688,26 @@ export class AgentAnalyticsToolHandler {
         resolvedPostId,
         ctx.organizationId,
       );
+      if (!Object.keys(summary.platforms).length) {
+        return {
+          creditsUsed: 0,
+          data: {
+            contentId,
+            message: NO_METRICS_MESSAGE,
+            metricsAvailable: false,
+            postId: resolvedPostId,
+            summary: null,
+          },
+          success: true,
+        };
+      }
       const metrics = this.buildEngagementMetrics(summary);
 
       return {
         creditsUsed: 0,
         data: {
           contentId,
+          metricsAvailable: true,
           postId: resolvedPostId,
           summary,
         },
@@ -847,28 +875,7 @@ export class AgentAnalyticsToolHandler {
       platform: listed,
       ...(type ? { type } : {}),
     });
-    return posts.map((post) => ({
-      author: {
-        ...(post.creator.avatarUrl
-          ? { avatarUrl: post.creator.avatarUrl }
-          : {}),
-        handle: post.creator.handle,
-        ...(post.creator.displayName ? { name: post.creator.displayName } : {}),
-      },
-      ...(post.comments === null ? {} : { comments: post.comments }),
-      ...(post.coverUrl ? { coverUrl: post.coverUrl } : {}),
-      id: post.id,
-      ...(post.likes === null ? {} : { likes: post.likes }),
-      multiple: post.outlierRatio,
-      platform: post.platform,
-      postedAt: post.publishedAt.toISOString(),
-      ...(post.saves === null ? {} : { saves: post.saves }),
-      ...(post.shares === null ? {} : { shares: post.shares }),
-      source: 'outlier' as const,
-      title: post.captionExcerpt || `@${post.creator.handle}`,
-      url: post.url,
-      views: post.views,
-    }));
+    return posts.map(toOutlierWorkedItem);
   }
 
   async listOutlierPosts(
