@@ -233,6 +233,104 @@ describe('BrandContentRulesPage', () => {
     );
   });
 
+  describe('platforms per rule', () => {
+    const founderProfile = {
+      guardrails: ['No hype'],
+      id: 'profile-1',
+      isDefault: true,
+      label: 'Acme Founder Voice',
+      platforms: ['linkedin'],
+      platformRules: {
+        guardrails: [{ platforms: ['linkedin'], text: 'No emoji' }],
+      },
+      scope: 'founder',
+      status: 'active',
+    };
+
+    it('limits one rule to a platform and keeps the others everywhere', async () => {
+      mocks.findForBrand.mockResolvedValue([founderProfile]);
+      mocks.updateProfile.mockResolvedValue(founderProfile);
+      render(<BrandContentRulesPage />, { wrapper: queryClientWrapper() });
+
+      expect(await screen.findByLabelText('Guardrails 1')).toHaveValue(
+        'No hype',
+      );
+      expect(
+        screen.getByRole('button', {
+          name: 'Platforms for Guardrails 1: All platforms',
+        }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', {
+          name: 'Platforms for Guardrails 2: LinkedIn',
+        }),
+      ).toBeInTheDocument();
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Add rule to Banned Phrases' }),
+      );
+      fireEvent.change(screen.getByLabelText('Banned Phrases 1'), {
+        target: { value: 'thread' },
+      });
+      const trigger = screen.getByRole('button', {
+        name: 'Platforms for Banned Phrases 1: All platforms',
+      });
+      trigger.focus();
+      fireEvent.keyDown(trigger, { key: 'Enter' });
+      fireEvent.click(
+        await screen.findByRole('menuitemcheckbox', { name: 'TikTok' }),
+      );
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Save content rules' }),
+      );
+
+      await waitFor(() => expect(mocks.updateProfile).toHaveBeenCalledOnce());
+      const [, payload] = mocks.updateProfile.mock.calls[0] ?? [];
+      expect(payload).toMatchObject({
+        guardrails: ['No hype'],
+        platformRules: {
+          bannedPhrases: [{ platforms: ['tiktok'], text: 'thread' }],
+          guardrails: [{ platforms: ['linkedin'], text: 'No emoji' }],
+          lineRules: [],
+        },
+        platforms: ['linkedin'],
+        scope: 'founder',
+        voice: { bannedPhrases: [] },
+      });
+      expect(payload).not.toHaveProperty('ruleRows');
+    });
+
+    it('turns a pasted list into a rule per line and drops a removed one', async () => {
+      mocks.findForBrand.mockResolvedValue([founderProfile]);
+      mocks.updateProfile.mockResolvedValue(founderProfile);
+      render(<BrandContentRulesPage />, { wrapper: queryClientWrapper() });
+
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Remove Guardrails 1' }),
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Add rule to Line Rules' }),
+      );
+      fireEvent.paste(screen.getByLabelText('Line Rules 1'), {
+        clipboardData: { getData: () => 'Short lines\n\nNo filler\n' },
+      });
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Save content rules' }),
+      );
+
+      await waitFor(() =>
+        expect(mocks.updateProfile).toHaveBeenCalledWith(
+          'profile-1',
+          expect.objectContaining({
+            guardrails: [],
+            structure: { lineRules: ['Short lines', 'No filler'] },
+          }),
+        ),
+      );
+    });
+  });
+
   it('shows the positioning scorecard with the weakest dimension when the profile has been scored', async () => {
     mocks.findForBrand.mockResolvedValue([
       {

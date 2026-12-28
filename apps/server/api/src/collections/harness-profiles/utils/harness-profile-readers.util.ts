@@ -1,3 +1,4 @@
+import { seedRuleKey } from '@api/services/harness/harness-profile-seed.util';
 import { readRecordOrEmpty as readRecord } from '@api/shared/utils/object/read-record-or-empty.util';
 import { ReviewRejectionReason } from '@genfeedai/contracts';
 import type {
@@ -7,7 +8,10 @@ import type {
   IExpertPositioningScore,
   IHarnessAvoidFeedbackEntry,
   IHarnessGoodFeedbackEntry,
+  IHarnessPlatformRule,
+  IHarnessProfilePlatformRules,
 } from '@genfeedai/contracts/interfaces';
+import { isRuleForPlatform } from '@genfeedai/harness';
 import { readString } from '@genfeedai/utils/data/extract.util';
 
 const EXPERT_POSITIONING_DIMENSION_KEYS: readonly ExpertPositioningDimensionKey[] =
@@ -186,6 +190,51 @@ export function readPositioning(
     version: 1,
     weakestDimension: record.weakestDimension,
   };
+}
+
+function readPlatformRuleList(value: unknown): IHarnessPlatformRule[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.flatMap((item) => {
+    const record = readRecord(item);
+    const text = readString(record.text)?.trim();
+    const platforms = mergeUnique(readStringArray(record.platforms));
+    return text && platforms.length > 0 ? [{ platforms, text }] : [];
+  });
+}
+
+export function readPlatformRules(
+  value: unknown,
+): Required<IHarnessProfilePlatformRules> {
+  const record = readRecord(value);
+  return {
+    bannedPhrases: readPlatformRuleList(record.bannedPhrases),
+    guardrails: readPlatformRuleList(record.guardrails),
+    lineRules: readPlatformRuleList(record.lineRules),
+  };
+}
+
+/** The limited rules that count for content on `platform`. */
+export function selectPlatformRules(
+  rules: readonly IHarnessPlatformRule[] | undefined,
+  platform: string | undefined,
+): string[] {
+  return (rules ?? [])
+    .filter((rule) => isRuleForPlatform(rule.platforms, platform))
+    .map((rule) => rule.text);
+}
+
+/**
+ * Drops the lines a person limited to some platforms from the list that
+ * applies everywhere, so a repeated seed or interview cannot widen them again.
+ */
+export function withoutLimitedRules(
+  lines: readonly string[],
+  limited: readonly IHarnessPlatformRule[],
+): string[] {
+  const limitedKeys = new Set(limited.map((rule) => seedRuleKey(rule.text)));
+  return lines.filter((line) => !limitedKeys.has(seedRuleKey(line)));
 }
 
 export function mergeUnique(...lists: (string[] | undefined)[]): string[] {

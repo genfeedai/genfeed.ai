@@ -60,6 +60,23 @@ export interface IHarnessProfileSeedRules extends IHarnessProfileRules {
   guardrails?: string[];
 }
 
+/** A rule that applies only to content for the platforms it names. */
+export interface IHarnessPlatformRule {
+  platforms: string[];
+  text: string;
+}
+
+/**
+ * The rules limited to some platforms, by the list they belong to. A rule
+ * that applies everywhere stays in `guardrails`, `structure.lineRules` or
+ * `voice.bannedPhrases`, so a line is in one of the two places, never both.
+ */
+export interface IHarnessProfilePlatformRules {
+  bannedPhrases?: IHarnessPlatformRule[];
+  guardrails?: IHarnessPlatformRule[];
+  lineRules?: IHarnessPlatformRule[];
+}
+
 export interface IHarnessProfileExamples {
   good?: string[];
   avoid?: string[];
@@ -115,6 +132,7 @@ export interface IHarnessProfile extends IBaseEntity {
   status: HarnessProfileStatus;
   isDefault: boolean;
   platforms: string[];
+  platformRules?: IHarnessProfilePlatformRules;
   handles: Record<string, string>;
   audience: string[];
   thesis: IHarnessProfileThesis;

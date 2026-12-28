@@ -4,6 +4,34 @@ import type {
   IHarnessProfile,
 } from '@genfeedai/contracts/interfaces';
 
+/** The fields whose lines can each be limited to some platforms. */
+export type HarnessRuleField = 'bannedPhrases' | 'guardrails' | 'lineRules';
+
+/** One rule as it is edited; no platforms means it applies everywhere. */
+export interface HarnessRuleRow {
+  id: string;
+  platforms: string[];
+  text: string;
+}
+
+export type HarnessRuleRows = Record<HarnessRuleField, HarnessRuleRow[]>;
+
+/** What the page edits: the rule rows stand in for the lists they are saved to. */
+export type ContentRulesDraft = ICreateHarnessProfilePayload & {
+  ruleRows: HarnessRuleRows;
+};
+
+export type HarnessRuleRowsChange = (
+  field: HarnessRuleField,
+  rows: HarnessRuleRow[],
+) => void;
+
+export interface HarnessRuleListProps {
+  field: HarnessRuleField;
+  onChange: HarnessRuleRowsChange;
+  rows: HarnessRuleRow[];
+}
+
 type HarnessDraftChange = <Key extends keyof IHarnessProfile>(
   key: Key,
   value: IHarnessProfile[Key],
@@ -29,11 +57,14 @@ export interface HarnessIdentitySectionProps {
 }
 
 export interface HarnessStructureSectionProps {
-  draft: ICreateHarnessProfilePayload;
+  draft: ContentRulesDraft;
+  onRuleRowsChange: HarnessRuleRowsChange;
   onListChange: HarnessListChange;
 }
 
 export interface HarnessDeliverySectionProps {
+  bannedPhraseRows: HarnessRuleRow[];
+  onRuleRowsChange: HarnessRuleRowsChange;
   voice: IHarnessProfile['voice'] | undefined;
   onVoiceChange: HarnessVoiceChange;
   splitLines: HarnessSplitLines;
@@ -45,10 +76,9 @@ export interface HarnessThesisSectionProps {
 }
 
 export interface HarnessExamplesSectionProps {
-  draft: ICreateHarnessProfilePayload;
+  draft: ContentRulesDraft;
+  onRuleRowsChange: HarnessRuleRowsChange;
   onListChange: HarnessListChange;
-  onDraftChange: HarnessDraftChange;
-  splitLines: HarnessSplitLines;
 }
 
 export interface HarnessPositioningScorecardProps {

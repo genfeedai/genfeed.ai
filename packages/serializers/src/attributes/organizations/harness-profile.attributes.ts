@@ -11,6 +11,7 @@ export const harnessProfileAttributes = createEntityAttributes([
   'status',
   'isDefault',
   'platforms',
+  'platformRules',
   'handles',
   'audience',
   'thesis',

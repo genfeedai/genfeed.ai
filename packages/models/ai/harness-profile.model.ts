@@ -14,6 +14,7 @@ export class HarnessProfile implements IHarnessProfile {
   public status: IHarnessProfile['status'] = 'active';
   public isDefault = false;
   public platforms: string[] = [];
+  public platformRules?: IHarnessProfile['platformRules'];
   public handles: Record<string, string> = {};
   public audience: string[] = [];
   public thesis: IHarnessProfile['thesis'] = {};
