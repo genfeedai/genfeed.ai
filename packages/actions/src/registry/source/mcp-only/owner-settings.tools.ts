@@ -87,7 +87,6 @@ export const MCP_OWNER_SETTINGS_TOOLS: SourceTool[] = [
             isVerifyVideoEnabled: bool,
             isVoiceControlEnabled: bool,
             isWatermarkEnabled: bool,
-            isWhitelabelEnabled: bool,
             quotaInstagram: { type: 'number' },
             quotaTiktok: { type: 'number' },
             quotaTwitter: { type: 'number' },

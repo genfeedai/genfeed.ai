@@ -50,7 +50,6 @@ export interface IWebhookDeliveryStatus {
 
 export interface IOrganizationSetting extends IBaseEntity {
   isFirstLogin?: boolean;
-  isWhitelabelEnabled: boolean;
   isVoiceControlEnabled: boolean;
 
   isNotificationsDiscordEnabled: boolean;
