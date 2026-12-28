@@ -135,7 +135,6 @@ export const settleReward = traced(
       const destination = pinnedDestination ?? fallbackDestination;
       if (
         !destination ||
-        !code.isActive ||
         code.isDeleted ||
         reward.referral.status !== ReferralStatus.ACTIVE
       ) {
