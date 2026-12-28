@@ -679,6 +679,14 @@ function Frame({ children }: { readonly children: ReactNode }) {
   );
 }
 
+let dock: ReturnType<typeof useAgentDock> = null;
+let panel: ReturnType<typeof useSidePanel> = null;
+function Probe() {
+  dock = useAgentDock();
+  panel = useSidePanel();
+  return null;
+}
+
 const activeTab = () =>
   screen.getByRole('tab', { selected: true }).getAttribute('aria-label');
 
@@ -1534,14 +1542,6 @@ describe('UniversalWorkspaceShell', () => {
   });
 
   describe('side panel', () => {
-    let dock: ReturnType<typeof useAgentDock> = null;
-    let panel: ReturnType<typeof useSidePanel> = null;
-    function Probe() {
-      dock = useAgentDock();
-      panel = useSidePanel();
-      return null;
-    }
-
     const frame = (children: ReactNode = null) => (
       <Frame>
         <UniversalWorkspaceShell agentApiService={agentApiService}>

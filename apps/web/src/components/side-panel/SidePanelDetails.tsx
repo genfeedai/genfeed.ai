@@ -41,13 +41,16 @@ export default function SidePanelDetails({ tool }: { tool?: ReactNode }) {
             SHELL_PANEL_TOOLBAR_CLASS,
             'justify-between',
             selection?.hasOwnTitle &&
-              'hidden has-[[data-testid=side-panel-actions]:not(:empty)]:flex',
+              'hidden has-[[data-testid=context-sidebar-header-actions]:not(:empty)]:flex',
           )}
           data-testid="side-panel-details-title"
         >
           {selection && !selection.hasOwnTitle ? (
             <div className="min-w-0">
-              <h2 className="truncate text-sm font-medium text-foreground">
+              <h2
+                className="truncate text-sm font-medium text-foreground"
+                data-testid="context-sidebar-title"
+              >
                 {selection.title}
               </h2>
               {selection.subtitle ? (
@@ -60,7 +63,7 @@ export default function SidePanelDetails({ tool }: { tool?: ReactNode }) {
           <ContextSidebarHeaderOutlet
             className="ml-auto flex shrink-0 items-center gap-1 empty:hidden"
             target={target}
-            testId="side-panel-actions"
+            testId="context-sidebar-header-actions"
           />
         </div>
         <ContextSidebarOutlet

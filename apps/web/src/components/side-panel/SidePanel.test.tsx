@@ -58,24 +58,26 @@ vi.mock('@/components/shell/use-notification-inbox', () => ({
 }));
 
 // Stand in for the real tabs: each says which brand it loads for.
-function fakeTab(name: string) {
-  return function FakeTab() {
-    const [brand] = useState(app.brandId);
-    return (
-      <div>
-        <p>{`${name} of ${brand}`}</p>
-        <label>
-          Search
-          <input />
-        </label>
-      </div>
-    );
-  };
+function FakeTab({ name }: { readonly name: string }) {
+  const [brand] = useState(app.brandId);
+  return (
+    <div>
+      <p>{`${name} of ${brand}`}</p>
+      <label>
+        Search
+        <input />
+      </label>
+    </div>
+  );
 }
-vi.mock('./tabs/AssetsTab', () => ({ default: fakeTab('Assets') }));
-vi.mock('./tabs/PostTab', () => ({ default: fakeTab('Posts') }));
+vi.mock('./tabs/AssetsTab', () => ({
+  default: () => <FakeTab name="Assets" />,
+}));
+vi.mock('./tabs/PostTab', () => ({
+  default: () => <FakeTab name="Posts" />,
+}));
 vi.mock('./tabs/NotificationsTab', () => ({
-  default: fakeTab('Notifications'),
+  default: () => <FakeTab name="Notifications" />,
 }));
 
 function stubViewport(isCompact: boolean) {

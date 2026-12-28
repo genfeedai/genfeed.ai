@@ -158,7 +158,7 @@ test.describe('Workspace — deep interactions', () => {
     await expect
       .poll(() => new URL(authenticatedPage.url()).searchParams.get('taskId'))
       .toBe('workspace-task-review-1');
-    await authenticatedPage.getByTestId('topbar-context-toggle').click();
+    await authenticatedPage.getByTestId('topbar-side-panel-toggle').click();
     await expect
       .poll(() => new URL(authenticatedPage.url()).searchParams.get('taskId'))
       .toBeNull();

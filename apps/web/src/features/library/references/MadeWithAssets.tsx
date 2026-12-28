@@ -19,6 +19,8 @@ import ReferenceSection, {
 } from './ReferenceSection';
 import { useCharacterAssets } from './use-character-assets';
 
+const WHITESPACE = /\s+/;
+
 const TILE_CLASS =
   'relative block aspect-[4/5] w-full overflow-hidden rounded-md bg-tertiary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
@@ -36,7 +38,7 @@ export default function MadeWithAssets({
   const { openIngredientSidebar } = useIngredientSidebar();
   const { data, isError, isPending, refetch } = useCharacterAssets(characterId);
   const assets = data?.items ?? [];
-  const firstName = label.trim().split(/\s+/)[0] ?? label;
+  const firstName = label.trim().split(WHITESPACE)[0] ?? label;
 
   return (
     <ReferenceSection

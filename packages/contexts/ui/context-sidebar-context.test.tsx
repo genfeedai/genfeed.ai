@@ -94,6 +94,32 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function PickingPage() {
+  const [selection, setSelection] = useState<ContextSidebarSelection | null>(
+    null,
+  );
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setSelection({ ...ASSET, origin: 'automatic' })}
+      >
+        page picks
+      </button>
+      <button
+        type="button"
+        onClick={() => setSelection({ ...ASSET, origin: 'user' })}
+      >
+        person picks
+      </button>
+      <ContextSidebarPanel selection={selection}>
+        <p>asset detail</p>
+      </ContextSidebarPanel>
+    </>
+  );
+}
+
 describe('ContextSidebarPanel', () => {
   it('renders nothing without the shell provider', () => {
     render(
@@ -346,33 +372,9 @@ describe('ContextSidebarPanel', () => {
   });
 
   it('keeps a held automatic selection closed, but opens one a person picks', () => {
-    function Page() {
-      const [selection, setSelection] =
-        useState<ContextSidebarSelection | null>(null);
-
-      return (
-        <>
-          <button
-            type="button"
-            onClick={() => setSelection({ ...ASSET, origin: 'automatic' })}
-          >
-            page picks
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelection({ ...ASSET, origin: 'user' })}
-          >
-            person picks
-          </button>
-          <ContextSidebarPanel selection={selection}>
-            <p>asset detail</p>
-          </ContextSidebarPanel>
-        </>
-      );
-    }
     render(
       <Shell>
-        <Page />
+        <PickingPage />
       </Shell>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'hold automatic' }));

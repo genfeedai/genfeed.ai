@@ -16,7 +16,7 @@ vi.mock('@/components/shell/TopbarAppsMenu', () => ({
   default: () => <button data-testid="topbar-apps-menu" type="button" />,
 }));
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import {
   type ButtonHTMLAttributes,
   cloneElement,
