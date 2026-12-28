@@ -228,6 +228,46 @@ describe('catalog REST handlers — video', () => {
     expect(result.content[0].text).toContain('1,200');
   });
 
+  it('shows the card of the channels the video was posted to', async () => {
+    const { client, registry } = build();
+    client.executeAgentTool.mockResolvedValueOnce({
+      data: { channels: [] },
+      nextActions: [
+        {
+          description: 'Across all channels: 1K views.',
+          id: 'content-analytics-video-1',
+          posts: [
+            {
+              id: 'a',
+              platform: 'instagram',
+              source: 'own',
+              title: 'Morning routine',
+              views: 900,
+            },
+            {
+              id: 'b',
+              platform: 'tiktok',
+              source: 'own',
+              title: 'Morning routine',
+              views: 100,
+            },
+          ],
+          title: 'Content analytics',
+          type: 'post_list_card',
+        },
+      ],
+      success: true,
+    });
+
+    const result = await callTool(registry, 'get_video_analytics', {
+      videoId: 'video-1',
+    });
+
+    expect(result.content[0].text).toContain('Across all channels: 1K views.');
+    expect(result.content[0].text).toContain('Instagram');
+    expect(result.content[0].text).toContain('TikTok');
+  });
+
   it('says a failed read failed instead of showing zeros', async () => {
     const { client, registry } = build();
     client.executeAgentTool.mockRejectedValueOnce(

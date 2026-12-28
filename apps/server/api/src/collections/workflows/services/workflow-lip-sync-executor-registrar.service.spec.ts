@@ -132,16 +132,16 @@ function setup(options: {
   };
   new WorkflowLipSyncExecutorRegistrarService(
     generationKindsWithOff(),
-    helper as unknown as Arguments[0],
-    fundingService as unknown as Arguments[1],
-    { generatePhotoAvatarVideo: photo } as unknown as Arguments[2],
-    { runModel } as unknown as Arguments[3],
-    files as unknown as Arguments[4],
+    helper as unknown as Arguments[1],
+    fundingService as unknown as Arguments[2],
+    { generatePhotoAvatarVideo: photo } as unknown as Arguments[3],
+    { runModel } as unknown as Arguments[4],
+    files as unknown as Arguments[5],
     {
       isAuthorizedMediaDeliveryEnabled:
         options.isAuthorizedMediaDeliveryEnabled ?? false,
-    } as unknown as Arguments[5],
-    options.issuer as unknown as Arguments[6],
+    } as unknown as Arguments[6],
+    options.issuer as unknown as Arguments[7],
   ).register({
     registerExecutor: (name: string, handler: NodeExecutor) =>
       handlers.set(name, handler),

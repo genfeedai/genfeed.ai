@@ -8,6 +8,7 @@ import {
   MEDIA_OFFER_INPUTS,
   mapMediaOfferInput,
 } from '@api/collections/models/utils/media-offer-input.util';
+import { adaptReplicateGptImageRequest } from '@api/collections/models/utils/replicate-gpt-image-offer.util';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
 import {
   HEYGEN_VIDEO_OFFER,
@@ -126,6 +127,12 @@ export function mapProviderOfferInput(
   const fliqSeedream = adaptFliqSeedreamRequest(offer?.endpoint, request);
   if (fliqSeedream === null) return null;
   if (fliqSeedream) request = fliqSeedream;
+  const replicateGptImage = adaptReplicateGptImageRequest(
+    offer?.endpoint,
+    request,
+  );
+  if (replicateGptImage === null) return null;
+  if (replicateGptImage) request = replicateGptImage;
   const properties = schema.properties;
   const input: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(request.providerInput ?? {})) {

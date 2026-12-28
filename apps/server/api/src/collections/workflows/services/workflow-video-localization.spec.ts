@@ -77,16 +77,16 @@ describe('Text-to-speech workflow input ports', () => {
     };
     new WorkflowMediaGenerationExecutorRegistrarService(
       generationKindsWithOff(),
-      helper as unknown as Arguments[0],
-      { log: vi.fn() } as unknown as Arguments[1],
+      helper as unknown as Arguments[1],
+      { log: vi.fn() } as unknown as Arguments[2],
       new WorkflowMediaProviderPlanService(
-        helper as unknown as Arguments[0],
-        { log: vi.fn() } as unknown as Arguments[1],
+        helper as unknown as Arguments[1],
+        { log: vi.fn() } as unknown as Arguments[2],
         personasServiceStub(),
         undefined,
         undefined,
       ),
-      { generateAndUploadAudio } as unknown as Arguments[3],
+      { generateAndUploadAudio } as unknown as Arguments[4],
       undefined,
       undefined,
       undefined,

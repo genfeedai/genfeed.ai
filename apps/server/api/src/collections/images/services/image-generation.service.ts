@@ -63,7 +63,6 @@ import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builde
 import { buildImageGenerationContext } from '@api/services/prompt-enhancement/media-generation-context.util';
 import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { RouterService } from '@api/services/router/router.service';
-import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { IngredientCompletionService } from '@api/shared/services/poll-until/ingredient-completion.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
@@ -112,7 +111,6 @@ export class ImageGenerationService {
   private readonly constructorName: string = String(this.constructor.name);
 
   constructor(
-    private readonly generationKinds: GenerationKindAccessService,
     private readonly brandsService: BrandsService,
     private readonly admissionService: ImageGenerationAdmissionService,
     private readonly ingredientCompletionService: IngredientCompletionService,
@@ -253,10 +251,7 @@ export class ImageGenerationService {
     editing?: ImageEditingContext,
   ): Promise<JsonApiSingleResponse> {
     if (createImageDto.model?.startsWith('crun/')) {
-      await this.generationKinds.assertGenerationKindAllowed(
-        user.organizationId,
-        'image',
-      );
+      await this.admissionService.assertImagesAllowed(user.organizationId);
       return this.imageGenerationProviderDispatchService.generateCrunQuoted(
         user,
         createImageDto,
@@ -315,10 +310,7 @@ export class ImageGenerationService {
       editing,
     );
     if (accepted) return accepted;
-    await this.generationKinds.assertGenerationKindAllowed(
-      user.organizationId,
-      'image',
-    );
+    await this.admissionService.assertImagesAllowed(user.organizationId);
     const {
       brandReferences,
       generationHarness,

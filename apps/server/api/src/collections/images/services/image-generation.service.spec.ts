@@ -441,17 +441,17 @@ function createWorld(quotes?: ModelCreditQuoteService) {
   );
   const service = new ImageGenerationService(
     {
-      assertGenerationKindAllowed: (organizationId, ...kinds) =>
-        generationKindsWithOff(...world.kindsOff).assertGenerationKindAllowed(
-          organizationId,
-          ...kinds,
-        ),
-    } as GenerationKindAccessService,
-    {
       findOne: findIn(brands),
       resolveBrandKitAssets: async () => world.brandKit,
     } as never,
     new ImageGenerationAdmissionService(
+      {
+        assertGenerationKindAllowed: (organizationId, ...kinds) =>
+          generationKindsWithOff(...world.kindsOff).assertGenerationKindAllowed(
+            organizationId,
+            ...kinds,
+          ),
+      } as GenerationKindAccessService,
       { findOne: findIn(assets) } as never,
       configService as never,
       new ImageGenerationCreditsService(

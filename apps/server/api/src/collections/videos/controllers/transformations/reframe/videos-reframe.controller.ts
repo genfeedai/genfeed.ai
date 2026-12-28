@@ -55,7 +55,6 @@ import type { JsonApiSingleResponse } from '@genfeedai/contracts/interfaces';
 import { IngredientSerializer } from '@genfeedai/serializers';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
-import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { getUserRoomName } from '@libs/websockets/room-name.util';
 import {
   Body,
@@ -73,8 +72,6 @@ import {
 @Controller('videos')
 @OrganizationModule('playground')
 export class VideosReframeController {
-  private readonly constructorName = String(this.constructor.name);
-
   constructor(
     private readonly generationKinds: GenerationKindAccessService,
     private readonly activityRecorder: ActivityRecorderService,
@@ -131,7 +128,6 @@ export class VideosReframeController {
     @CurrentUser() user: User,
     @Body() createVideoDto: CreateVideoDto,
   ): Promise<JsonApiSingleResponse> {
-    let url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     await this.generationKinds.assertGenerationKindAllowed(
       user.organizationId,
       'video',
@@ -242,7 +238,6 @@ export class VideosReframeController {
       userId: user.id,
     });
 
-    url = 'ReplicateService reframeVideo';
     await this.dispatchReframe({
       createVideoDto,
       ingredientData,
@@ -252,7 +247,7 @@ export class VideosReframeController {
       request,
       targetHeight,
       targetWidth,
-      url,
+      url: 'ReplicateService reframeVideo',
       user,
       websocketUrl,
     });

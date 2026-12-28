@@ -227,23 +227,22 @@ export class VideosLipSyncController {
         );
       }
 
-      if (error instanceof HttpException) {
-        throw error;
-      }
-
-      const errorWithMessage = error as { message?: string };
-      throw new HttpException(
-        {
-          detail:
-            errorWithMessage.message ||
-            'An error occurred while generating lip-sync video',
-          title: 'Lip-sync video generation failed',
-        },
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
+      throw this.lipSyncFailure(error);
     } finally {
       if (billing) await this.avatarBilling.releasePool(billing);
     }
+  }
+
+  private lipSyncFailure(error: unknown): HttpException {
+    if (error instanceof HttpException) return error;
+    const { message } = error as { message?: string };
+    return new HttpException(
+      {
+        detail: message || 'An error occurred while generating lip-sync video',
+        title: 'Lip-sync video generation failed',
+      },
+      HttpStatus.INTERNAL_SERVER_ERROR,
+    );
   }
 
   private async resolveImageIngredient(

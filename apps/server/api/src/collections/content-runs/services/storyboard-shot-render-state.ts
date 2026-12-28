@@ -18,8 +18,6 @@ import { z } from 'zod';
  * and the latest render of each shot and stage are never pruned.
  */
 export const SHOT_RENDER_JOURNAL_CAPACITY = 64;
-/** A dispatch that left no placeholder for this long never reached a provider. */
-export const SHOT_RENDER_ABANDONED_MS = 10 * 60_000;
 /** The longest video prompt a render journals and sends. */
 export const SHOT_RENDER_PROMPT_MAX_CHARACTERS = 8_000;
 

@@ -218,6 +218,7 @@ function mapOfficialTweet(tweet: {
   >;
   contentType?: 'image' | 'tweet' | 'video';
   mediaUrls?: string[];
+  compactVideoUrl?: string;
   thumbnailUrl?: string;
   id: string;
   text: string;
@@ -269,6 +270,9 @@ function mapOfficialTweet(tweet: {
     ...(tweet.quotedPostId ? { quotedPostId: tweet.quotedPostId } : {}),
     isRepost: tweet.isRetweet,
     ...(tweet.language ? { language: tweet.language } : {}),
+    ...(tweet.compactVideoUrl
+      ? { compactVideoUrl: tweet.compactVideoUrl }
+      : {}),
     mediaUrls: tweet.mediaUrls,
     metrics: tweet.metrics,
     platform: SocialSourcePlatform.TWITTER,

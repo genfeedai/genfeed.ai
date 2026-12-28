@@ -272,7 +272,8 @@
       "tier": "Palier",
       "typical": "Publication typique",
       "post": "Publication",
-      "views": "Vues"
+      "views": "Vues",
+      "format": "Format"
     },
     "remix": "Remixer pour ma marque",
     "searchLabel": "Rechercher des outliers",
@@ -315,6 +316,69 @@
       "micro": "De 10 k à 100 k abonnés",
       "mid": "De 100 k à 1 M d’abonnés",
       "nano": "Moins de 10 k abonnés"
+    },
+    "formats": {
+      "title": "Formats",
+      "format": "Format",
+      "intro": "Comment sont faites les meilleures vidéos. L’IA a regardé {count, plural, one {# vidéo} other {# vidéos}} de cette liste. Un format apparaît dès que 3 créateurs différents l’ont utilisé.",
+      "sparse": "Pas assez de données. Aucun format n’apparaît chez {count} créateurs différents avec ces filtres.",
+      "notAnalysed": "Non analysée",
+      "notAnalysedDetail": "Non analysée. La vidéo n’a pas pu être lue, il n’y a donc ni format ni analyse.",
+      "seen": "Vu dans la vidéo",
+      "opening": "Ouverture",
+      "pacing": "Rythme",
+      "guess": "Pourquoi cela peut marcher",
+      "guessNote": "Cette partie est une supposition de l’IA, pas une cause mesurée.",
+      "types": {
+        "talking_head": {
+          "name": "Face caméra",
+          "description": "Une personne parle à la caméra"
+        },
+        "tutorial": {
+          "name": "Tutoriel",
+          "description": "Des étapes dans l’ordre jusqu’au résultat"
+        },
+        "list": {
+          "name": "Liste",
+          "description": "Des éléments distincts, l’un après l’autre"
+        },
+        "demo": {
+          "name": "Démo",
+          "description": "Un produit ou un outil en action"
+        },
+        "before_after": {
+          "name": "Avant et après",
+          "description": "Deux états comparés"
+        },
+        "skit": {
+          "name": "Sketch",
+          "description": "Une courte scène jouée"
+        },
+        "interview": {
+          "name": "Interview",
+          "description": "Une personne interroge, une autre répond"
+        },
+        "reaction": {
+          "name": "Réaction",
+          "description": "Une personne réagit à un autre clip"
+        },
+        "day_in_life": {
+          "name": "Une journée type",
+          "description": "Les moments d’une journée dans l’ordre"
+        },
+        "voiceover_footage": {
+          "name": "Voix off",
+          "description": "Une voix sur des images, sans montrer qui parle"
+        },
+        "text_on_screen": {
+          "name": "Texte à l’écran",
+          "description": "Le texte porte le message, sans parole"
+        },
+        "other": {
+          "name": "Autre",
+          "description": "Aucun des formats de la liste"
+        }
+      }
     }
   }
 }

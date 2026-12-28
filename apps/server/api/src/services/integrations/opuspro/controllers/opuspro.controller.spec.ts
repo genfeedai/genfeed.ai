@@ -1,6 +1,8 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { OpusProController } from '@api/services/integrations/opuspro/controllers/opuspro.controller';
 import { OpusProService } from '@api/services/integrations/opuspro/services/opuspro.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { HttpStatus } from '@nestjs/common';
@@ -43,6 +45,10 @@ describe('OpusProController', () => {
       providers: [
         { provide: OpusProService, useValue: opusProService },
         { provide: LoggerService, useValue: loggerService },
+        {
+          provide: GenerationKindAccessService,
+          useValue: generationKindsWithOff(),
+        },
       ],
     }).compile();
 
