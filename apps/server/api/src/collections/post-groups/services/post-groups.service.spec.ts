@@ -135,7 +135,7 @@ type MockPostTarget = {
 
 describe('PostGroupsService', () => {
   let service: PostGroupsService;
-  let credits: { checkOrganizationCreditsAvailable: ReturnType<typeof vi.fn> };
+  let credits: { getOrganizationCreditsBalance: ReturnType<typeof vi.fn> };
   let postLifecycleService: { transition: ReturnType<typeof vi.fn> };
   let postPublishQueueService: { enqueue: ReturnType<typeof vi.fn> };
   let publishApprovalsService: {
@@ -231,7 +231,7 @@ describe('PostGroupsService', () => {
       },
     };
     credits = {
-      checkOrganizationCreditsAvailable: vi.fn().mockResolvedValue(true),
+      getOrganizationCreditsBalance: vi.fn().mockResolvedValue(1000),
     };
     postPublishQueueService = {
       enqueue: vi.fn().mockResolvedValue('target-1'),
