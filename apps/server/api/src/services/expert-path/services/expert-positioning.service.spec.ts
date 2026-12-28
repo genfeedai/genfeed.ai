@@ -157,10 +157,9 @@ describe('ExpertPositioningService', () => {
       ).not.toHaveBeenCalled();
     });
 
-    it('scores the answers, builds the draft from agentConfig.voice/strategy.platforms, and upserts it', async () => {
+    it('scores the answers, builds the draft from agentConfig.voice, and upserts it', async () => {
       brandDelegate.findFirst.mockResolvedValue({
         agentConfig: {
-          strategy: { platforms: ['tiktok', 'linkedin'] },
           voice: {
             audience: ['founders'],
             bannedPhrases: ['synergy'],
@@ -217,7 +216,6 @@ describe('ExpertPositioningService', () => {
         answers,
         brandId: 'brand-1',
         brandLabel: 'Acme Co',
-        platforms: ['tiktok', 'linkedin'],
         score: expectedScore,
         voice: {
           audience: ['founders'],
@@ -243,7 +241,7 @@ describe('ExpertPositioningService', () => {
       });
     });
 
-    it('falls back to an empty platform list and "Brand" label when they are missing', async () => {
+    it('falls back to the "Brand" label when the brand has none', async () => {
       brandDelegate.findFirst.mockResolvedValue({
         agentConfig: {},
         id: 'brand-1',
@@ -262,7 +260,6 @@ describe('ExpertPositioningService', () => {
 
       const callArgs =
         harnessProfilesService.upsertPositioningDraftForBrand.mock.calls[0][0];
-      expect(callArgs.draft.platforms).toEqual([]);
       expect(callArgs.draft.label).toBe('Brand expert voice');
     });
   });

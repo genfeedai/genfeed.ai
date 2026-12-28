@@ -31,14 +31,6 @@ export default function ContentRulesIdentitySection({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="harness-scope">{translate('fields.scope.label')}</Label>
-        <p className="text-xs leading-5 text-muted-foreground">
-          {translate('fields.scope.helper')}
-        </p>
-        <Input disabled id="harness-scope" value={draft.scope ?? 'brand'} />
-      </div>
-
-      <div className="space-y-2">
         <Label htmlFor="harness-description">
           {translate('fields.description.label')}
         </Label>
@@ -49,25 +41,6 @@ export default function ContentRulesIdentitySection({
           id="harness-description"
           onChange={(event) => onDraftChange('description', event.target.value)}
           value={draft.description ?? ''}
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="harness-platforms">
-          {translate('fields.platforms.label')}
-        </Label>
-        <p className="text-xs leading-5 text-muted-foreground">
-          {translate('fields.platforms.helper')}
-        </p>
-        <LazyRichTextEditor
-          onChange={(html) =>
-            onDraftChange(
-              'platforms',
-              splitLines(harnessEditorHtmlToLines(html)),
-            )
-          }
-          toolbarMode="minimal"
-          value={harnessLinesToEditorHtml(draft.platforms)}
         />
       </div>
 

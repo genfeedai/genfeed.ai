@@ -340,6 +340,7 @@ export class HarnessGenerationService {
       profile = await provider.resolveContributionForBrand(
         input.organizationId,
         input.brandId,
+        input.platform,
       );
     } catch {
       return [
@@ -763,6 +764,7 @@ export class HarnessGenerationService {
           harnessProfilesService.resolveContributionForBrand(
             params.organizationId,
             params.brandId,
+            params.platform,
           ),
           this.resolveKnowledgeFilters(params),
         ]);
