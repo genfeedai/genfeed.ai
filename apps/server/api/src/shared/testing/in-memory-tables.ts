@@ -209,12 +209,14 @@ export function createInMemoryTables({
     const others = joined(relation, row);
     const filter = isRow(wanted) && 'is' in wanted ? wanted.is : wanted;
     if (filter === null) return others.length === 0;
-    for (const operator of ['every', 'isNot', 'none'])
+    for (const operator of ['every', 'isNot'])
       if (operator in (filter as Row))
         throw new Error(`Unsupported relation filter ${operator}`);
-    return others.some((other) =>
-      matches(relation.table, other, ((filter as Row).some ?? filter) as Row),
+    const { none, some = filter } = filter as Row;
+    const hasMatch = others.some((other) =>
+      matches(relation.table, other, (none ?? some) as Row),
     );
+    return none ? !hasMatch : hasMatch;
   };
 
   const matches = (name: string, row: Row, where: Row = {}): boolean =>
