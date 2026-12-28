@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { AssetAccessGuard } from '@api/guards/asset-access.guard';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { LibraryReadScopes } from '@api/helpers/decorators/scopes/library-read-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -38,6 +39,7 @@ export class IngredientPerceptionController {
   ) {}
 
   @Get(':ingredientId/perception')
+  @LibraryReadScopes()
   @UseGuards(AssetAccessGuard)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findPerception(
@@ -59,6 +61,7 @@ export class IngredientPerceptionController {
   }
 
   @Get(':ingredientId/moderation')
+  @LibraryReadScopes()
   @UseGuards(AssetAccessGuard)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findModeration(

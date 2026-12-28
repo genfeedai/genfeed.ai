@@ -77,6 +77,7 @@ export class AdminModelPricingController {
   ) {}
 
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   async getReport(@Req() request: Request) {
     return serializeSingle(
@@ -88,6 +89,7 @@ export class AdminModelPricingController {
 
   /** Runs and vendor cost per model over the last `days` days, across every organization. */
   @Get('usage')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   async getUsage(@Query() query: unknown) {
     const parsed = usageQuerySchema.safeParse(query ?? {});
