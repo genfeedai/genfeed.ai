@@ -35,18 +35,14 @@ import type {
   GenerationPlaceholderCreatedCallback,
   GenerationPlaceholderScope,
 } from '@api/common/interfaces/generation-placeholder-lifecycle.interface';
-import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { ManagedInferenceRuntimeService } from '@api/services/integrations/managed-inference-runtime/managed-inference-runtime.service';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { DefaultVoiceRef } from '@api/shared/default-voice-ref/default-voice-ref.schema';
-import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
-  ActivityKey,
-  ActivitySource,
   ByokProvider,
   IngredientCategory,
   IngredientOrigin,
@@ -57,7 +53,6 @@ import {
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
-import { getUserRoomName } from '@libs/websockets/room-name.util';
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { AvatarVideoLifecycleService } from './avatar-video-lifecycle.service';
 
@@ -71,7 +66,6 @@ export class AvatarVideoGenerationService {
     private readonly brandsService: BrandsService,
     private readonly avatarBilling: AvatarVideoBillingService,
     private readonly elevenlabsService: ElevenLabsService,
-    private readonly failedGenerationService: FailedGenerationService,
     private readonly managedInferenceRuntimeService: ManagedInferenceRuntimeService,
     private readonly heygenService: HeyGenService,
     private readonly loggerService: LoggerService,
@@ -302,11 +296,7 @@ export class AvatarVideoGenerationService {
         audioDuration,
       );
 
-      return {
-        externalId,
-        ingredientId,
-        status: 'processing',
-      };
+      return { externalId, ingredientId, status: 'processing' };
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
 
@@ -433,7 +423,7 @@ export class AvatarVideoGenerationService {
         context.organizationId,
       );
     }
-    await this.recordGenerationFailure(ingredientId, context, error);
+    await this.lifecycleService.recordFailure(ingredientId, context, error);
     await this.avatarBilling.releaseGenerationHold(
       ingredientId,
       context.organizationId,
@@ -935,33 +925,6 @@ export class AvatarVideoGenerationService {
         title: 'Validation failed',
       },
       HttpStatus.BAD_REQUEST,
-    );
-  }
-
-  private async recordGenerationFailure(
-    ingredientId: string,
-    context: AvatarVideoGenerationContext,
-    error: unknown,
-  ): Promise<void> {
-    await this.failedGenerationService.handleFailedVideoGeneration(
-      this.videosService,
-      ingredientId,
-      context.organizationId,
-      WebSocketPaths.video(ingredientId),
-      context.userId,
-      getUserRoomName(context.userId),
-      {
-        brandId: context.brandId,
-        organizationId: context.organizationId,
-        userId: context.userId,
-        key: ActivityKey.VIDEO_FAILED,
-        source: ActivitySource.AVATAR_GENERATION,
-        // The processing activity's payload shape; the handler parses it.
-        value: JSON.stringify({
-          error: error instanceof Error ? error.message : 'Generation failed',
-          ingredientId,
-        }),
-      },
     );
   }
 

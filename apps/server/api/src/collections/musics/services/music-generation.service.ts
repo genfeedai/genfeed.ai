@@ -144,39 +144,18 @@ export class MusicGenerationService {
       createMusicDto,
     );
 
-    let model: string;
-    let modelDocument: ModelDocument;
-
-    if (createMusicDto.autoSelectModel) {
-      const { prompt } = fitMusicPrompt(parts);
-      const recommendation = await this.routerService.selectModel({
-        category: ModelCategory.MUSIC,
-        organizationId: user.organizationId,
-        outputs: createMusicDto.outputs,
-        prioritize: createMusicDto.prioritize || 'balanced',
-        prompt,
-      });
-      model = recommendation.selectedModel;
-      if (generationHarness) {
-        generationHarness.autoModel = recommendation.autoModel;
-      }
-
-      this.loggerService.log('Auto model routing selected', {
-        promptPreview: prompt.substring(0, 100),
-        reason: recommendation.reason,
-        selectedModel: model,
-        service: this.orchestrationSource,
-      });
-      modelDocument = await this.resolveExecutableMusicModel(
-        model,
-        user.organizationId,
-      );
-    } else {
-      ({ model, modelDocument } = await this.resolveMusicModel({
-        brandId,
-        explicitModel: createMusicDto.model,
-        organizationId: user.organizationId,
-      }));
+    const { autoModel, model, modelDocument } = createMusicDto.autoSelectModel
+      ? await this.routeMusicModel(user, createMusicDto, parts)
+      : {
+          ...(await this.resolveMusicModel({
+            brandId,
+            explicitModel: createMusicDto.model,
+            organizationId: user.organizationId,
+          })),
+          autoModel: undefined,
+        };
+    if (generationHarness && createMusicDto.autoSelectModel) {
+      generationHarness.autoModel = autoModel;
     }
 
     const { brandSound, normalizedDto } = this.normalizeForProvider(
@@ -266,6 +245,34 @@ export class MusicGenerationService {
       pendingIngredientIds,
       request,
     });
+  }
+
+  /** The router's choice for a request that leaves the model to it. */
+  private async routeMusicModel(
+    user: User,
+    createMusicDto: CreateMusicDto,
+    parts: Parameters<typeof fitMusicPrompt>[0],
+  ) {
+    const { prompt } = fitMusicPrompt(parts);
+    const { autoModel, reason, selectedModel } =
+      await this.routerService.selectModel({
+        category: ModelCategory.MUSIC,
+        organizationId: user.organizationId,
+        outputs: createMusicDto.outputs,
+        prioritize: createMusicDto.prioritize || 'balanced',
+        prompt,
+      });
+    this.loggerService.log('Auto model routing selected', {
+      promptPreview: prompt.substring(0, 100),
+      reason,
+      selectedModel,
+      service: this.orchestrationSource,
+    });
+    const modelDocument = await this.resolveExecutableMusicModel(
+      selectedModel,
+      user.organizationId,
+    );
+    return { autoModel, model: selectedModel, modelDocument };
   }
 
   /**

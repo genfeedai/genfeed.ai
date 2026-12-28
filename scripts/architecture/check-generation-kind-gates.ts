@@ -36,7 +36,8 @@ export type GenerationKindGate = { file: string; reason: string };
 export const GATED_BY_CALLER: GenerationKindGate[] = [
   {
     file: `${API_ROOT}collections/images/services/image-generation-provider-dispatch.service.ts`,
-    reason: 'ImageGenerationService asks before it dispatches.',
+    reason:
+      'ImageGenerationService asks, through its admission service, before it dispatches.',
   },
   {
     file: `${API_ROOT}collections/videos/services/batch-interpolation-billing.service.ts`,
@@ -54,6 +55,11 @@ export const GATED_BY_CALLER: GenerationKindGate[] = [
   {
     file: `${API_ROOT}endpoints/v1/models3d/services/models3d.service.ts`,
     reason: 'Makes 3D models, which have no switch.',
+  },
+  {
+    file: `${API_ROOT}services/media-generation/replicate-backup.ts`,
+    reason:
+      'AiInfluencerService and StepExecutorService ask before the fal request this repeats.',
   },
   {
     file: `${API_ROOT}services/media-generation/media-generation.service.ts`,

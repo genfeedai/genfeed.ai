@@ -309,6 +309,7 @@ const createImageGenerationService = () => {
     promptBuilderService as never,
   );
   const admissionService = new ImageGenerationAdmissionService(
+    generationKindsWithOff(),
     assetsService as never,
     configService as never,
     creditsService,
@@ -325,7 +326,6 @@ const createImageGenerationService = () => {
   );
 
   const service = new ImageGenerationService(
-    generationKindsWithOff(),
     brandsService as never,
     admissionService,
     ingredientCompletionService as never,

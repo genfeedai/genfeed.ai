@@ -179,6 +179,7 @@ describe('AiInfluencerService.generateCaption brand rules', () => {
 describe('AiInfluencerService.generateImage', () => {
   it("draws the persona's picture on Replicate when our fal account is empty", async () => {
     const service = new AiInfluencerService(
+      generationKindsWithOff(),
       {} as never,
       {} as never,
       {
@@ -202,7 +203,7 @@ describe('AiInfluencerService.generateImage', () => {
     );
 
     await expect(
-      service.generateImage({
+      service.generateImage('org-1', {
         height: 1024,
         loraPath: 'https://files.example/mika.safetensors',
         prompt: 'a photo of mika',
