@@ -36,6 +36,7 @@ export class AdminCreditHoldsController {
   constructor(private readonly holds: GenerationHoldRecoveryService) {}
 
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   async list(
     @Req() request: Request,
