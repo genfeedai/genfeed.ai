@@ -547,11 +547,32 @@ export class CronIngredientsService {
    * because the provider may still have produced output.
    */
   private async reportTimedOutIngredients(
-    docs: TimedOutIngredientDoc[],
+    timedOut: TimedOutIngredientDoc[],
     modifiedCount: number,
     context: string,
   ): Promise<void> {
     if (modifiedCount === 0) {
+      return;
+    }
+
+    // Nobody finished these uploads, so no generation failed. They are closed
+    // like the rest, and logged so a rise in them can still be seen.
+    const uploads = timedOut.filter(
+      ({ origin }) => origin === IngredientOrigin.UPLOADED,
+    );
+    if (uploads.length > 0) {
+      this.logger.warn('Uploads were never finished', {
+        context,
+        count: uploads.length,
+        ingredientIds: uploads
+          .slice(0, MAX_REPORTED_IDS)
+          .map(({ id }) => String(id)),
+      });
+    }
+    const docs = timedOut.filter(
+      ({ origin }) => origin !== IngredientOrigin.UPLOADED,
+    );
+    if (docs.length === 0) {
       return;
     }
 
@@ -621,7 +642,6 @@ export class CronIngredientsService {
           category: first.category ?? UNKNOWN_CAUSE_TAG,
           cron: 'ingredient-processing-timeout',
           model: first.modelUsed ?? first.metadata?.model ?? UNKNOWN_CAUSE_TAG,
-          // Tells an upload nobody finished from a generation that stalled.
           origin: first.origin ?? UNKNOWN_CAUSE_TAG,
           provider: providerOf(first),
         },

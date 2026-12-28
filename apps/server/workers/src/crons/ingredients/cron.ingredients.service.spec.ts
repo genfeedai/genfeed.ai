@@ -599,7 +599,7 @@ describe('CronIngredientsService', () => {
       expect(kept).toEqual([60]);
     });
 
-    it('reports an unfinished upload apart from a stalled generation', async () => {
+    it('reports a stalled generation, not an upload nobody finished', async () => {
       const image = (id: string, origin: IngredientOrigin) => ({
         category: IngredientCategory.IMAGE,
         id,
@@ -630,10 +630,13 @@ describe('CronIngredientsService', () => {
           };
           return [tags.origin, extra.ingredientIds];
         });
-      expect(reports).toEqual([
-        [IngredientOrigin.UPLOADED, ['upload-1']],
-        [IngredientOrigin.GENERATED, ['generation-1']],
-      ]);
+      expect(reports).toEqual([[IngredientOrigin.GENERATED, ['generation-1']]]);
+      // The upload is still closed.
+      expect(ingredientsService.patchAll).toHaveBeenCalledWith(
+        expect.objectContaining({ id: { in: ['upload-1', 'generation-1'] } }),
+        expect.anything(),
+        expect.anything(),
+      );
     });
 
     describe('how far a timed-out generation got', () => {
