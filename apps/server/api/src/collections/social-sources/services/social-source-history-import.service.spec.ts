@@ -1,344 +1,517 @@
-vi.mock('@genfeedai/prisma', async () => {
-  const { canonicalPrismaMock } = await import(
-    '@api/shared/testing/prisma-mock'
-  );
-  return canonicalPrismaMock();
-});
-
 import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import {
   IN_APP_CALLERS,
   OUTSIDE_CALLERS,
 } from '@api/action-origin/youtube-app-only.testing';
-import {
-  SOCIAL_HISTORY_IMPORT_LIMIT,
-  SOCIAL_HISTORY_IMPORT_WINDOW_DAYS,
-  SocialSourceHistoryImportService,
-} from '@api/collections/social-sources/services/social-source-history-import.service';
+import { createSocialSourcesWorld } from '@api/collections/social-sources/services/social-sources.world.testing';
+import type { CollectedSourcePost } from '@api/services/source-collector/source-collector.types';
+import type { Row } from '@api/shared/testing/in-memory-tables';
 import {
   ActivityKey,
-  SocialSourceHistoryImportStatus,
+  SocialSourcePlatform,
   SocialSourceType,
 } from '@genfeedai/contracts';
-import { createMockLogger } from '@libs/logger/logger.mock';
-import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-describe('SocialSourceHistoryImportService', () => {
-  const logger = createMockLogger();
-  const activitiesService = { record: vi.fn() };
-  const queue = { queueSystemWorkflow: vi.fn() };
-  const credential = { findFirst: vi.fn() };
-  const brand = { findFirst: vi.fn() };
-  const socialSource = {
-    create: vi.fn(),
-    findFirst: vi.fn(),
-    updateMany: vi.fn(),
-  };
-  const prisma = asPrismaService({
-    brand,
-    credential,
-    socialSource,
-  });
+vi.unmock('@genfeedai/prisma');
 
-  const connectedCredential = {
-    brandId: 'brand-1',
-    externalAvatar: 'https://cdn/avatar.png',
-    externalHandle: '@BrandHandle',
-    externalId: 'ig-123',
-    externalName: 'Brand',
-    id: 'cred-1',
-    isHistoryImportRequested: true,
-    organizationId: 'org-1',
-    platform: 'INSTAGRAM',
-    userId: 'user-1',
-    username: null,
-  };
+const DAY_MS = 24 * 60 * 60 * 1000;
+const NOW = new Date('2026-10-01T10:00:00Z');
+const LATER = new Date('2026-10-01T10:05:00Z');
+const REQUEST = { credentialId: 'credential-1', organizationId: 'org-1' };
+const OWN_SOURCE = {
+  credentialId: 'credential-1',
+  handle: 'brandhandle',
+  platform: SocialSourcePlatform.INSTAGRAM,
+  sourceType: SocialSourceType.OWN_ACCOUNT,
+  userId: 'user-1',
+};
 
-  let service: SocialSourceHistoryImportService;
+type World = ReturnType<typeof createSocialSourcesWorld>;
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    credential.findFirst.mockResolvedValue(connectedCredential);
-    brand.findFirst.mockResolvedValue({ id: 'brand-1' });
-    socialSource.findFirst.mockResolvedValue(null);
-    socialSource.create.mockImplementation(async ({ data }) => ({
-      id: 'source-1',
-      ...data,
-    }));
-    activitiesService.record.mockResolvedValue({});
-    queue.queueSystemWorkflow.mockResolvedValue('job-1');
-    service = new SocialSourceHistoryImportService(
-      prisma,
-      activitiesService as never,
-      queue as never,
-      logger,
-    );
-  });
+const post = (id: string): Partial<CollectedSourcePost> => ({
+  authorUsername: 'brandhandle',
+  id,
+  platform: SocialSourcePlatform.INSTAGRAM,
+  text: `Post ${id}`,
+});
+/** What the brand can read back about its imports, oldest first. */
+const history = (world: World) =>
+  world.table('activity').map((row) => ({
+    entityId: row.entityId,
+    key: row.action,
+    userId: row.userId,
+    value: JSON.parse(String((row.data as Row).value)),
+  }));
+const importOf = (source: Row) => (source.metadata as Row).historyImport;
 
-  it('creates an own-account source and queues the import after connect', async () => {
-    const result = await service.scheduleForCredential({
-      credentialId: 'cred-1',
-      organizationId: 'org-1',
-    });
+beforeEach(() => {
+  vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
-    expect(result).toEqual({ sourceId: 'source-1', status: 'scheduled' });
-    expect(socialSource.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        brandId: 'brand-1',
-        credentialId: 'cred-1',
-        handle: 'brandhandle',
-        metadata: {
-          historyImport: expect.objectContaining({
-            credentialId: 'cred-1',
-            status: SocialSourceHistoryImportStatus.SCHEDULED,
-            windowDays: SOCIAL_HISTORY_IMPORT_WINDOW_DAYS,
-          }),
-        },
-        organizationId: 'org-1',
-        platform: 'instagram',
-        sourceType: SocialSourceType.OWN_ACCOUNT,
-        userId: 'user-1',
-      }),
-    });
-    expect(queue.queueSystemWorkflow).toHaveBeenCalledWith(
-      expect.objectContaining({
-        canonicalId: 'social-source.history-import',
-        inputValues: {
-          request: expect.objectContaining({
-            limit: SOCIAL_HISTORY_IMPORT_LIMIT,
-            sourceId: 'source-1',
-            windowDays: SOCIAL_HISTORY_IMPORT_WINDOW_DAYS,
-          }),
-        },
-        organizationId: 'org-1',
-        userId: 'user-1',
-      }),
-      'social-source-history-import-source-1',
-      expect.any(Object),
-    );
-    expect(activitiesService.record).toHaveBeenCalledWith(
-      expect.objectContaining({
-        key: ActivityKey.SOCIAL_HISTORY_IMPORT_SCHEDULED,
-        organizationId: 'org-1',
-      }),
-    );
-  });
+describe('scheduling a history import', () => {
+  it('follows the connected account and queues its last 90 days', async () => {
+    const world = createSocialSourcesWorld();
+    const result = await world.imports.scheduleForCredential(REQUEST);
 
-  it('skips and audits when the import was declined at connect', async () => {
-    credential.findFirst.mockResolvedValue({
-      ...connectedCredential,
-      isHistoryImportRequested: false,
-    });
-
-    const result = await service.scheduleForCredential({
-      credentialId: 'cred-1',
-      organizationId: 'org-1',
-    });
-
-    expect(result).toEqual({
-      skipReason: 'not_requested',
-      status: 'skipped',
-    });
-    expect(socialSource.create).not.toHaveBeenCalled();
-    expect(queue.queueSystemWorkflow).not.toHaveBeenCalled();
-    expect(activitiesService.record).toHaveBeenCalledWith(
-      expect.objectContaining({
-        key: ActivityKey.SOCIAL_HISTORY_IMPORT_SKIPPED,
-      }),
-    );
-  });
-
-  it('imports by default when no choice was made at connect', async () => {
-    credential.findFirst.mockResolvedValue({
-      ...connectedCredential,
-      isHistoryImportRequested: null,
-    });
-
-    const result = await service.scheduleForCredential({
-      credentialId: 'cred-1',
-      organizationId: 'org-1',
-    });
-
-    expect(result).toEqual({ sourceId: 'source-1', status: 'scheduled' });
-  });
-
-  it('imports on an explicit request even when declined at connect', async () => {
-    credential.findFirst.mockResolvedValue({
-      ...connectedCredential,
-      isHistoryImportRequested: false,
-    });
-
-    const result = await service.scheduleForCredential({
+    const [source] = world.table('socialSource');
+    expect(result).toEqual({ sourceId: source.id, status: 'scheduled' });
+    expect(source).toMatchObject({
+      avatarUrl: 'https://cdn.example.com/avatar.png',
       brandId: 'brand-1',
-      credentialId: 'cred-1',
-      isRequestedByUser: true,
-      organizationId: 'org-1',
-      userId: 'user-2',
-    });
-
-    expect(result).toEqual({ sourceId: 'source-1', status: 'scheduled' });
-    expect(queue.queueSystemWorkflow).toHaveBeenCalledOnce();
-  });
-
-  it('refuses an account that belongs to another brand', async () => {
-    const result = await service.scheduleForCredential({
-      brandId: 'brand-2',
-      credentialId: 'cred-1',
-      isRequestedByUser: true,
-      organizationId: 'org-1',
-    });
-
-    expect(result).toEqual({
-      skipReason: 'credential_unavailable',
-      status: 'skipped',
-    });
-    expect(queue.queueSystemWorkflow).not.toHaveBeenCalled();
-  });
-
-  it.each(['FACEBOOK', 'THREADS'])(
-    'skips %s, which has no timeline collector',
-    async (platform) => {
-      credential.findFirst.mockResolvedValue({
-        ...connectedCredential,
-        platform,
-      });
-
-      const result = await service.scheduleForCredential({
-        credentialId: 'cred-1',
-        organizationId: 'org-1',
-      });
-
-      expect(result).toEqual({
-        skipReason: 'unsupported_platform',
-        status: 'skipped',
-      });
-      expect(queue.queueSystemWorkflow).not.toHaveBeenCalled();
-    },
-  );
-
-  it('revives a tombstoned own-account source instead of duplicating it', async () => {
-    const tombstone = {
-      avatarUrl: null,
-      brandId: 'brand-1',
-      credentialId: 'cred-1',
-      displayName: null,
-      externalId: null,
+      credentialId: 'credential-1',
+      displayName: 'Brand',
+      externalId: 'ig-123',
       handle: 'brandhandle',
-      id: 'source-9',
-      isDeleted: true,
-      metadata: { keep: true },
-      organizationId: 'org-1',
-    };
-    socialSource.findFirst
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(tombstone)
-      .mockResolvedValueOnce({ ...tombstone, isDeleted: false });
-
-    const result = await service.scheduleForCredential({
-      credentialId: 'cred-1',
-      organizationId: 'org-1',
-    });
-
-    expect(result).toEqual({ sourceId: 'source-9', status: 'scheduled' });
-    expect(socialSource.create).not.toHaveBeenCalled();
-    expect(socialSource.updateMany).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        isActive: true,
-        isDeleted: false,
-        metadata: expect.objectContaining({
-          historyImport: expect.objectContaining({
-            status: SocialSourceHistoryImportStatus.SCHEDULED,
-          }),
-          keep: true,
-        }),
-      }),
-      where: expect.objectContaining({
-        id: 'source-9',
-        isDeleted: true,
-        organizationId: 'org-1',
-      }),
-    });
-  });
-
-  it('records completion counts on the source and as an activity', async () => {
-    socialSource.updateMany.mockResolvedValue({ count: 1 });
-    const source = {
-      brandId: 'brand-1',
-      credentialId: 'cred-1',
-      handle: 'brandhandle',
-      id: 'source-1',
+      isActive: true,
       metadata: {
         historyImport: {
-          credentialId: 'cred-1',
-          requestedAt: '2026-09-06T00:00:00.000Z',
-          status: SocialSourceHistoryImportStatus.RUNNING,
+          credentialId: 'credential-1',
+          requestedAt: NOW.toISOString(),
+          status: 'scheduled',
           windowDays: 90,
         },
       },
       organizationId: 'org-1',
       platform: 'instagram',
+      profileUrl: 'https://www.instagram.com/brandhandle',
+      sourceType: 'own-account',
       userId: 'user-1',
-    };
-
-    await service.markCompleted(source as never, {
-      importedCount: 42,
-      provider: 'brand-oauth',
-      rejectedCount: 1,
     });
-
-    expect(socialSource.updateMany).toHaveBeenCalledWith({
-      data: {
-        metadata: {
-          historyImport: expect.objectContaining({
-            importedCount: 42,
-            provider: 'brand-oauth',
-            rejectedCount: 1,
-            status: SocialSourceHistoryImportStatus.COMPLETED,
-          }),
+    expect([...world.jobs]).toEqual([
+      [
+        `social-source-history-import-${source.id}`,
+        {
+          request: {
+            brandId: 'brand-1',
+            credentialId: 'credential-1',
+            limit: 300,
+            organizationId: 'org-1',
+            sourceId: source.id,
+            userId: 'user-1',
+            windowDays: 90,
+          },
+          state: 'waiting',
+        },
+      ],
+    ]);
+    expect(history(world)).toEqual([
+      {
+        entityId: source.id,
+        key: ActivityKey.SOCIAL_HISTORY_IMPORT_SCHEDULED,
+        userId: 'user-1',
+        value: {
+          credentialId: 'credential-1',
+          handle: 'brandhandle',
+          limit: 300,
+          platform: 'instagram',
+          windowDays: 90,
         },
       },
-      where: expect.objectContaining({
-        id: 'source-1',
-        isDeleted: false,
-        organizationId: 'org-1',
-      }),
-    });
-    expect(activitiesService.record).toHaveBeenCalledWith(
-      expect.objectContaining({
-        key: ActivityKey.SOCIAL_HISTORY_IMPORT_COMPLETED,
-        value: expect.stringContaining('"importedCount":42'),
-      }),
-    );
+    ]);
   });
 
-  describe('a YouTube account', () => {
-    const schedule = () =>
-      service.scheduleForCredential({
-        credentialId: 'cred-1',
-        organizationId: 'org-1',
-      });
+  it('uses the account name when the login has no handle', async () => {
+    const world = createSocialSourcesWorld();
+    Object.assign(world.credential, {
+      externalHandle: null,
+      username: ' OtherName ',
+    });
+    await world.imports.scheduleForCredential(REQUEST);
 
-    beforeEach(() => {
-      credential.findFirst.mockResolvedValue({
-        ...connectedCredential,
-        platform: 'YOUTUBE',
+    expect(world.table('socialSource')[0].handle).toBe('othername');
+  });
+
+  it.each([
+    [
+      'declined at connect',
+      { isHistoryImportRequested: false },
+      'not_requested',
+    ],
+    ['on Facebook', { platform: 'FACEBOOK' }, 'unsupported_platform'],
+    ['on Threads', { platform: 'THREADS' }, 'unsupported_platform'],
+    ['without a handle', { externalHandle: ' @ ' }, 'missing_handle'],
+  ])(
+    'skips an account %s and says why in the history',
+    async (_case, credential, skipReason) => {
+      const world = createSocialSourcesWorld();
+      Object.assign(world.credential, credential);
+
+      expect(await world.imports.scheduleForCredential(REQUEST)).toEqual({
+        skipReason,
+        status: 'skipped',
       });
+      expect(world.table('socialSource')).toEqual([]);
+      expect(world.jobs.size).toBe(0);
+      expect(history(world)).toEqual([
+        {
+          entityId: 'credential-1',
+          key: ActivityKey.SOCIAL_HISTORY_IMPORT_SKIPPED,
+          userId: 'user-1',
+          value: expect.objectContaining({
+            credentialId: 'credential-1',
+            skipReason,
+          }),
+        },
+      ]);
+    },
+  );
+
+  it('imports when no choice was made at connect', async () => {
+    const world = createSocialSourcesWorld();
+    world.credential.isHistoryImportRequested = null;
+
+    expect(await world.imports.scheduleForCredential(REQUEST)).toMatchObject({
+      status: 'scheduled',
+    });
+  });
+
+  it('imports for whoever asks, even when declined at connect', async () => {
+    const world = createSocialSourcesWorld();
+    world.credential.isHistoryImportRequested = false;
+    await world.imports.scheduleForCredential({
+      ...REQUEST,
+      brandId: 'brand-1',
+      isRequestedByUser: true,
+      userId: 'user-2',
     });
 
-    it.each(OUTSIDE_CALLERS)(
-      'refuses %s a history import',
-      async (_name, caller) => {
-        await expect(
-          runWithActionOrigin(caller, schedule),
-        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
-        expect(queue.queueSystemWorkflow).not.toHaveBeenCalled();
-      },
-    );
+    expect([...world.jobs.values()]).toMatchObject([
+      { request: { userId: 'user-2' } },
+    ]);
+    expect(history(world)).toMatchObject([{ userId: 'user-2' }]);
+  });
 
-    it.each(IN_APP_CALLERS)('does not refuse %s', async (_name, caller) => {
+  it.each([
+    ['another brand', { brandId: 'brand-2' }, {}, {}],
+    ['another organization', { organizationId: 'org-2' }, {}, {}],
+    ['a removed account', {}, { isDeleted: true }, {}],
+    ['an account without a brand', {}, { brandId: null }, {}],
+    ['an account nobody connected', {}, { userId: null }, {}],
+    ['a removed brand', {}, {}, { isDeleted: true }],
+    ['a brand that moved away', {}, {}, { organizationId: 'org-2' }],
+    [
+      'an account left behind by a brand that moved',
+      { organizationId: 'org-2' },
+      {},
+      { organizationId: 'org-2' },
+    ],
+  ])('touches nothing for %s', async (_case, request, credential, brand) => {
+    const world = createSocialSourcesWorld();
+    Object.assign(world.credential, credential);
+    Object.assign(world.table('brand')[0], brand);
+
+    expect(
+      await world.imports.scheduleForCredential({
+        ...REQUEST,
+        isRequestedByUser: true,
+        ...request,
+      }),
+    ).toEqual({ skipReason: 'credential_unavailable', status: 'skipped' });
+    expect(world.table('socialSource')).toEqual([]);
+    expect(world.table('activity')).toEqual([]);
+    expect(world.jobs.size).toBe(0);
+  });
+
+  it.each([
+    ['followed', { isActive: false }],
+    ['removed', { isDeleted: true }],
+    ['renamed', { handle: 'oldhandle' }],
+    ['connected with another login', { credentialId: 'credential-0' }],
+  ])(
+    'takes up the source it already %s instead of adding one',
+    async (_case, stored) => {
+      const world = createSocialSourcesWorld();
+      const source = world.store('socialSource', {
+        ...OWN_SOURCE,
+        metadata: { historyImport: { importedCount: 9 }, keep: true },
+        ...stored,
+      });
+
+      expect(await world.imports.scheduleForCredential(REQUEST)).toEqual({
+        sourceId: source.id,
+        status: 'scheduled',
+      });
+      expect(world.table('socialSource')).toHaveLength(1);
+      expect(source).toMatchObject({
+        credentialId: 'credential-1',
+        displayName: 'Brand',
+        handle: 'brandhandle',
+        isActive: true,
+        isDeleted: false,
+        profileUrl: 'https://www.instagram.com/brandhandle',
+      });
+      expect(source.metadata).toEqual({
+        historyImport: {
+          credentialId: 'credential-1',
+          requestedAt: NOW.toISOString(),
+          status: 'scheduled',
+          windowDays: 90,
+        },
+        keep: true,
+      });
+    },
+  );
+
+  it('keeps what is known of the account when the login says nothing', async () => {
+    const world = createSocialSourcesWorld();
+    Object.assign(world.credential, {
+      externalAvatar: null,
+      externalId: null,
+      externalName: null,
+    });
+    const known = { avatarUrl: 'known', displayName: 'Known', externalId: '7' };
+    const source = world.store('socialSource', { ...OWN_SOURCE, ...known });
+    await world.imports.scheduleForCredential(REQUEST);
+
+    expect(source).toMatchObject(known);
+  });
+
+  it('prefers the live source over a removed one', async () => {
+    const world = createSocialSourcesWorld();
+    const removed = world.store('socialSource', {
+      ...OWN_SOURCE,
+      isDeleted: true,
+    });
+    const live = world.store('socialSource', OWN_SOURCE);
+
+    expect(await world.imports.scheduleForCredential(REQUEST)).toMatchObject({
+      sourceId: live.id,
+    });
+    expect(removed.isDeleted).toBe(true);
+  });
+
+  it.each([
+    ['someone followed as an account', { sourceType: 'account' }],
+    ['of another brand', { brandId: 'brand-2' }],
+    ['of another organization', { organizationId: 'org-2' }],
+    ['of another platform', { platform: 'tiktok' }],
+  ])('leaves the source %s alone', async (_case, stored) => {
+    const world = createSocialSourcesWorld();
+    // Two organizations cannot hold the same brand, so this one is removed.
+    const other = world.store('socialSource', {
+      ...OWN_SOURCE,
+      isDeleted: 'organizationId' in stored,
+      ...stored,
+    });
+    const before = structuredClone(other);
+    await world.imports.scheduleForCredential(REQUEST);
+
+    expect(world.table('socialSource')).toHaveLength(2);
+    expect(other).toEqual(before);
+  });
+
+  it('reports a source that disappears while it is taken up', async () => {
+    const world = createSocialSourcesWorld();
+    const source = world.store('socialSource', OWN_SOURCE);
+    world.onQuery = (statement) => {
+      if (statement === 'socialSource.updateMany') source.isDeleted = true;
+    };
+
+    await expect(world.imports.scheduleForCredential(REQUEST)).rejects.toThrow(
+      'disappeared while scheduling',
+    );
+    expect(world.jobs.size).toBe(0);
+  });
+
+  it('still queues the import when its history cannot be written', async () => {
+    const world = createSocialSourcesWorld();
+    world.onQuery = (statement) => {
+      if (statement === 'activity.create') throw new Error('no database');
+    };
+
+    expect(await world.imports.scheduleForCredential(REQUEST)).toMatchObject({
+      status: 'scheduled',
+    });
+    expect(world.jobs.size).toBe(1);
+  });
+
+  it('refuses callers outside the app a YouTube import, and nobody inside', async () => {
+    const world = createSocialSourcesWorld();
+    world.credential.platform = 'YOUTUBE';
+    const schedule = () => world.imports.scheduleForCredential(REQUEST);
+
+    for (const [, caller] of OUTSIDE_CALLERS)
+      await expect(runWithActionOrigin(caller, schedule)).rejects.toMatchObject(
+        { response: { code: 'youtube_app_only' } },
+      );
+    expect(world.table('socialSource')).toEqual([]);
+    expect(world.jobs.size).toBe(0);
+
+    for (const [, caller] of IN_APP_CALLERS)
       await expect(
         runWithActionOrigin(caller, schedule),
-      ).resolves.toBeDefined();
+      ).resolves.toMatchObject({ status: 'scheduled' });
+  });
+});
+
+describe('running a history import', () => {
+  it('stores the posts and says when it ran and what it found', async () => {
+    const world = createSocialSourcesWorld();
+    const { sourceId } = await world.imports.scheduleForCredential(REQUEST);
+    const [source] = world.table('socialSource');
+    source.metadata = { ...(source.metadata as Row), keep: true };
+    const started = new Date(NOW.getTime() + 1000);
+    vi.setSystemTime(started);
+    let whileRunning: unknown;
+    world.collect = async () => {
+      whileRunning = structuredClone(importOf(source));
+      vi.setSystemTime(LATER);
+      return [post('2'), post('1')];
+    };
+
+    expect(await world.runImport(sourceId)).toEqual({
+      importedCount: 2,
+      provider: 'brand-oauth',
+      rejectedCount: 0,
+      sourceId,
     });
+    expect(world.reads).toMatchObject([
+      {
+        context: {
+          credentialId: 'credential-1',
+          limit: 300,
+          since: new Date(started.getTime() - 90 * DAY_MS),
+        },
+        handle: 'brandhandle',
+        platform: 'instagram',
+      },
+    ]);
+    expect(world.table('sourcePost').map((row) => row.externalId)).toEqual([
+      '2',
+      '1',
+    ]);
+    const requested = {
+      credentialId: 'credential-1',
+      requestedAt: NOW.toISOString(),
+      startedAt: started.toISOString(),
+      windowDays: 90,
+    };
+    expect(whileRunning).toEqual({ ...requested, status: 'running' });
+    expect(source.metadata).toEqual({
+      historyImport: {
+        ...requested,
+        completedAt: LATER.toISOString(),
+        error: null,
+        importedCount: 2,
+        provider: 'brand-oauth',
+        rejectedCount: 0,
+        status: 'completed',
+      },
+      keep: true,
+    });
+    expect(history(world)[1]).toEqual({
+      entityId: sourceId,
+      key: ActivityKey.SOCIAL_HISTORY_IMPORT_COMPLETED,
+      userId: 'user-1',
+      value: {
+        credentialId: 'credential-1',
+        handle: 'brandhandle',
+        importedCount: 2,
+        platform: 'instagram',
+        provider: 'brand-oauth',
+        rejectedCount: 0,
+      },
+    });
+  });
+
+  it('tells the person who connected the account when it fails, and can run again', async () => {
+    const world = createSocialSourcesWorld();
+    const { sourceId } = await world.imports.scheduleForCredential(REQUEST);
+    const [source] = world.table('socialSource');
+    world.collect = async () => {
+      throw Object.assign(new Error('Forbidden'), { status: 403 });
+    };
+    const { failure } = await world.runImport(sourceId);
+
+    expect(failure).toContain('All source collectors failed');
+    expect(importOf(source)).toEqual({
+      completedAt: NOW.toISOString(),
+      credentialId: 'credential-1',
+      error: failure,
+      requestedAt: NOW.toISOString(),
+      startedAt: NOW.toISOString(),
+      status: 'failed',
+      windowDays: 90,
+    });
+    expect(history(world)[1]).toEqual({
+      entityId: sourceId,
+      key: ActivityKey.SOCIAL_HISTORY_IMPORT_FAILED,
+      userId: 'user-1',
+      value: {
+        credentialId: 'credential-1',
+        error: failure,
+        handle: 'brandhandle',
+        platform: 'instagram',
+      },
+    });
+    expect(world.table('notificationDelivery')).toMatchObject([
+      { channel: 'in_app', userId: 'user-1' },
+    ]);
+
+    world.collect = async () => [post('1')];
+    await world.imports.scheduleForCredential(REQUEST);
+    await world.runImport(sourceId);
+    expect(importOf(source)).toMatchObject({
+      error: null,
+      importedCount: 1,
+      status: 'completed',
+    });
+  });
+
+  it('cuts a very long error short', async () => {
+    const world = createSocialSourcesWorld();
+    const { sourceId } = await world.imports.scheduleForCredential(REQUEST);
+    world.onQuery = (statement) => {
+      if (statement === 'sourcePost.findMany') throw new Error('e'.repeat(900));
+    };
+    world.collect = async () => [post('1')];
+
+    await expect(world.runImport(sourceId)).rejects.toThrow('e'.repeat(900));
+    expect(importOf(world.table('socialSource')[0])).toMatchObject({
+      error: 'e'.repeat(500),
+    });
+    expect(history(world)[1].value.error).toBe('e'.repeat(500));
+  });
+
+  it('keeps a request made while it runs', async () => {
+    const world = createSocialSourcesWorld();
+    const { sourceId } = await world.imports.scheduleForCredential(REQUEST);
+    const [source] = world.table('socialSource');
+    world.store('credential', {
+      ...world.credential,
+      id: 'credential-2',
+    });
+    world.collect = async () => {
+      vi.setSystemTime(LATER);
+      await world.imports.scheduleForCredential({
+        ...REQUEST,
+        credentialId: 'credential-2',
+      });
+      return [];
+    };
+    await world.runImport(sourceId);
+
+    expect(importOf(source)).toMatchObject({
+      credentialId: 'credential-2',
+      requestedAt: LATER.toISOString(),
+      status: 'completed',
+    });
+  });
+
+  it('writes nothing to a source removed while it runs', async () => {
+    const world = createSocialSourcesWorld();
+    const { sourceId } = await world.imports.scheduleForCredential(REQUEST);
+    const [source] = world.table('socialSource');
+    world.collect = async () => {
+      source.isDeleted = true;
+      return [];
+    };
+
+    await expect(world.runImport(sourceId)).rejects.toThrow();
+    expect(importOf(source)).toMatchObject({ status: 'running' });
   });
 });
