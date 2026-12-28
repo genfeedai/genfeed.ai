@@ -168,12 +168,12 @@ test.describe('Admin Organization', () => {
       const organizations = [
         organization({
           id: 'org-e2e-work',
-          logo: 'https://cdn.example.test/gateway.png',
-          name: 'Gateway Ventures',
+          logo: 'https://cdn.example.test/northwind.png',
+          name: 'Northwind Studio',
           owner: {
-            email: 'poya@vitae.ai',
+            email: 'owner@northwind.example',
             id: 'user-e2e-work',
-            name: 'Poya',
+            name: 'Sam Rivers',
           },
           ownerEmailClass: 'company',
           totalGenerations: 12,
@@ -217,7 +217,7 @@ test.describe('Admin Organization', () => {
     );
 
     const main = adminPage.getByRole('main');
-    const workRow = main.getByRole('row', { name: /Gateway Ventures/ });
+    const workRow = main.getByRole('row', { name: /Northwind Studio/ });
     const personalRow = main.getByRole('row', { name: /Personal/ });
     await expect(workRow.getByText('Work email')).toBeVisible();
     await expect(workRow.getByText('Business', { exact: true })).toBeVisible();
@@ -237,7 +237,7 @@ test.describe('Admin Organization', () => {
     expect(requestedEmailClasses).toContain('company');
     await adminPage.keyboard.press('Escape');
     await expect(
-      main.getByRole('row', { name: /Gateway Ventures/ }),
+      main.getByRole('row', { name: /Northwind Studio/ }),
     ).toBeVisible();
     await expect(main.getByRole('row', { name: /Personal/ })).toHaveCount(0);
   });
@@ -272,8 +272,12 @@ test.describe('Admin Organization', () => {
         organization({
           concierge: { id: 'warmup-e2e-1', status: 'INVITED' },
           id: 'org-e2e-concierge',
-          name: 'Vitae',
-          owner: { email: 'poya@vitae.ai', id: 'user-e2e-3', name: 'Poya' },
+          name: 'Northwind',
+          owner: {
+            email: 'owner@northwind.example',
+            id: 'user-e2e-3',
+            name: 'Sam Rivers',
+          },
           status: 'onboarding',
         }),
         organization({
@@ -318,7 +322,7 @@ test.describe('Admin Organization', () => {
             attributes: {
               auditEvents: [],
               diagnostics: { steps: [] },
-              leadEmail: 'poya@vitae.ai',
+              leadEmail: 'owner@northwind.example',
               readiness: { availableCredits: 500, blockers: [], ready: true },
               status: 'PROVISIONED',
             },
@@ -335,7 +339,7 @@ test.describe('Admin Organization', () => {
     );
 
     const main = adminPage.getByRole('main');
-    const conciergeRow = main.getByRole('row', { name: /Vitae/ });
+    const conciergeRow = main.getByRole('row', { name: /Northwind/ });
     await expect(conciergeRow.getByText('Onboarding')).toBeVisible();
     await expect(conciergeRow.getByText('Invited')).toBeVisible();
     await expect(
