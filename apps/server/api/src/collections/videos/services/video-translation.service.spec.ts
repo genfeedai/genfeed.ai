@@ -19,10 +19,6 @@ import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException, HttpStatus } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@api/services/media-urls/processing-media-url.util', () => ({
-  resolveIngredientProcessingUrl: async () => 'https://cdn.test/source.mp4',
-}));
-
 const user = {
   brandId: 'brand-1',
   id: 'auth-1',
