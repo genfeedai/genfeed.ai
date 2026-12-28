@@ -1,9 +1,9 @@
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
+import { STANDBY_OFFERS } from '@genfeedai/contracts/constants';
 
-const GPT_IMAGE_26_ENDPOINTS: readonly string[] = [
-  'openai/gpt-image-2.6-flare',
-  'openai/gpt-image-2.6-sunburst',
-];
+const GPT_IMAGE_26_ENDPOINTS: readonly string[] = STANDBY_OFFERS.map(
+  (offer) => offer.endpoint,
+);
 
 /** The named ratios Replicate lists for GPT Image 2.6. */
 const RATIOS = [
