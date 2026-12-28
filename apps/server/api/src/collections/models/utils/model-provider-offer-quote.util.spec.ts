@@ -138,6 +138,26 @@ describe('logical model provider routing', () => {
       response: { code: 'PRICING_UNAVAILABLE' },
     });
   });
+  it('never picks a standby offer on price, only as the fallback', async () => {
+    const { cheaper, model, quote } = fixture();
+    model.key = 'fal-ai/gpt-image-2.6-flare';
+    cheaper.key = 'openai/gpt-image-2.6-flare';
+
+    expect((await quote())?.routedDispatch).toMatchObject({
+      provider: 'replicate',
+      fallback: { provider: 'fal' },
+    });
+  });
+  it('refuses instead of charging the standby price when the main offer has no price', async () => {
+    const { cheaper, model, primary, quote } = fixture();
+    model.key = 'fal-ai/gpt-image-2.6-flare';
+    primary.providerContracts = [];
+    cheaper.key = 'openai/gpt-image-2.6-flare';
+
+    await expect(quote()).rejects.toMatchObject({
+      response: { code: 'PRICING_UNAVAILABLE' },
+    });
+  });
   it('rejects an incompatible input instead of dropping a requested feature', async () => {
     const f = fixture();
     f.cheaper.providerInputSchema.properties = {

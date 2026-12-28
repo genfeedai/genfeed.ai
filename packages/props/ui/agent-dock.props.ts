@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import type { WorkspacePanelControls } from './workspace-panel.props';
 
 /** What a page can hand the agent dock's composer: one canonical record. */
 export interface AgentDockContentReference {
@@ -27,24 +26,14 @@ export interface AgentDockContextValue {
    * the caller can fall back to the full conversation.
    */
   readonly attachContent: (reference: AgentDockContentReference) => boolean;
-  readonly close: () => void;
-  /** The shell hosts a dock on this route (never on `/agent`). */
+  /** This route offers Chat in the side panel (never on `/agent`). */
   readonly isAvailable: boolean;
+  /** Chat is the tab on screen. */
   readonly isOpen: boolean;
   readonly open: () => void;
-  /** Published by the workspace shell while it hosts the side panel. */
-  readonly panel: WorkspacePanelControls | null;
   readonly registerAttachHandler: (
     handler: AgentDockAttachHandler,
   ) => () => void;
-  readonly registerPanel: (controls: WorkspacePanelControls | null) => void;
-  readonly setIsAvailable: (isAvailable: boolean) => void;
-  readonly toggle: () => void;
-}
-
-/** What the dock remembers per viewer: whether it is open, and its height. */
-export interface AgentDockPersistedState {
-  readonly isOpen: boolean;
 }
 
 /** One row in the dock's thread menu. */
@@ -68,26 +57,22 @@ export interface AgentDockBodyOutletProps {
 
 export interface AgentDockProviderProps {
   readonly children: ReactNode;
+  readonly isAvailable: boolean;
+  readonly isOpen: boolean;
+  readonly onClose: () => void;
+  readonly onOpen: () => void;
 }
 
 export interface AgentDockProps {
-  /** The same unified header used by the desktop sidebar. */
-  readonly header: ReactNode;
-  readonly onClose?: () => void;
-  /** Context or History body for the compact sheet; conversation stays mounted. */
-  readonly alternateContent?: ReactNode;
+  /** The node the conversation renders into; `AgentDockBodyOutlet` places it. */
+  readonly body: HTMLElement | null;
   /** The conversation; `null` until the dock has been opened once. */
   readonly children: ReactNode;
   /** Receives the composer slot; `undefined` while an overlay owns the composer. */
   readonly composerSlotRef?: (element: HTMLElement | null) => void;
-  readonly dock: AgentDockContextValue;
-  /**
-   * Whether the agent is the front tab of the side panel. A hidden agent tab
-   * stays mounted so drafts and streams survive a switch to Details.
-   */
-  readonly isTabActive?: boolean;
-  /** Below `md` (phones) the panel renders as a bottom sheet. */
-  readonly isCompact: boolean;
+  /** Chat is the tab on screen. */
+  readonly isOpen: boolean;
+  readonly onClose: () => void;
   /** Organization and brand scope for the conversation, plus page context chips. */
   readonly scopeControls?: ReactNode;
 }

@@ -17,7 +17,6 @@ import { MonitoredAccountsController } from '@api/collections/monitored-accounts
 import { NewslettersController } from '@api/collections/newsletters/controllers/newsletters.controller';
 import { OptimizersController } from '@api/collections/optimizers/controllers/optimizers.controller';
 import { OutreachCampaignsController } from '@api/collections/outreach-campaigns/controllers/outreach-campaigns.controller';
-import { ProfilesController } from '@api/collections/profiles/controllers/profiles.controller';
 import { SocialInboxController } from '@api/collections/social-inbox/controllers/social-inbox.controller';
 import { SocialReplyCampaignController } from '@api/collections/social-inbox/controllers/social-reply-campaign.controller';
 import { SocialTimelineController } from '@api/collections/social-sources/controllers/social-timeline.controller';
@@ -86,7 +85,6 @@ const surfaces = [
   { controller: AssetsOperationsController, moduleId: 'playground' },
   { controller: EngagementRulesController, moduleId: 'publishing' },
   { controller: SocialWarmupEnrollmentsController, moduleId: 'publishing' },
-  { controller: ProfilesController, moduleId: 'playground' },
   { controller: CampaignsController, moduleId: 'publishing' },
   { controller: MonitoredAccountsController, moduleId: 'discovery' },
   { controller: SocialTimelineController, moduleId: 'discovery' },

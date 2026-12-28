@@ -71,6 +71,7 @@ describe('Content plans', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllEnvs();
   });
 
   describe('when a member manages plans', () => {
@@ -436,6 +437,21 @@ describe('Content plans', () => {
       expect(livePosts()[0].platform).toBeUndefined();
     });
 
+    it('reads the voice for the person who runs the plan, which the cloud asks for', async () => {
+      const planId = await plan(writing('cash flow'));
+      vi.stubEnv('GENFEED_CLOUD', 'true');
+
+      await run(planId);
+
+      expect(world.written).toMatchObject([
+        { voice: '## Brand Voice\n- Tone: warm' },
+      ]);
+      expect(await itemsOf(planId)).toMatchObject([
+        { error: null, status: ContentPlanItemStatus.COMPLETED },
+      ]);
+      expect(livePosts()).toHaveLength(1);
+    });
+
     it('writes without a voice when the brand has none', async () => {
       world.providers.voice = null;
       await run(await plan(writing('cash flow')));
@@ -707,8 +723,20 @@ describe('Content plans', () => {
       ): Promise<string> => {
         const planId = await plan(item);
         const brand = world.row('brand', BRAND);
-        brand.isDeleted = true;
+        const { draw, write } = world.providers;
+        // The brand is gone by the time the post is to be saved.
+        const whileBrandIsDeleted =
+          <Input, Output>(make: (input: Input) => Promise<Output>) =>
+          (input: Input) => {
+            brand.isDeleted = true;
+            return make(input);
+          };
+        Object.assign(world.providers, {
+          draw: whileBrandIsDeleted(draw),
+          write: whileBrandIsDeleted(write),
+        });
         await run(planId);
+        Object.assign(world.providers, { draw, write });
         brand.isDeleted = false;
         const [stored] = await itemsOf(planId);
         expect(stored.status).toBe(ContentPlanItemStatus.FAILED);

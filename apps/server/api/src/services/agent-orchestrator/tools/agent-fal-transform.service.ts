@@ -9,6 +9,7 @@ import {
   parseFalRequestRef,
 } from '@api/services/integrations/fal/services/fal-request-ref';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import type { FalTransform } from '@genfeedai/actions';
 import { ByokProvider } from '@genfeedai/contracts';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
@@ -84,6 +85,7 @@ function success(
 @Injectable()
 export class AgentFalTransformService {
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly prisma: PrismaService,
     private readonly byok: ByokService,
     private readonly fal: FalService,
@@ -308,6 +310,10 @@ export class AgentFalTransformService {
     if (!('input' in prepared)) return prepared;
     const { input, sourceUrl } = prepared;
     const { endpoint, kind } = models[operation];
+    await this.generationKinds.assertGenerationKindAllowed(
+      organizationId,
+      operation === 'segment_image' ? 'image' : 'video',
+    );
     const billing = {
       credits: this.credits,
       organizationId,

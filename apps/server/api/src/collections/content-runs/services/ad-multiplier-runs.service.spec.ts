@@ -58,6 +58,15 @@ const selection: AdMultiplierSelection = {
   sourceVideoId: 'source',
 };
 
+/** A promise that a test settles by hand. */
+function signal() {
+  let resolve = () => {};
+  const promise = new Promise<void>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+}
+
 function setup() {
   const world = {
     assets: new Map<string, Asset>(),
@@ -66,6 +75,9 @@ function setup() {
     holds: new Map<string, Hold>(),
     hasSound: true,
     isSoundFailing: false,
+    onHold: undefined as (() => Promise<void>) | undefined,
+    onRead: undefined as (() => Promise<void>) | undefined,
+    onWrite: undefined as (() => void) | undefined,
     refusedLanguages: new Set<string>(),
     runs: [] as RunRow[],
     soundRestoredOn: [] as string[],
@@ -103,8 +115,12 @@ function setup() {
       world.runs.push(row);
       return { id: row.id };
     },
-    findFirst: async ({ where }: { where: Record<string, unknown> }) =>
-      structuredClone(world.runs.find((row) => isRow(row, where)) ?? null),
+    findFirst: async ({ where }: { where: Record<string, unknown> }) => {
+      await world.onRead?.();
+      return structuredClone(
+        world.runs.find((row) => isRow(row, where)) ?? null,
+      );
+    },
     updateMany: async ({
       data,
       where,
@@ -120,6 +136,7 @@ function setup() {
       );
       if (!row) return { count: 0 };
       row.config = data.config;
+      world.onWrite?.();
       return { count: 1 };
     },
   };
@@ -160,9 +177,11 @@ function setup() {
       const held = world.holds.get(reservationId);
       if (held?.status === 'reserved') held.status = 'released';
     },
-    reserveCredits: async (input: { amount: number; workloadId: string }) => ({
-      id: hold(`kept-${input.workloadId}`, input.amount),
-    }),
+    reserveCredits: async (input: { amount: number; workloadId: string }) => {
+      const id = hold(`kept-${input.workloadId}`, input.amount);
+      await world.onHold?.();
+      return { id };
+    },
     settleReservation: async ({ reservationId }: { reservationId: string }) => {
       const held = world.holds.get(reservationId);
       if (held?.status !== 'reserved') throw new Error('Hold is not open');
@@ -331,6 +350,36 @@ describe('AdMultiplierRunsService', () => {
     await start();
 
     expect(total('reserved')).toBe(EDIT_PRICE + TRANSLATION_PRICE);
+  });
+
+  it('lets go of a hold that was saved after the cron read the version', async () => {
+    const { service, start, total, version, world } = setup();
+    const cronIsAboutToClaim = signal();
+    const holdIsSaved = signal();
+    let cron: Promise<AdMultiplierRun> | undefined;
+    world.onHold = async () => {
+      let reads = 0;
+      // The cron reads the run, then the version, then claims it.
+      world.onRead = async () => {
+        reads += 1;
+        if (reads !== 3) return;
+        cronIsAboutToClaim.resolve();
+        await holdIsSaved.promise;
+      };
+      world.onWrite = holdIsSaved.resolve;
+      cron = service.advance(ORG, BRAND, 'run-1');
+      await cronIsAboutToClaim.promise;
+    };
+
+    await start({ ...selection, avatars: [], languages: ['es'] });
+    const advanced = await cron;
+
+    expect(advanced && version(advanced, 'original', 'es').state).toBe(
+      'submitted',
+    );
+    expect(world.translatedFrom).toEqual(['source']);
+    expect(total('reserved')).toBe(0);
+    expect(total('released')).toBe(TRANSLATION_PRICE);
   });
 
   it('charges nothing for a failed avatar or the translations it blocks', async () => {

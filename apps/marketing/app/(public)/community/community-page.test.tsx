@@ -5,7 +5,8 @@ import { render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const findPublicBrands = vi.fn<() => Promise<Brand[]>>();
+const findPublicBrandsPage = vi.fn<() => Promise<IPaginatedResponse<Brand>>>();
+const findPublicPostsPage = vi.fn();
 const findPublicArticlesPage =
   vi.fn<() => Promise<IPaginatedResponse<Article>>>();
 const findPublicVideosPage = vi.fn();
@@ -15,8 +16,9 @@ vi.mock('@services/external/public.service', () => ({
   PublicService: {
     getInstance: () => ({
       findPublicArticlesPage,
-      findPublicBrands,
+      findPublicBrandsPage,
       findPublicImagesPage,
+      findPublicPostsPage,
       findPublicVideosPage,
     }),
   },
@@ -64,9 +66,29 @@ const ARTICLE = {
   slug: 'building-in-public',
 } as Article;
 
+function post(id: string, slug: string, totalViews: number) {
+  return {
+    brand: { id: slug === 'shayla' ? 'brand-1' : `brand-${slug}`, slug },
+    createdAt: '2026-12-01T00:00:00.000Z',
+    id,
+    ingredients: [
+      {
+        category: 'IMAGE',
+        id: `media-${id}`,
+        ingredientUrl: `https://cdn.example.com/${id}.png`,
+        status: 'UPLOADED',
+      },
+    ],
+    label: id,
+    platform: 'twitter',
+    totalViews,
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
-  findPublicBrands.mockResolvedValue([CREATOR]);
+  findPublicBrandsPage.mockResolvedValue(page([CREATOR]));
+  findPublicPostsPage.mockResolvedValue(page([]));
   findPublicArticlesPage.mockResolvedValue(page([ARTICLE]));
   findPublicVideosPage.mockResolvedValue(page([]));
   findPublicImagesPage.mockResolvedValue(page([]));
@@ -77,25 +99,46 @@ async function renderPage(): Promise<void> {
 }
 
 describe('community page', () => {
-  it('links featured creators and their articles to their profiles', async () => {
+  it('links creators and their articles to their profiles', async () => {
     await renderPage();
 
     expect(
-      screen.getByRole('heading', {
-        level: 1,
-        name: 'Your portfolio lives at genfeed.ai/@you',
-      }),
+      screen.getByRole('heading', { level: 1, name: 'Community' }),
     ).toBeInTheDocument();
-    const creators = screen.getByRole('region', { name: 'Featured creators' });
-    expect(
-      within(creators).getByRole('link', { name: /Shayla/ }),
-    ).toHaveAttribute('href', '/@shayla');
+    expect(screen.getByRole('link', { name: /Shayla/ })).toHaveAttribute(
+      'href',
+      '/@shayla',
+    );
     expect(
       screen.getByRole('link', { name: /Building in public/ }),
     ).toHaveAttribute('href', '/@shayla/articles/building-in-public');
+  });
+
+  it('leads with the most viewed post and shows the rest once each on the wall', async () => {
+    findPublicPostsPage.mockResolvedValue(
+      page([
+        post('quiet', 'shayla', 3),
+        post('hit', 'shayla', 900),
+        post('other', 'koro', 40),
+      ]),
+    );
+
+    await renderPage();
+
+    const highlights = screen.getByRole('region', { name: 'Highlights' });
     expect(
-      screen.getByRole('link', { name: 'See @genfeedai' }),
-    ).toHaveAttribute('href', '/@genfeedai');
+      within(highlights)
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(['hit', 'other']);
+    expect(
+      within(highlights).getByRole('link', { name: 'hit, by Shayla' }),
+    ).toHaveAttribute('href', '/@shayla/posts/hit');
+    expect(screen.getByRole('link', { name: 'X: quiet' })).toHaveAttribute(
+      'href',
+      '/@shayla/posts/quiet',
+    );
+    expect(screen.queryByRole('link', { name: 'X: hit' })).toBeNull();
   });
 
   it('leads with the video an operator featured, linked to its creator', async () => {
@@ -172,7 +215,8 @@ describe('community page', () => {
   });
 
   it('still renders the invitation when every listing fails', async () => {
-    findPublicBrands.mockRejectedValue(new Error('down'));
+    findPublicBrandsPage.mockRejectedValue(new Error('down'));
+    findPublicPostsPage.mockRejectedValue(new Error('down'));
     findPublicArticlesPage.mockRejectedValue(new Error('down'));
 
     await renderPage();
@@ -180,7 +224,6 @@ describe('community page', () => {
     expect(
       screen.getByRole('link', { name: 'Claim your handle' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Your profile here')).toBeInTheDocument();
     expect(screen.queryByText('Latest articles')).not.toBeInTheDocument();
   });
 });

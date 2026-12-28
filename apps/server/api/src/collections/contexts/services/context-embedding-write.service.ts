@@ -15,6 +15,7 @@ import type {
   ContextEmbeddingWriteInput,
   ContextMemoryCaptureAuthority,
   KnowledgeChunkAdmissionInput,
+  MemoryCampaignScope,
 } from '@api/collections/contexts/interfaces/context-embedding-write.interface';
 import { ContextEmbeddingProviderService } from '@api/collections/contexts/services/context-embedding-provider.service';
 import { ContextEmbeddingQueueService } from '@api/collections/contexts/services/context-embedding-queue.service';
@@ -88,6 +89,14 @@ const WINNER_ITEM: HiddenWorkflowRule = {
   ],
 };
 
+/** A memory belongs to a campaign of the same person and the same brand. */
+const isCampaignOfMemory = (
+  campaign: { brandId: string | null; userId: string },
+  memory: MemoryCampaignScope,
+): boolean =>
+  campaign.brandId === (memory.brandId ?? null) &&
+  campaign.userId === memory.userId;
+
 @Traced()
 @Injectable()
 export class ContextEmbeddingWriteService {
@@ -109,6 +118,24 @@ export class ContextEmbeddingWriteService {
         await this.assertActor(tx, authority.actor, organizationId, brandId);
       });
     }
+  }
+
+  /**
+   * Refuses a memory the library would not admit because of its campaign, so a
+   * capture can stop before it stores anything. A campaign that does not exist
+   * is reported when the memory is created.
+   */
+  async assertMemoryCampaign(
+    memory: MemoryCampaignScope,
+    organizationId: string,
+  ): Promise<void> {
+    if (!memory.campaignId) return;
+    const campaign = await this.prisma.agentCampaign.findFirst({
+      where: { id: memory.campaignId, organizationId, isDeleted: false },
+      select: { brandId: true, userId: true },
+    });
+    if (campaign && !isCampaignOfMemory(campaign, memory))
+      throw new ForbiddenException('Context source access denied');
   }
 
   async write(input: ContextEmbeddingWriteInput) {
@@ -817,9 +844,7 @@ export class ContextEmbeddingWriteService {
       throw new ForbiddenException('Context source access denied');
     if (
       memory.campaignId &&
-      (!campaign ||
-        campaign.brandId !== memory.brandId ||
-        campaign.userId !== memory.userId)
+      (!campaign || !isCampaignOfMemory(campaign, memory))
     )
       throw new ForbiddenException('Context source access denied');
     if (

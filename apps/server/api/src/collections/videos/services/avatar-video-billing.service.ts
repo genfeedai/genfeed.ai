@@ -469,12 +469,6 @@ export class AvatarVideoBillingService {
     });
   }
 
-  /**
-   * Funds one dubbed video. The source video's measured length is the meter,
-   * and a source that cannot be measured is refused. On the organization's own
-   * HeyGen key nothing is charged: the request only records who paid, which the
-   * recovery sweep needs to finish the job if polling never started.
-   */
   /** The price of translating a video of this length, without holding it. */
   async quoteVideoTranslation(
     organizationId: string,
@@ -490,6 +484,12 @@ export class AvatarVideoBillingService {
     return { billingMode: 'platform', credits };
   }
 
+  /**
+   * Funds one dubbed video. The source video's measured length is the meter,
+   * and a source that cannot be measured is refused. On the organization's own
+   * HeyGen key nothing is charged: the request only records who paid, which the
+   * recovery sweep needs to finish the job if polling never started.
+   */
   async fundVideoTranslation(input: {
     brandId?: string | null;
     maximumCredits?: number;

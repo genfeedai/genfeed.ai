@@ -35,4 +35,23 @@ describe('Crun rich prompt intent preparation', () => {
     });
     expect(document.content[0]?.attrs.id).toBe('character-1');
   });
+
+  it("hands the chosen model's picture limit to the character resolver", () => {
+    const prepared = prepareCrunGenerationIntent({
+      document: null,
+      existingReferenceIds: [],
+      modelLimit: { label: 'Portrait One', maxReferences: 2 },
+      prompt: '@Ada',
+      resolvePromptCommands: () => ({ content: '@Ada', skillSlugs: [] }),
+      resolveCharacterMentions: ({ modelLimit, text }) => ({
+        text,
+        referenceIds: ['ada-1', 'ada-2', 'ada-3'].slice(
+          0,
+          modelLimit?.maxReferences,
+        ),
+        notices: [],
+      }),
+    });
+    expect(prepared.referenceIds).toEqual(['ada-1', 'ada-2']);
+  });
 });

@@ -639,30 +639,33 @@ export class AgentMemoriesService extends BaseService<
     ) as Promise<AgentMemoryDocument>;
   }
 
+  /**
+   * Several memories can come from one post or campaign, so sharing that source
+   * is not enough to retire an entry. Entries from before the link to the
+   * memory existed are recognised by its id, or by its source and content.
+   */
   private async archiveDerivedContextEntries(
     memory: AgentMemoryDocument,
     organizationId: string,
     tx: Prisma.TransactionClient,
   ): Promise<void> {
-    const sourceIds = [memory.id, memory.sourceContentId].filter(
-      (value): value is string =>
-        typeof value === 'string' && value.trim().length > 0,
-    );
-    if (sourceIds.length === 0) {
-      return;
+    const cameFrom = (sourceId: string): Prisma.ContextEntryWhereInput => ({
+      data: { equals: sourceId, path: ['metadata', 'sourceId'] },
+    });
+    const derived: Prisma.ContextEntryWhereInput[] = [
+      { sourceAgentMemoryId: memory.id },
+      cameFrom(memory.id),
+    ];
+    if (memory.sourceContentId && memory.content) {
+      derived.push({
+        AND: [
+          { sourceAgentMemoryId: null },
+          cameFrom(memory.sourceContentId),
+          { data: { equals: memory.content, path: ['content'] } },
+        ],
+      });
     }
-
-    const where: Prisma.ContextEntryWhereInput = {
-      isDeleted: false,
-      organizationId,
-      OR: [
-        { sourceAgentMemoryId: memory.id },
-        ...sourceIds.map((sourceId) => ({
-          data: { equals: sourceId, path: ['metadata', 'sourceId'] },
-        })),
-      ],
-    };
-    await softDeleteContextEntries(tx, organizationId, where);
+    await softDeleteContextEntries(tx, organizationId, { OR: derived });
   }
 
   private skillLabelFor(memory: AgentMemoryDocument): string {

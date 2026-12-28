@@ -116,6 +116,7 @@ describe('pinned story workflows', () => {
         imageUrl: `still-${i}`,
       }));
       const scriptJson = JSON.stringify({ scenes });
+      const shots: number[] = [];
       const execute: FilmAction = async ({
         action,
         input,
@@ -131,18 +132,6 @@ describe('pinned story workflows', () => {
               text: workflowKey === 'story-film-script' ? scriptJson : 'words',
             };
           case 'imageGen':
-            if (workflowKey === 'story-film-widescreen') {
-              expect(input.prompt).toContain(`snow ${position}`);
-              expect(input.prompt).toContain(base.art.style);
-              expect(input.brandId).toBe('event');
-              return {
-                id: 'image',
-                provider: 'replicate',
-                model: input.model,
-                status: 'completed',
-                imageUrl: `wide-${position}`,
-              };
-            }
             expect(input.prompt).toContain('red hair');
             expect(input.prompt).toContain(base.art.style);
             expect(input.brandId).toBe('event');
@@ -160,11 +149,9 @@ describe('pinned story workflows', () => {
           case 'videoGen':
             expect(input.prompt).toContain(`falling snow ${position}`);
             expect(input.duration).toBe(7);
-            expect([input.image, input.aspectRatio]).toEqual(
-              workflowKey === 'story-film-widescreen'
-                ? [`wide-${position}`, '16:9']
-                : [`still-${position}`, '9:16'],
-            );
+            expect(input.image).toBe(`still-${position}`);
+            expect(input.aspectRatio).toBe('1:1');
+            shots.push(position);
             return {
               id: 'movie',
               provider: 'replicate',
@@ -184,17 +171,13 @@ describe('pinned story workflows', () => {
               duration: 5,
             };
           case 'story.compose-film':
-            for (const [shots, frame] of [
-              [input.clips, 'still'],
-              [input.wideClips, 'wide'],
-            ])
-              expect(shots).toEqual(
-                scenes.map((_, i) =>
-                  expect.objectContaining({
-                    result: { videoUrl: `${frame}-${i}-shot` },
-                  }),
-                ),
-              );
+            expect(input.clips).toEqual(
+              scenes.map((_, i) =>
+                expect.objectContaining({
+                  result: { videoUrl: `still-${i}-shot` },
+                }),
+              ),
+            );
             expect(input).not.toHaveProperty('scenes');
             expect(input.narration).toHaveLength(13);
             expect(input.musicUrl).toBe('music');
@@ -243,6 +226,8 @@ describe('pinned story workflows', () => {
         videoUrl: 'movie',
         tvVideoUrl: 'tv',
       });
+      // Both films come from one shot of every scene.
+      expect(shots.sort((a, b) => a - b)).toEqual(scenes.map((_, i) => i));
       expect(await run('picture-book')).toMatchObject({ pdfUrl: 'book' });
       expect(await run('radio-play')).toMatchObject({ audioUrl: 'radio' });
       expect(await run('credits-song')).toMatchObject({ songUrl: 'song' });

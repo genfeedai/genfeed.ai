@@ -1,20 +1,12 @@
 'use client';
 
-import { useBrand } from '@contexts/user/brand-context/brand-context';
-import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { logger } from '@services/core/logger.service';
-import { OrganizationsService } from '@services/organization/organizations.service';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Switch } from '@ui/primitives/switch';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
-import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
-import { useCanManageOrganization } from '@/features/settings/access/use-can-manage-organization';
+import { useOrganizationSwitches } from '@/features/settings/hooks/use-organization-switches/use-organization-switches';
 import MixedBadge from '@/features/settings/modal/MixedBadge';
-import { resolveMultiOrgField } from '@/features/settings/modal/multi-org-settings.util';
-import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 
 /**
  * The organization half of "Require approval for MCP requests". The organization owns the
@@ -24,76 +16,9 @@ import { useOrganization } from '@/hooks/data/organization/use-organization/use-
  */
 export default function OrganizationMcpApprovalCard() {
   const translate = useTranslations('pages.settings.organizationMcpApproval');
-  const { organizationId } = useBrand();
-  const {
-    isLoading: isSingleLoading,
-    settings,
-    updateSettings,
-  } = useOrganization();
-  const modalScope = useOptionalModalOrganizationScope();
-  const isAllOrganizations = Boolean(modalScope?.isAllOrganizations);
-  const allSettings = modalScope?.fulfilledSettings ?? [];
-  const getOrganizationsService = useAuthedService((token: string) =>
-    OrganizationsService.getInstance(token),
-  );
-  const canManage = useCanManageOrganization();
-  const [isPending, setIsPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  const isLoading = isAllOrganizations
-    ? Boolean(modalScope?.isLoadingAllSettings)
-    : isSingleLoading;
-  const isAvailable = isAllOrganizations
-    ? !isLoading && allSettings.length > 0
-    : Boolean(organizationId && settings && !isLoading);
-  const fieldState = isAllOrganizations
-    ? resolveMultiOrgField(
-        allSettings,
-        (entry) => entry.isMcpApprovalRequired === true,
-      )
-    : null;
-  const isMixed = fieldState?.kind === 'mixed';
-  const isRequired = isAllOrganizations
-    ? fieldState?.kind === 'uniform'
-      ? fieldState.value
-      : false
-    : settings?.isMcpApprovalRequired === true;
-
-  async function change(isEnabled: boolean) {
-    if (!canManage || !isAvailable || isPending) return;
-    if (isAllOrganizations && modalScope) {
-      setIsPending(true);
-      setError(null);
-      setNotice(null);
-      try {
-        await modalScope.confirmMultiOrgWrite({
-          execute: async (organization) => {
-            const service = await getOrganizationsService();
-            return service.patchSettings(organization.id, {
-              isMcpApprovalRequired: isEnabled,
-            });
-          },
-        });
-      } finally {
-        setIsPending(false);
-      }
-      return;
-    }
-
-    setIsPending(true);
-    setError(null);
-    setNotice(null);
-    try {
-      await updateSettings('isMcpApprovalRequired', isEnabled);
-      setNotice(translate('saved'));
-    } catch (failure: unknown) {
-      logger.error('Failed to update MCP approval policy', failure);
-      setError(translate('saveFailed'));
-    } finally {
-      setIsPending(false);
-    }
-  }
+  const { canManage, change, isDisabled, read, status } =
+    useOrganizationSwitches();
+  const { isMixed, isOn: isRequired } = read('isMcpApprovalRequired');
 
   return (
     <SettingsSection
@@ -120,24 +45,15 @@ export default function OrganizationMcpApprovalCard() {
           aria-label={translate('label')}
           data-agent-confirm={translate('confirm')}
           isChecked={isRequired}
-          isDisabled={!canManage || !isAvailable || isPending}
+          isDisabled={isDisabled}
           onCheckedChange={(isEnabled) => {
-            void change(isEnabled);
+            void change('isMcpApprovalRequired', isEnabled);
           }}
         />
       </SettingsRow>
-      {isLoading ? (
-        <InlineMessage size="xs" tone="muted">
-          {translate('loading')}
-        </InlineMessage>
+      {status ? (
+        <InlineMessage tone={status.tone}>{status.text}</InlineMessage>
       ) : null}
-      {isPending ? (
-        <InlineMessage size="xs" tone="muted">
-          {translate('saving')}
-        </InlineMessage>
-      ) : null}
-      {error ? <InlineMessage tone="error">{error}</InlineMessage> : null}
-      {notice ? <InlineMessage tone="muted">{notice}</InlineMessage> : null}
     </SettingsSection>
   );
 }

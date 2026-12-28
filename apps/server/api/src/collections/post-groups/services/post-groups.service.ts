@@ -29,11 +29,11 @@ import {
 } from '@api/collections/post-groups/services/post-group-release-projection.util';
 import {
   approvalFailureReason,
-  moveCommentRows,
   trackStatus,
 } from '@api/collections/post-groups/services/post-group-release-transition.util';
 import {
   assertFailedRescheduleSafe,
+  assertNotAwaitingReview,
   isFailedReschedule,
 } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
 import {
@@ -429,6 +429,7 @@ export class PostGroupsService {
       const edit = classifyReleaseEdit(input, currentStatus, currentTargets);
       isPublishedCaptionEdit = edit.isPublishedCaptionEdit;
       assertApiKeyPublishingScope(apiKeyContext ?? {}, edit.capability);
+      await assertNotAwaitingReview(tx, organizationId, input, currentTargets);
       const group = (await tx.postGroup.update({
         data: {
           ...(input.attachments !== undefined && {
@@ -915,12 +916,6 @@ export class PostGroupsService {
           );
           if (result.kind === 'stale') continue;
           if (result.alertCommit) commits.push(result.alertCommit);
-          await moveCommentRows(tx, {
-            fromStates,
-            nextState,
-            organizationId,
-            parentId: target.id,
-          });
         } catch (error: unknown) {
           // Resuming (or otherwise re-entering SCHEDULED) fans out over every
           // target in the release. One target failing the channel contract

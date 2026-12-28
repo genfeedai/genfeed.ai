@@ -1,4 +1,7 @@
-import { ONBOARDING_DRAFT_PLATFORMS } from '@genfeedai/contracts/constants';
+import {
+  ONBOARDING_BRAND_INTERVIEW_INPUT_LIMIT,
+  ONBOARDING_DRAFT_PLATFORMS,
+} from '@genfeedai/contracts/constants';
 import type { OnboardingDraftPlatform } from '@genfeedai/contracts/interfaces';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -26,7 +29,7 @@ export class OnboardingScanDto {
 export class OnboardingDraftContextDto {
   @IsOptional()
   @IsString()
-  @MaxLength(200)
+  @MaxLength(ONBOARDING_BRAND_INTERVIEW_INPUT_LIMIT)
   @ApiPropertyOptional({ description: 'Who the posts are for' })
   audience?: string;
 
@@ -34,7 +37,7 @@ export class OnboardingDraftContextDto {
   @IsArray()
   @ArrayMaxSize(3)
   @IsString({ each: true })
-  @MaxLength(200, { each: true })
+  @MaxLength(ONBOARDING_BRAND_INTERVIEW_INPUT_LIMIT, { each: true })
   @ApiPropertyOptional({
     description: 'What the posts should work toward',
     type: [String],
@@ -43,7 +46,7 @@ export class OnboardingDraftContextDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(200)
+  @MaxLength(ONBOARDING_BRAND_INTERVIEW_INPUT_LIMIT)
   @ApiPropertyOptional({ description: 'What the brand sells or offers' })
   offer?: string;
 

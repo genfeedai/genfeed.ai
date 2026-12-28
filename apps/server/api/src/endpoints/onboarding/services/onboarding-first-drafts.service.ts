@@ -189,6 +189,7 @@ export class OnboardingFirstDraftsService {
   ): Promise<IOnboardingScanResult> {
     const organizationId = String(user.organizationId);
     const userId = String(user.id);
+    const startedAt = new Date().toISOString();
     let sourceUrl = '';
     try {
       sourceUrl = normalizeOnboardingUrl(url);
@@ -205,6 +206,12 @@ export class OnboardingFirstDraftsService {
         });
         return { reason, status: 'failed' };
       }
+      await this.replaceTypedOffer(
+        brandId,
+        organizationId,
+        startedAt,
+        state.summary.suggestions?.offers ?? [],
+      );
       this.loggerService.log('Onboarding brand scan', {
         brandId,
         outcome: 'scanned',
@@ -737,6 +744,36 @@ export class OnboardingFirstDraftsService {
       });
       return undefined;
     }
+  }
+
+  /**
+   * A link read after the member described the brand replaces that description:
+   * the scan keeps saved answers, so the posts would still be written from it.
+   * One typed while the link was being read is newer, and stays.
+   */
+  private async replaceTypedOffer(
+    brandId: string,
+    organizationId: string,
+    scanStartedAt: string,
+    offers: string[],
+  ): Promise<void> {
+    const brand = await this.brandsService.findOne(
+      { id: brandId, isDeleted: false, organizationId },
+      'none',
+    );
+    const config = this.brandDataMapper.readBrandAgentConfig(
+      brand?.agentConfig,
+    );
+    const progress = readOnboardingAnswersProgress(config);
+    const { offer, ...fields } = progress.fields;
+    if (offer?.status !== 'answered' || offer.updatedAt > scanStartedAt) return;
+    await this.brandsService.updateAgentConfig(brandId, organizationId, {
+      onboardingAnswers: {
+        fields,
+        ...(progress.voiceSource ? { voiceSource: progress.voiceSource } : {}),
+      },
+      strategy: { ...config.strategy, offers },
+    });
   }
 
   /** Persists the answers on the brand so later generations keep using them. */

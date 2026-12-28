@@ -4,6 +4,7 @@ import { OrganizationLogoGenerationService } from '@api/collections/organization
 import type { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import type { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -37,6 +38,7 @@ function createService() {
   const loggerService = createMockLogger();
 
   const service = new OrganizationLogoGenerationService(
+    generationKindsWithOff(),
     assetsService as unknown as AssetsService,
     loggerService,
     organizationsService as unknown as OrganizationsService,

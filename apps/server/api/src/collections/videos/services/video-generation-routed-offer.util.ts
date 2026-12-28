@@ -207,7 +207,8 @@ function resolveRoutedEndpoint(
   if (
     target.provider === 'fal' &&
     (model === HEYGEN_VIDEO_OFFER.modelKey ||
-      model === MODEL_KEYS.FAL_GOOGLE_GEMINI_OMNI_FLASH) &&
+      model === MODEL_KEYS.FAL_GOOGLE_GEMINI_OMNI_FLASH ||
+      model === MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_6) &&
     target.executionModelKey === model &&
     preparedFalDispatch
   )

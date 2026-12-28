@@ -19,6 +19,7 @@ import {
   presignNamedProviderAudioSource,
   presignNamedProviderVideoSource,
 } from '@api/services/media-urls/provider-video-source.util';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import {
   IngredientCategory,
   IngredientStatus,
@@ -50,6 +51,7 @@ type LipSyncResolverArgs = Parameters<
 @Injectable()
 export class WorkflowLipSyncExecutorRegistrarService {
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly helper: WorkflowEngineExecutorHelperService,
     private readonly funding: WorkflowLipSyncFundingService,
     @Optional() private readonly heyGenService?: HeyGenService,
@@ -65,6 +67,10 @@ export class WorkflowLipSyncExecutorRegistrarService {
     const executor = new LipSyncExecutor();
     executor.setResolver(
       async (mediaValue, audioValue, options, context, node) => {
+        await this.generationKinds.assertGenerationKindAllowed(
+          context.organizationId,
+          'video',
+        );
         const { audio, isVideo, media, model, personaId } =
           await this.admitSources(
             mediaValue,
