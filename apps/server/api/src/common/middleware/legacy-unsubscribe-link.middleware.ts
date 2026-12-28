@@ -1,16 +1,18 @@
 import type { NextFunction, Request, Response } from 'express';
 
-const LEGACY_UNSUBSCRIBE_PATH = '/lifecycle-emails/unsubscribe';
+const LEGACY_EMAIL_LINK_PATHS = new Set([
+  '/accept-invitation',
+  '/lifecycle-emails/unsubscribe',
+]);
 
 /**
- * Lifecycle emails already sent link to
- * `${apiUrl}/lifecycle-emails/unsubscribe?token=...`, without the global
- * prefix the route is mounted under. Route that GET to the prefixed
- * controller so those links unsubscribe the reader instead of returning 404.
+ * Emails already sent link to these routes without the global prefix they are
+ * mounted under. Route those GETs to the prefixed controller so the links
+ * keep working instead of returning 404.
  */
 export function createLegacyUnsubscribeLinkRewrite(globalPrefix: string) {
   return (req: Request, _res: Response, next: NextFunction): void => {
-    if (req.method === 'GET' && req.path === LEGACY_UNSUBSCRIBE_PATH) {
+    if (req.method === 'GET' && LEGACY_EMAIL_LINK_PATHS.has(req.path)) {
       req.url = `/${globalPrefix}${req.url}`;
     }
     next();
