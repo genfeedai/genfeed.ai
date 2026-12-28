@@ -7,12 +7,12 @@ import { HeldVideoRenderService } from '@api/collections/content-runs/services/h
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import type { VideoGenerationService } from '@api/collections/videos/services/video-generation.service';
 import type { VideoTranslationService } from '@api/collections/videos/services/video-translation.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type {
   AdMultiplierRun,
   AdMultiplierSelection,
 } from '@genfeedai/contracts/api-types/contracts/ad-multiplier-run.contract';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@sentry/nestjs', async (importOriginal) => ({
@@ -119,7 +119,7 @@ function setup() {
       return { count: 1 };
     },
   };
-  const prisma = {
+  const prisma = asPrismaService({
     $transaction: async (run: (tx: unknown) => unknown) => run({ contentRun }),
     contentRun,
     ingredient: {
@@ -142,7 +142,7 @@ function setup() {
         return { count: asset ? 1 : 0 };
       },
     },
-  } as unknown as PrismaService;
+  });
   const credits = {
     checkOrganizationCreditsAvailable: async (_org: string, amount: number) =>
       world.balance >= amount,
@@ -257,9 +257,12 @@ function setup() {
       selection: picked,
     });
   const version = (run: AdMultiplierRun, lookId: string, language?: string) => {
-    const found = run.versions.findLast(
-      (item) => item.lookId === lookId && item.language === (language ?? null),
-    );
+    const found = run.versions
+      .filter(
+        (item) =>
+          item.lookId === lookId && item.language === (language ?? null),
+      )
+      .at(-1);
     if (!found) throw new Error(`No ${lookId} ${language}`);
     return found;
   };

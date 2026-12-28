@@ -382,14 +382,7 @@ export class VideoGenerationPreparationService {
         model,
         negativePrompt: createVideoDto.negativePrompt,
         organizationId: brand.organizationId,
-        // An edit is a new asset made from its source, not a newer version that
-        // would replace the source in its own history.
-        ...(createVideoDto.sourceVideoId
-          ? {
-              parentId: createVideoDto.sourceVideoId,
-              relationKind: IngredientRelationKind.DERIVATIVE,
-            }
-          : {}),
+        ...sourceEditParent(createVideoDto.sourceVideoId),
         personaId: resolved.personaId,
         promptId: promptData.id,
         promptTemplate: templateUsed,
@@ -933,4 +926,17 @@ function requestedHarnessFields({
     ...(autoModel ? { autoModel } : {}),
     ...(dto.endFrame ? { requestedEndFrameId: String(dto.endFrame) } : {}),
   };
+}
+
+/**
+ * An edit is a new asset made from its source, not a newer version that would
+ * replace the source in its own history.
+ */
+function sourceEditParent(sourceVideoId: string | undefined) {
+  return sourceVideoId
+    ? {
+        parentId: sourceVideoId,
+        relationKind: IngredientRelationKind.DERIVATIVE,
+      }
+    : {};
 }

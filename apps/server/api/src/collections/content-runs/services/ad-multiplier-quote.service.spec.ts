@@ -3,10 +3,10 @@ import type { HeldVideoRenderService } from '@api/collections/content-runs/servi
 import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import type { AvatarVideoBillingService } from '@api/collections/videos/services/avatar-video-billing.service';
 import type { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MetadataExtension } from '@genfeedai/contracts';
 import type { AdMultiplierSelection } from '@genfeedai/contracts/api-types/contracts/ad-multiplier-run.contract';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it } from 'vitest';
 
 const FLASH = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH;
@@ -81,12 +81,12 @@ function setup(
     ) ?? null;
   const translatedSeconds: number[] = [];
   const service = new AdMultiplierQuoteService(
-    {
+    asPrismaService({
       ingredient: {
         findFirst: ({ where }: { where: Record<string, unknown> }) =>
           find(where),
       },
-    } as unknown as PrismaService,
+    }),
     { findOne: find } as unknown as IngredientsService,
     {
       estimateWithSnapshot: async ({ modelKey }: { modelKey: string }) => ({

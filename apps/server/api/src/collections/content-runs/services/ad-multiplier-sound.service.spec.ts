@@ -1,8 +1,8 @@
 import { AdMultiplierSoundService } from '@api/collections/content-runs/services/ad-multiplier-sound.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 type Where = {
@@ -41,7 +41,7 @@ function setup() {
     s3Key: `ingredients/videos/${outputKey}`,
   }));
   const service = new AdMultiplierSoundService(
-    {
+    asPrismaService({
       ingredient: {
         findFirst: async ({ where }: { where: Where }) =>
           rows.find(
@@ -71,7 +71,7 @@ function setup() {
           metadata.set(where.id, data);
         },
       },
-    } as unknown as PrismaService,
+    }),
     {
       audioOverlay,
       extractMetadataFromUrl: async (url: string) => ({
@@ -81,7 +81,7 @@ function setup() {
         `https://storage.test/${key}`,
     } as unknown as FilesClientService,
     {} as AuthorizedMediaUrlService,
-    { isAuthorizedMediaDeliveryEnabled: false } as unknown as ConfigService,
+    asConfigService({ isAuthorizedMediaDeliveryEnabled: false }),
   );
   return { audioOverlay, metadata, rows, service };
 }

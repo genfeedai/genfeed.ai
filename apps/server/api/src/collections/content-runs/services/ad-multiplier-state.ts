@@ -11,7 +11,7 @@ import {
 import { z } from 'zod';
 
 /** A version as the run stores it: the public one plus its billing journal. */
-export const adMultiplierOperationSchema = adMultiplierVersionSchema
+const adMultiplierOperationSchema = adMultiplierVersionSchema
   .extend({
     actorUserId: z.string().min(1),
     reservationId: z.string().min(1).optional(),
