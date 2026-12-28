@@ -1,4 +1,4 @@
-import { isLiveStoryboardHold } from '@api/collections/content-runs/services/storyboard-live-hold.util';
+import { isLiveJournaledRunHold } from '@api/collections/content-runs/services/journaled-run-live-hold.util';
 import type { RecordOwedSettlementInput } from '@api/collections/credits/interfaces/owed-settlement.interface';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import { withEarnedAmount } from '@api/collections/credits/services/credit-earned-amount.util';
@@ -729,9 +729,10 @@ export class CreditReservationService {
           ].includes(reservation.workloadType ?? '')
         )
           continue;
-        // A paid storyboard operation with no provider verdict yet is settled
+        // A paid storyboard or ad version operation with no provider verdict yet is settled
         // or released by its journal reconciler, never by the clock (#10449).
-        if (await isLiveStoryboardHold(this.prisma, reservation, now)) continue;
+        if (await isLiveJournaledRunHold(this.prisma, reservation, now))
+          continue;
         if (reservation.workloadType === 'interpolation') {
           if (!(await this.reconcileInterpolation(reservation, now))) continue;
         } else if (reservation.workloadType === LIVE_SESSION_WORKLOAD_TYPE) {

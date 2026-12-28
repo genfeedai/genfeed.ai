@@ -23,6 +23,15 @@ export const SCHEDULED_POST_RATE_LIMIT_GIVE_UP_SECONDS = 24 * 60 * 60;
 export const PUBLISH_RATE_LIMITED_CODE = 'rate_limited';
 
 /**
+ * A brand Policy check that could not run says nothing about the post, so the
+ * post stays scheduled and is checked again at this interval. Nothing is sent
+ * until the check has run; past the give-up window the post fails.
+ */
+export const SCHEDULED_POST_POLICY_CHECK_WAIT_SECONDS = 15 * 60;
+export const SCHEDULED_POST_POLICY_CHECK_GIVE_UP_SECONDS = 24 * 60 * 60;
+export const POLICY_CHECK_UNAVAILABLE_CODE = 'policy_check_unavailable';
+
+/**
  * Stored on a post whose token the worker refreshed after the provider
  * rejected it. A second rejection with this code on the post means the refresh
  * did not help, so the channel is disconnected instead of refreshed again.

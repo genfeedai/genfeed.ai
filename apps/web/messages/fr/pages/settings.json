@@ -142,7 +142,8 @@
       "confirmDescription": "Ce qu’il exécute s’arrête, et il ne pourra plus rien exécuter tant que vous ne vous y reconnectez pas à Genfeed Desktop. Vos conversations restent.",
       "cancel": "Annuler",
       "error": "Cela n’a pas fonctionné. Réessayez."
-    }
+    },
+    "organizationEmailOff": "L'e-mail est désactivé pour cette organisation. Vos choix s'appliqueront de nouveau dès qu'un propriétaire ou un administrateur l'activera. La connexion, les invitations, les reçus et les alertes de crédits arrivent toujours."
   },
   "members": {
     "allBrands": "Toutes les marques",
@@ -772,6 +773,21 @@
       "label": "Génération d’articles",
       "description": "Comprend les articles écrits par les agents.",
       "confirm": "Change si l’organisation peut générer des articles"
+    }
+  },
+  "organizationNotifications": {
+    "title": "Notifications de l'équipe",
+    "description": "Pour toute l'organisation. Les choix personnels s'appliquent toujours tant qu'un canal est activé ; la cloche et les notifications push ne changent pas.",
+    "adminOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ces paramètres.",
+    "email": {
+      "label": "Notifications par e-mail",
+      "description": "Désactivé : plus de récapitulatifs, de rappels ni d'e-mails de publication, de validation et de mention. La connexion, les invitations, les reçus et les alertes de crédits arrivent toujours.",
+      "confirm": "Change si toute l'équipe reçoit des notifications par e-mail"
+    },
+    "telegram": {
+      "label": "Notifications Telegram",
+      "description": "Désactivé : plus de résumés de tendances ni de rapports d'agents. La publication sur Telegram, les étapes de workflow et la discussion avec le bot fonctionnent toujours.",
+      "confirm": "Change si toute l'équipe reçoit des notifications Telegram"
     }
   }
 }

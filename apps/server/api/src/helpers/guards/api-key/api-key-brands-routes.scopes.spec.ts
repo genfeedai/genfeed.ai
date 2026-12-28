@@ -1,6 +1,7 @@
 import { BrandMemoryController } from '@api/collections/brand-memory/controllers/brand-memory.controller';
 import { BrandedGenerationFeedbackController } from '@api/collections/branded-generation-receipts/controllers/branded-generation-feedback.controller';
 import { BrandInterviewController } from '@api/collections/brands/brand-interview/controllers/brand-interview.controller';
+import { AdMultiplierRunsController } from '@api/collections/content-runs/controllers/ad-multiplier-runs.controller';
 import { ContentRunsController } from '@api/collections/content-runs/controllers/content-runs.controller';
 import { StoryboardAssetBibleController } from '@api/collections/content-runs/controllers/storyboard-asset-bible.controller';
 import { StoryboardReverseController } from '@api/collections/content-runs/controllers/storyboard-reverse.controller';
@@ -25,6 +26,21 @@ import { UnauthorizedException } from '@nestjs/common';
 type BrandRoute = readonly [string, ControllerClass, Handler];
 
 const CONTENT_GENERATION_ROUTES: readonly BrandRoute[] = [
+  [
+    'POST /brands/:brandId/ad-multiplier-runs/quote',
+    AdMultiplierRunsController,
+    AdMultiplierRunsController.prototype.quote,
+  ],
+  [
+    'POST /brands/:brandId/ad-multiplier-runs/:runId/reconcile',
+    AdMultiplierRunsController,
+    AdMultiplierRunsController.prototype.reconcile,
+  ],
+  [
+    'POST /brands/:brandId/ad-multiplier-runs/:runId/versions/:versionId/keep',
+    AdMultiplierRunsController,
+    AdMultiplierRunsController.prototype.keep,
+  ],
   [
     'PUT /brands/:brandId/generation-receipts/:receiptId/feedback',
     BrandedGenerationFeedbackController,

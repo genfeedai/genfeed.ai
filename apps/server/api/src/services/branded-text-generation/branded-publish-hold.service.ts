@@ -1,4 +1,9 @@
 import type { IPublishApprovalHold } from '@api/publish-approvals/publish-approval-hold';
+import {
+  BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE,
+  BRAND_POLICY_TEXT_TOO_LONG_DETAIL,
+  BRAND_POLICY_TEXT_TOO_LONG_MESSAGE,
+} from '@api/services/brand-publish-policy/brand-policy-check.constants';
 import type {
   BrandPolicyDraftFacts,
   BrandPolicyEvaluationOptions,
@@ -95,8 +100,15 @@ export class BrandedPublishHoldException extends ConflictException {
         blockingViolations(hold.violations),
         true,
       ).length === 0;
+    const isTextTooLong =
+      isCheckUnavailable &&
+      hold.violations.some(
+        ({ detail }) => detail === BRAND_POLICY_TEXT_TOO_LONG_DETAIL,
+      );
     const detail = isCheckUnavailable
-      ? 'This post is held because the brand Policy check is unavailable. Resume the existing release to check again, or retry the post if it already failed; do not create another release. A member can also review it in the app.'
+      ? isTextTooLong
+        ? BRAND_POLICY_TEXT_TOO_LONG_MESSAGE
+        : BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE
       : isMemberApprovalMissing
         ? MEMBER_APPROVAL_VIOLATION.detail
         : HOLD_MESSAGES[hold.reason];

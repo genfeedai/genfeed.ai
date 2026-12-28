@@ -1,3 +1,4 @@
+export * from '@serializers/configs/content/ad-multiplier-run.config';
 export * from '@serializers/configs/content/agent-publish-audit.config';
 export * from '@serializers/configs/content/article.config';
 export * from '@serializers/configs/content/batch-interpolation.config';

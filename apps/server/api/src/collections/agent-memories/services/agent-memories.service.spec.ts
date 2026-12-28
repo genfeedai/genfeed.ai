@@ -647,6 +647,58 @@ describe('AgentMemoriesService', () => {
       expect(world.live('contextEntry')).toEqual([]);
     });
 
+    describe('when another memory comes from the same post', () => {
+      const contents = () =>
+        world.live('contextEntry').map(({ data }) => (data as Row).content);
+
+      beforeEach(() => {
+        world.seed('post', { id: 'post-1', organizationId: ORG });
+      });
+
+      it.each([
+        ['archiveMemory', BRAND_SCOPE],
+        ['archivePersonalMemory', PERSONAL],
+        ['removeMemory', PERSONAL],
+      ] as const)(
+        '%s keeps what the other one taught',
+        async (method, scope) => {
+          const { memory } = await save({ scope, sourceContentId: 'post-1' });
+          await save({
+            content: 'Long hooks lose',
+            scope,
+            sourceContentId: 'post-1',
+          });
+
+          await world.as<unknown>(ORG, () => forget[method](memory.id));
+
+          expect(contents()).toEqual(['Long hooks lose']);
+          expect(library()).toMatchObject({ entryCount: 1 });
+        },
+      );
+
+      it('keeps the entry of a memory with the same words', async () => {
+        const { memory } = await save({ sourceContentId: 'post-1' });
+        const twin = await save({ sourceContentId: 'post-1' });
+
+        await world.as(ORG, () => forget.removeMemory(memory.id));
+
+        expect(world.live('contextEntry')).toEqual([
+          expect.objectContaining({ sourceAgentMemoryId: twin.memory.id }),
+        ]);
+      });
+
+      it('takes out only its own entry when neither is linked to its memory', async () => {
+        const { memory } = await save({ sourceContentId: 'post-1' });
+        await save({ content: 'Long hooks lose', sourceContentId: 'post-1' });
+        for (const entry of world.live('contextEntry'))
+          entry.sourceAgentMemoryId = null;
+
+        await world.as(ORG, () => forget.removeMemory(memory.id));
+
+        expect(contents()).toEqual(['Long hooks lose']);
+      });
+    });
+
     it.each(['archivePersonalMemory', 'removeMemory'] as const)(
       '%s leaves the memory of somebody else alone',
       async (method) => {
