@@ -34,6 +34,7 @@ import {
 } from '@api/collections/post-groups/services/post-group-release-transition.util';
 import {
   assertFailedRescheduleSafe,
+  assertNotAwaitingReview,
   isFailedReschedule,
 } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
 import {
@@ -429,6 +430,7 @@ export class PostGroupsService {
       const edit = classifyReleaseEdit(input, currentStatus, currentTargets);
       isPublishedCaptionEdit = edit.isPublishedCaptionEdit;
       assertApiKeyPublishingScope(apiKeyContext ?? {}, edit.capability);
+      await assertNotAwaitingReview(tx, organizationId, input, currentTargets);
       const group = (await tx.postGroup.update({
         data: {
           ...(input.attachments !== undefined && {

@@ -1,17 +1,10 @@
-import {
-  TargetExecutionState,
-  TargetValidationState,
-} from '@genfeedai/contracts';
-import { needsLiveCheck } from '@genfeedai/contracts/constants';
+import { TargetExecutionState } from '@genfeedai/contracts';
 import type {
   IChannelTarget,
   IReleaseGroup,
 } from '@genfeedai/contracts/interfaces';
 import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
-import type {
-  ReleaseRailOutcomeSummary,
-  ReleaseRailTargetTone,
-} from '@/features/posts/props/release-rail.props';
+import type { ReleaseRailOutcomeSummary } from '@/features/posts/props/release-rail.props';
 import { isTargetLive } from '@/features/posts/shared/release-status.helpers';
 
 const DEFAULT_VISIBLE_TARGET_CAP = 6;
@@ -63,42 +56,6 @@ export function releaseNextInstant(release: IReleaseGroup): string | null {
     .sort((left, right) => Date.parse(right) - Date.parse(left));
 
   return published[0] ?? null;
-}
-
-/** Visual tone for one channel target chip, derived from its lifecycle. */
-export function targetTone(target: IChannelTarget): ReleaseRailTargetTone {
-  if (target.validationState === TargetValidationState.INVALID) {
-    return 'destructive';
-  }
-  if (target.validationState === TargetValidationState.WARNING) {
-    return 'warning';
-  }
-
-  // Delivered as a provider draft, not yet a public post.
-  if (target.isProviderDraft) {
-    return 'info';
-  }
-
-  if (target.removedFromPlatformAt || needsLiveCheck(target)) {
-    return 'warning';
-  }
-
-  switch (target.executionState) {
-    case TargetExecutionState.PUBLISHED:
-      return 'success';
-    case TargetExecutionState.FAILED:
-      return 'destructive';
-    case TargetExecutionState.PUBLISHING:
-    case TargetExecutionState.SCHEDULED:
-      return 'info';
-    case TargetExecutionState.DRAFT:
-    case TargetExecutionState.PAUSED:
-    case TargetExecutionState.CANCELLED:
-    case TargetExecutionState.SKIPPED:
-      return 'secondary';
-    default:
-      return 'secondary';
-  }
 }
 
 /** Roll-up of published / failed / still-pending targets for a release. */

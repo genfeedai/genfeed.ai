@@ -13,6 +13,7 @@ import type {
   UpdateChannelTargetInput,
   UpdateReleaseGroupInput,
 } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import { isPostAwaitingReview } from '@genfeedai/helpers/content/post-review.helper';
 import { traced } from '@libs/tracing/traced';
 import { ConflictException } from '@nestjs/common';
 
@@ -42,6 +43,49 @@ export function assertReleaseEditKeepsSchedule(
     assertReleaseScheduleUnlocked(currentStatus);
   }
 }
+
+/**
+ * Scheduling a release records the caller's own approval. A post that still
+ * waits for a review decision is refused, so nobody approves it by moving it:
+ * the decision belongs to Approvals, which checks who may make it.
+ */
+export const assertNotAwaitingReview = traced(
+  'assertNotAwaitingReview',
+  async (
+    tx: Pick<SchedulerTx, 'post'>,
+    organizationId: string,
+    input: UpdateReleaseGroupInput,
+    targets: readonly Pick<
+      SchedulerPostTarget,
+      'id' | 'targetExecutionState'
+    >[],
+  ): Promise<void> => {
+    if (input.status !== ReleaseStatus.SCHEDULED) {
+      return;
+    }
+    const starting = targets.filter(
+      ({ targetExecutionState }) =>
+        targetExecutionState === TargetExecutionState.DRAFT ||
+        targetExecutionState === TargetExecutionState.PAUSED ||
+        targetExecutionState === TargetExecutionState.FAILED,
+    );
+    const posts = await tx.post.findMany({
+      select: {
+        reviewDecision: true,
+        reviewItemId: true,
+        reviewTurboRunId: true,
+      },
+      where: scopedWhere(organizationId, {
+        id: { in: starting.map(({ id }) => id) },
+      }),
+    });
+    if (posts.some(isPostAwaitingReview)) {
+      throw new ConflictException(
+        'This post is waiting for approval. Approve it before you schedule it.',
+      );
+    }
+  },
+);
 
 /** A published channel target keeps the time it went out. */
 export function assertTargetScheduleUnlocked(
