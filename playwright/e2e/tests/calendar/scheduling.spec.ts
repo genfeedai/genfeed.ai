@@ -24,6 +24,8 @@ interface CurrentWeekDates {
   wednesday11am: string;
   mondayDateKey: string;
   wednesdayDateKey: string;
+  previousMondayDateKey: string;
+  nextMondayDateKey: string;
 }
 
 /**
@@ -57,6 +59,8 @@ function currentWeekUtcDates(): CurrentWeekDates {
   return {
     monday9am: at(0, 9),
     mondayDateKey: dateKey(0),
+    nextMondayDateKey: dateKey(7),
+    previousMondayDateKey: dateKey(-7),
     thursday3pm: at(3, 15),
     thursdayDateKey: dateKey(3),
     wednesday11am: at(2, 11),
@@ -492,17 +496,25 @@ test.describe('Calendar — Scheduling', () => {
     authenticatedPage,
   }) => {
     const calendarPage = new CalendarPage(authenticatedPage);
+    const dates = currentWeekUtcDates();
 
     await mockCalendarPosts(authenticatedPage, []);
     await calendarPage.gotoPosts();
 
     await calendarPage.goToPreviousPeriod();
+    // The current week has past days too, except on a Monday.
+    await expect(
+      dayColumn(authenticatedPage, dates.previousMondayDateKey),
+    ).toBeVisible();
     await expect(
       authenticatedPage.locator('.gen-calendar-day-past').first(),
     ).toBeVisible();
 
     await calendarPage.goToNextPeriod();
     await calendarPage.goToNextPeriod();
+    await expect(
+      dayColumn(authenticatedPage, dates.nextMondayDateKey),
+    ).toBeVisible();
     await expect(
       authenticatedPage.locator('.gen-calendar-day-past'),
     ).toHaveCount(0);
