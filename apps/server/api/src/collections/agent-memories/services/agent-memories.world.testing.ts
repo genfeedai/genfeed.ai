@@ -61,6 +61,12 @@ export function createAgentMemoriesWorld() {
   const failures = new Map<string, Error>();
   const queued: ContextEmbeddingJobData[] = [];
   const queue = { isDown: false };
+  const hooks = {
+    /** The entries whose knowledge source is out of date or not to be used. */
+    ineligible: new Set<unknown>(),
+    /** Runs before each query, as `contextEntry.create`. */
+    onQuery: (_statement: string): void => {},
+  };
   const tables = createInMemoryTables({
     defaults: {
       agentMemory: { promotedSkillId: null, tags: [] },
@@ -75,6 +81,14 @@ export function createAgentMemoriesWorld() {
         },
       },
       agentMemory: { user: { from: 'userId', table: 'user', to: 'id' } },
+      organization: {
+        apiKeys: {
+          from: 'id',
+          isMany: true,
+          table: 'apiKey',
+          to: 'organizationId',
+        },
+      },
       member: {
         brands: { from: 'id', isMany: true, table: 'brand', to: 'assignedTo' },
         organization: {
@@ -108,6 +122,23 @@ export function createAgentMemoriesWorld() {
         }));
     }
     if (sql.includes('FOR UPDATE')) return [];
+    if (sql.includes('AS "eligible"'))
+      return [{ eligible: !hooks.ineligible.has(values.at(-2)) }];
+    if (sql.includes('SELECT e."id" FROM "context_entries" e')) {
+      const [organizationId, contextBaseId] = values;
+      const after = values.length > 3 ? String(values[2]) : '';
+      return live('contextEntry')
+        .filter(
+          (row) =>
+            row.organizationId === organizationId &&
+            row.contextBaseId === contextBaseId &&
+            row.embeddingStoredGeneration !== row.embeddingGeneration &&
+            String(row.id) > after,
+        )
+        .map(({ id }) => ({ id: String(id) }))
+        .sort((left, right) => (left.id < right.id ? -1 : 1))
+        .slice(0, Number(values.at(-1)));
+    }
     throw new Error(`Unexpected query ${sql}`);
   };
   const methods = (client: unknown): Row => ({
@@ -136,12 +167,16 @@ export function createAgentMemoriesWorld() {
       methods,
       onQuery: (statement, args) => {
         guardTenant(statement, args);
+        hooks.onQuery(statement);
         const failure = failures.get(statement);
         if (failure) throw failure;
       },
     }) as object,
   );
-  const logger = createMockLogger();
+  const warnings: unknown[] = [];
+  const logger = createMockLogger({
+    warn: (message: unknown) => warnings.push(message),
+  });
   const model = {
     selectModel: async () => EMBEDDING_MODEL,
   } as unknown as ConstructorParameters<typeof ContextsService>[2];
@@ -188,6 +223,7 @@ export function createAgentMemoriesWorld() {
   const as = <T>(organizationId: string, work: () => Promise<T>): Promise<T> =>
     runWithTenantContext({ organizationId }, work);
   return {
+    actor,
     as,
     brandInsights: () => as(ORG, () => brandMemory.getInsights(ORG, BRAND)),
     /** Saves a memory the way a signed-in person does. */
@@ -203,8 +239,10 @@ export function createAgentMemoriesWorld() {
       authority: Parameters<AgentMemoryCaptureService['capture']>[3],
     ) => as(ORG, () => capture.capture(AUTHOR, ORG, payload, authority)),
     failures,
+    hooks,
     live,
     memories,
+    prisma,
     queue,
     queued,
     row: (name: string, id: unknown): Row => {
@@ -214,5 +252,7 @@ export function createAgentMemoriesWorld() {
     },
     rows,
     seed: (name: string, columns: Row): Row => tables.insert(name, columns),
+    warnings,
+    writer,
   };
 }
