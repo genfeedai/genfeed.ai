@@ -24,9 +24,9 @@ export const MCP_CHARACTER_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      "Save a Library image as a character (a reference) of the brand, so it shows under References and @handle mentions use it in generation. The image is the character's primary reference: a character sheet or a clear photo of the person, already in the brand's Library (upload it first with upload_media). Costs no credits. The image must be a completed image of this brand. The handle is 2 to 32 lowercase letters, digits, hyphens or underscores and must be unique among the brand's characters. One person is one character with several pictures: when the name or handle reads like a character the brand already has, nothing is saved and the call returns that character, so offer to add the picture to it with add_character_pictures first. Afterwards read back with get_assets type character.",
+      "Save a Library image as a character (a reference) of the brand, so it shows under References and @handle mentions use it in generation. The image is the character's primary reference: a character sheet or a clear photo of the person, already in the brand's Library (upload it first with upload_media). Costs no credits. The image must be a completed image of this brand. The handle is 2 to 32 lowercase letters, digits, hyphens or underscores and must be unique among the brand's characters. One character holds several pictures of the person; add more to an existing one with add_character_pictures. Afterwards read back with get_assets type character.",
     mcpDescription:
-      'Save a completed Library image of the brand as a character (reference) with a handle and label. Free. One person is one character: a name like an existing one saves nothing and returns that character, so the picture can be added to it. Read back with get_assets type character.',
+      'Save a completed Library image of the brand as a character (reference) with a handle and label. Free. One character holds several pictures; add more with add_character_pictures. Read back with get_assets type character.',
     name: 'save_character',
     requiredRole: 'user',
     parameters: {
@@ -57,11 +57,6 @@ export const MCP_CHARACTER_TOOLS: SourceTool[] = [
           minLength: 1,
           maxLength: 120,
           description: 'Display name, for example Vincent',
-        },
-        isDifferentPerson: {
-          type: 'boolean',
-          description:
-            'Set true only after the person has said, in this conversation, that this is not the similar character the first call returned.',
         },
       },
     },
@@ -153,7 +148,7 @@ export const MCP_CHARACTER_TOOLS: SourceTool[] = [
         duplicateId: {
           type: 'string',
           minLength: 1,
-          description: 'Second character that is the same person',
+          description: 'Duplicate to preview merging into characterId',
         },
         brandId: CHARACTER_BRAND_ID_PROPERTY,
       },

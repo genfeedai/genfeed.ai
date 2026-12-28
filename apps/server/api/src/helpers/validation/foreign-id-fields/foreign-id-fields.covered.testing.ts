@@ -80,13 +80,8 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
     {
       // Both characters and the brand are looked up inside the caller's
       // organization: a duplicate or brand of another organization is not
-      // found, nothing merges, and similar characters of another brand or
-      // organization are never listed.
-      fields: [
-        'MergeCharacterDto.brandId',
-        'MergeCharacterDto.duplicateId',
-        'SimilarCharactersDto.brandId',
-      ],
+      // found and nothing merges.
+      fields: ['MergeCharacterDto.brandId', 'MergeCharacterDto.duplicateId'],
       spec: 'collections/personas/controllers/character-lifecycle.http.postgres.spec.ts',
     },
     {

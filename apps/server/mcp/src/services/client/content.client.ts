@@ -12,7 +12,6 @@ import type {
   ILibraryAssetMoveResult,
   IReleaseGroup,
   PostPlatformEditResult,
-  SimilarCharacter,
 } from '@genfeedai/contracts/interfaces';
 import type {
   ArticleDraftInput,
@@ -387,22 +386,6 @@ export class ContentClient {
           ),
         ),
       this.base.failWithDetail('Failed to remove the picture'),
-    );
-  }
-
-  /** Characters of the brand that read like the one about to be saved. */
-  findSimilarCharacters(
-    params: Pick<SaveCharacterParams, 'brandId' | 'handle' | 'label'>,
-  ): Promise<SimilarCharacter[]> {
-    return this.base.request(
-      'looking for similar characters',
-      async (http) =>
-        (
-          await http.get<ApiResponse<SimilarCharacter[]>>('/personas/similar', {
-            params,
-          })
-        ).data.data ?? [],
-      this.base.failWithDetail('Failed to look for similar characters'),
     );
   }
 

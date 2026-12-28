@@ -94,13 +94,6 @@ export interface CharacterMergePreview {
   usage: CharacterUsage;
 }
 
-/** An existing character that reads like the one about to be created. */
-export interface SimilarCharacter extends CharacterReferenceUsageCharacter {
-  /** The caller may add pictures to it. */
-  canAddPictures: boolean;
-  referenceIngredientIds: string[];
-}
-
 export interface BrandCharacterCandidate {
   id: string;
   url: string;

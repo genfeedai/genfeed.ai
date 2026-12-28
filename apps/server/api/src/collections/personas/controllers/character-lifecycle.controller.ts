@@ -1,8 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
-import {
-  MergeCharacterDto,
-  SimilarCharactersDto,
-} from '@api/collections/personas/dto/character-lifecycle.dto';
+import { MergeCharacterDto } from '@api/collections/personas/dto/character-lifecycle.dto';
 import { CharacterReferenceBrandDto } from '@api/collections/personas/dto/character-references.dto';
 import { CharacterLifecycleService } from '@api/collections/personas/services/character-lifecycle.service';
 import { PersonaReferencesService } from '@api/collections/personas/services/persona-references.service';
@@ -11,16 +8,12 @@ import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.d
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
-import {
-  API_KEY_BRAND_EDIT_SCOPES,
-  API_KEY_CONTENT_GENERATION_SCOPES,
-} from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
+import { API_KEY_BRAND_EDIT_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
 import { EntityIdUtil } from '@api/helpers/utils/entity-id/entity-id.util';
 import type {
   CharacterMergePreview,
   CharacterReferenceItem,
   CharacterUsage,
-  SimilarCharacter,
 } from '@genfeedai/contracts/interfaces';
 import {
   Body,
@@ -37,8 +30,7 @@ import {
 import type { Request } from 'express';
 
 /**
- * Keeping one character per person. Declared before the personas controller so
- * `similar` is never read as a persona id.
+ * Keeping one character per person.
  */
 @AutoSwagger()
 @Controller('personas')
@@ -48,21 +40,6 @@ export class CharacterLifecycleController {
     private readonly lifecycle: CharacterLifecycleService,
     private readonly references: PersonaReferencesService,
   ) {}
-
-  @Get('similar')
-  @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
-  async findSimilar(
-    @Req() request: Request,
-    @CurrentUser() user: User,
-    @Query() query: SimilarCharactersDto,
-  ): Promise<{ data: SimilarCharacter[] }> {
-    return {
-      data: await this.lifecycle.findSimilar({
-        ...toPersonaReferenceScope(request, user, query.brandId),
-        name: { handle: query.handle, label: query.label },
-      }),
-    };
-  }
 
   @Get(':id/usage')
   @RequiredScopes(...API_KEY_BRAND_EDIT_SCOPES)

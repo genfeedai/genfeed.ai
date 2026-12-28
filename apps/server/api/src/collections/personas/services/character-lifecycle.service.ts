@@ -7,7 +7,6 @@ import { PersonaReferencesService } from '@api/collections/personas/services/per
 import type { PersonaReferenceScope } from '@api/collections/personas/services/persona-references.types';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import {
-  brandAvailabilityWhere,
   hasSharedAvailability,
   isPersonaAvailableToBrand,
   resolvePersonaBrandIds,
@@ -23,7 +22,6 @@ import {
 } from '@api/collections/personas/utils/persona-merge.util';
 import {
   orderedReferenceIdsFromRow,
-  PERSONA_REFERENCES_SELECT,
   planMergedReferenceIds,
 } from '@api/collections/personas/utils/persona-references.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -34,20 +32,12 @@ import { PersonaAvailabilityMode, PostStatus } from '@genfeedai/contracts';
 import type {
   CharacterMergePreview,
   CharacterUsage,
-  SimilarCharacter,
 } from '@genfeedai/contracts/interfaces';
-import {
-  type CharacterName,
-  isSimilarCharacter,
-} from '@genfeedai/helpers/content/similar-character.util';
 import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { runSharedCharacterCheck } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
-
-/** Characters of one brand compared with a new name. */
-const MAX_COMPARED_CHARACTERS = 500;
 
 function hasVoice(
   persona: Pick<MergePersonaRow, 'voiceExternalId' | 'voiceIngredientId'>,
@@ -55,7 +45,7 @@ function hasVoice(
   return Boolean(persona.voiceIngredientId || persona.voiceExternalId);
 }
 
-/** One person, one character: what uses it, look-alikes, and merging two. */
+/** One person, one character: what uses it, and merging two. */
 @Traced()
 @Injectable()
 export class CharacterLifecycleService {
@@ -70,47 +60,6 @@ export class CharacterLifecycleService {
   async getUsage(params: PersonaReferenceScope): Promise<CharacterUsage> {
     await this.references.assertManageable(params);
     return this.countUsage(params.organizationId, params.personaId);
-  }
-
-  /** Characters the brand can use that read like the given name. */
-  async findSimilar(
-    params: Omit<PersonaReferenceScope, 'personaId'> & { name: CharacterName },
-  ): Promise<SimilarCharacter[]> {
-    if (!params.brandId) {
-      return [];
-    }
-    const rows = await this.prisma.persona.findMany({
-      orderBy: { createdAt: 'asc' },
-      select: {
-        availabilityMode: true,
-        availableBrandIds: true,
-        avatarIngredientId: true,
-        brandId: true,
-        handle: true,
-        id: true,
-        label: true,
-        references: PERSONA_REFERENCES_SELECT,
-        userId: true,
-      },
-      take: MAX_COMPARED_CHARACTERS,
-      where: scopedWhere(params.organizationId, {
-        AND: [brandAvailabilityWhere(params.brandId)],
-      }),
-    });
-    const similar = rows.filter((row) => isSimilarCharacter(row, params.name));
-    const mayEditShared =
-      similar.some(hasSharedAvailability) &&
-      (await this.mayManageSharing(params));
-    return similar.map((row) => ({
-      canAddPictures: hasSharedAvailability(row)
-        ? mayEditShared
-        : row.userId === params.actor.userId ||
-          params.actor.isSuperAdmin === true,
-      handle: row.handle,
-      id: row.id,
-      label: row.label,
-      referenceIngredientIds: orderedReferenceIdsFromRow(row),
-    }));
   }
 
   async previewMerge(

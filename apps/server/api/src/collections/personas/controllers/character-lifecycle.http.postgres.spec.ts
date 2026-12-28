@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import { MembersService } from '@api/collections/members/services/members.service';
 import { CharacterLifecycleController } from '@api/collections/personas/controllers/character-lifecycle.controller';
 import { PersonasController } from '@api/collections/personas/controllers/personas.controller';
 import { CharacterLifecycleService } from '@api/collections/personas/services/character-lifecycle.service';
@@ -44,7 +45,7 @@ vi.unmock('@prisma/adapter-pg');
 // Explicit opt-in only: an isolated migrated database, never DATABASE_URL.
 const connectionString = process.env.BILLING_ACCOUNT_SCOPE_TEST_DATABASE_URL;
 
-const { OWNING_BRAND, SELECTED_BRANDS } = PersonaAvailabilityMode;
+const { SELECTED_BRANDS } = PersonaAvailabilityMode;
 
 /**
  * One character per person, over HTTP against PostgreSQL. Controllers, brand
@@ -211,6 +212,7 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
       });
     }
 
+    const logger = createMockLogger();
     const module = await Test.createTestingModule({
       controllers: [CharacterLifecycleController, PersonasController],
       providers: [
@@ -221,7 +223,11 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
         PersonaReferencesService,
         PersonasService,
         { provide: PrismaService, useValue: db },
-        { provide: LoggerService, useValue: createMockLogger() },
+        { provide: LoggerService, useValue: logger },
+        {
+          provide: MembersService,
+          useValue: new MembersService(db, logger, {} as never),
+        },
         { provide: APP_GUARD, useClass: HeaderAuthGuard },
         { provide: APP_INTERCEPTOR, useClass: TenantInterceptor },
         { provide: APP_INTERCEPTOR, useClass: BrandLimitInterceptor },
@@ -559,44 +565,5 @@ describe.skipIf(!connectionString)('character usage, merge and delete', () => {
     await expect(resolveHandle('anna')).resolves.toMatchObject({
       unresolvedHandles: ['anna'],
     });
-  });
-
-  it('offers similar characters of the brand and no other', async () => {
-    const mine = await createCharacter({ handle: 'anna', label: 'Anna' });
-    const colleagues = await createCharacter({
-      handle: 'anna-c',
-      userId: colleague,
-    });
-    await createCharacter({ handle: 'bob' });
-    await createCharacter({
-      availabilityMode: OWNING_BRAND,
-      brandId: brandA,
-      handle: 'anna-hidden',
-    });
-    await createCharacter({
-      brandId: otherBrand,
-      handle: 'anna-foreign',
-      organizationId: otherOrg,
-    });
-    const path = '/personas/similar?label=Anna%202&handle=anna-2';
-
-    const response = await call(member, 'get', path).expect(200);
-
-    expect(response.body.data).toEqual([
-      {
-        canAddPictures: true,
-        handle: 'anna',
-        id: mine.id,
-        label: 'Anna',
-        referenceIngredientIds: mine.pictures,
-      },
-      expect.objectContaining({ canAddPictures: false, id: colleagues.id }),
-    ]);
-    const elsewhere = await call(
-      member,
-      'get',
-      `${path}&brandId=${otherBrand}`,
-    );
-    expect(elsewhere.body.data ?? []).toEqual([]);
   });
 });

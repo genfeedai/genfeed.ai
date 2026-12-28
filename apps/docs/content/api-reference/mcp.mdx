@@ -949,9 +949,7 @@ Library asset ids of its pictures in order. The first one is the primary picture
 | `merge_duplicate` | `{ characterId, duplicateId, brandId? }`: moves the duplicate's pictures and everything made with it to `characterId`, then deletes the duplicate. Its old `@handle` leads to the one that stays | after the person agrees and the call is repeated with `confirmed: true` |
 | `remove_character` | `{ characterId, brandId? }`: deletes the character; its pictures stay in the Library | after the person agrees and the call is repeated with `confirmed: true` |
 
-One person is one character with several pictures. When `make_character` gets a name or handle
-that reads like an existing character, it saves nothing and returns that character, so the
-picture can be added to it. Repeat it with `isDifferentPerson: true` when it is somebody else.
+One person is one character with several pictures: add pictures to it instead of making a second one.
 
 A character has 1 to 14 pictures, so the last one cannot be removed. You can change your own
 characters; one shared between brands needs an organization owner or admin, and one granted by

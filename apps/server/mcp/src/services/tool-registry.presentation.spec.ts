@@ -77,7 +77,6 @@ function build() {
     addCharacterPictures: vi.fn().mockResolvedValue(pictures),
     reorderCharacterPictures: vi.fn().mockResolvedValue(pictures),
     removeCharacterPicture: vi.fn().mockResolvedValue(pictures),
-    findSimilarCharacters: vi.fn().mockResolvedValue([]),
     checkCharacter: vi
       .fn()
       .mockResolvedValue({ characterId: 'input-private', usage }),

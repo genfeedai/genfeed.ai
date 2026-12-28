@@ -706,12 +706,6 @@ const ROUTE_CONTRACT: ContractRoute[] = [
   },
   {
     method: 'Get',
-    sub: 'similar',
-    controller: 'characterLifecycle',
-    tools: ['save_character'],
-  },
-  {
-    method: 'Get',
     sub: ':id/usage',
     controller: 'characterLifecycle',
     tools: ['check_character'],

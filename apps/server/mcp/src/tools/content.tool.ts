@@ -10,7 +10,6 @@ import type {
   CharacterUsage,
   ILibraryAssetMoveResult,
   LibraryAssetMoveRefusalReason,
-  SimilarCharacter,
 } from '@genfeedai/contracts/interfaces';
 import type { ClientService } from '@mcp/services/client.service';
 import type { ArticleResponse } from '@mcp/shared/interfaces/article.interface';
@@ -124,30 +123,6 @@ function readCharacterScope(
   return {
     ...(brandId ? { brandId } : {}),
     characterId: requireArticleString(args, 'characterId', 160),
-  };
-}
-
-/** Nothing is saved: the person decides whether this is somebody new. */
-function similarCharactersResult(
-  label: string,
-  similar: readonly SimilarCharacter[],
-) {
-  const lines = similar.map(
-    ({ canAddPictures, handle, id, label: name, referenceIngredientIds }) =>
-      `- ${name}${handle ? ` (@${handle})` : ''}, id ${id}, ${countOf(referenceIngredientIds.length, 'picture')}${canAddPictures ? '' : ', pictures can only be added by its creator, or by an owner or admin when it is shared'}`,
-  );
-  return {
-    structuredContent: { data: { isSaved: false, similar } },
-    content: [
-      {
-        type: 'text' as const,
-        text: [
-          `Nothing was saved: ${label} reads like a character the brand already has.`,
-          ...lines,
-          'Ask the person whether this is the same person. If it is, add the picture to that character with upload_media(action=add_pictures). Only when they say it is somebody else, repeat this call with isDifferentPerson true.',
-        ].join('\n'),
-      },
-    ],
   };
 }
 
@@ -575,16 +550,6 @@ export async function handleContentTool(
       }
       const label = requireArticleString(args, 'label', 120).trim();
       const brandId = readOptionalBrandId(args);
-      if (args.isDifferentPerson !== true) {
-        const similar = await client.content.findSimilarCharacters({
-          ...(brandId ? { brandId } : {}),
-          handle,
-          label,
-        });
-        if (similar.length > 0) {
-          return similarCharactersResult(label, similar);
-        }
-      }
       const character = await client.saveCharacter({
         assetId,
         ...(brandId ? { brandId } : {}),
