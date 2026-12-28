@@ -912,7 +912,7 @@ export const CURATED_MEDIA_MODELS = [
    * has published no 2.6 per-image table, so the rate is its published 2.5
    * table (same token prices) at 1024×1024: $0.05268 at `high`, the top
    * quality fal accepts. Seeded at `high` so a missing quality never
-   * undercharges. Replicate does not list 2.6.
+   * undercharges. Replicate is the standby provider when fal refuses.
    */
   {
     category: ModelCategory.IMAGE,
