@@ -105,12 +105,15 @@ describe.skipIf(!connectionString)(
           "createdAt" timestamp
         );
         CREATE TEMP TABLE posts (
-          id text, "organizationId" text, "brandId" text, "isDeleted" boolean DEFAULT false, "publishedAt" timestamp
+          id text, "organizationId" text, "brandId" text, "isDeleted" boolean DEFAULT false, "publishedAt" timestamp,
+          "externalId" text, "credentialId" text, platform text, source text
         );
         CREATE TEMP TABLE post_analytics (
-          id text, "organizationId" text, "brandId" text, date timestamp,
+          "postId" text, "organizationId" text, "brandId" text, date timestamp,
+          platform text, "isDeleted" boolean DEFAULT false, impressions integer,
+          "videoViews" integer, "metricAvailability" jsonb DEFAULT '{}',
           "totalViews" integer, "totalLikes" integer, "totalComments" integer,
-          "totalShares" integer, "totalSaves" integer, "engagementRate" double precision
+          "totalShares" integer, "totalSaves" integer
         );
         INSERT INTO users (id, email) VALUES
           ('u-work', 'founder@Acme.io'),
@@ -159,8 +162,14 @@ describe.skipIf(!connectionString)(
       `);
 
       const prisma = {
-        $queryRaw: async (...args: Parameters<typeof Prisma.sql>) => {
-          const query = Prisma.sql(...args);
+        // The service passes a template, or a query it has already built.
+        $queryRaw: async (
+          first: Prisma.Sql | TemplateStringsArray,
+          ...values: unknown[]
+        ) => {
+          const query = Array.isArray(first)
+            ? Prisma.sql(first as TemplateStringsArray, ...values)
+            : (first as Prisma.Sql);
           return (await client.query(query.text, query.values)).rows;
         },
         brand: { findMany: async () => [], groupBy: async () => [] },
