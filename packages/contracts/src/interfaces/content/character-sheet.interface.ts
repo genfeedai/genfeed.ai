@@ -69,6 +69,11 @@ export interface CharacterUsage {
   grantedOrganizationNames: string[];
   hasVoice: boolean;
   isAutopilotEnabled: boolean;
+  /**
+   * Something in a brand the caller cannot open uses it as well. The counts
+   * leave that out, and only an owner or admin can merge the character away.
+   */
+  isUsedInOtherBrands: boolean;
   /** Library assets made with the character. */
   mediaCount: number;
   pictureCount: number;

@@ -9,6 +9,7 @@ const usage: CharacterUsage = {
   grantedOrganizationNames: [],
   hasVoice: false,
   isAutopilotEnabled: false,
+  isUsedInOtherBrands: false,
   mediaCount: 4,
   pictureCount: 1,
   postCount: 3,
@@ -30,7 +31,7 @@ function build() {
             isVoiceMoving: false,
             leftOutIngredientIds: ['img-9'],
             referenceIngredientIds: ['img-1', 'img-2'],
-            usage,
+            usage: { ...usage, isUsedInOtherBrands: true },
           },
           usage,
         }),
@@ -99,6 +100,7 @@ describe('merging and deleting characters through upload_media', () => {
 
     expect(text).toContain('3 posts (2 scheduled)');
     expect(text).toContain('1 picture of the duplicate will not fit');
+    expect(text.match(/Also used in brands/g)).toHaveLength(1);
     expect(text).toContain('available to Beta too');
     expect(text).toContain('autopilot of the duplicate stops');
     expect([...characters]).toEqual(['c1', 'c2']);

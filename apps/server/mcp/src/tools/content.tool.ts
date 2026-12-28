@@ -138,6 +138,9 @@ function describeUsage(usage: CharacterUsage): string[] {
     usage.grantedOrganizationNames.length > 0
       ? `Shared with ${usage.grantedOrganizationNames.join(', ')}.`
       : '',
+    usage.isUsedInOtherBrands
+      ? "Also used in brands this person can't open; only an organization owner or admin can merge it into another character."
+      : '',
   ].filter(Boolean);
 }
 

@@ -7,6 +7,10 @@ import { PersonaReferencesService } from '@api/collections/personas/services/per
 import type { PersonaReferenceScope } from '@api/collections/personas/services/persona-references.types';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import {
+  isLinkedInOtherBrands,
+  reachesOtherBrands,
+} from '@api/collections/personas/utils/character-other-brands.util';
+import {
   hasSharedAvailability,
   isPersonaAvailableToBrand,
   resolvePersonaBrandIds,
@@ -35,9 +39,8 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
-import { runSharedCharacterCheck } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 
 /** Earlier merges redirected per read; reads repeat until none are left. */
 const EARLIER_MERGES_PER_READ = 100;
@@ -91,33 +94,34 @@ export class CharacterLifecycleService {
   /**
    * Merges a duplicate into the kept character: pictures after its own, then
    * everything made with the duplicate, its posts, trainings, accounts, tags
-   * and members. The kept character reaches every brand the duplicate did, and
-   * the duplicate's id and handle lead to it from then on. All or nothing.
+   * and members, all of it in brands the caller can open. The kept character
+   * reaches every brand the duplicate did, and the duplicate's id and handle
+   * lead to it from then on. All or nothing.
    */
   async merge(params: CharacterMergeScope): Promise<void> {
     const { organizationId } = params;
-    // Decides access under the caller's own brand limit.
-    await this.readMergePair(params);
-    // The records that move may be in a brand the caller does not list; the
-    // access check above and the re-check below cover both characters.
-    await runSharedCharacterCheck(() =>
-      withPersonaHandleLocks<Prisma.TransactionClient, void>(
-        this.prisma,
-        [organizationId],
-        async (tx) => {
-          const { duplicate, kept } = await this.readMergePair(params, tx);
-          await this.references.appendFromDuplicate(tx, {
-            duplicateId: duplicate.id,
-            keptId: kept.id,
-            organizationId,
-          });
-          await this.moveRecords(tx, organizationId, kept.id, duplicate.id);
-          // Before the kept character's reach grows: the duplicate's handle
-          // must be free by then.
-          await this.retireDuplicate(tx, params, duplicate);
-          await this.updateKept(tx, params, kept, duplicate);
-        },
-      ),
+    await withPersonaHandleLocks<Prisma.TransactionClient, void>(
+      this.prisma,
+      [organizationId],
+      async (tx) => {
+        const { duplicate, kept } = await this.readMergePair(params, tx);
+        await this.assertWithinCallerBrands(
+          tx,
+          organizationId,
+          kept,
+          duplicate,
+        );
+        await this.references.appendFromDuplicate(tx, {
+          duplicateId: duplicate.id,
+          keptId: kept.id,
+          organizationId,
+        });
+        await this.moveRecords(tx, organizationId, kept.id, duplicate.id);
+        // Before the kept character's reach grows: the duplicate's handle
+        // must be free by then.
+        await this.retireDuplicate(tx, params, duplicate);
+        await this.updateKept(tx, params, kept, duplicate);
+      },
     );
     this.logger.log('Character merged into another', {
       actorUserId: params.actor.userId,
@@ -229,58 +233,82 @@ export class CharacterLifecycleService {
         });
   }
 
-  /** Counts and names only, so another brand's records are never returned. */
-  private countUsage(
+  /**
+   * A merge changes only records in brands the caller can open. When some are
+   * elsewhere, somebody who can open every brand has to do it.
+   */
+  private async assertWithinCallerBrands(
+    tx: Prisma.TransactionClient,
+    organizationId: string,
+    kept: MergePersonaRow,
+    duplicate: MergePersonaRow,
+  ): Promise<void> {
+    if (
+      reachesOtherBrands(kept) ||
+      reachesOtherBrands(duplicate) ||
+      (await isLinkedInOtherBrands(tx, organizationId, duplicate.id))
+    ) {
+      throw new ForbiddenException({
+        detail:
+          "This character is also used in brands you can't open. An organization owner or admin has to merge it",
+        title: 'Forbidden',
+      });
+    }
+  }
+
+  /** Counts what is in brands the caller can open, and says if there is more. */
+  private async countUsage(
     organizationId: string,
     personaId: string,
   ): Promise<CharacterUsage> {
     const where = scopedWhere(organizationId, { personaId });
-    return runSharedCharacterCheck(async () => {
-      const [
-        persona,
-        mediaCount,
-        postCount,
-        scheduledPostCount,
-        trainingCount,
-      ] = await Promise.all([
-        this.prisma.persona.findFirst({
-          select: {
-            ...MERGE_PERSONA_SELECT,
-            _count: { select: { credentials: true } },
-            grants: {
-              select: { recipientOrganization: { select: { label: true } } },
-              where: { ownerOrganizationId: organizationId, revokedAt: null },
-            },
+    const [
+      persona,
+      mediaCount,
+      postCount,
+      scheduledPostCount,
+      trainingCount,
+      isLinkedElsewhere,
+    ] = await Promise.all([
+      this.prisma.persona.findFirst({
+        select: {
+          ...MERGE_PERSONA_SELECT,
+          _count: { select: { credentials: true } },
+          grants: {
+            select: { recipientOrganization: { select: { label: true } } },
+            where: { ownerOrganizationId: organizationId, revokedAt: null },
           },
-          where: scopedWhere(organizationId, { id: personaId }),
+        },
+        where: scopedWhere(organizationId, { id: personaId }),
+      }),
+      this.prisma.ingredient.count({ where }),
+      this.prisma.post.count({ where }),
+      this.prisma.post.count({
+        where: scopedWhere(organizationId, {
+          personaId,
+          status: PostStatus.SCHEDULED,
         }),
-        this.prisma.ingredient.count({ where }),
-        this.prisma.post.count({ where }),
-        this.prisma.post.count({
-          where: scopedWhere(organizationId, {
-            personaId,
-            status: PostStatus.SCHEDULED,
-          }),
-        }),
-        this.prisma.training.count({ where }),
-      ]);
-      if (!persona) {
-        throw new NotFoundException('Persona', personaId);
-      }
-      return {
-        connectedAccountCount: persona._count.credentials,
-        grantedOrganizationNames: persona.grants.map(
-          ({ recipientOrganization }) => recipientOrganization.label,
-        ),
-        hasVoice: hasVoice(persona),
-        isAutopilotEnabled: persona.isAutopilotEnabled,
-        mediaCount,
-        pictureCount: orderedReferenceIdsFromRow(persona).length,
-        postCount,
-        scheduledPostCount,
-        trainingCount,
-      };
-    });
+      }),
+      this.prisma.training.count({ where }),
+      isLinkedInOtherBrands(this.prisma, organizationId, personaId),
+    ]);
+    if (!persona) {
+      throw new NotFoundException('Persona', personaId);
+    }
+    return {
+      connectedAccountCount: persona._count.credentials,
+      grantedOrganizationNames: persona.grants.map(
+        ({ recipientOrganization }) => recipientOrganization.label,
+      ),
+      hasVoice: hasVoice(persona),
+      isAutopilotEnabled: persona.isAutopilotEnabled,
+      isUsedInOtherBrands: isLinkedElsewhere || reachesOtherBrands(persona),
+      mediaCount,
+      pictureCount: orderedReferenceIdsFromRow(persona).length,
+      postCount,
+      scheduledPostCount,
+      trainingCount,
+    };
   }
 
   private async findAddedBrandNames(
@@ -411,6 +439,12 @@ export class CharacterLifecycleService {
       },
       where: scopedWhere(organizationId, { id: duplicate.id, isDeleted: true }),
     });
+    // Either one may have been merged before and restored. The character that
+    // stays leads nowhere else.
+    const { [MERGED_INTO_KEY]: _oldPointer, ...config } = {
+      ...readPersonaConfig(duplicate.config),
+      ...readPersonaConfig(kept.config),
+    };
     await tx.persona.update({
       data: {
         ...next,
@@ -422,10 +456,7 @@ export class CharacterLifecycleService {
             }
           : {}),
         assignedMembers: { connect: relations?.assignedMembers ?? [] },
-        config: {
-          ...readPersonaConfig(duplicate.config),
-          ...readPersonaConfig(kept.config),
-        } as Prisma.InputJsonObject,
+        config: config as Prisma.InputJsonObject,
         credentials: { connect: relations?.credentials ?? [] },
         tags: { connect: relations?.tags ?? [] },
       },
