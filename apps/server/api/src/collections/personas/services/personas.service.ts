@@ -25,6 +25,11 @@ import {
   withPersonaHandleLocks,
 } from '@api/collections/personas/utils/persona-handle-lock.util';
 import {
+  findMergedDuplicates,
+  findMergedHandles,
+  followMergedPersonaId,
+} from '@api/collections/personas/utils/persona-merge.util';
+import {
   findCharacterReferenceImageIds,
   orderedReferenceIdsFromRow,
   PERSONA_REFERENCES_SELECT,
@@ -388,6 +393,11 @@ export class PersonasService extends BaseService<
         })
       : 0;
 
+    const mergedFrom = await findMergedDuplicates(
+      this.prisma,
+      params.organizationId,
+      rows.map((row) => row.id),
+    );
     const own = rows.flatMap((row) => {
       if (!row.handle) {
         return [];
@@ -406,6 +416,9 @@ export class PersonasService extends BaseService<
           id: row.id,
           isShared: isPersonaSharedAcrossBrands(row),
           label: row.label,
+          ...(mergedFrom.has(row.id)
+            ? { mergedFrom: mergedFrom.get(row.id) }
+            : {}),
           owningBrandName: row.brand?.label ?? null,
           referenceIngredientIds,
         },
@@ -494,9 +507,22 @@ export class PersonasService extends BaseService<
         ).map((grant) => grant.persona)
       : [];
 
+    const heldHandles = new Set(
+      [...rows, ...grantedRows].map((row) => row.handle?.toLowerCase()),
+    );
+    const mergedRows = params.brandId
+      ? await this.findMergedHandleRows({
+          brandId: params.brandId,
+          handles: uniqueNormalized.filter(
+            (handle) => !heldHandles.has(handle),
+          ),
+          organizationId: params.organizationId,
+        })
+      : [];
+
     // Every live reference of each handle, primary first.
     const byHandle = new Map<string, string[]>();
-    for (const row of [...rows, ...grantedRows]) {
+    for (const row of [...rows, ...grantedRows, ...mergedRows]) {
       if (!row.handle) {
         continue;
       }
@@ -544,6 +570,38 @@ export class PersonasService extends BaseService<
       });
     }
     return { characters, resolvedIngredientIds, unresolvedHandles };
+  }
+
+  /**
+   * Characters behind the handles of merged duplicates, so a prompt written
+   * before the merge still finds the person. The kept character must itself be
+   * active and usable by the brand.
+   */
+  private async findMergedHandleRows(params: {
+    brandId: string;
+    handles: readonly string[];
+    organizationId: string;
+  }) {
+    const keptIdByHandle = await findMergedHandles(this.prisma, params);
+    if (keptIdByHandle.size === 0) {
+      return [];
+    }
+    const kept = await this.prisma.persona.findMany({
+      select: {
+        avatarIngredientId: true,
+        id: true,
+        references: PERSONA_REFERENCES_SELECT,
+      },
+      where: scopedWhere(params.organizationId, {
+        AND: [brandAvailabilityWhere(params.brandId)],
+        id: { in: [...new Set(keptIdByHandle.values())] },
+        status: PersonaStatus.ACTIVE,
+      }),
+    });
+    return [...keptIdByHandle].flatMap(([handle, keptId]) => {
+      const row = kept.find((candidate) => candidate.id === keptId);
+      return row ? [{ ...row, handle }] : [];
+    });
   }
 
   /**
@@ -861,6 +919,15 @@ export class PersonasService extends BaseService<
       return isPersonaAvailableToBrand(persona, params.brandId)
         ? this.normalizeDocument(persona)
         : null;
+    }
+    // Merged into another character since: that one answers for it.
+    const keptId = await followMergedPersonaId(
+      this.prisma,
+      params.organizationId,
+      params.personaId,
+    );
+    if (keptId !== params.personaId) {
+      return this.findAvailableToBrand({ ...params, personaId: keptId });
     }
     // Not this organization's character: only an active grant can resolve it.
     const granted = await this.grants.findForBrand(params);

@@ -4,6 +4,7 @@ import type {
 } from '@api/collections/personas/services/persona-references.types';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
+import { MAX_CHARACTER_REFERENCES } from '@genfeedai/contracts/constants';
 
 /**
  * `references` select for a persona read: position order, with the
@@ -117,6 +118,25 @@ export function characterAssetIdsFromRow(row: PersonaWithReferences): string[] {
       ...(row.references ?? []).map((reference) => reference.ingredientId),
     ]),
   ];
+}
+
+/**
+ * The live pictures a character has after a duplicate is merged into it: its
+ * own first, then the duplicate's in order, up to the cap.
+ */
+export function planMergedReferenceIds(
+  kept: PersonaWithReferences,
+  duplicate: PersonaWithReferences,
+): { leftOutIds: string[]; referenceIds: string[] } {
+  const own = orderedReferenceIdsFromRow(kept);
+  const added = orderedReferenceIdsFromRow(duplicate).filter(
+    (id) => !own.includes(id),
+  );
+  const room = Math.max(0, MAX_CHARACTER_REFERENCES - own.length);
+  return {
+    leftOutIds: added.slice(room),
+    referenceIds: [...own, ...added.slice(0, room)],
+  };
 }
 
 /** Prisma filter for personas using any of the assets as a reference image. */

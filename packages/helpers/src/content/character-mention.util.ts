@@ -21,6 +21,8 @@ export interface CharacterMentionCatalogEntry {
   hasReferenceImage: boolean;
   id: string;
   label: string;
+  /** Duplicates merged into this character; their mentions mean it. */
+  mergedFrom?: readonly { handle: string | null; id: string }[];
   /** Ordered reference images; sent to generation in this order. */
   referenceIngredientIds?: readonly string[];
 }
@@ -126,18 +128,26 @@ export function findTypedCharacterMentions(
   catalog: readonly CharacterMentionCatalogEntry[],
   existing: readonly CharacterMentionToken[] = [],
 ): CharacterMentionToken[] {
+  // A live character's own handle wins over one that was merged away.
   const byHandle = new Map(
-    catalog
-      .filter((item) => item.handle)
-      .map((item) => [item.handle.toLowerCase(), item]),
+    [
+      ...catalog.flatMap((item) =>
+        (item.mergedFrom ?? []).map(({ handle }) => ({ handle, item })),
+      ),
+      ...catalog.map((item) => ({ handle: item.handle, item })),
+    ].flatMap(({ handle, item }) =>
+      handle ? [[handle.toLowerCase(), item] as const] : [],
+    ),
   );
-  const seen = new Set(existing.map((token) => token.id));
+  const seen = new Set<string>();
   const typed: CharacterMentionToken[] = [];
   for (const match of text.matchAll(TYPED_MENTION_PATTERN)) {
-    const item = byHandle.get(trimTypedHandle(match[1]).toLowerCase());
-    if (!item || seen.has(item.id)) continue;
-    seen.add(item.id);
-    typed.push({ handle: item.handle, id: item.id, label: item.label });
+    const handle = trimTypedHandle(match[1]).toLowerCase();
+    const item = byHandle.get(handle);
+    if (!item || seen.has(`${item.id}@${handle}`)) continue;
+    if (existing.some((token) => token.id === item.id)) continue;
+    seen.add(`${item.id}@${handle}`);
+    typed.push({ handle, id: item.id, label: item.label });
   }
   return typed;
 }
@@ -178,7 +188,14 @@ export function applyCharacterMentionsToSubmit(
     chipTokens,
   );
   const tokens = [...chipTokens, ...typedTokens];
-  const catalogById = new Map(params.catalog.map((item) => [item.id, item]));
+  const catalogById = new Map(
+    params.catalog.flatMap((item) =>
+      [item.id, ...(item.mergedFrom ?? []).map(({ id }) => id)].map(
+        (id) => [id, item] as const,
+      ),
+    ),
+  );
+  const seenCharacterIds = new Set<string>();
   const groups: CharacterPictureGroup[] = [];
   const notices: string[] = [];
   let text = params.text;
@@ -191,6 +208,10 @@ export function applyCharacterMentionsToSubmit(
       text = text.split(`@${token.handle}`).join(displayName);
     }
     const catalogItem = catalogById.get(token.id);
+    if (catalogItem && seenCharacterIds.has(catalogItem.id)) {
+      continue;
+    }
+    seenCharacterIds.add(catalogItem?.id ?? token.id);
     // Every reference in priority order. Older catalogs only carry the primary.
     const referenceIds = catalogItem?.referenceIngredientIds?.length
       ? catalogItem.referenceIngredientIds

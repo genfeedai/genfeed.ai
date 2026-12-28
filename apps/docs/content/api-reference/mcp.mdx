@@ -732,7 +732,7 @@ The tools of `/mcp`:
 | `save_post` | `post`, `article`, `article_update`, `campaign`, `track_link`, `newsletter`, `newsletter_update` |
 | `schedule_release`, `control_release` | `create`, `update`, `follow_up`; `control`, `publish`, `edit_post`, `remove_post`, `remove_asset`, `move_assets`, `newsletter_send` |
 | `check_channel` | `capabilities`, `validate`, `readiness`, `music`, `connection_status`, `linkedin_connection` |
-| `upload_media` | `request`, `complete`, `make_character`, `add_pictures`, `order_pictures`, `remove_picture`; organize the Library: `rename`, `move`, `tag`, `trash`, `restore`, `folders`, `new_folder`, `rename_folder`, `delete_folder` |
+| `upload_media` | `request`, `complete`, `make_character`, `add_pictures`, `order_pictures`, `remove_picture`, `character_usage`, `merge_duplicate`, `remove_character`; organize the Library: `rename`, `move`, `tag`, `trash`, `restore`, `folders`, `new_folder`, `rename_folder`, `delete_folder` |
 | `get_insights` | `overview`, `content`, `video`, `linkedin`, `performance`, `trends` (also the outlier library: TikTok, Instagram and X posts that beat their creator's typical post), `news` (recent stories from the brand's RSS feeds and a news search on its niche, ranked; built-in publisher feeds fill in while its own feeds have no story), `worked`, `newsletter_subscribers`, `newsletter_results` |
 | `get_ads` | Meta, Google and TikTok accounts, campaigns, insights, top performers, `research`, `research_detail`, `discover` (saved public discovery corpus, free), and `search` (live Meta/TikTok Ad Library keyword search returning stable public ad IDs) |
 | `manage_ads` | `meta_update_campaign`, `meta_update_adset`, `meta_update_ad`: rename, pause or change a budget in a connected Meta ad account. Needs the `admin` scope and an owner or admin, and every change waits for approval |
@@ -945,10 +945,18 @@ Library asset ids of its pictures in order. The first one is the primary picture
 | `add_pictures` | `{ characterId, assetIds, brandId? }`: adds completed images of the brand after the current pictures | at once |
 | `order_pictures` | `{ characterId, assetIds, brandId? }`: every current picture once, in the new order | at once |
 | `remove_picture` | `{ characterId, assetId, brandId? }`: takes one picture off the character; the image stays in the Library | after the person agrees and the call is repeated with `confirmed: true` |
+| `character_usage` | `{ characterId, duplicateId?, brandId? }`: what uses the character, and what merging `duplicateId` into it would do | at once, changes nothing |
+| `merge_duplicate` | `{ characterId, duplicateId, brandId? }`: moves the duplicate's pictures and everything made with it to `characterId`, then deletes the duplicate. Its old `@handle` leads to the one that stays | after the person agrees and the call is repeated with `confirmed: true` |
+| `remove_character` | `{ characterId, brandId? }`: deletes the character; its pictures stay in the Library | after the person agrees and the call is repeated with `confirmed: true` |
+
+One person is one character with several pictures. When `make_character` gets a name or handle
+that reads like an existing character, it saves nothing and returns that character, so the
+picture can be added to it. Repeat it with `isDifferentPerson: true` when it is somebody else.
 
 A character has 1 to 14 pictures, so the last one cannot be removed. You can change your own
 characters; one shared between brands needs an organization owner or admin, and one granted by
-another organization is use-only. Each action returns the new `pictureAssetIds`.
+another organization is use-only. The picture actions and
+`merge_duplicate` return the new `pictureAssetIds`.
 
 ## Organizing the Library
 

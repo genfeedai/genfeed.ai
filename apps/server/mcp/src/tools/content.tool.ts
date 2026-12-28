@@ -7,12 +7,15 @@ import {
   MAX_CHARACTER_REFERENCES,
 } from '@genfeedai/contracts/constants';
 import type {
+  CharacterUsage,
   ILibraryAssetMoveResult,
   LibraryAssetMoveRefusalReason,
+  SimilarCharacter,
 } from '@genfeedai/contracts/interfaces';
 import type { ClientService } from '@mcp/services/client.service';
 import type { ArticleResponse } from '@mcp/shared/interfaces/article.interface';
 import type {
+  CharacterCheckResponse,
   CharacterPictureScope,
   CharacterPicturesResponse,
 } from '@mcp/shared/interfaces/character.interface';
@@ -39,6 +42,9 @@ export const CONTENT_TOOL_NAMES: ReadonlySet<string> = new Set<string>([
   'add_character_pictures',
   'reorder_character_pictures',
   'remove_character_picture',
+  'check_character',
+  'merge_characters',
+  'delete_character',
   'move_library_assets',
 ]);
 
@@ -119,6 +125,71 @@ function readCharacterScope(
     ...(brandId ? { brandId } : {}),
     characterId: requireArticleString(args, 'characterId', 160),
   };
+}
+
+/** Nothing is saved: the person decides whether this is somebody new. */
+function similarCharactersResult(
+  label: string,
+  similar: readonly SimilarCharacter[],
+) {
+  const lines = similar.map(
+    ({ canAddPictures, handle, id, label: name, referenceIngredientIds }) =>
+      `- ${name}${handle ? ` (@${handle})` : ''}, id ${id}, ${countOf(referenceIngredientIds.length, 'picture')}${canAddPictures ? '' : ', pictures can only be added by its creator, or by an owner or admin when it is shared'}`,
+  );
+  return {
+    structuredContent: { data: { isSaved: false, similar } },
+    content: [
+      {
+        type: 'text' as const,
+        text: [
+          `Nothing was saved: ${label} reads like a character the brand already has.`,
+          ...lines,
+          'Ask the person whether this is the same person. If it is, add the picture to that character with upload_media(action=add_pictures). Only when they say it is somebody else, repeat this call with isDifferentPerson true.',
+        ].join('\n'),
+      },
+    ],
+  };
+}
+
+function countOf(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+function describeUsage(usage: CharacterUsage): string[] {
+  return [
+    `${countOf(usage.pictureCount, 'picture')}, ${countOf(usage.mediaCount, 'Library asset')} made with it, ${countOf(usage.postCount, 'post')} (${usage.scheduledPostCount} scheduled), ${countOf(usage.trainingCount, 'training')}, ${countOf(usage.connectedAccountCount, 'connected account')}.`,
+    usage.isAutopilotEnabled ? 'Its autopilot is on.' : '',
+    usage.hasVoice ? 'It has a voice.' : '',
+    usage.grantedOrganizationNames.length > 0
+      ? `Shared with ${usage.grantedOrganizationNames.join(', ')}.`
+      : '',
+  ].filter(Boolean);
+}
+
+function describeCharacter({ merge, usage }: CharacterCheckResponse): string {
+  if (!merge) {
+    return `What uses this character: ${describeUsage(usage).join(' ')}`;
+  }
+  const leftOut = merge.leftOutIngredientIds.length;
+  return [
+    `The character that stays: ${describeUsage(usage).join(' ')}`,
+    `The duplicate, which moves over: ${describeUsage(merge.usage).join(' ')}`,
+    `After the merge it has ${countOf(merge.referenceIngredientIds.length, 'picture')}.`,
+    leftOut > 0
+      ? `${countOf(leftOut, 'picture')} of the duplicate will not fit and will only stay in the Library.`
+      : '',
+    merge.addedBrandNames === null
+      ? 'It becomes available to every brand.'
+      : merge.addedBrandNames.length > 0
+        ? `It becomes available to ${merge.addedBrandNames.join(', ')} too.`
+        : '',
+    merge.isVoiceMoving ? 'It takes over the voice of the duplicate.' : '',
+    merge.isAutopilotStopping
+      ? 'The autopilot of the duplicate stops; turn it on for the one that stays if it should go on.'
+      : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 function characterPicturesResult(
@@ -504,6 +575,16 @@ export async function handleContentTool(
       }
       const label = requireArticleString(args, 'label', 120).trim();
       const brandId = readOptionalBrandId(args);
+      if (args.isDifferentPerson !== true) {
+        const similar = await client.content.findSimilarCharacters({
+          ...(brandId ? { brandId } : {}),
+          handle,
+          label,
+        });
+        if (similar.length > 0) {
+          return similarCharactersResult(label, similar);
+        }
+      }
       const character = await client.saveCharacter({
         assetId,
         ...(brandId ? { brandId } : {}),
@@ -544,6 +625,42 @@ export async function handleContentTool(
           assetId: requireArticleString(args, 'assetId', 160),
         }),
       );
+    case 'check_character': {
+      const duplicateId =
+        args.duplicateId === undefined
+          ? undefined
+          : requireArticleString(args, 'duplicateId', 160);
+      const check = await client.content.checkCharacter({
+        ...readCharacterScope(args),
+        ...(duplicateId ? { duplicateId } : {}),
+      });
+      return {
+        structuredContent: { data: check },
+        content: [{ type: 'text' as const, text: describeCharacter(check) }],
+      };
+    }
+    case 'merge_characters':
+      return characterPicturesResult(
+        'Characters merged; the duplicate is gone and its @handle leads to the one that stayed.',
+        await client.content.mergeCharacters({
+          ...readCharacterScope(args),
+          duplicateId: requireArticleString(args, 'duplicateId', 160),
+        }),
+      );
+    case 'delete_character': {
+      const deleted = await client.content.deleteCharacter(
+        readCharacterScope(args),
+      );
+      return {
+        structuredContent: { data: deleted },
+        content: [
+          {
+            type: 'text' as const,
+            text: 'Character deleted. Its pictures are still in the Library.',
+          },
+        ],
+      };
+    }
     case 'move_library_assets': {
       const assetIds = readAssetIds(args, LIBRARY_BULK_MOVE_LIMIT);
       const targetBrandId = requireArticleString(args, 'targetBrandId', 160);

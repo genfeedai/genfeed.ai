@@ -1,0 +1,137 @@
+import { brandAvailabilityWhere } from '@api/collections/personas/utils/persona-availability.util';
+import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { scopedWhere } from '@api/tenancy/scoped-where';
+import { PersonaAvailabilityMode } from '@genfeedai/contracts';
+import type {
+  CharacterAvailability,
+  PersonaAvailabilityFields,
+} from '@genfeedai/contracts/interfaces';
+
+/**
+ * `Persona.config` key of a deleted duplicate, naming the character it was
+ * merged into. Old ids and handles are followed through it.
+ */
+export const MERGED_INTO_KEY = 'mergedInto';
+
+type PersonaReader = Pick<PrismaService, 'persona'>;
+
+export function readPersonaConfig(config: unknown): Record<string, unknown> {
+  return config && typeof config === 'object' && !Array.isArray(config)
+    ? { ...config }
+    : {};
+}
+
+export function readMergedInto(config: unknown): string | null {
+  const id = readPersonaConfig(config)[MERGED_INTO_KEY];
+  return typeof id === 'string' && id ? id : null;
+}
+
+/**
+ * The brands the kept character must reach so nobody who used the duplicate
+ * loses the person: its own plus the duplicate's.
+ */
+export function mergedAvailability(
+  kept: PersonaAvailabilityFields,
+  duplicate: PersonaAvailabilityFields,
+): CharacterAvailability {
+  const { ALL_BRANDS, OWNING_BRAND, SELECTED_BRANDS } = PersonaAvailabilityMode;
+  if (
+    kept.availabilityMode === ALL_BRANDS ||
+    duplicate.availabilityMode === ALL_BRANDS
+  ) {
+    return { availabilityMode: ALL_BRANDS, availableBrandIds: [] };
+  }
+  const reach = (persona: PersonaAvailabilityFields) => [
+    ...(persona.brandId ? [persona.brandId] : []),
+    ...(persona.availabilityMode === SELECTED_BRANDS
+      ? (persona.availableBrandIds ?? [])
+      : []),
+  ];
+  const own = new Set(reach(kept));
+  if (reach(duplicate).every((brandId) => own.has(brandId))) {
+    return {
+      availabilityMode:
+        (kept.availabilityMode as PersonaAvailabilityMode) ?? OWNING_BRAND,
+      availableBrandIds: [...(kept.availableBrandIds ?? [])],
+    };
+  }
+  return {
+    availabilityMode: SELECTED_BRANDS,
+    availableBrandIds: [...new Set([...own, ...reach(duplicate)])],
+  };
+}
+
+/** The character an id stands for now; the same id when it was never merged. */
+export async function followMergedPersonaId(
+  client: PersonaReader,
+  organizationId: string,
+  personaId: string,
+): Promise<string> {
+  const merged = await client.persona.findFirst({
+    select: { config: true },
+    where: scopedWhere(organizationId, { id: personaId, isDeleted: true }),
+  });
+  return (merged && readMergedInto(merged.config)) || personaId;
+}
+
+/**
+ * Which character each handle of a merged duplicate stands for, in the brands
+ * that could use the duplicate. The latest merge wins. Callers pass handles no
+ * live character holds, and check the kept character's own access.
+ */
+export async function findMergedHandles(
+  client: PersonaReader,
+  params: {
+    brandId: string;
+    handles: readonly string[];
+    organizationId: string;
+  },
+): Promise<Map<string, string>> {
+  if (params.handles.length === 0) {
+    return new Map();
+  }
+  const rows = await client.persona.findMany({
+    orderBy: { updatedAt: 'asc' },
+    select: { config: true, handle: true },
+    where: scopedWhere(params.organizationId, {
+      AND: [brandAvailabilityWhere(params.brandId)],
+      handle: { in: [...params.handles] },
+      isDeleted: true,
+    }),
+  });
+  return new Map(
+    rows.flatMap(({ config, handle }) => {
+      const keptId = readMergedInto(config);
+      return handle && keptId ? [[handle.toLowerCase(), keptId] as const] : [];
+    }),
+  );
+}
+
+/** The duplicates merged into each of the given characters. */
+export async function findMergedDuplicates(
+  client: PersonaReader,
+  organizationId: string,
+  keptIds: readonly string[],
+): Promise<Map<string, { handle: string | null; id: string }[]>> {
+  const byKeptId = new Map<string, { handle: string | null; id: string }[]>();
+  if (keptIds.length === 0) {
+    return byKeptId;
+  }
+  const rows = await client.persona.findMany({
+    orderBy: { updatedAt: 'asc' },
+    select: { config: true, handle: true, id: true },
+    where: scopedWhere(organizationId, {
+      isDeleted: true,
+      OR: keptIds.map((id) => ({
+        config: { equals: id, path: [MERGED_INTO_KEY] },
+      })),
+    }),
+  });
+  for (const { config, handle, id } of rows) {
+    const keptId = readMergedInto(config);
+    if (keptId) {
+      byKeptId.set(keptId, [...(byKeptId.get(keptId) ?? []), { handle, id }]);
+    }
+  }
+  return byKeptId;
+}

@@ -144,6 +144,10 @@ const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
     file: 'collections/personas/controllers/persona-references.controller.ts',
     prefix: 'personas',
   },
+  characterLifecycle: {
+    file: 'collections/personas/controllers/character-lifecycle.controller.ts',
+    prefix: 'personas',
+  },
   ingredientsMoves: {
     file: 'collections/ingredients/controllers/ingredients-moves.controller.ts',
     prefix: 'ingredients',
@@ -699,6 +703,36 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     sub: ':id/references/:ingredientId',
     controller: 'personaReferences',
     tools: ['remove_character_picture'],
+  },
+  {
+    method: 'Get',
+    sub: 'similar',
+    controller: 'characterLifecycle',
+    tools: ['save_character'],
+  },
+  {
+    method: 'Get',
+    sub: ':id/usage',
+    controller: 'characterLifecycle',
+    tools: ['check_character'],
+  },
+  {
+    method: 'Get',
+    sub: ':id/merge',
+    controller: 'characterLifecycle',
+    tools: ['check_character'],
+  },
+  {
+    method: 'Post',
+    sub: ':id/merge',
+    controller: 'characterLifecycle',
+    tools: ['merge_characters'],
+  },
+  {
+    method: 'Delete',
+    sub: ':id',
+    controller: 'personas',
+    tools: ['delete_character'],
   },
 
   // ── Workflows (control + status) ──

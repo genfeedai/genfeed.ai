@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { CharacterAvailabilityDto } from '@api/collections/personas/dto/character-availability.dto';
+import { CharacterReferenceBrandDto } from '@api/collections/personas/dto/character-references.dto';
 import { ComposeCharacterSheetDto } from '@api/collections/personas/dto/compose-character-sheet.dto';
 import { CreatePersonaDto } from '@api/collections/personas/dto/create-persona.dto';
 import { CreatePersonaFromSheetDto } from '@api/collections/personas/dto/create-persona-from-sheet.dto';
@@ -17,6 +18,7 @@ import {
 } from '@api/collections/personas/utils/persona-availability.util';
 import { stripAvailabilityFields } from '@api/collections/personas/utils/persona-availability-fields.util';
 import { validatePersonaMemberIds } from '@api/collections/personas/utils/persona-member-ids.util';
+import { toPersonaReferenceScope } from '@api/collections/personas/utils/persona-reference-scope.util';
 import {
   buildPersonasFindAllQuery,
   resolveAllowedPersonaBrandIds,
@@ -365,9 +367,18 @@ export class PersonasController extends BaseCRUDController<
     @Req() request: Request,
     @CurrentUser() user: User,
     @Param('id') id: string,
+    @Query() query: CharacterReferenceBrandDto = {},
   ) {
-    await this.assertSharedPersonaEditable(request, user, id);
-    return super.remove(request, user, id);
+    // An MCP or API-key caller names the brand it acts in.
+    const actor = query.brandId ? { ...user, brandId: query.brandId } : user;
+    if (query.brandId) {
+      await this.referencesService.assertManageable({
+        ...toPersonaReferenceScope(request, actor),
+        personaId: EntityIdUtil.validate(id, 'personaId'),
+      });
+    }
+    await this.assertSharedPersonaEditable(request, actor, id);
+    return super.remove(request, actor, id);
   }
 
   /**

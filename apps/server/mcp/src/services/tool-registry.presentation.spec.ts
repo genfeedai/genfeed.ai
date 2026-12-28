@@ -62,10 +62,29 @@ function build() {
     characterId: 'input-private',
     pictureAssetIds: ['result-private'],
   };
+  const usage = {
+    connectedAccountCount: 0,
+    grantedOrganizationNames: [],
+    hasVoice: false,
+    isAutopilotEnabled: false,
+    mediaCount: 1,
+    pictureCount: 1,
+    postCount: 1,
+    scheduledPostCount: 0,
+    trainingCount: 0,
+  };
   const content = {
     addCharacterPictures: vi.fn().mockResolvedValue(pictures),
     reorderCharacterPictures: vi.fn().mockResolvedValue(pictures),
     removeCharacterPicture: vi.fn().mockResolvedValue(pictures),
+    findSimilarCharacters: vi.fn().mockResolvedValue([]),
+    checkCharacter: vi
+      .fn()
+      .mockResolvedValue({ characterId: 'input-private', usage }),
+    mergeCharacters: vi.fn().mockResolvedValue(pictures),
+    deleteCharacter: vi.fn().mockResolvedValue({
+      characterId: 'input-private',
+    }),
     editPost: vi.fn().mockResolvedValue({
       description: 'Example content',
       draftUrl: null,

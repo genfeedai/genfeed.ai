@@ -62,6 +62,45 @@ export interface CharacterReferenceUsage {
   ingredientId: string;
 }
 
+/** What still uses a character, for the warning before it is deleted. */
+export interface CharacterUsage {
+  connectedAccountCount: number;
+  /** Other organizations that can use the character. */
+  grantedOrganizationNames: string[];
+  hasVoice: boolean;
+  isAutopilotEnabled: boolean;
+  /** Library assets made with the character. */
+  mediaCount: number;
+  pictureCount: number;
+  postCount: number;
+  /** Posts waiting to go out. */
+  scheduledPostCount: number;
+  trainingCount: number;
+}
+
+/** What merging a duplicate into a character does, before it is done. */
+export interface CharacterMergePreview {
+  /** Brands that gain the kept character; `null` when that is every brand. */
+  addedBrandNames: string[] | null;
+  /** The duplicate's autopilot is on and the kept character's is off. */
+  isAutopilotStopping: boolean;
+  /** The kept character has no voice and takes the duplicate's. */
+  isVoiceMoving: boolean;
+  /** Duplicate's pictures that do not fit; they stay in the Library. */
+  leftOutIngredientIds: string[];
+  /** The kept character's pictures after the merge, in order. */
+  referenceIngredientIds: string[];
+  /** What uses the duplicate today and moves over. */
+  usage: CharacterUsage;
+}
+
+/** An existing character that reads like the one about to be created. */
+export interface SimilarCharacter extends CharacterReferenceUsageCharacter {
+  /** The caller may add pictures to it. */
+  canAddPictures: boolean;
+  referenceIngredientIds: string[];
+}
+
 export interface BrandCharacterCandidate {
   id: string;
   url: string;

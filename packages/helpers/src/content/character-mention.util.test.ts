@@ -174,6 +174,62 @@ describe('character-mention.util', () => {
     });
   });
 
+  describe('merged duplicates', () => {
+    const catalog = [
+      {
+        handle: 'anna',
+        hasReferenceImage: true,
+        id: 'p1',
+        label: 'Anna',
+        mergedFrom: [{ handle: 'anna-2', id: 'p2' }],
+        referenceIngredientIds: ['img-1', 'img-2'],
+      },
+    ];
+
+    it('reads the old handle and an old chip as the kept character', () => {
+      const result = applyCharacterMentionsToSubmit({
+        catalog,
+        document: {
+          content: [
+            {
+              attrs: { handle: 'anna-2', id: 'p2', label: 'Anna' },
+              type: 'characterMention',
+            },
+          ],
+          type: 'doc',
+        },
+        existingReferenceIds: [],
+        text: '@anna-2 meets @anna',
+      });
+
+      expect(result).toEqual({
+        notices: [],
+        referenceIds: ['img-1', 'img-2'],
+        text: 'Anna meets Anna',
+      });
+    });
+
+    it('prefers a live character that took the old handle', () => {
+      const result = applyCharacterMentionsToSubmit({
+        catalog: [
+          {
+            handle: 'anna-2',
+            hasReferenceImage: true,
+            id: 'p3',
+            label: 'Anna Two',
+            referenceIngredientIds: ['img-3'],
+          },
+          ...catalog,
+        ],
+        document: { content: [], type: 'doc' },
+        existingReferenceIds: [],
+        text: 'Meet @anna-2',
+      });
+
+      expect(result.referenceIds).toEqual(['img-3']);
+    });
+  });
+
   describe('model limits', () => {
     const catalog = [
       { id: 'p1', label: 'Anna', pictures: 9 },

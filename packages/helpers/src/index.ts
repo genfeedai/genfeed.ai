@@ -21,6 +21,7 @@ export * from './content/character-picture-allocation.util';
 export * from './content/fenced-json.helper';
 export * from './content/prompt-command.helper';
 export * from './content/schema-org.helper';
+export * from './content/similar-character.util';
 export * from './content/skill-runs-on.helper';
 export * from './content/skill-surface.helper';
 export * from './content/source-post-publication.helper';

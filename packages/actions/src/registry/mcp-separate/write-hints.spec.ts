@@ -29,6 +29,8 @@ describe('the read-only and destructive hints of separate tools', () => {
     ['add_character_pictures', 'adds'],
     ['reorder_character_pictures', 'changes'],
     ['remove_character_picture', 'changes'],
+    ['merge_characters', 'changes'],
+    ['delete_character', 'changes'],
     ['dub_video', 'changes'],
     ['generate_voiceover', 'changes'],
     ['generate_avatar_video', 'changes'],

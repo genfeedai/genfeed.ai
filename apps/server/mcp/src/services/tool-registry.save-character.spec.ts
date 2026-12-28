@@ -10,6 +10,7 @@ import { ToolRegistryService } from '@mcp/services/tool-registry.service';
  */
 function build() {
   const client = {
+    content: { findSimilarCharacters: vi.fn().mockResolvedValue([]) },
     createApproval: vi.fn(),
     // The caller has one brand, so a call that names none acts in it.
     executeAgentTool: vi.fn().mockResolvedValue({
@@ -34,6 +35,43 @@ function build() {
 }
 
 describe('save_character', () => {
+  it('offers the similar character first and saves only somebody else', async () => {
+    const { client, registry } = build();
+    client.content.findSimilarCharacters.mockResolvedValue([
+      {
+        canAddPictures: true,
+        handle: 'anna',
+        id: 'persona-9',
+        label: 'Anna',
+        referenceIngredientIds: ['asset-7', 'asset-8'],
+      },
+    ]);
+    const input = {
+      assetId: 'asset-1',
+      brandId: 'brand-2',
+      handle: 'anna-2',
+      label: 'Anna',
+    };
+
+    const offered = (await registry.handleToolCall({
+      arguments: input,
+      name: 'save_character',
+    })) as { content: { text: string }[]; structuredContent: unknown };
+
+    expect(client.saveCharacter).not.toHaveBeenCalled();
+    expect(offered.content[0].text).toContain('persona-9');
+    expect(offered.content[0].text).toContain('2 pictures');
+    expect(offered.structuredContent).toMatchObject({
+      data: { isSaved: false },
+    });
+
+    await registry.handleToolCall({
+      arguments: { ...input, isDifferentPerson: true },
+      name: 'save_character',
+    });
+    expect(client.saveCharacter).toHaveBeenCalledWith(input);
+  });
+
   it('saves the image as a character of the named brand', async () => {
     const { client, registry } = build();
 
