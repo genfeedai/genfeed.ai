@@ -10,6 +10,7 @@ import type {
   IOnboardingFunnelReport,
   IOrganizationAppsReport,
   IOrganizationsReport,
+  IOutputQualityReport,
   IPublishPipelineReport,
   ISystemNotificationOverview,
   ITraining,
@@ -558,6 +559,12 @@ export async function readPublishPipeline(
   const anyDecision = isAnyDecision ? '&anyDecision=true' : '';
   return flattenSingle<IPublishPipelineReport>(
     await adminGet<JsonApiDocument>(`/admin/publish-pipeline?days=${days}${anyDecision}`)
+  );
+}
+
+export async function readOutputQuality(days: number): Promise<IOutputQualityReport> {
+  return flattenSingle<IOutputQualityReport>(
+    await adminGet<JsonApiDocument>(`/admin/output-quality?days=${days}`)
   );
 }
 

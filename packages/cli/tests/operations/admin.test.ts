@@ -32,6 +32,7 @@ import {
   readOrganizationBrand,
   readOrganizationCreditLedger,
   readOrganizationsReport,
+  readOutputQuality,
   readPublishPipeline,
   readTrainingsReport,
   restoreProvider,
@@ -209,6 +210,15 @@ describe('operations/admin', () => {
       2,
       '/admin/organizations?page=2&limit=100&includeDeleted=true'
     );
+  });
+
+  it('reads output quality for the requested window', async () => {
+    mockAdminGet.mockResolvedValueOnce({ data: { windowDays: 14 } });
+
+    const result = await readOutputQuality(14);
+
+    expect(result).toEqual({ windowDays: 14 });
+    expect(mockAdminGet).toHaveBeenCalledWith('/admin/output-quality?days=14');
   });
 
   it('reads the publish pipeline for the requested window', async () => {

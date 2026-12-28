@@ -18,6 +18,7 @@ import { AdminOrganizationMembersModule } from '@api/endpoints/admin/organizatio
 import { AdminOrganizationsReportModule } from '@api/endpoints/admin/organizations-report/organizations-report.module';
 import { AdminOutlierLibraryModule } from '@api/endpoints/admin/outlier-library/outlier-library.module';
 import { AdminPlatformSettingsModule } from '@api/endpoints/admin/platform-settings/platform-settings.module';
+import { AdminOutputQualityModule } from '@api/endpoints/admin/output-quality/output-quality.module';
 import { AdminPublishPipelineModule } from '@api/endpoints/admin/publish-pipeline/publish-pipeline.module';
 import { AdminSeedsModule } from '@api/endpoints/admin/seeds/seeds.module';
 import { AdminSkillSyncModule } from '@api/endpoints/admin/skill-sync/skill-sync.module';
@@ -60,6 +61,7 @@ import { Module } from '@nestjs/common';
     AdminOrganizationMembersModule,
     AdminOrganizationsReportModule,
     AdminOutlierLibraryModule,
+    AdminOutputQualityModule,
     AdminPublishPipelineModule,
     AdminUnitEconomicsModule,
   ],
