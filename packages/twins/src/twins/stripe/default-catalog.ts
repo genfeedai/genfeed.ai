@@ -35,7 +35,8 @@ export const DEFAULT_STRIPE_PRICES: readonly TwinPrice[] = [
     id: 'price_twinPayg',
     productId: 'prod_twinPayg',
     productName: 'Credits',
-    unitAmount: 1000,
+    // One credit is one cent, sold by quantity.
+    unitAmount: 1,
   },
   {
     currency: 'usd',
