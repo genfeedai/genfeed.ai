@@ -104,8 +104,9 @@ export default function ContentRulesRuleList({
                             : translate('rules.allPlatforms'),
                         position,
                       })}
-                      className="dropdown-case flex-1 justify-between sm:w-40 sm:flex-none"
+                      className="flex-1 justify-between sm:w-40 sm:flex-none"
                       size={ButtonSize.SM}
+                      textTransform="capitalize"
                       variant={ButtonVariant.SECONDARY}
                       withWrapper={false}
                     >
