@@ -125,7 +125,7 @@ export default function CharacterReferencesDialog({
             {isFull ? null : (
               <li className="aspect-4/5">
                 <Button
-                  className="size-full flex-col border-dashed text-xs"
+                  className="size-full flex-col"
                   isDisabled={isBusy}
                   onClick={add}
                   variant={ButtonVariant.SECONDARY}

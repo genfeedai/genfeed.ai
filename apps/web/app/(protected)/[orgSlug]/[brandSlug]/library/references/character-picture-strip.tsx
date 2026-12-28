@@ -48,7 +48,7 @@ export default function CharacterPictureStrip({
             ariaLabel={translate('references.addFor', {
               name: character.label,
             })}
-            className="size-12 border-dashed"
+            className="size-12"
             icon={<Plus className="size-4" />}
             onClick={() => onAdd(character)}
             size={ButtonSize.ICON}
