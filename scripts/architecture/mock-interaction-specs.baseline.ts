@@ -106,7 +106,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/outreach-campaigns/services/outreach-campaign-target-operations.service.spec.ts',
   'apps/server/api/src/collections/posts/services/post-generation.service.spec.ts',
   'apps/server/api/src/collections/prompts/services/prompt-transformation.service.spec.ts',
-  'apps/server/api/src/collections/publish-approvals/services/publish-approvals.service.spec.ts',
   'apps/server/api/src/collections/referrals/services/referrals.service.spec.ts',
   'apps/server/api/src/collections/rss-sources/services/rss-sources.service.spec.ts',
   // keep: Tenancy guard: the claim query is scoped to the organization and the job id is stable.

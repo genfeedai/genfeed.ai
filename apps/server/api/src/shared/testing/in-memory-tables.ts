@@ -28,8 +28,15 @@ type InMemoryTablesOptions = {
 type InMemoryPrismaOptions = {
   /** Client methods such as `$queryRaw`; the fake has no SQL engine. */
   methods?: Row;
-  /** Runs before each query, as `post.findFirst`; throw to make it fail. */
-  onQuery?: (statement: string, args: Row) => void | Promise<void>;
+  /**
+   * Runs before each query, as `post.findFirst`, and says whether the query is
+   * part of a transaction; throw to make it fail.
+   */
+  onQuery?: (
+    statement: string,
+    args: Row,
+    isInTransaction: boolean,
+  ) => void | Promise<void>;
 };
 
 /** What puts back the writes of one transaction, in the order they were made. */
@@ -483,7 +490,7 @@ export function createInMemoryPrisma(
         Object.entries(tables.model(name, log)).map(([method, query]) => [
           method,
           async (args: Row = {}) => {
-            await onQuery?.(`${name}.${method}`, args);
+            await onQuery?.(`${name}.${method}`, args, log !== undefined);
             return query(args);
           },
         ]),
