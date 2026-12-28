@@ -15,6 +15,14 @@ export function resolveWeeklyCreditBudget(
   return weeklyCreditBudget ?? (dailyCreditBudget ?? 0) * DAYS_PER_WEEK;
 }
 
+/**
+ * The most posts an agent makes in one day: the even share of its week, so 7 a
+ * week is 1 a day. The server refuses any more.
+ */
+export function resolveAgentPostsPerDay(postsPerWeek: number): number {
+  return Math.ceil(postsPerWeek / DAYS_PER_WEEK);
+}
+
 export function getDaysInUtcMonth(date: Date): number {
   return new Date(
     Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0),

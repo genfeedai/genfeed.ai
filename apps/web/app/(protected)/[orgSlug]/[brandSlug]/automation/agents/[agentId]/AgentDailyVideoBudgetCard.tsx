@@ -20,12 +20,15 @@ import {
 } from '@ui/primitives/select';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
+import {
+  CREDITS_PER_DOLLAR,
+  formatCreditsAsDollars,
+} from '@/features/agents/limit-share.helper';
 import type {
   AgentDailyVideoBudgetCardProps,
   AgentDailyVideoPlan,
 } from '@/features/automation/props/agent-daily-video-budget-card.props';
 
-const CREDITS_PER_DOLLAR = 100;
 const DAILY_BUDGET_CHOICES = [1, 5, 10, 25, 50].map(
   (dollars) => dollars * CREDITS_PER_DOLLAR,
 );
@@ -34,11 +37,6 @@ const VIDEO_COUNT_CHOICES = Array.from(
   (_, count) => count,
 );
 const NO_PRESET = 'none';
-
-function formatCreditsAsDollars(credits: number): string {
-  const dollars = credits / CREDITS_PER_DOLLAR;
-  return `$${Number.isInteger(dollars) ? dollars : dollars.toFixed(2)}`;
-}
 
 /** Budget, count and style for the videos an agent makes each day for review. */
 export default function AgentDailyVideoBudgetCard({

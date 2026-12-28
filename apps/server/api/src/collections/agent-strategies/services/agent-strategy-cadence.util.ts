@@ -16,7 +16,10 @@ import {
   Platform,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import { MAX_AGENT_VIDEOS_PER_DAY } from '@genfeedai/contracts/constants';
+import {
+  MAX_AGENT_VIDEOS_PER_DAY,
+  resolveAgentPostsPerDay,
+} from '@genfeedai/contracts/constants';
 import type { AgentStrategyCadenceStatus } from '@genfeedai/contracts/interfaces';
 import { toPrismaJson } from '@genfeedai/prisma';
 import { DateTime } from 'luxon';
@@ -116,7 +119,7 @@ export function resolveAgentPostLimits(
   if (typeof config.postsPerWeek !== 'number') return null;
   if (resolveCadencePolicy(config).separate) return null;
   return {
-    perDay: Math.ceil(config.postsPerWeek / 7),
+    perDay: resolveAgentPostsPerDay(config.postsPerWeek),
     perWeek: config.postsPerWeek,
   };
 }

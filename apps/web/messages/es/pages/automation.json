@@ -204,6 +204,17 @@
     "execution": "Ejecución {id}",
     "executionsError": "No se pudieron cargar las ejecuciones del agente.",
     "failures": "Fallos",
+    "limits": {
+      "title": "Límites",
+      "runs": "Ejecuciones",
+      "postsPerWeek": "Publicaciones por semana",
+      "postsPerDay": "Publicaciones por día",
+      "publishedPerWeek": "Publicado por semana",
+      "draftsReady": "Borradores listos",
+      "videosPerDay": "Vídeos por día",
+      "spendPerDay": "Gasto por día",
+      "spendPerWeek": "Gasto por semana"
+    },
     "latestReport": "Último informe",
     "loadError": "No se pudo cargar este agente.",
     "loadingContent": "Cargando el contenido del agente…",
