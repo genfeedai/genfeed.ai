@@ -13,9 +13,10 @@ function isLocalDesktopCliRunId(runId: string | null | undefined): boolean {
 
 /**
  * Restores the active workflow execution when the user returns to a thread.
+ * Without a service it asks for nothing.
  */
 export function useRestoreActiveRun(
-  apiService: AgentApiService,
+  apiService: AgentApiService | null,
   activeThreadId: string | null,
   activeRunId: string | null,
 ): void {
@@ -25,7 +26,8 @@ export function useRestoreActiveRun(
 
   // use-effect-audit: ignore restores the running workflow from the API and aborts the request on cleanup
   useEffect(() => {
-    if (!activeThreadId || isLocalDesktopCliRunId(activeRunId)) return;
+    if (!apiService || !activeThreadId || isLocalDesktopCliRunId(activeRunId))
+      return;
     const controller = new AbortController();
     const restoredRunId = activeRunId;
     const canRestore = captureAgentRunRestore(activeThreadId);

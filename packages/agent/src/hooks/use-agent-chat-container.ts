@@ -1214,7 +1214,11 @@ export function useAgentChatContainer({
     };
   }, [activeThreadId, isAtBottom, isEmpty, isLoadingThread, messages]);
 
-  useRestoreActiveRun(apiService, activeThreadId, activeRunId);
+  useRestoreActiveRun(
+    (composerShell?.canReadBrandData ?? true) ? apiService : null,
+    activeThreadId,
+    activeRunId,
+  );
 
   return {
     // store slices
