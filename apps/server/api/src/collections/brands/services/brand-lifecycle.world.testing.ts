@@ -86,7 +86,8 @@ const LOCKED_TABLES: Record<string, string> = {
   content_learning_accounts: 'contentLearningAccount',
   organizations: 'organization',
 };
-const LOCKED_TABLE_PATTERN = /FROM "(\w+)" WHERE "id"/;
+const ROW_LOCK_PATTERN = /FROM "(\w+)" WHERE "id" = .+ FOR (?:NO KEY )?UPDATE$/;
+const ADVISORY_LOCK_PATTERN = /^SELECT pg_advisory_xact_lock\(/;
 
 type RawSql = TemplateStringsArray | { sql: string; values: unknown[] };
 
@@ -135,8 +136,10 @@ export function createBrandLifecycleWorld() {
       $queryRaw: async (query: RawSql, ...bound: unknown[]) => {
         const sql = 'sql' in query ? query.sql : query.join('?');
         const [id] = 'sql' in query ? query.values : bound;
-        const table = LOCKED_TABLE_PATTERN.exec(sql)?.[1];
+        const table = ROW_LOCK_PATTERN.exec(sql)?.[1];
         if (!table) {
+          if (!ADVISORY_LOCK_PATTERN.test(sql))
+            throw new Error(`Not a lock: ${sql}`);
           statements.push(`lock ${id ?? 'learning'}`);
           return [];
         }
