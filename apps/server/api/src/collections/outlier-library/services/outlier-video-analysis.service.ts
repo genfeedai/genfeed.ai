@@ -3,6 +3,7 @@ import {
   OUTLIER_ANALYSIS_DAILY_FILE_CAP,
   OUTLIER_ANALYSIS_MAX_CALL_USD,
   OUTLIER_ANALYSIS_MAX_OUTPUT_TOKENS,
+  OUTLIER_ANALYSIS_MAX_PRICE,
   OUTLIER_ANALYSIS_MAX_SECONDS,
   OUTLIER_ANALYSIS_PLATFORMS,
 } from '@api/collections/outlier-library/outlier-library-weekly-read.constants';
@@ -199,6 +200,10 @@ export class OutlierVideoAnalysisService {
         return 'too_large';
       }
       const { bytes, mimeType } = await readAssessmentMedia(url);
+      if (bytes.length !== sizeBytes) {
+        // The length was measured on another file, so the cost is unknown.
+        throw new Error('The file changed after it was measured');
+      }
       return mimeType === VIDEO_MIME
         ? {
             dataUrl: `data:${mimeType};base64,${bytes.toString('base64')}`,
@@ -224,6 +229,7 @@ export class OutlierVideoAnalysisService {
         instructions: OUTLIER_VIDEO_INSTRUCTIONS,
         maxAttempts: 1,
         maxOutputTokens: OUTLIER_ANALYSIS_MAX_OUTPUT_TOKENS,
+        maxPrice: OUTLIER_ANALYSIS_MAX_PRICE,
         media: { type: 'input_video', video_url: file.dataUrl },
         model: OUTLIER_VIDEO_ANALYSIS_MODEL_KEY,
         onAttempt: (response) => {

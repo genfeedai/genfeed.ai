@@ -1,4 +1,4 @@
-import type { Page, TestInfo } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import {
   mockActiveSubscription,
   mockAdsDiscovery,
@@ -626,19 +626,20 @@ test.describe('Discovery — deep interactions', () => {
       await expect(posts.getByText('160.0k')).toBeVisible();
       await expect(posts.getByText('84.0k')).toBeVisible();
       await captureEvidence(page, testInfo, `trends-${theme}`);
-      // Tall enough for all three tables: this is about nothing being cut off
-      // sideways on a phone.
-      await page.setViewportSize({ width: 390, height: 1800 });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.mouse.move(195, 500);
+      // Scrolls down only, so text cut off sideways still fails.
+      const scrollDownTo = (target: Locator) =>
+        expect(async () => {
+          await page.mouse.wheel(0, 150);
+          await expect(target).toBeInViewport({ ratio: 1, timeout: 500 });
+        }).toPass({ timeout: 20_000 });
       await expect(
         page.getByRole('heading', { name: /^Caption openings/ }),
       ).toBeVisible();
-      await expect(
-        posts.getByText('1.2M').filter({ visible: true }),
-      ).toBeInViewport();
-      await expect(openings.getByText('8.0x')).toBeInViewport({ ratio: 1 });
-      await expect(openings.getByRole('link', { name: '@kit' })).toBeInViewport(
-        { ratio: 1 },
-      );
+      await scrollDownTo(openings.getByText('8.0x'));
+      await scrollDownTo(openings.getByRole('link', { name: '@kit' }));
+      await scrollDownTo(posts.getByText('1.2M').filter({ visible: true }));
       await captureEvidence(page, testInfo, `trends-mobile-${theme}`);
       await openings.getByRole('link', { name: '@pixel' }).hover();
       await expect(

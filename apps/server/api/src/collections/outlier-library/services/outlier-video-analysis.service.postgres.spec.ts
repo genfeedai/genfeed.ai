@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   OUTLIER_ANALYSIS_MAX_CALL_USD,
+  OUTLIER_ANALYSIS_MAX_OUTPUT_TOKENS,
+  OUTLIER_ANALYSIS_MAX_PRICE,
   OUTLIER_ANALYSIS_WEEKLY_CAP,
   OUTLIER_ANALYSIS_WEEKLY_COST_USD,
   startOfReadWeek,
@@ -65,7 +67,9 @@ describe.skipIf(!connectionString)(
     let calls = 0;
     let respond: () => { content: string; cost?: number };
     let durationSeconds: number | null = 28;
+    let sizeBytes = 5;
     const openedFiles: string[] = [];
+    const requests: unknown[] = [];
 
     beforeAll(async () => {
       if (!connectionString) {
@@ -121,8 +125,9 @@ describe.skipIf(!connectionString)(
       const db = asPrismaService(prisma);
       library = new OutlierLibraryService(db);
       budget = new OutlierAnalysisBudgetService(db);
-      const mediaCompletion = async () => {
+      const mediaCompletion = async (request: unknown) => {
         calls += 1;
+        requests.push(request);
         const { content, cost } = respond();
         return {
           choices: [
@@ -155,7 +160,7 @@ describe.skipIf(!connectionString)(
         {
           probeMediaFromUrl: async (link: string) => {
             openedFiles.push(link);
-            return { durationSeconds, sizeBytes: 1_000 };
+            return { durationSeconds, sizeBytes };
           },
         } as never,
         dispatcher,
@@ -170,7 +175,9 @@ describe.skipIf(!connectionString)(
       await prisma.outlierCreator.deleteMany();
       calls = 0;
       durationSeconds = 28;
+      sizeBytes = 5;
       openedFiles.length = 0;
+      requests.length = 0;
       respond = () => ({ content: JSON.stringify(ANSWER), cost: 0.0035 });
       vi.mocked(readAssessmentMedia).mockResolvedValue({
         bytes: Buffer.from('video'),
@@ -262,14 +269,22 @@ describe.skipIf(!connectionString)(
 
       const won = claims.filter(({ status }) => status === 'claimed');
       expect(won).toHaveLength(
-        OUTLIER_ANALYSIS_WEEKLY_COST_USD / OUTLIER_ANALYSIS_MAX_CALL_USD,
+        Math.floor(
+          OUTLIER_ANALYSIS_WEEKLY_COST_USD / OUTLIER_ANALYSIS_MAX_CALL_USD,
+        ),
       );
       expect(
         claims.filter(({ status }) => status === 'cost_stop'),
       ).toHaveLength(60 - won.length);
       const { claimed, spentUsd } = await readBudget();
       expect(claimed).toBe(won.length);
-      expect(spentUsd.toNumber()).toBe(OUTLIER_ANALYSIS_WEEKLY_COST_USD);
+      expect(spentUsd.toNumber()).toBeCloseTo(
+        won.length * OUTLIER_ANALYSIS_MAX_CALL_USD,
+        6,
+      );
+      expect(spentUsd.toNumber()).toBeLessThanOrEqual(
+        OUTLIER_ANALYSIS_WEEKLY_COST_USD,
+      );
       expect(await prisma.outlierVideoAnalysis.count()).toBe(won.length);
     });
 
@@ -305,6 +320,45 @@ describe.skipIf(!connectionString)(
       const { claimed, spentUsd } = await readBudget();
       expect(claimed).toBe(4);
       expect(spentUsd.toNumber()).toBeCloseTo(4 * 0.0035, 6);
+    });
+
+    it('stays under the weekly cost when every call costs the most it can', async () => {
+      respond = () => ({
+        content: JSON.stringify(ANSWER),
+        cost: OUTLIER_ANALYSIS_MAX_CALL_USD,
+      });
+      const candidates = await listVideos('worst', 21);
+
+      for (let day = 0; day < 4; day += 1) {
+        await analysis.run(candidates, () => NOW);
+      }
+
+      const { spentUsd } = await readBudget();
+      expect(calls).toBe(17);
+      expect(spentUsd.toNumber()).toBeLessThanOrEqual(
+        OUTLIER_ANALYSIS_WEEKLY_COST_USD,
+      );
+      expect(logger.error).toHaveBeenLastCalledWith(
+        'Outlier video analysis stopped on cost',
+        { reason: 'cost_stop' },
+      );
+    });
+
+    it('sends the price and answer limits the reservation is worked out from', async () => {
+      await analysis.run([await listVideo('limits')], () => NOW);
+
+      expect(requests).toEqual([
+        expect.objectContaining({
+          maxOutputTokens: OUTLIER_ANALYSIS_MAX_OUTPUT_TOKENS,
+          maxPrice: OUTLIER_ANALYSIS_MAX_PRICE,
+        }),
+      ]);
+    });
+
+    it('pays nothing when the file is not the one that was measured', async () => {
+      sizeBytes = 6;
+      await analysis.run([await listVideo('swapped')], () => NOW);
+      expect(calls).toBe(0);
     });
 
     it('takes the best videos first and at most a fifth of the week a day', async () => {

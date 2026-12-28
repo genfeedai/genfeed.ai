@@ -156,7 +156,9 @@ describe('OutlierCreatorReaderService', () => {
         },
       ],
     });
-    const linksOf = async (platform: 'instagram' | 'tiktok' | 'twitter') =>
+    const linksOf = async (
+      platform: Platform.INSTAGRAM | Platform.TIKTOK | Platform.TWITTER,
+    ) =>
       (await service.read({ handle: 'maker', platform })).map(
         ({ videoUrl }) => videoUrl,
       );

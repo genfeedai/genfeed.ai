@@ -1,8 +1,15 @@
 import {
+  OUTLIER_ANALYSIS_MAX_CALL_USD,
+  OUTLIER_ANALYSIS_MAX_TEXT_TOKENS,
+} from '@api/collections/outlier-library/outlier-library-weekly-read.constants';
+import {
+  OUTLIER_VIDEO_INSTRUCTIONS,
   type OutlierVideoAnswer,
+  outlierVideoAnswerSchema,
   readOutlierVideoAnswer,
   toOutlierVideoBreakdown,
 } from '@api/collections/outlier-library/outlier-video-breakdown.util';
+import { toStructuredJsonSchema } from '@api/services/integrations/llm/structured-output.util';
 import { describe, expect, it } from 'vitest';
 
 const VIDEO = {
@@ -92,5 +99,28 @@ describe('toOutlierVideoBreakdown', () => {
       seen: null,
       status: 'not_analysed',
     });
+  });
+});
+
+describe('the most one call can cost', () => {
+  it('covers 90 seconds at high resolution, the full answer and the dearest audio', () => {
+    const video = 90 * 280 * 0.275;
+    const audio = 90 * 32 * 0.9;
+    const text = 4_000 * 0.275;
+    const answer = 2_000 * 1.65;
+    expect(OUTLIER_ANALYSIS_MAX_CALL_USD).toBeGreaterThanOrEqual(
+      (video + audio + text + answer) / 1_000_000,
+    );
+  });
+
+  it('counts every byte of text the call sends', () => {
+    const sent = [
+      OUTLIER_VIDEO_INSTRUCTIONS,
+      JSON.stringify(toStructuredJsonSchema(outlierVideoAnswerSchema)),
+      'outlier_video_breakdown The video is 90 seconds long.',
+    ].join('');
+    expect(Buffer.byteLength(sent)).toBeLessThan(
+      OUTLIER_ANALYSIS_MAX_TEXT_TOKENS,
+    );
   });
 });

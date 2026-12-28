@@ -80,14 +80,35 @@ export const OUTLIER_ANALYSIS_DAILY_FILE_CAP = 3 * OUTLIER_ANALYSIS_DAILY_CAP;
 export const OUTLIER_ANALYSIS_MAX_SECONDS = 90;
 export const OUTLIER_ANALYSIS_MAX_OUTPUT_TOKENS = 2_000;
 /**
- * The most one call can cost, taken from the week before the call and settled
- * to the real cost after it. At the highest regional price: 90 frames of 280
- * tokens and 1,200 tokens of text at $0.275 per million, 90 seconds of audio at
- * 32 tokens and $0.55, and 2,000 tokens of answer at $1.65, about $0.0122.
- * A call that costs more proves this wrong and stops every later call until
- * the analyzer version changes. The usual 30-second video is about $0.0035.
+ * The highest price per million tokens a supplier may charge for the call. It
+ * travels with the request, and OpenRouter refuses the call when no supplier is
+ * at or under it. That shuts out the priority tier ($0.45 and $2.70).
  */
-export const OUTLIER_ANALYSIS_MAX_CALL_USD = 0.0125;
+export const OUTLIER_ANALYSIS_MAX_PRICE = { completion: 1.65, prompt: 0.275 };
+/** Instructions, answer schema and prompt, counted as one token per byte. */
+export const OUTLIER_ANALYSIS_MAX_TEXT_TOKENS = 4_000;
+/** Google samples one frame a second: about 300 tokens at high resolution. */
+const VIDEO_TOKENS_PER_SECOND = 300;
+const AUDIO_TOKENS_PER_SECOND = 32;
+/** The request cannot cap the audio price, so this is the priority tier's. */
+const AUDIO_MAX_PRICE = 0.9;
+const BILLED_SECONDS = OUTLIER_ANALYSIS_MAX_SECONDS + 1;
+/**
+ * The most one call can cost, about $0.0145, taken from the week before the
+ * call and settled to the real cost after it. Every part is a limit of the
+ * request: length, text, answer (thinking included) and price. The usual
+ * 30-second video is about $0.0035. A call that still costs more stops every
+ * later call until the analyzer version changes.
+ */
+export const OUTLIER_ANALYSIS_MAX_CALL_USD =
+  Math.ceil(
+    (BILLED_SECONDS * VIDEO_TOKENS_PER_SECOND +
+      OUTLIER_ANALYSIS_MAX_TEXT_TOKENS) *
+      OUTLIER_ANALYSIS_MAX_PRICE.prompt +
+      BILLED_SECONDS * AUDIO_TOKENS_PER_SECOND * AUDIO_MAX_PRICE +
+      OUTLIER_ANALYSIS_MAX_OUTPUT_TOKENS *
+        OUTLIER_ANALYSIS_MAX_PRICE.completion,
+  ) / 1_000_000;
 /** Changes with the prompt, the model or the limits above. */
 export const OUTLIER_ANALYZER_VERSION = 'v1';
 /** A claim older than this belongs to a run that died. */
