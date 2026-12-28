@@ -192,12 +192,16 @@ export class PostGroupPersistenceService {
         params.input.draftPostId,
       );
     }
-    await admitAgentPost(tx, {
-      ...params.provenance,
-      description: params.input.baseContent,
-      groupId: group.id,
-      organizationId: params.organizationId,
-    });
+    await admitAgentPost(
+      tx,
+      {
+        ...params.provenance,
+        description: params.input.baseContent,
+        groupId: group.id,
+        organizationId: params.organizationId,
+      },
+      { replacesDraftId: params.provenance?.replacesDraftId },
+    );
 
     const targets = await this.createPostGroupTargets(tx, params, {
       brandId,

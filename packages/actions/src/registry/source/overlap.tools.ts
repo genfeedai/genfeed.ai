@@ -63,6 +63,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
       'channelCaptions',
       'confirmed',
       'contentId',
+      'draftPostId',
       'ingredientId',
       'platform',
       'platforms',
@@ -122,6 +123,11 @@ export const OVERLAP_TOOLS: SourceTool[] = [
         },
         contentId: {
           description: 'Content or ingredient ID to publish directly.',
+          type: 'string',
+        },
+        draftPostId: {
+          description:
+            'The postId generate_content returned for the text this post hands over, also when you edited that text. The post replaces that draft.',
           type: 'string',
         },
         ingredientId: {
