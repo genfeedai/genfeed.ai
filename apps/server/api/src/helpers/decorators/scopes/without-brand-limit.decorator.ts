@@ -21,6 +21,8 @@ export type BrandLimitExemption =
    * named exception to checking the person, not an example for other routes.
    */
   | 'receipt'
+  /** Work of the platform's own staff in any organization: `AdminAccessGuard`. */
+  | 'platform-operator'
   /** Reads no record of the organization. */
   | 'no-record'
   /** Kept as it is until #13931 decides it. */

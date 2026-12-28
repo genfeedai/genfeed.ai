@@ -182,6 +182,17 @@ const EXEMPT: Record<BrandLimitExemption, ExemptRoutes> = {
   receipt: {
     'skills-pro/controllers/skill-download': ['verifyReceipt', 'downloadSkill'],
   },
+  'platform-operator': {
+    'endpoints/admin/broken-videos/broken-videos': 'every route',
+    'endpoints/admin/event-orders/event-orders-report': 'every route',
+    'endpoints/admin/organization-apps-report/organization-apps-report':
+      'every route',
+    'endpoints/admin/organization-brands/organization-brand-os': 'every route',
+    'endpoints/admin/organization-brands/organization-brands': 'every route',
+    'endpoints/admin/organization-credits/organization-credits': 'every route',
+    'endpoints/admin/organization-members/organization-members': 'every route',
+    'endpoints/admin/organizations-report/organizations-report': 'every route',
+  },
   'no-record': {
     'collections/outreach-campaigns/controllers/outreach-campaign-targets': [
       'parseUrlEndpoint',
@@ -230,5 +241,23 @@ function readExemptRoutes(): Record<string, ExemptRoutes> {
 describe('routes without the brand limit', () => {
   it('are exactly the listed ones', () => {
     expect(readExemptRoutes()).toEqual(EXEMPT);
+  });
+
+  it('include every route opened to platform operators, who are no member there', () => {
+    const exempt = new Set(
+      Object.values(readExemptRoutes()).flatMap((routes) =>
+        Object.keys(routes),
+      ),
+    );
+    const opened = controllerFiles(SOURCE_ROOT)
+      .filter((path) =>
+        /^ *@McpOperatorAccess\(\)/m.test(readFileSync(path, 'utf8')),
+      )
+      .map((path) =>
+        relative(SOURCE_ROOT, path).slice(0, -CONTROLLER_SUFFIX.length),
+      );
+
+    expect(opened).not.toHaveLength(0);
+    expect(opened.filter((controller) => !exempt.has(controller))).toEqual([]);
   });
 });
