@@ -23,7 +23,7 @@ import {
 
 const INPUT_HASH_PATTERN = /^[a-f0-9]{64}$/;
 
-class AdMultiplierAvatarDto {
+export class AdMultiplierAvatarDto {
   @ApiProperty()
   @IsEntityId()
   imageId!: string;
