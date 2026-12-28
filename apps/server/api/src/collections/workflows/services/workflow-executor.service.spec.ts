@@ -1556,7 +1556,7 @@ describe('WorkflowExecutorService', () => {
       rows = [];
       executedNodeIds.length = 0;
       vi.spyOn(
-        service.documentService,
+        service['documentService'],
         'findMatchingWorkflows',
       ).mockResolvedValue([workflowDocument as never]);
       prisma.workflowVersion.findFirst.mockResolvedValue(
