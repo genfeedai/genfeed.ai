@@ -3324,6 +3324,24 @@ describe('the scheduling review card (#13003)', () => {
     },
   );
 
+  it('drops the text that asks for an approval once the posts are rejected', async () => {
+    message('ui/notifications/tool-result', reviewResult(1));
+    expect(document.body.textContent).toContain(
+      'Nothing is scheduled until you approve',
+    );
+
+    [...document.querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === 'Reject')
+      ?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    reply(hostCalls('tools/call').at(-1)?.id, { content: [] });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(document.body.textContent).toContain('Rejected');
+    expect(document.body.textContent).toContain('Caption 1');
+    expect(document.body.textContent).not.toContain('until you approve');
+  });
+
   it('keeps every post and the Approve of a full batch, past the usual card count', () => {
     message('ui/notifications/tool-result', reviewResult(50));
 
