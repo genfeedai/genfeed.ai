@@ -1,8 +1,10 @@
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { MembersService } from '@api/collections/members/services/members.service';
-import type { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
+import { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
+import type { ModelsService } from '@api/collections/models/services/models.service';
 import { PersonalDefaultModelService } from '@api/collections/models/services/personal-default-model.service';
+import type { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import type { PostDocument } from '@api/collections/posts/post.schema';
 import type { PostAccountGenerationService } from '@api/collections/posts/services/post-account-generation.service';
 import type { PostDraftGenerationService } from '@api/collections/posts/services/post-draft-generation.service';
@@ -223,9 +225,18 @@ export function createPostGenerationWorld() {
       new AgentChatModelRegistryService(prisma, logger),
       prisma,
       new PersonalDefaultModelService(
-        {
-          validateModelForOrg: async () => undefined,
-        } as unknown as ModelRegistrationService,
+        new ModelRegistrationService(
+          prisma,
+          {
+            resolveEnabledModelIds: async () =>
+              tables.table('model').map(({ id }) => id),
+          } as unknown as OrganizationSettingsService,
+          logger,
+          {
+            findOne: async (where: Row) =>
+              tables.model('model').findFirst({ where }),
+          } as unknown as ModelsService,
+        ),
         prisma,
       ),
     ),
@@ -265,6 +276,16 @@ export function createPostGenerationWorld() {
     /** The rows of a table, oldest first. */
     rows: (table: string): readonly Row[] => tables.table(table),
     seed: tables.insert,
+    /** Adds a text model of the platform catalog. */
+    seedModel: (key: string, columns: Row = {}) =>
+      tables.insert('model', {
+        capabilities: [],
+        isActive: true,
+        key,
+        label: key,
+        organizationId: null,
+        ...columns,
+      }),
     /** Saves a prompt template, for every organization unless it names one. */
     seedPrompt: (
       key: string,

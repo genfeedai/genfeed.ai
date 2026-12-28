@@ -586,6 +586,7 @@ describe('writing hooks', () => {
     });
 
     it("goes from the member's default to the brand's to the organization's", async () => {
+      world.seedModel('openai/member');
       const setting = world.seed('setting', {
         defaultCopywritingModel: 'openai/member',
         userId: MEMBER,
@@ -612,7 +613,23 @@ describe('writing hooks', () => {
       expect(await modelOf()).toBe('openai/organization');
     });
 
+    it.each([
+      ['is not in the catalog', undefined],
+      ['is switched off', { isActive: false }],
+      ['belongs to another organization', { organizationId: 'org-2' }],
+    ])("passes over the member's default when it %s", async (_name, model) => {
+      if (model) world.seedModel('openai/member', model);
+      world.seed('setting', {
+        defaultCopywritingModel: 'openai/member',
+        userId: MEMBER,
+      });
+      world.row('brand', BRAND).defaultCopywritingModel = 'openai/brand';
+
+      expect(await modelOf()).toBe('openai/brand');
+    });
+
     it('knows the member by the id of the session when that is all it has', async () => {
+      world.seedModel('openai/member');
       world.seed('setting', {
         defaultCopywritingModel: 'openai/member',
         userId: MEMBER,
