@@ -17,6 +17,7 @@ const messages = {
     organizationAutomation: settings.organizationAutomation,
     organizationCustomModels: settings.organizationCustomModels,
     organizationGeneration: settings.organizationGeneration,
+    organizationNotifications: settings.organizationNotifications,
     organizationIdentity: settings.organizationIdentity,
     organizationLanguage: settings.organizationLanguage,
     organizationMcpApproval: settings.organizationMcpApproval,

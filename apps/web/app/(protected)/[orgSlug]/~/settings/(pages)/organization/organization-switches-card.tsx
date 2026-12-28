@@ -30,7 +30,12 @@ const SWITCHES: Record<OrganizationSwitchGroup, readonly OrganizationSwitch[]> =
 export default function OrganizationSwitchesCard({
   group,
 }: OrganizationSwitchesCardProps) {
-  const translate = useTranslations(`pages.settings.${group}`);
+  const generation = useTranslations('pages.settings.organizationGeneration');
+  const notifications = useTranslations(
+    'pages.settings.organizationNotifications',
+  );
+  const translate =
+    group === 'organizationGeneration' ? generation : notifications;
   const { canManage, change, isDisabled, read, status } =
     useOrganizationSwitches();
 
