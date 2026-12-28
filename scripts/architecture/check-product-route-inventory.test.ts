@@ -290,13 +290,14 @@ describe('runCheckProductRouteInventory', () => {
     // The settings pages left: they only open in the Settings window.
     // The admin organization Settings page left: it is a window now.
     // The website's /posts/:id page left: a post opens on its creator's profile.
+    // The website's /mcp page left the shared product template for its own page.
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 31,
       issues: [],
       protectedPageCount: 216,
       protectedRouteCount: 248,
-      publicRouteCount: 164,
-      websitePublicRouteCount: 133,
+      publicRouteCount: 165,
+      websitePublicRouteCount: 134,
     });
   });
 });

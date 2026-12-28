@@ -1,7 +1,7 @@
-import { stringifyJsonLd } from '@data/json-ld';
 import { getMarketingOgImage } from '@data/marketing-og.data';
-import { getAllProductSlugs, type Product } from '@data/products.data';
+import { getAllProductSlugs } from '@data/products.data';
 import { metadata } from '@helpers/media/metadata/metadata.helper';
+import ProductJsonLd from '@public/[slug]/product-json-ld';
 import { getProductBySlugCached } from '@public/[slug]/product-loader';
 import ProductPage from '@public/[slug]/product-page';
 import { EnvironmentService } from '@services/core/environment.service';
@@ -13,26 +13,6 @@ import { Suspense } from 'react';
 export function generateStaticParams() {
   const slugs = getAllProductSlugs();
   return slugs.map((slug) => ({ slug }));
-}
-
-export function buildProductPageJsonLd(product: Product, url: string) {
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'WebPage',
-    about: {
-      '@type': 'Thing',
-      description: product.description,
-      name: product.name,
-    },
-    description: product.description,
-    isPartOf: {
-      '@type': 'WebSite',
-      name: 'Genfeed',
-      url: 'https://genfeed.ai',
-    },
-    name: product.name,
-    url,
-  };
 }
 
 export async function generateMetadata(
@@ -97,42 +77,9 @@ export default async function ProductPageRoute({
     notFound();
   }
 
-  const url = `${EnvironmentService.apps.website}/${product.slug}`;
-  const productJsonLd = buildProductPageJsonLd(product, url);
-
-  const breadcrumbJsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: [
-      {
-        '@type': 'ListItem',
-        item: 'https://genfeed.ai',
-        name: 'Home',
-        position: 1,
-      },
-      {
-        '@type': 'ListItem',
-        item: `https://genfeed.ai/features`,
-        name: product.category,
-        position: 2,
-      },
-      {
-        '@type': 'ListItem',
-        item: `https://genfeed.ai/${product.slug}`,
-        name: product.name,
-        position: 3,
-      },
-    ],
-  };
-
   return (
     <>
-      <script type="application/ld+json">
-        {stringifyJsonLd(productJsonLd)}
-      </script>
-      <script type="application/ld+json">
-        {stringifyJsonLd(breadcrumbJsonLd)}
-      </script>
+      <ProductJsonLd product={product} />
       <Suspense fallback={<LazyLoadingFallback variant="grid" />}>
         <ProductPage product={product} />
       </Suspense>

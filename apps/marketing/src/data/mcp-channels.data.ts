@@ -43,7 +43,7 @@ export function isMcpChannelSlug(slug: string): slug is McpChannelSlug {
 }
 
 /** The scheduler's own platform key for each page. */
-const PLATFORM: Record<McpChannelSlug, string> = {
+export const MCP_CHANNEL_PLATFORM: Record<McpChannelSlug, string> = {
   facebook: 'facebook',
   instagram: 'instagram',
   linkedin: 'linkedin',
@@ -110,7 +110,7 @@ export interface McpChannelPage {
 }
 
 function readCapability(slug: McpChannelSlug): ChannelCapability {
-  const capability = getChannelCapability(PLATFORM[slug]);
+  const capability = getChannelCapability(MCP_CHANNEL_PLATFORM[slug]);
 
   if (capability?.status !== 'supported') {
     throw new Error(`No supported channel capability for MCP page: ${slug}`);
