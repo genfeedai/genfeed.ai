@@ -1,6 +1,8 @@
 import { AdMultiplierRunsController } from '@api/collections/content-runs/controllers/ad-multiplier-runs.controller';
 import { AdMultiplierRunsService } from '@api/collections/content-runs/services/ad-multiplier-runs.service';
+import { MembersService } from '@api/collections/members/services/members.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { MemberRole } from '@genfeedai/contracts';
 import type { ExecutionContext, INestApplication } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
@@ -28,6 +30,7 @@ describe('ad multiplier routes', () => {
     retry: vi.fn(),
     start: vi.fn(),
   };
+  let memberRole = MemberRole.CREATOR;
   let app: INestApplication;
 
   beforeAll(async () => {
@@ -35,6 +38,10 @@ describe('ad multiplier routes', () => {
       controllers: [AdMultiplierRunsController],
       providers: [
         { provide: AdMultiplierRunsService, useValue: runs },
+        {
+          provide: MembersService,
+          useValue: { findOne: async () => ({ role: { key: memberRole } }) },
+        },
         {
           provide: PrismaService,
           useValue: {
@@ -73,6 +80,7 @@ describe('ad multiplier routes', () => {
     await app?.close();
   });
   afterEach(() => {
+    memberRole = MemberRole.CREATOR;
     vi.clearAllMocks();
   });
 
@@ -102,6 +110,25 @@ describe('ad multiplier routes', () => {
         [method](`/brands/brand-other/ad-multiplier-runs/${path}`)
         .send({})
         .expect(404);
+
+      expect(runs[action]).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['', 'start'],
+    ['run-1/reconcile', 'advance'],
+    ['run-1/versions/version-1/retry', 'retry'],
+    ['run-1/versions/version-1/keep', 'keep'],
+  ] as const)(
+    'refuses a read-only member on post /%s',
+    async (path, action) => {
+      memberRole = MemberRole.ANALYTICS;
+
+      await request(app.getHttpServer())
+        .post(`/brands/brand-own/ad-multiplier-runs/${path}`)
+        .send({})
+        .expect(403);
 
       expect(runs[action]).not.toHaveBeenCalled();
     },
