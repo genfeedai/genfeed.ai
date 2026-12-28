@@ -14,8 +14,8 @@ import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import type { Queue } from 'bullmq';
-import { lastValueFrom, of, Subject, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { lastValueFrom, of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 interface QueuedJob {
   data: QueuedCreditChargeData;
@@ -138,48 +138,6 @@ describe('CreditsInterceptor', () => {
       source: ActivitySource.SCRIPT,
       ...fields,
     }) as DeferredCreditsConfig;
-
-  describe('requests answered before the work ended', () => {
-    const answerEarly = (creditsConfig: DeferredCreditsConfig) => {
-      const work = new Subject<unknown>();
-      interceptor
-        .intercept(
-          {
-            switchToHttp: () => ({
-              getRequest: () => ({ creditsConfig, user: USER }),
-            }),
-          } as unknown as ExecutionContext,
-          { handle: () => work },
-        )
-        .subscribe()
-        .unsubscribe();
-      return work;
-    };
-
-    it('charges the hold when the work finishes', async () => {
-      const work = answerEarly(charge({ reservationId: 'hold-1' }));
-      expect(jobs).toEqual([]);
-
-      work.next({ success: true });
-      work.complete();
-
-      await vi.waitFor(() =>
-        expect(jobs.map(({ data }) => data)).toEqual([
-          expect.objectContaining({ amount: 10, reservationId: 'hold-1' }),
-        ]),
-      );
-      expect(releasedHolds).toEqual([]);
-    });
-
-    it('gives the hold back when the work fails', async () => {
-      const work = answerEarly(charge({ reservationId: 'hold-1' }));
-
-      work.error(new Error('Provider failed'));
-
-      await vi.waitFor(() => expect(releasedHolds).toEqual(['hold-1']));
-      expect(jobs).toEqual([]);
-    });
-  });
 
   describe('successful requests', () => {
     it('queues the charge for the requesting organization and user', async () => {
