@@ -6,6 +6,7 @@ import type {
 } from '@api/collections/post-groups/services/post-group.types';
 import {
   assertRecoverySchedule,
+  needsNewApproval,
   resolveManualRetry,
 } from '@api/collections/post-groups/services/post-group-approvals.util';
 import {
@@ -595,13 +596,8 @@ export async function updatePostGroupTarget(
   const result = await dependencies.prisma.$transaction((tx) =>
     updateTargetInTransaction(tx, { ...params, groupId }, input, dependencies),
   );
-  if (
-    input.attachments !== undefined ||
-    input.scheduledDate !== undefined ||
-    input.settings !== undefined ||
-    input.timezone !== undefined ||
-    input.visibility !== undefined
-  ) {
+  const manualRetry = Boolean(result.manualRetryApproval);
+  if (needsNewApproval(input, result.previousState, manualRetry)) {
     await reapproveAndRecordPause(
       {
         postLifecycleService: dependencies.postLifecycleService,
@@ -609,7 +605,7 @@ export async function updatePostGroupTarget(
       },
       {
         groupId,
-        manualRetry: Boolean(result.manualRetryApproval),
+        manualRetry,
         organizationId: params.organizationId,
         release: result.release,
         targetId: params.targetId,
@@ -740,6 +736,7 @@ async function updateTargetInTransaction(
 
   return {
     manualRetryApproval,
+    previousState: existing.targetExecutionState,
     release: await dependencies.persistenceService.hydrateWithDerivedStatus(
       tx,
       params.organizationId,

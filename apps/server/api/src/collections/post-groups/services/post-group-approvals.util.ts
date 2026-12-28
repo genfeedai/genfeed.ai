@@ -23,6 +23,7 @@ import {
 import {
   needsScheduleRecovery,
   type ScheduleRecoveryFrom,
+  type UpdateChannelTargetInput,
 } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type { IReleaseGroup } from '@genfeedai/contracts/interfaces';
 import { traced } from '@libs/tracing/traced';
@@ -87,6 +88,28 @@ export const invalidateReleaseApprovals = traced(
     );
   },
 );
+
+/**
+ * Whether an update of a channel target needs a new approval: it changes what
+ * was approved, or it schedules a post that was not scheduled. A manual retry
+ * brings its own approval.
+ */
+export function needsNewApproval(
+  input: UpdateChannelTargetInput,
+  previousState: string,
+  isManualRetry: boolean,
+): boolean {
+  return (
+    input.attachments !== undefined ||
+    input.scheduledDate !== undefined ||
+    input.settings !== undefined ||
+    input.timezone !== undefined ||
+    input.visibility !== undefined ||
+    (input.executionState === TargetExecutionState.SCHEDULED &&
+      previousState !== TargetExecutionState.SCHEDULED &&
+      !isManualRetry)
+  );
+}
 
 /**
  * An edit that stays scheduled approves the new version for the editor. Without
@@ -155,7 +178,7 @@ export const reapproveEditedTarget = traced(
       await dependencies.publishApprovalsService.invalidatePost(
         params.organizationId,
         params.targetId,
-        'Channel destination settings or protected schedule intent changed.',
+        'The channel settings, schedule or schedule state of the post changed.',
         params.userId,
       );
       await approveEditedTarget(dependencies.publishApprovalsService, params);
