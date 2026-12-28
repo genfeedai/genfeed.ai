@@ -75,6 +75,9 @@ const RELATIONS = {
   },
 } as const;
 
+/** Locks a hold until its transaction ends; changes nothing. */
+const LOCK_HOLD = /^SELECT "id" FROM "credit_reservations" [^;]+ FOR UPDATE$/;
+
 /** The access data of one organization, as the cache in Redis holds it. */
 const accessKeys = (organizationId: string) =>
   `access-bootstrap:org-keys:${organizationId}`;
@@ -110,6 +113,8 @@ export function createCreditsWorld() {
   });
   /** What clients of the app were told, oldest first. */
   const events: Row[] = [];
+  /** Every line of the log with its details, oldest first. */
+  const logged: unknown[][] = [];
   /** The errors in the log, oldest first. */
   const errors: string[] = [];
   /** The errors and warnings in the log, oldest first. */
@@ -126,12 +131,17 @@ export function createCreditsWorld() {
     onPublish: (): void => {},
   };
   const client = createInMemoryPrisma(tables, {
-    methods: (own) => ({
-      $executeRaw: async () => 0,
-      $queryRaw: createWalletSql(
+    methods: (own) => {
+      const changeWallet = createWalletSql(
         (own as Record<string, WalletTable>).creditBalance,
-      ),
-    }),
+      );
+      return {
+        $executeRaw: async () => 0,
+        // Transactions run one after another, so a row needs no lock.
+        $queryRaw: async (statement: Parameters<typeof changeWallet>[0]) =>
+          LOCK_HOLD.test(statement.sql) ? [] : changeWallet(statement),
+      };
+    },
     onQuery: (statement, args, isInTransaction) => {
       if (openTransactions > 0 && !isInTransaction)
         throw new Error('Timed out waiting for a database connection');
@@ -177,11 +187,17 @@ export function createCreditsWorld() {
   } as unknown as RedisService;
 
   const logger = createMockLogger({
-    error: (message: string) => {
+    error: (message: string, ...details: unknown[]) => {
+      logged.push([message, ...details]);
       errors.push(message);
       problems.push(message);
     },
-    warn: (message: string) => problems.push(message),
+    log: (message: string, ...details: unknown[]) =>
+      logged.push([message, ...details]),
+    warn: (message: string, ...details: unknown[]) => {
+      logged.push([message, ...details]);
+      problems.push(message);
+    },
   });
   const balances = new CreditBalanceService(prisma, logger);
   const ledger = new CreditTransactionsService(prisma, logger, balances, {
@@ -241,6 +257,8 @@ export function createCreditsWorld() {
     cachedAccess,
     errors,
     events,
+    logged,
+    logger,
     /** Adds a ledger row the wallet already counts. */
     record: (
       category: CreditTransactionCategory,
