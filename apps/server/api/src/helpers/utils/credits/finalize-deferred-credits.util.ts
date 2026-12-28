@@ -1,4 +1,5 @@
 import type { CreditsConfig } from '@genfeedai/contracts/interfaces';
+import { traced } from '@libs/tracing/traced';
 import type { Request } from 'express';
 
 type DeferredCreditsConfig = CreditsConfig & {
@@ -31,17 +32,20 @@ export function finalizeDeferredTextCredits(
 }
 
 /** Runs text generation and settles the deferred charge to what it reported. */
-export async function settleDeferredTextCredits<T>(
-  request: Request,
-  generate: (onBilling: (amount: number) => void) => Promise<T>,
-): Promise<T> {
-  let billedCredits = 0;
-  const result = await generate((amount) => {
-    billedCredits += amount;
-  });
-  finalizeDeferredTextCredits(request, billedCredits);
-  return result;
-}
+export const settleDeferredTextCredits = traced(
+  'settleDeferredTextCredits',
+  async <T>(
+    request: Request,
+    generate: (onBilling: (amount: number) => void) => Promise<T>,
+  ): Promise<T> => {
+    let billedCredits = 0;
+    const result = await generate((amount) => {
+      billedCredits += amount;
+    });
+    finalizeDeferredTextCredits(request, billedCredits);
+    return result;
+  },
+);
 
 /**
  * Reconciles a preflighted multi-output charge to the usable outputs that were

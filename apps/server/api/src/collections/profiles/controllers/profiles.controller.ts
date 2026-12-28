@@ -21,7 +21,7 @@ import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
-import { settleDeferredTextCredits } from '@api/helpers/utils/credits/finalize-deferred-credits.util';
+import { finalizeDeferredTextCredits } from '@api/helpers/utils/credits/finalize-deferred-credits.util';
 import {
   assertOrganizationCreditsAvailable,
   getDefaultTextMinimumCredits,
@@ -190,14 +190,17 @@ export class ProfilesController {
       );
     }
 
-    const result = await settleDeferredTextCredits(request, (onBilling) =>
-      this.profilesService.applyProfile(
-        dto,
-        organization,
-        onBilling,
-        creditsConfig?.byokApiKeyOverride,
-      ),
+    let billedCredits = 0;
+    const result = await this.profilesService.applyProfile(
+      dto,
+      organization,
+      (amount) => {
+        billedCredits += amount;
+      },
+      creditsConfig?.byokApiKeyOverride,
     );
+
+    finalizeDeferredTextCredits(request, billedCredits);
 
     return result;
   }
@@ -231,14 +234,17 @@ export class ProfilesController {
       );
     }
 
-    const result = await settleDeferredTextCredits(request, (onBilling) =>
-      this.profilesService.analyzeTone(
-        dto,
-        organization,
-        onBilling,
-        creditsConfig?.byokApiKeyOverride,
-      ),
+    let billedCredits = 0;
+    const result = await this.profilesService.analyzeTone(
+      dto,
+      organization,
+      (amount) => {
+        billedCredits += amount;
+      },
+      creditsConfig?.byokApiKeyOverride,
     );
+
+    finalizeDeferredTextCredits(request, billedCredits);
 
     return result;
   }
@@ -273,15 +279,18 @@ export class ProfilesController {
       );
     }
 
-    const profile = await settleDeferredTextCredits(req, (onBilling) =>
-      this.profilesService.generateFromExamples(
-        dto,
-        organization,
-        user.id,
-        onBilling,
-        creditsConfig?.byokApiKeyOverride,
-      ),
+    let billedCredits = 0;
+    const profile = await this.profilesService.generateFromExamples(
+      dto,
+      organization,
+      user.id,
+      (amount) => {
+        billedCredits += amount;
+      },
+      creditsConfig?.byokApiKeyOverride,
     );
+
+    finalizeDeferredTextCredits(req, billedCredits);
 
     return serializeSingle(req, ProfileSerializer, profile);
   }
