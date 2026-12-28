@@ -1,4 +1,4 @@
-import type { Page, TestInfo } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import {
   mockActiveSubscription,
   mockAdsDiscovery,
@@ -627,16 +627,19 @@ test.describe('Discovery — deep interactions', () => {
       await expect(posts.getByText('84.0k')).toBeVisible();
       await captureEvidence(page, testInfo, `trends-${theme}`);
       await page.setViewportSize({ width: 390, height: 844 });
+      await page.mouse.move(195, 500);
+      // Scrolls down only, so text cut off sideways still fails.
+      const scrollDownTo = (target: Locator) =>
+        expect(async () => {
+          await page.mouse.wheel(0, 150);
+          await expect(target).toBeInViewport({ ratio: 1, timeout: 500 });
+        }).toPass({ timeout: 20_000 });
       await expect(
         page.getByRole('heading', { name: /^Caption openings/ }),
       ).toBeVisible();
-      await expect(
-        posts.getByText('1.2M').filter({ visible: true }),
-      ).toBeInViewport();
-      await expect(openings.getByText('8.0x')).toBeInViewport({ ratio: 1 });
-      await expect(openings.getByRole('link', { name: '@kit' })).toBeInViewport(
-        { ratio: 1 },
-      );
+      await scrollDownTo(openings.getByText('8.0x'));
+      await scrollDownTo(openings.getByRole('link', { name: '@kit' }));
+      await scrollDownTo(posts.getByText('1.2M').filter({ visible: true }));
       await captureEvidence(page, testInfo, `trends-mobile-${theme}`);
       await openings.getByRole('link', { name: '@pixel' }).hover();
       await expect(
@@ -647,6 +650,48 @@ test.describe('Discovery — deep interactions', () => {
       await expect(openings).toHaveCount(0);
     });
   }
+
+  test('Trends shows the formats of watched videos and what was seen apart from the guess', async ({
+    authenticatedPage: page,
+  }, testInfo) => {
+    const { requestedUrls } = await mockOutlierLibrary(page);
+    await page.setViewportSize({ width: 1680, height: 1400 });
+    await assertRouteRenders(page, `${BASE}/trends?source=outliers&niche=ai`);
+
+    const formats = page.getByRole('table', { name: 'Formats' });
+    await expect(formats.getByRole('row', { name: /Demo/ })).toContainText(
+      '11x',
+    );
+    const posts = page.getByRole('table', { name: 'Outlier posts' });
+    await expect(posts.getByText('Not analysed')).toBeVisible();
+
+    await posts.getByRole('row', { name: /@pixel/ }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Seen in the video' }),
+    ).toBeVisible();
+    await expect(page.getByText('0:03–0:22')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Why it may work' }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('This part is an AI guess, not a measured cause.'),
+    ).toBeVisible();
+    await captureEvidence(page, testInfo, 'trends-breakdown');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const guess = page.getByText(/The result comes before the explanation/);
+    await guess.scrollIntoViewIfNeeded();
+    await expect(guess).toBeInViewport({ ratio: 1 });
+    await captureEvidence(page, testInfo, 'trends-breakdown-mobile');
+
+    await page.setViewportSize({ width: 1680, height: 1400 });
+    const format = await openFilterFacet(page, 'Format');
+    await format.getByRole('menuitemcheckbox', { name: /^Demo/ }).click();
+    await expect(page).toHaveURL(/videoFormat=demo/);
+    await expect
+      .poll(() => requestedUrls.some((url) => url.includes('videoFormat=demo')))
+      .toBe(true);
+  });
 
   test('Source Outliers lists videos that beat their creator and plays one on its platform', async ({
     authenticatedPage,

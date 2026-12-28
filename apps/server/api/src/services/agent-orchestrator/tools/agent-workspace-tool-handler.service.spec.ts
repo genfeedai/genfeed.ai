@@ -355,6 +355,45 @@ describe('AgentWorkspaceToolHandler.listAssets characters (#6009)', () => {
     });
   });
 
+  it('returns the ordered picture ids of own characters and none for a granted one', async () => {
+    const handler = buildHandler({
+      personas: {
+        listCharacterMentions: vi.fn().mockResolvedValue([
+          {
+            handle: 'anna',
+            hasReferenceImage: true,
+            id: 'persona-1',
+            label: 'Anna',
+            referenceIngredientIds: ['img-2', 'img-1'],
+          },
+          {
+            grantedByOrganizationName: 'Partner',
+            handle: 'bo',
+            hasReferenceImage: true,
+            id: 'persona-2',
+            isGranted: true,
+            label: 'Bo',
+            referenceIngredientIds: ['partner-img'],
+          },
+        ]),
+      },
+    });
+
+    const result = await handler.listAssets({ type: 'character' }, baseCtx);
+
+    expect(result.data).toMatchObject({
+      characters: [
+        { id: 'persona-1', pictureAssetIds: ['img-2', 'img-1'] },
+        {
+          grantedByOrganizationName: 'Partner',
+          id: 'persona-2',
+          isGranted: true,
+        },
+      ],
+    });
+    expect(JSON.stringify(result.data)).not.toContain('partner-img');
+  });
+
   it('rejects pagination and origin for characters', async () => {
     const result = await buildHandler({}).listAssets(
       { origin: 'UPLOADED', type: 'character' },

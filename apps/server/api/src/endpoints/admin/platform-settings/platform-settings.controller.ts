@@ -36,6 +36,7 @@ export class PlatformSettingsController {
   ) {}
 
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'Get platform-wide operator settings (singleton)' })
   async get(@Req() request: Request) {
     try {
@@ -55,6 +56,7 @@ export class PlatformSettingsController {
   }
 
   @Get('brand-vision-models')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({
     summary:
       'Catalog models an operator can pick for brand OCR and brand detection, with their per-second price',
@@ -77,6 +79,7 @@ export class PlatformSettingsController {
 
   @TenantReadPolicy('owner')
   @Get('x-mention-accounts')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({
     summary:
       'Connected X accounts of the current organization an operator can pick to receive X mentions',

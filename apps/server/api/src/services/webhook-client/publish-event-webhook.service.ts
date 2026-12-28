@@ -158,9 +158,8 @@ export class PublishEventWebhookService {
    * organization, or it can never join `signup_completed` /
    * `onboarding_completed` into the same funnel. Skips the capture — never
    * invents an identity — when the post carries no `userId`. Fires once per
-   * organization, gated on a `prisma.post.count` "first ever" check — the
-   * same best-effort idempotency style `markOnboardingCompleteFromInvoice`
-   * uses for its once-per-user flag. Never throws.
+   * organization, gated on a `prisma.post.count` "first ever" check.
+   * Never throws.
    */
   private captureFirstSuccessfulPublishBestEffort(
     input: PublishOutcomeInput,

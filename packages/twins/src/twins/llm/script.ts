@@ -1,7 +1,9 @@
 /**
  * Rules the LLM twin starts with. A turn is scripted by a trigger word in the
  * latest user message, so a spec or a person drives a chat turn by typing it.
- * Every other message gets the `emulate` default, an echo of the user's text.
+ * A request to write one post gets a post, because an echo of its instructions
+ * is refused as one. Every other message gets the `emulate` default, an echo of
+ * the user's text.
  */
 export interface LlmRule {
   id: string;
@@ -26,6 +28,16 @@ export interface LlmScript {
 
 /** How long a `twin-hold` turn waits for its first byte; Stop cancels it. */
 export const HOLD_MS = 120_000;
+
+/** The line the API ends every request for one finished post with. */
+const WRITE_POST_REQUEST = 'Return only the finished post text';
+
+/** Within X's 280 characters and above every channel's minimum. */
+export const TWIN_POST = [
+  'Most solo founders do not need another tool. They need one hour back.',
+  'We build software that takes the busywork off your desk, so the hour goes to the people you want to reach.',
+  'What would you do with it?',
+].join('\n\n');
 
 export const TRIGGER_WORDS = {
   fail: 'twin-fail',
@@ -59,6 +71,11 @@ export const DEFAULT_LLM_RULES: readonly LlmRule[] = [
     id: 'twin-hello',
     match: { textContains: TRIGGER_WORDS.hello },
     reply: [{ text: 'Hello from the twin.', type: 'text' }],
+  },
+  {
+    id: 'twin-post',
+    match: { textContains: WRITE_POST_REQUEST },
+    reply: [{ text: TWIN_POST, type: 'text' }],
   },
 ];
 

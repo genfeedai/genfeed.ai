@@ -21,6 +21,8 @@ export interface RunStructuredCompletionParams<TResult> {
   attempt: StructuredCompletionAttempt;
   schema: ZodType<TResult>;
   schemaName: string;
+  /** `1` spends one call and never repairs, for callers with a hard budget. */
+  maxAttempts?: 1 | 2;
 }
 
 /**
@@ -256,6 +258,7 @@ function validateAttempt<TResult>(
  */
 export async function runStructuredCompletion<TResult>({
   attempt,
+  maxAttempts = 2,
   schema,
   schemaName,
 }: RunStructuredCompletionParams<TResult>): Promise<TResult> {
@@ -264,6 +267,9 @@ export async function runStructuredCompletion<TResult>({
 
   if (first.isValid) {
     return first.value;
+  }
+  if (maxAttempts === 1) {
+    throw new LlmStructuredOutputError(schemaName, first.issues);
   }
 
   const secondRaw = await attempt({

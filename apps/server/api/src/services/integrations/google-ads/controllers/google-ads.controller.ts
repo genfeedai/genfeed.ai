@@ -235,6 +235,7 @@ export class GoogleAdsController {
   /** The accounts a pending connection can still choose from. */
   @TenantReadPolicy('owner')
   @Get(':credentialId/accounts')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   async listAccounts(
     @CurrentUser() user: User,

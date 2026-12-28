@@ -7,6 +7,7 @@ import {
   createEndpointRegistries,
 } from '@mcp/services/tool-registry.endpoints.testing';
 import type { ToolRegistryService } from '@mcp/services/tool-registry.service';
+import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
 
 /**
  * Covers the MCP catalog REST handlers (content, analytics,
@@ -146,9 +147,6 @@ function build() {
     getLinkedInConnectionStatus: vi
       .fn()
       .mockResolvedValue({ connected: true, profile: 'in/genfeed' }),
-    getVideoAnalytics: vi
-      .fn()
-      .mockResolvedValue({ views: 1200, watchTime: 90 }),
     getWorkflowStatus: vi.fn().mockResolvedValue({
       id: 'workflow-1',
       lastRunAt: '2026-08-01T00:00:00.000Z',
@@ -213,26 +211,93 @@ describe('ToolRegistryService — boot-time drift guard', () => {
 });
 
 describe('catalog REST handlers — video', () => {
-  it('reports video analytics with the default time range', async () => {
+  it('reports the numbers of the post that published the video', async () => {
     const { client, registry } = build();
+    client.executeAgentTool.mockResolvedValueOnce({
+      data: { contentId: 'video-1', summary: { totalViews: 1200 } },
+      success: true,
+    });
 
     const result = await callTool(registry, 'get_video_analytics', {
       videoId: 'video-1',
     });
 
-    expect(client.getVideoAnalytics).toHaveBeenCalledWith('video-1', '7d');
-    expect(result.content[0].text).toContain('Video Analytics (7d)');
+    expect(client.executeAgentTool).toHaveBeenCalledWith('get_analytics', {
+      contentId: 'video-1',
+    });
+    expect(result.content[0].text).toContain('1,200');
   });
 
-  it('honours an explicit analytics time range', async () => {
+  it('shows the card of the channels the video was posted to', async () => {
     const { client, registry } = build();
+    client.executeAgentTool.mockResolvedValueOnce({
+      data: { channels: [] },
+      nextActions: [
+        {
+          description: 'Across all channels: 1K views.',
+          id: 'content-analytics-video-1',
+          posts: [
+            {
+              id: 'a',
+              platform: 'instagram',
+              source: 'own',
+              title: 'Morning routine',
+              views: 900,
+            },
+            {
+              id: 'b',
+              platform: 'tiktok',
+              source: 'own',
+              title: 'Morning routine',
+              views: 100,
+            },
+          ],
+          title: 'Content analytics',
+          type: 'post_list_card',
+        },
+      ],
+      success: true,
+    });
 
-    await callTool(registry, 'get_video_analytics', {
-      timeRange: '30d',
+    const result = await callTool(registry, 'get_video_analytics', {
       videoId: 'video-1',
     });
 
-    expect(client.getVideoAnalytics).toHaveBeenCalledWith('video-1', '30d');
+    expect(result.content[0].text).toContain('Across all channels: 1K views.');
+    expect(result.content[0].text).toContain('Instagram');
+    expect(result.content[0].text).toContain('TikTok');
+  });
+
+  it('says a failed read failed instead of showing zeros', async () => {
+    const { client, registry } = build();
+    client.executeAgentTool.mockRejectedValueOnce(
+      new McpUpstreamError('Failed to execute get_analytics', { status: 503 }),
+    );
+
+    const result = await callTool(registry, 'get_video_analytics', {
+      videoId: 'video-1',
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain(
+      'Analytics are unavailable right now.',
+    );
+  });
+
+  it('keeps the reason when the API refuses the read', async () => {
+    const { client, registry } = build();
+    client.executeAgentTool.mockRejectedValueOnce(
+      new McpUpstreamError('This brand is not assigned to you.', {
+        status: 403,
+      }),
+    );
+
+    const result = await callTool(registry, 'get_video_analytics', {
+      videoId: 'video-1',
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).not.toContain('unavailable');
   });
 
   it('requires a videoId for analytics', async () => {
@@ -242,7 +307,7 @@ describe('catalog REST handlers — video', () => {
 
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain('videoId required');
-    expect(client.getVideoAnalytics).not.toHaveBeenCalled();
+    expect(client.executeAgentTool).not.toHaveBeenCalled();
   });
 });
 

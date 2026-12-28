@@ -46,6 +46,7 @@ export class AdminOrganizationMembersController {
 
   @McpOperatorAccess()
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   async list(@Param('organizationId') organizationId: string) {
     if (!identifier.safeParse(organizationId).success) {

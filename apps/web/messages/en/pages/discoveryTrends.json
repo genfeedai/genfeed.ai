@@ -272,7 +272,8 @@
       "tier": "Tier",
       "typical": "Typical post",
       "post": "Post",
-      "views": "Views"
+      "views": "Views",
+      "format": "Format"
     },
     "remix": "Remix for my brand",
     "searchLabel": "Search outliers",
@@ -315,6 +316,69 @@
       "micro": "10k to 100k followers",
       "mid": "100k to 1M followers",
       "nano": "Under 10k followers"
+    },
+    "formats": {
+      "title": "Formats",
+      "format": "Format",
+      "intro": "How the top videos are made. AI watched {count, plural, one {# video} other {# videos}} in this list. A format shows once 3 different creators used it.",
+      "sparse": "Not enough data. No format appears across {count} different creators with these filters.",
+      "notAnalysed": "Not analysed",
+      "notAnalysedDetail": "Not analysed. The video could not be read, so there is no format or breakdown.",
+      "seen": "Seen in the video",
+      "opening": "Opening",
+      "pacing": "Pacing",
+      "guess": "Why it may work",
+      "guessNote": "This part is an AI guess, not a measured cause.",
+      "types": {
+        "talking_head": {
+          "name": "Talking head",
+          "description": "One person speaks to the camera"
+        },
+        "tutorial": {
+          "name": "Tutorial",
+          "description": "Steps shown in order to reach a result"
+        },
+        "list": {
+          "name": "List",
+          "description": "Separate items, one after another"
+        },
+        "demo": {
+          "name": "Demo",
+          "description": "A product or tool shown in use"
+        },
+        "before_after": {
+          "name": "Before and after",
+          "description": "Two states compared"
+        },
+        "skit": {
+          "name": "Skit",
+          "description": "A short acted scene"
+        },
+        "interview": {
+          "name": "Interview",
+          "description": "One person asks, another answers"
+        },
+        "reaction": {
+          "name": "Reaction",
+          "description": "A person responds to another clip"
+        },
+        "day_in_life": {
+          "name": "Day in the life",
+          "description": "Moments of one day in order"
+        },
+        "voiceover_footage": {
+          "name": "Voiceover",
+          "description": "A voice over footage, no speaker shown"
+        },
+        "text_on_screen": {
+          "name": "Text on screen",
+          "description": "Text carries the message, no speech"
+        },
+        "other": {
+          "name": "Other",
+          "description": "None of the listed formats"
+        }
+      }
     }
   }
 }

@@ -670,16 +670,16 @@ describe('operations/admin', () => {
       adminPost.mockResolvedValue({ data: { id: 'warm-1' } });
 
       await createWarmupAccount({
-        brandName: 'vitae.ai',
-        leadEmail: 'poya@vitae.ai',
-        organizationName: 'Gateway Ventures',
+        brandName: 'northwind.example',
+        leadEmail: 'owner@northwind.example',
+        organizationName: 'Northwind Studio',
       });
       await prepareWarmupAccount('warm-1', { action: 'fund', amount: 500, reason: 'Setup' });
 
       expect(adminPost).toHaveBeenNthCalledWith(1, '/admin/warmup-accounts', {
-        brandName: 'vitae.ai',
-        leadEmail: 'poya@vitae.ai',
-        organizationName: 'Gateway Ventures',
+        brandName: 'northwind.example',
+        leadEmail: 'owner@northwind.example',
+        organizationName: 'Northwind Studio',
       });
       expect(adminPost).toHaveBeenNthCalledWith(2, '/admin/warmup-accounts/warm-1/prepare', {
         action: 'fund',

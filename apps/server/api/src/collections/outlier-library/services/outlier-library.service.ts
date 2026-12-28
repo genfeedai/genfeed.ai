@@ -1,7 +1,9 @@
 import { outlierBlockKey } from '@api/collections/outlier-library/outlier-creator-block.util';
+import { readOutlierFormats } from '@api/collections/outlier-library/services/outlier-formats-read';
 import {
   listedWhere,
   oldestAllowedRead,
+  oldestListedPublish,
   outlierListLimit,
   readRankedOutliers,
 } from '@api/collections/outlier-library/services/outlier-ranked-read';
@@ -14,6 +16,7 @@ import {
   OUTLIER_LIBRARY_LISTED_PLATFORMS,
   OUTLIER_LIBRARY_PLATFORMS,
   type OutlierCreatorBaseline,
+  type OutlierFormats,
   type OutlierLibraryCreatorInput,
   type OutlierLibraryListedPlatform,
   type OutlierLibraryListQuery,
@@ -24,6 +27,7 @@ import {
   type OutlierLibraryTier,
 } from '@genfeedai/contracts/interfaces';
 import { computeOutlierBaseline } from '@genfeedai/helpers';
+import { Prisma } from '@genfeedai/prisma';
 import { extractHashtags } from '@genfeedai/utils/data/extract.util';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -280,6 +284,10 @@ export class OutlierLibraryService {
       this.prisma.outlierPost.deleteMany({
         where: { creatorId: { in: everyId } },
       }),
+      // sql-risk-audit: ignore bulk-write-tenant-review -- outlier_video_analyses is a platform table with no tenant column; the where names the creator being removed.
+      this.prisma.outlierVideoAnalysis.deleteMany({
+        where: { creatorId: { in: everyId } },
+      }),
       // // sql-risk-audit: ignore bulk-write-tenant-review -- outlier_creators and outlier_posts are platform tables with no tenant column; the where names the creator being removed or hidden.
       this.prisma.outlierCreator.deleteMany({ where: { id: { in: drop } } }),
     ]);
@@ -290,7 +298,9 @@ export class OutlierLibraryService {
    * - a count not refreshed within 30 days is dropped from the list;
    * - a creator whose last weekly reads in a row returned nothing is hidden;
    * - a post dropped from the list is deleted for good once its counts are a
-   *   week old.
+   *   week old;
+   * - what was seen in a video is erased once its post is too old to be listed.
+   *   The bare row stays, so the video is never analysed again.
    */
   async enforceRetention(now: Date = new Date()): Promise<{
     deletedPosts: number;
@@ -333,6 +343,15 @@ export class OutlierLibraryService {
 
     const purged = await this.prisma.outlierPost.deleteMany({
       where: { countsReadAt: { lt: purgeCutoff }, isDeleted: true },
+    });
+
+    // sql-risk-audit: ignore bulk-write-tenant-review -- outlier_video_analyses is a platform table with no tenant column; every expired text is erased.
+    await this.prisma.outlierVideoAnalysis.updateMany({
+      data: { guess: null, seen: Prisma.DbNull },
+      where: {
+        analysedAt: { lt: oldestListedPublish(now) },
+        guess: { not: null },
+      },
     });
 
     return {
@@ -697,18 +716,22 @@ export class OutlierLibraryService {
   ): Promise<{
     captionOpenings: NicheCaptionOpenings | null;
     docs: OutlierLibraryPostRecord[];
+    formats: OutlierFormats;
     limit: number;
     page: number;
     totalDocs: number;
   }> {
     const limit = outlierListLimit(query.limit);
     const page = Math.max(1, query.page ?? 1);
-    const result = await readRankedOutliers(
-      this.prisma,
-      { ...query, limit, offset: (page - 1) * limit },
-      now,
-    );
-    return { ...result, limit, page };
+    const [result, formats] = await Promise.all([
+      readRankedOutliers(
+        this.prisma,
+        { ...query, limit, offset: (page - 1) * limit },
+        now,
+      ),
+      readOutlierFormats(this.prisma, query, now),
+    ]);
+    return { ...result, formats, limit, page };
   }
 
   /**

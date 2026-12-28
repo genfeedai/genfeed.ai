@@ -5,14 +5,13 @@ import type {
 } from '@api/collections/mcp-approvals/schemas/mcp-approval-pricing.schema';
 import { AVATAR_SPEECH_CHARACTERS_PER_SECOND } from '@api/collections/videos/services/avatar-video-duration.util';
 import { AvatarVideoGenerationService } from '@api/collections/videos/services/avatar-video-generation.service';
-import { resolveSourceVideoEdit } from '@api/collections/videos/services/source-video-edit.util';
+import { quoteSourceVideoEdit } from '@api/collections/videos/services/source-video-edit-quote.util';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import { buildIdentityAvatarVideoBody } from '@api/services/agent-orchestrator/tools/agent-identity-avatar-body.util';
 import { interactiveUserId } from '@api/services/agent-orchestrator/tools/agent-media-model.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { ByokService } from '@api/services/byok/byok.service';
 import { resolveModelByokProvider } from '@api/services/byok/byok-provider-map.util';
-import { runVideoGenerationBrief } from '@api/services/generation-brief';
 import {
   AgentGenerationEstimateService,
   type PreparedAgentGenerationQuote,
@@ -189,7 +188,7 @@ export class McpApprovalPricingService {
         ? Math.min(8, Math.max(1, Math.round(rawOutputs)))
         : 1;
     if (args.sourceVideoId !== undefined)
-      return this.quoteSourceVideoEdit(args, context, {
+      return this.prepareSourceVideoEdit(args, context, {
         isRouted,
         isVideo: video,
         prompt,
@@ -269,7 +268,7 @@ export class McpApprovalPricingService {
   }
 
   /** Prices an edit of an owned Library video; the edit's own media sets the billable quantities. */
-  private async quoteSourceVideoEdit(
+  private async prepareSourceVideoEdit(
     args: Record<string, unknown>,
     context: ToolExecutionContext,
     request: {
@@ -329,54 +328,21 @@ export class McpApprovalPricingService {
             })
           ).selectedModel
         : requested;
-    const edit = await resolveSourceVideoEdit(this.ingredients, {
-      organizationId: context.organizationId,
-      brandId,
-      model,
-      dto: {
-        sourceVideoId: args.sourceVideoId,
-        references,
-        videoReferences,
-        endFrame: this.string(args.endFrame),
+    return quoteSourceVideoEdit(
+      { estimate: this.estimate, ingredients: this.ingredients },
+      {
+        brandId,
         isDraft: args.isDraft === true,
+        endFrame: this.string(args.endFrame),
+        model,
+        organizationId: context.organizationId,
+        prompt,
+        references,
+        resolution: this.string(args.resolution),
+        sourceVideoId: args.sourceVideoId,
+        videoReferences,
       },
-    });
-    const compiled = runVideoGenerationBrief({
-      sourceVideo: edit.sourceVideo,
-      model,
-      objective: prompt || 'Edit the source video',
-      surface: 'studio',
-      fidelityMode: 'off',
-      height: edit.sourceVideo.height,
-      width: edit.sourceVideo.width,
-      references: references.map((assetId) => ({
-        assetId,
-        role: 'character',
-      })),
-      videoReferenceIds: videoReferences,
-      resolution: this.string(args.resolution),
-    });
-    if (!compiled.dispatch)
-      return this.unavailable('Source-video edit compilation is unavailable.');
-    return this.estimate.estimateWithSnapshot({
-      organizationId: context.organizationId,
-      category: 'video',
-      modelKey: model,
-      dimensions: {
-        width: edit.sourceVideo.width,
-        height: edit.sourceVideo.height,
-      },
-      duration: edit.sourceVideo.durationSeconds,
-      outputs: 1,
-      resolution:
-        typeof compiled.dispatch.resolution === 'string'
-          ? compiled.dispatch.resolution
-          : undefined,
-      preparedVideo: {
-        providerInput: compiled.dispatch,
-        inputDuration: edit.inputDuration,
-      },
-    });
+    );
   }
 
   /** The words a clip speaks, where `generate` takes them. */

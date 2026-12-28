@@ -234,6 +234,7 @@ export class GoogleSearchConsoleController {
 
   @TenantReadPolicy('owner')
   @Get(':credentialId/accounts')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   async listProperties(
     @CurrentUser() user: User,

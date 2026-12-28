@@ -1,16 +1,16 @@
 import type { CreateKnowledgeSourceDto } from '@api/collections/contexts/dto/create-knowledge-source.dto';
 import {
-  buildCaptureVersion,
-  hashKnowledgeContent,
-} from '@api/collections/contexts/services/knowledge-capture.service';
-import {
   ADMIN,
   BRAND,
-  createKnowledgeCaptureWorld,
+  createKnowledgeWorld,
   MEMBER,
   ORG,
   STRANGER,
-} from '@api/collections/contexts/services/knowledge-capture.world.testing';
+} from '@api/collections/contexts/services/knowledge.world.testing';
+import {
+  buildCaptureVersion,
+  hashKnowledgeContent,
+} from '@api/collections/contexts/services/knowledge-capture.service';
 import type { Row } from '@api/shared/testing/in-memory-tables';
 import {
   KnowledgeMemoryScope,
@@ -47,7 +47,7 @@ const NOW = new Date('2026-09-06T10:00:00.000Z');
 const { FAILED, PROCESSING, QUEUED, READY } = KnowledgeProcessingState;
 
 describe('KnowledgeCaptureService', () => {
-  let world: ReturnType<typeof createKnowledgeCaptureWorld>;
+  let world: ReturnType<typeof createKnowledgeWorld>;
 
   const dto = (
     overrides: Partial<CreateKnowledgeSourceDto> = {},
@@ -120,7 +120,7 @@ describe('KnowledgeCaptureService', () => {
     vi.stubEnv('GENFEED_CLOUD', '1');
     web.fetched = [];
     web.page = 'Plans start at $29.';
-    world = createKnowledgeCaptureWorld();
+    world = createKnowledgeWorld();
   });
   afterEach(() => {
     vi.useRealTimers();
