@@ -281,6 +281,7 @@
         "leftOut": "{count, plural, one {# foto no cabe y solo queda} other {# fotos no caben y solo quedan}} en la Biblioteca.",
         "allBrands": "{name} pasa a estar disponible para todas las marcas.",
         "addedBrands": "{name} pasa a estar disponible para {brands}.",
+        "gainingOrganizations": "Las fotos añadidas también serán visibles para {organizations}.",
         "voice": "La voz pasa a {name}.",
         "autopilot": "El piloto automático de {duplicate} se detiene.",
         "otherBrands": "{name} también se usa en marcas que no puedes abrir. Tiene que combinarlo un propietario o administrador.",

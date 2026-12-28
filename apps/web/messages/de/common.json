@@ -281,6 +281,7 @@
         "leftOut": "{count, plural, one {# Bild passt nicht mehr und bleibt} other {# Bilder passen nicht mehr und bleiben}} nur in der Bibliothek.",
         "allBrands": "{name} wird für alle Marken verfügbar.",
         "addedBrands": "{name} wird verfügbar für {brands}.",
+        "gainingOrganizations": "Die hinzugefügten Bilder sind auch für {organizations} sichtbar.",
         "voice": "Die Stimme geht an {name}.",
         "autopilot": "Der Autopilot von {duplicate} stoppt.",
         "otherBrands": "{name} wird auch in Marken verwendet, die Sie nicht öffnen können. Ein Inhaber oder Admin muss die Figur zusammenführen.",

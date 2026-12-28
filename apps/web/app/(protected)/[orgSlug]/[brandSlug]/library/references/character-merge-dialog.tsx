@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import { Merge } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import IngredientThumbnail from '@/components/ingredients/ingredient-thumbnail/IngredientThumbnail';
 import { useIngredientsById } from '@/hooks/media/use-ingredients-by-id';
@@ -41,6 +41,7 @@ export default function CharacterMergeDialog({
   onMerged,
 }: CharacterMergeDialogProps) {
   const translate = useTranslations('common.settings.characters.merge');
+  const locale = useLocale();
   const {
     choose,
     error,
@@ -65,7 +66,7 @@ export default function CharacterMergeDialog({
   const canMerge = Boolean(preview && !preview.usage.isUsedInOtherBrands);
 
   const describe = (merged: CharacterMergePreview, name: string): string[] => {
-    const { addedBrandNames, usage } = merged;
+    const { addedBrandNames, organizationNamesGainingPictures, usage } = merged;
     return [
       translate('moves', {
         media: usage.mediaCount,
@@ -88,6 +89,15 @@ export default function CharacterMergeDialog({
               }),
             ]
           : []),
+      ...(organizationNamesGainingPictures.length > 0
+        ? [
+            translate('gainingOrganizations', {
+              organizations: new Intl.ListFormat(locale).format(
+                organizationNamesGainingPictures,
+              ),
+            }),
+          ]
+        : []),
       ...(merged.isVoiceMoving ? [translate('voice', { name })] : []),
       ...(merged.isAutopilotStopping
         ? [translate('autopilot', { duplicate: character.label })]

@@ -742,6 +742,7 @@
         "leftOut": "{count, plural, one {# picture does not fit and only stays} other {# pictures do not fit and only stay}} in the Library.",
         "allBrands": "{name} becomes available to every brand.",
         "addedBrands": "{name} becomes available to {brands}.",
+        "gainingOrganizations": "{organizations} will see the added pictures too.",
         "voice": "The voice moves to {name}.",
         "autopilot": "The autopilot of {duplicate} stops.",
         "otherBrands": "{name} is also used in brands you can't open. An owner or admin has to merge it.",

@@ -124,6 +124,7 @@ vi.mock('next/image', () => ({
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return {
+    useLocale: () => 'en',
     useTranslations: (namespace: string) => translateFromCatalog(namespace),
   };
 });
@@ -1062,6 +1063,7 @@ describe('LibraryCharactersPage', () => {
         isAutopilotStopping: false,
         isVoiceMoving: false,
         leftOutIngredientIds: [],
+        organizationNamesGainingPictures: [],
         referenceIngredientIds: ['img-a', 'img-c'],
         usage,
       });
@@ -1186,6 +1188,36 @@ describe('LibraryCharactersPage', () => {
       );
     });
 
+    it.each([
+      [[], null],
+      [['Partner'], 'Partner will see the added pictures too.'],
+      [
+        ['Partner', 'Studio North'],
+        'Partner and Studio North will see the added pictures too.',
+      ],
+    ])(
+      'names the organizations that will see the added pictures: %j',
+      async (organizationNamesGainingPictures, line) => {
+        mocks.previewMerge.mockResolvedValue({
+          addedBrandNames: [],
+          isAutopilotStopping: false,
+          isVoiceMoving: false,
+          leftOutIngredientIds: [],
+          organizationNamesGainingPictures,
+          referenceIngredientIds: ['img-a', 'img-c'],
+          usage,
+        });
+        renderPage();
+        await openRowMenu('Anna copy', 'Merge into another character…');
+        const dialog = await screen.findByRole('dialog');
+        await chooseKept(dialog, /^Anna \(@anna\)$/);
+        await within(dialog).findByText(/move to Anna/);
+
+        const shown = within(dialog).queryByText(/will see the added pictures/);
+        expect(shown?.textContent ?? null).toBe(line);
+      },
+    );
+
     it('leaves a merge to an owner when a brand out of reach uses the character', async () => {
       const usedElsewhere = { ...usage, isUsedInOtherBrands: true };
       mocks.getUsage.mockResolvedValue(usedElsewhere);
@@ -1194,6 +1226,7 @@ describe('LibraryCharactersPage', () => {
         isAutopilotStopping: false,
         isVoiceMoving: false,
         leftOutIngredientIds: [],
+        organizationNamesGainingPictures: [],
         referenceIngredientIds: ['img-a', 'img-c'],
         usage: usedElsewhere,
       });
