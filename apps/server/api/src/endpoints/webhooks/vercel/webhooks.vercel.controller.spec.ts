@@ -62,7 +62,10 @@ describe('VercelWebhookController', () => {
 
       expect(handled).toEqual([payload]);
       expect(logs).toEqual([
-        ['log: VercelWebhookController vercel callback received', payload],
+        [
+          'log: VercelWebhookController vercel callback received',
+          { id: undefined, type: payload.type },
+        ],
       ]);
     });
 
@@ -128,7 +131,10 @@ describe('VercelWebhookController', () => {
       );
 
       expect(logs).toEqual([
-        ['log: VercelWebhookController vercel callback received', payload],
+        [
+          'log: VercelWebhookController vercel callback received',
+          { id: undefined, type: payload.type },
+        ],
         [
           'error: VercelWebhookController vercel callback failed',
           handlerFailure,

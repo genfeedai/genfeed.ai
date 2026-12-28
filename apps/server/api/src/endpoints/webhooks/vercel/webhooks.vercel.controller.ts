@@ -46,7 +46,10 @@ export class VercelWebhookController {
     try {
       const payload = this.parsePayload(rawBody);
 
-      this.loggerService.log(`${url} received`, payload);
+      this.loggerService.log(`${url} received`, {
+        id: payload.id,
+        type: payload.type,
+      });
 
       await this.vercelWebhookService.handleWebhook(payload);
     } catch (error: unknown) {

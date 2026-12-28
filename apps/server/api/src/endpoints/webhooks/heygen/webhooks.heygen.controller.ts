@@ -61,7 +61,10 @@ export class HeygenWebhookController {
     }
 
     try {
-      this.loggerService.log(`${url} received`, payload);
+      this.loggerService.log(`${url} received`, {
+        eventType: payload.event_type,
+        videoId: payload.event_data?.video_id,
+      });
 
       await this.heygenWebhookService.handleCallback(payload);
 

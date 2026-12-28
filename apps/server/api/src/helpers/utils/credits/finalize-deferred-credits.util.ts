@@ -30,6 +30,19 @@ export function finalizeDeferredTextCredits(
   };
 }
 
+/** Runs text generation and settles the deferred charge to what it reported. */
+export async function settleDeferredTextCredits<T>(
+  request: Request,
+  generate: (onBilling: (amount: number) => void) => Promise<T>,
+): Promise<T> {
+  let billedCredits = 0;
+  const result = await generate((amount) => {
+    billedCredits += amount;
+  });
+  finalizeDeferredTextCredits(request, billedCredits);
+  return result;
+}
+
 /**
  * Reconciles a preflighted multi-output charge to the usable outputs that were
  * actually persisted. The final amount can only be lower than the amount the

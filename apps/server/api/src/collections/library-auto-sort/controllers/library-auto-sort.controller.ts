@@ -20,7 +20,7 @@ import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { API_KEY_MEDIA_WRITE_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
-import { finalizeDeferredTextCredits } from '@api/helpers/utils/credits/finalize-deferred-credits.util';
+import { settleDeferredTextCredits } from '@api/helpers/utils/credits/finalize-deferred-credits.util';
 import { assertOrganizationCreditsAvailable } from '@api/helpers/utils/credits/organization-credits-gate.util';
 import { MINIMUM_ACTION_CREDITS } from '@api/helpers/utils/text-pricing/text-pricing.util';
 import { ActivitySource, MemberRole } from '@genfeedai/contracts';
@@ -87,14 +87,9 @@ export class LibraryAutoSortController {
       actor.organizationId,
       MINIMUM_ACTION_CREDITS,
     );
-    let billedCredits = 0;
-    const suggestion = await this.libraryAutoSortService.suggest(
-      actor,
-      (credits) => {
-        billedCredits += credits;
-      },
+    const suggestion = await settleDeferredTextCredits(req, (onBilling) =>
+      this.libraryAutoSortService.suggest(actor, onBilling),
     );
-    finalizeDeferredTextCredits(req, billedCredits);
     return suggestion;
   }
 
