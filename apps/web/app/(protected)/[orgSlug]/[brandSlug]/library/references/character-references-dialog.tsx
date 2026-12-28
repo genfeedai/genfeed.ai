@@ -78,12 +78,9 @@ export default function CharacterReferencesDialog({
                     sizes="160px"
                   />
                   {index === 0 ? (
-                    <Badge
-                      className="absolute top-1.5 left-1.5"
-                      variant="solid"
-                    >
-                      {translate('references.primary')}
-                    </Badge>
+                    <span className="absolute top-1.5 left-1.5 flex">
+                      <Badge isSolid>{translate('references.primary')}</Badge>
+                    </span>
                   ) : null}
                   <div className="absolute inset-x-0 bottom-0 flex justify-center gap-1 p-1">
                     <Button

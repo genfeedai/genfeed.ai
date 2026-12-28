@@ -318,6 +318,8 @@ describe('CharactersTable', () => {
       screen.queryByRole('button', { name: 'Add pictures of Anna' }),
     ).toBeNull();
     expect(readMenu('Anna')).toEqual(['View in Library']);
+    // An open menu hides the rest of the page from the queries below.
+    fireEvent.keyDown(screen.getByRole('menuitem'), { key: 'Escape' });
 
     fireEvent.click(screen.getByText('@anna'));
 

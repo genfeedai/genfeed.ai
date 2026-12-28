@@ -846,11 +846,13 @@ describe('LibraryCharactersPage', () => {
       mocks.listCharactersPage.mockResolvedValue(paginatedResponse([anna]));
       renderPage();
 
-      const cell = await screen.findByRole('cell', { name: /2 of 14/ });
+      // The first cell repeats the pictures for phones, where columns hide.
+      const cells = await screen.findAllByRole('cell', { name: /2 of 14/ });
+      expect(cells).toHaveLength(2);
       expect(
-        within(cell)
-          .getAllByText(/^Picture \d+ of Anna$/)
-          .map((image) => image.getAttribute('data-src')),
+        (await within(cells[1]).findAllByText(/^Picture \d+ of Anna$/)).map(
+          (image) => image.getAttribute('data-src'),
+        ),
       ).toEqual([
         'https://cdn.test/ingredients/images/img-a',
         'https://cdn.test/ingredients/images/img-b',
