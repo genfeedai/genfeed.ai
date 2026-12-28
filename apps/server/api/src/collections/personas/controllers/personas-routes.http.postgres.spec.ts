@@ -98,7 +98,7 @@ describe.skipIf(!connectionString)('character routes over HTTP', () => {
 
   const call = (
     actor: 'member' | 'owner',
-    method: 'delete' | 'get' | 'patch' | 'post',
+    method: 'delete' | 'get' | 'patch' | 'post' | 'put',
     path: string,
   ) => request(app.getHttpServer())[method](path).set('x-actor', actor);
 
@@ -368,6 +368,182 @@ describe.skipIf(!connectionString)('character routes over HTTP', () => {
     await expect(
       raw.persona.findUniqueOrThrow({ where: { id } }),
     ).resolves.toMatchObject({ isDeleted: true });
+  });
+
+  describe('changing the pictures of a character', () => {
+    const partnerOrg = randomUUID();
+    const partnerBrand = randomUUID();
+    const granted = randomUUID();
+    const partnerImage = randomUUID();
+
+    beforeAll(async () => {
+      await raw.organization.create({
+        data: {
+          id: partnerOrg,
+          label: 'Partner',
+          slug: partnerOrg,
+          userId: owner,
+        },
+      });
+      await raw.brand.create({
+        data: {
+          id: partnerBrand,
+          label: 'Partner brand',
+          organizationId: partnerOrg,
+          slug: partnerBrand,
+          userId: owner,
+        },
+      });
+      await raw.ingredient.create({
+        data: {
+          brandId: partnerBrand,
+          category: IngredientCategory.IMAGE,
+          id: partnerImage,
+          organizationId: partnerOrg,
+          status: IngredientStatus.GENERATED,
+          userId: owner,
+        },
+      });
+      await raw.persona.create({
+        data: {
+          availabilityMode: ALL_BRANDS,
+          avatarIngredientId: partnerImage,
+          brandId: partnerBrand,
+          handle: 'granted',
+          id: granted,
+          label: 'granted',
+          organizationId: partnerOrg,
+          userId: owner,
+        },
+      });
+      await raw.personaGrant.create({
+        data: {
+          grantedByUserId: owner,
+          ownerOrganizationId: partnerOrg,
+          personaId: granted,
+          recipientOrganizationId: org,
+        },
+      });
+    });
+
+    afterAll(async () => {
+      const inPartner = { organizationId: partnerOrg };
+      await raw.personaGrant.deleteMany({
+        where: { ownerOrganizationId: partnerOrg },
+      });
+      await raw.personaReference.deleteMany({ where: inPartner });
+      await raw.persona.deleteMany({ where: inPartner });
+      await raw.ingredient.deleteMany({ where: inPartner });
+      await raw.brand.deleteMany({ where: inPartner });
+      await raw.organization.deleteMany({ where: { id: partnerOrg } });
+    });
+
+    const pictureIds = (response: request.Response) =>
+      response.body.data.map(
+        (item: { ingredientId: string }) => item.ingredientId,
+      );
+    const storedIds = async (personaId: string) =>
+      (
+        await raw.personaReference.findMany({
+          orderBy: { position: 'asc' },
+          where: { personaId },
+        })
+      ).map((row) => row.ingredientId);
+
+    it('adds, reorders and removes, and keeps the removed image in the Library', async () => {
+      await createImage('second', brandB);
+      await createImage('third', brandB);
+      const path = `/personas/${persona.own}/references`;
+
+      const added = await call('member', 'post', path)
+        .send({
+          brandId: brandB,
+          ingredientIds: [image.second, image.third],
+        })
+        .expect(201);
+      expect(pictureIds(added)).toEqual([image.own, image.second, image.third]);
+
+      const order = [image.third, image.own, image.second];
+      const reordered = await call('member', 'put', path)
+        .send({ brandId: brandB, ingredientIds: order })
+        .expect(200);
+      expect(pictureIds(reordered)).toEqual(order);
+      await expect(
+        raw.persona.findUniqueOrThrow({ where: { id: persona.own } }),
+      ).resolves.toMatchObject({ avatarIngredientId: image.third });
+
+      const removed = await call(
+        'member',
+        'delete',
+        `${path}/${image.third}?brandId=${brandB}`,
+      ).expect(200);
+      expect(pictureIds(removed)).toEqual([image.own, image.second]);
+      await expect(storedIds(persona.own)).resolves.toEqual([
+        image.own,
+        image.second,
+      ]);
+      await expect(
+        raw.ingredient.findUniqueOrThrow({ where: { id: image.third } }),
+      ).resolves.toMatchObject({ isDeleted: false });
+
+      await call('member', 'delete', `${path}/${image.second}`).expect(200);
+      await call('member', 'delete', `${path}/${image.own}`).expect(422);
+      await expect(storedIds(persona.own)).resolves.toEqual([image.own]);
+    });
+
+    it('acts in the brand the caller names, not the active one', async () => {
+      await createImage('ownerExtra', brandA);
+      const path = `/personas/${persona.shared}/references`;
+      const body = { ingredientIds: [image.ownerExtra] };
+
+      await call('owner', 'post', path).send(body).expect(422);
+      const added = await call('owner', 'post', path)
+        .send({ ...body, brandId: brandA })
+        .expect(201);
+      expect(pictureIds(added)).toEqual([image.shared, image.ownerExtra]);
+      await call(
+        'owner',
+        'delete',
+        `${path}/${image.ownerExtra}?brandId=${brandA}`,
+      ).expect(200);
+    });
+
+    it('refuses a hidden character, another brand and another organization', async () => {
+      const body = { ingredientIds: [image.sheet] };
+      for (const [path, brandId] of [
+        [`/personas/${persona.hidden}/references`, brandB],
+        [`/personas/${persona.own}/references`, brandA],
+        [`/personas/${persona.own}/references`, randomUUID()],
+        [`/personas/${randomUUID()}/references`, brandB],
+      ]) {
+        const refused = await call('member', 'post', path).send({
+          ...body,
+          brandId,
+        });
+        expect([403, 404]).toContain(refused.status);
+      }
+      await expect(storedIds(persona.own)).resolves.toEqual([image.own]);
+      await expect(storedIds(persona.hidden)).resolves.toEqual([image.hidden]);
+    });
+
+    it('keeps a character another organization granted use-only, even for an owner', async () => {
+      const path = `/personas/${granted}/references`;
+      await call('owner', 'post', path)
+        .send({ brandId: brandB, ingredientIds: [image.sheet] })
+        .expect(404);
+      await call('owner', 'put', path)
+        .send({ brandId: brandB, ingredientIds: [partnerImage] })
+        .expect(404);
+      await call(
+        'owner',
+        'delete',
+        `${path}/${partnerImage}?brandId=${brandB}`,
+      ).expect(404);
+      await expect(
+        raw.persona.findUniqueOrThrow({ where: { id: granted } }),
+      ).resolves.toMatchObject({ avatarIngredientId: partnerImage });
+      await expect(storedIds(granted)).resolves.toEqual([]);
+    });
   });
 
   it('still shows an owner every brand and its name', async () => {
