@@ -459,6 +459,33 @@
       "heardAs": "Escribiste «{words}»",
       "showMore": "{count, plural, one {Mostrar # término más} other {Mostrar # términos más}}",
       "showLess": "Mostrar menos términos"
+    },
+    "fileCheck": {
+      "hint": {
+        "failed": "Para tu información: el archivo se entregó tal cual y no se volvió a crear nada.",
+        "skipped": "Las comprobaciones de archivos están desactivadas en este espacio de trabajo.",
+        "unavailable": "No se pudo completar parte de la comprobación. Eso no dice nada sobre el archivo."
+      },
+      "problem": {
+        "black_frames": "Parte del clip está en negro.",
+        "blank": "La imagen es de un solo color liso.",
+        "borders": "La imagen tiene franjas alrededor.",
+        "decode": "El archivo no se abre correctamente.",
+        "duration": "La duración no es la que pediste.",
+        "end_frame": "El clip no termina en el fotograma que pediste.",
+        "freeze": "La imagen se congela durante un rato.",
+        "loudness": "El sonido es mucho más alto o más bajo de lo habitual.",
+        "shape": "El formato no es el que pediste.",
+        "silence": "La voz está en silencio de principio a fin.",
+        "words": "La voz no dice el guion palabra por palabra."
+      },
+      "state": {
+        "failed": "Problema detectado",
+        "passed": "Correcto",
+        "skipped": "Desactivada",
+        "unavailable": "Sin comprobar"
+      },
+      "title": "Comprobación del archivo"
     }
   },
   "dateRangePicker": {

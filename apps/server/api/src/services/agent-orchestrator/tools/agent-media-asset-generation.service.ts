@@ -271,7 +271,7 @@ export class AgentMediaAssetGenerationService {
     }
     const { id, cdnUrl } = output;
     if (cdnUrl) {
-      this.scoreAsset(id, 'image', ctx.organizationId);
+      this.scoreAsset(id, 'image', ctx);
     }
     const onboardingNextActions = cdnUrl
       ? await this.completeMission(ctx, 'generate_first_image')
@@ -557,7 +557,7 @@ export class AgentMediaAssetGenerationService {
 
     if (cdnUrl) {
       // Fire-and-forget quality scoring must not delay the generation result.
-      this.scoreAsset(id, 'video', ctx.organizationId);
+      this.scoreAsset(id, 'video', ctx);
     }
     // The job exists and is billed from here on. Onboarding bookkeeping is
     // best effort: its failure must not turn the result into a 500.
@@ -918,13 +918,14 @@ export class AgentMediaAssetGenerationService {
     };
   }
 
+  /** Scored against the brand the file was made for, so its rules count. */
   private scoreAsset(
     id: string,
     type: 'image' | 'video',
-    organizationId: string,
+    { brandId, organizationId, userId }: ToolExecutionContext,
   ): void {
     this.contentQualityScorerService
-      ?.scoreAndTag(id, type, { organizationId })
+      ?.scoreAndTag(id, type, { brandId, organizationId, userId })
       .catch((error) =>
         this.loggerService.error(
           `Auto quality check failed for ${type}`,

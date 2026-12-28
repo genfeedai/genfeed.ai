@@ -152,6 +152,30 @@ describeRealFFmpeg('real FFmpeg video QA for the judge pass', () => {
       path.join(directory, 'other.jpg'),
       path.join(directory, 'other.frame'),
     );
+    const still = (source: string, name: string) =>
+      encode([
+        '-f',
+        'lavfi',
+        '-i',
+        source,
+        '-frames:v',
+        '1',
+        '-y',
+        path.join(directory, name),
+      ]);
+    still('color=c=black:size=64x64', 'blank.png');
+    still('testsrc=size=64x64', 'picture.png');
+    encode([
+      '-f',
+      'lavfi',
+      '-i',
+      'anullsrc=r=44100:cl=mono',
+      '-t',
+      '2',
+      '-y',
+      path.join(directory, 'silent.mp3'),
+    ]);
+    await fs.writeFile(path.join(directory, 'broken.png'), 'not a picture');
     service = new FFmpegService(
       realCore(),
       {} as never,
@@ -229,5 +253,41 @@ describeRealFFmpeg('real FFmpeg video QA for the judge pass', () => {
     expect(boxed.detectLog).toMatch(/crop=180:240:0:40/);
     expect(plain.detectLog).not.toMatch(/crop=/);
     expect(plain.endFrameSsim).toBeNull();
+  });
+
+  const inspect = (name: string, isStill = false) =>
+    service.inspectVideoQa(path.join(directory, name), {
+      blackDurationSeconds: 0.5,
+      freezeDurationSeconds: 2,
+      isStill,
+    });
+
+  it('tells a blank picture from a real one', async () => {
+    const [blank, picture] = await Promise.all([
+      inspect('blank.png', true),
+      inspect('picture.png', true),
+    ]);
+    const range = (log: string) =>
+      Number(log.match(/signalstats\.YMAX=(\d+)/)?.[1]) -
+      Number(log.match(/signalstats\.YMIN=(\d+)/)?.[1]);
+
+    expect(blank.decodeOk).toBe(true);
+    expect(range(blank.detectLog)).toBe(0);
+    expect(range(picture.detectLog)).toBeGreaterThan(100);
+  });
+
+  it('measures a voice, which has no picture to look at', async () => {
+    const silent = await inspect('silent.mp3');
+
+    expect(silent.decodeOk).toBe(true);
+    expect(silent.detectLog).toBe('');
+    expect(silent.loudnessLog).toContain('silence_start');
+  });
+
+  it('reports a file that does not open instead of failing', async () => {
+    expect(await inspect('broken.png', true)).toMatchObject({
+      decodeOk: false,
+      probeJson: '{}',
+    });
   });
 });

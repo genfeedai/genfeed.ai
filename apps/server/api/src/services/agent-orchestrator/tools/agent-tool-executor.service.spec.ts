@@ -6353,6 +6353,35 @@ describe('AgentToolExecutorService', () => {
     );
   });
 
+  it('scores a generated image against the brand it was made for', async () => {
+    const { contentQualityScorerService, generationGateway, service } =
+      createService();
+    generationGateway.generateImage.mockResolvedValue({
+      cdnUrl: 'https://cdn.example.test/img-1.png',
+      id: 'img-1',
+    });
+
+    await service.executeTool(
+      'generate',
+      { prompt: 'product photo', type: 'image' },
+      {
+        brandId: testId('brand'),
+        organizationId: testId('org'),
+        userId: testId('user'),
+      },
+    );
+
+    expect(contentQualityScorerService.scoreAndTag).toHaveBeenCalledWith(
+      'img-1',
+      'image',
+      {
+        brandId: testId('brand'),
+        organizationId: testId('org'),
+        userId: testId('user'),
+      },
+    );
+  });
+
   it('should read image generate id from a root response envelope', async () => {
     const { generationGateway, service } = createService();
 

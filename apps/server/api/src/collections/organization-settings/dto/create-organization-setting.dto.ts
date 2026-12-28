@@ -380,7 +380,8 @@ export class CreateOrganizationSettingDto {
   @IsBoolean()
   @ApiProperty({
     default: true,
-    description: 'Whether ingredient verification is enabled',
+    description:
+      'Whether each generated image, voice and clip is checked: it opens, it is not blank, black, silent or frozen, its shape and length match the request, and a voice says its script. Genfeed pays for the check',
     required: true,
   })
   readonly isVerifyIngredientEnabled!: boolean;
@@ -429,7 +430,7 @@ export class CreateOrganizationSettingDto {
   @ApiProperty({
     default: false,
     description:
-      'Whether content is automatically evaluated after generation (costs 1 credit per evaluation)',
+      'Whether generated images and videos are scored by an AI model after generation. The organization pays credits for the tokens each score uses',
     required: true,
   })
   readonly isAutoEvaluateEnabled!: boolean;

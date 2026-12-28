@@ -118,10 +118,12 @@ export interface GenerationHarnessReceipt {
   adDialogue?: GenerationAdDialogueReceipt;
   /** The end frame the request asked the clip to land on, kept so the output can be compared with it. */
   requestedEndFrameId?: string;
+  /** The shape and length the request named, kept so the output can be compared with them. */
+  requestedMedia?: GenerationRequestedMedia;
   /**
-   * The free checks run on a finished video (#12701): decode, black frames,
-   * freezes, bars or gutters, and the last frame against the requested end
-   * frame. Advisory: nothing is rendered again on its own.
+   * The checks run on a finished image, voice or clip (#12701): it opens, it is
+   * not blank, black, silent or frozen, its shape and length are the ones asked
+   * for, and a voice says its script. Advisory: nothing is made again.
    */
   judge?: GenerationJudgeVerdict;
   /**
@@ -161,13 +163,24 @@ export interface GenerationBrandLayerReceipt
   reason?: 'no_brand_logo' | 'render_failed';
 }
 
+export interface GenerationRequestedMedia {
+  durationSeconds?: number;
+  height?: number;
+  width?: number;
+}
+
 export type GenerationJudgeCheckCode =
   | 'decode'
   | 'black_frames'
+  | 'blank'
   | 'freeze'
   | 'borders'
   | 'loudness'
-  | 'end_frame';
+  | 'end_frame'
+  | 'shape'
+  | 'duration'
+  | 'silence'
+  | 'words';
 
 export interface GenerationJudgeCheck {
   code: GenerationJudgeCheckCode;
@@ -184,8 +197,16 @@ export interface GenerationJudgeCheck {
 
 export interface GenerationJudgeVerdict {
   version: 1;
-  /** `unavailable` when the checks could not run; it never fails the generation. */
-  state: 'passed' | 'failed' | 'unavailable';
+  /**
+   * `unavailable` when the checks could not run, which never fails the
+   * generation; `skipped` when the organization switched them off.
+   */
+  state: 'passed' | 'failed' | 'skipped' | 'unavailable';
+  /**
+   * The file is plainly unusable: it does not open, is blank, black, silent or
+   * frozen from start to end, or a voice misses words of its script.
+   */
+  isBroken?: true;
   checks: GenerationJudgeCheck[];
   checkedAt: string;
 }

@@ -9,6 +9,7 @@ import type {
   GenerationBrandReferencesReceipt,
   GenerationHarnessReceipt,
   GenerationHarnessSettings,
+  GenerationJudgeVerdict,
   UpdateGenerationHarnessSettings,
 } from '@genfeedai/contracts/interfaces/content/generation-harness.interface';
 import type { ProductionVocabularyReceiptEntry } from '@genfeedai/contracts/interfaces/content/production-vocabulary.interface';
@@ -62,6 +63,10 @@ export interface StructuredPromptDiffProps {
 
 export interface GenerationBrandPaletteProofProps {
   palette: GenerationBrandPaletteReceipt;
+}
+
+export interface GenerationFileCheckProps {
+  verdict: GenerationJudgeVerdict;
 }
 
 export interface AutoModelNoteProps {

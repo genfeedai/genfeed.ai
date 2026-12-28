@@ -1,3 +1,7 @@
+import {
+  readGenerationHarness,
+  updateGenerationHarness,
+} from '@api/collections/ingredients/utils/generation-harness-update.util';
 import { MediaVendorCostLedgerService } from '@api/services/media-vendor-cost/media-vendor-cost-ledger.service';
 import { WhisperService } from '@api/services/whisper/whisper.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -10,20 +14,9 @@ import {
 } from '@genfeedai/contracts/constants/ad-dialogue-diff';
 import { TRANSCRIPTION_MODEL_KEY } from '@genfeedai/contracts/constants/system-model-pins.constant';
 import type { GenerationAdDialogueReceipt } from '@genfeedai/contracts/interfaces/content/generation-harness.interface';
-import { toPrismaJson } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
-
-type HarnessJson = Record<string, unknown> & {
-  adDialogue?: GenerationAdDialogueReceipt;
-};
-
-function readHarness(value: unknown): HarnessJson | null {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as HarnessJson)
-    : null;
-}
 
 /**
  * Checks the finished take of an ad preset with a locked audio reference
@@ -59,22 +52,20 @@ export class AdDialogueVerificationService {
         id: ingredientId,
       }),
     });
-    const harness = readHarness(row?.generationHarness);
-    const pending = harness?.adDialogue;
-    if (!row || !harness || pending?.status !== 'pending') return;
+    const pending = readGenerationHarness(row?.generationHarness)?.adDialogue;
+    if (!row || pending?.status !== 'pending') return;
 
     const result = await this.compare(organizationId, row, pending.script);
-    await this.prisma.ingredient.updateMany({
-      data: {
-        generationHarness: toPrismaJson({ ...harness, adDialogue: result }),
-      },
-      where: scopedWhere(organizationId, {
-        generationHarness: {
-          equals: toPrismaJson(harness),
-        },
-        id: ingredientId,
-      }),
-    });
+    // Other checks write to the same receipt while the take is transcribed.
+    await updateGenerationHarness(
+      this.prisma,
+      organizationId,
+      ingredientId,
+      (current) =>
+        current.adDialogue?.status === 'pending'
+          ? { ...current, adDialogue: result }
+          : null,
+    );
   }
 
   private async compare(

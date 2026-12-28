@@ -7,6 +7,7 @@ import BrandPaletteProof from '@ui/ingredients/tabs/prompts/BrandPaletteProof';
 import BrandReferencesNote from '@ui/ingredients/tabs/prompts/BrandReferencesNote';
 import ProductionVocabularyList from '@ui/ingredients/tabs/prompts/ProductionVocabularyList';
 import StructuredPromptBlocks from '@ui/ingredients/tabs/prompts/StructuredPromptBlocks';
+import GenerationFileCheck from '@ui/ingredients/tabs/prompts/GenerationFileCheck';
 import KnowledgeReceiptList from '@ui/knowledge/KnowledgeReceiptList';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
@@ -49,6 +50,7 @@ export default function GenerationHarnessReceipt({
               : translate('sourcePreference', { source: receipt.source })}
         </p>
       </div>
+      {receipt.judge ? <GenerationFileCheck verdict={receipt.judge} /> : null}
       {receipt.autoModel ? <AutoModelNote choice={receipt.autoModel} /> : null}
       {receipt.brandReferences ? (
         <BrandReferencesNote references={receipt.brandReferences} />

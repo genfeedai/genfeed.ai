@@ -1,8 +1,15 @@
 import type {
   GenerationJudgeCheck,
   GenerationJudgeVerdict,
+  GenerationRequestedMedia,
 } from '@genfeedai/contracts/interfaces';
 import type { VideoQaReport } from '@genfeedai/contracts/types';
+import {
+  durationCheck,
+  isWholeLength,
+  shapeCheck,
+  toJudgeVerdict,
+} from '@api/services/generation-judge/generation-judge-media.util';
 import { parseFfprobeStreams } from '@genfeedai/workflows/video-qa';
 
 /**
@@ -23,6 +30,8 @@ export interface GenerationJudgeInspection {
   endFrameSsim?: number | null;
   isEndFrameRequired?: boolean;
   probeJson: string;
+  /** The shape and length asked for; a check without one is left out. */
+  requested?: GenerationRequestedMedia;
 }
 
 /** The largest picture area cropdetect found, as bars on each side, in pixels. */
@@ -143,15 +152,14 @@ export function buildGenerationJudgeVerdict(
           },
         ]
       : []),
+    shapeCheck(report, inspection.requested),
+    durationCheck(report, inspection.requested),
   ].filter((check): check is GenerationJudgeCheck => check !== undefined);
-  return {
-    checkedAt,
+  return toJudgeVerdict(
     checks,
-    state: checks.some((check) => check.passed === false)
-      ? 'failed'
-      : checks.some((check) => check.passed === null)
-        ? 'unavailable'
-        : 'passed',
-    version: 1,
-  };
+    !report.streams.some((stream) => stream.codecType === 'video') ||
+      isWholeLength(report.blackSegments, report.durationSeconds) ||
+      isWholeLength(report.freezeSegments, report.durationSeconds),
+    checkedAt,
+  );
 }

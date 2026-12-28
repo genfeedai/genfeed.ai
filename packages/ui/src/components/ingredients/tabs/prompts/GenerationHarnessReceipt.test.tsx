@@ -415,4 +415,44 @@ describe('GenerationHarnessReceipt', () => {
       screen.queryByText('A cat on a brand-blue sofa'),
     ).not.toBeInTheDocument();
   });
+
+  it('names what the file check found and that the file was left as it is', () => {
+    const receipt: GenerationHarnessReceiptProps['receipt'] = {
+      appliedPacks: [],
+      brandId: 'brand-1',
+      enhancedPrompt: 'A cat.',
+      originalPrompt: 'A cat.',
+      source: 'brand',
+      status: 'applied',
+    };
+    const { rerender } = render(
+      <GenerationHarnessReceipt
+        receipt={{
+          ...receipt,
+          judge: {
+            checkedAt: '2026-12-28T10:00:00.000Z',
+            checks: [
+              { code: 'decode', message: '', passed: true },
+              { code: 'shape', message: '', passed: false },
+            ],
+            state: 'failed',
+            version: 1,
+          },
+        }}
+      />,
+      { wrapper: EnglishMessages },
+    );
+
+    expect(screen.getByText('Problem found')).toBeInTheDocument();
+    expect(
+      screen.getByText('The shape is not the one you asked for.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('The file does not open cleanly.'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/nothing was made again/)).toBeInTheDocument();
+
+    rerender(<GenerationHarnessReceipt receipt={receipt} />);
+    expect(screen.queryByText('File check')).not.toBeInTheDocument();
+  });
 });

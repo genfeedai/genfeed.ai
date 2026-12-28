@@ -40,6 +40,7 @@ import {
   resolveImageGenerationModel,
 } from '@api/collections/images/services/resolve-image-generation-model.util';
 import { IngredientGenerationCancellationService } from '@api/collections/ingredients/services/ingredient-generation-cancellation.service';
+import { requestedMediaField } from '@api/collections/ingredients/utils/requested-media.util';
 import { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { PromptsService } from '@api/collections/prompts/services/prompts.service';
@@ -899,6 +900,7 @@ export class ImageGenerationService {
           promptOriginalText,
         );
     if (autoModel) generationHarness.autoModel = autoModel;
+    Object.assign(generationHarness, requestedMediaField(createImageDto));
     requestBrandLayer(generationHarness, createImageDto.brandLayer);
 
     return {

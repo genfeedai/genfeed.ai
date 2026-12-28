@@ -459,6 +459,33 @@
       "heardAs": "Vous avez écrit « {words} »",
       "showMore": "{count, plural, one {Afficher # terme de plus} other {Afficher # termes de plus}}",
       "showLess": "Afficher moins de termes"
+    },
+    "fileCheck": {
+      "hint": {
+        "failed": "Pour information : le fichier a été livré tel quel et rien n’a été recréé.",
+        "skipped": "La vérification des fichiers est désactivée pour cet espace de travail.",
+        "unavailable": "Une partie de la vérification n’a pas pu se faire. Cela ne dit rien sur le fichier."
+      },
+      "problem": {
+        "black_frames": "Une partie du clip est noire.",
+        "blank": "L’image est d’une seule couleur unie.",
+        "borders": "L’image est entourée de bandes.",
+        "decode": "Le fichier ne s’ouvre pas correctement.",
+        "duration": "La durée n’est pas celle demandée.",
+        "end_frame": "Le clip ne se termine pas sur l’image demandée.",
+        "freeze": "L’image se fige pendant un moment.",
+        "loudness": "Le son est beaucoup plus fort ou plus faible que d’habitude.",
+        "shape": "Le format n’est pas celui demandé.",
+        "silence": "La voix est silencieuse du début à la fin.",
+        "words": "La voix ne dit pas le script mot pour mot."
+      },
+      "state": {
+        "failed": "Problème détecté",
+        "passed": "Réussie",
+        "skipped": "Désactivée",
+        "unavailable": "Non vérifié"
+      },
+      "title": "Vérification du fichier"
     }
   },
   "dateRangePicker": {

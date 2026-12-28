@@ -1,4 +1,4 @@
-/** Body of POST /v1/files/processing/video-qa. */
+/** Body of POST /v1/files/processing/video-qa. Takes a clip, a still or a voice. */
 export interface VideoQaInspectionParams {
   videoUrl: string;
   isContactSheetEnabled: boolean;
@@ -8,6 +8,8 @@ export interface VideoQaInspectionParams {
   endFrameUrl?: string;
   /** Adds cropdetect lines to `detectLog`. */
   isBorderCheckEnabled?: boolean;
+  /** The file is one still picture: measures its brightness and colour range. */
+  isStill?: boolean;
 }
 
 /** Raw logs from the files service, read by `buildVideoQaReport`. */

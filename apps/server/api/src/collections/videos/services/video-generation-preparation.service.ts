@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { buildPromptBrandingFromBrand } from '@api/collections/brands/utils/brand-context.util';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { requestedMediaField } from '@api/collections/ingredients/utils/requested-media.util';
 import { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import { PromptEntity } from '@api/collections/prompts/entities/prompt.entity';
@@ -913,18 +914,19 @@ function finalizeVideoPrompt(
   });
 }
 
-/** Receipt fields that come from the request: why Auto picked the model, dialogue and the requested end frame. */
+/** Receipt fields that come from the request: why Auto picked the model, dialogue, the requested end frame, shape and length. */
 function requestedHarnessFields({
   autoModel,
   createVideoDto: dto,
 }: ResolvedVideoGenerationRequest): Pick<
   GenerationHarnessReceipt,
-  'adDialogue' | 'autoModel' | 'requestedEndFrameId'
+  'adDialogue' | 'autoModel' | 'requestedEndFrameId' | 'requestedMedia'
 > {
   const adDialogue = pendingAdDialogue(dto);
   return {
     ...(adDialogue ? { adDialogue } : {}),
     ...(autoModel ? { autoModel } : {}),
     ...(dto.endFrame ? { requestedEndFrameId: String(dto.endFrame) } : {}),
+    ...requestedMediaField(dto),
   };
 }

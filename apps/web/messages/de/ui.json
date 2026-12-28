@@ -459,6 +459,33 @@
       "heardAs": "Du hast „{words}“ geschrieben",
       "showMore": "{count, plural, one {# weiteren Begriff anzeigen} other {# weitere Begriffe anzeigen}}",
       "showLess": "Weniger Begriffe anzeigen"
+    },
+    "fileCheck": {
+      "hint": {
+        "failed": "Zur Information: Die Datei wurde unverändert geliefert, nichts wurde neu erstellt.",
+        "skipped": "Dateiprüfungen sind für diesen Workspace ausgeschaltet.",
+        "unavailable": "Ein Teil der Prüfung konnte nicht laufen. Das sagt nichts über die Datei aus."
+      },
+      "problem": {
+        "black_frames": "Ein Teil des Clips ist schwarz.",
+        "blank": "Das Bild ist eine einzige Farbfläche.",
+        "borders": "Das Bild hat Balken am Rand.",
+        "decode": "Die Datei lässt sich nicht fehlerfrei öffnen.",
+        "duration": "Die Länge ist nicht die gewünschte.",
+        "end_frame": "Der Clip endet nicht auf dem gewünschten Bild.",
+        "freeze": "Das Bild friert eine Zeit lang ein.",
+        "loudness": "Der Ton ist viel lauter oder leiser als üblich.",
+        "shape": "Das Format ist nicht das gewünschte.",
+        "silence": "Die Stimme ist von Anfang bis Ende stumm.",
+        "words": "Die Stimme spricht das Skript nicht Wort für Wort."
+      },
+      "state": {
+        "failed": "Problem gefunden",
+        "passed": "Bestanden",
+        "skipped": "Ausgeschaltet",
+        "unavailable": "Nicht geprüft"
+      },
+      "title": "Dateiprüfung"
     }
   },
   "dateRangePicker": {

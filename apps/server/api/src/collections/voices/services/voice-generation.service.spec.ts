@@ -121,6 +121,7 @@ describe('VoiceGenerationService', () => {
     update: ReturnType<typeof vi.fn>;
   };
   let notifications: { publishBackgroundTaskUpdate: ReturnType<typeof vi.fn> };
+  const events = { emit: vi.fn() };
   let service: VoiceGenerationService;
 
   function build(savedVoiceModel?: string): VoiceGenerationService {
@@ -157,6 +158,8 @@ describe('VoiceGenerationService', () => {
       activities as never,
       activities as never,
       notifications as never,
+      undefined,
+      events as never,
     );
   }
 
@@ -187,6 +190,7 @@ describe('VoiceGenerationService', () => {
   }
 
   beforeEach(() => {
+    events.emit.mockReset();
     accountVoices = {
       resolveSpeechVoice: vi.fn().mockResolvedValue({
         externalVoiceId: 'voice-1',
@@ -1348,5 +1352,30 @@ describe('VoiceGenerationService', () => {
       });
       expect(credits.settleSpeechCredits).not.toHaveBeenCalled();
     });
+  });
+
+  it('announces a finished voice once so it can be checked, and delivers it when a listener throws', async () => {
+    processingThenGenerated();
+    events.emit.mockImplementation(() => {
+      throw new Error('listener failed');
+    });
+
+    const voice = await service.executeQueuedGeneration(queued());
+
+    expect(voice).toMatchObject({ id: ingredientId });
+    expect(events.emit.mock.calls).toEqual([
+      ['media.ready', { ingredientId, organizationId }],
+    ]);
+  });
+
+  it('announces nothing for a voice that failed', async () => {
+    voices.findOne.mockResolvedValue({
+      id: ingredientId,
+      status: IngredientStatus.PROCESSING,
+    });
+    elevenLabs.generateAndUploadAudio.mockRejectedValue(new Error('down'));
+
+    await expect(service.executeQueuedGeneration(queued())).rejects.toThrow();
+    expect(events.emit).not.toHaveBeenCalled();
   });
 });

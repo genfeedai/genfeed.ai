@@ -793,6 +793,18 @@ describe('VideoGenerationService', () => {
       ).toEqual([autoModel, undefined]);
     });
 
+    it('keeps the shape and length the request named, to compare the file with', async () => {
+      const world = createWorld();
+
+      await world.generate({ duration: 5, height: 1920, width: 1080 });
+
+      expect(world.videos[0].generationHarness.requestedMedia).toEqual({
+        durationSeconds: 5,
+        height: 1920,
+        width: 1080,
+      });
+    });
+
     it('quotes and generates at the resolution it chose', async () => {
       const world = createWorld();
       const model = MODEL_KEYS.REPLICATE_ALIBABA_WAN_3;

@@ -24,6 +24,10 @@ import {
 import { AGENT_RUNTIME_ACTION_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { scopedWhere } from '@api/index';
+import {
+  MEDIA_READY_EVENT,
+  type MediaReadyEvent,
+} from '@api/services/output-check/output-check.constants';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { toElevenLabsActionableError } from '@api/services/integrations/elevenlabs/elevenlabs-error.util';
@@ -69,6 +73,7 @@ import {
   type OnModuleInit,
   Optional,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 export type VoiceGenerationActionResult = {
   cdnUrl?: string;
@@ -160,6 +165,7 @@ export class VoiceGenerationService implements OnModuleInit {
     private readonly notifications: NotificationsPublisherService,
     @Optional()
     private readonly voicePromptPreparation?: VoicePromptPreparationService,
+    @Optional() private readonly events?: EventEmitter2,
   ) {}
 
   onModuleInit(): void {
@@ -759,6 +765,8 @@ export class VoiceGenerationService implements OnModuleInit {
       userId: params.userId,
     });
 
+    this.announceReady(params);
+
     const completedIngredient = await this.voicesService.findOne(
       {
         id: params.ingredientId,
@@ -778,6 +786,21 @@ export class VoiceGenerationService implements OnModuleInit {
     }
 
     return completedIngredient;
+  }
+
+  /** Lets the voice be checked; it is delivered whatever a listener does. */
+  private announceReady(params: VoiceGenerationParams): void {
+    try {
+      this.events?.emit(MEDIA_READY_EVENT, {
+        ingredientId: params.ingredientId,
+        organizationId: params.organizationId,
+      } satisfies MediaReadyEvent);
+    } catch (error: unknown) {
+      this.loggerService.warn('Failed to announce a finished voice', {
+        error,
+        ingredientId: params.ingredientId,
+      });
+    }
   }
 
   /**

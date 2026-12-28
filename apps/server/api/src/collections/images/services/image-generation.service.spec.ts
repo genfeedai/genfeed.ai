@@ -1185,6 +1185,17 @@ describe('ImageGenerationService', () => {
       ).toEqual([autoModel, undefined]);
     });
 
+    it('keeps the shape the request named, to compare the file with', async () => {
+      const world = createWorld();
+
+      await world.generate({ height: 1920, model: FAL_MODEL, width: 1080 });
+
+      expect(world.images[0].generationHarness.requestedMedia).toEqual({
+        height: 1920,
+        width: 1080,
+      });
+    });
+
     it('lets Auto pick a model that takes the attached picture', async () => {
       const world = createWorld();
       const picture = testId('picture');

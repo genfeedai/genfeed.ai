@@ -352,6 +352,7 @@ export class FilesProcessingController {
       freezeDurationSeconds?: number;
       endFrameUrl?: string;
       isBorderCheckEnabled?: boolean;
+      isStill?: boolean;
     },
   ) {
     let videoTempPath: string | undefined;
@@ -410,6 +411,7 @@ export class FilesProcessingController {
           endFramePath: endFrameTempPath,
           freezeDurationSeconds,
           isBorderCheckEnabled: body.isBorderCheckEnabled === true,
+          isStill: body.isStill === true,
         },
       );
 

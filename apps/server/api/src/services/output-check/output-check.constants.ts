@@ -14,3 +14,20 @@ export const OUTPUT_CHECK_DAILY_CAP_MICROS = 25 * MICROS_PER_USD;
 
 /** The most of that one organization can use, so none can use it up for the rest. */
 export const OUTPUT_CHECK_ORGANIZATION_DAILY_CAP_MICROS = 2 * MICROS_PER_USD;
+
+/**
+ * What one minute of transcription is counted as against the cap. The provider
+ * reports no price per call, so this is set well above what one should cost.
+ */
+export const TRANSCRIPTION_RESERVE_MICROS_PER_MINUTE = 10_000;
+
+/**
+ * A finished file that has no billing hold of its own, and so never reaches the
+ * generation terminal event, is ready to be checked.
+ */
+export const MEDIA_READY_EVENT = 'media.ready';
+
+export interface MediaReadyEvent {
+  ingredientId: string;
+  organizationId: string;
+}

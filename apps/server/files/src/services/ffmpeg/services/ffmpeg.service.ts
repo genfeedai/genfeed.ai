@@ -80,6 +80,8 @@ export class FFmpegService {
       endFramePath?: string;
       /** Adds cropdetect to the detect pass so bars and gutters show in the log. */
       isBorderCheckEnabled?: boolean;
+      /** One still picture: logs its brightness and colour range instead of moments in time. */
+      isStill?: boolean;
     },
   ): Promise<{
     probeJson: string;
@@ -90,10 +92,14 @@ export class FFmpegService {
   }> {
     let probeJson = '{}';
     let decodeOk = false;
+    let isAudioOnly = false;
 
     try {
       const probeData = await this.core.probe(inputPath);
       probeJson = JSON.stringify(probeData);
+      isAudioOnly =
+        probeData.streams.length > 0 &&
+        probeData.streams.every((stream) => stream.codec_type === 'audio');
       decodeOk = true;
     } catch {
       decodeOk = false;
@@ -112,19 +118,24 @@ export class FFmpegService {
       decodeOk = false;
     }
 
-    const detect = await this.core.executeFFmpegCapture([
-      '-hide_banner',
-      '-i',
-      inputPath,
-      '-vf',
-      `blackdetect=d=${options.blackDurationSeconds}:pix_th=0.10,freezedetect=n=0.003:d=${options.freezeDurationSeconds}${options.isBorderCheckEnabled ? ',cropdetect=limit=24:round=2:reset=0' : ''},select='gt(scene,0.3)',showinfo`,
-      '-an',
-      '-f',
-      'null',
-      '-',
-    ]);
+    const detectFilter = options.isStill
+      ? 'signalstats,metadata=mode=print'
+      : `blackdetect=d=${options.blackDurationSeconds}:pix_th=0.10,freezedetect=n=0.003:d=${options.freezeDurationSeconds}${options.isBorderCheckEnabled ? ',cropdetect=limit=24:round=2:reset=0' : ''},select='gt(scene,0.3)',showinfo`;
+    const detect = isAudioOnly
+      ? null
+      : await this.core.executeFFmpegCapture([
+          '-hide_banner',
+          '-i',
+          inputPath,
+          '-vf',
+          detectFilter,
+          '-an',
+          '-f',
+          'null',
+          '-',
+        ]);
 
-    if (decodeOk && detect.code !== 0)
+    if (decodeOk && detect && detect.code !== 0)
       throw new Error('Video signal analysis unavailable');
 
     let loudnessLog: string | null = null;
@@ -169,7 +180,7 @@ export class FFmpegService {
 
     return {
       decodeOk,
-      detectLog: detect.stderr,
+      detectLog: detect?.stderr ?? '',
       endFrameSsim,
       loudnessLog,
       probeJson,

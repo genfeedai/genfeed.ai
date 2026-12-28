@@ -1,6 +1,10 @@
+import { ServerFunnelCaptureModule } from '@api/services/analytics/server-funnel-capture.module';
 import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
 import { GenerationJudgeListener } from '@api/services/generation-judge/generation-judge.listener';
 import { GenerationJudgeService } from '@api/services/generation-judge/generation-judge.service';
+import { MediaVendorCostModule } from '@api/services/media-vendor-cost/media-vendor-cost.module';
+import { OutputCheckBudgetModule } from '@api/services/output-check/output-check-budget.module';
+import { WhisperModule } from '@api/services/whisper/whisper.module';
 import { LoggerModule } from '@libs/logger/logger.module';
 import { Module } from '@nestjs/common';
 
@@ -10,7 +14,14 @@ import { Module } from '@nestjs/common';
  * provided, so each process subscribes once.
  */
 @Module({
-  imports: [FilesClientModule, LoggerModule],
+  imports: [
+    FilesClientModule,
+    LoggerModule,
+    MediaVendorCostModule,
+    OutputCheckBudgetModule,
+    ServerFunnelCaptureModule,
+    WhisperModule,
+  ],
   providers: [GenerationJudgeListener, GenerationJudgeService],
 })
 export class GenerationJudgeModule {}
