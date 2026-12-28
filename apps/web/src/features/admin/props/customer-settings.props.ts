@@ -19,6 +19,7 @@ export interface CustomerSettingsWindowProps {
 }
 
 export interface SavedInputRowProps {
+  description?: string;
   id: string;
   inputMode?: 'numeric' | 'url';
   label: string;

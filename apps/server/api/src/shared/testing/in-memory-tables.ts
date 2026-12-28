@@ -595,6 +595,11 @@ export function createInMemoryTables({
         update(found, args.data as Row);
         return { count: found.length };
       },
+      updateManyAndReturn: async (args: Row) => {
+        const found = find(args);
+        update(found, args.data as Row);
+        return found.map((row) => project(name, row, args));
+      },
       upsert: async (args: Row) => {
         const [known] = find({ where: args.where });
         if (known) update([known], args.update as Row);

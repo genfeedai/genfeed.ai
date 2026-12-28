@@ -436,10 +436,15 @@ export class CreateOrganizationSettingDto {
   @ApiProperty({ default: 3, required: false })
   readonly seatsLimit?: number;
 
-  @IsNumber()
+  @IsInt()
   @IsOptional()
   @Min(0)
-  @ApiProperty({ default: 0, required: false })
+  @ApiProperty({
+    default: 0,
+    description:
+      'The most brands this organization may hold, set by Genfeed staff. 0 follows the plan.',
+    required: false,
+  })
   readonly brandsLimit?: number;
 
   @IsInt()

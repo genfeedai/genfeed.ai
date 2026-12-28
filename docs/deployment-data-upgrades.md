@@ -94,6 +94,19 @@ Hosted production holds neither; a self-hosted database may.
    `cd packages/prisma && bun x prisma migrate resolve --rolled-back 20261130235000_drop_retired_watchlists_goals`
    and start the new version again. Every migration before it stays applied.
 
+## A migration that stops on a busy table
+
+A migration with `SET LOCAL lock_timeout` stops with `canceling statement due to lock
+timeout` when another transaction holds its table or rows for too long. The transaction
+that timed out is undone; one that already committed in the same file stays. These files
+are safe to run again, but Prisma records the migration as failed and refuses every later
+`migrate deploy` (`P3009`), so a retry or a container restart does not recover alone.
+
+1. Wait until the transaction that holds the lock has finished, or end it.
+2. Take the migration's name from the error and clear the failed record, for example
+   `cd packages/prisma && bun x prisma migrate resolve --rolled-back 20261228090000_organization_telegram_on_by_default`
+3. Run `prisma migrate deploy` again, or start the container again.
+
 ## Credential encryption v1
 
 Keep credential encryption **after all services reach steady state** with

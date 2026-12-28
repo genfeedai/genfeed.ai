@@ -42,6 +42,21 @@ describe('PlanLimitExceededException', () => {
     );
   });
 
+  it('offers no upgrade for a limit that was set for one organization', () => {
+    const error = new PlanLimitExceededException({
+      currentCount: 2,
+      isException: true,
+      limit: 2,
+      resource: 'brands',
+      upgradeTier: null,
+    });
+    const response = error.getResponse() as { detail: string };
+
+    expect(response.detail).toBe(
+      'This organization is limited to 2 brand kits. Contact support to raise the limit.',
+    );
+  });
+
   it('covers the remaining plan-limit resources', () => {
     const channels = new PlanLimitExceededException({
       currentCount: 2,

@@ -5,6 +5,7 @@ import {
 } from '@api/collections/brands/constants/brand-org-cascade.constants';
 import type { UpdateBrandDto } from '@api/collections/brands/dto/update-brand.dto';
 import type { BrandDocument } from '@api/collections/brands/schemas/brand.schema';
+import { verifyBrandAdmission } from '@api/collections/brands/services/brand-admission';
 import {
   lockBrandLearningMutation,
   patchBrandWithLearningFenced,
@@ -380,6 +381,7 @@ export class BrandRelocationService {
         destOrgId,
       );
     await tx.$executeRaw`SET CONSTRAINTS ALL DEFERRED`;
+    if (!actingUser.isSuperAdmin) await verifyBrandAdmission(tx, destOrgId);
     await this.prepareLearningRelocation(
       tx,
       brandId,
