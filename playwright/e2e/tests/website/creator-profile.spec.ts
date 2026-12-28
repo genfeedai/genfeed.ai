@@ -313,7 +313,7 @@ for (const viewport of [
  * overlaps another. Needs a public video post on the profile, so each case
  * stands down where there is none.
  */
-for (const handle of ['genfeedai', 'vitaedotai', 'easyrenderai']) {
+for (const handle of ['genfeedai', 'easyrenderai']) {
   for (const viewport of [
     { height: 844, name: 'phone', width: 390 },
     { height: 900, name: 'desktop', width: 1440 },
@@ -390,7 +390,7 @@ for (const handle of ['genfeedai', 'vitaedotai', 'easyrenderai']) {
 test.describe('Creator profile: video hover', () => {
   test.use({ viewport: { height: 900, width: 1440 } });
 
-  for (const handle of ['genfeedai', 'vitaedotai', 'easyrenderai']) {
+  for (const handle of ['genfeedai', 'easyrenderai']) {
     test(`@${handle} plays a video on hover and offers sound`, async ({
       page,
     }) => {

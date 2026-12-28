@@ -184,8 +184,8 @@ describe('BrandWebsiteParserService', () => {
       <body>
         <header><a href="/">Northwind</a></header>
         <div class="marquee">
-          <img alt="Grosvenor Search" src="/customer-logos/grosvenor-search.png">
-          <img alt="Quest Search" src="/customer-logos/quest-search.png">
+          <img alt="Bluebird Hiring" src="/customer-logos/bluebird-hiring.png">
+          <img alt="Lantern Hiring" src="/customer-logos/lantern-hiring.png">
         </div>
       </body>`,
       'https://acme.example',
@@ -193,7 +193,7 @@ describe('BrandWebsiteParserService', () => {
 
     expect(parsed.logoUrl).toBe('https://acme.example/favicon-32.png');
     expect(parsed.images.map((image) => image.src)).not.toContain(
-      'https://acme.example/customer-logos/grosvenor-search.png',
+      'https://acme.example/customer-logos/bluebird-hiring.png',
     );
   });
 
