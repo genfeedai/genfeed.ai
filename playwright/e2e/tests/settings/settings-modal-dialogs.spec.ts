@@ -59,17 +59,15 @@ test.describe('Dialogs of the Settings window', () => {
       waitUntil: 'domcontentloaded',
     });
     await page.getByRole('button', { name: 'Add Brand' }).first().click();
-    await expectTakeover(page, testInfo, 'Create brand');
+    await expectTakeover(page, testInfo, 'New brand');
 
     // Escape goes back first; the window closes only from its own page.
     await page.getByRole('button', { name: 'Add Brand' }).first().click();
-    await expect(
-      page.getByRole('region', { name: 'Create brand' }),
-    ).toBeVisible();
+    await expect(page.getByRole('region', { name: 'New brand' })).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(
-      page.getByRole('region', { name: 'Create brand' }),
-    ).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'New brand' })).toHaveCount(
+      0,
+    );
     await expect(page.getByTestId('settings-modal')).toBeVisible();
   });
 });

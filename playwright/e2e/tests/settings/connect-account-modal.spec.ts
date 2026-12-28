@@ -256,7 +256,7 @@ test.describe('Connect account page', () => {
 
   test('lists Ghost under Publishing and connects it with a site URL and Admin API key', async ({
     authenticatedPage,
-  }) => {
+  }, testInfo) => {
     let connectBody: Record<string, string> | null = null;
     await authenticatedPage.route(
       createPlaywrightMockApiRoutePattern('services/ghost/connect$'),
@@ -283,6 +283,9 @@ test.describe('Connect account page', () => {
     const dialog = connectAccountPage(authenticatedPage);
 
     await expect(dialog.getByText('Publishing')).toBeVisible();
+    await authenticatedPage.screenshot({
+      path: testInfo.outputPath('connect-platforms.png'),
+    });
     await dialog
       .getByRole('textbox', { name: 'Search platforms' })
       .fill('ghost');
@@ -292,6 +295,9 @@ test.describe('Connect account page', () => {
       name: 'Connect Ghost',
     });
     await expect(form).toBeVisible();
+    await authenticatedPage.screenshot({
+      path: testInfo.outputPath('connect-ghost.png'),
+    });
     await expect(
       form.getByRole('button', { name: 'Connect Ghost' }),
     ).toBeDisabled();
