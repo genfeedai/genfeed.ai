@@ -325,7 +325,6 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/newsletter',
     '/newsletter/:id',
     '/posts',
-    '/posts/:id',
   ] as const),
   ...classifyPublicRoutes('website', 'legal', ['/privacy', '/terms'] as const),
   ...classifyPublicRoutes('website', 'transactional', [
