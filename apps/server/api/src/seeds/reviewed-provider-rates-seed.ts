@@ -575,7 +575,9 @@ async function seedEntry(
       key: true,
       provider: true,
       providerInputSchema: true,
+      isActive: true,
       isDiscovered: true,
+      operatorOverriddenFields: true,
       reviewStatus: true,
       reviewedProviderContractVersion: true,
     },
@@ -605,13 +607,22 @@ async function seedEntry(
   // First curation must claim a discovery draft in the same write that
   // approves its rates. Later, an inactive approval cannot be distinguished
   // from a deliberate operator disable, even if it has no named reviewer.
+  // Lyria is the exception: a release approved its rates before drafts were
+  // adopted, which left it off with nobody having decided that.
+  const isLeftOff =
+    model.key === LYRIA_PRO_OFFER.executionModelKey &&
+    model.reviewStatus === 'approved' &&
+    model.reviewedProviderContractVersion === version &&
+    !model.isActive &&
+    model.operatorOverriddenFields.length === 0;
   const adoptDraft =
     adoptable !== undefined &&
     !isForced &&
     model.isDiscovered &&
-    model.reviewStatus === 'pending' &&
-    (model.reviewedProviderContractVersion === null ||
-      model.reviewedProviderContractVersion === version);
+    (isLeftOff ||
+      (model.reviewStatus === 'pending' &&
+        (model.reviewedProviderContractVersion === null ||
+          model.reviewedProviderContractVersion === version)));
 
   const fliqSchema =
     entry.provider === 'fliq' ? FLIQ_SCHEMA_FIXTURES[endpoint] : undefined;
