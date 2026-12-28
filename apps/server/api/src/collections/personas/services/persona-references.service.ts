@@ -405,12 +405,13 @@ export class PersonaReferencesService {
    * Puts a duplicate's pictures after the kept character's own, in their
    * order, inside the caller's merge transaction. Pictures both have are not
    * repeated; what passes the cap is left out. The duplicate keeps its rows:
-   * it is deleted by the same transaction and nothing reads them.
+   * it is deleted by the same transaction and nothing reads them. Returns the
+   * kept character's new list, as this transaction leaves it.
    */
   async appendFromDuplicate(
     tx: PersonaReferencesClient,
     params: { duplicateId: string; keptId: string; organizationId: string },
-  ): Promise<void> {
+  ): Promise<CharacterReferenceItem[]> {
     const { organizationId } = params;
     // Sorted, so two merges of the same pair cannot deadlock.
     for (const id of [params.keptId, params.duplicateId].sort()) {
@@ -421,10 +422,10 @@ export class PersonaReferencesService {
       organizationId,
       await this.readPersona(tx, organizationId, params.keptId),
     );
-    const duplicate = await this.readPersona(
+    const duplicate = await this.materialize(
       tx,
       organizationId,
-      params.duplicateId,
+      await this.readPersona(tx, organizationId, params.duplicateId),
     );
     if (!kept || !duplicate) {
       throw new NotFoundException('Persona');
@@ -451,7 +452,7 @@ export class PersonaReferencesService {
         skipDuplicates: true,
       });
     }
-    await this.finishWrite(tx, organizationId, kept.id);
+    return this.finishWrite(tx, organizationId, kept.id);
   }
 
   /**

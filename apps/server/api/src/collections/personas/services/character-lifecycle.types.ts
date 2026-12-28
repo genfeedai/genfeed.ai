@@ -10,6 +10,7 @@ export interface CharacterMergeScope extends PersonaReferenceScope {
 export const MERGE_PERSONA_SELECT = {
   availabilityMode: true,
   availableBrandIds: true,
+  avatarIngredient: { select: { isDeleted: true } },
   avatarIngredientId: true,
   brandId: true,
   config: true,

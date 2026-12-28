@@ -161,6 +161,9 @@ function describeCharacter({ merge, usage }: CharacterCheckResponse): string {
       : merge.addedBrandNames.length > 0
         ? `It becomes available to ${merge.addedBrandNames.join(', ')} too.`
         : '',
+    merge.organizationNamesGainingPictures.length > 0
+      ? `The pictures it gains are shared with ${merge.organizationNamesGainingPictures.join(', ')} too.`
+      : '',
     merge.isVoiceMoving ? 'It takes over the voice of the duplicate.' : '',
     merge.isAutopilotStopping
       ? 'The autopilot of the duplicate stops; turn it on for the one that stays if it should go on.'

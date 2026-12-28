@@ -2,7 +2,6 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { MergeCharacterDto } from '@api/collections/personas/dto/character-lifecycle.dto';
 import { CharacterReferenceBrandDto } from '@api/collections/personas/dto/character-references.dto';
 import { CharacterLifecycleService } from '@api/collections/personas/services/character-lifecycle.service';
-import { PersonaReferencesService } from '@api/collections/personas/services/persona-references.service';
 import {
   toPersonaReferenceReadScope,
   toPersonaReferenceScope,
@@ -42,10 +41,7 @@ import type { Request } from 'express';
 @Controller('personas')
 @UseGuards(RolesGuard)
 export class CharacterLifecycleController {
-  constructor(
-    private readonly lifecycle: CharacterLifecycleService,
-    private readonly references: PersonaReferencesService,
-  ) {}
+  constructor(private readonly lifecycle: CharacterLifecycleService) {}
 
   @Get(':id/usage')
   @TenantReadPolicy('selected')
@@ -98,19 +94,12 @@ export class CharacterLifecycleController {
     @Param('id') id: string,
     @Body() body: MergeCharacterDto,
   ): Promise<{ data: CharacterReferenceItem[] }> {
-    const scope = {
-      ...toPersonaReferenceScope(request, user, body.brandId),
-      personaId: EntityIdUtil.validate(id, 'personaId'),
-    };
-    await this.lifecycle.merge({ ...scope, duplicateId: body.duplicateId });
-    const ordered = await this.references.getOrderedReferenceIds(
-      scope.organizationId,
-      [scope.personaId],
-    );
     return {
-      data: (ordered.get(scope.personaId) ?? []).map(
-        (ingredientId, position) => ({ ingredientId, position }),
-      ),
+      data: await this.lifecycle.merge({
+        ...toPersonaReferenceScope(request, user, body.brandId),
+        duplicateId: body.duplicateId,
+        personaId: EntityIdUtil.validate(id, 'personaId'),
+      }),
     };
   }
 }

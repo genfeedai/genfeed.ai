@@ -946,7 +946,7 @@ Library asset ids of its pictures in order. The first one is the primary picture
 | `order_pictures` | `{ characterId, assetIds, brandId? }`: every current picture once, in the new order | at once |
 | `remove_picture` | `{ characterId, assetId, brandId? }`: takes one picture off the character; the image stays in the Library | after the person agrees and the call is repeated with `confirmed: true` |
 | `character_usage` | `{ characterId, duplicateId?, brandId? }`: what uses the character, and what merging `duplicateId` into it would do | at once, changes nothing |
-| `merge_duplicate` | `{ characterId, duplicateId, brandId? }`: moves the duplicate's pictures and everything made with it to `characterId`, then deletes the duplicate. Its old `@handle` leads to the one that stays | after the person agrees and the call is repeated with `confirmed: true` |
+| `merge_duplicate` | `{ characterId, duplicateId, brandId? }`: moves the duplicate's pictures and everything made with it to `characterId`, then deletes the duplicate. The pictures of `characterId` come first; those of the duplicate that pass the limit of 14 only stay in the Library, and `character_usage` with `duplicateId` says how many. Its old `@handle` leads to the one that stays | after the person agrees and the call is repeated with `confirmed: true` |
 | `remove_character` | `{ characterId, brandId? }`: deletes the character; its pictures stay in the Library | after the person agrees and the call is repeated with `confirmed: true` |
 
 One person is one character with several pictures: add pictures to it instead of making a second one.

@@ -1,6 +1,7 @@
 import { MERGED_INTO_KEY } from '@api/collections/personas/utils/persona-merge.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
+import { PersonaAvailabilityMode } from '@genfeedai/contracts';
 import type { PersonaAvailabilityFields } from '@genfeedai/contracts/interfaces';
 import {
   getBrandLimit,
@@ -8,19 +9,46 @@ import {
 } from '@libs/prisma/brand-limit.context';
 import { traced } from '@libs/tracing/traced';
 
-/** Whether the character belongs to, or is available in, a brand the caller cannot open. */
-export function reachesOtherBrands(
-  persona: PersonaAvailabilityFields,
-): boolean {
-  const limit = getBrandLimit();
-  return Boolean(
-    limit &&
-      [
-        ...(persona.brandId ? [persona.brandId] : []),
-        ...(persona.availableBrandIds ?? []),
-      ].some((brandId) => !limit.includes(brandId)),
-  );
+/** Looks for one record across every brand; only the yes or no comes back. */
+async function existsAcrossBrands(
+  find: () => Promise<{ id: string } | null>,
+): Promise<boolean> {
+  return (await runAcrossBrands(find)) !== null;
 }
+
+/**
+ * Whether the character belongs to, or is available in, a brand the caller
+ * cannot open. One open to all brands does as soon as there is such a brand.
+ */
+export const reachesOtherBrands = traced(
+  'reachesOtherBrands',
+  async (
+    client: Pick<PrismaService, 'brand'>,
+    organizationId: string,
+    persona: PersonaAvailabilityFields,
+  ): Promise<boolean> => {
+    const limit = getBrandLimit();
+    if (!limit) {
+      return false;
+    }
+    const named = [
+      ...(persona.brandId ? [persona.brandId] : []),
+      ...(persona.availableBrandIds ?? []),
+    ];
+    if (named.some((brandId) => !limit.includes(brandId))) {
+      return true;
+    }
+    return (
+      persona.availabilityMode === PersonaAvailabilityMode.ALL_BRANDS &&
+      (await existsAcrossBrands(() =>
+        client.brand.findFirst({
+          select: { id: true },
+          where: scopedWhere(organizationId, { id: { notIn: [...limit] } }),
+        }),
+      ))
+    );
+  },
+);
 
 /**
  * Whether anything in a brand the caller cannot open is linked to the
@@ -40,7 +68,7 @@ export const isLinkedInOtherBrands = traced(
     }
     // Records without a brand are inside every limit, and `notIn` skips them.
     const elsewhere = { brandId: { notIn: [...limit] } };
-    const found = await runAcrossBrands(
+    return existsAcrossBrands(
       async () =>
         (await client.persona.findFirst({
           select: { id: true },
@@ -68,6 +96,5 @@ export const isLinkedInOtherBrands = traced(
           }),
         })),
     );
-    return Boolean(found);
   },
 );

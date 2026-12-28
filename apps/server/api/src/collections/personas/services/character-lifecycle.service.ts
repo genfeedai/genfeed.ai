@@ -35,6 +35,7 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PersonaAvailabilityMode, PostStatus } from '@genfeedai/contracts';
 import type {
   CharacterMergePreview,
+  CharacterReferenceItem,
   CharacterUsage,
 } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
@@ -49,6 +50,13 @@ function hasVoice(
   persona: Pick<MergePersonaRow, 'voiceExternalId' | 'voiceIngredientId'>,
 ): boolean {
   return Boolean(persona.voiceIngredientId || persona.voiceExternalId);
+}
+
+function liveGrantsSelect(ownerOrganizationId: string) {
+  return {
+    select: { recipientOrganization: { select: { label: true } } },
+    where: { ownerOrganizationId, revokedAt: null },
+  };
 }
 
 /** One person, one character: what uses it, and merging two. */
@@ -86,6 +94,13 @@ export class CharacterLifecycleService {
         duplicate.isAutopilotEnabled && !kept.isAutopilotEnabled,
       isVoiceMoving: hasVoice(duplicate) && !hasVoice(kept),
       leftOutIngredientIds: leftOutIds,
+      organizationNamesGainingPictures:
+        referenceIds.length > orderedReferenceIdsFromRow(kept).length
+          ? await this.findGrantedOrganizationNames(
+              params.organizationId,
+              kept.id,
+            )
+          : [],
       referenceIngredientIds: referenceIds,
       usage: await this.countUsage(params.organizationId, duplicate.id),
     };
@@ -96,39 +111,50 @@ export class CharacterLifecycleService {
    * everything made with the duplicate, its posts, trainings, accounts, tags
    * and members, all of it in brands the caller can open. The kept character
    * reaches every brand the duplicate did, and the duplicate's id and handle
-   * lead to it from then on. All or nothing.
+   * lead to it from then on. All or nothing. Returns the kept character's
+   * pictures in their new order.
    */
-  async merge(params: CharacterMergeScope): Promise<void> {
+  async merge(params: CharacterMergeScope): Promise<CharacterReferenceItem[]> {
     const { organizationId } = params;
-    await withPersonaHandleLocks<Prisma.TransactionClient, void>(
-      this.prisma,
-      [organizationId],
-      async (tx) => {
-        const { duplicate, kept } = await this.readMergePair(params, tx);
-        await this.assertWithinCallerBrands(
-          tx,
-          organizationId,
-          kept,
-          duplicate,
-        );
-        await this.references.appendFromDuplicate(tx, {
-          duplicateId: duplicate.id,
-          keptId: kept.id,
-          organizationId,
-        });
-        await this.moveRecords(tx, organizationId, kept.id, duplicate.id);
-        // Before the kept character's reach grows: the duplicate's handle
-        // must be free by then.
-        await this.retireDuplicate(tx, params, duplicate);
-        await this.updateKept(tx, params, kept, duplicate);
-      },
-    );
+    const pictures = await withPersonaHandleLocks<
+      Prisma.TransactionClient,
+      CharacterReferenceItem[]
+    >(this.prisma, [organizationId], async (tx) => {
+      const { duplicate, kept } = await this.readMergePair(params, tx);
+      await this.assertWithinCallerBrands(tx, organizationId, kept, duplicate);
+      const merged = await this.references.appendFromDuplicate(tx, {
+        duplicateId: duplicate.id,
+        keptId: kept.id,
+        organizationId,
+      });
+      await this.moveRecords(tx, organizationId, kept.id, duplicate.id);
+      // Before the kept character's reach grows: the duplicate's handle
+      // must be free by then.
+      await this.retireDuplicate(tx, params, duplicate);
+      await this.updateKept(tx, params, kept, duplicate);
+      return merged;
+    });
     this.logger.log('Character merged into another', {
       actorUserId: params.actor.userId,
       duplicateId: params.duplicateId,
       organizationId,
       personaId: params.personaId,
     });
+    return pictures;
+  }
+
+  /** The organizations that were given the character, by name. */
+  private async findGrantedOrganizationNames(
+    organizationId: string,
+    personaId: string,
+  ): Promise<string[]> {
+    const persona = await this.prisma.persona.findFirst({
+      select: { grants: liveGrantsSelect(organizationId) },
+      where: scopedWhere(organizationId, { id: personaId }),
+    });
+    return (persona?.grants ?? []).map(
+      ({ recipientOrganization }) => recipientOrganization.label,
+    );
   }
 
   /**
@@ -244,8 +270,8 @@ export class CharacterLifecycleService {
     duplicate: MergePersonaRow,
   ): Promise<void> {
     if (
-      reachesOtherBrands(kept) ||
-      reachesOtherBrands(duplicate) ||
+      (await reachesOtherBrands(tx, organizationId, kept)) ||
+      (await reachesOtherBrands(tx, organizationId, duplicate)) ||
       (await isLinkedInOtherBrands(tx, organizationId, duplicate.id))
     ) {
       throw new ForbiddenException({
@@ -273,11 +299,13 @@ export class CharacterLifecycleService {
       this.prisma.persona.findFirst({
         select: {
           ...MERGE_PERSONA_SELECT,
-          _count: { select: { credentials: true } },
-          grants: {
-            select: { recipientOrganization: { select: { label: true } } },
-            where: { ownerOrganizationId: organizationId, revokedAt: null },
+          // Removing an account keeps its link to the character.
+          _count: {
+            select: {
+              credentials: { where: { isDeleted: false, organizationId } },
+            },
           },
+          grants: liveGrantsSelect(organizationId),
         },
         where: scopedWhere(organizationId, { id: personaId }),
       }),
@@ -302,7 +330,9 @@ export class CharacterLifecycleService {
       ),
       hasVoice: hasVoice(persona),
       isAutopilotEnabled: persona.isAutopilotEnabled,
-      isUsedInOtherBrands: isLinkedElsewhere || reachesOtherBrands(persona),
+      isUsedInOtherBrands:
+        isLinkedElsewhere ||
+        (await reachesOtherBrands(this.prisma, organizationId, persona)),
       mediaCount,
       pictureCount: orderedReferenceIdsFromRow(persona).length,
       postCount,

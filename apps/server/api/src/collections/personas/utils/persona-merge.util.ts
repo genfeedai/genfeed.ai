@@ -7,6 +7,8 @@ import type {
   CharacterAvailability,
   PersonaAvailabilityFields,
 } from '@genfeedai/contracts/interfaces';
+import type { Prisma } from '@genfeedai/prisma';
+import { runSharedCharacterCheck } from '@libs/prisma/brand-limit.context';
 import { traced } from '@libs/tracing/traced';
 
 /**
@@ -63,6 +65,27 @@ export function mergedAvailability(
   };
 }
 
+/**
+ * Merged duplicates, for telling which character they stand for. A limit hides
+ * a deleted character of another brand, also one that was shared with the
+ * caller's brand and used there. So this reads past it, and callers either name
+ * the id themselves or filter on a brand the caller has. The kept character is
+ * always read under the limit.
+ */
+function readMergedRows(
+  client: PersonaReader,
+  organizationId: string,
+  where: Prisma.PersonaWhereInput,
+) {
+  return runSharedCharacterCheck(() =>
+    client.persona.findMany({
+      orderBy: { updatedAt: 'asc' },
+      select: { config: true, handle: true, id: true },
+      where: scopedWhere(organizationId, { ...where, isDeleted: true }),
+    }),
+  );
+}
+
 /** The character an id stands for now; the same id when it was never merged. */
 export const followMergedPersonaId = traced(
   'followMergedPersonaId',
@@ -71,9 +94,8 @@ export const followMergedPersonaId = traced(
     organizationId: string,
     personaId: string,
   ): Promise<string> => {
-    const merged = await client.persona.findFirst({
-      select: { config: true },
-      where: scopedWhere(organizationId, { id: personaId, isDeleted: true }),
+    const [merged] = await readMergedRows(client, organizationId, {
+      id: personaId,
     });
     return (merged && readMergedInto(merged.config)) || personaId;
   },
@@ -95,14 +117,9 @@ async function findMergedHandles(
   if (params.handles.length === 0) {
     return new Map();
   }
-  const rows = await client.persona.findMany({
-    orderBy: { updatedAt: 'asc' },
-    select: { config: true, handle: true },
-    where: scopedWhere(params.organizationId, {
-      AND: [brandAvailabilityWhere(params.brandId)],
-      handle: { in: [...params.handles] },
-      isDeleted: true,
-    }),
+  const rows = await readMergedRows(client, params.organizationId, {
+    AND: [brandAvailabilityWhere(params.brandId)],
+    handle: { in: [...params.handles] },
   });
   return new Map(
     rows.flatMap(({ config, handle }) => {
@@ -150,27 +167,29 @@ export const findMergedHandleRows = traced(
   },
 );
 
-/** The duplicates merged into each of the given characters. */
+/**
+ * The duplicates merged into each of the given characters that the brand could
+ * use, the same ones whose handles {@link findMergedHandleRows} follows there.
+ */
 export const findMergedDuplicates = traced(
   'findMergedDuplicates',
   async (
     client: PersonaReader,
-    organizationId: string,
-    keptIds: readonly string[],
+    params: {
+      brandId: string;
+      keptIds: readonly string[];
+      organizationId: string;
+    },
   ): Promise<Map<string, { handle: string | null; id: string }[]>> => {
     const byKeptId = new Map<string, { handle: string | null; id: string }[]>();
-    if (keptIds.length === 0) {
+    if (params.keptIds.length === 0) {
       return byKeptId;
     }
-    const rows = await client.persona.findMany({
-      orderBy: { updatedAt: 'asc' },
-      select: { config: true, handle: true, id: true },
-      where: scopedWhere(organizationId, {
-        isDeleted: true,
-        OR: keptIds.map((id) => ({
-          config: { equals: id, path: [MERGED_INTO_KEY] },
-        })),
-      }),
+    const rows = await readMergedRows(client, params.organizationId, {
+      AND: [brandAvailabilityWhere(params.brandId)],
+      OR: params.keptIds.map((id) => ({
+        config: { equals: id, path: [MERGED_INTO_KEY] },
+      })),
     });
     for (const { config, handle, id } of rows) {
       const keptId = readMergedInto(config);
