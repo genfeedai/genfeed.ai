@@ -13,17 +13,19 @@ import {
 import { Prisma } from '@genfeedai/prisma';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const ENSURE_METHODS = [
-  'ensureAdAutomationWorkflows',
-  'ensureAgentAutopilotWorkflows',
-  'ensureCampaignOrchestrationWorkflows',
-  'ensureContentLearningWorkflows',
-  'ensureContentProductionWorkflows',
-  'ensureLivestreamBotWorkflows',
-  'ensureOutreachCampaignDispatchWorkflows',
-  'ensureReplyPollingWorkflows',
-  'ensureTrendNotificationWorkflows',
-] as const;
+type InstallMethod = Extract<
+  keyof WorkflowTemplateSeederService,
+  `ensure${string}Workflows`
+>;
+
+// Read from the class, so a new install method is covered without a list here.
+const INSTALL_METHODS = Object.getOwnPropertyNames(
+  WorkflowTemplateSeederService.prototype,
+).filter(
+  (name): name is InstallMethod =>
+    /^ensure\w+Workflows$/.test(name) &&
+    name !== 'ensureSeededTemplateWorkflows',
+);
 
 describe('WorkflowTemplateSeederService platform authority (#6689)', () => {
   const prisma = {
@@ -63,7 +65,7 @@ describe('WorkflowTemplateSeederService platform authority (#6689)', () => {
   });
 
   it('seeds every set so a scheduled template is a canonical platform row and the rest are plain', async () => {
-    for (const method of ENSURE_METHODS) {
+    for (const method of INSTALL_METHODS) {
       await service[method]('seed-user', 'org-1');
     }
 
