@@ -59,7 +59,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/bots/services/bots-livestream-delivery.service.spec.ts',
   'apps/server/api/src/collections/brands/services/brand-from-url.service.spec.ts',
   'apps/server/api/src/collections/brands/services/brand-relocation.service.spec.ts',
-  'apps/server/api/src/collections/campaigns/services/campaign-planning.service.spec.ts',
   'apps/server/api/src/collections/clipper-projects/clipper-projects.service.spec.ts',
   'apps/server/api/src/collections/clipper-projects/services/clipper-analysis-workflow.service.spec.ts',
   'apps/server/api/src/collections/clipper-projects/services/clipper-continuity-workflow.service.spec.ts',

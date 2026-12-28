@@ -253,7 +253,9 @@ export class PostThreadGenerationService {
       topic: originalContent.slice(0, 200),
       userId: identity.userId,
     });
-    const formatted = this.harness.formatBrief(brief).trim();
+    const formatted = this.harness
+      .formatBriefWithinBudget(brief, BRAND_CONTEXT_CHARACTER_BUDGET)
+      .trim();
     if (
       !brief ||
       !formatted ||
