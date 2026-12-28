@@ -29,10 +29,11 @@ describe('OrganizationsOperationsService', () => {
   let ada: AuthenticatedUser;
   let home: { brandId: string; organizationId: string };
 
+  /** An upgrade after the sign-up: only the workspace learns about it. */
   const setPlan = (tier: SubscriptionTier) => {
     for (const row of world.rows('organizationSetting'))
-      row.subscriptionTier = tier;
-    for (const row of world.rows('billingAccount')) row.planTier = tier;
+      if (row.organizationId === home.organizationId)
+        row.subscriptionTier = tier;
   };
   const live = (table: string) =>
     world.rows(table).filter((row) => !row.isDeleted);
@@ -227,8 +228,9 @@ describe('OrganizationsOperationsService', () => {
       expect(organization).toMatchObject({ label: 'Acme', slug: 'acme-2' });
     });
 
-    it('joins the billing account it is given', async () => {
-      world.seed('billingAccount', { id: 'chosen', planTier: 'team' });
+    it('joins the billing account it is given, whatever the own one allows', async () => {
+      setPlan(SubscriptionTier.FREE);
+      world.seed('billingAccount', { id: 'chosen' });
       world.seed('billingAccountMember', {
         billingAccountId: 'chosen',
         role: 'ADMINISTRATOR',
@@ -321,40 +323,72 @@ describe('OrganizationsOperationsService', () => {
         expect(world.snapshot()).toEqual(stored);
       });
 
-      it.each([
-        { organizationId: '', what: 'no organization' },
-        { organizationId: undefined, what: 'an unknown organization' },
-      ])(
-        'goes by the plan of the session for $what',
-        async ({ organizationId }) => {
-          const session = {
-            ...ada,
-            organizationId: organizationId ?? 'unknown',
-          };
+      it('allows the next one from inside a workspace of the same account', async () => {
+        const { organization } = await world.operations.createOrganization(
+          { label: 'Client' },
+          ada,
+        );
 
-          expect(
-            await refusalOf(
-              world.operations.createOrganization(
-                { label: 'Second' },
-                { ...session, subscriptionTier: SubscriptionTier.FREE },
-              ),
+        await world.operations.createOrganization(
+          { label: 'Third' },
+          { ...ada, organizationId: organization.id },
+        );
+
+        expect(live('organization')).toHaveLength(3);
+      });
+
+      it('does not lend the plan of a company to its members', async () => {
+        const company = await world.signUp('bob', 'bob@shoes.io');
+        setPlan(SubscriptionTier.FREE);
+        for (const row of world.rows('organizationSetting'))
+          if (row.organizationId === company.organization.id)
+            row.subscriptionTier = SubscriptionTier.SCALE;
+
+        expect(
+          await refusalOf(
+            world.operations.createOrganization(
+              { label: 'Second' },
+              {
+                ...ada,
+                organizationId: company.organization.id,
+                subscriptionTier: SubscriptionTier.SCALE,
+              },
             ),
-          ).toEqual(FREE_LIMIT);
+          ),
+        ).toEqual(FREE_LIMIT);
+      });
 
-          await world.operations.createOrganization(
-            { label: 'Second' },
-            { ...session, subscriptionTier: SubscriptionTier.TEAM },
-          );
-          expect(live('organization')).toHaveLength(2);
+      it.each([
+        { days: 3, isCreated: true, what: 'still paid for' },
+        { days: -3, isCreated: false, what: 'over' },
+      ])(
+        'goes by the paid period of a cancelled plan that is $what',
+        async ({ days, isCreated }) => {
+          world.seed('subscription', {
+            cancelAtPeriodEnd: true,
+            currentPeriodEnd: new Date(Date.now() + days * 86_400_000),
+            organizationId: home.organizationId,
+            plan: 'monthly',
+            status: 'ACTIVE',
+          });
+
+          await world.operations
+            .createOrganization({ label: 'Second' }, ada)
+            .catch(() => undefined);
+
+          expect(live('organization')).toHaveLength(isCreated ? 2 : 1);
+          expect(world.rows('organization')).toHaveLength(isCreated ? 2 : 1);
         },
       );
 
       it('counts the live organizations this person owns', async () => {
-        for (const row of [
-          { id: 'closed', isDeleted: true, userId: 'ada' },
-          { id: 'foreign', userId: 'bob' },
-        ])
-          world.seed('organization', { slug: row.id, ...row });
+        await world.signUp('bob', 'bob@shoes.io');
+        world.seed('organization', {
+          id: 'closed',
+          isDeleted: true,
+          slug: 'closed',
+          userId: 'ada',
+        });
         for (const label of ['Two', 'Three', 'Four'])
           await world.operations.createOrganization({ label }, ada);
 
@@ -369,8 +403,7 @@ describe('OrganizationsOperationsService', () => {
 
       it('does not ask for the plan of the organization when self-hosted', async () => {
         vi.stubEnv('GENFEED_CLOUD', '0');
-        for (const row of world.rows('organizationSetting'))
-          row.subscriptionTier = SubscriptionTier.FREE;
+        setPlan(SubscriptionTier.FREE);
 
         await world.operations.createOrganization({ label: 'Second' }, ada);
 
@@ -456,7 +489,7 @@ describe('OrganizationsOperationsService', () => {
       'member.create',
       'billingAccountOrganization.create',
       'skill.findMany',
-    ])('leaves no organization or membership when %s fails', async (step) => {
+    ])('leaves nothing live when %s fails, and no less room', async (step) => {
       world.world.onQuery = (statement) => {
         if (statement === step) throw new Error('connection lost');
       };
@@ -471,10 +504,16 @@ describe('OrganizationsOperationsService', () => {
       expect(live('member').map((row) => row.organizationId)).toEqual([
         home.organizationId,
       ]);
+      expect(live('brand').map((row) => row.id)).toEqual([home.brandId]);
       expect(lastUsed('ada')).toBeUndefined();
       expect(world.announced).toEqual([]);
       expect(world.droppedAccess).toContain('ada');
       expect(world.claims.size).toBe(0);
+
+      world.world.onQuery = () => {};
+      for (const label of ['Two', 'Three', 'Four'])
+        await world.operations.createOrganization({ label }, ada);
+      expect(live('organization')).toHaveLength(4);
     });
   });
 

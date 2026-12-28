@@ -96,6 +96,23 @@ export function createUserSetupWorld({
           table: 'apiKey',
           to: 'organizationId',
         },
+        billingAccountLinks: {
+          from: 'id',
+          isMany: true,
+          table: 'billingAccountOrganization',
+          to: 'organizationId',
+        },
+        settings: {
+          from: 'id',
+          table: 'organizationSetting',
+          to: 'organizationId',
+        },
+        subscriptions: {
+          from: 'id',
+          isMany: true,
+          table: 'subscription',
+          to: 'organizationId',
+        },
         warmupAccounts: {
           from: 'id',
           isMany: true,
