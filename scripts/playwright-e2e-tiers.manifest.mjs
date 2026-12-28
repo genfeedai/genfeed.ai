@@ -26,6 +26,12 @@ export const PLAYWRIGHT_E2E_QUARANTINES = [];
 export const PLAYWRIGHT_E2E_LANE_EXCLUSIONS = [
   {
     lane: 'desktop-runtime',
+    file: 'playwright/e2e/tests/desktop/desktop-browser-electron.spec.ts',
+    reason:
+      'Requires the built Electron app and isolated loopback shell. Desktop QA executes playwright-desktop-runtime-electron.config.ts weekly, manually, and before desktop releases.',
+  },
+  {
+    lane: 'desktop-runtime',
     file: 'playwright/e2e/tests/desktop/desktop-runtime-electron.spec.ts',
     reason:
       'Requires the built Electron app and isolated loopback shell. Desktop QA executes playwright-desktop-runtime-electron.config.ts weekly, manually, and before desktop releases.',

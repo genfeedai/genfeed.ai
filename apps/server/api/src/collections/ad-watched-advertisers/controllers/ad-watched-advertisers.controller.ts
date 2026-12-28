@@ -5,7 +5,6 @@ import { UpdateAdWatchedAdvertiserDto } from '@api/collections/ad-watched-advert
 import type { AdWatchedAdvertiserDocument } from '@api/collections/ad-watched-advertisers/schemas/ad-watched-advertiser.schema';
 import { AdWatchedAdvertisersService } from '@api/collections/ad-watched-advertisers/services/ad-watched-advertisers.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -37,7 +36,6 @@ import type { Request } from 'express';
 
 @ApiTags('Ad Watched Advertisers')
 @AutoSwagger()
-@AssignedBrandsOnly()
 @Controller('ad-watched-advertisers')
 @UseGuards(RolesGuard)
 @OrganizationModule('discovery')

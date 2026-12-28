@@ -254,6 +254,33 @@ describe('QueueMetricsService', () => {
     );
   });
 
+  it.each([
+    { alerts: 0, name: 'has just become due', waitedMs: 1_000 },
+    { alerts: 1, name: 'is really stuck', waitedMs: 901_000 },
+  ])('alerts $alerts times for an hourly job that $name', async (testCase) => {
+    const now = Date.parse('2026-12-28T00:00:00.000Z');
+    const hour = 3_600_000;
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    mockGetJobCounts.mockResolvedValue({ failed: 0, waiting: 1 });
+    mockRedisPublisher.xrange.mockResolvedValue([]);
+    // Created when the previous run fired, to run one hour later.
+    mockGetJobs.mockImplementation(async (name: string) =>
+      name === 'workflow-execution'
+        ? [
+            {
+              delay: 0,
+              opts: { delay: hour },
+              timestamp: now - hour - testCase.waitedMs,
+            },
+          ]
+        : [],
+    );
+
+    await service.publishQueueMetrics();
+
+    expect(mockAlertNotifier.notify).toHaveBeenCalledTimes(testCase.alerts);
+  });
+
   it('throttles an already-alerted incident', async () => {
     const now = Date.now();
     mockGetJobCounts.mockImplementation(async (name: string) => ({

@@ -5,6 +5,7 @@ import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-c
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { NOTIFICATION_INBOX_QUERY_KEY } from '@/components/shell/use-notification-inbox';
+import { useCanReadBrandData } from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 
 /** Root query key of the Messages nav badge. */
 const MESSAGES_UNREAD_COUNT_QUERY_KEY = 'messages-unread-count';
@@ -27,6 +28,7 @@ export function useMessagesUnreadCount(
 ) {
   const { organizationId, isReady } = useCollectionScope();
   const { userId, isSignedIn } = useAuthIdentity();
+  const canReadBrandData = useCanReadBrandData();
   const getService = useAuthedService((token: string) =>
     SocialMessagesService.getInstance(token),
   );
@@ -38,7 +40,11 @@ export function useMessagesUnreadCount(
       brandId ?? null,
     ],
     enabled:
-      isBrandScopeResolved && isReady && isSignedIn && Boolean(organizationId),
+      canReadBrandData &&
+      isBrandScopeResolved &&
+      isReady &&
+      isSignedIn &&
+      Boolean(organizationId),
     queryFn: async ({ signal }) =>
       (await getService()).unreadCount(
         brandId ? { brandId } : { allBrands: true },

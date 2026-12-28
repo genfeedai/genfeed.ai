@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   classifySpecTypecheckScope,
+  type PreflightStep,
   planPreflight,
   type SpecWorkspaceInventory,
   schedulePreflight,
@@ -131,19 +133,271 @@ describe('file selection', () => {
   });
 });
 
+function guardFilters(steps: readonly PreflightStep[]) {
+  return steps
+    .filter((step) => step.command.includes('test:repository-contracts'))
+    .map((step) => new RegExp(step.command.at(-1) ?? ''));
+}
+
 describe('planPreflight', () => {
   const base = {
     base: 'abc123',
     changedFiles: ['apps/server/api/src/a.service.spec.ts'],
     hasGitleaks: false,
+    scriptSources: [] as string[],
     specBuildFilters: [] as string[],
     specWorkspaces: ['api'],
-    touchesMigrations: false,
+    touchedFiles: ['apps/server/api/src/a.service.spec.ts'],
     typecheckFilters: ['--filter=@genfeedai/api'],
   };
 
+  function contracts(touchedFiles: string[], changedFiles = touchedFiles) {
+    return planPreflight({
+      ...base,
+      changedFiles,
+      stages: ['contracts'],
+      touchedFiles,
+    });
+  }
+
+  it('keeps global graph checks and applicable guards for a leaf package', () => {
+    const { steps, skippedContracts } = contracts([
+      'packages/create/src/setup.ts',
+    ]);
+    const filters = guardFilters(steps);
+    const matches = (name: string) =>
+      filters.filter((filter) =>
+        filter.test(`remaining / ${name} holds on this repository`),
+      );
+
+    expect(steps.map((step) => step.id)).toEqual([
+      'contracts-build',
+      'mcp-kit-build',
+      'repository-main',
+      'repository-rest',
+    ]);
+    for (const name of [
+      'tenant scope',
+      'SQL risk audit',
+      'product route inventory',
+    ]) {
+      expect(matches(name), name).toHaveLength(0);
+    }
+    for (const name of [
+      'import cycles',
+      'architecture guards',
+      'dead-code ratchet',
+      'unused message keys',
+      'new SQL risk audit',
+    ]) {
+      expect(matches(name), name).toHaveLength(1);
+    }
+    expect(skippedContracts).toContain(
+      'Web and API source readers (no web or server changes)',
+    );
+    expect(skippedContracts.join(' ')).toContain('SQL risk audit');
+    expect(skippedContracts.join(' ')).toContain('no API changes');
+  });
+
+  it.each([
+    {
+      file: 'apps/web/src/menu.tsx',
+      suites: ['readers'],
+      selected: ['product route inventory', 'relation alias reads'],
+      omitted: ['tenant scope', 'SQL risk audit'],
+    },
+    {
+      file: 'apps/server/workers/src/job.ts',
+      suites: ['readers'],
+      selected: ['tenant scope', 'relation alias writes'],
+      omitted: ['SQL risk audit', 'product route inventory'],
+    },
+    {
+      file: 'apps/server/api/src/controller.ts',
+      suites: ['tooling', 'readers'],
+      selected: ['tenant scope', 'SQL risk audit'],
+      omitted: ['product route inventory'],
+    },
+    {
+      file: 'apps/server/api/src/collections/skills/catalog/skill-catalog-artifact.ts',
+      suites: ['scripts', 'tooling', 'readers'],
+      selected: ['tenant scope', 'SQL risk audit'],
+      omitted: ['product route inventory'],
+    },
+  ])('selects contracts for $file', ({ file, suites, selected, omitted }) => {
+    const { steps } = contracts([file]);
+    expect(
+      steps
+        .filter((step) =>
+          step.command[2]?.startsWith('test:executable-contracts'),
+        )
+        .map((step) => step.command[2]),
+    ).toEqual(
+      suites.map((suite) => `test:executable-contracts:static:${suite}`),
+    );
+    for (const name of [...selected, ...omitted]) {
+      const title = `remaining / ${name} holds on this repository`;
+      expect(
+        guardFilters(steps).some((filter) => filter.test(title)),
+        name,
+      ).toBe(selected.includes(name));
+    }
+  });
+
+  it('selects the script suite for a product file that a script names', () => {
+    const scriptSources = [
+      "Bun.file('../../../apps/server/workers/src/metric.service.ts')",
+      "import { schema } from '@api/collections/response.schema';",
+      "import { icons } from '../../apps/server/mcp/src/icons';",
+    ];
+    const selectsScripts = (...touchedFiles: string[]) =>
+      planPreflight({
+        ...base,
+        scriptSources,
+        stages: ['contracts'],
+        touchedFiles,
+      }).steps.some((step) => step.id === 'contracts-scripts');
+
+    for (const file of [
+      'apps/server/workers/src/metric.service.ts',
+      'apps/server/api/src/collections/response.schema.ts',
+      'apps/server/mcp/src/icons.ts',
+    ]) {
+      expect(selectsScripts(file), file).toBe(true);
+      expect(selectsScripts('apps/web/src/menu.tsx', file), file).toBe(true);
+    }
+    expect(selectsScripts('apps/server/workers/src/job.ts')).toBe(false);
+    expect(
+      selectsScripts('apps/server/workers/src/collections/response.schema.ts'),
+    ).toBe(false);
+  });
+
+  it('unions both sides of renames', () => {
+    const { steps } = contracts(
+      [
+        'apps/web/app/old.tsx',
+        'apps/server/api/src/new.ts',
+        'apps/server/api/src/other.ts',
+        'docs/guide.md',
+      ],
+      [
+        'apps/server/api/src/new.ts',
+        'apps/server/api/src/other.ts',
+        'docs/guide.md',
+      ],
+    );
+    const filters = guardFilters(steps);
+    for (const name of ['product route inventory', 'SQL risk audit']) {
+      expect(
+        filters.some((filter) =>
+          filter.test(`remaining / ${name} holds on this repository`),
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it('keeps test readers and both graph scans for a deleted spec', () => {
+    const { steps } = contracts(['apps/web/src/a.test.tsx'], []);
+    expect(steps.some((step) => step.id === 'contracts-readers')).toBe(true);
+    expect(steps.some((step) => step.id === 'contracts-tooling')).toBe(true);
+    expect(
+      guardFilters(steps).some((filter) =>
+        filter.test('cycles / import cycles holds on this repository'),
+      ),
+    ).toBe(true);
+    expect(
+      guardFilters(steps).some((filter) =>
+        filter.test(
+          'architecture / dead-code ratchet holds on this repository',
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it('plans no contract builds for a documentation-only contracts run', () => {
+    const { steps, skippedContracts } = contracts(['docs/guide.md']);
+    expect(steps).toEqual([]);
+    expect(skippedContracts).toContain(
+      'All repository guards (documentation only)',
+    );
+  });
+
+  it.each([
+    'scripts/ci/preflight-plan.ts',
+    'scripts/ci/source-contracts.mjs',
+    'scripts/ci/executable-contracts.test.ts',
+    'scripts/architecture/check-tenant-scope.ts',
+    'package.json',
+    'bun.lock',
+    '.github/workflows/ci.yml',
+    'apps/server/api/tsconfig.json',
+    'apps/server/api/src/shared/module.ts',
+    'apps/web/src/vitest.config.ts',
+    'packages/contracts/src/index.ts',
+    'packages/ui/src/button.tsx',
+    'packages/prisma/prisma/migrations/2026_01_a/migration.sql',
+    'packages/new/src/index.ts',
+    'apps/server/new/src/main.ts',
+    'apps/web/src/unknown.xyz',
+    'docs/CLAUDE.md',
+    'other/file.md',
+  ])(
+    'falls back to all contracts when %s is also touched or deleted',
+    (file) => {
+      const narrow = ['packages/cli/src/index.ts'];
+      expect(contracts([...narrow, file], narrow)).toEqual(
+        planPreflight({ ...base, full: true, stages: ['contracts'] }),
+      );
+    },
+  );
+
+  it('runs all selected stages on a clean tree with --full and leaves workspace lint opt-in', () => {
+    const full = {
+      ...base,
+      changedFiles: [],
+      full: true,
+      specBuildFilters: ['--filter=@genfeedai/api'],
+      specWorkspaces: ['api', 'web'],
+      touchedFiles: [],
+      typecheckFilters: [],
+    };
+    const { steps, skippedContracts } = planPreflight(full);
+    const command = (id: string) =>
+      steps.find((step) => step.id === id)?.command;
+    expect(skippedContracts).toEqual([]);
+    expect(command('biome')?.at(-1)).toBe('.');
+    expect(command('secretlint')).toEqual(['bun', 'run', 'secretlint']);
+    expect(command('workflow-lint')).toBeDefined();
+    expect(command('migration-safety')).toBeDefined();
+    expect(command('typecheck')).toEqual([
+      'bunx',
+      'turbo',
+      'run',
+      'type-check',
+      '--concurrency=2',
+    ]);
+    expect(command('spec-build')).toContain('--filter=./packages/*');
+    expect(command('spec-typecheck:api')).toBeDefined();
+    expect(command('spec-typecheck:web')).toBeDefined();
+    expect(command('contracts-migrations')?.slice(-2)).toEqual([
+      '--base',
+      'abc123',
+    ]);
+    expect(command('lint')).toBeUndefined();
+    const lint = planPreflight({
+      ...full,
+      hasLint: true,
+      stages: ['static'],
+    }).steps;
+    expect(lint.find((step) => step.id === 'lint')?.command).not.toContain(
+      '--affected',
+    );
+    expect(lint.every((step) => step.stage === 'static')).toBe(true);
+    expect(lint.map((step) => step.id)).toContain('mcp-kit-build');
+  });
+
   it('plans the static, typecheck, spec and contract stages for a spec change', () => {
-    expect(planPreflight(base).map((step) => step.id)).toEqual([
+    expect(planPreflight(base).steps.map((step) => step.id)).toEqual([
       'ratchet-growth',
       'e2e-spec-impact',
       'npm-versions',
@@ -160,7 +414,8 @@ describe('planPreflight', () => {
       'spec-typecheck:api',
       'contracts-build',
       'mcp-kit-build',
-      'contracts-static',
+      'contracts-tooling',
+      'contracts-readers',
       'repository-main',
       'repository-rest',
     ]);
@@ -170,9 +425,10 @@ describe('planPreflight', () => {
     const ids = planPreflight({
       ...base,
       changedFiles: ['docs/guide.md'],
+      touchedFiles: ['docs/guide.md'],
       specWorkspaces: [],
       typecheckFilters: [],
-    }).map((step) => step.id);
+    }).steps.map((step) => step.id);
 
     expect(ids).toEqual([
       'ratchet-growth',
@@ -186,9 +442,6 @@ describe('planPreflight', () => {
       'env-check',
       'contracts-build',
       'mcp-kit-build',
-      'contracts-static',
-      'repository-main',
-      'repository-rest',
     ]);
   });
 
@@ -197,8 +450,8 @@ describe('planPreflight', () => {
       ...base,
       hasGitleaks: true,
       hasLint: true,
-      touchesMigrations: true,
-    }).map((step) => step.id);
+      touchedFiles: ['packages/prisma/prisma/schema.prisma'],
+    }).steps.map((step) => step.id);
 
     expect(ids).toEqual(
       expect.arrayContaining(['gitleaks', 'migration-safety', 'lint']),
@@ -207,7 +460,11 @@ describe('planPreflight', () => {
 
   it('lints the workflows only when a workflow, action or linter file changed', () => {
     const idsFor = (changedFiles: string[]) =>
-      planPreflight({ ...base, changedFiles }).map((step) => step.id);
+      planPreflight({
+        ...base,
+        changedFiles,
+        touchedFiles: changedFiles,
+      }).steps.map((step) => step.id);
 
     for (const file of [
       '.github/workflows/ci.yml',
@@ -224,7 +481,7 @@ describe('planPreflight', () => {
     const build = planPreflight({
       ...base,
       specBuildFilters: ['--filter=@genfeedai/contracts'],
-    }).find((step) => step.id === 'spec-build');
+    }).steps.find((step) => step.id === 'spec-build');
 
     expect(build?.command).toEqual([
       'bunx',
@@ -237,13 +494,15 @@ describe('planPreflight', () => {
   });
 
   it('builds every package when the scope is not narrowed', () => {
-    const build = planPreflight(base).find((step) => step.id === 'spec-build');
+    const build = planPreflight(base).steps.find(
+      (step) => step.id === 'spec-build',
+    );
 
     expect(build?.command).toContain('--filter=./packages/*');
   });
 
   it('passes the diff base to the base-aware checks', () => {
-    const steps = planPreflight(base);
+    const { steps } = planPreflight(base);
 
     expect(
       steps.find((step) => step.id === 'ratchet-growth')?.command.slice(-2),
@@ -260,12 +519,32 @@ describe('planPreflight', () => {
 describe('local contract scheduling', () => {
   const plan = planPreflight({
     base: 'base',
+    full: true,
     changedFiles: ['apps/server/api/src/service.ts'],
     hasGitleaks: false,
+    scriptSources: [],
     specBuildFilters: [],
     specWorkspaces: ['api'],
-    touchesMigrations: false,
+    touchedFiles: ['apps/server/api/src/service.ts'],
     typecheckFilters: ['--filter=@genfeedai/api'],
+  }).steps;
+
+  it('keeps every command in the CI static suite when running in full', () => {
+    const manifest = JSON.parse(
+      readFileSync(
+        path.resolve(import.meta.dirname, '../../package.json'),
+        'utf8',
+      ),
+    );
+    const commands = plan
+      .filter(
+        (step) =>
+          step.id.startsWith('contracts-') && step.id !== 'contracts-build',
+      )
+      .map((step) => step.command.join(' ').replace(' --base base', ''));
+    expect(commands).toEqual(
+      manifest.scripts['test:executable-contracts:static'].split(' && '),
+    );
   });
 
   it('partitions every live Vitest guard once, including grouped names and new checks', () => {
@@ -284,9 +563,7 @@ describe('local contract scheduling', () => {
       { cwd: path.resolve(import.meta.dirname, '../..'), encoding: 'utf8' },
     );
     const listed: { name: string }[] = JSON.parse(output);
-    const filters = plan
-      .filter((step) => step.command.includes('test:repository-contracts'))
-      .map((step) => new RegExp(step.command.at(-1) ?? ''));
+    const filters = guardFilters(plan);
     expect(filters).toHaveLength(2);
     expect(listed.length).toBeGreaterThan(0);
     for (const filter of filters) {
@@ -309,7 +586,7 @@ describe('local contract scheduling', () => {
     'biome',
     'typecheck',
     'spec-typecheck:api',
-    'contracts-static',
+    'contracts-scripts',
     'repository-rest',
     'renamed-step',
   ])(
@@ -334,8 +611,10 @@ describe('local contract scheduling', () => {
     const batches = schedulePreflight(plan, null);
     const stage = (id: string) =>
       batches.findIndex((batch) => batch.flat().some((step) => step.id === id));
-    expect(stage('typecheck')).toBe(stage('contracts-static'));
+    expect(stage('typecheck')).toBe(stage('contracts-scripts'));
     expect(stage('repository-main')).toBe(stage('repository-rest'));
-    expect(stage('repository-main')).toBeGreaterThan(stage('contracts-static'));
+    expect(stage('repository-main')).toBeGreaterThan(
+      stage('contracts-readers'),
+    );
   });
 });

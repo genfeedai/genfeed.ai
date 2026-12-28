@@ -94,6 +94,8 @@ async function installDesktopBridge(
       });
 
     const bridge = tolerant({
+      // An installed Desktop without its own browser: `tolerant` would fake one.
+      browser: undefined,
       studio: tolerant({
         listDecisions: async () => [],
         listDelegations: async () => [],

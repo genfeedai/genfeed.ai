@@ -5,7 +5,6 @@ import { UpdateContentPlanDto } from '@api/collections/content-plans/dto/update-
 import { ContentPlansService } from '@api/collections/content-plans/services/content-plans.service';
 import { AUTOMATION_WORKFLOW_IDS } from '@api/collections/workflows/services/automation-workflow-definitions';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import {
@@ -48,7 +47,6 @@ import { ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
 @ApiTags('ContentEngine')
-@AssignedBrandsOnly()
 @Controller('brands/:brandId/content')
 export class ContentEngineController {
   constructor(

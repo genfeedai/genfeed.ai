@@ -1,12 +1,12 @@
 /**
- * `bun run preflight`: run, before you push, what PR CI would run on this diff.
+ * `bun run preflight`: check the local diff before pushing.
  *
- * It mirrors three CI jobs for the files changed since the trunk:
+ * Local selection narrows these CI checks. PR CI still runs all contracts.
  *   - Static Checks (ratchet growth, e2e spec impact, skills, env drift, Biome,
  *     secretlint, gitleaks when installed, migration safety)
  *   - Typecheck for the affected workspaces
  *   - Spec Typecheck for the affected workspaces
- *   - the executable contracts (`bun run test:executable-contracts`)
+ *   - executable contracts selected by touched paths, including deletions
  * Planning lives in preflight-plan.ts; this file does the git, turbo and
  * process work.
  *
@@ -23,11 +23,13 @@
  *   bun run preflight --skip contracts
  *   bun run preflight --serial        # one lane at a time (default: typecheck + spec ratchet overlap the contracts)
  *   bun run preflight --keep-going    # run every step even after one fails (default: stop at the first failure)
- *   bun run preflight --full          # spec typecheck every workspace
- *   bun run preflight --lint          # also `turbo lint --affected` (may rewrite files)
+ *   bun run preflight --full          # all files, workspaces and contracts, even on a clean tree
+ *   bun run preflight --lint          # opt in to workspace lint (may rewrite files), affected unless --full
  *   bun run preflight --base <ref>    # default: merge-base with origin/master
  *   bun run preflight --no-fetch      # do not refresh origin/master first
  *
+ * --only and --skip still select stages with --full. Checks comparing two
+ * revisions (ratchets, migrations, gitleaks) still use the diff base.
  * The contracts stage runs under the Node pinned in `.node-version`, downloaded
  * once into ~/.cache/genfeed-preflight when the host Node differs.
  */
@@ -55,7 +57,6 @@ import {
   planPreflight,
   type SpecWorkspaceInventory,
   schedulePreflight,
-  touchesMigrationFiles,
 } from './preflight-plan';
 import {
   queryTurboAffectedScope,
@@ -168,10 +169,6 @@ function git(args: readonly string[]): string {
   return result.stdout;
 }
 
-function lines(output: string): string[] {
-  return output.split('\n').filter(Boolean);
-}
-
 function resolveBase(options: PreflightOptions): string {
   if (options.base) {
     return git(['rev-parse', '--verify', `${options.base}^{commit}`]).trim();
@@ -202,10 +199,26 @@ function readChangedFiles(base: string): {
   existing: string[];
   touched: string[];
 } {
-  const tracked = lines(git(['diff', '--name-only', '--no-renames', base]));
-  const untracked = lines(git(['ls-files', '--others', '--exclude-standard']));
-  const touched = [...new Set([...tracked, ...untracked])].sort();
+  const tracked = git(['diff', '--name-only', '--no-renames', '-z', base]);
+  const untracked = git(['ls-files', '--others', '--exclude-standard', '-z']);
+  const touched = [
+    ...new Set((tracked + untracked).split('\0').filter(Boolean)),
+  ].sort();
   return { existing: touched.filter((file) => existsSync(file)), touched };
+}
+
+const SCRIPT_SOURCE = /\.[cm]?[jt]sx?$/u;
+const BASELINE = /\.baseline\.ts$/u;
+
+/** Baselines list known violations for the guards; they are not test inputs. */
+function readScriptSources(): string[] {
+  return git(['ls-files', '-z', '--', 'scripts'])
+    .split('\0')
+    .filter(
+      (file) =>
+        SCRIPT_SOURCE.test(file) && !BASELINE.test(file) && existsSync(file),
+    )
+    .map((file) => readFileSync(file, 'utf8'));
 }
 
 function readInventory(rootDir: string): SpecWorkspaceInventory {
@@ -465,7 +478,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   const started = Date.now();
   const base = resolveBase(options);
   const { existing, touched } = readChangedFiles(base);
-  if (touched.length === 0) {
+  if (!options.full && touched.length === 0) {
     logger.log(`Nothing changed since ${base.slice(0, 9)}. Nothing to check.`);
     return 0;
   }
@@ -478,7 +491,30 @@ export async function main(argv: readonly string[]): Promise<number> {
   );
 
   const stages = stagesToRun(options);
-  if (!options.isListOnly && stages.includes('contracts')) {
+  const specScope = stages.includes('spec-typecheck')
+    ? resolveSpecScope(rootDir, base, touched, options)
+    : { buildFilters: [], workspaces: [] };
+  const typecheckFilters =
+    !options.full && stages.includes('typecheck')
+      ? resolveTypecheckFilters(rootDir, base)
+      : [];
+
+  const { steps: plan, skippedContracts } = planPreflight({
+    base,
+    changedFiles: existing,
+    full: options.full,
+    hasGitleaks: hasBinary('gitleaks'),
+    hasLint: options.hasLint,
+    scriptSources: stages.includes('contracts') ? readScriptSources() : [],
+    specBuildFilters: specScope.buildFilters,
+    specWorkspaces: specScope.workspaces,
+    stages,
+    touchedFiles: touched,
+    typecheckFilters,
+  });
+  for (const skip of skippedContracts) logger.log(`Skipped locally: ${skip}`);
+  const runsContracts = plan.some((step) => step.stage === 'contracts');
+  if (!options.isListOnly && runsContracts) {
     const pinned = ensurePinnedNode(rootDir);
     logger.log(pinned.note);
     if (pinned.binDir) {
@@ -486,44 +522,18 @@ export async function main(argv: readonly string[]): Promise<number> {
         PATH: `${pinned.binDir}${path.delimiter}${process.env.PATH ?? ''}`,
       };
     }
-  }
-  const specScope = stages.includes('spec-typecheck')
-    ? resolveSpecScope(rootDir, base, touched, options)
-    : { buildFilters: [], workspaces: [] };
-  const typecheckFilters = stages.includes('typecheck')
-    ? resolveTypecheckFilters(rootDir, base)
-    : [];
-
-  const plan = planPreflight({
-    base,
-    changedFiles: existing,
-    hasGitleaks: hasBinary('gitleaks'),
-    hasLint: options.hasLint,
-    specBuildFilters: specScope.buildFilters,
-    specWorkspaces: specScope.workspaces,
-    touchesMigrations: touchesMigrationFiles(touched),
-    typecheckFilters,
-  }).filter((step) => stages.includes(step.stage));
-
-  if (!options.isListOnly && stages.includes('contracts')) {
-    if (!(await hostReapsKilledGroups())) {
+    const tooling = plan.find((step) => step.id === 'contracts-tooling');
+    if (tooling && !(await hostReapsKilledGroups())) {
       logger.log(
         `This host does not reap killed process groups (typical of a cloud container): skipping ${PROCESS_GROUP_TEST_SKIPS.length} process-group tests in runtime-acceptance.test.mjs. CI runs them.`,
       );
       const skipFlags = PROCESS_GROUP_TEST_SKIPS.map(
         (pattern) => `--test-skip-pattern=${pattern}`,
       ).join(' ');
-      for (const step of plan) {
-        if (step.id === 'contracts-static') {
-          Object.assign(step, {
-            env: {
-              ...step.env,
-              NODE_OPTIONS:
-                `${process.env.NODE_OPTIONS ?? ''} ${skipFlags}`.trim(),
-            },
-          });
-        }
-      }
+      tooling.env = {
+        ...tooling.env,
+        NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} ${skipFlags}`.trim(),
+      };
     }
   }
 
@@ -539,7 +549,7 @@ export async function main(argv: readonly string[]): Promise<number> {
   const results: StepResult[] = [];
   // The graph scanner already hashes the full input tree via Turbo. Its
   // existing cache key requires both actual runtimes, including pinned Node.
-  if (stages.includes('contracts')) {
+  if (runsContracts) {
     const node = spawnSync('node', ['--version'], {
       encoding: 'utf8',
       env: { ...process.env, ...nodeEnv },
@@ -599,11 +609,11 @@ export async function main(argv: readonly string[]): Promise<number> {
   }
   console.log('');
   logger.log(
-    `${failures.length === 0 ? 'Passed' : `FAILED ${failures.length} step(s)`}, ${skipped.length} skipped, in ${formatDuration(Date.now() - started)}.`,
+    `${failures.length === 0 ? 'Passed' : `FAILED ${failures.length} step(s)`}, ${skipped.length} planned step(s) skipped, in ${formatDuration(Date.now() - started)}.`,
   );
   if (failures.length > 0) {
     logger.log(
-      `Re-run one stage: bun run preflight --only ${[
+      `Re-run one stage: bun run preflight${options.full ? ' --full' : ''} --only ${[
         ...new Set(
           failures.map(
             (failure) =>

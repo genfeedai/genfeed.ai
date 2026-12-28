@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -14,6 +15,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
+@WithoutBrandLimit('organization-directory')
 @AutoSwagger()
 @Controller('team')
 @UseGuards(RolesGuard)

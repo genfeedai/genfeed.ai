@@ -8,7 +8,6 @@ import {
   type Models3dActor,
   Models3dService,
 } from '@api/endpoints/v1/models3d/services/models3d.service';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { ApiKeyAuthGuard } from '@api/helpers/guards/api-key/api-key.guard';
 import { AssignedBrandsGuard } from '@api/helpers/guards/assigned-brands/assigned-brands.guard';
@@ -47,7 +46,6 @@ const SOURCE_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 @ApiBearerAuth()
 @Public()
 @UseGuards(ApiKeyAuthGuard, AssignedBrandsGuard)
-@AssignedBrandsOnly('content')
 @Controller('models3d')
 export class Models3dController {
   constructor(private readonly models3d: Models3dService) {}

@@ -38,7 +38,6 @@ import {
   DAY_VIEW_ID,
   DEFAULT_VIEWS,
   FULLCALENDAR_PLUGINS,
-  type FullCalendarHostProps,
   fromViewId,
   markSelectedEvent,
   toViewId,
@@ -51,6 +50,10 @@ import {
   EventPreviewPopover,
   useEventPreview,
 } from './event-preview';
+import {
+  type NavigableCalendarProps,
+  useCalendarNavigation,
+} from './use-calendar-navigation';
 import '@genfeedai/styles/calendar.css';
 import 'fullcalendar/skeleton.css';
 import 'fullcalendar/themes/classic/palette.css';
@@ -113,11 +116,13 @@ function isSameDateRange(
 }
 
 function FullCalendarMount({
+  getStart,
   onDestroy,
   onError,
+  onReady,
   options,
   calendarRef,
-}: FullCalendarHostProps & { onError: (error: Error) => void }) {
+}: NavigableCalendarProps & { onError: (error: Error) => void }) {
   const elementRef = useRef<HTMLDivElement | null>(null);
 
   // use-effect-audit: ignore drives the FullCalendar instance
@@ -136,10 +141,12 @@ function FullCalendarMount({
       // DOM during server rendering.
       calendar = new FullCalendar(element, {
         ...options,
+        ...getStart(),
         plugins: FULLCALENDAR_PLUGINS,
       }) as FullCalendarInstance;
       calendarRef.current = calendar;
       calendar.render();
+      onReady(calendar);
     } catch (error) {
       onError(
         error instanceof Error
@@ -153,7 +160,7 @@ function FullCalendarMount({
       calendar?.destroy();
       onDestroy?.();
     };
-  }, [onDestroy, onError, options, calendarRef]);
+  }, [getStart, onDestroy, onError, onReady, options, calendarRef]);
 
   return <div data-calendar-host ref={elementRef} />;
 }
@@ -161,8 +168,10 @@ function FullCalendarMount({
 function FullCalendarHost({
   options,
   calendarRef,
+  getStart,
   onDestroy,
-}: FullCalendarHostProps) {
+  onReady,
+}: NavigableCalendarProps) {
   const translate = useTranslations('pages.posts.calendar');
   const [loadError, setLoadError] = useState<Error | null>(null);
   const [retryCount, setRetryCount] = useState(0);
@@ -184,9 +193,11 @@ function FullCalendarHost({
   return (
     <FullCalendarMount
       calendarRef={calendarRef}
+      getStart={getStart}
       key={retryCount}
       onDestroy={onDestroy}
       onError={setLoadError}
+      onReady={onReady}
       options={options}
     />
   );
@@ -225,6 +236,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
 }: ContentCalendarProps<T>) {
   const translate = useTranslations('pages.publishing.calendar');
   const calendarRef = useRef<FullCalendarInstance | null>(null);
+  const { applyPendingMoves, navigate } = useCalendarNavigation(calendarRef);
   const visibleDateRef = useRef<Date | string | undefined>(initialDate);
   const [dateTitle, setDateTitle] = useState('Calendar');
   const [activeView, setActiveView] = useState(view ?? initialView);
@@ -267,6 +279,14 @@ export default function ContentCalendarView<T extends CalendarItem>({
       previous.size === 0 ? previous : new Map(),
     );
   }, []);
+
+  const getStart = useCallback(
+    () => ({
+      initialDate: visibleDateRef.current,
+      initialView: view ? toViewId(view) : viewIdRef.current,
+    }),
+    [view],
+  );
 
   const isDragEnabled = Boolean(isItemDraggable && onEventDrop);
 
@@ -775,8 +795,6 @@ export default function ContentCalendarView<T extends CalendarItem>({
       firstDay: 1,
       headerToolbar: false,
       height: 'auto',
-      initialDate: visibleDateRef.current,
-      initialView: view ? toViewId(view) : viewIdRef.current,
       nowIndicator: true,
       slotDuration: '00:15:00',
       slotMaxTime: '24:00:00',
@@ -797,7 +815,6 @@ export default function ContentCalendarView<T extends CalendarItem>({
       onDateClick,
       isDragEnabled,
       timezone,
-      view,
     ],
   );
 
@@ -809,7 +826,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
           aria-label={translate('previousPeriod')}
           size={ButtonSize.ICON}
           variant={ButtonVariant.GHOST}
-          onClick={() => calendarRef.current?.prev()}
+          onClick={() => navigate((calendar) => calendar.prev())}
         >
           <ChevronLeft className="size-3.5" />
         </Button>
@@ -818,7 +835,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
           aria-label={translate('nextPeriod')}
           size={ButtonSize.ICON}
           variant={ButtonVariant.GHOST}
-          onClick={() => calendarRef.current?.next()}
+          onClick={() => navigate((calendar) => calendar.next())}
         >
           <ChevronRight className="size-3.5" />
         </Button>
@@ -826,13 +843,13 @@ export default function ContentCalendarView<T extends CalendarItem>({
         <Button
           size={ButtonSize.SM}
           variant={ButtonVariant.GHOST}
-          onClick={() => calendarRef.current?.today()}
+          onClick={() => navigate((calendar) => calendar.today())}
         >
           {translate('today')}
         </Button>
       </div>
     ),
-    [dateTitle, translate],
+    [dateTitle, navigate, translate],
   );
 
   // Views are a dropdown, never tabs.
@@ -840,7 +857,9 @@ export default function ContentCalendarView<T extends CalendarItem>({
     () => (
       <ViewMenu
         activeView={activeView}
-        onChange={(value) => calendarRef.current?.changeView(toViewId(value))}
+        onChange={(value) =>
+          navigate((calendar) => calendar.changeView(toViewId(value)))
+        }
         options={views.map((view) => ({
           icon: null,
           label: translate(`views.${view}`),
@@ -849,7 +868,7 @@ export default function ContentCalendarView<T extends CalendarItem>({
         trigger="label"
       />
     ),
-    [activeView, translate, views],
+    [activeView, navigate, translate, views],
   );
 
   // Runs before FullCalendar's own effect rebuilds the grid, so the ref is
@@ -914,7 +933,9 @@ export default function ContentCalendarView<T extends CalendarItem>({
             >
               <FullCalendarHost
                 calendarRef={calendarRef}
+                getStart={getStart}
                 onDestroy={clearEventPortals}
+                onReady={applyPendingMoves}
                 options={calendarOptions}
               />
               {isDayView && dayViewRows.length > 0 && visibleDay ? (

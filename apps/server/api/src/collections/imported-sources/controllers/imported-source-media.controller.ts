@@ -4,7 +4,6 @@ import {
   StartImportedSourceMediaDto,
 } from '@api/collections/imported-sources/dto/imported-source-media.dto';
 import { ImportedSourceMediaService } from '@api/collections/imported-sources/services/imported-source-media.service';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -23,7 +22,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
-@AssignedBrandsOnly('content')
 @Controller('brands/:brandId/imported-sources/:id/media')
 @UseGuards(RolesGuard)
 export class ImportedSourceMediaController {

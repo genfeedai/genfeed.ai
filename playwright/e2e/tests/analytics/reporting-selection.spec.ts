@@ -158,7 +158,7 @@ test('authenticated reporting selection survives post detail and a focused retur
   await filters.getByRole('button', { name: /Filter/ }).click();
   await page.getByRole('menuitem', { name: /^Account/ }).hover();
   await page
-    .getByRole('menuitemradio', { name: 'Account one · twitter', exact: true })
+    .getByRole('menuitemradio', { name: 'Account one X', exact: true })
     .click();
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');

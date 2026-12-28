@@ -76,6 +76,7 @@ import {
 import type { WorkflowSummary } from '@/features/workflows/services/workflow-api';
 import { WorkflowPickerOverlay } from '@/features/workflows/workspace/WorkflowPickerOverlay';
 import { resolveWorkflowSurfaceRoute } from '@/features/workflows/workspace/workflow-surface-routing';
+import { useCanReadBrandData } from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 import {
   appendSearchParamsToHref,
   buildAgentThreadHref,
@@ -203,6 +204,7 @@ function UniversalWorkspaceShellContent({
   const searchParamsString = searchParams.toString();
   const { back, push, replace } = useRouter();
   const { brandId, brands, organizationId, selectedBrand } = useBrand();
+  const canReadBrandData = useCanReadBrandData();
   const { activeHref, brandSlug, href, orgHref, orgSlug } = useOrgUrl();
   const activeThreadId = useAgentChatStore((state) => state.activeThreadId);
   const activeSurfaceAdapter = useActiveAnalyticsWorkspaceSurfaceAdapter();
@@ -1280,6 +1282,7 @@ function UniversalWorkspaceShellContent({
       brandId={
         isSurfaceScopeAligned ? (bindingBrandId ?? undefined) : undefined
       }
+      canReadBrandData={canReadBrandData}
       contextLabel={composerContextLabel}
       dispatchAction={handleComposerAction}
       draftScopeKey={draftScopeKey}

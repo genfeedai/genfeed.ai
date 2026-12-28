@@ -51,6 +51,24 @@ describe('Playwright API mocks', () => {
   );
 
   it.each(['/v1', ''])(
+    'returns the billing account a plain member reads through %s',
+    (prefix) => {
+      expect(
+        buildUnhandledApiMockBody(`${prefix}/billing-accounts/current`),
+      ).toMatchObject({
+        data: {
+          type: 'billing-account',
+          attributes: {
+            callerRole: null,
+            capabilities: { canCheckout: false, canOpenPortal: false },
+            kind: 'organization',
+          },
+        },
+      });
+    },
+  );
+
+  it.each(['/v1', ''])(
     'returns an empty chat account overview through %s',
     (prefix) => {
       expect(buildUnhandledApiMockBody(`${prefix}/bot-account-links`)).toEqual({

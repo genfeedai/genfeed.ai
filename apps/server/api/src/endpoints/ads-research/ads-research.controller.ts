@@ -14,7 +14,6 @@ import {
 } from '@api/endpoints/ads-research/dto/ads-research-action.dto';
 import { AdsResearchSearchDto } from '@api/endpoints/ads-research/dto/ads-research-search.dto';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -63,7 +62,6 @@ import {
 
 @AutoSwagger()
 @OrganizationModule('discovery')
-@AssignedBrandsOnly('content')
 @Controller('ads/research')
 @UseGuards(RolesGuard)
 export class AdsResearchController {

@@ -1,6 +1,7 @@
 import { AdminAccessGuard } from '@api/endpoints/admin/guards/admin-access.guard';
 import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
 import { OrganizationAppsReportService } from '@api/endpoints/admin/organization-apps-report/organization-apps-report.service';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import {
   PaginationQueryDto,
   resolvePageWindow,
@@ -15,6 +16,7 @@ import type { Request } from 'express';
 @ApiTags('Admin / Organization Apps')
 @Controller('admin/organization-apps')
 @UseGuards(AdminAccessGuard)
+@WithoutBrandLimit('platform-operator')
 export class OrganizationAppsReportController {
   constructor(private readonly reportService: OrganizationAppsReportService) {}
 

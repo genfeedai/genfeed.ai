@@ -52,6 +52,16 @@ async function openWithSettingsHeld(page: Page) {
 const pendingRows = (sidebar: Locator) =>
   sidebar.locator('[data-testid^="app-sidebar-page-pending-"]');
 
+/** Each page the settings can switch off keeps its place until they arrive. */
+async function expectHeldPlaces(sidebar: Locator): Promise<void> {
+  await expect(pendingRows(sidebar)).toHaveCount(3);
+  for (const id of ['approvals', 'publishing', 'analytics']) {
+    await expect(
+      sidebar.getByTestId(`app-sidebar-page-pending-${id}`),
+    ).toBeVisible();
+  }
+}
+
 const pageLink = (sidebar: Locator, name: string) =>
   sidebar.getByTestId('app-sidebar-pages').getByRole('link', { name });
 
@@ -244,11 +254,12 @@ test.describe('Workspace overview — one placeholder layout', () => {
     );
     const held = await openWithSettingsHeld(page);
     const sidebar = await openMainMenu(page);
-    await expect(pendingRows(sidebar)).toHaveCount(2);
+    await expectHeldPlaces(sidebar);
 
     held.release();
     await expect(pendingRows(sidebar)).toHaveCount(0);
     await expect(pageLink(sidebar, 'Library')).toBeVisible();
+    await expect(pageLink(sidebar, 'Approvals')).toHaveCount(0);
     await expect(pageLink(sidebar, 'Calendar')).toHaveCount(0);
     await expect(pageLink(sidebar, 'Analytics')).toHaveCount(0);
   });
@@ -264,11 +275,12 @@ test.describe('Workspace overview — one placeholder layout', () => {
     }
     const held = await openWithSettingsHeld(page);
     const sidebar = await openMainMenu(page);
-    await expect(pendingRows(sidebar)).toHaveCount(2);
+    await expectHeldPlaces(sidebar);
 
     held.release();
     await expect(pendingRows(sidebar)).toHaveCount(0, { timeout: 30_000 });
     await expect(pageLink(sidebar, 'Library')).toBeVisible();
+    await expect(pageLink(sidebar, 'Approvals')).toHaveCount(0);
     await expect(pageLink(sidebar, 'Calendar')).toHaveCount(0);
   });
 
