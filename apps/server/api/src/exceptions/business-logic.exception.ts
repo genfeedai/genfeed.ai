@@ -12,6 +12,8 @@ type PlanLimitResource = 'brands' | 'channels' | 'organizations' | 'seats';
 
 interface PlanLimitExceededOptions {
   currentCount: number;
+  /** Genfeed set this limit for one organization, so no plan lifts it. */
+  isException?: boolean;
   limit: number;
   resource: PlanLimitResource;
   upgradeTier: string | null;
@@ -133,7 +135,9 @@ export class PlanLimitExceededException extends HttpException {
     super(
       {
         code: 'PLAN_LIMIT_EXCEEDED',
-        detail: `Your current plan includes ${options.limit} ${label}. Upgrade to ${tierLabel} to add more.`,
+        detail: options.isException
+          ? `This organization is limited to ${options.limit} ${label}. Contact support to raise the limit.`
+          : `Your current plan includes ${options.limit} ${label}. Upgrade to ${tierLabel} to add more.`,
         meta: {
           currentCount: options.currentCount,
           limit: options.limit,

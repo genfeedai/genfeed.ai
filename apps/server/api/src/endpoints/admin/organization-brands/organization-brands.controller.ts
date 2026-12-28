@@ -108,7 +108,7 @@ export class AdminOrganizationBrandsController {
     } = parsed.data;
 
     return runWithTenantContext({ organizationId }, async () => {
-      const brand = await this.brandsService.create({
+      const brand = await this.brandsService.createAsStaff({
         backgroundColor: backgroundColor ?? '#000000',
         description,
         fontFamily: fontFamily ?? FontFamily.INTER_BOLD,

@@ -159,6 +159,24 @@ describe('CustomerSettingsWindow', () => {
     expect(seats).toHaveValue('12');
   });
 
+  it('shows a plan-following brand limit as 0 and saves a limit for this customer', async () => {
+    renderWindow('customer/features');
+    const limit = await screen.findByLabelText('Brand Limit');
+    expect(limit).toHaveValue('0');
+
+    await userEvent.clear(limit);
+    await userEvent.type(limit, '2.5{Enter}');
+    expect(api.patchSettings).not.toHaveBeenCalled();
+
+    await userEvent.clear(limit);
+    await userEvent.type(limit, '3{Enter}');
+    await waitFor(() =>
+      expect(api.patchSettings).toHaveBeenCalledWith('customer-1', {
+        brandsLimit: 3,
+      }),
+    );
+  });
+
   it('says whether the webhook secret is set and never shows it', async () => {
     renderWindow('customer/webhooks');
 

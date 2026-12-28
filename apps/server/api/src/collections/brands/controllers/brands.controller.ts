@@ -332,7 +332,9 @@ export class BrandsController extends BaseCRUDController<
       organizationId: user.organizationId,
       stored: null,
     });
-    const data: BrandDocument = await this.brandsService.create(enrichedDto);
+    const data: BrandDocument = getIsSuperAdmin(user, request)
+      ? await this.brandsService.createAsStaff(enrichedDto)
+      : await this.brandsService.create(enrichedDto);
 
     return serializeSingle(request, BrandSerializer, data);
   }

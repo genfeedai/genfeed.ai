@@ -39,7 +39,9 @@
     "isWatermarkEnabled": "Watermark",
     "isNotificationsDiscordEnabled": "Discord Notifications",
     "seats": "Seats",
-    "seatsInvalid": "Enter a whole number, 0 or more.",
+    "brandLimit": "Brand Limit",
+    "brandLimitDescription": "The most brands this customer can have. 0 follows the plan. Existing brands are never removed.",
+    "wholeNumberInvalid": "Enter a whole number, 0 or more.",
     "timezone": "Timezone"
   },
   "webhooks": {
