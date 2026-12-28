@@ -92,7 +92,7 @@ describe('CustomerSettingsWindow', () => {
     }
     fireEvent.click(screen.getByRole('button', { name: 'Webhooks' }));
     expect(modal.select).toHaveBeenCalledWith('customer/webhooks');
-    expect(await screen.findAllByRole('switch')).toHaveLength(9);
+    expect(await screen.findAllByRole('switch')).toHaveLength(11);
   });
 
   it('saves a switch in place for that customer', async () => {
@@ -117,6 +117,8 @@ describe('CustomerSettingsWindow', () => {
     ['Video Generation', 'isGenerateVideosEnabled'],
     ['Image Generation', 'isGenerateImagesEnabled'],
     ['Music Generation', 'isGenerateMusicEnabled'],
+    ['Email Notifications', 'isNotificationsEmailEnabled'],
+    ['Telegram Notifications', 'isNotificationsTelegramEnabled'],
   ])('turns %s off for that customer', async (name, key) => {
     stored = { ...stored, [key]: true };
     renderWindow('customer/features');

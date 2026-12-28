@@ -40,6 +40,8 @@
     "isAutoEvaluateEnabled": "Auto Evaluation",
     "isVoiceControlEnabled": "Voice Control",
     "isWatermarkEnabled": "Watermark",
+    "isNotificationsEmailEnabled": "Email Notifications",
+    "isNotificationsTelegramEnabled": "Telegram Notifications",
     "isNotificationsDiscordEnabled": "Discord Notifications",
     "seats": "Seats",
     "seatsInvalid": "Enter a whole number, 0 or more.",

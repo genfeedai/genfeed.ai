@@ -5,7 +5,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/components/agent/page-controls-bridge';
-import OrganizationGenerationSwitchesCard from './organization-generation-switches-card';
+import OrganizationSwitchesCard from './organization-switches-card';
 
 const mocks = vi.hoisted(() => ({
   isLoading: false,
@@ -46,11 +46,13 @@ const DEFAULTS = {
   isGenerateImagesEnabled: true,
   isGenerateMusicEnabled: true,
   isGenerateVideosEnabled: true,
+  isNotificationsEmailEnabled: true,
+  isNotificationsTelegramEnabled: true,
 };
 
 const toggle = (name: string) => screen.getByRole('switch', { name });
 
-describe('OrganizationGenerationSwitchesCard', () => {
+describe('OrganizationSwitchesCard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.isLoading = false;
@@ -61,7 +63,7 @@ describe('OrganizationGenerationSwitchesCard', () => {
   });
 
   it('shows what the organization can generate', () => {
-    render(<OrganizationGenerationSwitchesCard />);
+    render(<OrganizationSwitchesCard group="organizationGeneration" />);
     expect(toggle('Video generation')).toBeChecked();
     expect(toggle('Image generation')).toBeChecked();
     expect(toggle('Music generation')).toBeChecked();
@@ -75,7 +77,7 @@ describe('OrganizationGenerationSwitchesCard', () => {
     ['Article generation', 'isGenerateArticlesEnabled', true],
   ])('lets an admin switch %s', async (name, key, isEnabled) => {
     mocks.role = MemberRole.ADMIN;
-    render(<OrganizationGenerationSwitchesCard />);
+    render(<OrganizationSwitchesCard group="organizationGeneration" />);
     await userEvent.click(toggle(name));
     await waitFor(() =>
       expect(mocks.updateSettings).toHaveBeenCalledWith(key, isEnabled),
@@ -85,7 +87,7 @@ describe('OrganizationGenerationSwitchesCard', () => {
 
   it('shows a member the state without letting them change it', () => {
     mocks.role = MemberRole.CREATOR;
-    render(<OrganizationGenerationSwitchesCard />);
+    render(<OrganizationSwitchesCard group="organizationGeneration" />);
     for (const item of screen.getAllByRole('switch'))
       expect(item).toBeDisabled();
     expect(
@@ -94,9 +96,21 @@ describe('OrganizationGenerationSwitchesCard', () => {
   });
 
   it('leaves every switch to the person, never to the page agent', () => {
-    render(<OrganizationGenerationSwitchesCard />);
+    render(<OrganizationSwitchesCard group="organizationGeneration" />);
     const controls = readPageControls() ?? [];
     expect(controls).toHaveLength(4);
     for (const control of controls) expect(control.confirm).toBeTruthy();
+  });
+
+  it.each([
+    ['Email notifications', 'isNotificationsEmailEnabled'],
+    ['Telegram notifications', 'isNotificationsTelegramEnabled'],
+  ])('lets an owner turn %s off for the whole team', async (name, key) => {
+    render(<OrganizationSwitchesCard group="organizationNotifications" />);
+    expect(screen.getAllByRole('switch')).toHaveLength(2);
+    await userEvent.click(toggle(name));
+    await waitFor(() =>
+      expect(mocks.updateSettings).toHaveBeenCalledWith(key, false),
+    );
   });
 });

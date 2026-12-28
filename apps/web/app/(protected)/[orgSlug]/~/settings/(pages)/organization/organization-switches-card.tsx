@@ -6,17 +6,31 @@ import SettingsToggleRow from '@ui/settings/SettingsToggleRow';
 import { useTranslations } from 'next-intl';
 import { useOrganizationSwitches } from '@/features/settings/hooks/use-organization-switches/use-organization-switches';
 import MixedBadge from '@/features/settings/modal/MixedBadge';
+import type {
+  OrganizationSwitch,
+  OrganizationSwitchesCardProps,
+  OrganizationSwitchGroup,
+} from '@/features/settings/props/organization-switches.props';
 
-const GENERATION_SWITCHES = [
-  { key: 'isGenerateVideosEnabled', messageKey: 'video' },
-  { key: 'isGenerateImagesEnabled', messageKey: 'image' },
-  { key: 'isGenerateMusicEnabled', messageKey: 'music' },
-  { key: 'isGenerateArticlesEnabled', messageKey: 'article' },
-] as const;
+const SWITCHES: Record<OrganizationSwitchGroup, readonly OrganizationSwitch[]> =
+  {
+    organizationGeneration: [
+      { key: 'isGenerateVideosEnabled', messageKey: 'video' },
+      { key: 'isGenerateImagesEnabled', messageKey: 'image' },
+      { key: 'isGenerateMusicEnabled', messageKey: 'music' },
+      { key: 'isGenerateArticlesEnabled', messageKey: 'article' },
+    ],
+    organizationNotifications: [
+      { key: 'isNotificationsEmailEnabled', messageKey: 'email' },
+      { key: 'isNotificationsTelegramEnabled', messageKey: 'telegram' },
+    ],
+  };
 
-/** What the organization lets its members, agents and workflows generate. */
-export default function OrganizationGenerationSwitchesCard() {
-  const translate = useTranslations('pages.settings.organizationGeneration');
+/** One group of on/off choices an owner or admin makes for everyone. */
+export default function OrganizationSwitchesCard({
+  group,
+}: OrganizationSwitchesCardProps) {
+  const translate = useTranslations(`pages.settings.${group}`);
   const { canManage, change, isDisabled, read, status } =
     useOrganizationSwitches();
 
@@ -25,7 +39,7 @@ export default function OrganizationGenerationSwitchesCard() {
       description={translate(canManage ? 'description' : 'adminOnly')}
       title={translate('title')}
     >
-      {GENERATION_SWITCHES.map(({ key, messageKey }) => {
+      {SWITCHES[group].map(({ key, messageKey }) => {
         const { isMixed, isOn } = read(key);
         return (
           <SettingsToggleRow
