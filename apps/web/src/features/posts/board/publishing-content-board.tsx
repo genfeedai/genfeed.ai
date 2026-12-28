@@ -108,7 +108,7 @@ export default function PublishingContentBoard({
             <Card
               aria-label={title}
               as="section"
-              className="min-h-80 w-[82%] shrink-0 snap-start @lg:w-60 @5xl:w-auto @5xl:min-w-44 @5xl:flex-1 @5xl:basis-0"
+              className="min-h-80 w-[82%] shrink-0 snap-start @lg:w-60 @5xl:w-auto @5xl:min-w-48 @5xl:flex-1 @5xl:basis-0"
               gap={CardGap.SM}
               key={column}
               onDragOver={(event) => {

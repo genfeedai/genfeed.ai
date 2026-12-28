@@ -59,7 +59,7 @@ function CardTime({ item }: { item: PublishingContentLibraryItem }) {
       label={time.isPublished || isPlanned ? time.label : undefined}
     >
       <time
-        className="text-xs text-muted-foreground"
+        className="whitespace-nowrap text-xs text-muted-foreground"
         dateTime={time.date.toISOString()}
       >
         {format.dateTime(time.date, {
