@@ -1,8 +1,7 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
-import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
+import { OptionTile } from '@ui/primitives/option-tile';
 import { useTranslations } from 'next-intl';
 import IngredientThumbnail from '@/components/ingredients/ingredient-thumbnail/IngredientThumbnail';
 import type { AdMultiplierVersionCardProps } from '@/features/ad-multiplier/props/ad-multiplier.props';
@@ -10,9 +9,8 @@ import type { AdMultiplierVersionCardProps } from '@/features/ad-multiplier/prop
 /** One version in the list: what it is, where it stands and what it cost. */
 export default function AdMultiplierVersionCard({
   asset,
-  isSelected,
-  onSelect,
   title,
+  value,
   version,
 }: AdMultiplierVersionCardProps) {
   const translate = useTranslations('pages.adMultiplier');
@@ -29,46 +27,39 @@ export default function AdMultiplierVersionCard({
           ? translate('notCharged')
           : null;
   return (
-    <Button
-      aria-pressed={isSelected}
-      className={cn(
-        'flex min-w-0 items-center gap-3 rounded-lg border p-2 text-left transition-colors',
-        isSelected ? 'border-primary bg-primary/10' : 'border-border',
-      )}
-      onClick={onSelect}
-      variant={ButtonVariant.UNSTYLED}
-      withWrapper={false}
+    <OptionTile
+      icon={
+        <span className="relative h-14 w-8 shrink-0 overflow-hidden rounded-sm bg-foreground/5">
+          {asset && state === 'ready' ? (
+            <IngredientThumbnail
+              alt=""
+              className="object-cover"
+              ingredient={asset}
+              sizes="32px"
+            />
+          ) : null}
+        </span>
+      }
+      size="sm"
+      value={value}
     >
-      <span className="relative h-14 w-8 shrink-0 overflow-hidden rounded-sm bg-foreground/5">
-        {asset && state === 'ready' ? (
-          <IngredientThumbnail
-            alt=""
-            className="object-cover"
-            ingredient={asset}
-            sizes="32px"
-          />
-        ) : null}
-      </span>
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-sm font-medium">{title}</span>
-        <span
-          className={cn(
-            'truncate text-xs',
-            state === 'failed'
-              ? 'text-destructive'
-              : isKept
-                ? 'text-success'
-                : 'text-muted-foreground',
-          )}
+        <InlineMessage
+          as="span"
+          className="truncate"
+          role="none"
+          size="xs"
+          tone={state === 'failed' ? 'error' : isKept ? 'success' : 'muted'}
         >
           {status}
-        </span>
+        </InlineMessage>
         {cost ? (
           <span className="truncate text-xs text-muted-foreground tabular-nums">
             {cost}
           </span>
         ) : null}
       </span>
-    </Button>
+    </OptionTile>
   );
 }

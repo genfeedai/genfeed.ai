@@ -14,6 +14,7 @@ import {
   getNewAvatarPrice,
   getUsableVoices,
   groupLatestVersions,
+  hasNewReadyVersion,
   isAdMultiplierRunLive,
   resolvePickedVoices,
   sumRunCredits,
@@ -208,6 +209,29 @@ describe('run results', () => {
     expect(isAdMultiplierRunLive(run([version({ state: 'failed' })]))).toBe(
       false,
     );
+  });
+});
+
+describe('hasNewReadyVersion', () => {
+  const ready = version({ id: 'ready', state: 'ready' });
+  const pending = version({ id: 'next', state: 'pending' });
+
+  it('sees a version finish', () => {
+    expect(
+      hasNewReadyVersion(
+        [run([ready, pending])],
+        [run([ready, { ...pending, state: 'ready' }])],
+      ),
+    ).toBe(true);
+  });
+
+  it('ignores versions that were ready, are pending or failed', () => {
+    expect(
+      hasNewReadyVersion(
+        [run([ready, pending])],
+        [run([ready, { ...pending, state: 'failed' }])],
+      ),
+    ).toBe(false);
   });
 });
 

@@ -147,9 +147,8 @@ export interface AdMultiplierResultsProps {
 
 export interface AdMultiplierVersionCardProps {
   asset?: IIngredient;
-  isSelected: boolean;
-  onSelect: () => void;
   title: string;
+  value: string;
   version: AdMultiplierVersion;
 }
 

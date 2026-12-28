@@ -174,6 +174,19 @@ export function isAdMultiplierRunLive(run: AdMultiplierRun): boolean {
   return run.versions.some(isAdMultiplierVersionLive);
 }
 
+/** True when a version that was not ready before, or not there, is ready now. */
+export function hasNewReadyVersion(
+  before: readonly AdMultiplierRun[],
+  now: readonly AdMultiplierRun[],
+): boolean {
+  const readyIds = (runs: readonly AdMultiplierRun[]) =>
+    runs
+      .flatMap(({ versions }) => versions)
+      .flatMap(({ id, state }) => (state === 'ready' ? id : []));
+  const seen = new Set(readyIds(before));
+  return readyIds(now).some((id) => !seen.has(id));
+}
+
 /** The newest take of each person and language, grouped by person. */
 export function groupLatestVersions(
   run: AdMultiplierRun,

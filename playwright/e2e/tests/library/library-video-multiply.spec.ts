@@ -372,7 +372,7 @@ test.describe('Library video — Multiply', () => {
     await expect(dialog.getByText('Not charged')).toBeVisible();
     const mayaSpanish = dialog
       .getByRole('region', { name: 'Maya' })
-      .getByRole('button', { name: /Spanish/ });
+      .getByRole('radio', { name: /Spanish/ });
     await mayaSpanish.click();
     await expect(dialog.getByText('Maya · Spanish')).toBeVisible();
     await dialog.getByRole('button', { exact: true, name: 'Keep' }).click();

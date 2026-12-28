@@ -2,6 +2,7 @@
 
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -59,9 +60,9 @@ export default function AdMultiplierDialog({
           </InlineMessage>
         ) : null}
         {isLoading ? (
-          <div className="flex flex-1 items-center justify-center">
+          <DialogBody className="flex items-center justify-center">
             <Spinner ariaLabel={translate('loading')} />
-          </div>
+          </DialogBody>
         ) : run && !isPicking ? (
           <AdMultiplierResults
             brandId={brandId}

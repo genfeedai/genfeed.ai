@@ -1,5 +1,6 @@
 'use client';
 
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { OptionSelect } from '@ui/primitives/option-select';
 import { useTranslations } from 'next-intl';
 import {
@@ -23,12 +24,12 @@ export default function AdMultiplierModelField({
       <div className="min-w-0">
         <p className="text-sm font-medium">{translate('model')}</p>
         {model ? (
-          <p className="text-xs text-muted-foreground" role="status">
+          <InlineMessage size="xs" tone="muted">
             {translate(`modelReasons.${model.reason}`, {
               model: getAdMultiplierModelName(model.modelKey),
               resolution: model.resolution,
             })}
-          </p>
+          </InlineMessage>
         ) : null}
       </div>
       <OptionSelect

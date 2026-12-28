@@ -224,8 +224,8 @@ export default function AdMultiplierPicker({
 
   return (
     <>
-      <DialogBody className="grid gap-6 pr-1 md:grid-cols-[13rem_minmax(0,1fr)]">
-        <div className="hidden self-start md:sticky md:top-0 md:block">
+      <DialogBody className="flex flex-col gap-6 pr-1 md:flex-row">
+        <div className="hidden w-52 shrink-0 self-start md:sticky md:top-0 md:block">
           <AdMultiplierVideo
             caption={video.metadataLabel || translate('untitled')}
             label={translate('original')}
@@ -240,7 +240,7 @@ export default function AdMultiplierPicker({
             ]}
           />
         </div>
-        <div className="flex min-w-0 flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6 md:flex-1">
           <AdMultiplierPeopleField
             images={images}
             onOpenLibrary={() => setLibraryTarget('person')}

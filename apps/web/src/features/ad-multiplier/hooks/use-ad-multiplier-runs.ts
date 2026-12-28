@@ -5,8 +5,11 @@ import { AdMultiplierRunsService } from '@genfeedai/services/content/ad-multipli
 import { logger } from '@genfeedai/services/core/logger.service';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef } from 'react';
-import { isAdMultiplierRunLive } from '@/features/ad-multiplier/ad-multiplier.util';
+import { useCallback } from 'react';
+import {
+  hasNewReadyVersion,
+  isAdMultiplierRunLive,
+} from '@/features/ad-multiplier/ad-multiplier.util';
 import { dispatchLibraryAssetsRefresh } from '@/features/ingredients/hooks/library-assets-refresh';
 
 const LIVE_REFRESH_MS = 8_000;
@@ -46,8 +49,20 @@ export function useAdMultiplierRuns(
 } {
   const queryClient = useQueryClient();
   const query = useAuthedQuery({
-    queryFn: (service, signal) =>
-      readRuns(service, brandId, sourceVideoId, signal),
+    queryFn: async (service, signal) => {
+      const current = await readRuns(service, brandId, sourceVideoId, signal);
+      const [[, seen] = []] = queryClient.getQueriesData<AdMultiplierRun[]>({
+        queryKey: ['ad-multiplier-runs', brandId, sourceVideoId],
+        type: 'active',
+      });
+      if (seen && hasNewReadyVersion(seen, current)) {
+        dispatchLibraryAssetsRefresh({ isListRefresh: true });
+        void queryClient.invalidateQueries({
+          queryKey: ['ingredient-lineage'],
+        });
+      }
+      return current;
+    },
     queryKey: ['ad-multiplier-runs', brandId, sourceVideoId],
     refetchInterval: ({ state }) =>
       state.data?.some(isAdMultiplierRunLive) ? LIVE_REFRESH_MS : false,
@@ -55,22 +70,6 @@ export function useAdMultiplierRuns(
     staleTime: 0,
   });
   const runs = query.data ?? NO_RUNS;
-
-  const readyCount = query.data
-    ? runs
-        .flatMap((run) => run.versions)
-        .filter(({ state }) => state === 'ready').length
-    : undefined;
-  const seenReadyRef = useRef<number | undefined>(undefined);
-  // use-effect-audit: ignore tells the Library, outside this tree, that new videos exist
-  useEffect(() => {
-    if (readyCount === undefined) return;
-    const seen = seenReadyRef.current;
-    seenReadyRef.current = readyCount;
-    if (seen === undefined || readyCount <= seen) return;
-    dispatchLibraryAssetsRefresh({ isListRefresh: true });
-    void queryClient.invalidateQueries({ queryKey: ['ingredient-lineage'] });
-  }, [queryClient, readyCount]);
 
   const refresh = useCallback(
     () =>

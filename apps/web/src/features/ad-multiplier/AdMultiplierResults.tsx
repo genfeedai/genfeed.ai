@@ -6,6 +6,8 @@ import type { IVideo } from '@genfeedai/contracts/interfaces';
 import { Button } from '@ui/primitives/button';
 import { DialogBody, DialogFooter } from '@ui/primitives/dialog';
 import { OptionSelect } from '@ui/primitives/option-select';
+import { OptionTileGroup } from '@ui/primitives/option-tile';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMemo, useRef, useState } from 'react';
 import AdMultiplierSection from '@/features/ad-multiplier/AdMultiplierSection';
@@ -152,20 +154,25 @@ export default function AdMultiplierResults({
               key={group.lookId}
               title={namePerson(group.lookId)}
             >
-              <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
+              <OptionTileGroup
+                ariaLabel={namePerson(group.lookId)}
+                className="lg:grid-cols-3"
+                columns={2}
+                onValueChange={setSelectedSlot}
+                value={selected ? slotOf(selected) : undefined}
+              >
                 {group.versions.map((version) => (
                   <AdMultiplierVersionCard
                     asset={
                       version.assetId ? assets.get(version.assetId) : undefined
                     }
-                    isSelected={version === selected}
                     key={slotOf(version)}
-                    onSelect={() => setSelectedSlot(slotOf(version))}
                     title={nameLanguage(version.language)}
+                    value={slotOf(version)}
                     version={version}
                   />
                 ))}
-              </div>
+              </OptionTileGroup>
             </AdMultiplierSection>
           ))}
           {selected ? (
@@ -188,12 +195,14 @@ export default function AdMultiplierResults({
               total: versions.length,
             })}
           </p>
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {translate('spending', { held, spent })}
-            {run.model
-              ? ` · ${getAdMultiplierModelName(run.model.modelKey)}`
-              : ''}
-          </p>
+          <MetaLine
+            as="p"
+            className="tabular-nums"
+            items={[
+              translate('spending', { held, spent }),
+              run.model && getAdMultiplierModelName(run.model.modelKey),
+            ]}
+          />
         </div>
         <Button
           isDisabled={!selectedAsset}
