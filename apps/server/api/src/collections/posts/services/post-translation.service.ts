@@ -35,6 +35,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -80,7 +81,11 @@ export class PostTranslationService {
       await assertAgentPostRoom(
         this.postsService.prisma,
         { ...params.agentRun, organizationId: params.organizationId },
-        params.languages.length,
+        params.languages.map((language) => ({
+          id: language,
+          language,
+          originalPostId: thread[0].id,
+        })),
       );
     await assertOrganizationCreditsAvailable(
       this.creditsUtilsService,
@@ -115,6 +120,13 @@ export class PostTranslationService {
     });
 
     if (drafts.length === 0) {
+      // Another run took the last place meanwhile: say so, not "retry".
+      for (const outcome of outcomes)
+        if (
+          outcome.status === 'rejected' &&
+          outcome.reason instanceof ConflictException
+        )
+          throw outcome.reason;
       throw new ServiceUnavailableException({
         detail: 'The translation failed. Nothing was saved or charged. Retry.',
         title: 'Post translation failed',

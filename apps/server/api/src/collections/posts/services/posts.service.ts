@@ -155,6 +155,7 @@ export class PostsService extends BaseService<
     populate: PopulateInput = DEFAULT_POPULATE,
     options: {
       isGenerationPlaceholder?: boolean;
+      replacesDraftId?: string;
       skipsDailyPace?: boolean;
     } = {},
   ): Promise<PostDocument> {
@@ -255,7 +256,7 @@ export class PostsService extends BaseService<
     data: Record<string, unknown>,
     populate: PopulateInput,
     actorUserId?: string | null,
-    options?: { skipsDailyPace?: boolean },
+    options?: { replacesDraftId?: string; skipsDailyPace?: boolean },
   ): Promise<PostDocument> {
     const { created, request } = await this.prisma.$transaction(
       async (tx) => {

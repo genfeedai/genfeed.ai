@@ -136,13 +136,18 @@ describe.skipIf(!connectionString)("an agent's weekly post limit", () => {
   }
 
   /** What `create_post` writes during an agent's run. */
-  function release(agentStrategyId: string, workflowExecutionId?: string) {
+  function release(
+    agentStrategyId: string,
+    workflowExecutionId?: string,
+    baseContent = 'A post by the agent',
+    replacesDraftId?: string,
+  ) {
     return prisma.$transaction((tx) =>
       groups.createPostGroup(
         tx as never,
         {
           input: {
-            baseContent: 'A post by the agent',
+            baseContent,
             brandId,
             media: [],
             targets: [{ credentialId, platform: 'twitter' }],
@@ -150,7 +155,12 @@ describe.skipIf(!connectionString)("an agent's weekly post limit", () => {
             title: 'Post',
           } as never,
           organizationId,
-          provenance: { agentStrategyId, source: 'agent', workflowExecutionId },
+          provenance: {
+            agentStrategyId,
+            replacesDraftId,
+            source: 'agent',
+            workflowExecutionId,
+          },
           scheduledAt: null,
           status: ReleaseStatus.DRAFT,
           userId,
@@ -283,7 +293,7 @@ describe.skipIf(!connectionString)("an agent's weekly post limit", () => {
       }),
     ).rejects.toThrow('Generated text');
 
-    await release(agent, workflowExecutionId);
+    await release(agent, workflowExecutionId, 'Generated text');
 
     const kept = await made(agent);
     expect(kept).toHaveLength(1);
@@ -291,6 +301,102 @@ describe.skipIf(!connectionString)("an agent's weekly post limit", () => {
     await expect(release(agent, workflowExecutionId)).rejects.toThrow(
       'for today',
     );
+  });
+
+  it('keeps every generated text a post does not name or repeat', async () => {
+    const agent = await hire({ postsPerWeek: 14 });
+    const workflowExecutionId = await startRun();
+    const [first, second] = [
+      await write(agent, {
+        description: 'First text',
+        source: AGENT_WORKING_DRAFT_SOURCE,
+        workflowExecutionId,
+      }),
+      await write(agent, {
+        description: 'Second text',
+        source: AGENT_WORKING_DRAFT_SOURCE,
+        workflowExecutionId,
+      }),
+    ];
+    const edited = 'Second text, edited';
+
+    await expect(release(agent, workflowExecutionId, edited)).rejects.toThrow(
+      `draftPostId ${second.id}: Second text`,
+    );
+    expect(await made(agent)).toHaveLength(2);
+
+    await release(agent, workflowExecutionId, edited, second.id);
+    const kept = (await made(agent)).map(({ id }) => id);
+    expect(kept).toHaveLength(2);
+    expect(kept).toContain(first.id);
+    expect(kept).not.toContain(second.id);
+  });
+
+  it('never replaces a draft the run did not generate', async () => {
+    const agent = await hire({ postsPerWeek: 14 });
+    const workflowExecutionId = await startRun();
+    const own = await posts.create(
+      {
+        brandId,
+        category: PostCategory.TEXT,
+        description: 'Written by a person',
+        ingredients: [],
+        label: 'Post',
+        organizationId,
+        targetExecutionState: TargetExecutionState.DRAFT,
+        userId,
+      },
+      [],
+    );
+
+    await expect(
+      release(agent, workflowExecutionId, 'New text', own.id),
+    ).rejects.toThrow('is not text this run generated');
+    await expect(
+      prisma.post.findUniqueOrThrow({ where: { id: own.id } }),
+    ).resolves.toMatchObject({ isDeleted: false });
+  });
+
+  it('counts a post and its translations once, each language once', async () => {
+    const agent = await hire({ postsPerWeek: 7 });
+    const scope = { organizationId, strategyId: agent };
+    const source = await write(agent);
+    const into = (language: string) => ({
+      id: language,
+      language,
+      originalPostId: source.id,
+    });
+
+    await expect(
+      assertAgentPostRoom(asPrisma, scope, [into('fr'), into('de')]),
+    ).resolves.toBeUndefined();
+    await Promise.all([
+      write(agent, { language: 'fr', originalPostId: source.id }),
+      write(agent, { language: 'de', originalPostId: source.id }),
+    ]);
+
+    await expect(
+      assertAgentPostRoom(asPrisma, scope, [into('fr')]),
+    ).rejects.toThrow('for today');
+    await expect(
+      write(agent, { language: 'fr', originalPostId: source.id }),
+    ).rejects.toThrow('for today');
+    await expect(write(agent)).rejects.toThrow('for today');
+  });
+
+  it('counts the translations of a post by someone else as one post', async () => {
+    const agent = await hire({ postsPerWeek: 7 });
+    const other = await hire({});
+    const source = await write(other);
+
+    await Promise.all(
+      (['fr', 'de', 'es'] as const).map((language) =>
+        write(agent, { language, originalPostId: source.id }),
+      ),
+    );
+
+    expect(await made(agent)).toHaveLength(3);
+    await expect(write(agent)).rejects.toThrow('for today');
   });
 
   it('refuses a batch larger than what is left', async () => {

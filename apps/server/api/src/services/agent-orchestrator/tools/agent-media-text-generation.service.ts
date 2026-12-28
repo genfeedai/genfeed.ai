@@ -219,8 +219,9 @@ function readTextList(value: unknown): string[] | undefined {
 }
 
 /** Tells a content agent that its text still has to reach Approvals. */
-const HAND_OVER_NEXT_STEP =
-  'This text is not in Approvals yet. Call create_post with it to hand it over.';
+function describeHandOver(postId?: string): string {
+  return `This text is not in Approvals yet. Call create_post with it and draftPostId ${postId} to hand it over.`;
+}
 
 /**
  * The content agent and run a draft counts for. Autopilot cadence adopts its
@@ -906,7 +907,7 @@ export class AgentMediaTextGenerationService {
       data: {
         content,
         hashtags: extractHashtags(content),
-        ...(agentRun ? { nextStep: HAND_OVER_NEXT_STEP } : {}),
+        ...(agentRun ? { nextStep: describeHandOver(postId) } : {}),
         postId,
         ...(reviewTurboRunId ? { reviewTurboRunId } : {}),
         receipt: await this.buildReceipt(ctx, {
