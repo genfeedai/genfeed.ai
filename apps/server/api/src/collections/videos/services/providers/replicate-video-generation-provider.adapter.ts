@@ -42,7 +42,11 @@ export class ReplicateVideoGenerationProviderAdapter
       params.promptParams,
       params.apiKeyOverride,
       params.onProviderSubmissionStarted,
-      ...(params.isCompletionAwaitedByCaller ? [false] : []),
+      ...(params.isCompletionAwaitedByCaller
+        ? [false]
+        : params.workflowContinuationId
+          ? [true, params.workflowContinuationId]
+          : []),
     );
     return {
       completion: 'polling',

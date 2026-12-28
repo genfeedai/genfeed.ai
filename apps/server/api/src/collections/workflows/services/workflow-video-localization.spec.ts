@@ -92,7 +92,6 @@ describe('Text-to-speech workflow input ports', () => {
       undefined,
       undefined,
       undefined,
-      undefined,
       { resolve: async () => ({ apiKey: 'own-key' }) } as never,
     ).register({
       registerExecutor: (name: string, handler: NodeExecutor) =>

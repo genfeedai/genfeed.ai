@@ -1,3 +1,5 @@
+import { GENERATION_CANCELLED_BY_USER } from '@api/collections/ingredients/constants/generation-cancellation.constants';
+import { INGREDIENT_PROCESSING_TIMEOUT_ERROR } from '@api/collections/ingredients/constants/processing-timeout.constants';
 import { WorkflowFalOutputFinalizationService } from '@api/collections/workflows/services/workflow-fal-output-finalization.service';
 import { IngredientStatus } from '@genfeedai/contracts';
 import { WorkflowNodeContinuationStatus } from '@genfeedai/prisma';
@@ -33,6 +35,7 @@ describe('accepted Fal file finalization recovery', () => {
   function fixture() {
     const row = {
       id: 'continuation',
+      provider: 'fal',
       organizationId: 'org',
       externalId: 'https://fal.test/result.mp4',
       ingredientId: 'output',
@@ -48,6 +51,7 @@ describe('accepted Fal file finalization recovery', () => {
     };
     const ingredient = {
       id: 'output',
+      generationError: null as string | null,
       s3Key: 'outputs/video.mp4',
       status: IngredientStatus.PROCESSING,
       metadata: {
@@ -165,7 +169,7 @@ describe('accepted Fal file finalization recovery', () => {
         where: expect.objectContaining({
           id: 'continuation',
           organizationId: 'org',
-          provider: 'fal',
+          provider: { in: expect.arrayContaining(['fal']) },
           status: WorkflowNodeContinuationStatus.WAITING_PROVIDER,
         }),
       }),
@@ -295,4 +299,65 @@ describe('accepted Fal file finalization recovery', () => {
       expect(f.saved).toEqual({ durations: [], settled: [] });
     },
   );
+
+  describe('a job reference the poll queue reads', () => {
+    const REFERENCE = 'fal-request:test/video:job-1';
+    function polledFixture(provider = 'fal') {
+      const f = fixture();
+      f.row.externalId = REFERENCE;
+      f.row.provider = provider;
+      f.row.providerResult.acceptedFalOutput.externalId = REFERENCE;
+      return f;
+    }
+
+    it('waits while the supplier still works, without fetching the reference', async () => {
+      const f = polledFixture();
+      await expect(f.service.finalize('continuation', 'org')).resolves.toBe(
+        false,
+      );
+      expect(f.webhooks.processMediaForIngredient).not.toHaveBeenCalled();
+      expect(f.saved).toEqual({ durations: [], settled: [] });
+    });
+
+    it('measures and completes the video once the poll stored it', async () => {
+      const f = polledFixture();
+      f.ingredient.status = IngredientStatus.GENERATED;
+      await expect(f.service.finalize('continuation', 'org')).resolves.toBe(
+        true,
+      );
+      expect(f.saved).toEqual({ durations: [8], settled: [true] });
+    });
+
+    it('fails the step when the supplier reported a failure', async () => {
+      const f = polledFixture();
+      f.ingredient.status = IngredientStatus.FAILED;
+      f.ingredient.generationError = 'Content policy';
+      await expect(f.service.finalize('continuation', 'org')).resolves.toBe(
+        true,
+      );
+      expect(f.saved.settled).toEqual([false]);
+    });
+
+    it.each([
+      INGREDIENT_PROCESSING_TIMEOUT_ERROR,
+      GENERATION_CANCELLED_BY_USER,
+    ])('keeps the credits held after "%s"', async (generationError) => {
+      const f = polledFixture();
+      f.ingredient.status = IngredientStatus.FAILED;
+      f.ingredient.generationError = generationError;
+      await expect(f.service.finalize('continuation', 'org')).resolves.toBe(
+        false,
+      );
+      expect(f.saved.settled).toEqual([]);
+    });
+
+    it('does not finish a video on a supplier the run never quoted', async () => {
+      const f = polledFixture('heygen');
+      f.ingredient.status = IngredientStatus.GENERATED;
+      await expect(f.service.finalize('continuation', 'org')).resolves.toBe(
+        false,
+      );
+      expect(f.saved.settled).toEqual([]);
+    });
+  });
 });

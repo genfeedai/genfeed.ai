@@ -150,7 +150,6 @@ function createWorld({
     undefined,
     undefined,
     undefined,
-    undefined,
     isFundingWired
       ? ({
           fund: async (request: Row) => {
