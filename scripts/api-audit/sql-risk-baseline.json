@@ -1774,13 +1774,6 @@
     },
     {
       "category": "unbounded-read",
-      "count": 2,
-      "file": "apps/server/api/src/collections/profiles/services/profiles.service.ts",
-      "growth": "config",
-      "target": "profile"
-    },
-    {
-      "category": "unbounded-read",
       "count": 1,
       "file": "apps/server/api/src/collections/referrals/services/referrals.service.ts",
       "growth": "config",

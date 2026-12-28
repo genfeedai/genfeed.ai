@@ -74,7 +74,6 @@ export const API_ENDPOINTS = {
   POSTING_SETS: '/posting-sets',
   POSTING_SIGNATURES: '/posting-signatures',
   PRESETS: '/presets',
-  PROFILES: '/profiles',
   PROMPTS: '/prompts',
   REPLY_BOT_CONFIGS: '/reply-bot-configs',
   ROLES: '/roles',
