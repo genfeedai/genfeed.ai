@@ -10,10 +10,10 @@ import {
   SHELL_PANEL_TOOLBAR_CLASS,
 } from '@ui-constants/shell-chrome.constant';
 import {
+  ArrowUpRight,
   BotMessageSquare,
   History,
   type LucideIcon,
-  Maximize2,
   SquarePen,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -96,7 +96,7 @@ export default function SidePanelChat({
           'side-panel-chat-new-thread',
         )}
         {renderAction(
-          Maximize2,
+          ArrowUpRight,
           translate('openFullPage'),
           onOpenFullPage,
           'side-panel-chat-full-page',

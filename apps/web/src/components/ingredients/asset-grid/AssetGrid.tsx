@@ -14,7 +14,11 @@ import { useIngredientSidebar } from '@/hooks/ui/ingredient/use-ingredient-sideb
 import type { AssetGridProps } from '@/props/ingredients/asset-grid.props';
 
 /** Assets in the side panel, as the Library shows them; one opens in Details. */
-export default function AssetGrid({ ariaLabel, assets }: AssetGridProps) {
+export default function AssetGrid({
+  ariaLabel,
+  assets,
+  isCompact,
+}: AssetGridProps) {
   const untitled = useTranslations('ui.assetLabel')('untitled');
   const { openIngredientSidebar } = useIngredientSidebar();
   const assetsById = useMemo(
@@ -37,6 +41,7 @@ export default function AssetGrid({ ariaLabel, assets }: AssetGridProps) {
   return (
     <LibraryGrid
       ariaLabel={ariaLabel}
+      isCompact={isCompact}
       items={items}
       onSelect={({ id }) => {
         const asset = assetsById.get(id);

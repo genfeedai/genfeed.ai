@@ -60,6 +60,10 @@ describe('MadeWithAssets', () => {
       '/acme/moonrise/library/assets?characters=character-1',
     );
 
+    // A bare picture still says what it is.
+    expect(screen.getByRole('button', { name: 'Beach still' })).toBeVisible();
+    expect(screen.queryByText('Beach still')).toBeNull();
+
     fireEvent.click(screen.getByTestId('thumbnail'));
     expect(mocks.open).toHaveBeenCalledWith(asset);
   });

@@ -59,11 +59,12 @@ export default function MadeWithAssets({
       {isPending ? (
         <div
           aria-label={translate('loading')}
-          className="grid grid-cols-2 gap-2"
+          className="grid grid-cols-3 gap-2"
           role="status"
         >
-          <Skeleton className="aspect-[4/5] w-full" />
-          <Skeleton className="aspect-[4/5] w-full" />
+          <Skeleton className="aspect-square w-full" />
+          <Skeleton className="aspect-square w-full" />
+          <Skeleton className="aspect-square w-full" />
         </div>
       ) : isError ? (
         <div className="flex items-center gap-2">
@@ -78,7 +79,7 @@ export default function MadeWithAssets({
       ) : assets.length === 0 ? (
         <p className="text-sm text-muted-foreground">{translate('empty')}</p>
       ) : (
-        <AssetGrid ariaLabel={title} assets={assets} />
+        <AssetGrid ariaLabel={title} assets={assets} isCompact />
       )}
     </ReferenceSection>
   );

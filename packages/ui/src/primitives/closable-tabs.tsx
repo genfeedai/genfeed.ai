@@ -112,7 +112,7 @@ export function ClosableTabs({
         className="sr-only"
         role="tablist"
       />
-      <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
+      <div className="flex min-w-0 items-center overflow-x-auto [scrollbar-width:none]">
         {items.map((item, index) => {
           const isActive = item.id === activeId;
 
@@ -120,7 +120,7 @@ export function ClosableTabs({
             <div
               className={cn(
                 'flex h-8 items-center rounded-md',
-                isActive ? 'min-w-24 max-w-52 bg-secondary' : 'shrink-0',
+                isActive ? 'min-w-20 max-w-52 bg-accent' : 'shrink-0',
               )}
               data-active={isActive}
               key={item.id}
@@ -130,11 +130,11 @@ export function ClosableTabs({
                 aria-selected={isActive}
                 ariaLabel={item.label}
                 className={cn(
-                  'flex h-8 min-w-0 items-center gap-1.5 rounded-md text-xs font-medium [&_svg]:size-4 [&_svg]:shrink-0',
+                  'flex h-8 min-w-0 items-center gap-1 rounded-md text-xs font-medium [&_svg]:size-4 [&_svg]:shrink-0',
                   FOCUS_CLASS,
                   isActive
-                    ? 'flex-1 pl-2 pr-1 text-foreground'
-                    : 'w-8 justify-center text-muted-foreground hover:bg-hover hover:text-foreground',
+                    ? 'flex-1 pl-2 text-foreground'
+                    : 'w-7 justify-center text-muted-foreground hover:bg-hover hover:text-foreground',
                 )}
                 id={getClosableTabId(idPrefix, item.id)}
                 onClick={() => onSelect(item.id)}
@@ -154,7 +154,7 @@ export function ClosableTabs({
                 <Button
                   ariaLabel={closeLabel(item.label)}
                   className={cn(
-                    'mr-1 flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-hover hover:text-foreground',
+                    'mr-0.5 flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-hover hover:text-foreground',
                     FOCUS_CLASS,
                   )}
                   onClick={() => closeTab(item.id)}
