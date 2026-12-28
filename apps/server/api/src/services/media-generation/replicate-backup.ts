@@ -8,6 +8,7 @@ import {
   REPLICATE_BACKUP_MODELS,
 } from '@genfeedai/contracts/constants';
 import type { LoggerService } from '@libs/logger/logger.service';
+import { traced } from '@libs/tracing/traced';
 
 const IMAGE_WAIT_MS = 3 * 60_000;
 const VIDEO_WAIT_MS = 20 * 60_000;
@@ -110,44 +111,47 @@ export function replicateBackupRequest({
  * refuses because the account has no credit. A refused request started no work,
  * so the output is never paid for twice.
  */
-export async function runFalWithReplicateBackup(
-  {
-    logger,
-    replicate,
-  }: {
-    logger: Pick<LoggerService, 'warn'>;
-    replicate: ReplicateService;
+export const runFalWithReplicateBackup = traced(
+  'runFalWithReplicateBackup',
+  async (
+    {
+      logger,
+      replicate,
+    }: {
+      logger: Pick<LoggerService, 'warn'>;
+      replicate: ReplicateService;
+    },
+    request: FalRequest,
+    run: (
+      endpoint: string,
+      input: Record<string, unknown>,
+    ) => Promise<{ url: string }>,
+  ): Promise<string> => {
+    try {
+      return (await run(request.endpoint, request.input)).url;
+    } catch (error: unknown) {
+      if (!(error instanceof FalOutOfCreditError) || !error.providerBalance)
+        throw error;
+      const backup = replicateBackupRequest(request);
+      if (!backup) throw error;
+      logger.warn('fal has no credit, the job goes to Replicate', {
+        endpoint: request.endpoint,
+        model: backup.model,
+      });
+      const predictionId = await replicate.runModel(
+        backup.model,
+        backup.input,
+        undefined,
+        undefined,
+        undefined,
+        false,
+      );
+      const [url] = await waitForReplicatePrediction(replicate, {
+        predictionId,
+        timeoutMs: backup.waitMs,
+      });
+      if (!url) throw new Error('Replicate returned no output.');
+      return url;
+    }
   },
-  request: FalRequest,
-  run: (
-    endpoint: string,
-    input: Record<string, unknown>,
-  ) => Promise<{ url: string }>,
-): Promise<string> {
-  try {
-    return (await run(request.endpoint, request.input)).url;
-  } catch (error: unknown) {
-    if (!(error instanceof FalOutOfCreditError) || !error.providerBalance)
-      throw error;
-    const backup = replicateBackupRequest(request);
-    if (!backup) throw error;
-    logger.warn('fal has no credit, the job goes to Replicate', {
-      endpoint: request.endpoint,
-      model: backup.model,
-    });
-    const predictionId = await replicate.runModel(
-      backup.model,
-      backup.input,
-      undefined,
-      undefined,
-      undefined,
-      false,
-    );
-    const [url] = await waitForReplicatePrediction(replicate, {
-      predictionId,
-      timeoutMs: backup.waitMs,
-    });
-    if (!url) throw new Error('Replicate returned no output.');
-    return url;
-  }
-}
+);
