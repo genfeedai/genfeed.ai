@@ -23,7 +23,7 @@ import { filterConnectGroups } from './connect-account.util';
 interface ConnectAccountShellProps
   extends Pick<
     ConnectAccountModalProps,
-    'connectingPlatform' | 'inline' | 'onConnect' | 'onOpenChange' | 'open'
+    'connectingPlatform' | 'onConnect' | 'onOpenChange' | 'open'
   > {
   /** Rendered above the results, e.g. category tabs. */
   filters?: ReactNode;
@@ -42,7 +42,6 @@ export default function ConnectAccountShell({
   connectingPlatform,
   filters,
   groups,
-  inline = false,
   onConnect,
   onOpenChange,
   open,
@@ -81,18 +80,6 @@ export default function ConnectAccountShell({
     ) : (
       children(visibleGroups)
     );
-
-  // Inside a modal the list replaces the page it was opened from: never a
-  // dialog on top of the modal.
-  if (inline) {
-    return (
-      <div className="flex flex-col gap-4" data-testid="connect-account-page">
-        {searchbar}
-        {filters}
-        {results}
-      </div>
-    );
-  }
 
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>

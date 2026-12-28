@@ -341,7 +341,13 @@
       "title": "¿Salir sin guardar?",
       "message": "Los cambios de esta página no se han guardado. Se perderán.",
       "stay": "Seguir editando",
-      "discard": "Salir sin guardar"
+      "discard": "Salir sin guardar",
+      "live": {
+        "title": "¿Salir de este vídeo en directo?",
+        "message": "Perderás la clave de transmisión y ya no podrás finalizar el vídeo desde aquí. Seguirá en directo en Facebook hasta que lo finalices allí.",
+        "stay": "Quedarme",
+        "discard": "Salir"
+      }
     },
     "scope": {
       "switchOrganization": "Cambiar de organización, {name}",

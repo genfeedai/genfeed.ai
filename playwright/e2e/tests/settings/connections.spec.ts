@@ -221,17 +221,17 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await settingsPage.goToApiKeys();
 
       // The message comes after the last retry. Closed any earlier, the error
-      // details would open again over the page.
+      // details would open again.
       await expect(
         authenticatedPage.getByText('Failed to load API keys'),
       ).toBeAttached();
-      // Only development builds open the error details over the page.
-      const errorDetails = authenticatedPage.getByRole('dialog', {
+      // Only development builds open the error details in place of the page.
+      const errorDetails = authenticatedPage.getByRole('region', {
         name: 'Request failed',
       });
       if (await errorDetails.isVisible()) {
         await errorDetails
-          .getByRole('button', { exact: true, name: 'Close' })
+          .getByRole('button', { exact: true, name: 'Back' })
           .click();
       }
       await expect(errorDetails).toHaveCount(0);

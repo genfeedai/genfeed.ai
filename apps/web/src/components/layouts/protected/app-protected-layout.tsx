@@ -22,6 +22,7 @@ import type { TopbarProps } from '@props/navigation/topbar.props';
 import { logger } from '@services/core/logger.service';
 import { ErrorBoundary } from '@ui/display/error-boundary/ErrorBoundary';
 import { ErrorFallback } from '@ui/error/ErrorFallback';
+import { DialogWindowBridge } from '@ui/primitives/dialog';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -562,11 +563,13 @@ function AppLayoutWithDynamicMenu({
         <CommandPaletteInitializer />
         <SettingsCommandsBridge currentApp={currentApp} />
         <PageCommandsBridge>{guardedMainLayout}</PageCommandsBridge>
-        <GlobalTaskComposer />
         <LazySettingsModal />
-        <LazyAgentResultModal />
-        <LazyConnectAccountDialogHost />
-        <LazyCommandPalette />
+        <DialogWindowBridge>
+          <GlobalTaskComposer />
+          <LazyAgentResultModal />
+          <LazyConnectAccountDialogHost />
+          <LazyCommandPalette />
+        </DialogWindowBridge>
       </CommandPaletteProvider>
     </>
   );

@@ -11,6 +11,12 @@ import {
   screen,
 } from '@testing-library/react';
 import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogWindow,
+} from '@ui/primitives/dialog';
+import {
   cloneElement,
   isValidElement,
   type ReactElement,
@@ -436,6 +442,7 @@ vi.mock('@/hooks/ui/use-command-palette/use-command-palette', () => ({
 // unbounded loop that exhausts the heap and OOMs the shard worker. Resolving
 // the loader's target synchronously by export name removes the async path
 // entirely while preserving the rendered stubs and their spies.
+const connectDialog = vi.hoisted(() => ({ isOpen: false }));
 vi.mock('next/dynamic', () => ({
   default: (
     loader: () => Promise<unknown>,
@@ -476,6 +483,18 @@ vi.mock('next/dynamic', () => ({
           throw new Error('workspace shell render failed');
         }
         return <div data-testid="universal-workspace-shell">{children}</div>;
+      };
+    }
+
+    if (source.includes('ConnectAccountDialogHost')) {
+      return function LazyConnectAccountDialogHostStub() {
+        return connectDialog.isOpen ? (
+          <Dialog open>
+            <DialogContent>
+              <DialogTitle>Connect an account</DialogTitle>
+            </DialogContent>
+          </Dialog>
+        ) : null;
       };
     }
 
@@ -641,6 +660,7 @@ describe('AppProtectedLayout', () => {
     vi.mocked(useUserRole).mockReturnValue(MemberRole.USER);
     vi.mocked(useAgentPageContext).mockClear();
     noAssignedBrand.value = false;
+    connectDialog.isOpen = false;
     mockPathname.value = '/workspace';
     mockAgentStore.activeThreadId = null;
     mockAgentStore.threads = [];
@@ -770,6 +790,27 @@ describe('AppProtectedLayout', () => {
       expect(settingsRegistrationSpy).toHaveBeenCalledTimes(1);
     },
   );
+
+  it('shows a root dialog inside the open window modal, not over it', () => {
+    connectDialog.isOpen = true;
+    render(
+      <AppProtectedLayout>
+        <Dialog defaultOpen>
+          <DialogContent>
+            <DialogTitle>Settings</DialogTitle>
+            <DialogWindow backLabel="Back">
+              <p>Settings page</p>
+            </DialogWindow>
+          </DialogContent>
+        </Dialog>
+      </AppProtectedLayout>,
+    );
+
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toContainElement(
+      screen.getByRole('heading', { name: 'Connect an account' }),
+    );
+  });
 
   it('keeps a place for the privacy choice in the banner area', () => {
     render(<AppProtectedLayout>Body</AppProtectedLayout>);

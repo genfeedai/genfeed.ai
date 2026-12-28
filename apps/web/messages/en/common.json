@@ -802,7 +802,13 @@
       "title": "Leave without saving?",
       "message": "Your changes on this page are not saved. They will be lost.",
       "stay": "Keep editing",
-      "discard": "Leave without saving"
+      "discard": "Leave without saving",
+      "live": {
+        "title": "Leave this live video?",
+        "message": "You will lose its stream key and can no longer end it from here. It stays live on Facebook until you end it there.",
+        "stay": "Stay",
+        "discard": "Leave"
+      }
     },
     "scope": {
       "switchOrganization": "Switch organization, {name}",

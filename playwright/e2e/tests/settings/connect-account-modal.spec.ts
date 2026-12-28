@@ -64,7 +64,7 @@ async function mockBrandWithXAccount(page: Page): Promise<void> {
 
 /** The Connect account page inside the Settings modal. */
 function connectAccountPage(page: Page) {
-  return page.getByTestId('connect-account-page');
+  return page.getByRole('region', { name: 'Connect account' });
 }
 
 test.describe('Connect account page', () => {
@@ -93,16 +93,9 @@ test.describe('Connect account page', () => {
   }) => {
     await expect(connectAccountPage(authenticatedPage)).toBeVisible();
     await expect(authenticatedPage.getByRole('dialog')).toHaveCount(1);
-    await expect(
-      authenticatedPage
-        .getByTestId('settings-modal-trail')
-        .getByText('Connect account'),
-    ).toBeVisible();
+    await expect(authenticatedPage.getByRole('table')).toBeHidden();
 
-    await authenticatedPage
-      .getByTestId('settings-modal-trail')
-      .getByRole('button', { name: 'Accounts' })
-      .click();
+    await authenticatedPage.getByRole('button', { name: 'Back' }).click();
     await expect(connectAccountPage(authenticatedPage)).toHaveCount(0);
     await expect(
       authenticatedPage
@@ -263,7 +256,7 @@ test.describe('Connect account page', () => {
 
   test('lists Ghost under Publishing and connects it with a site URL and Admin API key', async ({
     authenticatedPage,
-  }) => {
+  }, testInfo) => {
     let connectBody: Record<string, string> | null = null;
     await authenticatedPage.route(
       createPlaywrightMockApiRoutePattern('services/ghost/connect$'),
@@ -290,6 +283,9 @@ test.describe('Connect account page', () => {
     const dialog = connectAccountPage(authenticatedPage);
 
     await expect(dialog.getByText('Publishing')).toBeVisible();
+    await authenticatedPage.screenshot({
+      path: testInfo.outputPath('connect-platforms.png'),
+    });
     await dialog
       .getByRole('textbox', { name: 'Search platforms' })
       .fill('ghost');
@@ -299,15 +295,24 @@ test.describe('Connect account page', () => {
       name: 'Connect Ghost',
     });
     await expect(form).toBeVisible();
+    await authenticatedPage.screenshot({
+      path: testInfo.outputPath('connect-ghost.png'),
+    });
     await expect(
       form.getByRole('button', { name: 'Connect Ghost' }),
     ).toBeDisabled();
+
+    // Back returns to the list of platforms, not to the accounts.
+    await form.getByRole('button', { name: 'Back' }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: /Ghost/ }).click();
 
     await form.getByLabel(/Site URL/).fill('https://example-blog.com');
     await form.getByLabel(/Admin API key/).fill('abc123:def456');
     await form.getByRole('button', { name: 'Connect Ghost' }).click();
 
     await expect(form).toBeHidden();
+    await expect(dialog).toBeHidden();
     expect(connectBody).toMatchObject({
       apiKey: 'abc123:def456',
       ghostUrl: 'https://example-blog.com',
