@@ -7,7 +7,6 @@ import type {
 import { TrendsService } from '@api/collections/trends/services/trends.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
@@ -38,7 +37,6 @@ const TREND_SOURCE_INTENDED_USE_VALUES = [
 
 @AutoSwagger()
 @OrganizationModule('discovery')
-@AssignedBrandsOnly('content')
 @Controller('trends')
 @UseInterceptors(CreditsInterceptor)
 export class TrendsDiscoveryController {

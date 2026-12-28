@@ -18,7 +18,6 @@ import { AnalyticsSyncWorkflowService } from '@api/collections/workflows/service
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -139,7 +138,6 @@ export class PostsAnalyticsController {
     };
   }
 
-  @AssignedBrandsOnly()
   @Get('publication-insights')
   @SetMetadata('roles', [
     'superadmin',
@@ -162,7 +160,6 @@ export class PostsAnalyticsController {
     return serializeCollection(request, PublicationInsightSerializer, data);
   }
 
-  @AssignedBrandsOnly()
   @Get(':postId/publication-insights')
   @SetMetadata('roles', [
     'superadmin',
@@ -187,7 +184,6 @@ export class PostsAnalyticsController {
     return serializeSingle(request, PublicationInsightSerializer, data);
   }
 
-  @AssignedBrandsOnly()
   @Get(':postId/analytics')
   @UsePipes(ValidationPipe)
   @SetMetadata('roles', [
@@ -253,7 +249,6 @@ export class PostsAnalyticsController {
     };
   }
 
-  @AssignedBrandsOnly()
   @Post(':postId/refresh-analytics')
   @RequiredScopes(ApiKeyScope.ANALYTICS_READ, ...API_KEY_POST_READ_SCOPES)
   @UsePipes(ValidationPipe)
@@ -396,7 +391,6 @@ export class PostsAnalyticsController {
     };
   }
 
-  @AssignedBrandsOnly()
   @Post('analytics')
   @RequiredScopes(ApiKeyScope.ANALYTICS_READ, ...API_KEY_POST_READ_SCOPES)
   @LogMethod({ logEnd: false, logError: true, logStart: true })

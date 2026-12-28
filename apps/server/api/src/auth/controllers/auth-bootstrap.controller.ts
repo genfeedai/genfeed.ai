@@ -1,7 +1,9 @@
 import { AuthBootstrapService } from '@api/auth/services/auth-bootstrap.service';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { Controller, Get, Req } from '@nestjs/common';
 
+@WithoutBrandLimit('own-account')
 @Controller('auth')
 export class AuthBootstrapController {
   constructor(private readonly authBootstrapService: AuthBootstrapService) {}

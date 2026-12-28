@@ -11,8 +11,8 @@ import {
 } from '@api/collections/outreach-campaigns/services/outreach-campaign-target-operations.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -43,7 +43,6 @@ export class OutreachCampaignTargetsController {
     private readonly targetOperationsService: OutreachCampaignTargetOperationsService,
   ) {}
 
-  @AssignedBrandsOnly('content')
   @Post(':id/targets')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(HttpStatus.OK)
@@ -60,6 +59,7 @@ export class OutreachCampaignTargetsController {
     return this.targetOperationsService.addTargets(id, user, body);
   }
 
+  @WithoutBrandLimit('no-record')
   @AnyMemberWrite()
   @Post('parse-url')
   @RequiredScopes(ApiKeyScope.ADMIN)
@@ -79,7 +79,6 @@ export class OutreachCampaignTargetsController {
   }
 
   @TenantReadPolicy('selected')
-  @AssignedBrandsOnly('content')
   @Get(':id/targets')
   @ApiOperation({
     operationId: 'OutreachCampaignsController.getTargets',
@@ -99,7 +98,6 @@ export class OutreachCampaignTargetsController {
     );
   }
 
-  @AssignedBrandsOnly('content')
   @Post(':id/targets/discover')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(HttpStatus.OK)
@@ -117,7 +115,6 @@ export class OutreachCampaignTargetsController {
   }
 
   @AnyMemberWrite()
-  @AssignedBrandsOnly('content')
   @Post(':id/targets/:targetId/preview')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(HttpStatus.OK)

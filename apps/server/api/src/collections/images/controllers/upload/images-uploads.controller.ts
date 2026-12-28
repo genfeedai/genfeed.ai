@@ -1,4 +1,3 @@
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 /**
  * Images Uploads Controller
  * Handles all image upload operations:
@@ -119,7 +118,6 @@ function unlinkImageUploadTemp(filePath: string | undefined): void {
  * Supports multiple upload methods: direct file upload, NFT uploads, and presigned URLs
  */
 @AutoSwagger()
-@AssignedBrandsOnly('content')
 @Controller('images')
 export class ImagesUploadsController {
   private async transferUploadedMedia(params: {

@@ -11,7 +11,6 @@ import {
 } from '@api/collections/workflows/utils/workflow-run-output-ingredient.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -33,7 +32,6 @@ import type { Request } from 'express';
 @ApiTags('Workflow Executions')
 @ApiBearerAuth()
 @OrganizationModule('automation')
-@AssignedBrandsOnly('content')
 @Controller('workflow-executions')
 @UseGuards(RolesGuard)
 export class WorkflowExecutionOutputsController {

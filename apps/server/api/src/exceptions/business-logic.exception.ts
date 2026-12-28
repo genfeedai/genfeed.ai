@@ -158,6 +158,7 @@ export class PlanLimitExceededException extends HttpException {
  */
 export class XPostingBillingException extends HttpException {
   constructor(refusal: {
+    available?: number;
     code: typeof X_POSTING_INSUFFICIENT_CREDITS_CODE;
     cost?: number;
     message: string;
@@ -168,6 +169,9 @@ export class XPostingBillingException extends HttpException {
         code: refusal.code,
         detail: refusal.message,
         meta: {
+          ...(refusal.available !== undefined && {
+            availableCredits: refusal.available,
+          }),
           ...(refusal.cost !== undefined && { requiredCredits: refusal.cost }),
           upgradeUrl: refusal.upgradeUrl,
         },

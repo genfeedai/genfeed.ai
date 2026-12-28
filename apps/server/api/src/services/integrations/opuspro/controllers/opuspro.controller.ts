@@ -1,5 +1,4 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -89,7 +88,6 @@ export class OpusProController {
     }
   }
 
-  @AssignedBrandsOnly('content')
   @Get('templates')
   async getTemplates(
     @CurrentUser() user: User,
@@ -120,7 +118,6 @@ export class OpusProController {
     }
   }
 
-  @AssignedBrandsOnly('content')
   @Post('generate')
   @RequiredScopes(ApiKeyScope.ADMIN)
   async generateVideo(

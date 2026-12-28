@@ -1,6 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandMemoryService } from '@api/collections/brand-memory/services/brand-memory.service';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -19,7 +18,6 @@ export class BrandMemoryController {
   constructor(private readonly brandMemoryService: BrandMemoryService) {}
 
   @TenantReadPolicy('selected')
-  @AssignedBrandsOnly()
   @Get()
   async getMemory(
     @Req() req: Request,
@@ -42,7 +40,6 @@ export class BrandMemoryController {
   }
 
   @TenantReadPolicy('selected')
-  @AssignedBrandsOnly()
   @Get('insights')
   async getInsights(
     @Req() req: Request,

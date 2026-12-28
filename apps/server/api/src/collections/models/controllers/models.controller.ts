@@ -10,6 +10,7 @@ import { readUnpriceableModelIds } from '@api/collections/models/utils/unpriceab
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
@@ -45,6 +46,7 @@ import type { Request } from 'express';
 
 type MatchConditions = Record<string, unknown>;
 
+@WithoutBrandLimit('shared-catalog')
 @AutoSwagger()
 @Controller('models')
 export class ModelsController extends BaseCRUDController<

@@ -11,7 +11,6 @@ import { CreateTaskReviewRequestDto } from '@api/collections/tasks/dto/create-ta
 import { TaskReviewRequestsService } from '@api/collections/tasks/services/task-review-requests.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { API_KEY_MEDIA_WRITE_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
@@ -28,7 +27,6 @@ import type { Request } from 'express';
  */
 @ApiTags('Tasks')
 @FeatureFlag('agent')
-@AssignedBrandsOnly('content')
 @Controller('ingredients/:ingredientId/review-requests')
 export class IngredientReviewRequestsController {
   constructor(
