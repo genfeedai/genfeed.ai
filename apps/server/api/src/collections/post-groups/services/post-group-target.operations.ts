@@ -251,7 +251,10 @@ async function transitionScheduledTarget(
   );
 
   const validation = validateChannelTargetSettings({
-    caption: group.baseContent,
+    caption: dependencies.contractService.readTargetCaption(
+      target.description,
+      group.baseContent,
+    ),
     credentialId: targetInput.credentialId,
     media: dependencies.contractService.toTargetValidationMedia(group, target),
     platform: targetInput.platform,
