@@ -47,6 +47,7 @@ export class AdminModelDetailController {
   constructor(private readonly offers: ModelProviderOffersService) {}
 
   @Get(':id')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60000 })
   async detail(
     @Req() request: Request,

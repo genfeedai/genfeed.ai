@@ -124,6 +124,7 @@ export function renewApproval(
     data: {
       ...data,
       createdAt: new Date(),
+      executedAt: null,
       invalidatedAt: null,
       invalidationReason: null,
       lastError: null,

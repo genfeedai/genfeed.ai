@@ -1,4 +1,3 @@
-import { UsersService } from '@api/collections/users/services/users.service';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import { StripeSubscriptionCreditReconcilerService } from '@api/endpoints/webhooks/stripe/handlers/stripe-subscription-credit-reconciler.service';
 import { StripeWebhookSupportService } from '@api/endpoints/webhooks/stripe/handlers/stripe-webhook-support.service';
@@ -60,7 +59,6 @@ export class StripeInvoiceWebhookHandler {
 
     @Inject(SUBSCRIPTIONS_SERVICE)
     private readonly subscriptionsService: ISubscriptionsService,
-    private readonly usersService: UsersService,
     private readonly accessBootstrapCacheService: AccessBootstrapCacheService,
     private readonly supportService: StripeWebhookSupportService,
     private readonly creditReconciler: StripeSubscriptionCreditReconcilerService,
@@ -156,9 +154,9 @@ export class StripeInvoiceWebhookHandler {
         userId: updatedSubscription.userId,
       });
 
-      // Mark onboarding as completed server-side on first subscription payment
+      // The payer's cached access still says the organization never paid.
       if (billingReason === 'subscription_create') {
-        await this.markOnboardingCompleteFromInvoice(subscription, url);
+        await this.refreshSubscriberAccess(subscription, url);
       }
 
       this.loggerService.log(`${url} invoice paid processed`, {
@@ -175,41 +173,23 @@ export class StripeInvoiceWebhookHandler {
     }
   }
 
-  private async markOnboardingCompleteFromInvoice(
+  private async refreshSubscriberAccess(
     subscription: ISubscriptionOssReadModel,
     url: string,
   ): Promise<void> {
+    if (!subscription.userId) {
+      this.loggerService.error(
+        `${url} invoice subscription is missing a user id`,
+        { subscriptionId: subscription.id },
+      );
+      return;
+    }
     try {
-      const userId = subscription.userId;
-
-      if (!userId) {
-        this.loggerService.error(
-          `${url} invoice subscription is missing a user id`,
-          { subscriptionId: subscription.id },
-        );
-        return;
-      }
-
-      const dbUser = await this.usersService.findOne({
-        id: userId,
-      });
-
-      if (dbUser && !dbUser.isOnboardingCompleted) {
-        await this.supportService.markOnboardingComplete(dbUser);
-
-        // isOnboardingCompleted is persisted on the User row above (epic
-        // #735, Phase C — no legacy auth provider identity write-back).
-        await this.accessBootstrapCacheService.invalidateForUser(
-          String(dbUser.id),
-        );
-
-        this.loggerService.log(
-          `${url} onboarding marked complete via invoice.paid`,
-          { userId: dbUser.id },
-        );
-      }
+      await this.accessBootstrapCacheService.invalidateForUser(
+        subscription.userId,
+      );
     } catch (error: unknown) {
-      this.loggerService.warn(`${url} failed to mark onboarding complete`, {
+      this.loggerService.warn(`${url} failed to refresh the payer's access`, {
         error: (error as Error)?.message,
       });
     }

@@ -17,6 +17,7 @@ import { assertCanManageOrganizationLogo } from '@api/collections/assets/utils/o
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { LibraryReadScopes } from '@api/helpers/decorators/scopes/library-read-scopes.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -75,6 +76,7 @@ export class AssetsController {
   ) {}
 
   @Get()
+  @LibraryReadScopes()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findAll(
     @CurrentUser() user: User,
@@ -135,6 +137,7 @@ export class AssetsController {
   }
 
   @Get(':assetId')
+  @LibraryReadScopes()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findOne(
     @Req() request: Request,

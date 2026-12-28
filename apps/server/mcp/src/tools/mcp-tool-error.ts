@@ -1,7 +1,5 @@
 import {
   describeAvatarVideoPricing,
-  isMcpRelocationTool,
-  isMcpRemovalTool,
   McpToolInputError,
 } from '@genfeedai/actions';
 import {
@@ -32,6 +30,10 @@ import type {
   McpScheduleReview,
   McpScheduleReviewResult,
 } from '@mcp/shared/interfaces/approval.interface';
+import {
+  CONFIRM_THEN_REPEAT,
+  changeToConfirm,
+} from '@mcp/tools/confirmation-text';
 import {
   type McpToolFieldError,
   readFieldErrors,
@@ -362,31 +364,12 @@ export function confirmationRequiredToolResult(
   invalidReleases?: IScheduledReleaseBatchItemError[],
   policy?: McpPolicyPreview,
 ): McpToolErrorResult {
-  if (toolName === 'edit_published_post') {
+  const change = changeToConfirm(toolName);
+  if (change) {
     return mcpToolErrorResult({
       code: 'confirmation_required',
       toolName,
-      message:
-        'Nothing was changed. Show the person the post, the exact new text or title, and whether this edits the live copy on the social network or only updates Genfeed’s stored copy (localOnly), then ask them to confirm in this conversation. ' +
-        'Only after they agree, repeat this same call with confirmed set to true. Never set confirmed on your own.',
-    });
-  }
-  if (isMcpRemovalTool(toolName)) {
-    return mcpToolErrorResult({
-      code: 'confirmation_required',
-      toolName,
-      message:
-        'Nothing was deleted. Tell the person exactly what will be deleted (the post and its channel and state, and the media) and whether it is also deleted on the social network (deleteOnPlatform) or stays live there, then ask them to confirm in this conversation. ' +
-        'Only after they agree, repeat this same call with confirmed set to true. Never set confirmed on your own.',
-    });
-  }
-  if (isMcpRelocationTool(toolName)) {
-    return mcpToolErrorResult({
-      code: 'confirmation_required',
-      toolName,
-      message:
-        'Nothing was moved. Tell the person exactly which assets move and to which brand and organization, that a folder or tag the target brand cannot see is let go, and that an asset a post uses stays where it is, then ask them to confirm in this conversation. ' +
-        'Only after they agree, repeat this same call with confirmed set to true. Never set confirmed on your own.',
+      message: `${change} ${CONFIRM_THEN_REPEAT}`,
     });
   }
   const left = invalidReleases?.length
@@ -404,7 +387,7 @@ export function confirmationRequiredToolResult(
       : {}),
     message:
       'Nothing was published or changed. Show the person exactly what will go out (text, media, channels, account, time) and ask them to confirm in this conversation. ' +
-      'Only after they agree, repeat this same call with confirmed set to true. Never set confirmed on your own.' +
+      CONFIRM_THEN_REPEAT +
       left +
       policyMessage(policy),
   });

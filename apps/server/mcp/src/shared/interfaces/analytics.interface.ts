@@ -1,27 +1,13 @@
-export interface Analytics {
-  views: number;
-  engagement: number;
-  averageWatchTime: number;
-  shares: number;
-  likes: number;
-  comments: number;
-  timeRange?: string;
-  videoId?: string;
-}
-
-interface TopPerformingVideo {
+/** One measurement of a published video. A metric nobody reported is absent. */
+export interface VideoPerformance {
   id: string;
-  title: string;
-  views: number;
-  engagement: number;
-}
-
-export interface OrganizationAnalytics {
-  totalVideos: number;
-  totalViews: number;
-  totalEngagement: number;
-  averageVideoLength: number;
-  topPerformingVideos: TopPerformingVideo[];
-  growthRate: number;
-  activeUsers: number;
+  contentType?: string | null;
+  postId?: string | null;
+  platform?: string | null;
+  measuredAt?: string | null;
+  views?: number | null;
+  likes?: number | null;
+  comments?: number | null;
+  shares?: number | null;
+  engagementRate?: number | null;
 }

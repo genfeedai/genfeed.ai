@@ -148,6 +148,7 @@ export class AgentMemoriesController {
 
   @TenantReadPolicy('selected')
   @Get('organization')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @UseGuards(RolesGuard)
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   @ApiOperation({
