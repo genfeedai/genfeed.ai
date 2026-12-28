@@ -26,6 +26,9 @@ describe('MCP permissions', () => {
     ['get_clipper_project', 'articles:read'],
     ['create_chat', 'posts:draft'],
     ['generate_visual_code', 'videos:create'],
+    ['add_character_pictures', 'images:create'],
+    ['reorder_character_pictures', 'images:create'],
+    ['remove_character_picture', 'images:create'],
   ])(
     'denies %s through its merged tool without the module grant',
     (name, scope) => {

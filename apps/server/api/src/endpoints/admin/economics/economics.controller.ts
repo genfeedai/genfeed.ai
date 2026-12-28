@@ -4,8 +4,10 @@ import { EconomicsQueryDto } from '@api/endpoints/admin/economics/dto/economics-
 import { EconomicsService } from '@api/endpoints/admin/economics/economics.service';
 import { ProviderBalancesService } from '@api/endpoints/admin/economics/provider-balances.service';
 import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
+import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
+import { ApiKeyScope } from '@genfeedai/contracts';
 import {
   EconomicsCostReportSerializer,
   EconomicsCoverageReportSerializer,
@@ -35,6 +37,7 @@ export class EconomicsController {
   ) {}
 
   @Get('overview')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   @ApiOperation({
     summary:
@@ -49,6 +52,7 @@ export class EconomicsController {
   }
 
   @Get('revenue')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   @ApiOperation({
     summary:
@@ -60,6 +64,7 @@ export class EconomicsController {
   }
 
   @Get('costs')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   @ApiOperation({
     summary: 'LLM and generation provider cost by day, model and category',
@@ -70,6 +75,7 @@ export class EconomicsController {
   }
 
   @Get('provider-balances')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @Header('Cache-Control', 'private, no-store')
   @RateLimit({ limit: 10, scope: 'user', windowMs: 60_000 })
   @ApiOperation({
@@ -89,6 +95,7 @@ export class EconomicsController {
   }
 
   @Get('coverage')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   @ApiOperation({
     summary:

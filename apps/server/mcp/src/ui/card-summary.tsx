@@ -324,7 +324,7 @@ export function SummaryCard({
             ) : null}
           </div>
         )}
-        {item.description && (
+        {item.description && !(resolvedDecision && item.isOnlyWhilePending) && (
           <Description content={item.description} bridge={bridge} />
         )}
         {item.media?.map(

@@ -111,28 +111,6 @@ vi.mock('@ui/primitives/select', () => ({
   ),
 }));
 
-vi.mock('@ui/primitives/switch', () => ({
-  Switch: ({
-    'aria-label': ariaLabel,
-    isChecked,
-    isDisabled,
-    onChange,
-  }: {
-    'aria-label'?: string;
-    isChecked?: boolean;
-    isDisabled?: boolean;
-    onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  }) => (
-    <input
-      aria-label={ariaLabel}
-      checked={Boolean(isChecked)}
-      disabled={isDisabled}
-      type="checkbox"
-      onChange={onChange}
-    />
-  ),
-}));
-
 const STORED_CONFIG: PublishingConfig = {
   autoPublish: { enabled: true },
   schedule: {

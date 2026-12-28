@@ -47,7 +47,7 @@ Active routes:
         },
         {
           cpuPercent: 92.8,
-          cwd: '/repo/customers/vitaeai/apps/web',
+          cwd: '/repo/customers/northwindai/apps/web',
           pid: 74229,
           version: '16.3.0',
         },
@@ -65,6 +65,6 @@ Active routes:
     expect(report).toContain('https://app.genfeed.localhost');
     expect(report).toContain('v16.3.1');
     expect(report).toContain('FOREIGN');
-    expect(report).toContain('vitaeai');
+    expect(report).toContain('northwindai');
   });
 });

@@ -238,8 +238,15 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 
+const access = vi.hoisted(() => ({ canManage: true }));
+
+vi.mock('@/features/settings/access/use-can-manage-organization', () => ({
+  useCanManageOrganization: () => access.canManage,
+}));
+
 describe('OrganizationIdentityDefaultsCard', () => {
   beforeEach(() => {
+    access.canManage = true;
     vi.clearAllMocks();
     mocks.avatars = [
       {
@@ -518,6 +525,23 @@ describe('OrganizationIdentityDefaultsCard', () => {
         'Failed to save organization identity defaults',
       );
     });
+  });
+
+  it('keeps the defaults readable but offers no change to a member who cannot save', () => {
+    access.canManage = false;
+    render(<OrganizationIdentityDefaultsCard />, {
+      wrapper: queryClientWrapper(),
+    });
+
+    const controls = screen.getAllByRole('combobox');
+    expect(controls).toHaveLength(2);
+    for (const control of controls) expect(control).toBeDisabled();
+    expect(
+      screen.queryByRole('button', { name: 'Save Organization Identity' }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Browse Avatar Library' }),
+    ).toBeEnabled();
   });
 });
 

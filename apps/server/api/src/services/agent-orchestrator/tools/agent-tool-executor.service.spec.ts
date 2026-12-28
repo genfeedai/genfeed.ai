@@ -519,7 +519,7 @@ describe('AgentToolExecutorService', () => {
     const postAnalyticsService = {
       getPostAnalyticsSummary: vi.fn().mockResolvedValue({
         avgEngagementRate: 6.4,
-        platforms: {},
+        platforms: { twitter: { totalViews: 1200 } },
         totalComments: 18,
         totalLikes: 92,
         totalSaves: 0,
@@ -3390,6 +3390,41 @@ describe('AgentToolExecutorService', () => {
         type: 'analytics_snapshot_card',
       }),
     ]);
+  });
+
+  it('says the numbers are unavailable when no platform reported on the post', async () => {
+    const { ingredientsService, postAnalyticsService, postsService, service } =
+      createService();
+    ingredientsService.findOne.mockResolvedValue({
+      brandId: testId('brandanalytics'),
+      category: 'video',
+      id: testId('ingredientunmeasured'),
+    });
+    postsService.findAll.mockResolvedValue({
+      docs: [{ id: testId('postunmeasured') }],
+    });
+    postAnalyticsService.getPostAnalyticsSummary.mockResolvedValueOnce({
+      avgEngagementRate: 0,
+      platforms: {},
+      totalComments: 0,
+      totalLikes: 0,
+      totalSaves: 0,
+      totalShares: 0,
+      totalViews: 0,
+    });
+
+    const result = await service.executeTool(
+      'get_analytics',
+      { contentId: testId('ingredientunmeasured') },
+      { organizationId: testId('org'), userId: testId('user') },
+    );
+
+    expect(result.data).toMatchObject({
+      message: expect.stringContaining('unavailable'),
+      metricsAvailable: false,
+      summary: null,
+    });
+    expect(result.nextActions).toBeUndefined();
   });
 
   it('rejects direct post analytics outside the validated brand scope', async () => {

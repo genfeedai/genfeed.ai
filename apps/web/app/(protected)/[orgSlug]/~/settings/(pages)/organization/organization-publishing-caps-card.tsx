@@ -28,6 +28,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
+import { useCanManageOrganization } from '@/features/settings/access/use-can-manage-organization';
 import MixedBadge from '@/features/settings/modal/MixedBadge';
 import { resolveMultiOrgField } from '@/features/settings/modal/multi-org-settings.util';
 import type {
@@ -57,6 +58,8 @@ export default function OrganizationPublishingCapsCard() {
 
 function PublishingCapsForm() {
   const translate = useTranslations('pages.settings.publishingCaps');
+  const translateSettings = useTranslations('common.settings');
+  const canManage = useCanManageOrganization();
   const notifications = NotificationsService.getInstance();
   const settingsHref = useSettingsHref();
   const { settings, updateSettings } = useOrganization();
@@ -184,7 +187,14 @@ function PublishingCapsForm() {
 
   return (
     <SettingsSection
-      description={translate('helpText')}
+      description={
+        <>
+          {translate('helpText')}
+          {canManage ? null : (
+            <span className="mt-1 block">{translateSettings('adminOnly')}</span>
+          )}
+        </>
+      }
       title={translate('cardLabel')}
     >
       {PUBLISHING_CAP_FIELDS.map((field) => {
@@ -212,7 +222,7 @@ function PublishingCapsForm() {
             <div className="flex w-full items-center gap-4">
               <Slider
                 aria-label={translate(`platforms.${field.labelKey}`)}
-                disabled={isLocked}
+                disabled={!canManage || isLocked}
                 id={field.id}
                 max={readMax(field.key)}
                 min={tier === 'unmetered' || isLocked ? 0 : 1}

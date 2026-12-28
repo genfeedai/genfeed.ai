@@ -244,6 +244,8 @@ export interface McpCard {
   id: string;
   title: string;
   description: string;
+  /** The description asks for an answer, so it goes once the person gave one. */
+  isOnlyWhilePending?: boolean;
   /** An article's full text, for the reader. */
   body?: string;
   /** The organization a job card was created in, so polling reads it from there. */

@@ -9,7 +9,7 @@ describe('classifyEmail', () => {
   it.each([
     ['founder@acme.io', 'company'],
     ['Founder@Acme.IO', 'company'],
-    ['poya@vitae.ai', 'company'],
+    ['owner@northwind.example', 'company'],
     ['someone@gmail.com', 'personal'],
     ['someone@GMAIL.com', 'personal'],
     ['someone@proton.me', 'personal'],
@@ -41,7 +41,7 @@ describe('resolveDefaultOrganizationCategory', () => {
     ['someone@googlemail.com', OrganizationCategory.CREATOR],
     ['someone@mailinator.com', OrganizationCategory.CREATOR],
     ['founder@acme.io', OrganizationCategory.BUSINESS],
-    ['poya@vitae.ai', OrganizationCategory.BUSINESS],
+    ['owner@northwind.example', OrganizationCategory.BUSINESS],
     [null, OrganizationCategory.BUSINESS],
     [undefined, OrganizationCategory.BUSINESS],
     ['not-an-email', OrganizationCategory.BUSINESS],

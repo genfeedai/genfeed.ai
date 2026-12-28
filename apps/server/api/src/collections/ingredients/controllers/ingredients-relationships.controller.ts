@@ -13,6 +13,7 @@ import { IngredientsService } from '@api/collections/ingredients/services/ingred
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { AssetAccessGuard } from '@api/guards/asset-access.guard';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { LibraryReadScopes } from '@api/helpers/decorators/scopes/library-read-scopes.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -93,6 +94,7 @@ export class IngredientsRelationshipsController {
    * collection.
    */
   @Get(':ingredientId/stack')
+  @LibraryReadScopes()
   @UseGuards(AssetAccessGuard)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findStack(
@@ -134,6 +136,7 @@ export class IngredientsRelationshipsController {
   }
 
   @Get(':ingredientId/children')
+  @LibraryReadScopes()
   @UseGuards(AssetAccessGuard)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findChildren(
@@ -169,6 +172,7 @@ export class IngredientsRelationshipsController {
   }
 
   @Get(':ingredientId/metadata')
+  @LibraryReadScopes()
   @UseGuards(AssetAccessGuard)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findMetadata(
@@ -193,6 +197,7 @@ export class IngredientsRelationshipsController {
    */
   @TenantReadPolicy('selected')
   @Get(':ingredientId/lineage/made-from')
+  @LibraryReadScopes()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findMadeFrom(
     @Req() request: Request,
@@ -213,6 +218,7 @@ export class IngredientsRelationshipsController {
   /** Assets that used this one as a reference (`sourceOf`), newest first. */
   @TenantReadPolicy('selected')
   @Get(':ingredientId/lineage/used-in')
+  @LibraryReadScopes()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findUsedIn(
     @Req() request: Request,
@@ -239,6 +245,7 @@ export class IngredientsRelationshipsController {
    */
   @TenantReadPolicy('selected')
   @Get(':ingredientId/versions')
+  @LibraryReadScopes()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findVersions(
     @Req() request: Request,
@@ -331,6 +338,7 @@ export class IngredientsRelationshipsController {
 
   // Lists posts, so it follows the rule of the post lists.
   @Get(':ingredientId/posts')
+  @LibraryReadScopes()
   @UseGuards(AssetAccessGuard)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findPosts(

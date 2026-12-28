@@ -1,8 +1,10 @@
 import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
 import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
+import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { ContentHarnessService } from '@api/services/harness/harness.service';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
+import { ApiKeyScope } from '@genfeedai/contracts';
 import type { IHarnessActivationReport } from '@genfeedai/contracts/interfaces';
 import { HarnessActivationReportSerializer } from '@genfeedai/serializers';
 import { Controller, Get, Req, UseGuards } from '@nestjs/common';
@@ -20,6 +22,7 @@ export class HarnessActivationController {
   constructor(private readonly harness: ContentHarnessService) {}
 
   @Get('activation')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   @ApiOperation({
     summary:

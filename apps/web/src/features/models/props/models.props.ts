@@ -55,6 +55,11 @@ export interface TokenRatesLineProps {
 }
 
 export interface ModelsListProps {
+  /**
+   * Staff only: the customer whose models are listed and switched, instead of
+   * the organization the person is in.
+   */
+  customerOrganizationId?: string;
   type?: string;
   category?: string;
   onRefreshRegister?: (fn: (() => Promise<void>) | null) => void;

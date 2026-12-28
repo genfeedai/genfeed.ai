@@ -75,8 +75,8 @@ export class RateLimitService {
    * token are keyed by a hash of it (never the raw token — it would otherwise
    * sit in Redis as a map/key value); tokenless callers fall back to their IP.
    *
-   * This caps the per-caller request rate (the product requirement, matching
-   * vitae's transport). It does NOT by itself defeat an attacker rotating many
+   * This caps the per-caller request rate (the product requirement). It
+   * does NOT by itself defeat an attacker rotating many
    * distinct bogus tokens to force `/auth/whoami` — that abuse is bounded by the
    * `< 32` char fast-reject and the whoami cache in `AuthService`, plus the ALB
    * in front of the service; a dedicated per-IP auth-attempt cap is possible

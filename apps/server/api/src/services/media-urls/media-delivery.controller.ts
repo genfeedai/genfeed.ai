@@ -1,6 +1,7 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { LibraryReadScopes } from '@api/helpers/decorators/scopes/library-read-scopes.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -41,6 +42,7 @@ export class MediaDeliveryController {
   ) {}
 
   @Post(':id/original-grant')
+  @LibraryReadScopes()
   @ApiKeyReadAccess()
   @Header('Cache-Control', 'no-store')
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
@@ -58,6 +60,7 @@ export class MediaDeliveryController {
 
   @TenantReadPolicy('owner')
   @Get(':id/original-download')
+  @LibraryReadScopes()
   @Header('Cache-Control', 'no-store')
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   async downloadOriginal(

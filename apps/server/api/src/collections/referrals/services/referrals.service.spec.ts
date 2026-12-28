@@ -716,6 +716,33 @@ describe('ReferralsService', () => {
       expect(app.wallet.balance).toBe(100);
     });
 
+    it('pays what was earned before the code was paused', async () => {
+      const reward = seedDueReward();
+      change('referralCode', undefined, { isActive: false });
+
+      await service.settleDueRewards();
+
+      expect(reward).toMatchObject({ failureReason: null, status: GRANTED });
+      expect(app.entries()).toHaveLength(1);
+      expect(app.wallet.balance).toBe(100 + Number(reward.rewardCredits));
+    });
+
+    it('pays a reward that a paused code held back', async () => {
+      const reward = seedDueReward();
+      change('referralCode', undefined, { isActive: false });
+      Object.assign(reward, {
+        attemptCount: 3,
+        failureReason: 'Referral reward destination is no longer eligible',
+        status: FAILED,
+      });
+
+      await service.settleDueRewards();
+      await service.settleDueRewards();
+
+      expect(reward).toMatchObject({ failureReason: null, status: GRANTED });
+      expect(app.entries()).toHaveLength(1);
+    });
+
     it('pays the organization the code belongs to', async () => {
       const code = app.seedCode({ rewardOrganizationId: SISTER_ORG });
       app.seedReward(app.seedReferral(code));

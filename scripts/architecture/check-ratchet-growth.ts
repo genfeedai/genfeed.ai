@@ -18,6 +18,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
+import { findNewUnscopedReadRoutes } from './check-api-key-route-scopes';
 import { useEffectBaselineEntryKeys } from './check-use-effect';
 
 const MISSING_AT_REF_ERROR_PATTERN =
@@ -650,6 +651,22 @@ export function runRatchetGrowthCheck(
   );
 }
 
+/**
+ * GET routes without an API-key scope have no baseline file: the base commit
+ * itself is the list, so there is nothing to append to (#9200).
+ */
+export function findUnscopedReadRouteGrowth(
+  options: Pick<RatchetGrowthOptions, 'base' | 'rootDir'>,
+): string[] {
+  const rootDir = path.resolve(options.rootDir ?? process.cwd());
+
+  return findNewUnscopedReadRoutes({
+    readBase: (file) => readFileAtRef(rootDir, options.base, file),
+    renames: readRenamesSinceRef(rootDir, options.base),
+    rootDir,
+  }).map((route) => `${route.file}:${route.line} ${route.key.split('::')[1]}`);
+}
+
 function parseBase(argv: readonly string[]): string {
   const index = argv.indexOf('--base');
 
@@ -678,6 +695,20 @@ if (import.meta.main) {
       for (const item of growth) {
         console.error(
           `- ${item.source.file} (${item.source.name}): +${item.added} ${item.key}. To fix: ${item.source.instead}. If this is a reviewed platform exception, a maintainer merges it past this check.`,
+        );
+      }
+      process.exit(1);
+    }
+
+    const unscopedReads = findUnscopedReadRouteGrowth({ base });
+
+    if (unscopedReads.length > 0) {
+      console.error(
+        `check:ratchet-growth: read routes without an API-key scope were added against ${base} (#9200):`,
+      );
+      for (const route of unscopedReads) {
+        console.error(
+          `- ${route}. To fix: add @RequiredScopes(...) for the resource the route reads, or @ApiKeyReadAccess() when any key that can read may call it.`,
         );
       }
       process.exit(1);

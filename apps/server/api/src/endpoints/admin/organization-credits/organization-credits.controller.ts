@@ -87,6 +87,7 @@ export class AdminOrganizationCreditsController {
    */
   @McpOperatorAccess()
   @Get('ledger')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   async ledger(
     @Req() request: Request,
@@ -124,6 +125,7 @@ export class AdminOrganizationCreditsController {
    */
   @McpOperatorAccess()
   @Get('usage')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 60, scope: 'user', windowMs: 60_000 })
   async usage(
     @Req() request: Request,

@@ -337,7 +337,10 @@ export function buildProviderSubmittedUpdate(
           } as Prisma.InputJsonValue,
         }
       : {}),
-    ...(continuation.provider === 'heygen' && requiresPoll
+    // The shared video queue polls a video step; this transport reads avatars.
+    ...(continuation.provider === 'heygen' &&
+    continuation.actionId !== 'videoGen' &&
+    requiresPoll
       ? {
           pollAttempt: continuation.pollAttempt ?? 1,
           pollDispatchClaimedAt: null,

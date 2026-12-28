@@ -117,6 +117,7 @@ function card(value: unknown): McpCard | undefined {
           return followUp ? [followUp] : [];
         })
       : undefined,
+    isOnlyWhilePending: row.isOnlyWhilePending === true || undefined,
     linkLabel: text(row.linkLabel) || undefined,
     author: {
       name: text(record(row.author).name),

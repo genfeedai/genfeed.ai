@@ -4,6 +4,7 @@ import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/
 import { WorkflowMediaGenerationExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-generation-executor-registrar.service';
 import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
 import type { WorkflowNodeContinuationService } from '@api/collections/workflows/services/workflow-node-continuation.service';
+import { createWorkflowVideoDispatch } from '@api/collections/workflows/services/workflow-video-dispatch.testing';
 import type { ByokService } from '@api/services/byok/byok.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import * as imageGenerationBriefRegistry from '@api/services/generation-brief/image-generation-brief-registry';
@@ -206,6 +207,16 @@ function createWorld({
   } as unknown as ByokService;
   const ledger = createStepChargeLedger();
   const engine = new WorkflowEngine();
+  const runModel = async (
+    model: string,
+    input: Row,
+    apiKey: string | undefined,
+    continuationId: string,
+  ) => {
+    world.jobs.push({ apiKey, continuationId, input, model });
+    if (replicateError) throw replicateError;
+    return `prediction-${world.jobs.length}`;
+  };
   new WorkflowMediaGenerationExecutorRegistrarService(
     helper,
     logger,
@@ -233,23 +244,11 @@ function createWorld({
         return speech;
       },
     } as unknown as ElevenLabsService,
-    {
-      runModel: async (
-        model: string,
-        input: Row,
-        apiKey: string | undefined,
-        continuationId: string,
-      ) => {
-        world.jobs.push({ apiKey, continuationId, input, model });
-        if (replicateError) throw replicateError;
-        return `prediction-${world.jobs.length}`;
-      },
-    } as unknown as ReplicateService,
+    { runModel } as unknown as ReplicateService,
     byok,
     undefined,
     undefined,
-    undefined,
-    undefined,
+    createWorkflowVideoDispatch({ helper, runModel }),
     undefined,
     ledger.stepCharge,
     new ElevenLabsConnectionService(byok),

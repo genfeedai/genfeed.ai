@@ -54,6 +54,7 @@ const MEDIA_ROWS = [
 export default function OrganizationGenerationDefaultsMediaSection({
   models,
   values,
+  isReadOnly,
   mixedFields,
   onChange,
 }: MediaSectionProps) {
@@ -89,6 +90,7 @@ export default function OrganizationGenerationDefaultsMediaSection({
             label={translate(labelKey)}
           >
             <Select
+              disabled={isReadOnly}
               onValueChange={(value) =>
                 onChange(field, value === 'none' ? '' : value)
               }

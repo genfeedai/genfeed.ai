@@ -151,7 +151,11 @@ export class PersonaReferencesService {
     });
   }
 
-  /** Removes one reference and closes the gap; the next one becomes primary. */
+  /**
+   * Removes one reference and closes the gap; the next one becomes primary.
+   * The last live reference stays: a character always keeps one image. The
+   * Library asset itself is never touched.
+   */
   async remove(
     params: PersonaReferenceScope & { ingredientId: string },
   ): Promise<CharacterReferenceItem[]> {
@@ -160,6 +164,14 @@ export class PersonaReferencesService {
       const ids = storedIds(persona.references);
       if (!ids.includes(params.ingredientId)) {
         throw new NotFoundException('Character reference', params.ingredientId);
+      }
+      const current = orderedReferenceIdsFromRow(persona);
+      if (current.length === 1 && current[0] === params.ingredientId) {
+        throw new ValidationException(
+          'A character needs at least one reference image. Add another before removing this one',
+          'ingredientId',
+          params.ingredientId,
+        );
       }
       await tx.personaReference.deleteMany({
         where: {
@@ -404,7 +416,8 @@ export class PersonaReferencesService {
     if (
       !persona ||
       !params.brandId ||
-      !isPersonaAvailableToBrand(persona, params.brandId)
+      !isPersonaAvailableToBrand(persona, params.brandId) ||
+      !(await this.isOrganizationBrand(params.organizationId, params.brandId))
     ) {
       throw new NotFoundException('Persona', params.personaId);
     }
@@ -422,6 +435,18 @@ export class PersonaReferencesService {
       throw new NotFoundException('Persona', params.personaId);
     }
     return params.brandId;
+  }
+
+  /** A character open to all brands is open to its own organization's only. */
+  private async isOrganizationBrand(
+    organizationId: string,
+    brandId: string,
+  ): Promise<boolean> {
+    const brand = await this.prisma.brand.findFirst({
+      select: { id: true },
+      where: scopedWhere(organizationId, { id: brandId }),
+    });
+    return brand !== null;
   }
 
   private async assertReferenceImages(params: {

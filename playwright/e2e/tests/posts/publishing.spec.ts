@@ -358,11 +358,11 @@ test.describe('Posts — Publishing', () => {
       ...bootstrap.brands[0],
       credentials: [
         {
-          externalHandle: 'vitaeai',
-          externalName: 'Vitae',
+          externalHandle: 'northwindai',
+          externalName: 'Northwind',
           id: 'cred-linkedin-001',
           isConnected: true,
-          label: 'Vitae',
+          label: 'Northwind',
           platform: 'linkedin',
         },
       ],
@@ -397,7 +397,7 @@ test.describe('Posts — Publishing', () => {
         request.method() === 'PATCH' &&
         request.url().includes('/posts/pub-picker-001'),
     );
-    await picker.getByRole('radio', { name: '@vitaeai, LinkedIn' }).click();
+    await picker.getByRole('radio', { name: '@northwindai, LinkedIn' }).click();
 
     expect((await patch).postDataJSON()).toMatchObject({
       credentialId: 'cred-linkedin-001',

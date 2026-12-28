@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startTwins, type TwinsEngine } from '../../engine.js';
 import { createProxyAgent } from '../../testing/proxy-agent.js';
 import { proxiedRequest } from '../../testing/proxy-client.js';
+import { DEFAULT_STRIPE_PRICES } from './default-catalog.js';
 import { createStripeTwin, type StripeState } from './index.js';
 
 const WEBHOOK_SECRET = 'whsec_twin_fixture_secret';
@@ -305,6 +306,34 @@ describe('stripe twin: checkout to subscription', () => {
       'charge.succeeded',
       'checkout.session.completed',
     ]);
+  });
+
+  it('sells the app credits at one cent each and states the subtotal the grant is bound by', async () => {
+    const credits = DEFAULT_STRIPE_PRICES.filter(
+      ({ id }) => id === 'price_twinPayg',
+    );
+    const shop = await startTwins({
+      twins: [
+        createStripeTwin({
+          prices: credits,
+          webhookSecret: WEBHOOK_SECRET,
+          webhookUrl: 'http://127.0.0.1:9/webhooks/stripe',
+        }),
+      ],
+    });
+    try {
+      const session = await new Stripe('sk_test_twin', {
+        httpAgent: createProxyAgent(shop),
+        maxNetworkRetries: 0,
+      }).checkout.sessions.create({
+        line_items: [{ price: 'price_twinPayg', quantity: 500 }],
+        mode: 'payment',
+        success_url: 'https://app.example.com/done',
+      });
+      expect(session.amount_subtotal).toBe(500);
+    } finally {
+      await shop.close();
+    }
   });
 
   it('saves a card in setup mode and expands the payment method', async () => {
