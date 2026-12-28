@@ -6,10 +6,10 @@ import { createPageMetadataWithCanonical } from '@web-components/og/marketing-me
 export const revalidate = 60;
 
 const DESCRIPTION =
-  'Every public post creators published with Genfeed, newest first: videos, carousels, images and text for X, Instagram, LinkedIn and more. A post that went out on several networks shows once.';
+  'Every public post creators published with Genfeed, newest first: videos, carousels, images and text for X, Instagram, LinkedIn and more.';
 
 export const generateMetadata = createPageMetadataWithCanonical(
-  'AI Social Media Posts Made With Genfeed',
+  'Social Media Posts Published With Genfeed',
   DESCRIPTION,
   '/posts',
 );
