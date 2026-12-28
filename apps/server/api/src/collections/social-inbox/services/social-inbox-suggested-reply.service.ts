@@ -55,6 +55,7 @@ export class SocialInboxSuggestedReplyService {
         organizationId,
         brandId: conversation.brandId,
         isDeleted: false,
+        isInboxVisible: true,
         status: { notIn: ['draft', 'rejected', 'failed'] },
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],

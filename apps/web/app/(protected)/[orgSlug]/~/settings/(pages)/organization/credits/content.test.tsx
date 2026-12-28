@@ -5,6 +5,18 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SettingsCreditsPage from './content';
 
+const permission = vi.hoisted(() => ({ role: 'user', update: vi.fn() }));
+vi.mock('@/hooks/auth/use-user-role/use-user-role', () => ({
+  useUserRole: () => permission.role,
+}));
+vi.mock('@/hooks/data/organization/use-organization/use-organization', () => ({
+  useOrganization: () => ({
+    settings: {},
+    updateSettings: permission.update,
+    isLoading: false,
+  }),
+}));
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
 
@@ -106,6 +118,8 @@ function renderCreditsPage() {
 describe('SettingsCreditsPage', () => {
   beforeEach(() => {
     billingAccountMock.account = null;
+    permission.role = 'user';
+    permission.update.mockReset();
     mockCreditsRuntime.mockReturnValue({ status: 'web', context: null });
     isSelfHostedMock.mockReset();
     hasOrganizationBillingMock.mockReset();
@@ -118,6 +132,32 @@ describe('SettingsCreditsPage', () => {
       creditsBreakdown: null,
       isLoading: false,
     });
+  });
+
+  it.each(['owner', 'admin'])(
+    'offers an off-by-default switch to the %s',
+    async (role) => {
+      permission.role = role;
+      renderCreditsPage();
+      const toggle = screen.getByRole('switch', {
+        name: 'Members can buy on the marketplace',
+      });
+      expect(toggle).not.toBeChecked();
+      fireEvent.click(toggle);
+      await waitFor(() =>
+        expect(permission.update).toHaveBeenCalledWith(
+          'isMarketplaceMemberPurchaseEnabled',
+          true,
+        ),
+      );
+    },
+  );
+
+  it('hides the spending switch from members', () => {
+    renderCreditsPage();
+    expect(
+      screen.queryByText('Members can buy on the marketplace'),
+    ).not.toBeInTheDocument();
   });
 
   it('renders section chrome immediately while the subscription query loads', () => {

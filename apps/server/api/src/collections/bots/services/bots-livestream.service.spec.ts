@@ -18,10 +18,11 @@ describe('BotsLivestreamService', () => {
     log: vi.fn(),
     warn: vi.fn(),
   };
-  const replicateService = {};
+  const speechToText = { transcribeUrl: vi.fn() };
   const runtimeService = {
     buildContextAwareQuestion: vi.fn(),
     getDeliveryEligibility: vi.fn(),
+    resolveContextState: vi.fn(() => ({})),
   };
 
   let service: BotsLivestreamService;
@@ -45,9 +46,40 @@ describe('BotsLivestreamService', () => {
       prisma as never,
       deliveryService as never,
       loggerService as never,
-      replicateService as never,
+      speechToText as never,
       runtimeService as never,
     );
+  });
+
+  it('transcribes linked host audio at the shared price, for the bot owner', async () => {
+    speechToText.transcribeUrl.mockResolvedValue({ text: 'Welcome back' });
+
+    await service.ingestTranscriptChunk(
+      {
+        ...botRow('bot-1'),
+        brandId: 'brand-1',
+        userId: 'user-1',
+      } as never,
+      { audioUrl: 'https://cdn.example.com/host.mp3', language: 'en' },
+    );
+
+    expect(speechToText.transcribeUrl).toHaveBeenCalledWith(
+      'https://cdn.example.com/host.mp3',
+      expect.objectContaining({
+        brandId: 'brand-1',
+        language: 'en',
+        organizationId: 'org-1',
+        userId: 'user-1',
+      }),
+    );
+  });
+
+  it('never prices host speech that arrives as text', async () => {
+    await service.ingestTranscriptChunk(botRow('bot-1') as never, {
+      text: 'Welcome back',
+    });
+
+    expect(speechToText.transcribeUrl).not.toHaveBeenCalled();
   });
 
   it('processes only active livestream sessions for the workflow organization', async () => {

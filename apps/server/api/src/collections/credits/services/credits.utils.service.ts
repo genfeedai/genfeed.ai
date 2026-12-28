@@ -118,6 +118,11 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     }
   }
 
+  /**
+   * Admission runs inside every retry of the balance transaction. Use it to
+   * lock and validate the caller's claim until the debit commits. Throwing
+   * aborts the transaction, so the callback must have no external effects.
+   */
   async deductCreditsFromOrganization(
     organizationId: string,
     userId: string,
@@ -125,6 +130,7 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     description: string,
     source: ActivitySource = ActivitySource.SCRIPT,
     options?: IDeductCreditsOptions,
+    admission?: CreditReservationAdmission,
   ): Promise<void> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -148,8 +154,9 @@ export class CreditsUtilsService implements ICreditsUtilsService {
 
       const { newBalance, wasApplied } = await retryOnCreditConflict(() =>
         this.transactionUtil.runInTransaction(
-          (tx) =>
-            this.deductCreditsCore(
+          async (tx) => {
+            if (admission) await admission(tx);
+            return this.deductCreditsCore(
               {
                 creditsToDeduct,
                 description,
@@ -160,7 +167,8 @@ export class CreditsUtilsService implements ICreditsUtilsService {
                 userId,
               },
               tx,
-            ),
+            );
+          },
           { ...BALANCE_TX_OPTIONS, operation: 'credits.deduct' },
         ),
       );
@@ -205,7 +213,7 @@ export class CreditsUtilsService implements ICreditsUtilsService {
 
   private async deductCreditsCore(
     input: DeductCreditsCoreInput,
-    tx?: PrismaTransactionClient,
+    tx: PrismaTransactionClient,
   ): Promise<CreditDeductionResult> {
     const existingByIdempotencyKey = input.options?.idempotencyKey
       ? await this.findTransactionByIdempotencyKey(
@@ -221,21 +229,13 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     }
 
     if (input.options?.referenceId && input.options.referenceType) {
-      const existingTransaction = tx
-        ? await tx.creditTransaction.findFirst({
-            where: scopedWhere(input.organizationId, {
-              category: CreditTransactionCategory.DEDUCT,
-              referenceId: input.options.referenceId,
-              referenceType: input.options.referenceType,
-            }),
-          })
-        : await this.creditTransactionsService.findOne(
-            scopedWhere(input.organizationId, {
-              category: CreditTransactionCategory.DEDUCT,
-              referenceId: input.options.referenceId,
-              referenceType: input.options.referenceType,
-            }),
-          );
+      const existingTransaction = await tx.creditTransaction.findFirst({
+        where: scopedWhere(input.organizationId, {
+          category: CreditTransactionCategory.DEDUCT,
+          referenceId: input.options.referenceId,
+          referenceType: input.options.referenceType,
+        }),
+      });
 
       if (existingTransaction) {
         this.loggerService.log(

@@ -25,7 +25,14 @@ export function describeScheduledCadence(
   if (item.cadence.kind === 'cron') {
     return describeCadence(item.cadence.cron) ?? item.cadence.cron;
   }
-  const { frequency } = item.cadence;
+  return describeRunFrequency(item.cadence.frequency, translate);
+}
+
+/** How often an agent runs, in the words of `pages.automation.scheduled`. */
+export function describeRunFrequency(
+  frequency: string,
+  translate: ReturnType<typeof useTranslations>,
+): string {
   const key = FREQUENCY_KEYS[frequency];
   return key ? translate(`frequency.${key}`) : frequency;
 }

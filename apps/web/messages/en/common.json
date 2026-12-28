@@ -555,6 +555,9 @@
   },
   "settings": {
     "creditsBalance": {
+      "marketplaceLabel": "Members can buy on the marketplace",
+      "marketplaceDescription": "Members spend this workspace's credits without asking. When off, they send you a request.",
+      "marketplaceFailed": "Could not save this setting. Try again.",
       "unavailableTitle": "Usage unavailable",
       "unavailableDescription": "Usage is unavailable for the current runtime.",
       "usage": "Usage",
@@ -1658,6 +1661,25 @@
     "mediaAlt": "Post media"
   },
   "notificationInbox": {
+    "marketplace": {
+      "asked": "{name} wants to buy “{title}”",
+      "cost": "Takes {credits} credits from this workspace. {name} is told either way.",
+      "buy": "Buy for {credits} credits",
+      "decline": "Decline",
+      "check": "Check payment",
+      "bought": "Purchase complete",
+      "declined": "Request declined",
+      "refunded": "Credits returned",
+      "changed": "The listing or price changed. A new request is needed.",
+      "pending": "No payment was taken. You can try again.",
+      "install": "Open “{title}” to add it to this workspace at no extra charge.",
+      "noCharge": "No credits were spent on “{title}”.",
+      "short": "This workspace has too few credits. Nothing was charged.",
+      "access": "You or the requester no longer have access to this purchase.",
+      "direct": "This member can now buy directly.",
+      "handled": "Someone else is handling this request or has already answered it.",
+      "retry": "Could not confirm the decision. Check again in a minute."
+    },
     "descriptions": {
       "generation": "Ready in your Library.",
       "completed": "The run finished and its results are ready to review.",

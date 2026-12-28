@@ -56,6 +56,9 @@ describe('native following adapters', () => {
             id: 'followed',
             author_id: 'creator',
             text: 'Creator post',
+            conversation_id: 'root',
+            in_reply_to_user_id: 'someone',
+            referenced_tweets: [{ id: 'answered', type: 'replied_to' }],
             attachments: { media_keys: ['media'] },
             public_metrics: { like_count: 12 },
             entities: { hashtags: [{ tag: 'example' }] },
@@ -96,6 +99,12 @@ describe('native following adapters', () => {
       mediaUrls: ['https://example.com/video.mp4'],
       hashtags: ['example'],
       metrics: { likes: 12 },
+      raw: {
+        authorId: 'creator',
+        conversationId: 'root',
+        inReplyToId: 'someone',
+        inReplyToPostId: 'answered',
+      },
     });
     expect(credentials.resolveBrandAccount).toHaveBeenCalledWith(
       expect.objectContaining({

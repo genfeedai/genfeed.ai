@@ -6,6 +6,7 @@ import {
   IngredientCategory,
   IngredientFormat,
 } from '@genfeedai/contracts';
+import { SPEECH_TO_TEXT_PRICE_VALUES } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
 import PromptBarSendButton from '@ui/prompt-bars/components/toolbar/PromptBarSendButton';
@@ -54,6 +55,7 @@ const PromptBarCollapsedView = memo(function PromptBarCollapsedView({
   onDocumentChange,
 }: PromptBarCollapsedViewProps) {
   const iconTranslate = useTranslations('ui.iconLabels');
+  const submitTranslate = useTranslations('ui.promptBarSubmitSlot');
   const watchedText = useWatch({
     control: form.control,
     name: 'text',
@@ -263,6 +265,7 @@ const PromptBarCollapsedView = memo(function PromptBarCollapsedView({
             tooltip={getVoiceTooltip(
               isRecording ?? false,
               isProcessing ?? false,
+              submitTranslate('voiceInput', SPEECH_TO_TEXT_PRICE_VALUES),
             )}
             tooltipPosition="top"
             icon={

@@ -32,6 +32,7 @@ export class OrganizationSetting
   declare public isBrandVisionChecksEnabled?: boolean;
   declare public isLinkTrackingEnabled?: boolean;
   declare public isMcpApprovalRequired?: boolean;
+  declare public isMarketplaceMemberPurchaseEnabled?: boolean;
   declare public isFleetNsfwVisible: boolean;
 
   declare public isWebhookEnabled: boolean;

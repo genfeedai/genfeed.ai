@@ -61,6 +61,7 @@ import AgentActivitySection from './AgentActivitySection';
 import AgentDailyVideoBudgetCard from './AgentDailyVideoBudgetCard';
 import AgentDetailNeedsYou from './AgentDetailNeedsYou';
 import AgentLatestReport from './AgentLatestReport';
+import AgentLimitsSection from './AgentLimitsSection';
 import AgentOpportunityPanel from './AgentOpportunityPanel';
 import AgentStrategyPublishToggles from './AgentStrategyPublishToggles';
 import AgentWorkflowBindCard from './AgentWorkflowBindCard';
@@ -441,6 +442,11 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
         <AgentLatestReport
           agentId={agentId}
           key={`report-${collectionScope.organizationId}-${collectionScope.brandId}-${agentId}`}
+        />
+
+        <AgentLimitsSection
+          hasOwnCadence={cadenceEnabled}
+          strategy={strategy}
         />
 
         <AgentStrategyPublishToggles

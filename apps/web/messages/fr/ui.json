@@ -167,6 +167,7 @@
     "submitting": "Envoi en cours"
   },
   "promptBarSubmitSlot": {
+    "voiceInput": "Saisie vocale : 1 crédit par tranche de {seconds} secondes, jusqu’à {minutes} minutes",
     "stop": "Arrêter"
   },
   "postDraft": {

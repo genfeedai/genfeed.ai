@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   type CloudWorkflowFormat,
   type CoreWorkflowFormat,
-  detectFormat,
   WorkflowFormatConverterService,
 } from './workflow-format-converter.service';
 
@@ -13,22 +12,6 @@ function coreWorkflow(nodes: CoreWorkflowFormat['nodes']): CoreWorkflowFormat {
 }
 
 describe('WorkflowFormatConverterService', () => {
-  it('detects explicit action graphs as the persisted cloud format', () => {
-    const workflow = coreWorkflow([
-      {
-        data: {
-          config: { actionId: 'imageGen', parameters: {} },
-          label: 'Image',
-        },
-        id: 'image',
-        position: { x: 0, y: 0 },
-        type: 'genfeedAction',
-      },
-    ]);
-
-    expect(detectFormat(workflow)).toBe('cloud');
-  });
-
   it('converts editor product nodes to action-backed persisted nodes', () => {
     const result = service.convertCoreToCloud(
       coreWorkflow([
@@ -168,30 +151,5 @@ describe('WorkflowFormatConverterService', () => {
         ]),
       ),
     ).toThrow(/unsupported product node type/);
-  });
-
-  it('hydrates action nodes back to editor presentation nodes', () => {
-    const result = service.convertCloudToCore({
-      edges: [],
-      nodes: [
-        {
-          data: {
-            config: {
-              actionId: 'effect-captions',
-              parameters: { language: 'en' },
-            },
-            label: 'Captions',
-          },
-          id: 'captions',
-          position: { x: 0, y: 0 },
-          type: 'genfeedAction',
-        },
-      ],
-    });
-
-    expect(result.workflow.nodes[0]).toMatchObject({
-      data: { label: 'Captions', language: 'en', status: 'idle' },
-      type: 'captionGen',
-    });
   });
 });

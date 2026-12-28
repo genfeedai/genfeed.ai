@@ -38,6 +38,25 @@ function projectTimelineMedia(media: readonly (TimelineMedia | undefined)[]) {
   };
 }
 
+/** The thread a post is in, and the post it answers or quotes. */
+export function readTweetReferences(tweet: {
+  conversation_id?: string;
+  referenced_tweets?: ReadonlyArray<{ id: string; type: string }>;
+}): Pick<
+  TwitterTimelinePost,
+  'conversationId' | 'inReplyToPostId' | 'quotedPostId'
+> {
+  const idOf = (type: string) =>
+    tweet.referenced_tweets?.find((ref) => ref.type === type)?.id;
+  const inReplyToPostId = idOf('replied_to');
+  const quotedPostId = idOf('quoted');
+  return {
+    ...(tweet.conversation_id ? { conversationId: tweet.conversation_id } : {}),
+    ...(inReplyToPostId ? { inReplyToPostId } : {}),
+    ...(quotedPostId ? { quotedPostId } : {}),
+  };
+}
+
 /** Preserve normal timeline projection; add separate evidence only on explicit capture. */
 export function mapTwitterTimeline(
   result: Readonly<TwitterTimelineResponse>,
@@ -93,6 +112,7 @@ export function mapTwitterTimeline(
       createdAt: tweet.created_at ? new Date(tweet.created_at) : undefined,
       id: tweet.id,
       inReplyToId: tweet.in_reply_to_user_id ?? null,
+      ...readTweetReferences(tweet),
       isRetweet,
       ...(tweet.lang ? { language: tweet.lang } : {}),
       metrics: tweet.public_metrics

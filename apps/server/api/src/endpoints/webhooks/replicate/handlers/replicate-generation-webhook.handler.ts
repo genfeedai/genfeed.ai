@@ -127,11 +127,86 @@ export class ReplicateGenerationWebhookHandler {
           : payload.error != null
             ? JSON.stringify(payload.error)
             : fallbackError;
-      await this.webhooksService.handleFailedGeneration(
-        payload.id,
-        withProviderRefusalHint(errorMessage),
-      );
+      const reason = withProviderRefusalHint(errorMessage);
+      const batchPrimary = await this.findBatchPrimaryMetadata(payload.id);
+      if (batchPrimary) {
+        await this.failPersistedBatch(payload.id, batchPrimary.id, reason);
+        return;
+      }
+      await this.webhooksService.handleFailedGeneration(payload.id, reason);
     }
+  }
+
+  /** One failed prediction made none of the outputs its batch asked for. */
+  private async failPersistedBatch(
+    predictionId: string,
+    primaryMetadataId: string,
+    reason: string,
+  ): Promise<void> {
+    const owner = await this.findBatchOwnerIngredient(primaryMetadataId);
+    const organizationId = owner?.organizationId;
+    if (!organizationId)
+      throw new Error('Replicate batch tenant identity is missing');
+    const slots = await this.findBatchSlots(predictionId, organizationId);
+    await Promise.all(
+      slots.map(async (slot) => {
+        const output = await this.findLiveBatchOutput(slot, organizationId);
+        if (output)
+          await this.webhooksService.handleFailedGenerationForIngredient(
+            output.id,
+            reason,
+          );
+      }),
+    );
+  }
+
+  /**
+   * The outputs one prediction was dispatched for. Deleted library entries
+   * remain part of the original provider manifest: removing one cannot shrink
+   * the authorization for a still-funded retry.
+   */
+  private async findBatchSlots(predictionId: string, organizationId: string) {
+    const records = await Promise.all(
+      [false, true].map((isDeleted) =>
+        this.metadataService.findAll(
+          {
+            where: {
+              externalId: { startsWith: `${predictionId}_` },
+              externalProvider: 'replicate',
+              ingredients: {
+                some: {
+                  organizationId,
+                  OR: [{ isDeleted: false }, { isDeleted: true }],
+                },
+              },
+              isDeleted,
+            },
+          },
+          { pagination: false },
+          false,
+        ),
+      ),
+    );
+    return [
+      ...new Map(
+        records.flatMap((record) => record.docs).map((row) => [row.id, row]),
+      ).values(),
+    ].filter((row) => {
+      const suffix = row.externalId?.slice(predictionId.length + 1);
+      return suffix !== undefined && DIGITS_ONLY_PATTERN.test(suffix);
+    });
+  }
+
+  /** The output of a slot, unless it or its metadata was deleted. */
+  private async findLiveBatchOutput(
+    slot: { id: string; isDeleted?: boolean },
+    organizationId: string,
+  ) {
+    if (slot.isDeleted) return null;
+    return this.ingredientsService.findOneSelect(
+      { metadataId: slot.id, organizationId, isDeleted: false },
+      { id: true },
+    );
   }
 
   /**
@@ -477,37 +552,7 @@ export class ReplicateGenerationWebhookHandler {
   ): Promise<void> {
     if (!organizationId)
       throw new Error('Replicate batch tenant identity is missing');
-    // Deleted library entries remain part of the original provider manifest.
-    // Removing one cannot shrink the authorization for a still-funded retry.
-    const records = await Promise.all(
-      [false, true].map((isDeleted) =>
-        this.metadataService.findAll(
-          {
-            where: {
-              externalId: { startsWith: `${payload.id}_` },
-              externalProvider: 'replicate',
-              ingredients: {
-                some: {
-                  organizationId,
-                  OR: [{ isDeleted: false }, { isDeleted: true }],
-                },
-              },
-              isDeleted,
-            },
-          },
-          { pagination: false },
-          false,
-        ),
-      ),
-    );
-    const slots = [
-      ...new Map(
-        records.flatMap((record) => record.docs).map((row) => [row.id, row]),
-      ).values(),
-    ].filter((row) => {
-      const suffix = row.externalId?.slice(payload.id.length + 1);
-      return suffix !== undefined && DIGITS_ONLY_PATTERN.test(suffix);
-    });
+    const slots = await this.findBatchSlots(payload.id, organizationId);
     if (
       (typeof output !== 'string' && !Array.isArray(output)) ||
       (Array.isArray(output) &&
@@ -542,12 +587,7 @@ export class ReplicateGenerationWebhookHandler {
     }
     await Promise.all(
       slots.map(async (slot) => {
-        if (slot.isDeleted) return;
-        const liveOwner = await this.ingredientsService.findOneSelect(
-          { metadataId: slot.id, organizationId, isDeleted: false },
-          { id: true },
-        );
-        if (!liveOwner) return;
+        if (!(await this.findLiveBatchOutput(slot, organizationId))) return;
         const index = Number(slot.externalId?.slice(payload.id.length + 1));
         const url = returned[index];
         if (isAllowedReplicateOutputUrl(url)) {

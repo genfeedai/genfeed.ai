@@ -13,8 +13,6 @@ import { useWorkflowLibraryPage } from './useWorkflowLibraryPage';
 const mocks = vi.hoisted(() => ({
   href: vi.fn((path: string) => `/org/brand${path}`),
   push: vi.fn(),
-  isConnected: false,
-  isCapable: false,
   collectionScope: {
     brandId: 'brand-fud' as string | undefined,
     isReady: true,
@@ -43,13 +41,6 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
 vi.mock('next/navigation', () => ({
   usePathname: () => '/',
   useRouter: () => ({ push: mocks.push }),
-}));
-
-vi.mock('@/hooks/useCloudSession', () => ({
-  useCloudSession: () => ({
-    isConnected: mocks.isConnected,
-    isCapable: mocks.isCapable,
-  }),
 }));
 
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
