@@ -1,3 +1,4 @@
+import { uniqueViolation } from '@api/shared/testing/unique-violation.fixture';
 import { Prisma } from '@genfeedai/prisma';
 
 export type Row = Record<string, unknown>;
@@ -12,13 +13,16 @@ type Relation = {
   to: string;
 };
 
+/** A unique index, with its name or the rows it covers when a spec needs them. */
+type UniqueIndex = { columns: readonly string[]; index?: string; where?: Row };
+
 type InMemoryTablesOptions = {
   /** What the database fills in for a column left out of a new row, by table. */
   defaults?: Record<string, Row>;
   /** Relations by table, then by field. A table is named like its delegate. */
   relations?: Record<string, Record<string, Relation>>;
   /** Columns two rows of a table may not share. */
-  unique?: Record<string, string[]>;
+  unique?: Record<string, readonly string[] | UniqueIndex>;
 };
 
 type InMemoryPrismaOptions = {
@@ -52,13 +56,23 @@ const isNullMarker = (value: unknown): boolean =>
   value === Prisma.JsonNull ||
   value === Prisma.AnyNull;
 
+const isColumnList = (
+  key: readonly string[] | UniqueIndex,
+): key is readonly string[] => Array.isArray(key);
+
+/** What Prisma answers when the row of an update or delete is not there. */
+const recordNotFound = (name: string): Error =>
+  Object.assign(new Error(`No ${name} to update`), { code: 'P2025' });
+
 const comparable = (value: unknown): unknown =>
   value instanceof Date ? value.getTime() : value;
 
 const SCALAR_OPERATORS: ReadonlySet<string> = new Set([
+  'contains',
   'endsWith',
   'gt',
   'gte',
+  'has',
   'in',
   'lt',
   'lte',
@@ -90,6 +104,10 @@ function passes(value: unknown, operator: string, operand: unknown): boolean {
             passes(value, nested, nestedOperand),
           )
         : actual !== wanted;
+    case 'contains':
+      return String(actual).includes(String(wanted));
+    case 'has':
+      return (actual as unknown[]).includes(wanted);
     case 'in':
       return (operand as unknown[]).map(comparable).includes(actual);
     case 'notIn':
@@ -122,6 +140,10 @@ export function createInMemoryTables({
   unique = {},
 }: InMemoryTablesOptions = {}) {
   const tables = new Map<string, Row[]>();
+  const uniqueIndex = (name: string): UniqueIndex | undefined => {
+    const { [name]: key } = unique;
+    return key && isColumnList(key) ? { columns: key } : key;
+  };
   let created = 0;
   const table = (name: string): Row[] => {
     const known = tables.get(name);
@@ -159,21 +181,25 @@ export function createInMemoryTables({
         );
       if (field === 'OR')
         return (wanted as Row[]).some((part) => matches(name, row, part));
-      if (field === unique[name]?.join('_'))
+      if (field === uniqueIndex(name)?.columns.join('_'))
         return matches(name, row, wanted as Row);
       const relation = relations[name]?.[field];
       if (relation) return matchesRelation(relation, row, wanted);
       const value = row[field] ?? null;
       if (!isRow(wanted)) return comparable(value) === comparable(wanted);
-      const { path, ...operators } = wanted;
+      const { mode, path, ...operators } = wanted;
       const target = Array.isArray(path)
         ? (path as string[]).reduce<unknown>(
             (json, key) => (isRow(json) ? json[key] : undefined),
             value,
           )
         : value;
+      const fold = (text: unknown) =>
+        mode === 'insensitive' && typeof text === 'string'
+          ? text.toLowerCase()
+          : text;
       return Object.entries(operators).every(([operator, operand]) =>
-        passes(target, operator, operand),
+        passes(fold(target), operator, fold(operand)),
       );
     });
 
@@ -211,7 +237,8 @@ export function createInMemoryTables({
             .map((order) => compare(name, order, a, b))
             .find((result) => result !== 0) ?? 0,
       );
-    return found.slice(0, (args.take as number | undefined) ?? found.length);
+    const { skip = 0, take = found.length } = args as Record<string, number>;
+    return found.slice(skip, skip + take);
   };
 
   const countRelated = (name: string, row: Row, wanted: Row): Row =>
@@ -268,20 +295,24 @@ export function createInMemoryTables({
     return row;
   };
 
-  const assertUnique = (name: string, row: Row): void => {
-    const isTaken = table(name).some(
+  /** The other row that holds the unique columns of this one. */
+  const findTwin = (name: string, row: Row): Row | undefined => {
+    const key = uniqueIndex(name);
+    if (!key || !matches(name, row, key.where)) return undefined;
+    return table(name).find(
       (other) =>
         other !== row &&
-        unique[name]?.every(
+        matches(name, other, key.where) &&
+        key.columns.every(
           (field) =>
             row[field] != null &&
             comparable(other[field]) === comparable(row[field]),
         ),
     );
-    if (isTaken)
-      throw Object.assign(new Error('Unique constraint failed'), {
-        code: 'P2002',
-      });
+  };
+
+  const assertUnique = (name: string, row: Row): void => {
+    if (findTwin(name, row)) throw uniqueViolation(uniqueIndex(name)?.index);
   };
 
   const insert = (name: string, input: Row, log: UndoLog = []): Row => {
@@ -324,14 +355,14 @@ export function createInMemoryTables({
     return row;
   };
 
-  /** Writes related rows with their parent: a delete, update and insert list. */
+  /** Writes related rows with their parent: deletes, updates, upserts, inserts. */
   const writeRelated = (
     relation: Relation,
     row: Row,
     nested: Row,
     log: UndoLog,
   ): void => {
-    const { createMany, deleteMany, updateMany, ...others } = nested;
+    const { createMany, deleteMany, updateMany, upsert, ...others } = nested;
     const [unsupported] = Object.keys(others);
     if (unsupported) throw new Error(`Unsupported nested write ${unsupported}`);
     const name = relation.table;
@@ -349,13 +380,21 @@ export function createInMemoryTables({
     }
     for (const { data, where } of [updateMany ?? []].flat() as Row[])
       for (const other of related(where)) write(other, data as Row, log);
+    for (const { create, update, where } of [upsert ?? []].flat() as Row[]) {
+      const [known] = related(where);
+      if (known) write(known, update as Row, log);
+      else
+        insert(
+          name,
+          { ...(create as Row), ...parentColumns(relation, row) },
+          log,
+        );
+    }
     if (!isRow(createMany)) return;
     for (const child of createMany.data as Row[]) {
       const wanted: Row = { ...child, ...parentColumns(relation, row) };
-      const isKnown = table(name).some((other) =>
-        unique[name]?.every((field) => other[field] === wanted[field]),
-      );
-      if (!(createMany.skipDuplicates && isKnown)) insert(name, wanted, log);
+      if (!(createMany.skipDuplicates && findTwin(name, wanted)))
+        insert(name, wanted, log);
     }
   };
 
@@ -406,7 +445,7 @@ export function createInMemoryTables({
       findUniqueOrThrow: findOrThrow,
       update: async (args: Row) => {
         const [row] = find(args);
-        if (!row) throw new Error(`No ${name} to update`);
+        if (!row) throw recordNotFound(name);
         update([row], args.data as Row);
         return project(name, row, args);
       },
@@ -414,6 +453,12 @@ export function createInMemoryTables({
         const found = find(args);
         update(found, args.data as Row);
         return { count: found.length };
+      },
+      upsert: async (args: Row) => {
+        const [known] = find({ where: args.where });
+        if (known) update([known], args.update as Row);
+        const row = known ?? insert(name, args.create as Row, log);
+        return project(name, row, args);
       },
     };
   };

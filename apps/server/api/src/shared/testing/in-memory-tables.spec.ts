@@ -3,11 +3,12 @@ import {
   createInMemoryTables,
   type Row,
 } from '@api/shared/testing/in-memory-tables';
+import { uniqueViolationIndex } from '@api/shared/utils/unique-violation.util';
 
 vi.unmock('@genfeedai/prisma');
 
 type Queries = Record<
-  'create' | 'findMany' | 'update' | 'updateMany',
+  'create' | 'findMany' | 'update' | 'updateMany' | 'upsert',
   (args: Row) => Promise<unknown>
 >;
 type Client = {
@@ -35,7 +36,12 @@ function createWorld() {
       slug: id,
       ...columns,
     });
-  add('a', { channelId: 'channel-1', date: EARLY, status: 'accepted' });
+  add('a', {
+    channelId: 'channel-1',
+    date: EARLY,
+    status: 'accepted',
+    tags: ['new'],
+  });
   add('b', { channelId: null, date: LATE, status: 'attempting' });
   add('c', { channelId: null, date: null, status: null });
   const ids = async (args: Row) =>
@@ -54,18 +60,25 @@ describe('in-memory tables', () => {
     ['no related row, long form', { channel: { is: null } }, ['b', 'c']],
     ['the start of a text', { status: { startsWith: 'acc' } }, ['a']],
     ['the end of a text', { status: { endsWith: 'ting' } }, ['b']],
+    ['a part of a text', { status: { contains: 'ept' } }, ['a']],
+    [
+      'a part of a text in any case',
+      { status: { contains: 'EPT', mode: 'insensitive' } },
+      ['a'],
+    ],
+    ['a value in a list', { tags: { has: 'new' } }, ['a']],
     ['a related row', { channel: { is: { id: 'channel-1' } } }, ['a']],
   ])('finds the rows for %s', async (_name, where, expected) => {
     expect(await createWorld().ids({ where })).toEqual(expected);
   });
 
   it.each<[string, Row]>([
-    ['a filter', { status: { contains: 'x' } }],
-    ['a nested filter', { status: { not: { contains: 'x' } } }],
+    ['a filter', { status: { search: 'x' } }],
+    ['a nested filter', { status: { not: { search: 'x' } } }],
     ['a relation filter', { channel: { isNot: { id: 'channel-1' } } }],
     [
       'a nested filter on an empty value',
-      { id: 'c', status: { not: { contains: 'x' } } },
+      { id: 'c', status: { not: { search: 'x' } } },
     ],
   ])('refuses %s it does not know', async (_name, where) => {
     await expect(createWorld().ids({ where })).rejects.toThrow('Unsupported');
@@ -190,6 +203,79 @@ describe('in-memory tables', () => {
     await expect(update(prisma, { connect: [] })).rejects.toThrow(
       'Unsupported nested write connect',
     );
+  });
+
+  it('returns one page of the rows', async () => {
+    const page = { orderBy: { id: 'asc' }, skip: 1, take: 1 };
+    expect(await createWorld().ids(page)).toEqual(['b']);
+  });
+
+  it('says so when the row to update is not there', async () => {
+    const { prisma } = createWorld();
+    await expect(
+      prisma.post.update({ data: { slug: 'x' }, where: { id: 'none' } }),
+    ).rejects.toMatchObject({ code: 'P2025' });
+  });
+
+  it('names the broken unique index and counts only the rows it covers', async () => {
+    const tables = createInMemoryTables({
+      unique: {
+        post: {
+          columns: ['slug'],
+          index: 'post_slug_key',
+          where: { isDeleted: false },
+        },
+      },
+    });
+    tables.insert('post', { isDeleted: true, slug: 'a' });
+    tables.insert('post', { slug: 'a' });
+    tables.insert('post', { isDeleted: true, slug: 'a' });
+
+    let broken: unknown;
+    try {
+      tables.insert('post', { slug: 'a' });
+    } catch (error: unknown) {
+      broken = error;
+    }
+    expect(uniqueViolationIndex(broken)).toBe('post_slug_key');
+    expect(tables.table('post')).toHaveLength(3);
+  });
+
+  it('updates the row that is there and adds the one that is not', async () => {
+    const tables = createInMemoryTables({
+      relations: {
+        post: {
+          links: { from: 'id', isMany: true, table: 'link', to: 'postId' },
+        },
+      },
+      unique: { link: ['postId', 'url'] },
+    });
+    const prisma = createInMemoryPrisma(tables) as Client;
+    const save = (id: string, title: string) =>
+      prisma.post.upsert({
+        create: { id, title },
+        update: { title },
+        where: { id },
+      });
+    const link = (url: string) => ({
+      create: { hits: 1, url },
+      update: { hits: { increment: 1 } },
+      where: { postId_url: { postId: 'a', url } },
+    });
+
+    await save('a', 'First');
+    await save('a', 'Second');
+    for (const upsert of [[link('one')], [link('one'), link('two')]])
+      await prisma.post.update({
+        data: { links: { upsert } },
+        where: { id: 'a' },
+      });
+
+    expect(tables.table('post')).toMatchObject([{ id: 'a', title: 'Second' }]);
+    expect(tables.table('link')).toMatchObject([
+      { hits: 2, postId: 'a', url: 'one' },
+      { hits: 1, postId: 'a', url: 'two' },
+    ]);
   });
 
   it('takes back only the writes of the transaction that fails', async () => {
