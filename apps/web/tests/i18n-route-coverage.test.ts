@@ -90,7 +90,7 @@ const CATALOG_BOUNDARY_AREAS = new Map([
   ['AppDiscoveryCatalogBoundary', 'discovery'],
   ['AppLibraryCatalogBoundary', 'library'],
   ['AppPublishingCatalogBoundary', 'publishing'],
-  ['AppStudioCatalogBoundary', 'studio'],
+  ['AppStudioCatalogBoundary', 'storyboard'],
 ]);
 const MODALS = path.join(
   APP,
