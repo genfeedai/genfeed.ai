@@ -15,6 +15,8 @@ import type { Row } from '@api/shared/testing/in-memory-tables';
 import {
   ApiKeyScope,
   CredentialPlatform,
+  IngredientCategory,
+  PostCategory,
   PublishApprovalStatus,
   ReleaseStatus,
   TargetExecutionState,
@@ -22,7 +24,7 @@ import {
 
 vi.unmock('@genfeedai/prisma');
 
-const { FAILED, PUBLISHED, SCHEDULED } = TargetExecutionState;
+const { FAILED, PAUSED, PUBLISHED, SCHEDULED } = TargetExecutionState;
 const { POSTS_DRAFT, POSTS_PUBLISH, POSTS_SCHEDULE } = ApiKeyScope;
 
 const key = (...scopes: ApiKeyScope[]) => ({ isApiKey: true, scopes });
@@ -302,5 +304,139 @@ describe('PostGroupsService with an API key and on edits', () => {
       response: { title: 'Invalid channel target' },
     });
     expect(stored().flat()).toEqual([]);
+  });
+
+  it('pauses only the posts that did not go out when the release is paused', async () => {
+    const { id, posts } = await releaseWith(PUBLISHED, SCHEDULED);
+
+    await edit(id, { status: ReleaseStatus.PAUSED });
+
+    expect(posts.map((post) => post.targetExecutionState)).toEqual([
+      PUBLISHED,
+      PAUSED,
+    ]);
+  });
+
+  it('leaves the posts as they are when only the title changes', async () => {
+    const { id, posts } = await releaseWith(SCHEDULED);
+    // Not valid any more: a new title is no reason to check and fail it.
+    posts[0].description = 'a'.repeat(30_000);
+    const before = structuredClone(posts);
+
+    await edit(id, { title: 'New title' });
+
+    expect(world.row('postGroup', id).title).toBe('New title');
+    expect(posts).toEqual(before);
+  });
+
+  it.each([SCHEDULED, PUBLISHED])(
+    'keeps the text of a comment when the caption of a %s release changes',
+    async (state) => {
+      const { id } = await create(
+        scheduled({
+          attachments: [{ body: 'First comment', kind: 'comment' }],
+          targets: [dueTarget()],
+        }),
+      );
+      for (const post of world.rows('post')) post.targetExecutionState = state;
+
+      await edit(id, { baseContent: 'Edited caption' });
+
+      expect(world.rows('post').map(({ description }) => description)).toEqual([
+        'Edited caption',
+        'First comment',
+      ]);
+    },
+  );
+
+  it('fails only the post whose channel cannot take the new caption', async () => {
+    world.connect('cred-threads', { platform: CredentialPlatform.THREADS });
+    const { id } = await create(
+      scheduled({
+        targets: [
+          dueTarget({
+            credentialId: 'cred-threads',
+            platform: CredentialPlatform.THREADS,
+          }),
+          dueTarget(),
+        ],
+      }),
+    );
+    const [threads, x] = world.rows('post');
+
+    await edit(id, { baseContent: 'a'.repeat(501) });
+
+    expect(threads).toMatchObject({
+      targetError: { code: 'channel_target.caption_too_long' },
+      targetExecutionState: FAILED,
+    });
+    expect(x.targetExecutionState).toBe(SCHEDULED);
+    expect(approvedPosts(world)).toEqual([x.id]);
+  });
+
+  describe('when the media of a release change', () => {
+    const addMedia = (id: string, category = IngredientCategory.IMAGE) =>
+      world.seed('ingredient', { category, id, organizationId: ORG });
+    const media = (...ids: string[]) => ids.map((assetId) => ({ assetId }));
+    const mediaOf = (post: Row) =>
+      world
+        .rows('postIngredient')
+        .filter(({ postId }) => postId === post.id)
+        .sort((a, b) => Number(a.position) - Number(b.position))
+        .map(({ ingredientId }) => ingredientId);
+
+    it('gives the posts that did not go out the new media in their order', async () => {
+      const { id, posts } = await releaseWith(PUBLISHED, SCHEDULED);
+      addMedia('image-1');
+      addMedia('image-2');
+      addMedia('image-3');
+
+      await edit(id, { media: media('image-1', 'image-2') });
+      await edit(id, { media: media('image-3', 'image-1') });
+
+      expect(posts.map(mediaOf)).toEqual([[], ['image-3', 'image-1']]);
+      expect(posts.map(({ category }) => category)).toEqual([
+        PostCategory.TEXT,
+        PostCategory.IMAGE,
+      ]);
+      expect(posts[1].targetExecutionState).toBe(SCHEDULED);
+    });
+
+    it('makes a post without media a text post', async () => {
+      const { id, posts } = await releaseWith(SCHEDULED);
+      addMedia('image-1');
+      await edit(id, { media: media('image-1') });
+
+      await edit(id, { baseContent: 'Only text', media: [] });
+
+      expect(mediaOf(posts[0])).toEqual([]);
+      expect(posts[0].category).toBe(PostCategory.TEXT);
+    });
+
+    it('keeps a reel a reel while its media is a video', async () => {
+      const { id, posts } = await releaseWith(SCHEDULED);
+      posts[0].category = PostCategory.REEL;
+      addMedia('video-1', IngredientCategory.VIDEO);
+
+      await edit(id, { media: media('video-1') });
+
+      expect(posts[0].category).toBe(PostCategory.REEL);
+    });
+
+    it('keeps media deleted from the Library, but only on the release that has it', async () => {
+      const { id, posts } = await releaseWith(SCHEDULED);
+      addMedia('image-1');
+      addMedia('image-2');
+      await edit(id, { media: media('image-1') });
+      world.row('ingredient', 'image-1').isDeleted = true;
+
+      await edit(id, { media: media('image-1', 'image-2') });
+      expect(mediaOf(posts[0])).toEqual(['image-1', 'image-2']);
+
+      const other = await create(draft());
+      await expect(edit(other.id, { media: media('image-1') })).rejects.toThrow(
+        'Media image-1 not found',
+      );
+    });
   });
 });

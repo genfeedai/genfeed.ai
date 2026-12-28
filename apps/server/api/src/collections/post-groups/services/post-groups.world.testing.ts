@@ -99,6 +99,7 @@ const RELATIONS = {
     ingredientLinks: {
       from: 'id',
       isMany: true,
+      shared: ['organizationId'],
       table: 'postIngredient',
       to: 'postId',
     },
@@ -115,8 +116,17 @@ const RELATIONS = {
     },
     tags: { from: 'id', isMany: true, table: 'tag', to: 'postId' },
   },
+  ingredient: {
+    postLinks: {
+      from: 'id',
+      isMany: true,
+      table: 'postIngredient',
+      to: 'ingredientId',
+    },
+  },
   postIngredient: {
     ingredient: { from: 'ingredientId', table: 'ingredient', to: 'id' },
+    post: { from: 'postId', table: 'post', to: 'id' },
   },
 } as const;
 

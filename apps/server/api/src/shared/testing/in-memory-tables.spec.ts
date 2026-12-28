@@ -134,6 +134,64 @@ describe('in-memory tables', () => {
     ).rejects.toThrow('Unsupported nested write post.links');
   });
 
+  it('deletes, updates and adds the rows of a parent, and undoes all of it', async () => {
+    const tables = createInMemoryTables({
+      relations: {
+        post: {
+          links: {
+            from: 'id',
+            isMany: true,
+            shared: ['organizationId'],
+            table: 'link',
+            to: 'postId',
+          },
+        },
+      },
+      unique: { link: ['postId', 'url'] },
+    });
+    const prisma = createInMemoryPrisma(tables) as Client;
+    tables.insert('post', { id: 'a', organizationId: 'org-1' });
+    for (const [postId, url] of [
+      ['a', 'left'],
+      ['a', 'kept'],
+      ['b', 'left'],
+    ])
+      tables.insert('link', { position: 9, postId, url });
+    const links = () =>
+      tables
+        .table('link')
+        .map(({ position, postId, url }) => `${postId} ${url} ${position}`);
+    const update = (client: Client, nested: Row) =>
+      client.post.update({ data: { links: nested }, where: { id: 'a' } });
+    const replace = {
+      createMany: {
+        data: [
+          { position: 0, url: 'new' },
+          { position: 1, url: 'kept' },
+        ],
+        skipDuplicates: true,
+      },
+      deleteMany: { url: { notIn: ['new', 'kept'] } },
+      updateMany: [{ data: { position: 1 }, where: { url: 'kept' } }],
+    };
+
+    await expect(
+      prisma.$transaction(async (tx) => {
+        await update(tx, replace);
+        throw new Error('Stopped');
+      }),
+    ).rejects.toThrow('Stopped');
+    expect(links()).toEqual(['a left 9', 'a kept 9', 'b left 9']);
+
+    await update(prisma, replace);
+    expect(links()).toEqual(['a kept 1', 'b left 9', 'a new 0']);
+    expect(tables.table('link').at(-1)?.organizationId).toBe('org-1');
+
+    await expect(update(prisma, { connect: [] })).rejects.toThrow(
+      'Unsupported nested write connect',
+    );
+  });
+
   it('takes back only the writes of the transaction that fails', async () => {
     const { ids, prisma, tables } = createWorld();
 

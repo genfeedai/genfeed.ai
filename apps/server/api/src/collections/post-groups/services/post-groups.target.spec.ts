@@ -7,6 +7,7 @@ import {
 } from '@api/action-origin/youtube-app-only.testing';
 import {
   createPostGroupsWorld,
+  DUE,
   draft,
   MEMBER,
   NOW,
@@ -20,10 +21,12 @@ import {
   IngredientCategory,
   PostCategory,
   PostVisibility,
+  PublishApprovalStatus,
   ReleaseStatus,
   ReleaseTargetSource,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { BadRequestException } from '@nestjs/common';
 
 vi.unmock('@genfeedai/prisma');
 
@@ -172,6 +175,113 @@ describe('PostGroupsService reading and editing the posts of a release', () => {
         quoteTweetId: null,
         targetSettings: { replyPolicy: 'everyone' },
       });
+    });
+  });
+
+  describe('the approval of an edited post', () => {
+    const { PAUSED, SCHEDULED } = TargetExecutionState;
+    const { APPROVED, INVALIDATED } = PublishApprovalStatus;
+    // Only a member in the app approves a YouTube post.
+    const inApp = <Result>(run: () => Promise<Result>) =>
+      runWithActionOrigin(IN_APP_CALLERS[0][1], run);
+    const createScheduled = async () => {
+      const created = await createVideo(youtube());
+      await inApp(() =>
+        world.service.scheduleTarget(
+          ORG,
+          MEMBER,
+          created.id,
+          String(created.posts[0].id),
+          DUE,
+        ),
+      );
+      return created;
+    };
+    const makePrivate = ({
+      id,
+      posts,
+    }: {
+      id: string;
+      posts: readonly Row[];
+    }) =>
+      inApp(() =>
+        world.service.updateTarget(ORG, MEMBER, id, String(posts[0].id), {
+          visibility: PostVisibility.PRIVATE,
+        }),
+      );
+    const statuses = () =>
+      world.rows('publishApproval').map(({ status }) => status);
+    const refuse = (then: () => void = () => {}) => {
+      world.world.onPolicyCheck = async () => {
+        then();
+        throw new BadRequestException('Needs approval.');
+      };
+    };
+
+    it('is renewed when who may see it changes', async () => {
+      const created = await createScheduled();
+
+      await makePrivate(created);
+
+      expect(statuses()).toEqual([INVALIDATED, APPROVED]);
+      expect(world.rows('publishApproval')[1].id).toBe(
+        created.posts[0].publishApprovalId,
+      );
+      expect(created.posts[0].targetExecutionState).toBe(SCHEDULED);
+    });
+
+    it('stays when only its place in the list changes', async () => {
+      const { id, posts } = await createScheduled();
+      const before = structuredClone(world.rows('publishApproval'));
+
+      await world.service.updateTarget(ORG, MEMBER, id, String(posts[0].id), {
+        order: 2,
+      });
+
+      expect(posts[0].order).toBe(2);
+      expect(world.rows('publishApproval')).toEqual(before);
+    });
+
+    it('is dropped and not renewed for a paused post', async () => {
+      const created = await createScheduled();
+      created.posts[0].targetExecutionState = PAUSED;
+
+      await makePrivate(created);
+
+      expect(statuses()).toEqual([INVALIDATED]);
+    });
+
+    it('pauses the post and says why when it is refused', async () => {
+      const created = await createScheduled();
+      refuse();
+
+      await expect(makePrivate(created)).rejects.toThrow('Needs approval.');
+
+      expect(created.posts[0]).toMatchObject({
+        targetError: { message: 'Needs approval.' },
+        targetExecutionState: PAUSED,
+      });
+      expect(world.alerts).toMatchObject([{ userId: MEMBER }]);
+      expect(world.rows('activity').at(-1)).toMatchObject({
+        entityId: created.posts[0].id,
+        userId: MEMBER,
+      });
+      expect(statuses()).toEqual([INVALIDATED]);
+      const { statusTransitions } = world.row('postGroup', created.id);
+      expect((statusTransitions as Row[]).at(-1)).toMatchObject({
+        actorId: MEMBER,
+        reason: 'Re-approval of the edited channel target failed',
+        to: ReleaseStatus.PAUSED,
+      });
+    });
+
+    it('answers the refusal even when the post cannot be paused', async () => {
+      const created = await createScheduled();
+      refuse(() => {
+        created.posts[0].isDeleted = true;
+      });
+
+      await expect(makePrivate(created)).rejects.toThrow('Needs approval.');
     });
   });
 
