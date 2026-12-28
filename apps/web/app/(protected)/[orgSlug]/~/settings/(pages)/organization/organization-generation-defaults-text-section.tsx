@@ -54,6 +54,7 @@ const TEXT_ROWS = [
 export default function OrganizationGenerationDefaultsTextSection({
   textModelOptions,
   values,
+  isReadOnly,
   mixedFields,
   onChange,
 }: TextSectionProps) {
@@ -87,6 +88,7 @@ export default function OrganizationGenerationDefaultsTextSection({
               label={translate(labelKey)}
             >
               <Select
+                disabled={isReadOnly}
                 onValueChange={(value) =>
                   onChange(field, value === 'none' ? '' : value)
                 }

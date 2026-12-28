@@ -283,6 +283,7 @@ describe('API keys limited to some brands', () => {
         },
         { provide: PrismaService, useValue: fakePrisma },
         { provide: AssetIngestionService, useValue: { createUpload } },
+        { provide: RolesGuard, useValue: { canActivate: () => true } },
         {
           provide: LoggerService,
           useValue: {

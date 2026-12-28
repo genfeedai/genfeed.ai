@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { CreateAssetDto } from '@api/collections/assets/dto/create-asset.dto';
 import { CreateFromIngredientDto } from '@api/collections/assets/dto/create-from-ingredient.dto';
 import { AssetIngestionService } from '@api/collections/assets/services/asset-ingestion.service';
+import { assertCanManageOrganizationLogo } from '@api/collections/assets/utils/organization-logo-access.util';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -40,6 +41,7 @@ export class AssetsIngestionController {
   constructor(
     private readonly ingestionService: AssetIngestionService,
     readonly loggerService: LoggerService,
+    private readonly roles: RolesGuard,
   ) {}
 
   @RateLimit(RateLimitPresets.upload)
@@ -80,6 +82,7 @@ export class AssetsIngestionController {
     file: Express.Multer.File,
     @Body() uploadDto: CreateAssetDto,
   ): Promise<JsonApiSingleResponse> {
+    await assertCanManageOrganizationLogo(this.roles, request, user, uploadDto);
     const asset = await this.ingestionService.createUpload(
       user,
       file,

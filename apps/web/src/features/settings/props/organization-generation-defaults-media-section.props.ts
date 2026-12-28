@@ -4,6 +4,7 @@ import type { MediaDefaultField } from '@/features/settings/props/organization-g
 export type MediaSectionProps = {
   models: Readonly<Record<MediaDefaultField, readonly IModel[]>>;
   values: Readonly<Record<MediaDefaultField, string>>;
+  isReadOnly: boolean;
   mixedFields?: ReadonlySet<MediaDefaultField>;
   onChange: (field: MediaDefaultField, value: string) => void;
 };

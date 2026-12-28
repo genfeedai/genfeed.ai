@@ -93,6 +93,7 @@
     "lowCtr": "Mejorar el fragmento de búsqueda"
   },
   "settings": {
+    "adminOnly": "Solo los propietarios y administradores pueden cambiar estos ajustes.",
     "creditsBalance": {
       "marketplaceLabel": "Los miembros pueden comprar en el marketplace",
       "marketplaceDescription": "Los miembros gastan los créditos de este espacio sin pedir permiso. Si se desactiva, te envían una solicitud.",
