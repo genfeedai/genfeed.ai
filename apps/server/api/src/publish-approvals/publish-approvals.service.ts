@@ -25,7 +25,7 @@ import {
 } from '@api/publish-approvals/publish-approval-contract.codec';
 import type { IPublishApprovalHold } from '@api/publish-approvals/publish-approval-hold';
 import { digestPublishApprovalValue } from '@api/publish-approvals/publish-approval-integrity';
-import { invalidateObservedApproval } from '@api/publish-approvals/publish-approval-invalidation.util';
+import { invalidateActiveApprovals } from '@api/publish-approvals/publish-approval-invalidation.util';
 import {
   PUBLISH_EXECUTION_LEASE_MS,
   resetExpiredPublishExecution,
@@ -44,6 +44,7 @@ import {
 import { prepareApprovalMedia } from '@api/publish-approvals/publish-approval-media-preparer';
 import {
   ACTIVE_APPROVAL_STATUSES,
+  renewApproval,
   reuseApproval,
 } from '@api/publish-approvals/publish-approval-reuse';
 import { logApprovalTelemetry } from '@api/publish-approvals/publish-approval-telemetry';
@@ -265,7 +266,13 @@ export class PublishApprovalsService {
 
     const existing =
       (await findApprovalForScope()) as PublishApprovalRow | null;
-    if (existing) {
+    if (
+      existing &&
+      !canTransitionPublishApprovalStatus(
+        this.contractCodec.parseStatus(existing.status),
+        PublishApprovalStatus.APPROVED,
+      )
+    ) {
       const reused = await this.reuse(post, existing, params, mediaWarnings);
       // The stored approval carries the warnings from when its scope was first
       // approved. This attempt re-evaluated the same assets, so return the
@@ -276,10 +283,12 @@ export class PublishApprovalsService {
       );
     }
 
-    const id = randomUUID();
+    const id = existing?.id ?? randomUUID();
     const operationId = digestPublishApprovalValue({
       action: 'publish',
       approvalId: id,
+      // A renewed approval keeps its id; a run queued before must not match it.
+      attemptId: randomUUID(),
       artifactVersionPinId: versionPin.id,
       destinations,
     });
@@ -302,58 +311,51 @@ export class PublishApprovalsService {
             status: { in: [...ACTIVE_APPROVAL_STATUSES] },
           },
         })) as PublishApprovalRow[];
-        if (
-          active.some(
-            (prior) =>
-              this.contractCodec.parseStatus(prior.status) ===
-              PublishApprovalStatus.EXECUTING,
-          )
-        ) {
-          throw new ConflictException(
-            'Cannot replace a publish approval while provider execution is in flight.',
-          );
-        }
-        for (const prior of active) {
-          await invalidateObservedApproval(tx, this.contractCodec, prior, {
-            invalidatedAt: now,
-            invalidationReason: 'A different publish scope was approved.',
-            status: PublishApprovalStatus.INVALIDATED,
-            statusTransitions: this.contractCodec.toJson([
-              ...this.contractCodec.readTransitions(prior.statusTransitions),
-              this.contractCodec.transition(
-                this.contractCodec.parseStatus(prior.status),
-                PublishApprovalStatus.INVALIDATED,
-                params.actorUserId,
-                'A different publish scope was approved.',
-              ),
-            ]),
+        // Another request renewed this approval since it was read.
+        const renewed = active.find((prior) => prior.id === id);
+        if (renewed) {
+          return reuseApproval({
+            approval: renewed,
+            client: tx,
+            codec: this.contractCodec,
+            mediaWarnings,
+            params,
+            post,
           });
         }
+        await invalidateActiveApprovals(tx, this.contractCodec, active, {
+          actorId: params.actorUserId,
+          at: now,
+          inFlightMessage:
+            'Cannot replace a publish approval while provider execution is in flight.',
+          reason: 'A different publish scope was approved.',
+        });
 
-        const created = (await tx.publishApproval.create({
-          data: {
-            actorUserId: params.actorUserId,
-            artifactVersionPinId: versionPin.id,
-            brandId: post.brandId,
-            contextVersion: scope.contextVersion ?? null,
-            destinations: this.contractCodec.toJson(destinations),
-            id,
-            operationId,
-            organizationId: post.organizationId,
-            policy: this.contractCodec.toJson(input.policy),
-            postId: post.id,
-            provenance: this.contractCodec.toJson(
-              buildApprovalProvenance(
-                withMediaWarningProvenance(params.provenance, mediaWarnings),
-                params.actorUserId,
-              ),
+        const data = {
+          actorUserId: params.actorUserId,
+          artifactVersionPinId: versionPin.id,
+          brandId: post.brandId,
+          contextVersion: scope.contextVersion ?? null,
+          destinations: this.contractCodec.toJson(destinations),
+          id,
+          operationId,
+          organizationId: post.organizationId,
+          policy: this.contractCodec.toJson(input.policy),
+          postId: post.id,
+          provenance: this.contractCodec.toJson(
+            buildApprovalProvenance(
+              withMediaWarningProvenance(params.provenance, mediaWarnings),
+              params.actorUserId,
             ),
-            scheduleIntent: this.contractCodec.toJson(input.scheduleIntent),
-            scopeDigest,
-            status: PublishApprovalStatus.APPROVED,
-            statusTransitions: this.contractCodec.toJson([initialTransition]),
-          },
-        })) as PublishApprovalRow;
+          ),
+          scheduleIntent: this.contractCodec.toJson(input.scheduleIntent),
+          scopeDigest,
+          status: PublishApprovalStatus.APPROVED,
+          statusTransitions: this.contractCodec.toJson([initialTransition]),
+        };
+        const created: PublishApprovalRow = existing
+          ? await renewApproval(tx, this.contractCodec, existing, data)
+          : await tx.publishApproval.create({ data });
 
         await tx.post.update({
           data: {
@@ -370,10 +372,9 @@ export class PublishApprovalsService {
         ? await persistApproval(params.transaction)
         : await this.prisma.$transaction(persistApproval);
     } catch (error: unknown) {
-      if (
-        params.transaction ||
-        (error as { code?: unknown }).code !== 'P2002'
-      ) {
+      // P2002: stored first by another request; P2025: renewed first by one.
+      const { code } = error as { code?: unknown };
+      if (params.transaction || (code !== 'P2002' && code !== 'P2025')) {
         throw error;
       }
       const concurrentWinner =
@@ -638,33 +639,13 @@ export class PublishApprovalsService {
           status: { in: [...ACTIVE_APPROVAL_STATUSES] },
         },
       })) as PublishApprovalRow[];
-      if (
-        approvals.some(
-          (approval) =>
-            this.contractCodec.parseStatus(approval.status) ===
-            PublishApprovalStatus.EXECUTING,
-        )
-      ) {
-        throw new ConflictException(
+      await invalidateActiveApprovals(tx, this.contractCodec, approvals, {
+        actorId,
+        at: now,
+        inFlightMessage:
           'Cannot invalidate a publish approval while provider execution is in flight.',
-        );
-      }
-      for (const approval of approvals) {
-        await invalidateObservedApproval(tx, this.contractCodec, approval, {
-          invalidatedAt: now,
-          invalidationReason: reason,
-          status: PublishApprovalStatus.INVALIDATED,
-          statusTransitions: this.contractCodec.toJson([
-            ...this.contractCodec.readTransitions(approval.statusTransitions),
-            this.contractCodec.transition(
-              this.contractCodec.parseStatus(approval.status),
-              PublishApprovalStatus.INVALIDATED,
-              actorId,
-              reason,
-            ),
-          ]),
-        });
-      }
+        reason,
+      });
       // Clear every approval marker, not just the pin id: leaving
       // reviewDecision=APPROVED / reviewVersionPinId set lets the worker's
       // legacy-pin fallback enqueue a job without approval identities, which

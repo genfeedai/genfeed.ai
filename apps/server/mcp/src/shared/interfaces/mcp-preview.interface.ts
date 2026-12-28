@@ -5,6 +5,7 @@ import type {
   McpCardFact,
   McpCardGeneration,
   McpCardMetric,
+  McpCardPost,
   McpCardScheduleReview,
   McpCardView,
   McpOrganizationSwitcher,
@@ -90,7 +91,10 @@ export interface CardPreviewProps {
   /** A selection is on its way to the host; card actions wait for it. */
   isActionPending?: boolean;
   followUpState?: FollowUpState;
-  onAction(action: McpCardAction): void;
+  /** What was sent from each row of a list card, by row id. */
+  followUps?: ReadonlyMap<string, FollowUpState>;
+  /** `rowId` names the row of a list card the button belongs to. */
+  onAction(action: McpCardAction, rowId?: string): void;
 }
 interface SummaryMediaOptions {
   /** Fills a sized frame instead of keeping the file's own size. */
@@ -105,6 +109,16 @@ export interface GenerationSummaryProps
   generation: McpCardGeneration;
   renderMedia: SummaryCardProps['renderMedia'];
 }
+export interface PostListProps {
+  followUps?: ReadonlyMap<string, FollowUpState>;
+  isActionPending: boolean;
+  onAction(action: McpCardAction, rowId: string): void;
+  onResize(): void;
+  origins: readonly string[];
+  posts: McpCardPost[];
+  /** The control that opens a post, drawn by the card so it goes through the host. */
+  renderLink(url: string, label: string): ReactNode;
+}
 export interface SummaryCardProps {
   renderMedia(item: McpCard, options?: SummaryMediaOptions): ReactNode;
   item: McpCard;
@@ -112,7 +126,8 @@ export interface SummaryCardProps {
   isActionPending: boolean;
   isSelected: boolean;
   followUpState?: FollowUpState;
-  onAction(action: McpCardAction): void;
+  followUps?: ReadonlyMap<string, FollowUpState>;
+  onAction(action: McpCardAction, rowId?: string): void;
   /** The decision taken on a queued approval from this view, once it went through. */
   resolvedDecision?: McpApprovalDecision;
   when: string;

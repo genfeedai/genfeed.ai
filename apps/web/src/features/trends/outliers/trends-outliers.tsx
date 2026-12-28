@@ -16,6 +16,11 @@ import {
   type OutlierLibraryPostResponse,
   type OutlierLibraryTier,
 } from '@genfeedai/contracts/interfaces';
+import {
+  multipleBadge,
+  tierVariant,
+  viewsBadge,
+} from '@genfeedai/helpers/analytics/outlier-badges.helper';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
@@ -40,11 +45,6 @@ import { ExternalLink, TrendingUp } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
-import {
-  multipleBadge,
-  tierVariant,
-  viewsBadge,
-} from '@/features/analytics/outliers/outlier-badges';
 import { useOptionalDiscoveryRemix } from '@/features/research/remix/DiscoveryRemixProvider';
 import {
   useResearchQueryState,

@@ -6,7 +6,6 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from '@testing-library/react';
 import { createContext, type ReactNode, useContext } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -110,15 +109,13 @@ describe('AgentStrategyPublishToggles', () => {
   it('starts every configured platform in review while auto-publish is off', () => {
     renderCard(policy);
 
-    const progress = screen.getByRole('region', { name: 'Platform progress' });
-    expect(within(progress).getByText('LinkedIn')).toBeVisible();
-    expect(within(progress).getByText('0/5 approvals in a row')).toBeVisible();
-    expect(within(progress).getByText('Review required')).toBeVisible();
+    expect(screen.getByText('LinkedIn')).toBeVisible();
+    expect(screen.getByText('0/5 approvals in a row')).toBeVisible();
     expect(
-      screen.getByText('Auto-publish is off, so every draft waits for review.'),
+      screen.getByText('Every draft waits for your review.'),
     ).toBeVisible();
     expect(
-      screen.getByRole('checkbox', { name: 'Earn auto-publish per platform' }),
+      screen.getByRole('switch', { name: 'Earn auto-publish' }),
     ).not.toBeChecked();
   });
 
@@ -140,22 +137,28 @@ describe('AgentStrategyPublishToggles', () => {
       ['linkedin'],
     );
 
-    const rows = screen.getAllByRole('listitem');
-    expect(rows.map((row) => row.textContent)).toEqual([
-      'LinkedIn3/3 approvals in a rowPublishes on its own',
-      'Instagram1/3 approvals in a rowReview required',
-    ]);
+    expect(screen.getByText('3/3 approvals in a row')).toBeVisible();
+    expect(screen.getByText('Publishes on its own')).toBeVisible();
+    expect(screen.getByText('Instagram')).toBeVisible();
+    expect(screen.getByText('1/3 approvals in a row')).toBeVisible();
     expect(
-      screen.getByRole('progressbar', {
-        name: 'LinkedIn progress toward auto-publish',
-      }),
-    ).toBeVisible();
+      screen.getAllByText('Every draft waits for your review.'),
+    ).toHaveLength(1);
     expect(screen.queryByText('private-key')).not.toBeInTheDocument();
+  });
+
+  it('keeps a graduated platform in review while auto-publish is off', () => {
+    renderCard({
+      ...policy,
+      platformStates: {
+        linkedin: { approvalStreak: 5, autoPublishEnabled: true },
+      },
+    });
+
     expect(
-      screen.queryByText(
-        'Auto-publish is off, so every draft waits for review.',
-      ),
-    ).not.toBeInTheDocument();
+      screen.getByText('Every draft waits for your review.'),
+    ).toBeVisible();
+    expect(screen.queryByText('Publishes on its own')).not.toBeInTheDocument();
   });
 
   it('asks for a platform when the agent has none', () => {
@@ -169,9 +172,7 @@ describe('AgentStrategyPublishToggles', () => {
   it('persists the opt-in without touching recorded graduation', async () => {
     const onSaved = renderCard(policy);
 
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: 'Earn auto-publish per platform' }),
-    );
+    fireEvent.click(screen.getByRole('switch', { name: 'Earn auto-publish' }));
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
     expect(update).toHaveBeenCalledWith('agent-1', {
@@ -197,9 +198,7 @@ describe('AgentStrategyPublishToggles', () => {
     update.mockRejectedValue(new Error('offline'));
     const onSaved = renderCard(policy);
 
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: 'Earn auto-publish per platform' }),
-    );
+    fireEvent.click(screen.getByRole('switch', { name: 'Earn auto-publish' }));
 
     await waitFor(() =>
       expect(notifications.error).toHaveBeenCalledWith(
@@ -208,7 +207,7 @@ describe('AgentStrategyPublishToggles', () => {
     );
     expect(onSaved).not.toHaveBeenCalled();
     expect(
-      screen.getByRole('checkbox', { name: 'Earn auto-publish per platform' }),
+      screen.getByRole('switch', { name: 'Earn auto-publish' }),
     ).not.toBeChecked();
   });
 });

@@ -12,12 +12,18 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 const MAX_STORIES = 20;
-const CARD_STORIES = 4;
+const CARD_STORIES = 5;
 const NEWS_TIMEFRAMES: readonly NewsTimeframe[] = [
   Timeframe.H24,
   Timeframe.H72,
   Timeframe.D7,
 ];
+
+const TIMEFRAME_WORDS: Record<NewsTimeframe, string> = {
+  [Timeframe.H24]: '24 hours',
+  [Timeframe.H72]: '3 days',
+  [Timeframe.D7]: '7 days',
+};
 
 /** The Discovery > News list for an agent or an MCP client. Read-only. */
 @Traced()
@@ -101,18 +107,23 @@ export class AgentNewsToolHandler {
     const { totalItems } = radar.summary;
     return {
       id: `news-${brand.id}-${timeframe}`,
-      outcomeBullets: radar.items
+      items: radar.items
         .slice(0, CARD_STORIES)
-        .map(({ sourceName, title }) =>
-          [title, sourceName].filter(Boolean).join(' · '),
-        ),
+        .map(({ id, imageUrl, publishedAt, sourceName, title, url }) => ({
+          ...(publishedAt ? { date: publishedAt } : {}),
+          details: sourceName ? [sourceName] : [],
+          href: url,
+          id,
+          ...(imageUrl ? { imageUrl } : {}),
+          title,
+        })),
       primaryCta: { href: APP_ROUTES.DISCOVERY.NEWS, label: 'Open news' },
       status: 'completed' as const,
       summaryText:
         totalItems === 0
-          ? `No story for ${brand.label} in the last ${timeframe}. Open Discovery news to review its niche and feeds.`
-          : `Found ${totalItems} ${totalItems === 1 ? 'story' : 'stories'} for ${brand.label} in the last ${timeframe}. Open Discovery news to draft from one.`,
-      title: totalItems === 0 ? 'No news found' : 'News loaded',
+          ? `No story in the last ${TIMEFRAME_WORDS[timeframe]}. Open news to check the niche and feeds it reads.`
+          : `${totalItems} ${totalItems === 1 ? 'story' : 'stories'} in the last ${TIMEFRAME_WORDS[timeframe]}. Open news to draft from one.`,
+      title: `News for ${brand.label}`,
       type: 'completion_summary_card' as const,
     };
   }

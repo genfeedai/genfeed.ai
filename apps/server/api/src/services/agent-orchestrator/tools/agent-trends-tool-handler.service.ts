@@ -7,6 +7,7 @@ import {
 import { TREND_REFRESH_DATASETS } from '@api/collections/trends/services/modules/trend-refresh-health.service';
 import { TrendsService } from '@api/collections/trends/services/trends.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { toOutlierWorkedItem } from '@api/services/agent-orchestrator/tools/outlier-worked-item.util';
 import { formatPlatformLabel } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
@@ -14,7 +15,9 @@ import {
   DISCOVERY_TOPICS_HREF,
 } from '@genfeedai/contracts/constants';
 import {
+  type AgentPostListCardAction,
   type AgentToolResult,
+  type AgentWhatWorkedItem,
   CAPTION_OPENING_MIN_CREATORS,
   type NicheCaptionOpenings,
   OUTLIER_ACCOUNT_SIZES,
@@ -33,9 +36,18 @@ import { Injectable } from '@nestjs/common';
 
 const MAX_TRENDS = 20;
 const MAX_OUTLIERS = 10;
+/** What one card shows; its link opens the rest. */
+const MAX_CARD_POSTS = 5;
+const MAX_CARD_TOPICS = 6;
+const MAX_CARD_OPENINGS = 3;
 const OUTLIER_TIERS: readonly OutlierLibraryTier[] = ['outlier', 'breakout'];
 const TIMEFRAME_HOURS = { '24h': 24, '30d': 720, '7d': 168 } as const;
 type TrendsTimeframe = keyof typeof TIMEFRAME_HOURS;
+const TIMEFRAME_WORDS: Record<TrendsTimeframe, string> = {
+  '24h': '24 hours',
+  '30d': '30 days',
+  '7d': '7 days',
+};
 const TREND_PLATFORMS = TREND_REFRESH_DATASETS.filter(
   ({ dataset }) => dataset === 'trends',
 ).map(({ platform }) => platform);
@@ -43,6 +55,15 @@ const TREND_PLATFORMS = TREND_REFRESH_DATASETS.filter(
 type BrandNicheRead = BrandNiche & {
   trends: Awaited<ReturnType<TrendsService['getTrends']>>;
 };
+
+interface TrendsCardInput {
+  href: string;
+  openings: NicheCaptionOpenings | null;
+  platform: string | undefined;
+  posts: AgentWhatWorkedItem[];
+  timeframe: TrendsTimeframe;
+  topics: { platform: string; topic: string }[];
+}
 
 type TrendsScope =
   | { read: BrandNicheRead; relevance: 'brand' }
@@ -117,7 +138,7 @@ function readPage(value: unknown): number {
 }
 
 /**
- * Trends listing tool + summary card builder.
+ * Trends listing tool and its card: outlier posts first, then live topics.
  * Extracted from AgentToolExecutorService per #519.
  */
 @Traced()
@@ -192,7 +213,7 @@ export class AgentTrendsToolHandler {
         .sort()
         .at(-1) ?? null;
 
-    const { outlierHref, ...outliers } = await this.listOutliers(
+    const { cardPosts, outlierHref, ...outliers } = await this.listOutliers(
       platform,
       params,
       scope.relevance === 'brand' ? scope.read.matchTerms : [],
@@ -218,19 +239,18 @@ export class AgentTrendsToolHandler {
         trends,
       },
       nextActions: [
-        this.buildTrendsSummaryCard(
-          platform,
-          trends,
-          inWindow.length === 0 && newestUpdatedAt
-            ? { newestUpdatedAt, timeframe }
-            : undefined,
-          scope.relevance === 'brand' ? scope.read.brand.label : undefined,
-          outliers.captionOpenings,
-          outlierHref ??
-            (scope.relevance === 'market'
+        this.buildTrendsCard({
+          href: outlierHref
+            ? outlierHref
+            : scope.relevance === 'market'
               ? DISCOVERY_MARKET_TRENDS_HREF
-              : DISCOVERY_TOPICS_HREF),
-        ),
+              : DISCOVERY_TOPICS_HREF,
+          openings: outliers.captionOpenings,
+          platform,
+          posts: cardPosts,
+          timeframe,
+          topics: trends,
+        }),
       ],
       success: true,
     };
@@ -323,6 +343,7 @@ export class AgentTrendsToolHandler {
   ) {
     if (platform && !readOutlierPlatform(platform)) {
       return {
+        cardPosts: [],
         captionOpenings: null,
         captionOpeningsNote:
           'The outlier library does not cover this platform.',
@@ -379,7 +400,10 @@ export class AgentTrendsToolHandler {
     if (accountSize) filters.set('size', accountSize);
     if (postedBy) filters.set('postedBy', postedBy);
     return {
+      cardPosts: result.docs.slice(0, MAX_CARD_POSTS).map(toOutlierWorkedItem),
+      // Without a filter or a post to show, Trends opens on the live topics.
       outlierHref:
+        result.docs.length > 0 ||
         niche ||
         params.outlierNiche === 'all' ||
         tier ||
@@ -411,81 +435,43 @@ export class AgentTrendsToolHandler {
     };
   }
 
-  buildTrendsSummaryCard(
-    platform: string | undefined,
-    trends: Record<string, unknown>[],
-    staleCorpus?: { newestUpdatedAt: string; timeframe: string },
-    brandLabel?: string,
-    openings?: NicheCaptionOpenings | null,
-    href: string = DISCOVERY_TOPICS_HREF,
-  ) {
+  private buildTrendsCard({
+    href,
+    openings,
+    platform,
+    posts,
+    timeframe,
+    topics,
+  }: TrendsCardInput): AgentPostListCardAction {
     const platformLabel = formatPlatformLabel(platform);
-    const trendCount = trends.length;
-    const hasOpenings = Boolean(openings?.groups.length);
-    const label = platformLabel ? `${platformLabel} trends` : 'Trends';
-    const title =
-      trendCount > 0
-        ? `${label} loaded`
-        : hasOpenings
-          ? 'Caption openings'
-          : `${label} unavailable`;
-    const source = brandLabel ? ` for ${brandLabel}'s niche` : '';
-    const summaryText =
-      trendCount > 0
-        ? `Found ${trendCount} cached ${platformLabel ? `${platformLabel} ` : ''}topic${trendCount === 1 ? '' : 's'}${source}.`
-        : hasOpenings
-          ? 'No live topics matched. These caption openings recur across creators in the outlier library.'
-          : `No cached topics matched${source}. Open Trends to review filters and source coverage.`;
-
-    const outcomeBullets =
-      trendCount === 0
-        ? [
-            staleCorpus
-              ? `No trends were refreshed in the last ${staleCorpus.timeframe}; the newest cached trend is from ${staleCorpus.newestUpdatedAt}`
-              : `${platformLabel ? `${platformLabel} cached corpus` : 'Cached corpus'} returned 0 trends`,
-            'Live fetch fallback is disabled for this tool',
-          ]
-        : trends.slice(0, 4).map((trend) => {
-            const topic =
-              typeof trend.topic === 'string' && trend.topic.trim().length > 0
-                ? trend.topic.trim()
-                : typeof trend.name === 'string' && trend.name.trim().length > 0
-                  ? trend.name.trim()
-                  : 'Untitled trend';
-            const score =
-              typeof trend.score === 'number' && Number.isFinite(trend.score)
-                ? `score ${Math.round(trend.score)}`
-                : null;
-
-            return [topic, score]
-              .filter((value): value is string => Boolean(value))
-              .join(' · ');
-          });
-
+    const niche = openings?.niche;
+    const subject = [
+      niche ? ` in ${niche === 'ai' ? 'AI' : niche}` : '',
+      platformLabel ? ` on ${platformLabel}` : '',
+    ].join('');
     return {
-      id: `trends-${(platform ?? 'all').trim().toLowerCase() || 'all'}-${Date.now()}`,
-      outcomeBullets: [
-        ...(openings?.groups ?? [])
-          .slice(0, 3)
-          .map(
-            (group) =>
-              `${group.type} · ${group.creatorCount} creators · ${group.medianMultiple.toFixed(1)}x median`,
-          ),
-        ...(openings && !hasOpenings
-          ? [
-              `No caption opening type reached ${CAPTION_OPENING_MIN_CREATORS} distinct creators.`,
-            ]
-          : []),
-        ...(trendCount === 0 && hasOpenings ? [] : outcomeBullets),
-      ],
-      primaryCta: {
-        href,
-        label: 'Open trends',
-      },
-      status: 'completed' as const,
-      summaryText,
-      title,
-      type: 'completion_summary_card' as const,
+      description:
+        'Posts from the last 45 days that did far better than usual for the person who made them.',
+      emptyText:
+        topics.length > 0
+          ? `No post to show yet. These topics are moving${platformLabel ? ` on ${platformLabel}` : ''} now.`
+          : `Nothing new in the last ${TIMEFRAME_WORDS[timeframe]}. Open trends to change the niche or the platform.`,
+      id: `trends-${platform ?? 'all'}-${Date.now()}`,
+      openings: (openings?.groups ?? [])
+        .slice(0, MAX_CARD_OPENINGS)
+        .map(({ creatorCount, formula, medianMultiple }) => ({
+          creatorCount,
+          formula,
+          multiple: medianMultiple,
+        })),
+      posts,
+      primaryCta: { href, label: 'Open trends' },
+      title: `Trends${subject}`,
+      topics: topics.slice(0, MAX_CARD_TOPICS).map((topic) => ({
+        label: topic.topic,
+        platform: topic.platform,
+      })),
+      type: 'post_list_card',
     };
   }
 }

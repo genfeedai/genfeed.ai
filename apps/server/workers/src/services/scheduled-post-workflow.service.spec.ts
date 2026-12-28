@@ -640,11 +640,15 @@ describe('failure compensation', () => {
     return action({ input: { request, workflowError } });
   }
 
-  function eligiblePost(approval: { id: string; status: string }) {
+  function eligiblePost(approval: {
+    id: string;
+    operationId?: string;
+    status: string;
+  }) {
     return {
       id: 'post-1',
       organizationId: 'org-1',
-      publishApproval: approval,
+      publishApproval: { operationId: 'operation-1', ...approval },
       targetExecutionState: TargetExecutionState.PUBLISHING,
     };
   }
@@ -783,6 +787,22 @@ describe('failure compensation', () => {
       expect(h.deliveryService.failTerminalValidation).not.toHaveBeenCalled();
     },
   );
+
+  it('leaves the post alone when its approval was given again since', async () => {
+    const h = createHarness();
+    h.discoveryService.findEligiblePost.mockResolvedValue(
+      eligiblePost({
+        id: 'approval-1',
+        operationId: 'operation-2',
+        status: PublishApprovalStatus.APPROVED,
+      }),
+    );
+
+    const result = await fail(h.registeredActions);
+
+    expect(result).toEqual({ reason: 'not_eligible', skipped: true });
+    expect(h.deliveryService.failTerminalValidation).not.toHaveBeenCalled();
+  });
 
   it('leaves the post alone when its approval already published', async () => {
     const h = createHarness();

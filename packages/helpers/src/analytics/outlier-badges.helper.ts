@@ -1,12 +1,14 @@
 import type { OutlierLibraryTier } from '@genfeedai/contracts/interfaces';
 import {
-  BREAKOUT_THRESHOLD,
-  OUTLIER_THRESHOLD,
-} from '@genfeedai/helpers/analytics/outlier-multiple.helper';
-import {
   formatCompactNumber,
   formatOutlierMultiple,
-} from '@helpers/formatting/format/format.helper';
+} from '../formatting/format/format.helper';
+import {
+  BREAKOUT_THRESHOLD,
+  OUTLIER_THRESHOLD,
+} from './outlier-multiple.helper';
+
+/** Every surface that shows a post's multiple or views colours it here. */
 
 export function tierVariant(tier: OutlierLibraryTier): 'success' | 'info' {
   return tier === 'breakout' ? 'success' : 'info';

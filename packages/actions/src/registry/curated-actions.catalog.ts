@@ -148,7 +148,7 @@ export const CURATED_ACTION_CATALOG = [
     name: 'analyze_performance',
     surfaces: ['agent', 'mcp'],
     toolset: 'analytics',
-    uiActionType: 'analytics_snapshot_card',
+    uiActionType: 'post_list_card',
   },
   {
     annotationHint: 'destructive',
@@ -1403,7 +1403,7 @@ export const CURATED_ACTION_CATALOG = [
     name: 'get_trends',
     surfaces: ['agent', 'mcp'],
     toolset: 'insights',
-    uiActionType: 'trending_topics_card',
+    uiActionType: 'post_list_card',
   },
   {
     category: 'analytics',

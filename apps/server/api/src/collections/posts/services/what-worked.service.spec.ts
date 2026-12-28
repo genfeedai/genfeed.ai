@@ -251,6 +251,42 @@ describe('WhatWorkedService', () => {
     });
   });
 
+  it('gives a post without a view count its impressions, under their own name', async () => {
+    aggregation.getTopPerformingContent.mockResolvedValueOnce([
+      { ...top('p-text', 'twitter', 0), likes: 41 },
+    ]);
+    prisma.postAnalytics.findMany.mockResolvedValueOnce([
+      {
+        impressions: 31_200,
+        metricAvailability: { views: 'unavailable' },
+        postId: 'p-text',
+      },
+    ]);
+
+    const [item] = await service.readOwn(base);
+
+    expect(item).toMatchObject({
+      id: 'p-text',
+      impressions: 31_200,
+      likes: 41,
+    });
+    expect(item).not.toHaveProperty('views');
+  });
+
+  it('reads the faces of posts inside the organization only', async () => {
+    const faces = await service.readPostFaces('org-1', ['p-video', 'p-link']);
+
+    expect(faces.get('p-video')).toMatchObject({
+      media: { ingredientId: 'ing-v', kind: 'video' },
+    });
+    expect(faces.get('p-link')).toEqual({});
+    for (const { findMany } of [prisma.postIngredient, prisma.post]) {
+      expect(JSON.stringify(findMany.mock.calls[0][0].where)).toContain(
+        'org-1',
+      );
+    }
+  });
+
   it('keeps only the format asked for', async () => {
     const videos = await service.readOwn({ ...base, format: 'video' });
     expect(videos.map((item) => item.id)).toEqual(['p-video', 'p-tiktok']);
@@ -445,7 +481,11 @@ describe('WhatWorkedService', () => {
 
       const items = await service.readOwn(base);
 
-      expect(items[1]).toMatchObject({ id: 'sp-seen', likes: 10 });
+      expect(items[1]).toMatchObject({
+        id: 'sp-seen',
+        impressions: 4500,
+        likes: 10,
+      });
       expect(items[1]).not.toHaveProperty('views');
     });
 
