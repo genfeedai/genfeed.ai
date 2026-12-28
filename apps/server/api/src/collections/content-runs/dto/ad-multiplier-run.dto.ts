@@ -1,3 +1,4 @@
+import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import type { AdMultiplierSelection } from '@genfeedai/contracts/api-types/contracts/ad-multiplier-run.contract';
 import {
   CONTENT_LANGUAGES,
@@ -22,13 +23,12 @@ const INPUT_HASH_PATTERN = /^[a-f0-9]{64}$/;
 
 export class QuoteAdMultiplierDto {
   @ApiProperty()
-  @IsString()
-  @MaxLength(100)
+  @IsEntityId()
   sourceVideoId!: string;
 
   @ApiProperty({ type: [String] })
   @IsArray()
-  @IsString({ each: true })
+  @IsEntityId({ each: true })
   avatarImageIds!: string[];
 
   @ApiProperty()
@@ -64,13 +64,6 @@ export class StartAdMultiplierDto {
   @ApiProperty({ type: Object })
   @IsObject()
   selection!: AdMultiplierSelection;
-}
-
-export class ListAdMultiplierRunsDto {
-  @ApiProperty()
-  @IsString()
-  @MaxLength(100)
-  sourceVideoId!: string;
 }
 
 export class RetryAdMultiplierVersionDto {

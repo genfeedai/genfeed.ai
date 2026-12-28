@@ -1,11 +1,11 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import {
   KeepAdMultiplierVersionDto,
-  ListAdMultiplierRunsDto,
   QuoteAdMultiplierDto,
   RetryAdMultiplierVersionDto,
   StartAdMultiplierDto,
 } from '@api/collections/content-runs/dto/ad-multiplier-run.dto';
+import { AdMultiplierRunsQueryDto } from '@api/collections/content-runs/dto/ad-multiplier-runs-query.dto';
 import { AdMultiplierRunsService } from '@api/collections/content-runs/services/ad-multiplier-runs.service';
 import type { RequestWithContext as Request } from '@api/common/middleware/request-context.middleware';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
@@ -74,7 +74,7 @@ export class AdMultiplierRunsController {
     @Req() request: Request,
     @Param('brandId') brandId: string,
     @CurrentUser() user: User,
-    @Query() query: ListAdMultiplierRunsDto,
+    @Query() query: AdMultiplierRunsQueryDto,
   ) {
     return serializeCollection(request, AdMultiplierRunSerializer, {
       docs: await this.runs.list(user.organizationId, brandId, query),
