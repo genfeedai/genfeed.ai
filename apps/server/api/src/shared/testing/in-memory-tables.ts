@@ -26,8 +26,12 @@ type InMemoryTablesOptions = {
 };
 
 type InMemoryPrismaOptions = {
-  /** Client methods such as `$queryRaw`; the fake has no SQL engine. */
-  methods?: Row;
+  /**
+   * Client methods such as `$queryRaw`; the fake has no SQL engine. Given as a
+   * function, they get the client they belong to, so what they write through
+   * it is part of its transaction.
+   */
+  methods?: Row | ((client: unknown) => Row);
   /**
    * Runs before each query, as `post.findFirst`, and says whether the query is
    * part of a transaction; throw to make it fail.
@@ -188,7 +192,8 @@ export function createInMemoryTables({
         );
       if (field === 'OR')
         return (wanted as Row[]).some((part) => matches(name, row, part));
-      if (field === uniqueIndex(name)?.columns.join('_'))
+      const { columns: key = [] } = uniqueIndex(name) ?? {};
+      if (key.length > 1 && field === key.join('_'))
         return matches(name, row, wanted as Row);
       const relation = relations[name]?.[field];
       if (relation) return matchesRelation(relation, row, wanted);
@@ -244,8 +249,22 @@ export function createInMemoryTables({
             .map((order) => compare(name, order, a, b))
             .find((result) => result !== 0) ?? 0,
       );
-    const { skip = 0, take = found.length } = args as Record<string, number>;
-    return found.slice(skip, skip + take);
+    const distinct = args.distinct as string[] | undefined;
+    const kept = distinct
+      ? found.filter(
+          (row, index) =>
+            !found
+              .slice(0, index)
+              .some((earlier) =>
+                distinct.every(
+                  (field) =>
+                    comparable(earlier[field]) === comparable(row[field]),
+                ),
+              ),
+        )
+      : found;
+    const { skip = 0, take = kept.length } = args as Record<string, number>;
+    return kept.slice(skip, skip + take);
   };
 
   const countRelated = (name: string, row: Row, wanted: Row): Row =>
@@ -481,7 +500,7 @@ export function createInMemoryPrisma(
   tables: ReturnType<typeof createInMemoryTables>,
   { methods = {}, onQuery }: InMemoryPrismaOptions = {},
 ): unknown {
-  const createClient = (clientMethods: Row, log?: UndoLog): unknown => {
+  const createClient = (ownMethods: Row, log?: UndoLog): unknown => {
     const delegates = new Map<string, unknown>();
     const delegate = (name: string) => {
       const known = delegates.get(name);
@@ -498,12 +517,18 @@ export function createInMemoryPrisma(
       delegates.set(name, created);
       return created;
     };
-    return new Proxy(clientMethods, {
-      get: (known, name) => {
+    const known: Row = { ...ownMethods };
+    const client = new Proxy(known, {
+      get: (_target, name) => {
         if (typeof name !== 'string' || name === 'then') return undefined;
         return name in known ? known[name] : delegate(name);
       },
     });
+    Object.assign(
+      known,
+      typeof methods === 'function' ? methods(client) : methods,
+    );
+    return client;
   };
 
   let lastTransaction: Promise<unknown> = Promise.resolve();
@@ -512,7 +537,7 @@ export function createInMemoryPrisma(
       const run = lastTransaction.then(async () => {
         const log: UndoLog = [];
         try {
-          return await work(createClient(methods, log));
+          return await work(createClient({}, log));
         } catch (error: unknown) {
           undoAll(log);
           throw error;
@@ -521,6 +546,5 @@ export function createInMemoryPrisma(
       lastTransaction = run.catch(() => undefined);
       return run;
     },
-    ...methods,
   });
 }
