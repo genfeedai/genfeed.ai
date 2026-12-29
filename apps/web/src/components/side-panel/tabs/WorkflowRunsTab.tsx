@@ -1,6 +1,6 @@
 'use client';
 
-import WorkflowExecutionCards from '@app/(protected)/[orgSlug]/[brandSlug]/automation/runs/ActiveRunsPanel';
+import RunHistoryList from '@app/(protected)/[orgSlug]/[brandSlug]/automation/runs/RunHistoryList';
 import { AppAutomationCatalogBoundary } from '@app-i18n/AppGlobalModalIntlBoundary';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
@@ -34,7 +34,7 @@ export default function WorkflowRunsTab() {
       }}
     >
       <AppAutomationCatalogBoundary>
-        <WorkflowExecutionCards executions={executions} />
+        <RunHistoryList executions={executions} isCompact isLoading={false} />
       </AppAutomationCatalogBoundary>
     </SidePanelList>
   );

@@ -25,7 +25,8 @@ const SETTINGS: Record<string, string> = {
   REPLICATE_MODELS_TRAINER: `replicate/fast-flux-trainer:${TRAINER_VERSION}`,
 };
 
-type Answer = [status: number, body: unknown];
+/** A status with its body, or the error of a connection that broke. */
+type Answer = [status: number, body: unknown] | Error;
 
 /** Replicate, giving these answers in order. */
 function createWorld(...answers: Answer[]) {
@@ -38,6 +39,7 @@ function createWorld(...answers: Answer[]) {
     });
     const answer = answers.shift();
     if (!answer) throw new Error('Replicate was asked once too often');
+    if (answer instanceof Error) throw answer;
     return Response.json(answer[1], { status: answer[0] });
   });
   const config = asConfigService({ get: (key: string) => SETTINGS[key] });
@@ -124,6 +126,34 @@ describe('Replicate over HTTP', () => {
         statusCode: 422,
       });
       expect(world.requests).toHaveLength(1);
+    });
+
+    it.each([
+      ['with our key', undefined],
+      ['with the key of a customer', 'customer-key'],
+    ])(
+      '%s is sent once when the connection breaks, as it may have started',
+      async (_case, key) => {
+        const world = createWorld(new TypeError('fetch failed'));
+
+        await expect(
+          world.service.runModel('owner/model', input, key),
+        ).rejects.toThrow('fetch failed');
+
+        expect(world.requests).toHaveLength(1);
+      },
+    );
+
+    it('is looked up again when the connection breaks', async () => {
+      const prediction = { id: 'pred-1', status: 'processing' };
+      const world = createWorld(new TypeError('fetch failed'), [
+        200,
+        prediction,
+      ]);
+
+      await expect(world.service.getPrediction('pred-1')).resolves.toEqual(
+        prediction,
+      );
     });
 
     it('can be looked up', async () => {

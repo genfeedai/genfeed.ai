@@ -9,6 +9,12 @@ import { useEffect, useMemo } from 'react';
 const BATCH_SIZE = 50;
 const EMPTY_INGREDIENTS = new Map<string, IIngredient>();
 
+interface IngredientLookup {
+  ingredients: Map<string, IIngredient>;
+  /** The first answer for these ids is still on its way. */
+  isLoading: boolean;
+}
+
 function createIngredientsService(token: string): IngredientsService {
   return IngredientsService.getInstance(token);
 }
@@ -23,9 +29,9 @@ function createIngredientsService(token: string): IngredientsService {
  * loads, the images already read for this viewer stay on screen. A surface
  * opened over another one starts from the images that one already read.
  */
-export function useIngredientsById(
+export function useIngredientLookup(
   ingredientIds: readonly string[],
-): Map<string, IIngredient> {
+): IngredientLookup {
   const queryClient = useQueryClient();
   const { orgId, userId } = useAuthIdentity();
   const ids = useMemo(
@@ -86,5 +92,15 @@ export function useIngredientsById(
     return found;
   }, [ids, isWaiting, queryClient, viewerScope]);
 
-  return (hasIds ? query.data : undefined) ?? alreadyRead;
+  return {
+    ingredients: (hasIds ? query.data : undefined) ?? alreadyRead,
+    isLoading: isWaiting && !error,
+  };
+}
+
+/** `useIngredientLookup` for surfaces that show nothing while they load. */
+export function useIngredientsById(
+  ingredientIds: readonly string[],
+): Map<string, IIngredient> {
+  return useIngredientLookup(ingredientIds).ingredients;
 }

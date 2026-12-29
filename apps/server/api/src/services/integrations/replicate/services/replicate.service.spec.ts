@@ -88,6 +88,9 @@ function createHarness(
   };
 }
 
+/** The options of a client: its key, and the fetch that sends a write once. */
+const clientWith = (auth: string) => ({ auth, fetch: expect.any(Function) });
+
 describe('ReplicateService', () => {
   it.each([undefined, '', '   '])(
     'rejects an unconfigured image provider before submission: %j',
@@ -123,7 +126,7 @@ describe('ReplicateService', () => {
     ).resolves.toBe('pred-1');
     expect(onSubmissionStarted).toHaveBeenCalledOnce();
     expect(predictionsCreate).toHaveBeenCalledOnce();
-    expect(constructed.at(-1)).toEqual({ auth: 'organization-key' });
+    expect(constructed.at(-1)).toEqual(clientWith('organization-key'));
   });
 
   beforeEach(() => {
@@ -163,7 +166,7 @@ describe('ReplicateService', () => {
         output_format: 'wav',
       },
     });
-    expect(constructed.at(-1)).toEqual({ auth: 'organization-key' });
+    expect(constructed.at(-1)).toEqual(clientWith('organization-key'));
   });
 
   it('rejects failed or malformed background separation instead of returning a vocal stem', async () => {
@@ -204,7 +207,7 @@ describe('ReplicateService', () => {
       createHarness();
 
       expect(Replicate).toHaveBeenCalledTimes(1);
-      expect(constructed[0]).toEqual({ auth: 'env-key' });
+      expect(constructed[0]).toEqual(clientWith('env-key'));
     });
   });
 
@@ -313,7 +316,7 @@ describe('ReplicateService', () => {
         'continuation/1',
       );
 
-      expect(constructed.at(-1)).toEqual({ auth: 'org-replicate-key' });
+      expect(constructed.at(-1)).toEqual(clientWith('org-replicate-key'));
       expect(predictionsCreate.mock.calls[0][0]).not.toHaveProperty('webhook');
     });
 
@@ -348,7 +351,7 @@ describe('ReplicateService', () => {
 
       await service.runModel('owner/model', {}, 'byok-key');
 
-      expect(constructed).toEqual([{ auth: 'byok-key' }]);
+      expect(constructed).toEqual([clientWith('byok-key')]);
     });
 
     it('logs and rethrows a prediction failure', async () => {
@@ -567,7 +570,7 @@ describe('ReplicateService', () => {
       });
       expect(trainingsGet).toHaveBeenCalledExactlyOnceWith('train-1');
       expect(predictionsGet).not.toHaveBeenCalled();
-      expect(constructed).toEqual([{ auth: 'env-key' }]);
+      expect(constructed).toEqual([clientWith('env-key')]);
     });
 
     it('uses a request-local override and preserves the configured client', async () => {
@@ -575,8 +578,8 @@ describe('ReplicateService', () => {
       await service.getTraining('train-1', 'organization-key');
       await service.getTraining('train-1');
       expect(constructed).toEqual([
-        { auth: 'env-key' },
-        { auth: 'organization-key' },
+        clientWith('env-key'),
+        clientWith('organization-key'),
       ]);
       expect(trainingsGet).toHaveBeenCalledTimes(2);
     });
@@ -658,7 +661,7 @@ describe('ReplicateService', () => {
         'org-replicate-key',
       );
 
-      expect(constructed.at(-1)).toEqual({ auth: 'org-replicate-key' });
+      expect(constructed.at(-1)).toEqual(clientWith('org-replicate-key'));
       expect(trainingsCreate.mock.calls[0][3]).not.toHaveProperty('webhook');
     });
 

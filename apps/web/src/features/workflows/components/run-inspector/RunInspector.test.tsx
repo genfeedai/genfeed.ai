@@ -41,8 +41,13 @@ vi.mock(
 );
 
 vi.mock('@/hooks/media/use-ingredients-by-id', () => ({
-  useIngredientsById: () =>
-    new Map([['video-1', { id: 'video-1', metadataLabel: 'Podcast teaser' }]]),
+  useIngredientLookup: () => ({
+    ingredients: new Map([
+      ['video-1', { id: 'video-1', metadataLabel: 'Podcast teaser' }],
+    ]),
+    isLoading: false,
+  }),
+  useIngredientsById: () => new Map(),
 }));
 
 vi.mock(
@@ -148,7 +153,7 @@ describe('RunInspector', () => {
 
   it('links each media the run made to its asset in the Library', async () => {
     mocks.service.listExecutionOutputs.mockResolvedValue([
-      { category: 'VIDEO', id: 'video-1' },
+      { category: 'VIDEO', id: 'video-1', isDeleted: false, nodeIds: [] },
     ]);
     renderInspector();
 

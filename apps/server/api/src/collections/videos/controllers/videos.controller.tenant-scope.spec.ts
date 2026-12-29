@@ -228,7 +228,7 @@ describe('video records read with a brand-limited key', () => {
           video.id === where.id &&
           (!where.brandId || where.brandId.in.includes(video.brandId)),
       ) ?? null;
-    const remove = vi.fn().mockImplementation(async (id: string) => ({ id }));
+    const deletedIds: string[] = [];
     const controller = Object.create(
       VideosController.prototype,
     ) as VideosController;
@@ -241,11 +241,14 @@ describe('video records read with a brand-limited key', () => {
           docs: [find(where)].filter(Boolean),
         }),
         findOne: async (where: VideoWhere) => find(where),
-        remove,
+        softDeleteOneScoped: async ({ id }: { id: string }) => {
+          deletedIds.push(id);
+          return { id };
+        },
       },
       votesService: { findOneSelect: async () => null },
     });
-    return { controller, remove };
+    return { controller, deletedIds };
   }
 
   it('returns a video of an allowed brand and hides one of another brand', async () => {
@@ -285,16 +288,16 @@ describe('video records read with a brand-limited key', () => {
   });
 
   it('deletes only videos of an allowed brand', async () => {
-    const { controller, remove } = setup();
+    const { controller, deletedIds } = setup();
     const request = tenantReadRequest(limitedKey);
 
     await expect(
       controller.remove(request, otherBrandVideo.id, limitedKey),
     ).rejects.toMatchObject({ status: 404 });
-    expect(remove).not.toHaveBeenCalled();
+    expect(deletedIds).toEqual([]);
 
     await controller.remove(request, ownVideo.id, limitedKey);
-    expect(remove).toHaveBeenCalledWith(ownVideo.id);
+    expect(deletedIds).toEqual([ownVideo.id]);
   });
 
   it('never answers a limited key from the cached read of another caller', () => {

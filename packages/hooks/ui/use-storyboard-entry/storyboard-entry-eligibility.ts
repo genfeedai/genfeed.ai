@@ -8,7 +8,9 @@ import type { IIngredient } from '@genfeedai/contracts/interfaces';
 export function isStoryboardEntryAsset(ingredient: IIngredient): boolean {
   return (
     !ingredient.isDeleted &&
-    ingredient.scope === AssetScope.USER &&
+    [AssetScope.USER, AssetScope.BRAND].includes(
+      ingredient.scope ?? AssetScope.USER,
+    ) &&
     INGREDIENT_READY_STATUSES.includes(ingredient.status) &&
     [
       IngredientCategory.IMAGE,

@@ -88,7 +88,7 @@ test.describe('Runs calendar', () => {
   test('shows past runs, then every upcoming one, and opens each', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(runsPath);
+    await authenticatedPage.goto(`${runsPath}?view=week`);
 
     const failed = authenticatedPage
       .locator('.gen-calendar-event')
@@ -123,23 +123,32 @@ test.describe('Runs calendar', () => {
     ).toBeVisible();
   });
 
-  test('switches between the calendar views and the two lists', async ({
+  test('opens on the list and switches to the calendar and back', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.goto(runsPath);
     await expect(
-      authenticatedPage.getByText('Podcast clips').first(),
+      authenticatedPage
+        .getByRole('table', { exact: true, name: 'Planned' })
+        .getByText('Clip to Reel'),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole('table', {
+        exact: true,
+        name: 'Recent runs',
+      }),
     ).toBeVisible();
 
-    for (const [from, to, view] of [
-      ['Week', 'Month', 'month'],
-      ['Month', 'Day', 'day'],
+    for (const [name, view, current] of [
+      ['Calendar', 'week', 'List'],
+      ['Month', 'month', 'Week'],
+      ['Day', 'day', 'Month'],
     ]) {
       await authenticatedPage
-        .getByRole('button', { name: new RegExp(`: ${from}$`) })
+        .getByRole('button', { exact: true, name: `View: ${current}` })
         .click();
       await authenticatedPage
-        .getByRole('menuitemradio', { exact: true, name: to })
+        .getByRole('menuitemradio', { exact: true, name })
         .click();
       await expect(authenticatedPage).toHaveURL(new RegExp(`view=${view}$`));
       await expect(
@@ -147,9 +156,11 @@ test.describe('Runs calendar', () => {
       ).toBeVisible();
     }
 
-    await authenticatedPage.getByRole('button', { name: /: Day$/ }).click();
     await authenticatedPage
-      .getByRole('menuitemradio', { name: 'Run history' })
+      .getByRole('button', { exact: true, name: 'View: Calendar' })
+      .click();
+    await authenticatedPage
+      .getByRole('menuitemradio', { exact: true, name: 'List' })
       .click();
     await expect(
       authenticatedPage.getByRole('table', {

@@ -87,6 +87,7 @@ describe('Ingredients operations registered HTTP boundary', () => {
   let app: INestApplication;
   let rows: AssetRow[];
   let service: IngredientsService;
+  let memberRole: MemberRole;
   const findMany = vi.fn();
   const findMember = vi.fn();
   const updateMany = vi.fn();
@@ -105,6 +106,7 @@ describe('Ingredients operations registered HTTP boundary', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     rows = [asset(ingredientId)];
+    memberRole = MemberRole.CREATOR;
     findMember.mockResolvedValue({
       id: 'membership',
       role: { key: MemberRole.CREATOR },
@@ -193,7 +195,12 @@ describe('Ingredients operations registered HTTP boundary', () => {
         AssetAccessGuard,
         {
           provide: PrismaService,
-          useValue: { ingredient: { findMany, updateMany } },
+          useValue: {
+            ingredient: { findMany, updateMany },
+            member: {
+              findFirst: async () => ({ role: { key: memberRole } }),
+            },
+          },
         },
         { provide: ConfigService, useValue: config },
         {
@@ -259,64 +266,76 @@ describe('Ingredients operations registered HTTP boundary', () => {
     await app?.close();
   });
 
-  it('deletes editable live assets only within the active organization through the real service', async () => {
-    const privateId = testId('ingredient', 3);
-    const foreignId = testId('ingredient', 4);
-    const deletedId = testId('ingredient', 5);
-    const otherBrandId = testId('ingredient', 6);
-    const sharedId = testId('ingredient', 7);
-    rows.push(
-      asset(privateId, { userId: testId('user', 2) }),
-      asset(foreignId, { organizationId: testId('org', 2) }),
-      asset(deletedId, { isDeleted: true }),
-      asset(otherBrandId, {
-        scope: AssetScope.BRAND,
-        brandId: testId('brand', 2),
-        userId: testId('user', 2),
-      }),
-      asset(sharedId, {
-        scope: AssetScope.ORGANIZATION,
-        userId: testId('user', 2),
-      }),
-    );
-    const ids = [
-      ingredientId,
-      privateId,
-      foreignId,
-      deletedId,
-      otherBrandId,
-      sharedId,
-      'missing',
-    ];
-    const response = await request(app.getHttpServer())
-      .delete('/ingredients')
-      .send(IngredientBulkDeleteSerializer.serialize({ ids }))
-      .expect(200);
-    expect(response.body.deleted).toEqual([ingredientId, sharedId]);
-    expect(response.body.failed).toEqual([
-      privateId,
-      foreignId,
-      deletedId,
-      otherBrandId,
-      'missing',
-    ]);
-    expect(rows.find((row) => row.id === foreignId)?.isDeleted).toBe(false);
-    expect(rows.find((row) => row.id === privateId)?.isDeleted).toBe(false);
-    expect(findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { id: { in: ids }, organizationId, isDeleted: false },
-      }),
-    );
-    expect(updateMany).toHaveBeenCalledWith({
-      data: { isDeleted: true },
-      where: {
-        id: { in: [ingredientId, sharedId] },
-        organizationId,
-        isDeleted: false,
-      },
-    });
-    expect(invalidateByTags).toHaveBeenCalledWith(['ingredients']);
-  });
+  it.each([
+    { deletesShared: false, role: MemberRole.CREATOR },
+    { deletesShared: true, role: MemberRole.ADMIN },
+  ])(
+    'deletes live assets the $role may manage, only within the active organization',
+    async ({ deletesShared, role }) => {
+      memberRole = role;
+      const privateId = testId('ingredient', 3);
+      const foreignId = testId('ingredient', 4);
+      const deletedId = testId('ingredient', 5);
+      const otherBrandId = testId('ingredient', 6);
+      const sharedId = testId('ingredient', 7);
+      rows.push(
+        asset(privateId, { userId: testId('user', 2) }),
+        asset(foreignId, { organizationId: testId('org', 2) }),
+        asset(deletedId, { isDeleted: true }),
+        asset(otherBrandId, {
+          scope: AssetScope.BRAND,
+          brandId: testId('brand', 2),
+          userId: testId('user', 2),
+        }),
+        asset(sharedId, {
+          scope: AssetScope.ORGANIZATION,
+          userId: testId('user', 2),
+        }),
+      );
+      const ids = [
+        ingredientId,
+        privateId,
+        foreignId,
+        deletedId,
+        otherBrandId,
+        sharedId,
+        'missing',
+      ];
+      const deleted = deletesShared ? [ingredientId, sharedId] : [ingredientId];
+      const response = await request(app.getHttpServer())
+        .delete('/ingredients')
+        .send(IngredientBulkDeleteSerializer.serialize({ ids }))
+        .expect(200);
+      expect(response.body.deleted).toEqual(deleted);
+      expect(response.body.failed).toEqual([
+        privateId,
+        foreignId,
+        deletedId,
+        otherBrandId,
+        ...(deletesShared ? [] : [sharedId]),
+        'missing',
+      ]);
+      expect(rows.find((row) => row.id === sharedId)?.isDeleted).toBe(
+        deletesShared,
+      );
+      expect(rows.find((row) => row.id === foreignId)?.isDeleted).toBe(false);
+      expect(rows.find((row) => row.id === privateId)?.isDeleted).toBe(false);
+      expect(findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: { in: ids }, organizationId, isDeleted: false },
+        }),
+      );
+      expect(updateMany).toHaveBeenCalledWith({
+        data: { isDeleted: true },
+        where: {
+          id: { in: deleted },
+          organizationId,
+          isDeleted: false,
+        },
+      });
+      expect(invalidateByTags).toHaveBeenCalledWith(['ingredients']);
+    },
+  );
 
   it('restores editable trashed assets only within the active organization', async () => {
     const trashedId = testId('ingredient', 3);
