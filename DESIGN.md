@@ -794,6 +794,14 @@ and switcher rows, use `focusRingInsetClassName` instead. Primitives already
 apply it, so a call site never hand-rolls `focus:ring-*` or an outline offset.
 `check:design-system` flags `off-contract-focus-ring`.
 
+## Screen rules
+
+- Build from the shared components in `packages/ui` and the blocks nearby screens already use. If one
+  is missing, add it there, not inside a feature.
+- One modal at a time. A further step replaces the modal's content and has a Back button.
+- No cards or boxes inside boxes, and no two tables of the same records on one page.
+- Compare the finished screen with a neighbouring one before opening the PR.
+
 ## Components
 
 Standalone MCP previews bundle the existing shared React components and shared
