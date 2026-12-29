@@ -23,8 +23,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/web/src/features/analytics/posts-list/posts-content.test.tsx',
   // keep: The scroll is the behaviour: scrollIntoView is the DOM effect, and jsdom has no layout to read back.
   'apps/web/src/features/settings/search/use-settings-navigation.test.ts',
-  'apps/web/src/components/analytics/AnalyticsOrganizationSync.test.tsx',
-  'apps/web/src/components/analytics/AnalyticsPublicRouteSync.test.tsx',
   'apps/web/src/features/agents/campaigns/AgentCampaignNewPage.test.tsx',
   'apps/web/src/features/studio/playground/hooks/useStudioPendingPreviews.test.ts',
   'apps/web/src/features/studio/playground/hooks/useStudioPlaygroundDraft.test.ts',
@@ -32,7 +30,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/web/src/features/trends/list/components/HookRemixModal.test.tsx',
   // keep: The analytics event is the behaviour: which event is emitted, and when.
   'apps/web/src/lib/analytics/workflow-run-tracker.test.ts',
-  'apps/web/src/lib/api/workflows.test.ts',
   'apps/docs/tests/posthog-client.test.ts',
   'apps/extension/tests/background-action-routing.test.ts',
   'apps/extension/tests/content-publication-lifecycle.test.ts',
@@ -203,18 +200,11 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/web/src/hooks/auth/use-platform-oauth-connect/use-platform-oauth-connect.test.ts',
   // keep: Which ids are sent to the delete and retry APIs, and when the list refreshes, are the behaviour.
   'apps/web/src/hooks/data/ingredients/use-ingredients-list/use-failed-ingredient-recovery.test.ts',
-  'apps/web/src/features/ingredients/hooks/use-ingredients-list/use-ingredients-actions.test.ts',
-  'apps/web/src/features/posts/hooks/use-post-detail/use-post-detail-actions.test.ts',
-  'apps/web/src/features/posts/hooks/use-post-detail/use-post-detail-media.test.ts',
-  'apps/web/src/features/posts/hooks/use-post-detail/use-post-detail-thread.test.ts',
-  'apps/web/src/hooks/prompt-bar/use-prompt-bar-sync/use-prompt-bar-sync.test.ts',
   'packages/hooks/ui/ingredient/use-enhance-upscale/use-enhance-upscale.test.ts',
   // keep: The hook returns no data; each action's contract is the service call it issues (patch status, upscale, clone, extend admission).
   'packages/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions.test.ts',
-  'apps/web/src/features/ingredients/hooks/use-ingredient-metadata/use-ingredient-metadata.test.ts',
   // keep: The update is the PATCH it sends through executeWithLoading (url, payload, messages).
   'apps/web/src/features/ingredients/hooks/use-ingredient-sharing/use-ingredient-sharing.test.ts',
-  'apps/web/src/hooks/ui/use-crud-modal/use-crud-modal.test.ts',
   'packages/hooks/ui/use-storyboard-entry/use-storyboard-entry.test.ts',
   // keep: The callback is the hook's output: when it runs is the whole behaviour.
   'packages/hooks/ui/use-visible-polling/use-visible-polling.test.ts',
