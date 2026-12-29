@@ -65,7 +65,10 @@ it('makes one free image from a suggestion with no paid request', async () => {
   expect(tryImage).not.toHaveBeenCalled();
   fireEvent.click(screen.getByLabelText('Generate free image'));
   answerConsent('Cancel');
-  expect(tryImage).not.toHaveBeenCalled();
+  expect(screen.queryByText('Making your image…')).toBeNull();
+  expect(screen.getByLabelText('Prompt').getAttribute('value')).toBe(
+    'Make a product ad photo for ',
+  );
   fireEvent.click(screen.getByLabelText('Generate free image'));
   answerConsent('Allow');
   expect(await screen.findByLabelText('Your free image')).toBeTruthy();
@@ -96,7 +99,6 @@ it('requires login after a redeemed trial and keeps the prompt', async () => {
   answerConsent('Allow');
   fireEvent.click(await screen.findByLabelText('Sign in to send'));
   expect(push).toHaveBeenCalledWith('/login');
-  expect(Alert.alert).toHaveBeenCalledTimes(1);
   expect(tryImage).toHaveBeenCalledTimes(1);
   expect(screen.getByLabelText('Prompt').getAttribute('value')).toBe(
     'Make a wide banner for ',

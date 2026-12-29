@@ -18,6 +18,13 @@ vi.mock('@/contexts/theme-context', () => ({
 
 import Settings from '@/app/(protected)/(tabs)/settings';
 
+/** The alert on screen, as the person reads it. */
+function shownAlert() {
+  const [title, message, buttons = []] =
+    vi.mocked(Alert.alert).mock.calls.at(-1) ?? [];
+  return { title, message, buttons };
+}
+
 describe('mobile Settings', () => {
   beforeEach(() => {
     setPreferenceMock.mockReset();
@@ -36,17 +43,13 @@ describe('mobile Settings', () => {
       .mockResolvedValue(undefined);
     render(<Settings />);
     fireEvent.click(screen.getByRole('button', { name: 'Delete account' }));
-    expect(Alert.alert).toHaveBeenCalledWith(
-      'Delete your account?',
-      expect.stringContaining('Shared workspace content stays'),
-      [
-        expect.objectContaining({ style: 'cancel' }),
-        expect.objectContaining({
-          style: 'destructive',
-          onPress: expect.any(Function),
-        }),
-      ],
-    );
+    const { title, message, buttons } = shownAlert();
+    expect(title).toBe('Delete your account?');
+    expect(message).toContain('Shared workspace content stays');
+    expect(buttons.map(({ text, style }) => [text, style])).toEqual([
+      ['Cancel', 'cancel'],
+      ['Request deletion', 'destructive'],
+    ]);
     expect(request).not.toHaveBeenCalled();
     request.mockRestore();
   });
@@ -69,13 +72,10 @@ describe('mobile Settings', () => {
     });
     render(<Settings />);
     fireEvent.click(screen.getByRole('button', { name: 'Delete account' }));
-    vi.mocked(Alert.alert)
-      .mock.calls.at(-1)?.[2]
-      ?.find((button) => button.style === 'destructive')
+    shownAlert()
+      .buttons.find((button) => button.style === 'destructive')
       ?.onPress?.();
-    await waitFor(() =>
-      expect(Alert.alert).toHaveBeenLastCalledWith(title, expect.any(String)),
-    );
+    await waitFor(() => expect(shownAlert().title).toBe(title));
     expect(request).toHaveBeenCalledWith('token');
     request.mockRestore();
   });

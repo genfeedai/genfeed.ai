@@ -89,23 +89,24 @@ function createWorld() {
     createInMemoryPrisma(tables, {
       methods: {
         $executeRaw: async () => 0,
-        // The two raw queries: accounts without a signup event, and deletion
+        // The one raw query: accounts without a signup event, and deletion
         // requests without theirs.
-        $queryRaw: async (sql: TemplateStringsArray, since: Date) => {
-          const [column, type] = sql.join('').includes('deletionRequestedAt')
-            ? ['deletionRequestedAt', 'user.deletion_requested']
-            : ['createdAt', 'user.created'];
-          return tables
-            .table('user')
-            .filter(
-              ({ [column]: at, id, isDeleted }) =>
-                !isDeleted &&
-                at instanceof Date &&
-                at >= since &&
-                !events().some((event) => event.id === `${type}/${id}`),
-            )
-            .map(({ id }) => ({ id }));
-        },
+        $queryRaw: async (_sql: TemplateStringsArray, since: Date) =>
+          [
+            { column: 'createdAt', type: 'user.created' },
+            { column: 'deletionRequestedAt', type: 'user.deletion_requested' },
+          ].flatMap(({ column, type }) =>
+            tables
+              .table('user')
+              .filter(
+                ({ [column]: at, id, isDeleted }) =>
+                  !isDeleted &&
+                  at instanceof Date &&
+                  at >= since &&
+                  !events().some((event) => event.id === `${type}/${id}`),
+              )
+              .map(({ id }) => ({ id, type })),
+          ),
       },
       onQuery: (statement) => {
         const happen = beforeQuery.get(statement);

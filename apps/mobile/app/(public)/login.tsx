@@ -2,11 +2,12 @@ import type { NativeThemeColors } from '@genfeedai/ui/semantic/mobile';
 import * as Apple from 'expo-apple-authentication';
 import { Redirect, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Image,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -37,12 +38,6 @@ export default function Login() {
   const [isAppleLoading, setIsAppleLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
-  const [appleAvailable, setAppleAvailable] = useState(false);
-  useEffect(() => {
-    Apple.isAvailableAsync()
-      .then(setAppleAvailable)
-      .catch(() => setAppleAvailable(false));
-  }, []);
   const handleAppleSignIn = async () => {
     if (!isLoaded || isAppleLoading || isLoading || isGoogleLoading) return;
     setIsAppleLoading(true);
@@ -120,7 +115,7 @@ export default function Login() {
         </View>
 
         <View style={styles.form}>
-          {appleAvailable && (
+          {Platform.OS === 'ios' && (
             <View
               pointerEvents={
                 isLoading || isAppleLoading || isGoogleLoading || !isLoaded

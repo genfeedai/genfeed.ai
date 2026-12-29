@@ -404,7 +404,14 @@ vi.mock('expo-video', () => ({
 }));
 
 vi.mock('expo-apple-authentication', () => ({
-  isAvailableAsync: vi.fn(async () => false),
+  AppleAuthenticationButton: ({ onPress }: { onPress: () => void }) =>
+    React.createElement(
+      'button',
+      { onClick: onPress, type: 'button' },
+      'Continue with Apple',
+    ),
+  AppleAuthenticationButtonStyle: { WHITE: 0, BLACK: 2 },
+  AppleAuthenticationButtonType: { CONTINUE: 1 },
   signInAsync: vi.fn(),
   AppleAuthenticationScope: { EMAIL: 0, FULL_NAME: 1 },
 }));
