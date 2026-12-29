@@ -549,6 +549,7 @@ describe('WorkflowExecutionsController', () => {
       expect(mockService.cancelExecution).toHaveBeenCalledWith(
         'exec-1',
         organizationId,
+        AgentFailureReason.CANCELLED,
       );
       expect(result).toEqual(mockCancelled);
     });

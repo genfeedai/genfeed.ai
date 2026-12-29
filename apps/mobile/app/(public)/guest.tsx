@@ -21,6 +21,7 @@ import { createWorkflowScreenStyles } from '@/components/workflow-screen.styles'
 import { useMobileAuth } from '@/contexts/auth-context';
 import { useGuest } from '@/contexts/guest-context';
 import { useMobileTheme } from '@/contexts/theme-context';
+import { useAIConsent } from '@/hooks/use-ai-consent';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
 import { tryImage } from '@/services/guest-image.service';
 
@@ -28,6 +29,7 @@ const MAX_PROMPT_LENGTH = 1000;
 
 /** One prompt. The first image is free; everything after it needs an account. */
 export default function Guest() {
+  const withConsent = useAIConsent();
   const { isSignedIn } = useMobileAuth();
   const { preview, save, agentDraft, setAgentDraft } = useGuest();
   const { colors } = useMobileTheme();
@@ -46,13 +48,17 @@ export default function Guest() {
   const hasFreeImage = !isBlocked && !preview.imageUrl;
   const login = () => router.push('/login');
 
-  async function send() {
+  function send() {
     const prompt = agentDraft.trim();
     if (!prompt || isBusy) return;
     if (!hasFreeImage) {
       login();
       return;
     }
+    withConsent(() => void makeImage(prompt));
+  }
+
+  async function makeImage(prompt: string) {
     setIsBusy(true);
     setError('');
     try {
@@ -153,7 +159,7 @@ export default function Guest() {
           isBusy={isBusy}
           maxLength={MAX_PROMPT_LENGTH}
           onChangeText={setAgentDraft}
-          onSend={() => void send()}
+          onSend={send}
           placeholder={hasFreeImage ? 'Describe an image' : 'Describe it'}
           sendLabel={hasFreeImage ? 'Generate free image' : 'Sign in to send'}
           value={agentDraft}

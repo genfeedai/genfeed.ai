@@ -45,6 +45,7 @@ describe('MobileThemeProvider', () => {
       isSignedIn: false,
       refreshSession: vi.fn(),
       signInWithEmail: vi.fn(),
+      signInWithApple: vi.fn(),
       signInWithGoogle: vi.fn(),
       signOut: vi.fn(),
       user: null,
@@ -137,6 +138,7 @@ describe('MobileThemeProvider', () => {
       isSignedIn: true,
       refreshSession: vi.fn(),
       signInWithEmail: vi.fn(),
+      signInWithApple: vi.fn(),
       signInWithGoogle: vi.fn(),
       signOut: vi.fn(),
       user: {
@@ -188,6 +190,7 @@ describe('MobileThemeProvider', () => {
       isSignedIn: true,
       refreshSession: vi.fn(),
       signInWithEmail: vi.fn(),
+      signInWithApple: vi.fn(),
       signInWithGoogle: vi.fn(),
       signOut: vi.fn(),
       user: {
@@ -229,6 +232,7 @@ describe('MobileThemeProvider', () => {
       isSignedIn: true,
       refreshSession: vi.fn(),
       signInWithEmail: vi.fn(),
+      signInWithApple: vi.fn(),
       signInWithGoogle: vi.fn(),
       signOut: vi.fn(),
       user: {

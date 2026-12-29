@@ -55,6 +55,7 @@ export default {
           'We need photo library access to select media for content creation.',
       },
       supportsTablet: true,
+      usesAppleSignIn: true,
     },
     name: 'Genfeed',
     newArchEnabled: true,
@@ -62,6 +63,7 @@ export default {
 
     plugins: [
       'expo-router',
+      'expo-apple-authentication',
       [
         'expo-widgets',
         {

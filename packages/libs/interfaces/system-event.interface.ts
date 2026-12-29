@@ -1,5 +1,6 @@
 export const SYSTEM_EVENT_TYPES = [
   'user.created',
+  'user.deletion_requested',
   'subscription.created',
   'subscription.updated',
   'subscription.canceled',
@@ -9,6 +10,7 @@ export const SYSTEM_EVENT_TYPES = [
 ] as const;
 export type SystemEventType =
   | 'user.created'
+  | 'user.deletion_requested'
   | 'subscription.created'
   | 'subscription.updated'
   | 'subscription.canceled'

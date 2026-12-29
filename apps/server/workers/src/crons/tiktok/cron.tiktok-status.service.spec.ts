@@ -1,409 +1,457 @@
-vi.mock('@libs/utils/encryption/encryption.util', () => ({
-  EncryptionUtil: { decrypt: vi.fn((val: string) => val) },
-}));
-
+import { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
+import {
+  createInMemoryPrisma,
+  type Row,
+} from '@api/shared/testing/in-memory-tables';
 import {
   CredentialPlatform,
+  PostCategory,
+  PostFormat,
   PostVisibility,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { CronTiktokStatusService } from '@workers/crons/tiktok/cron.tiktok-status.service';
 import {
-  buildTiktokStatusReconcileDefinition,
-  buildTiktokStatusSweepDefinition,
   TIKTOK_STATUS_ACTION_IDS,
+  TIKTOK_STATUS_WORKFLOW_IDS,
 } from '@workers/crons/tiktok/tiktok-status-workflow-definition';
+import { createPostTables } from '@workers/services/recurring-posts.testing';
+import { SchedulerPublishStateService } from '@workers/services/scheduler-publish-state.service';
 
-describe('TikTok status workflows', () => {
-  it('fans pending posts into atomic reconciliation workflows', () => {
-    expect(
-      buildTiktokStatusSweepDefinition().definition.nodes[1]?.data.config
-        .actionId,
-    ).toBe('workflow.for-each-tenant');
-    expect(
-      buildTiktokStatusReconcileDefinition().definition.nodes,
-    ).toHaveLength(1);
-  });
-});
-
-type RegisteredActionRequest = {
-  input: Record<string, unknown>;
-  provenance: {
-    executionId: string;
-    workflowId: string;
-    workflowLabel: string;
-  };
+const NOW = new Date('2026-11-17T12:00:00.000Z');
+const HOUR = 60 * 60 * 1000;
+const { FAILED, PUBLISHED, PUBLISHING, SCHEDULED } = TargetExecutionState;
+const LIVE = {
+  publicly_available_post_id: ['tiktok-post-1'],
+  status: 'PUBLISH_COMPLETE',
 };
 
-type RegisteredAction = (request: RegisteredActionRequest) => Promise<unknown>;
+type Action = (request: Row) => Promise<unknown>;
 
-function createHarness() {
-  const registeredActions = new Map<string, RegisteredAction>();
-  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
-  const postsService = { findAll: vi.fn(), findOne: vi.fn() };
-  const tiktokService = {
-    getPublishStatus: vi.fn(),
-    refreshToken: vi
-      .fn()
-      .mockResolvedValue({ accessToken: 'encrypted-access-token' }),
+/**
+ * One TikTok post an earlier run submitted. The reconciler, the publish-state
+ * guards and the post lifecycle are real, on in-memory tables. TikTok, the
+ * webhooks, the workflow queue and the finalization of a published post are
+ * fakes that keep what they receive.
+ */
+function createWorld(columns: Row = {}, channel: Row = {}) {
+  const tables = createPostTables();
+  const client = createInMemoryPrisma(tables, {
+    methods: { $executeRaw: async () => 0, $queryRaw: async () => [] },
+  }) as { post: Record<string, (args: Row) => Promise<unknown>> };
+  const prisma = asPrismaService(client as object);
+  const logger = createMockLogger();
+  const webhooks: Row[] = [];
+  const jobs: Row[] = [];
+  const finalized: unknown[] = [];
+  const actions = new Map<string, Action>();
+  const world = {
+    /** What TikTok answers for a publish ID; throw for a refusal. */
+    onStatus: async (_publishId: string): Promise<unknown> => LIVE,
+    onFinalize: (): void => {},
+    onQueue: (): void => {},
   };
-  const credentialsService = { patch: vi.fn().mockResolvedValue(undefined) };
-  const runner = {
-    registerAction: vi.fn((actionId: string, action: RegisteredAction) => {
-      registeredActions.set(actionId, action);
-    }),
-    registerWorkflow: vi.fn(),
-  };
-  const workflowQueue = {
-    queueSystemWorkflow: vi.fn().mockResolvedValue(undefined),
-  };
-  const publishEventWebhookService = {
-    emitPostFailed: vi.fn().mockResolvedValue(undefined),
-    emitPostPublished: vi.fn().mockResolvedValue(undefined),
-  };
-  const schedulerPublishStateService = { transitionPost: vi.fn() };
-  const scheduledPostWorkflowService = {
-    processPendingPublishedFinalization: vi.fn().mockResolvedValue(true),
-  };
+  const credential = tables.insert('credential', {
+    accessToken: 'access-token',
+    externalHandle: 'brandhandle',
+    id: 'cred-1',
+    isConnected: true,
+    ...channel,
+  });
+  const addPost = (post: Row) =>
+    tables.insert('post', {
+      brandId: 'brand-1',
+      category: PostCategory.VIDEO,
+      credentialId: 'cred-1',
+      description: 'Approved text',
+      externalId: 'publish-1',
+      format: PostFormat.STANDARD,
+      organizationId: 'org-1',
+      parentId: null,
+      platform: CredentialPlatform.TIKTOK,
+      publicationDate: null,
+      publishedAt: null,
+      targetExecutionState: PUBLISHING,
+      targetSettings: null,
+      updatedAt: new Date(NOW.getTime() - 2 * HOUR),
+      url: null,
+      visibility: PostVisibility.PUBLIC,
+      workflowExecutionId: 'publish-run',
+      ...post,
+    });
+  const post = addPost({ id: 'post-1', ...columns });
 
   const service = new CronTiktokStatusService(
-    logger as never,
-    postsService as never,
-    tiktokService as never,
-    credentialsService as never,
-    runner as never,
-    workflowQueue as never,
-    publishEventWebhookService as never,
-    schedulerPublishStateService as never,
-    scheduledPostWorkflowService as never,
+    logger,
+    {
+      findAll: async (query: Row, { limit }: Row) => ({
+        docs: await client.post.findMany({ ...query, take: limit }),
+      }),
+      findOne: (where: Row) =>
+        client.post.findFirst({ include: { credential: true }, where }),
+    } as never,
+    {
+      getPublishStatus: (_token: string, publishId: string) =>
+        world.onStatus(publishId),
+      refreshToken: async () => ({ accessToken: 'access-token' }),
+    } as never,
+    {
+      patch: async (_id: string, data: Row) => Object.assign(credential, data),
+    } as never,
+    {
+      registerAction: (id: string, action: Action) => actions.set(id, action),
+      registerWorkflow: () => undefined,
+    } as never,
+    {
+      queueSystemWorkflow: async (job: Row, jobId: string, options: Row) => {
+        world.onQueue();
+        jobs.push({ ...job, jobId, options });
+      },
+    } as never,
+    {
+      emitPostFailed: async ({ errorMessage }: Row) => {
+        webhooks.push({ errorMessage, event: 'failed' });
+      },
+      emitPostPublished: async ({ externalProviderId, url }: Row) => {
+        webhooks.push({ event: 'published', id: externalProviderId, url });
+      },
+    } as never,
+    new SchedulerPublishStateService(
+      prisma,
+      logger,
+      new PostLifecycleService(prisma, logger),
+    ),
+    {
+      processPendingPublishedFinalization: async ({ id }: Row) => {
+        world.onFinalize();
+        finalized.push(id);
+        return true;
+      },
+    } as never,
   );
   service.onModuleInit();
-
-  return {
-    credentialsService,
-    service,
-    workflowQueue,
-    postsService,
-    publishEventWebhookService,
-    registeredActions,
-    scheduledPostWorkflowService,
-    schedulerPublishStateService,
-    tiktokService,
+  const run = (id: string, request: unknown) => {
+    const action = actions.get(id);
+    if (!action) throw new Error(`${id} is not registered`);
+    return action({
+      input: { request },
+      provenance: { executionId: 'reconcile-run' },
+    });
   };
-}
 
-function makeTiktokPost(overrides: Record<string, unknown> = {}) {
-  return {
-    brandId: 'brand-1',
-    credential: {
-      accessToken: 'encrypted-access-token',
-      externalHandle: 'brandhandle',
-      id: 'cred-1',
-      isConnected: true,
-    },
-    credentialId: 'cred-1',
-    externalId: 'publish-1',
-    id: 'post-1',
-    organizationId: 'org-1',
-    updatedAt: '2026-09-01T12:00:00.000Z',
-    userId: 'user-1',
-    ...overrides,
-  };
-}
-
-async function reconcile(
-  registeredActions: Map<string, RegisteredAction>,
-  requestOverrides: Record<string, unknown> = {},
-) {
-  const action = registeredActions.get(TIKTOK_STATUS_ACTION_IDS.RECONCILE);
-  if (!action) {
-    throw new Error('TikTok status reconcile action was not registered');
-  }
-  return action({
-    input: {
-      request: {
-        maxAge: '2026-08-01T00:00:00.000Z',
-        now: '2026-09-02T00:00:00.000Z',
+  return Object.assign(world, {
+    addPost,
+    credential,
+    finalized,
+    jobs,
+    post,
+    reconcile: (request: Row = {}) =>
+      run(TIKTOK_STATUS_ACTION_IDS.RECONCILE, {
+        maxAge: new Date(NOW.getTime() - 24 * HOUR).toISOString(),
+        now: NOW.toISOString(),
         organizationId: 'org-1',
         postId: 'post-1',
-        ...requestOverrides,
-      },
-    },
-    provenance: {
-      executionId: 'exec-1',
-      workflowId: 'tiktok.status.reconcile',
-      workflowLabel: 'Reconcile TikTok Status',
-    },
+        ...request,
+      }),
+    discover: async () =>
+      (
+        (await run(TIKTOK_STATUS_ACTION_IDS.DISCOVER, {
+          now: NOW.toISOString(),
+        })) as { items: Row[] }
+      ).items,
+    service,
+    tables,
+    webhooks,
   });
 }
 
+const refusal = (message: string, code?: string) =>
+  Object.assign(new Error(message), { response: { data: { error: code } } });
+
 describe('CronTiktokStatusService', () => {
-  it('finalizes a completed private post without inventing a public URL or changing its audience', async () => {
-    const harness = createHarness();
-    const post = makeTiktokPost({ visibility: PostVisibility.PRIVATE });
-    harness.postsService.findOne.mockResolvedValue(post);
-    harness.tiktokService.getPublishStatus.mockResolvedValue({
-      status: 'PUBLISH_COMPLETE',
+  it('publishes a post an earlier run submitted once TikTok says it is live', async () => {
+    const world = createWorld();
+
+    await world.reconcile();
+
+    const url = 'https://www.tiktok.com/@brandhandle/video/tiktok-post-1';
+    expect(world.post).toMatchObject({
+      externalId: 'tiktok-post-1',
+      publishedAt: expect.any(Date),
+      targetExecutionState: PUBLISHED,
+      url,
+      visibility: PostVisibility.PUBLIC,
+      workflowExecutionId: 'reconcile-run',
     });
-    harness.schedulerPublishStateService.transitionPost.mockResolvedValue(true);
-    await reconcile(harness.registeredActions);
-    expect(
-      harness.schedulerPublishStateService.transitionPost,
-    ).toHaveBeenCalledWith(
-      post,
+    expect(world.tables.table('postPublishFinalization')).toEqual([
       expect.objectContaining({
-        executionState: TargetExecutionState.PUBLISHED,
-        externalId: 'publish-1',
-        url: '',
-        visibility: PostVisibility.PRIVATE,
+        organizationId: 'org-1',
+        postId: 'post-1',
+        result: expect.objectContaining({ externalId: 'tiktok-post-1', url }),
       }),
-      expect.any(String),
-      expect.any(Object),
-      expect.any(Object),
-    );
-    expect(
-      harness.scheduledPostWorkflowService.processPendingPublishedFinalization,
-    ).toHaveBeenCalledOnce();
+    ]);
+    expect(world.webhooks).toEqual([
+      { event: 'published', id: 'tiktok-post-1', url },
+    ]);
+    expect(world.finalized).toEqual(['post-1']);
+    expect(world.jobs).toEqual([
+      expect.objectContaining({
+        inputValues: { credentialId: 'cred-1' },
+        organizationId: 'org-1',
+        source: 'publication-learning-refresh',
+      }),
+    ]);
   });
 
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
+  it('keeps a private post private and without a made-up public link', async () => {
+    const world = createWorld({ visibility: PostVisibility.PRIVATE });
+    world.onStatus = async () => ({ status: 'PUBLISH_COMPLETE' });
 
-  it('finalizes recurrence and streak once TikTok confirms the post is public', async () => {
-    const harness = createHarness();
-    const post = makeTiktokPost();
-    harness.postsService.findOne.mockResolvedValue(post);
-    harness.tiktokService.getPublishStatus.mockResolvedValue({
-      publicly_available_post_id: ['tiktok-post-1'],
-      status: 'PUBLISH_COMPLETE',
-    });
-    harness.schedulerPublishStateService.transitionPost.mockResolvedValue(true);
+    await world.reconcile();
 
-    await reconcile(harness.registeredActions);
-
-    expect(
-      harness.schedulerPublishStateService.transitionPost,
-    ).toHaveBeenCalledWith(
-      post,
-      expect.objectContaining({
-        executionState: TargetExecutionState.PUBLISHED,
-        externalId: 'tiktok-post-1',
-      }),
-      expect.any(String),
-      expect.objectContaining({
-        expectedExternalId: 'publish-1',
-        priorExecutionStates: [TargetExecutionState.PUBLISHING],
-      }),
-      expect.objectContaining({
-        result: expect.objectContaining({
-          executionState: TargetExecutionState.PUBLISHED,
-          externalId: 'tiktok-post-1',
-          isProviderDraft: false,
-          platform: CredentialPlatform.TIKTOK,
-          success: true,
-        }),
-        source: 'CronTiktokStatusService.applyStatusTransition',
-      }),
-    );
-    expect(
-      harness.scheduledPostWorkflowService.processPendingPublishedFinalization,
-    ).toHaveBeenCalledOnce();
-    expect(
-      harness.scheduledPostWorkflowService.processPendingPublishedFinalization,
-    ).toHaveBeenCalledWith(post);
-    expect(
-      harness.publishEventWebhookService.emitPostPublished,
-    ).toHaveBeenCalledOnce();
-  });
-
-  it('records a TikTok Inbox delivery as an unpublished receipt, not a published post', async () => {
-    const harness = createHarness();
-    const post = makeTiktokPost();
-    harness.postsService.findOne.mockResolvedValue(post);
-    harness.tiktokService.getPublishStatus.mockResolvedValue({
-      status: 'SEND_TO_USER_INBOX',
-    });
-    harness.schedulerPublishStateService.transitionPost.mockResolvedValue(true);
-
-    await reconcile(harness.registeredActions);
-
-    const [, update, , guard, finalization] =
-      harness.schedulerPublishStateService.transitionPost.mock.calls[0];
-    expect(update).toMatchObject({
-      executionState: TargetExecutionState.PUBLISHED,
+    expect(world.post).toMatchObject({
       externalId: 'publish-1',
+      targetExecutionState: PUBLISHED,
+      url: '',
+      visibility: PostVisibility.PRIVATE,
+    });
+  });
+
+  it('records an Inbox delivery as a receipt, never as a published post', async () => {
+    const world = createWorld();
+    world.onStatus = async () => ({ status: 'SEND_TO_USER_INBOX' });
+
+    await world.reconcile();
+
+    expect(world.post).toMatchObject({
+      externalId: 'publish-1',
+      publicationDate: null,
+      publishedAt: null,
+      targetExecutionState: PUBLISHED,
       url: null,
     });
-    expect(update).not.toHaveProperty('publishedAt');
-    expect(update).not.toHaveProperty('publicationDate');
-    expect(guard).toMatchObject({
-      expectedExternalId: 'publish-1',
-      priorExecutionStates: [TargetExecutionState.PUBLISHING],
-    });
-    expect(finalization).toBeUndefined();
-    expect(
-      harness.scheduledPostWorkflowService.processPendingPublishedFinalization,
-    ).not.toHaveBeenCalled();
-    expect(
-      harness.publishEventWebhookService.emitPostPublished,
-    ).not.toHaveBeenCalled();
-    expect(
-      harness.publishEventWebhookService.emitPostFailed,
-    ).not.toHaveBeenCalled();
+    expect(world.webhooks).toEqual([]);
+    expect(world.finalized).toEqual([]);
+    expect(world.tables.table('postPublishFinalization')).toEqual([]);
   });
 
-  it('does not finalize when TikTok reports moderation failure', async () => {
-    const harness = createHarness();
-    const post = makeTiktokPost();
-    harness.postsService.findOne.mockResolvedValue(post);
-    harness.tiktokService.getPublishStatus.mockRejectedValue(
-      new Error('TikTok publish failed: Content violates guidelines'),
-    );
-    harness.schedulerPublishStateService.transitionPost.mockResolvedValue(true);
+  it('announces a post once when finishing it fails and is tried again', async () => {
+    const world = createWorld();
+    world.onFinalize = () => {
+      throw new Error('Recurrence unavailable');
+    };
+    await world.reconcile();
+    expect(world.post.targetExecutionState).toBe(PUBLISHED);
 
-    await reconcile(harness.registeredActions);
-
-    expect(
-      harness.schedulerPublishStateService.transitionPost,
-    ).toHaveBeenCalledWith(
-      post,
-      expect.objectContaining({ executionState: TargetExecutionState.FAILED }),
-      expect.any(String),
-      expect.objectContaining({
-        expectedExternalId: 'publish-1',
-        priorExecutionStates: [TargetExecutionState.PUBLISHING],
-      }),
-      undefined,
+    world.onFinalize = () => {};
+    await expect(world.reconcile({ finalizationPending: true })).resolves.toBe(
+      true,
     );
-    expect(
-      harness.scheduledPostWorkflowService.processPendingPublishedFinalization,
-    ).not.toHaveBeenCalled();
-    expect(
-      harness.publishEventWebhookService.emitPostFailed,
-    ).toHaveBeenCalledOnce();
-    expect(
-      harness.publishEventWebhookService.emitPostPublished,
-    ).not.toHaveBeenCalled();
+
+    expect(world.webhooks).toHaveLength(1);
+    expect(world.finalized).toEqual(['post-1']);
   });
 
-  it('disconnects the credential and fails the post on an auth error', async () => {
-    const harness = createHarness();
-    const post = makeTiktokPost();
-    harness.postsService.findOne.mockResolvedValue(post);
-    harness.tiktokService.getPublishStatus.mockRejectedValue(
-      Object.assign(new Error('expired'), {
-        response: { data: { error: 'access_token_invalid' } },
-      }),
-    );
-    harness.schedulerPublishStateService.transitionPost.mockResolvedValue(true);
+  it('keeps a post published when the learning refresh cannot be queued', async () => {
+    const world = createWorld();
+    world.onQueue = () => {
+      throw new Error('Redis unavailable');
+    };
 
-    await reconcile(harness.registeredActions);
+    await world.reconcile();
 
-    expect(harness.credentialsService.patch).toHaveBeenCalledWith('cred-1', {
+    expect(world.post.targetExecutionState).toBe(PUBLISHED);
+    expect(world.webhooks).toHaveLength(1);
+    expect(world.finalized).toEqual(['post-1']);
+  });
+
+  it.each([
+    {
+      name: 'TikTok rejects the video',
+      error: refusal('TikTok publish failed: spam_risk_too_many_posts'),
+      isConnected: true,
+      message: 'spam_risk_too_many_posts',
+    },
+    {
+      name: 'the login expired',
+      error: refusal('expired', 'access_token_invalid'),
       isConnected: false,
+      message:
+        'TikTok authentication expired - please reconnect your TikTok account',
+    },
+  ])('fails a post when $name', async ({ error, isConnected, message }) => {
+    const world = createWorld();
+    world.onStatus = async () => {
+      throw error;
+    };
+
+    await world.reconcile();
+
+    expect(world.post).toMatchObject({
+      targetError: { code: 'tiktok_publish_failed', message },
+      targetExecutionState: FAILED,
     });
-    expect(
-      harness.schedulerPublishStateService.transitionPost,
-    ).toHaveBeenCalledWith(
-      post,
-      expect.objectContaining({ executionState: TargetExecutionState.FAILED }),
-      expect.any(String),
-      expect.anything(),
-      undefined,
-    );
+    expect(world.webhooks).toEqual([
+      { errorMessage: message, event: 'failed' },
+    ]);
+    expect(world.credential.isConnected).toBe(isConnected);
+    expect(world.finalized).toEqual([]);
   });
 
-  it('leaves the post pending on a transient error', async () => {
-    const harness = createHarness();
-    harness.postsService.findOne.mockResolvedValue(makeTiktokPost());
-    harness.tiktokService.getPublishStatus.mockRejectedValue(
-      new Error('socket hang up'),
-    );
+  it.each([
+    [
+      'waited longer than a day',
+      { updatedAt: new Date(NOW.getTime() - 25 * HOUR) },
+      {},
+      'TikTok moderation timeout - exceeded 24 hours',
+    ],
+    [
+      'has no login',
+      {},
+      { accessToken: null },
+      'TikTok credential not found - please reconnect',
+    ],
+    [
+      'has a disconnected account',
+      {},
+      { isConnected: false },
+      'TikTok credential disconnected - please reconnect your TikTok account',
+    ],
+  ])(
+    'fails a post without asking TikTok when it %s',
+    async (_, columns, channel, message) => {
+      const world = createWorld(columns, channel);
+      const asked: string[] = [];
+      world.onStatus = async (publishId) => asked.push(publishId);
 
-    await reconcile(harness.registeredActions);
+      await world.reconcile();
 
-    expect(harness.credentialsService.patch).not.toHaveBeenCalled();
-    expect(
-      harness.schedulerPublishStateService.transitionPost,
-    ).not.toHaveBeenCalled();
-  });
-
-  it('reprocesses the durable finalization when confirmation is reconciled twice', async () => {
-    const harness = createHarness();
-    const post = makeTiktokPost();
-    harness.postsService.findOne.mockResolvedValue(post);
-    harness.tiktokService.getPublishStatus.mockResolvedValue({
-      publicly_available_post_id: ['tiktok-post-1'],
-      status: 'PUBLISH_COMPLETE',
-    });
-    harness.schedulerPublishStateService.transitionPost
-      .mockResolvedValueOnce(true)
-      .mockResolvedValueOnce(false);
-
-    await reconcile(harness.registeredActions);
-    await reconcile(harness.registeredActions);
-
-    expect(
-      harness.schedulerPublishStateService.transitionPost,
-    ).toHaveBeenCalledTimes(2);
-    expect(
-      harness.scheduledPostWorkflowService.processPendingPublishedFinalization,
-    ).toHaveBeenCalledTimes(2);
-    expect(
-      harness.publishEventWebhookService.emitPostPublished,
-    ).toHaveBeenCalledTimes(1);
-    expect(harness.workflowQueue.queueSystemWorkflow).toHaveBeenCalledOnce();
-  });
-});
-
-it('queues only committed TikTok confirmation and preserves success after queue failure', async () => {
-  const h = createHarness();
-  h.postsService.findOne.mockResolvedValue(makeTiktokPost());
-  h.tiktokService.getPublishStatus.mockResolvedValue({
-    publicly_available_post_id: ['confirmed-1'],
-    status: 'PUBLISH_COMPLETE',
-  });
-  h.schedulerPublishStateService.transitionPost.mockResolvedValue(true);
-  h.workflowQueue.queueSystemWorkflow.mockRejectedValue(
-    new Error('Redis unavailable'),
+      expect(world.post).toMatchObject({
+        targetError: { message },
+        targetExecutionState: FAILED,
+      });
+      expect(asked).toEqual([]);
+    },
   );
-  await reconcile(h.registeredActions);
-  expect(h.publishEventWebhookService.emitPostPublished).toHaveBeenCalledOnce();
-  expect(
-    h.scheduledPostWorkflowService.processPendingPublishedFinalization,
-  ).toHaveBeenCalledOnce();
-});
 
-describe('CronTiktokStatusService.checkPendingTiktokPosts', () => {
-  it('queues no sweep and persists no execution when no post is awaiting reconciliation (#5634)', async () => {
-    const h = createHarness();
-    h.postsService.findAll.mockResolvedValue({ docs: [] });
+  it.each([
+    [
+      'TikTok cannot be reached',
+      async () => {
+        throw new Error('socket hang up');
+      },
+    ],
+    [
+      'TikTok is still processing',
+      async () => ({ status: 'PROCESSING_UPLOAD' }),
+    ],
+  ])('leaves a post waiting when %s', async (_, onStatus) => {
+    const world = createWorld();
+    world.onStatus = onStatus;
 
-    await h.service.checkPendingTiktokPosts();
+    await world.reconcile();
 
-    expect(h.postsService.findAll).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          platform: CredentialPlatform.TIKTOK,
-        }),
-      }),
-      expect.objectContaining({ limit: 1 }),
-    );
-    expect(h.workflowQueue.queueSystemWorkflow).not.toHaveBeenCalled();
+    expect(world.post).toMatchObject({
+      externalId: 'publish-1',
+      targetExecutionState: PUBLISHING,
+    });
+    expect(world.credential.isConnected).toBe(true);
+    expect(world.webhooks).toEqual([]);
   });
 
-  it('queues the 5-minute bucketed sweep when a post is awaiting reconciliation', async () => {
-    const h = createHarness();
-    h.postsService.findAll.mockResolvedValue({ docs: [makeTiktokPost()] });
+  it('leaves a post alone once another run changed its publish ID', async () => {
+    const world = createWorld();
+    world.onStatus = async () => {
+      // A newer attempt replaces the publish ID while this poll is in flight.
+      world.post.externalId = 'publish-2';
+      return LIVE;
+    };
 
-    await h.service.checkPendingTiktokPosts();
+    await world.reconcile();
 
-    expect(h.workflowQueue.queueSystemWorkflow).toHaveBeenCalledOnce();
-    expect(h.workflowQueue.queueSystemWorkflow).toHaveBeenCalledWith(
-      expect.objectContaining({ source: 'tiktok_status_sweep' }),
-      expect.stringMatching(/^tiktok-status-sweep-\d+$/),
-      expect.objectContaining({ attempts: 3, expireAfterMs: 10 * 60 * 1000 }),
+    expect(world.post).toMatchObject({
+      externalId: 'publish-2',
+      targetExecutionState: PUBLISHING,
+    });
+    expect(world.webhooks).toEqual([]);
+    expect(world.jobs).toEqual([]);
+  });
+
+  it('never reads a post for another organization', async () => {
+    const world = createWorld();
+
+    await expect(world.reconcile({ organizationId: 'org-2' })).rejects.toThrow(
+      'post-1 not found',
     );
+    expect(world.post.targetExecutionState).toBe(PUBLISHING);
+  });
+});
+
+describe('the TikTok status sweep', () => {
+  it('finds posts that wait for TikTok or for their finalization', async () => {
+    const world = createWorld();
+    world.addPost({ id: 'finishing', targetExecutionState: PUBLISHED });
+    world.addPost({ id: 'finished', targetExecutionState: PUBLISHED });
+    world.tables.insert('postPublishFinalization', {
+      completedAt: null,
+      organizationId: 'org-1',
+      postId: 'finishing',
+    });
+    world.tables.insert('postPublishFinalization', {
+      completedAt: NOW,
+      organizationId: 'org-1',
+      postId: 'finished',
+    });
+    world.addPost({ externalId: null, id: 'not-submitted' });
+    world.addPost({ id: 'deleted', isDeleted: true });
+    world.addPost({ id: 'scheduled', targetExecutionState: SCHEDULED });
+    world.addPost({ id: 'on-youtube', platform: CredentialPlatform.YOUTUBE });
+
+    expect(await world.discover()).toEqual([
+      expect.objectContaining({
+        finalizationPending: false,
+        maxAge: '2026-11-16T12:00:00.000Z',
+        now: NOW.toISOString(),
+        organizationId: 'org-1',
+        postId: 'post-1',
+      }),
+      expect.objectContaining({
+        finalizationPending: true,
+        postId: 'finishing',
+      }),
+    ]);
+  });
+
+  it('queues nothing when no post waits (#5634)', async () => {
+    const world = createWorld({ targetExecutionState: SCHEDULED });
+
+    await world.service.checkPendingTiktokPosts();
+
+    expect(world.jobs).toEqual([]);
+  });
+
+  it('queues one sweep per five minutes, which expires if it starts late', async () => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    try {
+      const world = createWorld();
+      await world.service.checkPendingTiktokPosts();
+      vi.setSystemTime(NOW.getTime() + 60_000);
+      await world.service.checkPendingTiktokPosts();
+      vi.setSystemTime(NOW.getTime() + 5 * 60_000);
+      await world.service.checkPendingTiktokPosts();
+
+      const [first, sameWindow, next] = world.jobs;
+      expect(first).toMatchObject({
+        canonicalId: TIKTOK_STATUS_WORKFLOW_IDS.SWEEP,
+        inputValues: { request: { now: NOW.toISOString() } },
+        options: { attempts: 3, expireAfterMs: 10 * 60_000 },
+      });
+      expect(sameWindow.jobId).toBe(first.jobId);
+      expect(next.jobId).not.toBe(first.jobId);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

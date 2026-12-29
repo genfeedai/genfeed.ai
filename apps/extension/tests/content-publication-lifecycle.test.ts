@@ -11,260 +11,177 @@ import {
   vi,
 } from 'vitest';
 
-const mocks = vi.hoisted(() => {
-  const cleanups: Array<ReturnType<typeof vi.fn<() => void>>> = [];
-  return { attach: vi.fn(), cleanups, detected: vi.fn() };
-});
-vi.mock('~platforms/x-publication-observer', async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import('~platforms/x-publication-observer')>();
-  return { ...actual, attachXPublicationObserver: mocks.attach };
-});
-vi.mock('~platforms/config', () => ({
-  getPlatformForUrl: () => 'twitter',
-  getCurrentPlatform: () => null,
-  getPlatformName: () => null,
-}));
-vi.mock('~platforms/composer-helpers', () => ({
-  captureComposerText: vi.fn(),
-  getComposerState: () => ({ composeBoxAvailable: false }),
-  insertContentIntoComposer: vi.fn(),
-}));
-vi.mock('~platforms/source-capture-control', () => ({
-  attachSourceButton: vi.fn(),
-  isSourcePage: () => false,
-  createImageSourceActions: vi.fn(() => []),
-}));
-vi.mock('~platforms/menu-actions', () => ({
-  buildMenuGroups: vi.fn(() => []),
-}));
-vi.mock('~platforms/ui/mount', () => ({
-  findSubmitButtons: vi.fn(() => []),
-  mayContainSubmit: vi.fn(() => false),
-  mountGenfeedGroup: vi.fn(),
-}));
-vi.mock('~platforms/ui/page-styles', () => ({
-  injectImageOverlayStyles: vi.fn(),
-}));
-vi.mock('~theme/content-theme', () => ({
-  applyContentThemeToElement: vi.fn(),
-  GENFEED_HOST_ATTRIBUTE: 'data-genfeed-host',
-  watchContentTheme: vi.fn(),
-}));
 vi.mock('~services/error-tracking.service', () => ({
-  initializeErrorTracking: vi.fn(),
+  initializeErrorTracking: () => undefined,
 }));
-let originalPush: History['pushState'];
-let originalReplace: History['replaceState'];
+
+const HOME = readFileSync(
+  resolve(process.cwd(), 'tests/fixtures/publication-capture/x-home.html'),
+  'utf8',
+);
+
+const originalSend = chrome.runtime.sendMessage;
+const savedLocation = location;
+let sent: Array<{ event?: string; payload?: { url?: string }; type?: string }>;
 let windowListeners: MockInstance<typeof window.addEventListener>;
 let documentListeners: MockInstance<typeof document.addEventListener>;
-let originalSend: typeof chrome.runtime.sendMessage;
+
 beforeEach(() => {
   vi.resetModules();
   vi.useFakeTimers();
-  vi.clearAllMocks();
-  mocks.cleanups = [];
+  sent = [];
+  document.body.innerHTML = HOME;
   history.replaceState(null, '', '/home');
-  originalPush = history.pushState;
-  originalReplace = history.replaceState;
   windowListeners = vi.spyOn(window, 'addEventListener');
   documentListeners = vi.spyOn(document, 'addEventListener');
-  mocks.attach.mockImplementation(() => {
-    const cleanup = vi.fn<() => void>();
-    mocks.cleanups.push(cleanup);
-    return cleanup;
-  });
-  originalSend = chrome.runtime.sendMessage;
-  chrome.runtime.sendMessage = mocks.detected;
+  chrome.runtime.sendMessage = (async (message: (typeof sent)[number]) => {
+    sent.push(message);
+    return {
+      data: {
+        confirmed: null,
+        enabled: false,
+        kind: 'context',
+        pending: null,
+        scope: null,
+      },
+      success: true,
+    };
+  }) as typeof chrome.runtime.sendMessage;
 });
+
 afterEach(() => {
+  vi.unstubAllGlobals();
+  window.dispatchEvent(new Event('pagehide'));
+  // Each test loads the content script again, so the last one must let go.
   for (const [event, listener, options] of windowListeners.mock.calls)
     window.removeEventListener(event, listener, options);
   for (const [event, listener, options] of documentListeners.mock.calls)
     document.removeEventListener(event, listener, options);
   chrome.runtime.sendMessage = originalSend;
-  history.pushState = originalPush;
-  history.replaceState = originalReplace;
+  document.body.innerHTML = '';
   vi.clearAllTimers();
   vi.useRealTimers();
   vi.restoreAllMocks();
-  vi.unstubAllGlobals();
 });
-const navigate = async (path: string, replace = false) => {
+
+const contextReads = () =>
+  sent.filter(({ event }) => event === 'publicationCaptureContext').length;
+const reportedPages = () =>
+  sent
+    .filter(({ type }) => type === 'PLATFORM_DETECTED')
+    .map(({ payload }) => payload?.url);
+
+async function openPage(): Promise<void> {
+  await import('../src/content');
+  await vi.advanceTimersByTimeAsync(0);
+}
+
+/** Every observer that is still attached reads the recording context when the page gets focus. */
+async function observersOnPage(): Promise<number> {
+  const before = contextReads();
+  window.dispatchEvent(new Event('focus'));
+  await vi.advanceTimersByTimeAsync(0);
+  return contextReads() - before;
+}
+
+async function navigate(path: string, replace = false): Promise<void> {
   if (replace) history.replaceState(null, '', path);
   else history.pushState(null, '', path);
   await vi.advanceTimersByTimeAsync(400);
-};
-describe('real content module publication observer ownership', () => {
-  it('replaces the real self-disposed observer on rapid popstate departure and return', async () => {
-    const actual = await vi.importActual<
-      typeof import('~platforms/x-publication-observer')
-    >('~platforms/x-publication-observer');
-    document.body.innerHTML = readFileSync(
-      resolve(process.cwd(), 'tests/fixtures/publication-capture/x-home.html'),
-      'utf8',
-    );
-    const removed = vi.spyOn(document, 'removeEventListener');
-    mocks.detected.mockResolvedValue({
-      success: true,
-      data: {
-        kind: 'context',
-        enabled: false,
-        scope: null,
-        pending: null,
-        confirmed: null,
-      },
-    });
-    mocks.attach.mockImplementation(() => {
-      const stop = actual.attachXPublicationObserver();
-      const cleanup = vi.fn<() => void>(() => stop());
-      mocks.cleanups.push(cleanup);
-      return cleanup;
-    });
-    const contextRequests = () =>
-      mocks.detected.mock.calls.filter(
-        ([request]) => request?.event === 'publicationCaptureContext',
-      ).length;
-    try {
-      await import('../src/content');
-      for (let index = 0; index < 12; index++) await Promise.resolve();
-      expect(mocks.attach).toHaveBeenCalledTimes(1);
-      expect(contextRequests()).toBe(1);
-      const oldClick = documentListeners.mock.calls.find(
-        ([event]) => event === 'click',
-      )?.[1];
-      expect(oldClick).toBeDefined();
-      originalPush.call(history, null, '', '/home?tab=following#compose');
-      window.dispatchEvent(new PopStateEvent('popstate'));
-      expect(mocks.attach).toHaveBeenCalledTimes(1);
-      expect(mocks.cleanups[0]).not.toHaveBeenCalled();
-      const savedLocation = location;
-      vi.stubGlobal('location', new URL('https://example.invalid/home'));
-      window.dispatchEvent(new PopStateEvent('popstate'));
-      expect(removed).toHaveBeenCalledWith('click', oldClick, true);
-      expect(mocks.cleanups[0]).toHaveBeenCalledTimes(1);
-      vi.stubGlobal('location', savedLocation);
-      window.dispatchEvent(new PopStateEvent('popstate'));
-      for (let index = 0; index < 12; index++) await Promise.resolve();
-      expect(mocks.attach).toHaveBeenCalledTimes(2);
-      expect(contextRequests()).toBe(2);
-      const replacementClick = documentListeners.mock.calls.filter(
-        ([event]) => event === 'click',
-      )[1]?.[1];
-      expect(replacementClick).toBeDefined();
-      expect(replacementClick).not.toBe(oldClick);
-      await vi.advanceTimersByTimeAsync(400);
-      expect(mocks.attach).toHaveBeenCalledTimes(2);
-      expect(mocks.cleanups[0]).toHaveBeenCalledTimes(1);
-      expect(mocks.cleanups[1]).not.toHaveBeenCalled();
-      expect(removed).not.toHaveBeenCalledWith('click', replacementClick, true);
-      window.dispatchEvent(new Event('pagehide'));
-      expect(mocks.cleanups[1]).toHaveBeenCalledTimes(1);
-      expect(removed).toHaveBeenCalledWith('click', replacementClick, true);
-    } finally {
-      window.dispatchEvent(new Event('pagehide'));
-      for (const cleanup of mocks.cleanups) cleanup();
-      document.body.innerHTML = '';
-    }
+}
+
+function goTo(href: string): void {
+  if (href === savedLocation.href) vi.unstubAllGlobals();
+  else vi.stubGlobal('location', new URL(href));
+  window.dispatchEvent(new PopStateEvent('popstate'));
+}
+
+describe('publication recording while the content script lives on a page', () => {
+  it('starts one observer on X, which reads the recording context', async () => {
+    await openPage();
+
+    expect(contextReads()).toBe(1);
+    expect(await observersOnPage()).toBe(1);
   });
 
-  it('keeps the real dormant observer and click listener during rapid same-X departure and return', async () => {
-    const actual = await vi.importActual<
-      typeof import('~platforms/x-publication-observer')
-    >('~platforms/x-publication-observer');
-    document.body.innerHTML = readFileSync(
-      resolve(process.cwd(), 'tests/fixtures/publication-capture/x-home.html'),
-      'utf8',
-    );
-    const removed = vi.spyOn(document, 'removeEventListener');
-    mocks.detected.mockResolvedValue({
-      success: true,
-      data: {
-        kind: 'context',
-        enabled: false,
-        scope: null,
-        pending: null,
-        confirmed: null,
-      },
-    });
-    mocks.attach.mockImplementation(() => {
-      const stop = actual.attachXPublicationObserver();
-      const cleanup = vi.fn<() => void>(() => stop());
-      mocks.cleanups.push(cleanup);
-      return cleanup;
-    });
-    try {
-      await import('../src/content');
-      for (let index = 0; index < 12; index++) await Promise.resolve();
-      const click = documentListeners.mock.calls.find(
-        ([event]) => event === 'click',
-      )?.[1];
-      expect(click).toBeDefined();
-      originalPush.call(history, null, '', '/notifications');
-      window.dispatchEvent(new PopStateEvent('popstate'));
-      originalPush.call(history, null, '', '/home');
-      window.dispatchEvent(new PopStateEvent('popstate'));
-      await vi.advanceTimersByTimeAsync(400);
-      expect(mocks.attach).toHaveBeenCalledTimes(1);
-      expect(mocks.cleanups[0]).not.toHaveBeenCalled();
-      expect(removed).not.toHaveBeenCalledWith('click', click, true);
-      expect(
-        mocks.detected.mock.calls.filter(
-          ([request]) => request?.event === 'publicationCaptureContext',
-        ),
-      ).toHaveLength(1);
-      window.dispatchEvent(new Event('pagehide'));
-      expect(removed).toHaveBeenCalledWith('click', click, true);
-    } finally {
-      window.dispatchEvent(new Event('pagehide'));
-      for (const cleanup of mocks.cleanups) cleanup();
-      document.body.innerHTML = '';
-    }
+  it('stops when the tab leaves X and starts one fresh observer on return', async () => {
+    await openPage();
+    const startedWith = contextReads();
+
+    goTo('https://example.invalid/home');
+    expect(await observersOnPage()).toBe(0);
+
+    goTo(savedLocation.href);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(contextReads()).toBe(startedWith + 1);
+    expect(await observersOnPage()).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(400);
+    expect(await observersOnPage()).toBe(1);
   });
-  it('retains one observer across same-home pushState, replaceState and popstate', async () => {
-    await import('../src/content');
-    expect(mocks.attach).toHaveBeenCalledTimes(1);
+
+  it('keeps the same observer through a quick trip to another X page', async () => {
+    await openPage();
+
+    history.pushState(null, '', '/notifications');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    history.pushState(null, '', '/home');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    await vi.advanceTimersByTimeAsync(400);
+
+    expect(contextReads()).toBe(1);
+    expect(await observersOnPage()).toBe(1);
+  });
+
+  it('keeps the same observer across every way X changes its address', async () => {
+    await openPage();
+
+    await navigate('/home?tab=following');
+    await navigate('/author/status/123');
+    await navigate('/notifications', true);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    await vi.advanceTimersByTimeAsync(400);
+    await navigate('/home');
+
+    expect(contextReads()).toBe(1);
+    expect(await observersOnPage()).toBe(1);
+  });
+
+  it('reports each new address to the side panel once', async () => {
+    await openPage();
+
     await navigate('/home?tab=following');
     await navigate('/home/#compose', true);
     window.dispatchEvent(new PopStateEvent('popstate'));
     await vi.advanceTimersByTimeAsync(400);
-    expect(mocks.attach).toHaveBeenCalledTimes(1);
-    expect(mocks.cleanups[0]).not.toHaveBeenCalled();
-    // Load and the two URL changes report the page; a popstate that leaves the
-    // URL as it was does not.
-    expect(mocks.detected).toHaveBeenCalledTimes(3);
+
+    expect(reportedPages()).toEqual([
+      'https://x.com/home',
+      'https://x.com/home?tab=following',
+      'https://x.com/home/#compose',
+    ]);
   });
-  it('retains the dormant observer across all same-X history routes', async () => {
-    await import('../src/content');
-    await navigate('/author/status/123');
-    expect(mocks.cleanups[0]).not.toHaveBeenCalled();
-    await navigate('/notifications', true);
-    window.dispatchEvent(new PopStateEvent('popstate'));
-    await vi.advanceTimersByTimeAsync(400);
-    expect(mocks.attach).toHaveBeenCalledTimes(1);
-    expect(mocks.cleanups[0]).not.toHaveBeenCalled();
-    await navigate('/home');
-    expect(mocks.attach).toHaveBeenCalledTimes(1);
-    expect(mocks.cleanups[0]).not.toHaveBeenCalled();
-  });
-  it('pagehide disposes and clears its reference only once', async () => {
-    await import('../src/content');
+
+  it('stops when the page is hidden for good and starts again if it is restored', async () => {
+    await openPage();
+
     window.dispatchEvent(new Event('pagehide'));
     window.dispatchEvent(new Event('pagehide'));
-    expect(mocks.cleanups[0]).toHaveBeenCalledTimes(1);
+    expect(await observersOnPage()).toBe(0);
+
     await navigate('/notifications');
-    expect(mocks.cleanups[0]).toHaveBeenCalledTimes(1);
-    await navigate('/home');
-    expect(mocks.attach).toHaveBeenCalledTimes(2);
+    expect(await observersOnPage()).toBe(1);
   });
+
   it.each(['https://evil.example/home', 'http://x.com/home'])(
-    'never attaches outside the approved X page predicate: %s',
+    'never records on %s',
     async (href) => {
       vi.stubGlobal('location', new URL(href));
-      await import('../src/content');
-      expect(mocks.attach).not.toHaveBeenCalled();
-      window.dispatchEvent(new Event('pagehide'));
-      expect(mocks.cleanups).toEqual([]);
+
+      await openPage();
+
+      expect(contextReads()).toBe(0);
+      expect(await observersOnPage()).toBe(0);
     },
   );
 });

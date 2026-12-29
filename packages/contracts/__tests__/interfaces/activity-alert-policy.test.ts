@@ -47,6 +47,12 @@ describe('activity alert policy map (#5197)', () => {
         topic: 'publishing.status',
       }),
     );
+    // In the app only: no email and no push.
+    expect(getActivityAlertPolicy(ActivityKey.POST_CHECK_FOUND)).toEqual({
+      recipients: [{ channels: ['in_app'], recipient: 'actor' }],
+      severity: 'warning',
+      topic: 'publishing.status',
+    });
     expect(
       getActivityAlertPolicy(ActivityKey.SOCIAL_INTEGRATION_DISCONNECTED),
     ).toEqual(

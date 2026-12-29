@@ -17,21 +17,14 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/web/src/features/analytics/posts-list/posts-content.test.tsx',
   // keep: The scroll is the behaviour: scrollIntoView is the DOM effect, and jsdom has no layout to read back.
   'apps/web/src/features/settings/search/use-settings-navigation.test.ts',
-  'apps/web/src/components/analytics/AnalyticsOrganizationSync.test.tsx',
-  'apps/web/src/components/analytics/AnalyticsPublicRouteSync.test.tsx',
   // keep: The modal requests nothing while closed and queries the videos service for the brand when opened; the requests are the behaviour.
   'apps/web/src/features/trends/list/components/HookRemixModal.test.tsx',
   // keep: The analytics event is the behaviour: which event is emitted, and when.
   'apps/web/src/lib/analytics/workflow-run-tracker.test.ts',
-  'apps/web/src/lib/api/workflows.test.ts',
-  'apps/docs/tests/posthog-client.test.ts',
-  'apps/extension/tests/background-action-routing.test.ts',
-  'apps/extension/tests/content-publication-lifecycle.test.ts',
   // keep: The analytics event is the behaviour: which event is emitted, and when.
   'apps/extension/tests/error-tracking.service.test.ts',
   // keep: The logger's output is the behaviour: what reaches the console and Sentry, with which tags and fingerprint.
   'apps/extension/tests/logger.util.test.ts',
-  'apps/extension/tests/reply-media.test.ts',
   'apps/server/api/src/analytics/services/analytics-social-collection.service.spec.ts',
   'apps/server/api/src/analytics/services/analytics-twitter-collection.service.spec.ts',
   'apps/server/api/src/auth/better-auth/better-auth-rate-limit.util.spec.ts',
@@ -149,43 +142,20 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/slack/src/services/slack-bot-handlers.spec.ts',
   'apps/server/telegram/src/services/__tests__/telegram-bot-handlers.spec.ts',
   'apps/server/telegram/src/services/__tests__/telegram-bot-manager.service.spec.ts',
-  'apps/server/workers/src/crons/ingredients/cron.ingredients.service.spec.ts',
-  'apps/server/workers/src/crons/tiktok/cron.tiktok-status.service.spec.ts',
-  'apps/server/workers/src/monitoring/queue-health-monitor.service.spec.ts',
-  'apps/server/workers/src/monitoring/queue-metrics.service.spec.ts',
   // keep: Which key polls the provider and how the generation is finalized, failed or retained (BYOK funding) is the behaviour.
   'apps/server/workers/src/processors/api/queues/replicate-poll/replicate-poll.processor.spec.ts',
   // keep: The sweep's effects (fail, silently cancel, leave alone, record the thread status) land on the queue and the execution store, not in a return value.
   'apps/server/workers/src/scheduling/pending-workflow-execution-reconcile.service.spec.ts',
-  'apps/server/workers/src/scheduling/platform-schedule-registry.service.spec.ts',
-  'apps/server/workers/src/scheduling/platform-workflow-schedules.service.spec.ts',
-  'apps/server/workers/src/services/post-repeat-scheduler.service.spec.ts',
-  'apps/server/workers/src/services/release-recurrence-materializer.service.spec.ts',
-  'apps/server/workers/src/services/scheduled-post-workflow.service.spec.ts',
-  'apps/server/workers/src/services/thread-comment-delivery.service.spec.ts',
   // keep: Initialization order is the behaviour: the SDK loads after idle and held errors are replayed to it.
   'apps/marketing/src/sentry/deferred-sentry.test.ts',
-  'packages/agent/src/components/AgentFullPage.spec.tsx',
-  'packages/agent/src/components/AgentWorkObjects.spec.tsx',
-  'packages/agent/src/components/agent-cli-terminal.desktop-transport.spec.ts',
-  'packages/agent/src/components/agent-cli-terminal.helpers.spec.ts',
-  'packages/agent/src/hooks/agent-chat-container.ui-actions.spec.ts',
   // keep: Each stream event's contract is the store action and timer it triggers; the handlers return nothing.
   'packages/agent/src/hooks/agent-chat-stream.completion.spec.ts',
   // keep: Each stream event's contract is the store action and timer it triggers; the handlers return nothing.
   'packages/agent/src/hooks/agent-chat-stream.restore.spec.ts',
   // keep: Each stream event's contract is the store action and timer it triggers; the handlers return nothing.
   'packages/agent/src/hooks/agent-chat-stream.subscriptions.spec.ts',
-  'packages/agent/src/hooks/use-agent-thread-status-push.spec.tsx',
-  'packages/cli/tests/api/api-keys.test.ts',
-  'packages/cli/tests/api/threads.test.ts',
   // keep: The CLI command's output is its calls: the API operation requested and what is printed.
   'packages/cli/tests/commands/keys.test.ts',
-  'packages/cli/tests/commands/media-wait-recovery.test.ts',
-  'packages/cli/tests/commands/performance.test.ts',
-  'packages/cli/tests/commands/schedule.test.ts',
-  'packages/cli/tests/commands/whoami.test.ts',
-  'packages/cli/tests/commands/workflow.test.ts',
   // keep: Which of auth, update, cache refresh and navigation run at each completion boundary is the behaviour.
   'packages/contexts/onboarding/onboarding-context.test.tsx',
   // keep: The hand-off is the behaviour: the API call and the redirect URL carrying return_to and brand.
@@ -194,38 +164,22 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/web/src/hooks/auth/use-platform-oauth-connect/use-platform-oauth-connect.test.ts',
   // keep: Which ids are sent to the delete and retry APIs, and when the list refreshes, are the behaviour.
   'apps/web/src/hooks/data/ingredients/use-ingredients-list/use-failed-ingredient-recovery.test.ts',
-  'apps/web/src/features/ingredients/hooks/use-ingredients-list/use-ingredients-actions.test.ts',
-  'apps/web/src/features/posts/hooks/use-post-detail/use-post-detail-actions.test.ts',
-  'apps/web/src/features/posts/hooks/use-post-detail/use-post-detail-media.test.ts',
-  'apps/web/src/features/posts/hooks/use-post-detail/use-post-detail-thread.test.ts',
-  'apps/web/src/hooks/prompt-bar/use-prompt-bar-sync/use-prompt-bar-sync.test.ts',
-  'packages/hooks/ui/ingredient/use-enhance-upscale/use-enhance-upscale.test.ts',
   // keep: The hook returns no data; each action's contract is the service call it issues (patch status, upscale, clone, extend admission).
   'packages/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions.test.ts',
-  'apps/web/src/features/ingredients/hooks/use-ingredient-metadata/use-ingredient-metadata.test.ts',
   // keep: The update is the PATCH it sends through executeWithLoading (url, payload, messages).
   'apps/web/src/features/ingredients/hooks/use-ingredient-sharing/use-ingredient-sharing.test.ts',
-  'apps/web/src/hooks/ui/use-crud-modal/use-crud-modal.test.ts',
-  'packages/hooks/ui/use-storyboard-entry/use-storyboard-entry.test.ts',
   // keep: The callback is the hook's output: when it runs is the whole behaviour.
   'packages/hooks/ui/use-visible-polling/use-visible-polling.test.ts',
   // keep: The callback is the hook's output: when it runs is the whole behaviour.
   'apps/web/src/hooks/utils/on-foreground/on-foreground.test.ts',
   // keep: The hook returns a subscribe function; its behaviour is the socket subscriptions it opens and the callbacks it runs.
   'apps/web/src/hooks/utils/use-generation-listener/use-generation-listener.test.ts',
-  'packages/libs/bootstrap/env-loader.spec.ts',
-  'packages/libs/bootstrap/graceful-drain.spec.ts',
   // keep: Bootstrap wiring: the shell boots, listens on the configured port and exits when startup fails.
   'packages/libs/bootstrap/run-service.spec.ts',
-  'packages/libs/logger/logger.service.spec.ts',
-  'packages/libs/redis/in-process-redis.service.spec.ts',
-  'packages/libs/websockets/websockets.gateway.spec.ts',
   // keep: Wire contract: the room and event payload published for each status.
   'packages/libs/websockets/websockets.service.spec.ts',
-  'packages/services/content/release-groups.service.test.ts',
   // keep: The logger's output is the behaviour: what reaches the console and Sentry, with which tags and fingerprint.
   'packages/services/core/logger.service.test.ts',
-  'packages/storage/src/local-storage.provider.spec.ts',
   // keep: Renders nothing; the behaviour is when it subscribes to live balance events and refreshes the balances.
   'apps/web/src/components/topbars/credits-bar/CreditsLiveSync.test.tsx',
   // keep: The helper's output channel is the injected stores and API client; it returns nothing.

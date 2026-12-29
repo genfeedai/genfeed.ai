@@ -242,6 +242,28 @@ describe('RemotionRenderJobService', () => {
     });
   });
 
+  it('leaves no unhandled rejection when a render fails before the clean-up is done', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    // Removing files takes a turn of the event loop, as on a real disk.
+    vi.mocked(rm).mockImplementationOnce(
+      () => new Promise((resolve) => setImmediate(resolve)),
+    );
+    remotionRendererService.render.mockRejectedValueOnce(
+      new Error('renderer failed'),
+    );
+
+    try {
+      await expect(makeService().process(makeJob())).rejects.toThrow(
+        'renderer failed',
+      );
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
   it('leaves a retryable first-attempt failure non-terminal', async () => {
     remotionRendererService.render.mockRejectedValueOnce(
       new Error('transient renderer failure'),

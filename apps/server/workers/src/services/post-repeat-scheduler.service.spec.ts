@@ -1,48 +1,43 @@
-import { PostsService } from '@api/collections/posts/services/posts.service';
-import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
-import { PublishApprovalsService } from '@api/index';
+import {
+  createInMemoryPrisma,
+  type Row,
+} from '@api/shared/testing/in-memory-tables';
+import { uniqueViolation } from '@api/shared/testing/unique-violation.fixture';
 import {
   CredentialPlatform,
   PostCategory,
-  PostStatus,
   PostVisibility,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import { LoggerService } from '@libs/logger/logger.service';
-import { Test, TestingModule } from '@nestjs/testing';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PostRepeatSchedulerService } from '@workers/services/post-repeat-scheduler.service';
-import { ReleaseRecurrenceMaterializerService } from '@workers/services/release-recurrence-materializer.service';
+import {
+  createApprovals,
+  createPostTables,
+} from '@workers/services/recurring-posts.testing';
 
-describe('PostRepeatSchedulerService', () => {
-  let service: PostRepeatSchedulerService;
-  let loggerService: {
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
-  let postsService: {
-    create: ReturnType<typeof vi.fn>;
-    findOne: ReturnType<typeof vi.fn>;
-    patch: ReturnType<typeof vi.fn>;
-  };
-  let publishApprovalsService: {
-    createForCurrentPost: ReturnType<typeof vi.fn>;
-    readApproverId: ReturnType<typeof vi.fn>;
-  };
-  let releaseRecurrenceMaterializerService: {
-    materializeNext: ReturnType<typeof vi.fn>;
-    shouldMaterialize: ReturnType<typeof vi.fn>;
-  };
-  let systemWorkflowRunner: {
-    registerAction: ReturnType<typeof vi.fn>;
-    registerWorkflow: ReturnType<typeof vi.fn>;
-    runWorkflow: ReturnType<typeof vi.fn>;
-  };
+const ORG = 'organization-1';
 
-  const basePost = {
+/**
+ * The scheduler on stored posts. `run` hands it the post as stored right now,
+ * as the finalization that calls it does.
+ */
+function createWorld(columns: Row = {}, children: Row[] = []) {
+  const tables = createPostTables();
+  const posts = tables.table('post');
+  const reader = createInMemoryPrisma(tables) as {
+    post: { findFirst: (args: Row) => Promise<Row | null> };
+  };
+  const workflows: Row[] = [];
+  const approvals = createApprovals(tables);
+  const world = {
+    isRecurringRelease: false,
+    onCreate: (_post: Row): void => {},
+    onPatch: (): void => {},
+  };
+  const source = tables.insert('post', {
     brandId: 'brand-1',
     category: PostCategory.TEXT,
-    children: [],
     credentialId: 'credential-1',
     description: 'Repeat me',
     id: 'post-1',
@@ -50,443 +45,308 @@ describe('PostRepeatSchedulerService', () => {
     isRepeat: true,
     label: 'Repeated post',
     maxRepeats: 5,
-    organizationId: 'organization-1',
+    organizationId: ORG,
+    parentId: null,
     platform: CredentialPlatform.TWITTER,
     repeatCount: 0,
     repeatFrequency: 'daily',
     repeatInterval: 1,
     scheduledDate: new Date(2026, 6, 20, 10),
-    status: PostStatus.PUBLIC,
     tags: ['repeat'],
     timezone: 'America/New_York',
     userId: 'user-1',
-  };
-
-  beforeEach(async () => {
-    publishApprovalsService = {
-      createForCurrentPost: vi.fn().mockResolvedValue({
-        artifactVersionPinId: 'pin-2',
-        id: 'approval-2',
-        operationId: 'operation-2',
-      }),
-      readApproverId: vi.fn().mockResolvedValue(undefined),
-    };
-    releaseRecurrenceMaterializerService = {
-      materializeNext: vi.fn().mockResolvedValue({
-        occurrenceId: 'release-2',
-        status: 'created',
-      }),
-      shouldMaterialize: vi.fn().mockResolvedValue(false),
-    };
-    systemWorkflowRunner = {
-      registerAction: vi.fn(),
-      registerWorkflow: vi.fn(),
-      runWorkflow: vi.fn().mockResolvedValue({
-        provenance: { executionId: 'execution-1' },
-        result: { occurrenceId: 'release-2', status: 'created' },
-      }),
-    };
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        PostRepeatSchedulerService,
-        {
-          provide: LoggerService,
-          useValue: {
-            error: vi.fn(),
-            log: vi.fn(),
-            warn: vi.fn(),
-          },
-        },
-        {
-          provide: PostsService,
-          useValue: {
-            create: vi.fn().mockResolvedValue({ id: 'post-2' }),
-            findOne: vi.fn().mockResolvedValue(null),
-            patch: vi.fn().mockResolvedValue(undefined),
-          },
-        },
-        {
-          provide: PublishApprovalsService,
-          useValue: publishApprovalsService,
-        },
-        {
-          provide: SystemWorkflowRunnerService,
-          useValue: systemWorkflowRunner,
-        },
-        {
-          provide: ReleaseRecurrenceMaterializerService,
-          useValue: releaseRecurrenceMaterializerService,
-        },
-      ],
-    }).compile();
-
-    service = module.get(PostRepeatSchedulerService);
-    loggerService = module.get(LoggerService);
-    postsService = module.get(PostsService);
+    ...columns,
   });
-
-  afterEach(() => {
-    vi.clearAllMocks();
+  const service = new PostRepeatSchedulerService(
+    createMockLogger(),
+    {
+      create: async (post: Row) => {
+        world.onCreate(post);
+        return tables.insert('post', post);
+      },
+      findOne: (where: Row) => reader.post.findFirst({ where }),
+      patch: async (id: string, changes: Row) => {
+        world.onPatch();
+        const post = posts.find((row) => row.id === id);
+        if (!post) throw new Error(`No post ${id}`);
+        return Object.assign(post, changes);
+      },
+    } as never,
+    {
+      createForCurrentPost: approvals.approve,
+      readApproverId: approvals.readApprover,
+    } as never,
+    {
+      runWorkflow: async (workflow: Row) => {
+        workflows.push(workflow);
+      },
+    } as never,
+    { shouldMaterialize: async () => world.isRecurringRelease } as never,
+  );
+  return Object.assign(world, {
+    approvals,
+    /** Everything stored next to the source: repeats, then their replies. */
+    copies: () => posts.filter((post) => post !== source),
+    run: (options = {}) =>
+      service.scheduleNextRepeat(
+        { ...structuredClone(source), children } as never,
+        'finalization',
+        options,
+      ),
+    source,
+    tables,
+    workflows,
   });
+}
 
+const strictly = { rethrowFailures: true };
+
+describe('PostRepeatSchedulerService', () => {
   it.each([
-    {
-      expectedDate: new Date(2026, 6, 22, 10),
-      frequency: 'daily',
-      interval: 2,
-    },
-    {
-      expectedDate: new Date(2026, 6, 22, 10),
-      frequency: 'weekly',
-      interval: 1,
-      repeatDaysOfWeek: [3],
-    },
-    {
-      expectedDate: new Date(2026, 7, 3, 10),
-      frequency: 'weekly',
-      interval: 2,
-    },
-    {
-      expectedDate: new Date(2026, 8, 20, 10),
-      frequency: 'monthly',
-      interval: 2,
-    },
-    {
-      expectedDate: new Date(2027, 6, 20, 10),
-      frequency: 'yearly',
-      interval: 1,
-    },
+    ['daily', { repeatInterval: 2 }, new Date(2026, 6, 22, 10)],
+    [
+      'weekly',
+      { repeatDaysOfWeek: [5, 3], repeatInterval: 1 },
+      new Date(2026, 6, 22, 10),
+    ],
+    [
+      'weekly',
+      { repeatDaysOfWeek: [1], repeatInterval: 1 },
+      new Date(2026, 6, 27, 10),
+    ],
+    ['weekly', { repeatInterval: 2 }, new Date(2026, 7, 3, 10)],
+    ['monthly', { repeatInterval: 2 }, new Date(2026, 8, 20, 10)],
+    ['yearly', { repeatInterval: 1 }, new Date(2027, 6, 20, 10)],
   ])(
-    'schedules the next $frequency repeat with the existing date semantics',
-    async ({ expectedDate, frequency, interval, repeatDaysOfWeek }) => {
-      await service.scheduleNextRepeat(
-        {
-          ...basePost,
-          repeatDaysOfWeek,
-          repeatFrequency: frequency,
-          repeatInterval: interval,
-        } as never,
-        'CronPostsService publish',
-      );
+    'stores the next %s repeat (%o)',
+    async (repeatFrequency, columns, scheduledDate) => {
+      const world = createWorld({ repeatFrequency, ...columns });
 
-      expect(postsService.patch).toHaveBeenCalledWith('post-1', {
-        repeatCount: 1,
-      });
-      expect(postsService.create).toHaveBeenCalledWith(
+      await world.run();
+
+      expect(world.copies()).toEqual([
         expect.objectContaining({
           brandId: 'brand-1',
           credentialId: 'credential-1',
-          organizationId: 'organization-1',
+          description: 'Repeat me',
+          ingredients: ['ingredient-1'],
+          isRepeat: true,
+          organizationId: ORG,
+          originalPostId: 'post-1',
+          platform: CredentialPlatform.TWITTER,
           repeatCount: 1,
-          repeatFrequency: frequency,
-          scheduledDate: expectedDate,
+          repeatFrequency,
+          scheduledDate,
+          targetExecutionState: TargetExecutionState.SCHEDULED,
           timezone: 'America/New_York',
           userId: 'user-1',
+          visibility: PostVisibility.PUBLIC,
         }),
-      );
-      expect(publishApprovalsService.createForCurrentPost).toHaveBeenCalledWith(
-        {
-          actorUserId: 'user-1',
-          mode: 'scheduled',
-          organizationId: 'organization-1',
-          postId: 'post-2',
-          provenance: {
-            occurrenceIndex: 1,
-            sourcePostId: 'post-1',
-            surface: 'legacy-repeat',
-          },
-        },
-      );
+      ]);
+      expect(world.source.repeatCount).toBe(1);
     },
   );
 
-  it('approves a repeat in the name of whoever approved its source', async () => {
-    publishApprovalsService.readApproverId.mockResolvedValue('approver-1');
+  it.each([
+    ['whoever approved its source', 'approver-1', 'approver-1'],
+    ['its author when nobody is on record', undefined, 'user-1'],
+  ])('approves a repeat in the name of %s', async (_, approver, expected) => {
+    const world = createWorld({ repeatCount: 1 });
+    if (approver)
+      world.tables.insert('publishApproval', {
+        actorUserId: approver,
+        organizationId: ORG,
+        postId: 'post-1',
+      });
 
-    await service.scheduleNextRepeat(basePost as never, 'TikTok finalization');
+    await world.run();
 
-    expect(publishApprovalsService.createForCurrentPost).toHaveBeenCalledWith(
-      expect.objectContaining({ actorUserId: 'approver-1' }),
-    );
-  });
-
-  it('keeps campaign membership on a standalone repeat and its children', async () => {
-    await service.scheduleNextRepeat(
-      {
-        ...basePost,
-        campaignId: 'campaign-1',
-        children: [{ id: 'child-1', description: 'Reply', ingredients: [] }],
-      } as never,
-      'TikTok finalization',
-    );
-
-    expect(postsService.create).toHaveBeenCalledTimes(2);
-    for (const [input] of postsService.create.mock.calls) {
-      expect(input.campaignId).toBe('campaign-1');
-    }
-  });
-
-  it('creates a version-bound publish approval for occurrence #2+', async () => {
-    await service.scheduleNextRepeat(
-      {
-        ...basePost,
-        repeatCount: 1,
-      } as never,
-      'CronPostsService publish',
-    );
-
-    expect(postsService.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        isRepeat: true,
-        repeatCount: 2,
-        targetExecutionState: TargetExecutionState.SCHEDULED,
-        visibility: PostVisibility.PUBLIC,
-      }),
-    );
-    expect(publishApprovalsService.createForCurrentPost).toHaveBeenCalledWith({
-      actorUserId: 'user-1',
+    const [repeat] = world.copies();
+    expect(world.tables.table('publishApproval').at(-1)).toMatchObject({
+      actorUserId: expected,
       mode: 'scheduled',
-      organizationId: 'organization-1',
-      postId: 'post-2',
+      organizationId: ORG,
+      postId: repeat.id,
       provenance: {
         occurrenceIndex: 2,
         sourcePostId: 'post-1',
         surface: 'legacy-repeat',
       },
     });
-    expect(loggerService.log).toHaveBeenCalledWith(
-      expect.stringContaining('scheduled next repeat post'),
-      expect.objectContaining({
-        newPostId: 'post-2',
-        originalPostId: 'post-1',
-        repeatCount: 2,
-      }),
-    );
   });
 
-  it('increments the completed post and stops when repeats are exhausted', async () => {
-    await service.scheduleNextRepeat(
+  it('keeps the campaign, agent thread and media on a repeat and its replies', async () => {
+    const world = createWorld(
       {
-        ...basePost,
-        maxRepeats: 3,
-        repeatCount: 2,
-      } as never,
-      'CronPostsService publish',
-    );
-
-    expect(postsService.patch).toHaveBeenCalledWith('post-1', {
-      repeatCount: 3,
-    });
-    expect(postsService.create).not.toHaveBeenCalled();
-    expect(publishApprovalsService.createForCurrentPost).not.toHaveBeenCalled();
-    expect(loggerService.log).toHaveBeenCalledWith(
-      expect.stringContaining('maximum repeats reached'),
-      expect.objectContaining({ repeatCount: 3 }),
-    );
-  });
-
-  it('increments the completed post and stops after the repeat end date', async () => {
-    await service.scheduleNextRepeat(
-      {
-        ...basePost,
-        repeatEndDate: new Date('2000-01-01T00:00:00.000Z'),
-      } as never,
-      'CronPostsService publish',
-    );
-
-    expect(postsService.patch).toHaveBeenCalledWith('post-1', {
-      repeatCount: 1,
-    });
-    expect(postsService.create).not.toHaveBeenCalled();
-    expect(publishApprovalsService.createForCurrentPost).not.toHaveBeenCalled();
-    expect(loggerService.log).toHaveBeenCalledWith(
-      expect.stringContaining('repeat end date reached'),
-      expect.objectContaining({ postId: 'post-1' }),
-    );
-  });
-
-  it('preserves the no-op behavior for an invalid recurrence frequency', async () => {
-    await service.scheduleNextRepeat(
-      {
-        ...basePost,
-        repeatFrequency: 'invalid',
-      } as never,
-      'CronPostsService publish',
-    );
-
-    expect(postsService.patch).toHaveBeenCalledWith('post-1', {
-      repeatCount: 1,
-    });
-    expect(postsService.create).not.toHaveBeenCalled();
-    expect(publishApprovalsService.createForCurrentPost).not.toHaveBeenCalled();
-    expect(loggerService.warn).toHaveBeenCalledWith(
-      expect.stringContaining('unable to calculate next schedule date'),
-      expect.objectContaining({ postId: 'post-1' }),
-    );
-  });
-
-  it('clones thread children and isolates a child-clone failure', async () => {
-    postsService.create
-      .mockResolvedValueOnce({ id: 'post-2' } as never)
-      .mockRejectedValueOnce(new Error('child one failed'))
-      .mockResolvedValueOnce({ id: 'child-2' } as never);
-
-    await service.scheduleNextRepeat(
-      {
-        ...basePost,
         agentContextSource: 'explicit',
         agentContextVersion: 1,
         agentThreadId: 'thread-1',
-        children: [
-          {
-            category: PostCategory.TEXT,
-            description: 'First child',
-            id: 'child-1',
-            ingredients: [{ id: 'ingredient-2' }],
-            order: 1,
-          },
-          {
-            category: PostCategory.TEXT,
-            description: 'Second child',
-            id: 'child-2',
-            ingredients: ['ingredient-3'],
-            order: 2,
-          },
-        ],
-      } as never,
-      'CronPostsService publish',
+        campaignId: 'campaign-1',
+      },
+      [
+        {
+          category: PostCategory.TEXT,
+          description: 'First reply',
+          id: 'reply-1',
+          ingredients: [{ id: 'ingredient-2' }],
+          order: 1,
+        },
+      ],
     );
 
-    expect(postsService.create).toHaveBeenCalledTimes(3);
-    expect(postsService.create).toHaveBeenLastCalledWith(
-      expect.objectContaining({
+    await world.run();
+
+    const [repeat, reply] = world.copies();
+    for (const copy of [repeat, reply])
+      expect(copy).toMatchObject({
         agentThreadId: 'thread-1',
-        ingredients: ['ingredient-3'],
-        parentId: 'post-2',
-        scheduledDate: new Date(2026, 6, 21, 10),
-      }),
-    );
-    expect(loggerService.error).toHaveBeenCalledWith(
-      expect.stringContaining('failed to clone child for repeat'),
-      expect.objectContaining({
-        error: 'child one failed',
-        originalChildId: 'child-1',
-      }),
-    );
-  });
-
-  it('contains repeat-counter persistence failures after creating the occurrence', async () => {
-    postsService.patch.mockRejectedValueOnce(new Error('database unavailable'));
-
-    await expect(
-      service.scheduleNextRepeat(basePost as never, 'CronPostsService publish'),
-    ).resolves.toBeUndefined();
-
-    expect(postsService.create).toHaveBeenCalledOnce();
-    expect(publishApprovalsService.createForCurrentPost).toHaveBeenCalledOnce();
-    expect(loggerService.error).toHaveBeenCalledWith(
-      expect.stringContaining('failed to schedule next repeat'),
-      expect.objectContaining({ postId: 'post-1' }),
-    );
-  });
-
-  it('contains publish-approval failures without throwing from scheduleNextRepeat', async () => {
-    publishApprovalsService.createForCurrentPost.mockRejectedValueOnce(
-      new Error('version pin unavailable'),
-    );
-
-    await expect(
-      service.scheduleNextRepeat(basePost as never, 'CronPostsService publish'),
-    ).resolves.toBeUndefined();
-
-    expect(postsService.create).toHaveBeenCalled();
-    expect(publishApprovalsService.createForCurrentPost).toHaveBeenCalled();
-    expect(loggerService.error).toHaveBeenCalledWith(
-      expect.stringContaining('failed to schedule next repeat'),
-      expect.objectContaining({ postId: 'post-1' }),
-    );
-  });
-
-  it('retries the same deterministic occurrence after a partial failure', async () => {
-    publishApprovalsService.createForCurrentPost
-      .mockRejectedValueOnce(new Error('version pin unavailable'))
-      .mockResolvedValueOnce({
-        artifactVersionPinId: 'pin-2',
-        id: 'approval-2',
-        operationId: 'operation-2',
-      });
-    postsService.findOne
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({
-        id: 'post-2',
-        targetIdempotencyKey: 'legacy-repeat:post-1:1',
+        campaignId: 'campaign-1',
         scheduledDate: new Date(2026, 6, 21, 10),
       });
-
-    await expect(
-      service.scheduleNextRepeat(basePost as never, 'TikTok finalization', {
-        rethrowFailures: true,
-      }),
-    ).rejects.toThrow('version pin unavailable');
-    await expect(
-      service.scheduleNextRepeat(basePost as never, 'TikTok finalization', {
-        rethrowFailures: true,
-      }),
-    ).resolves.toBeUndefined();
-
-    expect(postsService.create).toHaveBeenCalledOnce();
-    expect(postsService.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        originalPostId: 'post-1',
-        targetIdempotencyKey: 'legacy-repeat:post-1:1',
-      }),
-    );
-    expect(postsService.patch).toHaveBeenCalledOnce();
-    expect(postsService.patch).toHaveBeenCalledWith('post-1', {
-      repeatCount: 1,
+    expect(reply).toMatchObject({
+      description: 'First reply',
+      ingredients: ['ingredient-2'],
+      order: 1,
+      originalPostId: 'reply-1',
+      parentId: repeat.id,
     });
   });
 
-  it('refuses to schedule a bare occurrence without organization or user identity', async () => {
-    await service.scheduleNextRepeat(
-      {
-        ...basePost,
-        organizationId: undefined,
-        userId: undefined,
-      } as never,
-      'CronPostsService publish',
-    );
+  it.each([
+    ['the last repeat is used up', { maxRepeats: 3, repeatCount: 2 }, 3],
+    ['the end date has passed', { repeatEndDate: new Date('2000-01-01') }, 1],
+    ['the frequency is unknown', { repeatFrequency: 'invalid' }, 1],
+  ])('counts the post and stops when %s', async (_, columns, repeatCount) => {
+    const world = createWorld(columns);
 
-    expect(postsService.create).not.toHaveBeenCalled();
-    expect(publishApprovalsService.createForCurrentPost).not.toHaveBeenCalled();
-    expect(loggerService.error).toHaveBeenCalledWith(
-      expect.stringContaining('failed to schedule next repeat'),
-      expect.objectContaining({ postId: 'post-1' }),
-    );
+    await world.run(strictly);
+
+    expect(world.source.repeatCount).toBe(repeatCount);
+    expect(world.copies()).toEqual([]);
+    expect(world.tables.table('publishApproval')).toEqual([]);
   });
 
-  it('materializes a terminal grouped recurrence through a system workflow', async () => {
-    releaseRecurrenceMaterializerService.shouldMaterialize.mockResolvedValue(
-      true,
-    );
+  it.each([
+    ['does not repeat', { isRepeat: false }],
+    // Each YouTube upload needs a member to approve it.
+    ['goes to YouTube', { platform: CredentialPlatform.YOUTUBE }],
+  ])('leaves a post alone that %s', async (_, columns) => {
+    const world = createWorld(columns);
 
-    await service.materializeRecurrence({
-      groupId: 'release-1',
-      id: 'post-1',
-      organizationId: 'organization-1',
-      userId: 'user-1',
-    } as never);
+    await world.run(strictly);
 
-    expect(systemWorkflowRunner.runWorkflow).toHaveBeenCalledWith(
-      expect.objectContaining({
-        actionType: 'evergreen.release.expand',
-        canonicalId: 'evergreen.release.expand',
-        organizationId: 'organization-1',
-      }),
-    );
-    expect(
-      releaseRecurrenceMaterializerService.materializeNext,
-    ).not.toHaveBeenCalled();
+    expect(world.copies()).toEqual([]);
+    expect(world.source.repeatCount).toBe(0);
   });
+
+  it('copies the other replies when one fails, then adds only the missing one', async () => {
+    const world = createWorld({}, [
+      { description: 'First', id: 'reply-1', order: 1 },
+      { description: 'Second', id: 'reply-2', order: 2 },
+    ]);
+    world.onCreate = ({ description }) => {
+      if (description === 'First') throw new Error('reply one failed');
+    };
+
+    await expect(world.run(strictly)).rejects.toThrow('reply one failed');
+
+    const texts = () => world.copies().map((post) => post.description);
+    expect(texts()).toEqual(['Repeat me', 'Second']);
+    expect(world.source.repeatCount).toBe(0);
+
+    world.onCreate = () => {};
+    await world.run(strictly);
+    expect(texts()).toEqual(['Repeat me', 'Second', 'First']);
+    expect(world.source.repeatCount).toBe(1);
+  });
+
+  it.each([
+    [
+      'its approval',
+      (world: ReturnType<typeof createWorld>, step: () => void) => {
+        world.approvals.onApprove = step;
+      },
+    ],
+    [
+      'the counter',
+      (world: ReturnType<typeof createWorld>, step: () => void) => {
+        world.onPatch = step;
+      },
+    ],
+  ])(
+    'finishes the same repeat after %s could not be saved',
+    async (_, breakStep) => {
+      const world = createWorld();
+      breakStep(world, () => {
+        throw new Error('database unavailable');
+      });
+
+      // Without `rethrowFailures` the publish that called it goes on.
+      await expect(world.run()).resolves.toBeUndefined();
+      await expect(world.run(strictly)).rejects.toThrow('database unavailable');
+      expect(world.source.repeatCount).toBe(0);
+
+      breakStep(world, () => {});
+      await world.run(strictly);
+      // A replay after success finds the repeat and adds nothing.
+      await world.run(strictly);
+
+      expect(world.copies()).toHaveLength(1);
+      expect(world.source.repeatCount).toBe(1);
+    },
+  );
+
+  it('uses the repeat another worker stored at the same moment', async () => {
+    const world = createWorld();
+    world.onCreate = (post) => {
+      world.onCreate = () => {};
+      world.tables.insert('post', { ...post, id: 'other-worker' });
+      throw uniqueViolation();
+    };
+
+    await world.run(strictly);
+
+    expect(world.copies().map(({ id }) => id)).toEqual(['other-worker']);
+    expect(world.tables.table('publishApproval')).toEqual([
+      expect.objectContaining({ postId: 'other-worker' }),
+    ]);
+  });
+
+  it.each([{ organizationId: null }, { userId: null }])(
+    'stores nothing without an owner to approve it (%o)',
+    async (columns) => {
+      const world = createWorld(columns);
+
+      await expect(world.run(strictly)).rejects.toThrow(
+        'requires organization and user',
+      );
+      expect(world.copies()).toEqual([]);
+    },
+  );
+
+  it.each([true, false])(
+    'expands a release that recurs (%s) through its workflow',
+    async (isRecurringRelease) => {
+      const world = createWorld({ groupId: 'release-1', isRepeat: false });
+      world.isRecurringRelease = isRecurringRelease;
+
+      await world.run(strictly);
+
+      expect(world.workflows).toEqual(
+        isRecurringRelease
+          ? [
+              expect.objectContaining({
+                canonicalId: 'evergreen.release.expand',
+                inputValues: {
+                  groupId: 'release-1',
+                  organizationId: ORG,
+                  sourcePostId: 'post-1',
+                },
+                organizationId: ORG,
+              }),
+            ]
+          : [],
+      );
+    },
+  );
 });

@@ -7,15 +7,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { AgentThreadStatusEvent } from '@genfeedai/contracts/interfaces';
 import { act, renderHook } from '@testing-library/react';
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  type Mock,
-  vi,
-} from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AGENT_THREAD_STATUS_FALLBACK_INTERVAL_MS,
   useAgentThreadStatusPush,
@@ -26,25 +18,35 @@ type ConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'offline';
 const socket = vi.hoisted(() => ({
   connectionState: 'connected' as ConnectionState,
   handlers: new Map<string, (payload: unknown) => void>(),
-  subscribe: vi.fn(),
 }));
-const runtime = vi.hoisted(() => ({
-  findAgentStreamEntry: vi.fn(),
+/** The live stream this client owns, if any. */
+const stream = vi.hoisted(() => ({
+  entry: undefined as { terminalAt: number | null } | undefined,
 }));
-const metrics = vi.hoisted(() => ({ count: vi.fn() }));
+const counted = vi.hoisted(() => new Map<string, number>());
 
-vi.mock('@hooks/utils/use-socket-manager/use-socket-manager', () => ({
-  useSocketManager: () => ({
-    connectionState: socket.connectionState,
-    isReady: true,
-    subscribe: socket.subscribe,
-  }),
-}));
+vi.mock('@hooks/utils/use-socket-manager/use-socket-manager', () => {
+  const subscribe = (event: string, handler: (payload: unknown) => void) => {
+    // The session has one socket: a second handler would replace the first.
+    if (socket.handlers.has(event)) throw new Error(`Subscribed to ${event}`);
+    socket.handlers.set(event, handler);
+    return () => socket.handlers.delete(event);
+  };
+  return {
+    useSocketManager: () => ({
+      connectionState: socket.connectionState,
+      isReady: true,
+      subscribe,
+    }),
+  };
+});
 vi.mock('./agent-chat-stream.runtime', () => ({
-  findAgentStreamEntry: runtime.findAgentStreamEntry,
+  findAgentStreamEntry: () => stream.entry,
 }));
 vi.mock('@genfeedai/services/core/agent-thread-status-metrics.service', () => ({
-  countAgentThreadStatusClient: metrics.count,
+  countAgentThreadStatusClient: (metric: string) => {
+    counted.set(metric, (counted.get(metric) ?? 0) + 1);
+  },
 }));
 
 const thread = (id: string, overrides: Partial<AgentThread> = {}) =>
@@ -73,11 +75,12 @@ const statusEvent = (
 });
 
 const push = (event: AgentThreadStatusEvent) =>
-  act(() => {
+  act(async () => {
     socket.handlers.get(AGENT_THREAD_STATUS_EVENT_TYPE)?.(event);
   });
 const revoke = (threadId: string) =>
-  act(() => {
+  act(async () => {
+    server.threads = server.threads.filter(({ id }) => id !== threadId);
     socket.handlers.get(AGENT_THREAD_ACCESS_REVOKED_EVENT_TYPE)?.({
       organizationId: 'org-1',
       threadId,
@@ -85,99 +88,126 @@ const revoke = (threadId: string) =>
       userId: 'user-1',
     });
   });
+const pass = (ms: number) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+const focusWindow = () =>
+  act(async () => {
+    window.dispatchEvent(new Event('focus'));
+  });
 const row = (id: string) =>
   useAgentChatStore.getState().threads.find((item) => item.id === id);
+const listed = () =>
+  useAgentChatStore.getState().threads.map((item) => item.id);
+
+/** The server's thread list, and when each reload of it was asked for. */
+const server = {
+  isDown: false,
+  reloadedAt: [] as number[],
+  threads: [] as AgentThread[],
+};
+let startedAt: number;
+
+/** One list scope: a new one is a new function, as in the sidebar. */
+const createReload = () => async () => {
+  server.reloadedAt.push(Date.now() - startedAt);
+  if (server.isDown) return false;
+  useAgentChatStore.getState().setThreads(server.threads);
+  return true;
+};
 
 describe('useAgentThreadStatusPush', () => {
-  let reloadThreads: Mock<() => Promise<boolean>>;
-
   const mount = (isActive = true) =>
     renderHook(
-      ({ active }) =>
+      ({ active, reloadThreads }) =>
         useAgentThreadStatusPush({ isActive: active, reloadThreads }),
-      { initialProps: { active: isActive } },
+      { initialProps: { active: isActive, reloadThreads: createReload() } },
     );
+
+  /** Changes the socket's state and lets the sidebar see it. */
+  const connect = async (
+    view: ReturnType<typeof mount>,
+    state: ConnectionState,
+    reloadThreads: () => Promise<boolean>,
+  ) => {
+    socket.connectionState = state;
+    await act(async () => view.rerender({ active: true, reloadThreads }));
+  };
 
   beforeEach(() => {
     vi.useFakeTimers();
+    startedAt = Date.now();
     socket.connectionState = 'connected';
     socket.handlers.clear();
-    socket.subscribe
-      .mockReset()
-      .mockImplementation(
-        (event: string, handler: (payload: unknown) => void) => {
-          socket.handlers.set(event, handler);
-          return () => socket.handlers.delete(event);
-        },
-      );
-    runtime.findAgentStreamEntry.mockReset().mockReturnValue(undefined);
-    metrics.count.mockReset();
-    reloadThreads = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
+    stream.entry = undefined;
+    counted.clear();
+    server.isDown = false;
+    server.reloadedAt = [];
+    server.threads = [thread('a', { statusSequence: 2 }), thread('b')];
     useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
-    useAgentChatStore
-      .getState()
-      .setThreads([thread('a', { statusSequence: 2 }), thread('b')]);
+    useAgentChatStore.getState().setThreads(server.threads);
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
-  it('subscribes once for the session, not once per thread', () => {
-    mount();
+  it('listens on the session socket only while the sidebar is active', () => {
+    mount(false).unmount();
+    expect(socket.handlers.size).toBe(0);
 
-    expect(socket.subscribe.mock.calls.map(([event]) => event)).toEqual([
+    const active = mount();
+    expect([...socket.handlers.keys()]).toEqual([
       AGENT_THREAD_STATUS_EVENT_TYPE,
       AGENT_THREAD_ACCESS_REVOKED_EVENT_TYPE,
     ]);
-  });
 
-  it('drops a thread whose share was removed and closes it when it is open', () => {
-    mount();
-    useAgentChatStore.getState().setActiveThread('a');
-
-    revoke('a');
-
-    expect(useAgentChatStore.getState().threads.map((item) => item.id)).toEqual(
-      ['b'],
-    );
-    expect(useAgentChatStore.getState().activeThreadId).toBeNull();
-    expect(reloadThreads).toHaveBeenCalledTimes(1);
-  });
-
-  it('leaves the open thread alone when another thread is revoked', () => {
-    mount();
-    useAgentChatStore.getState().setActiveThread('a');
-
-    revoke('b');
-
-    expect(useAgentChatStore.getState().threads.map((item) => item.id)).toEqual(
-      ['a'],
-    );
-    expect(useAgentChatStore.getState().activeThreadId).toBe('a');
-  });
-
-  it('does not subscribe while the sidebar is inactive, and unsubscribes on unmount', () => {
-    const { unmount } = mount(false);
-    expect(socket.subscribe).not.toHaveBeenCalled();
-    unmount();
-
-    const active = mount();
-    expect(socket.handlers.size).toBe(2);
     active.unmount();
     expect(socket.handlers.size).toBe(0);
   });
 
-  it('shows a run started elsewhere under Working, then clears it when it finishes', () => {
+  it('drops a thread whose share was removed and closes it when it is open', async () => {
+    mount();
+    useAgentChatStore.getState().setActiveThread('a');
+    server.isDown = true;
+
+    await revoke('a');
+
+    expect(listed()).toEqual(['b']);
+    expect(useAgentChatStore.getState().activeThreadId).toBeNull();
+  });
+
+  it('confirms a removed share with the server list', async () => {
+    mount();
+    server.threads = [...server.threads, thread('c')];
+
+    await revoke('a');
+
+    expect(listed()).toEqual(['b', 'c']);
+  });
+
+  it('leaves the open thread alone when another thread is revoked', async () => {
+    mount();
+    useAgentChatStore.getState().setActiveThread('a');
+
+    await revoke('b');
+
+    expect(listed()).toEqual(['a']);
+    expect(useAgentChatStore.getState().activeThreadId).toBe('a');
+  });
+
+  it('shows a run started elsewhere under Working, then clears it when it finishes', async () => {
     mount();
 
-    push(statusEvent({ sequence: 5 }));
+    await push(statusEvent({ sequence: 5 }));
     expect(row('a')).toMatchObject({
       attentionState: 'running',
       runStatus: 'running',
     });
 
-    push(
+    await push(
       statusEvent({
         runStatus: 'completed',
         runtimeState: AgentRuntimeState.COMPLETED,
@@ -188,277 +218,234 @@ describe('useAgentThreadStatusPush', () => {
       attentionState: null,
       runStatus: 'completed',
     });
-    expect(metrics.count).toHaveBeenCalledWith('applied');
+    expect(Object.fromEntries(counted)).toEqual({ applied: 2, received: 2 });
   });
 
-  it('ignores an event that is not newer, and counts it as out of order', () => {
+  it('ignores an event that is not newer, and counts it as out of order', async () => {
     mount();
-    push(statusEvent({ sequence: 5 }));
+    await push(statusEvent({ sequence: 5 }));
 
-    push(
+    await push(
       statusEvent({
         runStatus: 'failed',
         runtimeState: AgentRuntimeState.FAILED,
         sequence: 5,
       }),
     );
-    push(statusEvent({ runStatus: 'idle', sequence: 3 }));
+    await push(statusEvent({ runStatus: 'idle', sequence: 3 }));
 
     expect(row('a')?.runStatus).toBe('running');
-    expect(metrics.count).toHaveBeenCalledWith('dropped_out_of_order');
-    expect(
-      metrics.count.mock.calls.filter(([m]) => m === 'dropped_out_of_order'),
-    ).toHaveLength(2);
+    expect(Object.fromEntries(counted)).toEqual({
+      applied: 1,
+      dropped_out_of_order: 2,
+      received: 3,
+    });
   });
 
-  it('does not let a push overwrite a live stream that is ahead of it', () => {
-    runtime.findAgentStreamEntry.mockReturnValue({ terminalAt: null });
+  it('does not let a push overwrite a live stream that is ahead of it', async () => {
+    stream.entry = { terminalAt: null };
     useAgentChatStore.setState({ threadEventSequenceById: { a: 9 } });
     mount();
 
-    push(statusEvent({ sequence: 7 }));
+    await push(statusEvent({ sequence: 7 }));
     expect(row('a')?.runStatus).toBeUndefined();
 
-    push(statusEvent({ sequence: 10 }));
+    await push(statusEvent({ sequence: 10 }));
     expect(row('a')?.runStatus).toBe('running');
   });
 
-  it('applies a push to a thread whose stream already ended, whatever the stream reached', () => {
-    runtime.findAgentStreamEntry.mockReturnValue({ terminalAt: 123 });
+  it('applies a push to a thread whose stream already ended, whatever the stream reached', async () => {
+    stream.entry = { terminalAt: 123 };
     useAgentChatStore.setState({ threadEventSequenceById: { a: 9 } });
     mount();
 
-    push(statusEvent({ sequence: 7 }));
+    await push(statusEvent({ sequence: 7 }));
 
     expect(row('a')?.runStatus).toBe('running');
   });
 
-  it('reloads the list once for a burst of events about unknown threads', () => {
-    mount();
+  describe('threads the list does not hold yet', () => {
+    it('brings in every thread of a burst with one reload', async () => {
+      mount();
+      server.threads = [
+        ...server.threads,
+        thread('elsewhere-1'),
+        thread('elsewhere-2'),
+      ];
 
-    push(statusEvent({ threadId: 'elsewhere-1' }));
-    push(statusEvent({ threadId: 'elsewhere-2' }));
-    expect(reloadThreads).not.toHaveBeenCalled();
+      await push(statusEvent({ threadId: 'elsewhere-1' }));
+      await push(statusEvent({ threadId: 'elsewhere-2' }));
+      await pass(999);
+      expect(listed()).toEqual(['a', 'b']);
 
-    act(() => {
-      vi.advanceTimersByTime(1_000);
+      await pass(1);
+      expect(listed()).toEqual(['a', 'b', 'elsewhere-1', 'elsewhere-2']);
+      expect(server.reloadedAt).toEqual([1_000]);
+      expect(counted.get('unknown_thread')).toBe(2);
     });
 
-    expect(reloadThreads).toHaveBeenCalledTimes(1);
-    expect(useAgentChatStore.getState().threads).toHaveLength(2);
-    expect(metrics.count).toHaveBeenCalledWith('unknown_thread');
+    it('does not reload again for a thread the server list left out', async () => {
+      mount();
+      await push(statusEvent({ threadId: 'outside-page' }));
+      await pass(1_000);
+
+      await push(statusEvent({ sequence: 6, threadId: 'outside-page' }));
+      await pass(5_000);
+
+      expect(server.reloadedAt).toEqual([1_000]);
+    });
+
+    it('tries again at the next event after a failed reload', async () => {
+      mount();
+      server.isDown = true;
+      await push(statusEvent({ threadId: 'elsewhere' }));
+      await pass(1_000);
+
+      server.isDown = false;
+      server.threads = [...server.threads, thread('elsewhere')];
+      await push(statusEvent({ sequence: 6, threadId: 'elsewhere' }));
+      await pass(1_000);
+
+      expect(listed()).toContain('elsewhere');
+    });
+
+    it('looks for a left-out thread again when the list scope changes', async () => {
+      const view = mount();
+      await push(statusEvent({ threadId: 'other-brand' }));
+      await pass(1_000);
+
+      server.threads = [thread('other-brand')];
+      view.rerender({ active: true, reloadThreads: createReload() });
+      await push(statusEvent({ sequence: 6, threadId: 'other-brand' }));
+      await pass(1_000);
+
+      expect(listed()).toEqual(['other-brand']);
+    });
+
+    it('brings a thread back that was listed once and then left the list', async () => {
+      mount();
+      server.threads = [thread('elsewhere')];
+      await push(statusEvent({ threadId: 'elsewhere' }));
+      await pass(1_000);
+      expect(listed()).toEqual(['elsewhere']);
+
+      useAgentChatStore.getState().setThreads([]);
+      await push(statusEvent({ sequence: 6, threadId: 'elsewhere' }));
+      await pass(1_000);
+
+      expect(listed()).toEqual(['elsewhere']);
+    });
   });
 
-  it('does not reload again for an unresolved ID after a successful reload', async () => {
-    mount();
-    push(statusEvent({ threadId: 'outside-page' }));
-    await act(async () => {
-      vi.advanceTimersByTime(1_000);
-    });
-    push(statusEvent({ threadId: 'outside-page', sequence: 6 }));
-    await act(async () => {
-      vi.advanceTimersByTime(1_000);
-    });
-    expect(reloadThreads).toHaveBeenCalledTimes(1);
-  });
-
-  it('allows an unresolved ID to retry after a failed reload', async () => {
-    reloadThreads.mockResolvedValueOnce(false);
-    mount();
-    push(statusEvent({ threadId: 'outside-page' }));
-    await act(async () => {
-      vi.advanceTimersByTime(1_000);
-    });
-    push(statusEvent({ threadId: 'outside-page', sequence: 6 }));
-    await act(async () => {
-      vi.advanceTimersByTime(1_000);
-    });
-    expect(reloadThreads).toHaveBeenCalledTimes(2);
-  });
-
-  it('clears unknown suppression when the list scope changes', async () => {
+  it('catches up with the server when the channel connects, and on every reconnect', async () => {
+    socket.connectionState = 'connecting';
     const view = mount();
-    push(statusEvent({ threadId: 'outside-page' }));
-    await act(async () => {
-      vi.advanceTimersByTime(1_000);
-    });
-    const previousReload = reloadThreads;
-    reloadThreads = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
-    view.rerender({ active: true });
-    push(statusEvent({ threadId: 'outside-page', sequence: 6 }));
-    await act(async () => {
-      vi.advanceTimersByTime(1_000);
-    });
-    expect(previousReload).toHaveBeenCalledTimes(1);
-    expect(reloadThreads).toHaveBeenCalledTimes(1);
-  });
+    const reloadThreads = createReload();
+    await push(statusEvent({ sequence: 5 }));
+    expect(row('a')?.runStatus).toBe('running');
 
-  it('forgets suppression for an ID introduced by the successful reload', async () => {
-    reloadThreads.mockImplementation(async () => {
-      useAgentChatStore.getState().setThreads([thread('outside-page')]);
-      return true;
-    });
-    mount();
-    push(statusEvent({ threadId: 'outside-page' }));
-    await act(async () => {
-      vi.advanceTimersByTime(1_000);
-    });
-    useAgentChatStore.getState().setThreads([]);
-    push(statusEvent({ threadId: 'outside-page', sequence: 6 }));
-    await act(async () => {
-      vi.advanceTimersByTime(1_000);
-    });
-    expect(reloadThreads).toHaveBeenCalledTimes(2);
-  });
-
-  describe('reconnect', () => {
-    it('reloads the list when the channel connects, and again on every reconnect', () => {
-      socket.connectionState = 'connecting';
-      const { rerender } = mount();
-      expect(reloadThreads).not.toHaveBeenCalled();
-
-      socket.connectionState = 'connected';
-      rerender({ active: true });
-      expect(reloadThreads).toHaveBeenCalledTimes(1);
-
-      socket.connectionState = 'reconnecting';
-      rerender({ active: true });
-      socket.connectionState = 'connected';
-      rerender({ active: true });
-      expect(reloadThreads).toHaveBeenCalledTimes(2);
-      expect(metrics.count).toHaveBeenCalledWith('reconnect_reload');
-    });
-
-    it('corrects a thread that ended during the disconnect within 5 seconds', async () => {
-      useAgentChatStore
-        .getState()
-        .applyThreadStatusPush(statusEvent({ sequence: 5 }));
-      expect(row('a')?.runStatus).toBe('running');
-      reloadThreads.mockImplementation(async () => {
-        // The server list the reconnect fetches: the run ended at sequence 9.
-        useAgentChatStore.getState().setThreads([
-          thread('a', {
-            attentionState: null,
-            runStatus: 'completed',
-            statusSequence: 9,
-          }),
-          thread('b'),
-        ]);
-        return true;
-      });
-
-      socket.connectionState = 'reconnecting';
-      const { rerender } = mount();
-      act(() => {
-        vi.advanceTimersByTime(2_000);
-      });
-      socket.connectionState = 'connected';
-      rerender({ active: true });
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(5_000);
-      });
-
-      expect(row('a')).toMatchObject({
+    server.threads = [
+      thread('a', {
         attentionState: null,
         runStatus: 'completed',
-      });
+        statusSequence: 9,
+      }),
+    ];
+    await connect(view, 'connected', reloadThreads);
+    expect(row('a')).toMatchObject({
+      attentionState: null,
+      runStatus: 'completed',
     });
+
+    await connect(view, 'reconnecting', reloadThreads);
+    server.threads = [...server.threads, thread('started-while-away')];
+    await connect(view, 'connected', reloadThreads);
+    expect(listed()).toEqual(['a', 'started-while-away']);
+    expect(counted.get('reconnect_reload')).toBe(2);
   });
 
-  describe('fallback refetch while the channel is unavailable', () => {
+  describe('while the channel is unavailable', () => {
+    /** Another device starts a thread that no push will announce. */
+    const startElsewhere = () => {
+      server.threads = [...server.threads, thread('elsewhere')];
+    };
+
     it.each(['offline', 'reconnecting'] as const)(
-      'refetches on an interval while %s and the sidebar is visible',
-      (state) => {
+      'keeps the visible list current on an interval while %s',
+      async (state) => {
         socket.connectionState = state;
         mount();
+        startElsewhere();
 
-        act(() => {
-          vi.advanceTimersByTime(AGENT_THREAD_STATUS_FALLBACK_INTERVAL_MS * 2);
-        });
+        await pass(AGENT_THREAD_STATUS_FALLBACK_INTERVAL_MS * 2);
 
-        expect(reloadThreads).toHaveBeenCalledTimes(2);
-        expect(metrics.count).toHaveBeenCalledWith('fallback_refetch');
+        expect(listed()).toEqual(['a', 'b', 'elsewhere']);
+        expect(server.reloadedAt).toEqual([
+          AGENT_THREAD_STATUS_FALLBACK_INTERVAL_MS,
+          AGENT_THREAD_STATUS_FALLBACK_INTERVAL_MS * 2,
+        ]);
+        expect(counted.get('fallback_refetch')).toBe(2);
       },
     );
-
-    it('does not poll while the push channel is connected', () => {
-      mount();
-
-      act(() => {
-        vi.advanceTimersByTime(AGENT_THREAD_STATUS_FALLBACK_INTERVAL_MS * 4);
-      });
-
-      expect(reloadThreads).not.toHaveBeenCalled();
-    });
 
     it.each(['offline', 'reconnecting', 'connecting'] as const)(
-      'refetches when the window regains focus while %s',
-      (state) => {
+      'catches up when the window regains focus while %s',
+      async (state) => {
         socket.connectionState = state;
         mount();
+        startElsewhere();
 
-        act(() => {
-          window.dispatchEvent(new Event('focus'));
-        });
+        await focusWindow();
 
-        expect(reloadThreads).toHaveBeenCalledTimes(1);
+        expect(listed()).toEqual(['a', 'b', 'elsewhere']);
       },
     );
 
-    it('does not refetch on focus while the push channel is connected', () => {
+    it('asks the server for nothing while the push channel is connected', async () => {
+      // Mounting on a connected channel counts as already synchronized.
       mount();
 
-      act(() => {
-        window.dispatchEvent(new Event('focus'));
-      });
+      await focusWindow();
+      await pass(AGENT_THREAD_STATUS_FALLBACK_INTERVAL_MS * 4);
 
-      expect(reloadThreads).not.toHaveBeenCalled();
+      expect(server.reloadedAt).toEqual([]);
     });
 
-    it('stops refetching on focus once the sidebar is inactive', () => {
+    it('asks the server for nothing once the sidebar is inactive', async () => {
       socket.connectionState = 'offline';
-      const { rerender } = mount();
-      rerender({ active: false });
+      const view = mount();
+      view.rerender({ active: false, reloadThreads: createReload() });
 
-      act(() => {
-        window.dispatchEvent(new Event('focus'));
-      });
+      await focusWindow();
+      await pass(AGENT_THREAD_STATUS_FALLBACK_INTERVAL_MS * 2);
 
-      expect(reloadThreads).not.toHaveBeenCalled();
+      expect(server.reloadedAt).toEqual([]);
     });
 
-    it('does not poll while the sidebar is hidden or the tab is in the background', () => {
+    it('does not poll while the tab is in the background', async () => {
       socket.connectionState = 'offline';
-      const hidden = vi
-        .spyOn(document, 'visibilityState', 'get')
-        .mockReturnValue('hidden');
-      const { rerender } = mount();
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      mount();
 
-      act(() => {
-        vi.advanceTimersByTime(AGENT_THREAD_STATUS_FALLBACK_INTERVAL_MS * 2);
-      });
-      expect(reloadThreads).not.toHaveBeenCalled();
-      hidden.mockRestore();
+      await pass(AGENT_THREAD_STATUS_FALLBACK_INTERVAL_MS * 2);
 
-      rerender({ active: false });
-      act(() => {
-        vi.advanceTimersByTime(AGENT_THREAD_STATUS_FALLBACK_INTERVAL_MS * 2);
-      });
-      expect(reloadThreads).not.toHaveBeenCalled();
+      expect(server.reloadedAt).toEqual([]);
     });
 
     it('shows no error when a fallback refetch fails', async () => {
       socket.connectionState = 'offline';
-      reloadThreads.mockRejectedValue(new Error('network'));
-      mount();
+      renderHook(() =>
+        useAgentThreadStatusPush({ isActive: true, reloadThreads: failReload }),
+      );
 
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(
-          AGENT_THREAD_STATUS_FALLBACK_INTERVAL_MS,
-        );
-      });
+      await pass(AGENT_THREAD_STATUS_FALLBACK_INTERVAL_MS);
 
       expect(useAgentChatStore.getState().error).toBeNull();
+      expect(listed()).toEqual(['a', 'b']);
     });
   });
 });
+
+const failReload = async (): Promise<boolean> => {
+  throw new Error('network');
+};

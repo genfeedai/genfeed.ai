@@ -997,7 +997,7 @@
     },
     {
       "category": "unbounded-read",
-      "count": 3,
+      "count": 1,
       "file": "apps/server/api/src/collections/brands/services/default-recurring-content.service.ts",
       "growth": "config",
       "target": "workflow"

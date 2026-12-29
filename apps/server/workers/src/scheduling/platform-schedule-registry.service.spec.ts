@@ -1,745 +1,454 @@
+import { WorkflowExecutionCancellationIntentService } from '@api/collections/workflow-executions/services/workflow-execution-cancellation-intent.service';
+import {
+  createInMemoryPrisma,
+  createInMemoryTables,
+  type Row,
+} from '@api/shared/testing/in-memory-tables';
 import {
   PLATFORM_SCHEDULE_QUEUE,
   PUBLISH_SWEEP_QUEUE,
 } from '@genfeedai/contracts/queue';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import { getQueueToken } from '@nestjs/bullmq';
-import { ConfigService } from '@workers/config/config.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PlatformScheduleRegistryService } from '@workers/scheduling/platform-schedule-registry.service';
 import {
   isPublishSweepTask,
   PLATFORM_SCHEDULE_CATALOG,
+  type PlatformScheduledTaskName,
   platformSchedulerId,
 } from '@workers/scheduling/platform-schedules.constants';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-function flushMicrotasks(): Promise<void> {
-  return new Promise((resolve) => setImmediate(resolve));
+const ORG = 'org-1';
+const DAY_MS = 24 * 60 * 60 * 1000;
+const SWEEP = 'PlatformWorkflowSchedulesService';
+
+/** A BullMQ queue that keeps its schedulers. */
+function createSchedulerQueue(...keys: string[]) {
+  const schedulers = new Map<string, Row>(keys.map((key) => [key, { key }]));
+  return {
+    getJobSchedulers: async () => [...schedulers.values()],
+    removeJobScheduler: async (key: string) => schedulers.delete(key),
+    schedulers,
+    upsertJobScheduler: async (key: string, repeat: Row, template: Row) => {
+      schedulers.set(key, { key, ...repeat, name: template.name });
+    },
+  };
 }
 
-describe('PlatformScheduleRegistryService', () => {
-  const queue = {
-    getJobSchedulers: vi.fn().mockResolvedValue([]),
-    removeJobScheduler: vi.fn(),
-    upsertJobScheduler: vi.fn(),
-  };
-  const publishSweepQueue = {
-    getJobSchedulers: vi.fn().mockResolvedValue([]),
-    removeJobScheduler: vi.fn(),
-    upsertJobScheduler: vi.fn(),
-  };
-  const redisClient = { set: vi.fn().mockResolvedValue('OK') };
-  const workflowExecutionQueue = {
-    getBackend: vi.fn(() => ({ client: Promise.resolve(redisClient) })),
-    getJobs: vi.fn().mockResolvedValue([]),
-  };
-  const workflowExecutions = {
-    cancelExecution: vi.fn().mockResolvedValue({ status: 'CANCELLED' }),
-  };
-  const cancellationIntent = {
-    clearCancellationRequest: vi.fn().mockResolvedValue(undefined),
-    requestCancellation: vi.fn().mockResolvedValue(true),
-  };
-  const configService = { isDevSchedulersEnabled: true };
+type QueuedJob = {
+  data: Row;
+  id: string;
+  remove: () => Promise<void>;
+  timestamp: number;
+};
+
+/**
+ * The registry with its queues, the once-ever marker and the workflow runs it
+ * cancels. A job a worker holds refuses to be removed, as in BullMQ.
+ */
+function createWorld({
+  publishSweeps = [] as string[],
+  systemSweeps = [] as string[],
+} = {}) {
+  const tables = createInMemoryTables();
+  const runs = tables.table('workflowExecution');
+  const system = createSchedulerQueue(...systemSweeps);
+  const publish = createSchedulerQueue(...publishSweeps);
+  const markers = new Map<string, string>();
+  const locked = new Set<string>();
   const logger = createMockLogger();
-
-  let service: PlatformScheduleRegistryService;
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    queue.getJobSchedulers.mockResolvedValue([]);
-    publishSweepQueue.getJobSchedulers.mockResolvedValue([]);
-    workflowExecutionQueue.getJobs.mockResolvedValue([]);
-    workflowExecutionQueue.getBackend.mockReturnValue({
-      client: Promise.resolve(redisClient),
-    });
-    redisClient.set.mockResolvedValue('OK');
-    workflowExecutions.cancelExecution.mockResolvedValue({
-      status: 'CANCELLED',
-    });
-    cancellationIntent.requestCancellation.mockResolvedValue(true);
-    cancellationIntent.clearCancellationRequest.mockResolvedValue(undefined);
-    configService.isDevSchedulersEnabled = true;
-    service = new PlatformScheduleRegistryService(
-      queue as never,
-      publishSweepQueue as never,
-      workflowExecutionQueue as never,
-      workflowExecutions as never,
-      cancellationIntent as never,
-      configService as ConfigService,
-      logger,
-    );
-  });
-
-  it('projects every catalog entry into one namespaced BullMQ scheduler', async () => {
-    await service.reconcile();
-
-    const entries = Object.entries(PLATFORM_SCHEDULE_CATALOG);
-    const publishSweeps = entries.filter(([taskName]) =>
-      isPublishSweepTask(taskName),
-    );
-    expect(publishSweeps).toHaveLength(4);
-    expect(publishSweepQueue.upsertJobScheduler).toHaveBeenCalledTimes(
-      publishSweeps.length,
-    );
-    expect(queue.upsertJobScheduler).toHaveBeenCalledTimes(
-      entries.length - publishSweeps.length,
-    );
-    for (const [taskName, schedule] of entries) {
-      const target = isPublishSweepTask(taskName) ? publishSweepQueue : queue;
-      expect(target.upsertJobScheduler).toHaveBeenCalledWith(
-        platformSchedulerId(taskName as keyof typeof PLATFORM_SCHEDULE_CATALOG),
-        { pattern: schedule.pattern, tz: 'UTC' },
-        expect.objectContaining({ name: taskName }),
-      );
-    }
-  });
-
-  it('removes only retired scheduler ids owned by this control plane', async () => {
-    queue.getJobSchedulers.mockResolvedValue([
-      { key: 'posts-publish-sweep' },
-      { key: 'platform:removed-task' },
-      { key: 'external:scheduler' },
-    ]);
-
-    await service.reconcile();
-
-    expect(queue.removeJobScheduler).toHaveBeenCalledTimes(2);
-    expect(queue.removeJobScheduler).toHaveBeenCalledWith(
-      'posts-publish-sweep',
-    );
-    expect(queue.removeJobScheduler).toHaveBeenCalledWith(
-      'platform:removed-task',
-    );
-    expect(queue.removeJobScheduler).not.toHaveBeenCalledWith(
-      'external:scheduler',
-    );
-  });
-
-  it('removes a publishing sweep a previous version left on system-sweeps', async () => {
-    queue.getJobSchedulers.mockResolvedValue([
-      { key: 'platform:posts-publish' },
-      { key: 'platform:posts-thread-comments' },
-      { key: 'platform:crun-task-reconcile' },
-    ]);
-    publishSweepQueue.getJobSchedulers.mockResolvedValue([
-      { key: 'platform:posts-publish' },
-    ]);
-
-    await service.reconcile();
-
-    expect(queue.removeJobScheduler.mock.calls.map(([key]) => key)).toEqual([
-      'platform:posts-publish',
-      'platform:posts-thread-comments',
-    ]);
-    expect(publishSweepQueue.removeJobScheduler).not.toHaveBeenCalled();
-  });
-
-  it('does not touch Redis when local schedulers are disabled', async () => {
-    configService.isDevSchedulersEnabled = false;
-
-    await service.onApplicationBootstrap();
-    await flushMicrotasks();
-
-    expect(queue.upsertJobScheduler).not.toHaveBeenCalled();
-    expect(queue.getJobSchedulers).not.toHaveBeenCalled();
-    expect(publishSweepQueue.upsertJobScheduler).not.toHaveBeenCalled();
-    expect(workflowExecutionQueue.getJobs).not.toHaveBeenCalled();
-  });
-
-  it('uses the established system-sweeps wire queue', () => {
-    expect(getQueueToken(PLATFORM_SCHEDULE_QUEUE)).toBe(
-      getQueueToken('system-sweeps'),
-    );
-  });
-
-  it('uses the publish-sweeps wire queue for the publishing sweeps', () => {
-    expect(getQueueToken(PUBLISH_SWEEP_QUEUE)).toBe(
-      getQueueToken('publish-sweeps'),
-    );
-  });
-
-  describe('drainStalePlatformSourcedJobs (#5162 / #5252 review)', () => {
-    function job(id: string, data: Record<string, unknown>) {
-      return { data, id, remove: vi.fn().mockResolvedValue(undefined) };
-    }
-
-    const STALE_JOB_ORGANIZATION_ID = 'org-stale-job';
-
-    function platformJob(id: string, source: string, executionId = id) {
-      return job(id, {
-        systemRun: {
-          input: { organizationId: STALE_JOB_ORGANIZATION_ID, source },
-          priorExecution: { executionId },
-        },
-        type: 'system-run',
-      });
-    }
-
-    it('removes a waiting platform-sweep job before cancelling its execution (release review finding)', async () => {
-      const staleJob = platformJob(
-        'system-workflow-old-sweep',
-        'PlatformWorkflowSchedulesService',
-        'execution-old-sweep',
-      );
-      workflowExecutionQueue.getJobs
-        .mockResolvedValueOnce([staleJob])
-        .mockResolvedValue([]);
-
-      await service.drainStalePlatformSourcedJobs();
-
-      expect(workflowExecutionQueue.getJobs).toHaveBeenCalledWith(
-        ['waiting', 'delayed'],
-        0,
-        99,
-      );
-      expect(workflowExecutions.cancelExecution).toHaveBeenCalledWith(
-        'execution-old-sweep',
-        STALE_JOB_ORGANIZATION_ID,
-      );
-      const removeOrder = staleJob.remove.mock.invocationCallOrder[0];
-      const cancelOrder =
-        workflowExecutions.cancelExecution.mock.invocationCallOrder[0];
-      expect(removeOrder).toBeLessThan(cancelOrder);
-      expect(staleJob.remove).toHaveBeenCalledOnce();
-    });
-
-    describe('durable cancellation intent (#5450)', () => {
-      it('persists the cancellation intent before removing the queued job', async () => {
-        const staleJob = platformJob(
-          'system-workflow-intent-first',
-          'PlatformWorkflowSchedulesService',
-          'execution-intent-first',
-        );
-        workflowExecutionQueue.getJobs
-          .mockResolvedValueOnce([staleJob])
-          .mockResolvedValue([]);
-
-        await service.drainStalePlatformSourcedJobs();
-
-        expect(cancellationIntent.requestCancellation).toHaveBeenCalledWith(
-          'execution-intent-first',
-        );
-        expect(
-          cancellationIntent.requestCancellation.mock.invocationCallOrder[0],
-        ).toBeLessThan(staleJob.remove.mock.invocationCallOrder[0]);
-        expect(
-          cancellationIntent.clearCancellationRequest,
-        ).not.toHaveBeenCalled();
-      });
-
-      it('leaves the job queued when the intent cannot be persisted, so no execution is ever orphaned', async () => {
-        const staleJob = platformJob(
-          'system-workflow-intent-db-down',
-          'PlatformWorkflowSchedulesService',
-        );
-        workflowExecutionQueue.getJobs
-          .mockResolvedValueOnce([staleJob])
-          .mockResolvedValue([]);
-        cancellationIntent.requestCancellation.mockRejectedValue(
-          new Error('db unavailable'),
-        );
-
-        await service.drainStalePlatformSourcedJobs();
-
-        expect(staleJob.remove).not.toHaveBeenCalled();
-        expect(workflowExecutions.cancelExecution).not.toHaveBeenCalled();
-      });
-
-      it('keeps the persisted intent for the reconciler when every cancel retry fails after removal', async () => {
-        const staleJob = platformJob(
-          'system-workflow-intent-kept',
-          'PlatformWorkflowSchedulesService',
-        );
-        workflowExecutionQueue.getJobs
-          .mockResolvedValueOnce([staleJob])
-          .mockResolvedValue([]);
-        workflowExecutions.cancelExecution.mockRejectedValue(
-          new Error('db unavailable'),
-        );
-
-        await service.drainStalePlatformSourcedJobs();
-
-        expect(workflowExecutions.cancelExecution).toHaveBeenCalledTimes(3);
-        expect(
-          cancellationIntent.clearCancellationRequest,
-        ).not.toHaveBeenCalled();
-      });
-
-      it('clears the intent when a worker claimed the job so the run is never cancelled later', async () => {
-        const staleJob = platformJob(
-          'system-workflow-intent-cleared',
-          'PlatformWorkflowSchedulesService',
-          'execution-intent-cleared',
-        );
-        staleJob.remove.mockRejectedValue(
-          new Error('locked by another worker'),
-        );
-        workflowExecutionQueue.getJobs
-          .mockResolvedValueOnce([staleJob])
-          .mockResolvedValue([]);
-
-        await service.drainStalePlatformSourcedJobs();
-
-        expect(
-          cancellationIntent.clearCancellationRequest,
-        ).toHaveBeenCalledWith('execution-intent-cleared');
-        expect(workflowExecutions.cancelExecution).not.toHaveBeenCalled();
-      });
-
-      it('still reports the drain as failed-soft when clearing the intent itself fails', async () => {
-        const staleJob = platformJob(
-          'system-workflow-intent-clear-fails',
-          'PlatformWorkflowSchedulesService',
-        );
-        staleJob.remove.mockRejectedValue(
-          new Error('locked by another worker'),
-        );
-        cancellationIntent.clearCancellationRequest.mockRejectedValue(
-          new Error('db unavailable'),
-        );
-        workflowExecutionQueue.getJobs
-          .mockResolvedValueOnce([staleJob])
-          .mockResolvedValue([]);
-
-        await expect(
-          service.drainStalePlatformSourcedJobs(),
-        ).resolves.toBeUndefined();
-        expect(workflowExecutions.cancelExecution).not.toHaveBeenCalled();
-      });
-    });
-
-    it('never cancels the execution when a worker has already claimed (locked) the job (release review finding)', async () => {
-      const staleJob = platformJob(
-        'system-workflow-claimed-by-worker',
-        'PlatformWorkflowSchedulesService',
-        'execution-claimed-by-worker',
-      );
-      // Mirrors BullMQ's real Job.remove() behaviour: it throws when the job
-      // is locked by an active worker instead of returning false silently.
-      staleJob.remove.mockRejectedValue(
-        new Error(
-          `Job ${staleJob.id} could not be removed because it is locked by another worker`,
-        ),
-      );
-      workflowExecutionQueue.getJobs
-        .mockResolvedValueOnce([staleJob])
-        .mockResolvedValue([]);
-
-      await service.drainStalePlatformSourcedJobs();
-
-      // The job became active (a worker claimed it and started running the
-      // execution) after getJobs() paged it in as "waiting" but before this
-      // drain reached it. cancelExecution must never run in that case — it
-      // would CAS the now-RUNNING execution straight to CANCELLED.
-      expect(workflowExecutions.cancelExecution).not.toHaveBeenCalled();
-      expect(logger.debug).toHaveBeenCalledOnce();
-      expect(logger.error).not.toHaveBeenCalled();
-    });
-
-    it('cancels and removes a waiting proactive-turn job', async () => {
-      const staleJob = platformJob(
-        'system-workflow-old-proactive',
-        'proactive',
-      );
-      workflowExecutionQueue.getJobs
-        .mockResolvedValueOnce([staleJob])
-        .mockResolvedValue([]);
-
-      await service.drainStalePlatformSourcedJobs();
-
-      expect(workflowExecutions.cancelExecution).toHaveBeenCalledWith(
-        'system-workflow-old-proactive',
-        STALE_JOB_ORGANIZATION_ID,
-      );
-      expect(staleJob.remove).toHaveBeenCalledOnce();
-    });
-
-    it('never touches an interactive agent turn', async () => {
-      const interactiveJob = platformJob(
-        'system-workflow-real-user-turn',
-        'AgentTurnAcceptanceService.accept',
-      );
-      workflowExecutionQueue.getJobs
-        .mockResolvedValueOnce([interactiveJob])
-        .mockResolvedValue([]);
-
-      await service.drainStalePlatformSourcedJobs();
-
-      expect(workflowExecutions.cancelExecution).not.toHaveBeenCalled();
-      expect(interactiveJob.remove).not.toHaveBeenCalled();
-    });
-
-    it('never touches a non-system-run job (trigger/delay-resume/scheduled-fire)', async () => {
-      const triggerJob = job('trigger-job-1', { type: 'trigger' });
-      workflowExecutionQueue.getJobs
-        .mockResolvedValueOnce([triggerJob])
-        .mockResolvedValue([]);
-
-      await service.drainStalePlatformSourcedJobs();
-
-      expect(workflowExecutions.cancelExecution).not.toHaveBeenCalled();
-      expect(triggerJob.remove).not.toHaveBeenCalled();
-    });
-
-    it('logs an error but does not fail the sweep when cancelExecution keeps failing after removal', async () => {
-      const staleJob = platformJob(
-        'system-workflow-cancel-fails',
-        'PlatformWorkflowSchedulesService',
-      );
-      workflowExecutionQueue.getJobs
-        .mockResolvedValueOnce([staleJob])
-        .mockResolvedValue([]);
-      workflowExecutions.cancelExecution.mockRejectedValue(
-        new Error('db unavailable'),
-      );
-
-      await service.drainStalePlatformSourcedJobs();
-
-      // The job is already gone by the time cancellation is attempted — it
-      // cannot be "un-removed", so after every bounded retry is exhausted the
-      // row is left PENDING for PendingWorkflowExecutionReconcileService's
-      // own sweep to close.
-      expect(staleJob.remove).toHaveBeenCalledOnce();
-      expect(workflowExecutions.cancelExecution).toHaveBeenCalledTimes(3);
-      expect(logger.error).toHaveBeenCalledWith(
-        expect.stringContaining(
-          'failed to cancel its execution after 3 attempts',
-        ),
-        expect.objectContaining({ jobId: staleJob.id }),
-      );
-    });
-
-    it('retries a transient cancelExecution failure and still cancels (release review finding)', async () => {
-      const staleJob = platformJob(
-        'system-workflow-cancel-transient-failure',
-        'PlatformWorkflowSchedulesService',
-        'execution-transient-failure',
-      );
-      workflowExecutionQueue.getJobs
-        .mockResolvedValueOnce([staleJob])
-        .mockResolvedValue([]);
-      workflowExecutions.cancelExecution
-        .mockRejectedValueOnce(new Error('connection reset'))
-        .mockResolvedValueOnce({ status: 'CANCELLED' });
-
-      await service.drainStalePlatformSourcedJobs();
-
-      // A single transient DB blip right after removal must not turn a
-      // routine migration cleanup into a row the reconciler later fails
-      // loudly (customer notification/webhook plus consecutiveFailures
-      // accounting it never earned).
-      expect(workflowExecutions.cancelExecution).toHaveBeenCalledTimes(2);
-      expect(workflowExecutions.cancelExecution).toHaveBeenCalledWith(
-        'execution-transient-failure',
-        STALE_JOB_ORGANIZATION_ID,
-      );
-      expect(logger.error).not.toHaveBeenCalled();
-    });
-
-    it('leaves the job alone when it carries no organizationId, since the cancel must be tenant-scoped', async () => {
-      const staleJob = job('system-workflow-no-org', {
-        systemRun: {
-          input: { source: 'proactive' },
-          priorExecution: { executionId: 'execution-no-org' },
-        },
-        type: 'system-run',
-      });
-      workflowExecutionQueue.getJobs
-        .mockResolvedValueOnce([staleJob])
-        .mockResolvedValue([]);
-
-      await service.drainStalePlatformSourcedJobs();
-
-      expect(cancellationIntent.requestCancellation).not.toHaveBeenCalled();
-      expect(staleJob.remove).not.toHaveBeenCalled();
-      expect(workflowExecutions.cancelExecution).not.toHaveBeenCalled();
-    });
-
-    it('leaves the row alone when the job has no priorExecution.executionId to cancel', async () => {
-      const staleJob = job('system-workflow-no-prior-execution', {
-        systemRun: {
-          input: {
-            organizationId: STALE_JOB_ORGANIZATION_ID,
-            source: 'proactive',
+  let jobs: QueuedJob[] = [];
+  const world = {
+    areSchedulersEnabled: true,
+    onCancel: (): void => {},
+    onQuery: (_statement: string): void => {},
+    onRead: async (): Promise<void> => {},
+    onRedis: async (): Promise<void> => {},
+  };
+  const prisma = asPrismaService(
+    createInMemoryPrisma(tables, {
+      onQuery: (statement) => world.onQuery(statement),
+    }) as object,
+  );
+  const service = new PlatformScheduleRegistryService(
+    system as never,
+    publish as never,
+    {
+      getBackend: () => ({
+        client: world.onRedis().then(() => ({
+          set: async (key: string, value: string) => {
+            if (markers.has(key)) return null;
+            markers.set(key, value);
+            return 'OK';
           },
+        })),
+      }),
+      getJobs: async (_states: string[], start: number, end: number) => {
+        await world.onRead();
+        return jobs.slice(start, end + 1);
+      },
+    } as never,
+    {
+      cancelExecution: async (id: string, organizationId: string) => {
+        world.onCancel();
+        const run = runs.find(
+          (row) => row.id === id && row.organizationId === organizationId,
+        );
+        if (run) run.status = 'CANCELLED';
+      },
+    } as never,
+    new WorkflowExecutionCancellationIntentService(prisma, logger),
+    {
+      get isDevSchedulersEnabled() {
+        return world.areSchedulersEnabled;
+      },
+    } as never,
+    logger,
+  );
+
+  const addJob = (id: string, data: Row, ageMs = 0): void => {
+    jobs.push({
+      data,
+      id,
+      remove: async () => {
+        if (locked.has(id)) throw new Error(`Job ${id} is locked`);
+        jobs = jobs.filter((job) => job.id !== id);
+      },
+      timestamp: Date.now() - ageMs,
+    });
+  };
+  return Object.assign(world, {
+    addJob,
+    /** A queued run of `source`, with the stored execution behind it. */
+    addRun: (id: string, source = SWEEP) => {
+      tables.insert('workflowExecution', {
+        cancelRequestedAt: null,
+        id,
+        organizationId: ORG,
+        status: 'PENDING',
+      });
+      addJob(id, {
+        systemRun: {
+          input: { organizationId: ORG, source },
+          priorExecution: { executionId: id },
         },
         type: 'system-run',
       });
-      workflowExecutionQueue.getJobs
-        .mockResolvedValueOnce([staleJob])
-        .mockResolvedValue([]);
-
-      await service.drainStalePlatformSourcedJobs();
-
-      expect(workflowExecutions.cancelExecution).not.toHaveBeenCalled();
-      expect(staleJob.remove).not.toHaveBeenCalled();
-    });
-
-    it('logs at debug (not error) when a concurrent replica already removed the job', async () => {
-      const staleJob = platformJob(
-        'system-workflow-race',
-        'PlatformWorkflowSchedulesService',
-      );
-      staleJob.remove.mockRejectedValue(new Error('job already removed'));
-      workflowExecutionQueue.getJobs
-        .mockResolvedValueOnce([staleJob])
-        .mockResolvedValue([]);
-
-      await expect(
-        service.drainStalePlatformSourcedJobs(),
-      ).resolves.toBeUndefined();
-      expect(workflowExecutions.cancelExecution).not.toHaveBeenCalled();
-      expect(logger.debug).toHaveBeenCalledOnce();
-      expect(logger.error).not.toHaveBeenCalled();
-    });
-
-    it('pages through the backlog instead of loading it all at once', async () => {
-      const fullPage = Array.from({ length: 100 }, (_, index) =>
-        platformJob(
-          `system-workflow-page1-${index}`,
-          'PlatformWorkflowSchedulesService',
-        ),
-      );
-      const secondPage = [platformJob('system-workflow-page2-0', 'proactive')];
-      workflowExecutionQueue.getJobs
-        .mockResolvedValueOnce(fullPage)
-        .mockResolvedValueOnce(secondPage)
-        .mockResolvedValue([]);
-
-      await service.drainStalePlatformSourcedJobs();
-
-      expect(workflowExecutionQueue.getJobs).toHaveBeenNthCalledWith(
-        1,
-        ['waiting', 'delayed'],
-        0,
-        99,
-      );
-      expect(workflowExecutionQueue.getJobs).toHaveBeenNthCalledWith(
-        2,
-        ['waiting', 'delayed'],
-        100,
-        199,
-      );
-      expect(workflowExecutionQueue.getJobs).toHaveBeenCalledTimes(2);
-      expect(secondPage[0].remove).toHaveBeenCalledOnce();
-    });
-
-    it('runs exactly once fleet-wide via an NX Redis marker, not once per boot', async () => {
-      const staleJob = platformJob(
-        'system-workflow-boot-drain',
-        'PlatformWorkflowSchedulesService',
-      );
-      workflowExecutionQueue.getJobs
-        .mockResolvedValueOnce([staleJob])
-        .mockResolvedValue([]);
-
-      await service.drainStalePlatformSourcedJobs();
-      expect(staleJob.remove).toHaveBeenCalledOnce();
-
-      // A second run (this replica reconnecting, or a second replica racing
-      // the same key) must not re-scan — the marker is already claimed.
-      redisClient.set.mockResolvedValue(null);
-      workflowExecutionQueue.getJobs.mockClear();
-      await service.drainStalePlatformSourcedJobs();
-      expect(workflowExecutionQueue.getJobs).not.toHaveBeenCalled();
-    });
-
-    it('never fails worker boot when the drain itself throws', async () => {
-      const rejected = Promise.reject(new Error('redis unreachable'));
-      rejected.catch(() => {});
-      workflowExecutionQueue.getBackend.mockReturnValue({ client: rejected });
-
-      await expect(
-        service.drainStalePlatformSourcedJobs(),
-      ).resolves.toBeUndefined();
-      expect(logger.error).toHaveBeenCalledWith(
-        expect.stringContaining('drain failed'),
-        expect.objectContaining({ error: expect.any(Error) }),
-      );
-    });
-
-    it('does not block bootstrap on the drain (fire-and-forget, off the critical path)', async () => {
-      let resolveGetJobs: (jobs: unknown[]) => void = () => {};
-      workflowExecutionQueue.getJobs.mockImplementation(
-        () =>
-          new Promise((resolve) => {
-            resolveGetJobs = resolve;
-          }),
-      );
-
-      const bootstrapped = service.onApplicationBootstrap();
-      await expect(bootstrapped).resolves.toBeUndefined();
-
-      // The drain is still pending — bootstrap did not wait for it.
-      expect(workflowExecutionQueue.getJobs).toHaveBeenCalled();
-      resolveGetJobs([]);
-      await flushMicrotasks();
-    });
-  });
-
-  describe('drainLegacyUnexpiredSweepJobs (#5634)', () => {
-    const DAY_MS = 24 * 60 * 60 * 1000;
-
-    function sweepJob(
+    },
+    /** A sweep that was queued three days ago and never expires. */
+    addSweep: (
       id: string,
-      overrides: {
+      {
+        ageMs = 3 * DAY_MS,
+        canonicalId = 'tiktok.status.sweep',
+        ...rest
+      }: {
         ageMs?: number;
         canonicalId?: string;
         executionId?: string;
         expiresAt?: number;
         type?: string;
       } = {},
-    ) {
-      return {
-        data: {
-          systemRun: {
-            ...(overrides.expiresAt !== undefined
-              ? { expiresAt: overrides.expiresAt }
-              : {}),
-            input: {
-              canonicalId: overrides.canonicalId ?? 'tiktok.status.sweep',
-              organizationId: 'org-sweep',
-            },
-            ...(overrides.executionId
-              ? { priorExecution: { executionId: overrides.executionId } }
-              : {}),
-          },
-          type: overrides.type ?? 'system-run',
-        },
+    ) => {
+      const { executionId, expiresAt, type = 'system-run' } = rest;
+      if (executionId)
+        tables.insert('workflowExecution', {
+          cancelRequestedAt: null,
+          id: executionId,
+          organizationId: ORG,
+          status: 'PENDING',
+        });
+      addJob(
         id,
-        remove: vi.fn().mockResolvedValue(undefined),
-        timestamp: Date.now() - (overrides.ageMs ?? 3 * DAY_MS),
-      };
-    }
-
-    it('removes an old unexpired sweep job; a cron-queued one has no execution row to cancel', async () => {
-      const old = sweepJob('cron-sweep-old');
-      workflowExecutionQueue.getJobs
-        .mockResolvedValueOnce([old])
-        .mockResolvedValue([]);
-
-      await service.drainLegacyUnexpiredSweepJobs();
-
-      expect(old.remove).toHaveBeenCalledOnce();
-      expect(cancellationIntent.requestCancellation).not.toHaveBeenCalled();
-      expect(workflowExecutions.cancelExecution).not.toHaveBeenCalled();
-      expect(logger.log).toHaveBeenCalledWith(
-        expect.stringContaining('drained 1 legacy unexpired sweep job(s)'),
-        'PlatformScheduleRegistryService',
+        {
+          systemRun: {
+            expiresAt,
+            input: { canonicalId, organizationId: ORG },
+            ...(executionId ? { priorExecution: { executionId } } : {}),
+          },
+          type,
+        },
+        ageMs,
       );
+    },
+    locked,
+    logger,
+    markers,
+    publish,
+    queued: () => jobs.map(({ id }) => id),
+    run: (id: string) => runs.find((row) => row.id === id),
+    service,
+    system,
+  });
+}
+
+describe('PlatformScheduleRegistryService', () => {
+  it('registers every task once, publishing sweeps on their own queue', async () => {
+    const world = createWorld();
+
+    await world.service.reconcile();
+    await world.service.reconcile();
+
+    const tasks = Object.entries(PLATFORM_SCHEDULE_CATALOG);
+    const expected = (isPublishing: boolean) =>
+      tasks
+        .filter(([name]) => isPublishSweepTask(name) === isPublishing)
+        .map(([name, { pattern }]) => ({
+          key: platformSchedulerId(name as PlatformScheduledTaskName),
+          name,
+          pattern,
+          tz: 'UTC',
+        }));
+    expect(expected(true)).toHaveLength(4);
+    expect([...world.publish.schedulers.values()]).toEqual(expected(true));
+    expect([...world.system.schedulers.values()]).toEqual(expected(false));
+  });
+
+  it('removes retired and moved schedulers, never one of somebody else', async () => {
+    const world = createWorld({
+      publishSweeps: ['platform:posts-publish'],
+      systemSweeps: [
+        'posts-publish-sweep',
+        'platform:removed-task',
+        'external:scheduler',
+        // A previous version kept the publishing sweeps on this queue.
+        'platform:posts-publish',
+        'platform:crun-task-reconcile',
+      ],
     });
 
-    it('cancels the execution row behind a sweep job that has one', async () => {
-      const old = sweepJob('runner-sweep-old', {
-        canonicalId: 'lifecycle-email.organization',
-        executionId: 'execution-lifecycle',
+    await world.service.reconcile();
+
+    const kept = [...world.system.schedulers.keys()];
+    expect(kept).toContain('external:scheduler');
+    expect(kept).toContain('platform:crun-task-reconcile');
+    for (const gone of [
+      'posts-publish-sweep',
+      'platform:removed-task',
+      'platform:posts-publish',
+    ])
+      expect(kept).not.toContain(gone);
+    expect([...world.publish.schedulers.keys()]).toContain(
+      'platform:posts-publish',
+    );
+  });
+
+  it('touches nothing when local schedulers are off', async () => {
+    const world = createWorld();
+    world.areSchedulersEnabled = false;
+    world.addRun('run-1');
+
+    await world.service.onApplicationBootstrap();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(world.system.schedulers.size).toBe(0);
+    expect(world.publish.schedulers.size).toBe(0);
+    expect(world.queued()).toEqual(['run-1']);
+    expect(world.markers.size).toBe(0);
+  });
+
+  it('starts without waiting for the clean-up of old jobs', async () => {
+    const world = createWorld();
+    world.addRun('run-1');
+    let read = (): void => {};
+    world.onRead = () =>
+      new Promise((resolve) => {
+        read = resolve;
       });
-      workflowExecutionQueue.getJobs
-        .mockResolvedValueOnce([old])
-        .mockResolvedValue([]);
 
-      await service.drainLegacyUnexpiredSweepJobs();
+    await world.service.onApplicationBootstrap();
+    expect(world.queued()).toEqual(['run-1']);
 
-      expect(old.remove).toHaveBeenCalledOnce();
-      expect(workflowExecutions.cancelExecution).toHaveBeenCalledWith(
-        'execution-lifecycle',
-        'org-sweep',
-      );
+    world.onRead = async () => {};
+    read();
+    await vi.waitFor(() => expect(world.queued()).toEqual([]));
+  });
+
+  it('keeps the queue names other processes read', () => {
+    expect([PLATFORM_SCHEDULE_QUEUE, PUBLISH_SWEEP_QUEUE]).toEqual([
+      'system-sweeps',
+      'publish-sweeps',
+    ]);
+  });
+});
+
+describe('clearing platform jobs from the interactive queue (#5162)', () => {
+  it('removes sweeps and proactive turns and cancels their runs', async () => {
+    const world = createWorld();
+    world.addRun('sweep');
+    world.addRun('proactive', 'proactive');
+    world.addRun('user-turn', 'AgentTurnAcceptanceService.accept');
+    world.addJob('trigger', { type: 'trigger' });
+
+    await world.service.drainStalePlatformSourcedJobs();
+
+    expect(world.queued()).toEqual(['user-turn', 'trigger']);
+    expect(world.run('sweep')?.status).toBe('CANCELLED');
+    expect(world.run('proactive')?.status).toBe('CANCELLED');
+    expect(world.run('user-turn')).toMatchObject({
+      cancelRequestedAt: null,
+      status: 'PENDING',
+    });
+  });
+
+  it.each([
+    ['organization', { priorExecution: { executionId: 'run-1' } }, {}],
+    ['execution', {}, { organizationId: ORG }],
+  ])(
+    'leaves a job without an %s, which nothing could cancel',
+    async (_, run, input) => {
+      const world = createWorld();
+      world.addJob('job-1', {
+        systemRun: { input: { source: 'proactive', ...input }, ...run },
+        type: 'system-run',
+      });
+
+      await world.service.drainStalePlatformSourcedJobs();
+
+      expect(world.queued()).toEqual(['job-1']);
+    },
+  );
+
+  it('leaves a run alone that a worker took in the meantime', async () => {
+    const world = createWorld();
+    world.addRun('run-1');
+    world.locked.add('run-1');
+
+    await world.service.drainStalePlatformSourcedJobs();
+
+    // The withdrawn request keeps the reconciler from cancelling it later.
+    expect(world.queued()).toEqual(['run-1']);
+    expect(world.run('run-1')).toMatchObject({
+      cancelRequestedAt: null,
+      status: 'PENDING',
+    });
+    expect(world.logger.error).not.toHaveBeenCalled();
+  });
+
+  it('keeps a job queued when the cancel request cannot be stored', async () => {
+    const world = createWorld();
+    world.addRun('run-1');
+    world.onQuery = () => {
+      throw new Error('db unavailable');
+    };
+
+    await world.service.drainStalePlatformSourcedJobs();
+
+    expect(world.queued()).toEqual(['run-1']);
+    expect(world.run('run-1')?.status).toBe('PENDING');
+  });
+
+  it.each([
+    ['a short database fault', 2, 'CANCELLED'],
+    // The stored request lets the reconciler cancel the run later (#5450).
+    ['a long database outage', 3, 'PENDING'],
+  ])('survives %s after the job is gone', async (_, faults, status) => {
+    const world = createWorld();
+    world.addRun('run-1');
+    let left = faults;
+    world.onCancel = () => {
+      left -= 1;
+      if (left >= 0) throw new Error('db unavailable');
+    };
+
+    await world.service.drainStalePlatformSourcedJobs();
+
+    expect(world.queued()).toEqual([]);
+    expect(world.run('run-1')).toMatchObject({
+      cancelRequestedAt: expect.any(Date),
+      status,
+    });
+  });
+});
+
+describe('clearing old sweeps that never expire (#5634)', () => {
+  it('removes an old sweep and cancels the run behind it, when it has one', async () => {
+    const world = createWorld();
+    world.addSweep('cron-queued');
+    world.addSweep('with-a-run', {
+      canonicalId: 'lifecycle-email.organization',
+      executionId: 'run-1',
     });
 
-    it.each([
-      ['a sweep younger than a day', { ageMs: DAY_MS / 2 }],
-      ['a job that already carries an expiry', { expiresAt: Date.now() }],
-      ['a workflow that is not on the sweep list', { canonicalId: 'user.run' }],
-      ['a non-system-run job', { type: 'trigger' }],
-    ])('leaves %s in place', async (_name, overrides) => {
-      const kept = sweepJob('kept', overrides);
-      workflowExecutionQueue.getJobs
-        .mockResolvedValueOnce([kept])
-        .mockResolvedValue([]);
+    await world.service.drainLegacyUnexpiredSweepJobs();
 
-      await service.drainLegacyUnexpiredSweepJobs();
+    expect(world.queued()).toEqual([]);
+    expect(world.run('run-1')?.status).toBe('CANCELLED');
+  });
 
-      expect(kept.remove).not.toHaveBeenCalled();
-      expect(workflowExecutions.cancelExecution).not.toHaveBeenCalled();
-    });
+  it.each([
+    ['is younger than a day', { ageMs: DAY_MS / 2 }],
+    ['expires by itself', { expiresAt: Date.now() }],
+    ['is not a sweep', { canonicalId: 'user.run' }],
+    ['is not a system run', { type: 'trigger' }],
+  ])('leaves a job that %s', async (_, columns) => {
+    const world = createWorld();
+    world.addSweep('job-1', columns);
 
-    it('reports old unexpired system runs it left alone, by workflow id', async () => {
-      const unknown = sweepJob('unknown-old', { canonicalId: 'user.run' });
-      workflowExecutionQueue.getJobs
-        .mockResolvedValueOnce([unknown])
-        .mockResolvedValue([]);
+    await world.service.drainLegacyUnexpiredSweepJobs();
 
-      await service.drainLegacyUnexpiredSweepJobs();
+    expect(world.queued()).toEqual(['job-1']);
+  });
 
-      expect(logger.log).toHaveBeenCalledWith(
-        expect.stringContaining('{"user.run":1}'),
-        'PlatformScheduleRegistryService',
-      );
-    });
+  it('leaves a sweep a worker took in the meantime', async () => {
+    const world = createWorld();
+    world.addSweep('job-1');
+    world.locked.add('job-1');
 
-    it('leaves a job a worker claimed in between untouched', async () => {
-      const claimed = sweepJob('claimed');
-      claimed.remove.mockRejectedValue(new Error('locked by another worker'));
-      workflowExecutionQueue.getJobs
-        .mockResolvedValueOnce([claimed])
-        .mockResolvedValue([]);
+    await world.service.drainLegacyUnexpiredSweepJobs();
 
-      await service.drainLegacyUnexpiredSweepJobs();
+    expect(world.queued()).toEqual(['job-1']);
+    expect(world.logger.error).not.toHaveBeenCalled();
+  });
 
-      expect(workflowExecutions.cancelExecution).not.toHaveBeenCalled();
-      expect(logger.error).not.toHaveBeenCalled();
-    });
+  it('reaches every sweep of a long list while the list gets shorter', async () => {
+    const world = createWorld();
+    for (let index = 0; index < 250; index += 1)
+      world.addSweep(`job-${index}`, {
+        canonicalId: index % 50 === 0 ? 'user.run' : undefined,
+      });
 
-    it('does not skip jobs while paging through a backlog it is removing', async () => {
-      const firstPage = Array.from({ length: 100 }, (_, index) =>
-        sweepJob(`page1-${index}`),
-      );
-      const secondPage = [sweepJob('page2-0')];
-      workflowExecutionQueue.getJobs
-        .mockResolvedValueOnce(firstPage)
-        .mockResolvedValueOnce(secondPage)
-        .mockResolvedValue([]);
+    await world.service.drainLegacyUnexpiredSweepJobs();
 
-      await service.drainLegacyUnexpiredSweepJobs();
+    expect(world.queued()).toEqual([
+      'job-0',
+      'job-50',
+      'job-100',
+      'job-150',
+      'job-200',
+    ]);
+  });
+});
 
-      // Every job of page one was removed, so the list shifted left: page two
-      // must be read from offset 0 again, not 100.
-      expect(workflowExecutionQueue.getJobs).toHaveBeenNthCalledWith(
-        2,
-        ['waiting', 'delayed'],
-        0,
-        99,
-      );
-      expect(secondPage[0].remove).toHaveBeenCalledOnce();
-    });
+describe.each([
+  [
+    'drainStalePlatformSourcedJobs',
+    (world: ReturnType<typeof createWorld>, id: string) => world.addRun(id),
+  ],
+  [
+    'drainLegacyUnexpiredSweepJobs',
+    (world: ReturnType<typeof createWorld>, id: string) => world.addSweep(id),
+  ],
+] as const)('%s', (drain, add) => {
+  it('runs once ever, across all workers', async () => {
+    const world = createWorld();
+    add(world, 'first');
+    await world.service[drain]();
+    add(world, 'second');
+    await world.service[drain]();
 
-    it('runs once fleet-wide behind its own NX marker', async () => {
-      redisClient.set.mockResolvedValue(null);
+    expect(world.queued()).toEqual(['second']);
+  });
 
-      await service.drainLegacyUnexpiredSweepJobs();
+  it('never stops a worker from starting', async () => {
+    const world = createWorld();
+    add(world, 'first');
+    world.onRedis = async () => {
+      throw new Error('redis unreachable');
+    };
 
-      expect(redisClient.set).toHaveBeenCalledWith(
-        'genfeed:platform-schedules:5634-legacy-sweep-drain',
-        expect.any(String),
-        'NX',
-      );
-      expect(workflowExecutionQueue.getJobs).not.toHaveBeenCalled();
-    });
-
-    it('never rejects when the drain itself throws', async () => {
-      const rejected = Promise.reject(new Error('redis unreachable'));
-      rejected.catch(() => {});
-      workflowExecutionQueue.getBackend.mockReturnValue({ client: rejected });
-
-      await expect(
-        service.drainLegacyUnexpiredSweepJobs(),
-      ).resolves.toBeUndefined();
-      expect(logger.error).toHaveBeenCalledWith(
-        expect.stringContaining('legacy sweep job drain failed'),
-        expect.objectContaining({ error: expect.any(Error) }),
-      );
-    });
+    await expect(world.service[drain]()).resolves.toBeUndefined();
+    expect(world.queued()).toEqual(['first']);
   });
 });

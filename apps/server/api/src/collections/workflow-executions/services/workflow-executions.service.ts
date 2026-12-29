@@ -88,6 +88,7 @@ import {
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import { formatAgentError } from '@genfeedai/agent/server';
 import {
+  type AgentFailureReason,
   WorkflowExecutionStatus as SharedWorkflowExecutionStatus,
   WORKFLOW_EXECUTION_STATE_MACHINE,
 } from '@genfeedai/contracts';
@@ -733,10 +734,12 @@ export class WorkflowExecutionsService extends BaseService<
     return syncRunStrategySpend(this.prisma, this.logger, organizationId, run);
   }
 
+  /** `reason` is kept on the run, so its page can say why it stopped. */
   @HandleErrors('cancel execution', 'workflow-executions')
   async cancelExecution(
     executionId: string,
     organizationId: string,
+    reason?: AgentFailureReason,
   ): Promise<WorkflowExecutionDocument | null> {
     const existing = await this.prisma.workflowExecution.findFirst({
       where: scopedWhere(organizationId, { id: executionId }),
@@ -745,32 +748,29 @@ export class WorkflowExecutionsService extends BaseService<
     const transition = await cancelLiveExecution(this.prisma, this.credits, {
       organizationId,
       executionId,
+      reason,
       retentionPolicy: existing.retentionPolicy,
     });
-    if (!transition) {
-      // A concurrent Stop or completion may have changed the initial snapshot.
-      const current = await this.prisma.workflowExecution.findFirst({
-        where: scopedWhere(organizationId, { id: executionId }),
+    if (transition) {
+      emitWorkflowExecutionTerminal(this.events, this.logger, {
+        executionId,
+        organizationId,
+        status: 'cancelled',
       });
-      return this.normalizeDocument(current);
+      await transition.publish?.();
+      await this.generationBilling?.closeTerminal(executionId, organizationId);
+      await cancelStartedGenerations(this.generationCancellation, this.logger, {
+        executionId,
+        organizationId,
+        userId: existing.userId,
+      });
+      await this.refreshStrategySpend(organizationId, existing);
     }
-    emitWorkflowExecutionTerminal(this.events, this.logger, {
-      executionId,
-      organizationId,
-      status: 'cancelled',
-    });
-    await transition.publish?.();
-    await this.generationBilling?.closeTerminal(executionId, organizationId);
-    await cancelStartedGenerations(this.generationCancellation, this.logger, {
-      executionId,
-      organizationId,
-      userId: existing.userId,
-    });
-    await this.refreshStrategySpend(organizationId, existing);
-    const updated = await this.prisma.workflowExecution.findFirst({
+    // Without a transition, a concurrent Stop or completion came first.
+    const current = await this.prisma.workflowExecution.findFirst({
       where: scopedWhere(organizationId, { id: executionId }),
     });
-    return this.normalizeDocument(updated);
+    return this.normalizeDocument(current);
   }
 
   @HandleErrors('update node result', 'workflow-executions')

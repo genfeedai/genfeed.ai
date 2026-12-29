@@ -470,6 +470,7 @@ export class WorkflowExecutionsController {
     const cancelled = await this.workflowExecutionsService.cancelExecution(
       id,
       user.organizationId,
+      AgentFailureReason.CANCELLED,
     );
     return serializeVisibleRun(req, cancelled);
   }

@@ -233,6 +233,28 @@ export class SystemEventsService {
       });
   }
 
+  private async recordDeletionRequest(
+    userId: string,
+    since: Date,
+  ): Promise<void> {
+    const user = await this.prisma.user.findFirst({
+      where: {
+        id: userId,
+        isDeleted: false,
+        deletionRequestedAt: { gte: since },
+      },
+      select: { id: true, email: true, deletionRequestedAt: true },
+    });
+    if (user?.deletionRequestedAt)
+      await this.record({
+        version: 1,
+        id: `user.deletion_requested/${user.id}`,
+        type: 'user.deletion_requested',
+        occurredAt: user.deletionRequestedAt.toISOString(),
+        data: { objectId: user.id, email: user.email ?? undefined },
+      });
+  }
+
   async record(event: SystemEvent): Promise<void> {
     const recording = await this.recording();
     if (
@@ -254,20 +276,38 @@ export class SystemEventsService {
     });
   }
 
+  /**
+   * Records what happened to accounts inside the observation window and has no
+   * event yet: signups whose hook failed to persist one, and deletion requests,
+   * which only store a date, so this sweep is what alerts the operator.
+   */
+  private async recordMissing(since: Date): Promise<void> {
+    // tenant-scope-ignore: deployment-wide system event recovery restricted to the configured observation window
+    const missing = await this.prisma.$queryRaw<
+      Array<{ id: string; type: 'user.created' | 'user.deletion_requested' }>
+    >`
+      (SELECT u.id, 'user.created' AS type FROM users u
+        WHERE u."isDeleted" = false AND u."createdAt" >= ${since}
+          AND NOT EXISTS (SELECT 1 FROM system_event_webhooks e WHERE e.id = 'user.created/' || u.id)
+        ORDER BY u."createdAt" ASC LIMIT 100)
+      UNION ALL
+      (SELECT u.id, 'user.deletion_requested' AS type FROM users u
+        WHERE u."isDeleted" = false AND u."deletionRequestedAt" >= ${since}
+          AND NOT EXISTS (SELECT 1 FROM system_event_webhooks e WHERE e.id = 'user.deletion_requested/' || u.id)
+        ORDER BY u."deletionRequestedAt" ASC LIMIT 100)
+    `;
+    for (const { id, type } of missing) {
+      if (type === 'user.created') await this.recordSignup(id);
+      else await this.recordDeletionRequest(id, since);
+    }
+  }
+
   async recover(): Promise<void> {
     const recording = await this.recording();
     // Held events wait for a real answer; nothing is delivered or skipped on a guess.
     if (recording.state === 'unresolved') return;
     if (recording.state === 'enabled') {
-      // Recover signup hook persistence failures without replaying pre-enablement accounts.
-      // tenant-scope-ignore: deployment-wide system event recovery restricted to the configured observation window
-      const users = await this.prisma.$queryRaw<Array<{ id: string }>>`
-        SELECT u.id FROM users u
-        WHERE u."isDeleted" = false AND u."createdAt" >= ${recording.since}
-          AND NOT EXISTS (SELECT 1 FROM system_event_webhooks e WHERE e.id = 'user.created/' || u.id)
-        ORDER BY u."createdAt" ASC LIMIT 100
-      `;
-      for (const user of users) await this.recordSignup(user.id);
+      await this.recordMissing(recording.since);
     }
     const now = new Date();
     // tenant-scope-ignore: deployment-wide operator delivery worker
