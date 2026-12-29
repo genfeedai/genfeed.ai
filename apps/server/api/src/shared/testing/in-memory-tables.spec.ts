@@ -125,6 +125,26 @@ describe('in-memory tables', () => {
     expect(tables.table('post')).toEqual(before);
   });
 
+  it('finds the rows with none of some related rows', async () => {
+    const tables = createInMemoryTables({
+      relations: {
+        channel: {
+          posts: { from: 'id', isMany: true, table: 'post', to: 'channelId' },
+        },
+      },
+    });
+    for (const id of ['empty', 'live', 'old']) tables.insert('channel', { id });
+    tables.insert('post', { channelId: 'live' });
+    tables.insert('post', { channelId: 'live', isDeleted: true });
+    tables.insert('post', { channelId: 'old', isDeleted: true });
+    const { channel } = createInMemoryPrisma(tables) as Client;
+
+    const rows = await channel.findMany({
+      where: { posts: { none: { isDeleted: false } } },
+    });
+    expect((rows as Row[]).map(({ id }) => id)).toEqual(['empty', 'old']);
+  });
+
   it('fills in defaults, stores rows created with their parent, and undoes both', async () => {
     const tables = createInMemoryTables({
       defaults: { post: { status: 'draft' } },
