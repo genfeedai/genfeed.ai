@@ -3,6 +3,9 @@
 import {
   ButtonSize,
   ButtonVariant,
+  CardGap,
+  CardPadding,
+  CardVariant,
   formatPlatformLabel,
 } from '@genfeedai/contracts';
 import {
@@ -17,6 +20,7 @@ import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { CopyButton } from '@ui/buttons/CopyButton';
+import Card from '@ui/card/Card';
 import {
   Accordion,
   AccordionContent,
@@ -119,7 +123,11 @@ export default function ConciergePrivateLinks({
               </InlineMessage>
             ) : null}
             {createdUrl ? (
-              <div className="space-y-2 rounded-lg border border-border p-3">
+              <Card
+                gap={CardGap.SM}
+                padding={CardPadding.SM}
+                variant={CardVariant.BORDERED}
+              >
                 <p className="text-sm font-medium">{translate('shownOnce')}</p>
                 <p className="break-all font-mono text-xs">{createdUrl}</p>
                 <CopyButton
@@ -129,7 +137,7 @@ export default function ConciergePrivateLinks({
                   value={createdUrl}
                   variant={ButtonVariant.SECONDARY}
                 />
-              </div>
+              </Card>
             ) : null}
 
             {isClosed || !detail ? null : !isReviewed ? (
@@ -232,11 +240,14 @@ export default function ConciergePrivateLinks({
                     status === 'statusActive' || status === 'statusExpired';
 
                   return (
-                    <li
+                    <Card
+                      as="li"
                       key={preview.id}
-                      className="space-y-2 rounded-lg border border-border p-3 text-sm"
+                      gap={CardGap.SM}
+                      padding={CardPadding.SM}
+                      variant={CardVariant.BORDERED}
                     >
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2 text-sm">
                         <Badge
                           variant={
                             status === 'statusActive' ? 'success' : 'outline'
@@ -305,7 +316,7 @@ export default function ConciergePrivateLinks({
                           />
                         </div>
                       ) : null}
-                    </li>
+                    </Card>
                   );
                 })}
               </ul>

@@ -37,6 +37,8 @@ import { Injectable } from '@nestjs/common';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DRAFT_PICKER_LIMIT = 50;
 const DRAFT_EXCERPT_LENGTH = 140;
+// The newest links one operator list reads, across its accounts.
+const PREVIEW_LIST_LIMIT = 500;
 // All the thread replies one link shows, across its pinned posts.
 const PREVIEW_REPLY_LIMIT = 150;
 
@@ -154,6 +156,7 @@ export class ContentPreviewsService {
     // tenant-scope-ignore: superadmin inventory is platform-wide; callers are behind the warm-up admin controller's SuperAdminGuard.
     const previews = await this.prisma.contentPreview.findMany({
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: PREVIEW_LIST_LIMIT,
       where: { isDeleted: false, warmupAccountId: { in: warmupAccountIds } },
     });
     for (const preview of previews)

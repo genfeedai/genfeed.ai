@@ -1,3 +1,4 @@
+import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import {
   MAX_CONTENT_PREVIEW_DAYS,
   MAX_CONTENT_PREVIEW_ITEMS,
@@ -13,9 +14,7 @@ import {
   IsArray,
   IsInt,
   IsOptional,
-  IsString,
   Max,
-  MaxLength,
   Min,
 } from 'class-validator';
 
@@ -24,8 +23,7 @@ export class MintContentPreviewDto implements IContentPreviewMintRequest {
   @ArrayMinSize(1)
   @ArrayMaxSize(MAX_CONTENT_PREVIEW_ITEMS)
   @ArrayUnique()
-  @IsString({ each: true })
-  @MaxLength(128, { each: true })
+  @IsEntityId({ each: true })
   postIds!: string[];
 
   @IsOptional()

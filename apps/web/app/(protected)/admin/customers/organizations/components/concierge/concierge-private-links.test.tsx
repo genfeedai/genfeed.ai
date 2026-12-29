@@ -54,6 +54,7 @@ const account: IWarmupAccount = {
   createdAt: '2026-06-29T10:00:00.000Z',
   diagnostics: {
     preparation: { contextReviewedAt: '2026-06-29T10:00:00.000Z' },
+    steps: [],
   },
   id: 'warmup_1',
   leadEmail: 'lead@example.com',

@@ -52,7 +52,7 @@ export default function InvitePostCard({
 
   return (
     <article aria-label={`${network} draft`}>
-      <Card bodyClassName="flex flex-col gap-3" padding={CardPadding.MD}>
+      <Card padding={CardPadding.MD}>
         <div className="flex items-center justify-between gap-3">
           <span className="flex min-w-0 items-center gap-2">
             <CreatorNetworkStack

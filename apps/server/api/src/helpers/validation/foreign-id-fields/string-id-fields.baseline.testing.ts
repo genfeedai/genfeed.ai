@@ -172,7 +172,6 @@ export const UNREVIEWED_STRING_ID_FIELDS: readonly string[] = [
   'LeonardoAIWebhookPayloadDto.customId',
   'LeonardoAIWebhookPayloadDto.generationId',
   'ManualMetricEntryDto.generationId',
-  'MintContentPreviewDto.postIds',
   'MoodBoardLayoutItemDto.assetId',
   'OAuthAuthorizeDecisionDto.brandId',
   'OAuthAuthorizeDecisionDto.organizationId',
