@@ -5,7 +5,7 @@ import { adaptFliqSeedanceRequest } from '@api/collections/models/utils/fliq-see
 import { adaptFliqSeedreamRequest } from '@api/collections/models/utils/fliq-seedream-offer.util';
 import { mapHeyGenVideoOffer } from '@api/collections/models/utils/heygen-video-offer.util';
 import {
-  MEDIA_OFFER_INPUTS,
+  hasMediaOfferMapping,
   mapMediaOfferInput,
 } from '@api/collections/models/utils/media-offer-input.util';
 import { adaptReplicateGptImageRequest } from '@api/collections/models/utils/replicate-gpt-image-offer.util';
@@ -99,7 +99,7 @@ export function mapProviderOfferInput(
     request = { ...request, providerInput: mapped };
   }
   if (!isRecord(schema) || !isRecord(schema.properties)) return null;
-  if (offer?.endpoint && Object.hasOwn(MEDIA_OFFER_INPUTS, offer.endpoint)) {
+  if (offer?.endpoint && hasMediaOfferMapping(offer.endpoint)) {
     const mapped = mapMediaOfferInput(offer.endpoint, request);
     if (!mapped) return null;
     request = { ...request, providerInput: mapped };
