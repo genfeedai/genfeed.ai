@@ -9,6 +9,7 @@ import {
   orderedPostIngredientLinks,
 } from '@api/collections/posts/services/post-ingredient-links.util';
 import { assertPublishIntentAdmission } from '@api/collections/posts/services/post-publishing-payment-admission.util';
+import { isScheduledPublishDueNow } from '@api/collections/posts/services/post-schedule-approval.util';
 import { moveChildPosts } from '@api/post-lifecycle/child-posts.util';
 import { recordReleasePause } from '@api/post-lifecycle/release-pause.util';
 import {
@@ -632,7 +633,13 @@ export class PostLifecycleService {
         target.category,
       ),
       platform,
-      publishMode: 'scheduled',
+      // Publishing now also goes through SCHEDULED. A provider draft may be
+      // made now but not at a later time, so the two are told apart by date.
+      publishMode: isScheduledPublishDueNow(
+        (mutation.scheduledDate as Date | undefined) ?? target.scheduledDate,
+      )
+        ? 'publish_now'
+        : 'scheduled',
       settings: this.mergedRecord(
         mutation.targetSettings,
         target.targetSettings,
