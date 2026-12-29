@@ -20,9 +20,33 @@ function mockJsonResponse(
   });
 }
 
+/**
+ * The API behind Expo's iOS fetch: unless credentials are omitted, the phone
+ * keeps each cookie and adds it to the header next to the one the app sets.
+ */
+function iosFetchAgainstApi() {
+  const cookie = 'better-auth.session_token=session-123';
+  let kept: string | null = null;
+  return async (url: string, init: RequestInit) => {
+    const usesPhoneCookies = init.credentials !== 'omit';
+    const own = (init.headers as Record<string, string>).Cookie;
+    const sent = [usesPhoneCookies ? kept : null, own].filter(Boolean).join();
+    const isSignIn = url.includes('/sign-in/');
+    if (isSignIn && usesPhoneCookies) kept = cookie;
+    const body = isSignIn ? { user: { id: 'u1' } } : { token: 'jwt' };
+    return {
+      headers: { get: () => (isSignIn ? `${cookie}; Path=/; HttpOnly` : null) },
+      ok: isSignIn || sent === cookie,
+      status: 401,
+      text: async () => JSON.stringify(body),
+    };
+  };
+}
+
 describe('mobileAuthService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockFetch.mockReset();
   });
 
   it('sends the Apple identity token with the same nonce and saves the server session', async () => {
@@ -38,6 +62,23 @@ describe('mobileAuthService', () => {
       idToken: { token: 'signed-token', nonce },
     });
     expect(mockFetch.mock.calls[0][0]).toMatch(/sign-in\/social$/);
+  });
+  it.each([
+    [
+      'email',
+      () =>
+        mobileAuthService.signInWithEmail({ email: 'a@b.co', password: 'pw' }),
+    ],
+    ['Apple', () => mobileAuthService.signInWithApple()],
+  ])('stays signed in on iPhone after %s sign-in', async (_name, signIn) => {
+    vi.mocked(Apple.signInAsync).mockResolvedValueOnce({
+      identityToken: 'signed-token',
+    } as Apple.AppleAuthenticationCredential);
+    mockFetch.mockImplementation(iosFetchAgainstApi());
+    const session = await signIn();
+    expect(await mobileAuthService.getJwt(session?.cookieHeader ?? '')).toBe(
+      'jwt',
+    );
   });
   it('leaves the session alone when Apple is canceled', async () => {
     vi.mocked(Apple.signInAsync).mockRejectedValueOnce({
