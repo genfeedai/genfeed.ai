@@ -1,9 +1,9 @@
 import type { IPhoneSignInClaim } from '@genfeedai/contracts/interfaces';
 import type { NativeThemeColors } from '@genfeedai/ui/semantic/mobile';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -41,8 +41,8 @@ export default function Scan() {
   const isHandlingRef = useRef(false);
   const waitRef = useRef<AbortController | null>(null);
 
-  // use-effect-audit: ignore stops waiting for the computer when the screen closes
-  useEffect(() => () => waitRef.current?.abort(), []);
+  // Stops waiting for the computer when the person leaves the screen.
+  useFocusEffect(useCallback(() => () => waitRef.current?.abort(), []));
 
   if (isSignedIn) return <Redirect href="/welcome" />;
 

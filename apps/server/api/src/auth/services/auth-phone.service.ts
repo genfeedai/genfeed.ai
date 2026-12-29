@@ -110,6 +110,7 @@ export class AuthPhoneService {
   async createCode(user: User): Promise<IPhoneSignInStart> {
     const computer = await this.requireComputer(user);
     const now = Date.now();
+    // sql-risk-audit: ignore bulk-write-tenant-review -- Global TTL cleanup is restricted to expired phone sign-in codes; the table has no tenant column.
     await this.prisma.verification.deleteMany({
       where: {
         expiresAt: { lte: new Date(now) },
@@ -275,8 +276,10 @@ export class AuthPhoneService {
         impersonatedBy: null,
         OR: [{ desktopApiKeyId: { not: null } }, { userAgent: { not: '' } }],
         user: {
-          isDeleted: false,
-          OR: [{ banned: false }, { banExpires: { lte: now } }],
+          is: {
+            isDeleted: false,
+            OR: [{ banned: false }, { banExpires: { lte: now } }],
+          },
         },
         userId,
       },
@@ -319,6 +322,7 @@ export class AuthPhoneService {
     state: SignInState,
     nextExpiresAt: Date = expiresAt,
   ): Promise<void> {
+    // sql-risk-audit: ignore bulk-write-tenant-review -- Compare-and-set of one row by id and exact value; the table has no tenant column.
     const { count } = await this.prisma.verification.updateMany({
       data: { expiresAt: nextExpiresAt, value: JSON.stringify(state) },
       where: { expiresAt: { gt: new Date() }, id, value },
@@ -327,6 +331,7 @@ export class AuthPhoneService {
   }
 
   private async discard(id: string): Promise<void> {
+    // sql-risk-audit: ignore bulk-write-tenant-review -- Deletes one row by id, already matched to its owner; a row that is gone is fine.
     await this.prisma.verification.deleteMany({ where: { id } });
   }
 }

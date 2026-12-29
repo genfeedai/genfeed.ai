@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useCameraPermissions } from 'expo-camera';
+import { useFocusEffect } from 'expo-router';
 import React from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import Scan from '@/app/(public)/scan';
@@ -8,6 +9,7 @@ import { AuthRequestError, mobileAuthService } from '@/services/auth.service';
 
 const camera = vi.hoisted(() => ({ sees: '' }));
 
+vi.mock('expo-auth-session', () => ({ AuthRequest: vi.fn() }));
 vi.mock('expo-camera', () => ({
   // A tap stands for the camera reading what is in front of it.
   CameraView: ({
@@ -37,6 +39,10 @@ function allowCamera(granted: boolean) {
 beforeEach(() => {
   camera.sees = `genfeed://login#${'a'.repeat(43)}`;
   allowCamera(true);
+  // The screen is in front for as long as it is mounted.
+  vi.mocked(useFocusEffect).mockImplementation((effect) =>
+    React.useEffect(effect, [effect]),
+  );
   claimCode.mockReset().mockResolvedValue(CLAIM);
   signInWithComputer.mockReset().mockReturnValue(new Promise(() => {}));
   vi.mocked(useMobileAuth).mockReturnValue({
