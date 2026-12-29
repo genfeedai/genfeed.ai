@@ -24,6 +24,18 @@ export interface ConciergePreparationProps {
   onUpdated: (account: IWarmupAccount) => void;
 }
 
+export interface ConciergePrivateLinkProps {
+  /** Its latest copy; the links and pickable drafts are re-read when it changes. */
+  account: IWarmupAccount;
+}
+
+export type ConciergePrivateLinkStatusKey =
+  | 'statusActive'
+  | 'statusClaimed'
+  | 'statusClosed'
+  | 'statusExpired'
+  | 'statusRevoked';
+
 export interface ProvisionConciergeDialogProps {
   isOpen: boolean;
   onClose: () => void;

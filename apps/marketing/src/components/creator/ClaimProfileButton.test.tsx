@@ -39,6 +39,19 @@ describe('ClaimProfileButton', () => {
     );
   });
 
+  it('claims a private link through its own token, without a referrer', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+
+    render(<ClaimProfileButton inviteToken="token-1" />);
+    fireEvent.click(screen.getByText(CLAIM));
+
+    await screen.findByRole('status');
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.genfeed.ai/v1/public/previews/token-1/claim',
+      { method: 'POST', referrerPolicy: 'no-referrer' },
+    );
+  });
+
   it('keeps the button and says so when the email could not be sent', async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 429 }));
 

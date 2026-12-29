@@ -1,5 +1,7 @@
 import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
 import { WarmupPreparationService } from '@api/endpoints/admin/warmup-accounts/warmup-preparation.service';
+import { WarmupPreviewsService } from '@api/endpoints/admin/warmup-accounts/warmup-previews.service';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
   isCrossOrgUnsafe,
@@ -81,6 +83,14 @@ describe('WarmupAccountsController', () => {
 
   const preparationService = { prepare: vi.fn() };
 
+  const previewsService = {
+    extend: vi.fn(),
+    listWithPreviews: vi.fn(),
+    mint: vi.fn(),
+    revoke: vi.fn(),
+    withPreviews: vi.fn(),
+  };
+
   const loggerService = {
     error: vi.fn(),
     log: vi.fn(),
@@ -89,6 +99,10 @@ describe('WarmupAccountsController', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    previewsService.listWithPreviews.mockImplementation(
+      async (accounts) => accounts,
+    );
+    previewsService.withPreviews.mockImplementation(async (account) => account);
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [WarmupAccountsController],
@@ -99,9 +113,12 @@ describe('WarmupAccountsController', () => {
         },
         { provide: LoggerService, useValue: loggerService },
         { provide: WarmupPreparationService, useValue: preparationService },
+        { provide: WarmupPreviewsService, useValue: previewsService },
       ],
     })
       .overrideGuard(SuperAdminGuard)
+      .useValue({ canActivate: vi.fn().mockReturnValue(true) })
+      .overrideGuard(RolesGuard)
       .useValue({ canActivate: vi.fn().mockReturnValue(true) })
       .compile();
 
@@ -209,6 +226,44 @@ describe('WarmupAccountsController', () => {
 
     expect(warmupAccountsService.get).toHaveBeenCalledWith('warmup_1');
     expect(result).toMatchObject({ data: account, serialized: true });
+  });
+
+  it('runs the private link actions as the signed-in operator', async () => {
+    previewsService.mint.mockResolvedValue({ id: 'preview_1' });
+    previewsService.revoke.mockResolvedValue({ id: 'preview_1' });
+    previewsService.extend.mockResolvedValue({ id: 'preview_1' });
+    const user = makeUser() as never;
+    const request = makeRequest() as never;
+
+    await controller.mintPreview(
+      'warmup_1',
+      { postIds: ['post_1'] },
+      user,
+      request,
+    );
+    await controller.revokePreview('warmup_1', 'preview_1', user, request);
+    await controller.extendPreview(
+      'warmup_1',
+      'preview_1',
+      { extendByDays: 7 },
+      user,
+      request,
+    );
+
+    expect(previewsService.mint).toHaveBeenCalledWith('warmup_1', 'db_user_1', {
+      postIds: ['post_1'],
+    });
+    expect(previewsService.revoke).toHaveBeenCalledWith(
+      'warmup_1',
+      'preview_1',
+      'db_user_1',
+    );
+    expect(previewsService.extend).toHaveBeenCalledWith(
+      'warmup_1',
+      'preview_1',
+      'db_user_1',
+      { extendByDays: 7 },
+    );
   });
 
   it('declares invitation lifecycle routes before the :id wildcard', () => {

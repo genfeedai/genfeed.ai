@@ -18,11 +18,11 @@ const OPEN_STATUSES = [
 ];
 
 /**
- * "Claim this profile" on a prepared brand's public page. The visitor never
- * learns who the profile was prepared for: the claim link only ever goes to
- * that address, so a click from anyone else just sends that person an email.
- * Claiming itself still happens through the emailed invitation, which only
- * that address can accept.
+ * "Claim this profile", on a prepared brand's public page and behind its
+ * private link. The visitor never learns who the profile was prepared for: the
+ * claim link only ever goes to that address, so a click from anyone else just
+ * sends that person an email. Claiming itself still happens through the
+ * emailed invitation, which only that address can accept.
  */
 @Traced()
 @Injectable()
@@ -33,28 +33,39 @@ export class ProfileClaimService {
     private readonly invitations: InvitationService,
   ) {}
 
-  /**
-   * True while a public brand has a prepared workspace that can be claimed
-   * now: its invitation is out, or the workspace is ready for the first one.
-   */
+  /** True while a public brand has a prepared workspace that can be claimed now. */
   async isClaimable(brandId: string): Promise<boolean> {
-    const account = await this.findOpenAccount(brandId);
-    if (!account) return false;
+    const account = await this.findPublicAccount(brandId);
+    return account ? this.isAccountClaimable(account) : false;
+  }
+
+  /** Answers 404 when the public profile has nothing to claim. */
+  async requestClaim(brandId: string): Promise<void> {
+    const account = await this.findPublicAccount(brandId);
+    if (!account) throw this.nothingToClaim();
+    await this.claim(account);
+  }
+
+  /**
+   * True when the workspace's invitation is out, or it is ready for the first
+   * one. The caller decides which account a visitor may ask about.
+   */
+  async isAccountClaimable(account: WarmupAccount): Promise<boolean> {
     if (account.status === WarmupAccountStatus.INVITED) return true;
+    if (account.status !== WarmupAccountStatus.PROVISIONED) return false;
     return (await warmupReadiness(this.prisma, account)).ready;
   }
 
   /**
    * Emails the claim link to the prepared address: the first invitation when
    * none went out yet, otherwise the same invitation again with a fresh link,
-   * unless one went out in the last few minutes. Answers 404 only when the
-   * profile has nothing to claim.
+   * unless one went out in the last few minutes.
    */
-  async requestClaim(brandId: string): Promise<void> {
-    const account = await this.findOpenAccount(brandId);
-    if (!account) throw new NotFoundException({ message: 'Nothing to claim' });
-
+  async claim(account: WarmupAccount): Promise<void> {
     if (account.status === WarmupAccountStatus.PROVISIONED) {
+      // A visitor never sees the operator's readiness blockers.
+      if (!(await this.isAccountClaimable(account)))
+        throw this.nothingToClaim();
       await this.warmupAccounts.sendInvitation(
         account.id,
         account.operatorUserId,
@@ -78,7 +89,11 @@ export class ProfileClaimService {
     );
   }
 
-  private async findOpenAccount(
+  private nothingToClaim(): NotFoundException {
+    return new NotFoundException({ message: 'Nothing to claim' });
+  }
+
+  private async findPublicAccount(
     brandId: string,
   ): Promise<WarmupAccount | null> {
     if (!isEntityId(brandId)) return null;

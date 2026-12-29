@@ -104,5 +104,31 @@
   "archivedNotice": "This concierge account is archived. Operator preparation access has ended.",
   "creditsLabel": "Credits",
   "idsAndDiagnostics": "IDs and diagnostics",
-  "loadSidebarError": "Unable to load the concierge account. Check your administrator access and allowed IP address, then select the organization again."
+  "loadSidebarError": "Unable to load the concierge account. Check your administrator access and allowed IP address, then select the organization again.",
+  "privateLink": {
+    "title": "Private link",
+    "notice": "One link shows the drafts you pick to someone who is not signed in. Only the lead's email can claim the workspace.",
+    "needsReview": "Apply the reviewed brand context first. The link shows it with the drafts.",
+    "noDrafts": "No drafts to show yet. Save a draft in the prepared workspace first.",
+    "pickDrafts": "Drafts to show (up to {max})",
+    "lifetime": "Lifetime in days",
+    "create": "Create link",
+    "claimNotReady": "The drafts are readable now. Claiming turns on when preparation is finished.",
+    "shownOnce": "Copy this link now. It is not shown again.",
+    "copy": "Copy link",
+    "linksTitle": "Links",
+    "statusActive": "Active",
+    "statusClaimed": "Claimed",
+    "statusClosed": "Closed",
+    "statusExpired": "Expired",
+    "statusRevoked": "Revoked",
+    "expiresAt": "Expires {date}",
+    "views": "{count, plural, one {# view} other {# views}}",
+    "claimClicks": "{count, plural, one {# claim click} other {# claim clicks}}",
+    "lastViewed": "Last viewed {date}",
+    "extend": "Extend {days} days",
+    "revoke": "Revoke",
+    "loadError": "Unable to load the private links.",
+    "error": "The private link could not be updated."
+  }
 }
