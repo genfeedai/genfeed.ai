@@ -12,11 +12,11 @@ import {
   type Row,
 } from '@api/shared/testing/in-memory-tables';
 import type { Prisma } from '@genfeedai/prisma';
+import { readRecord } from '@genfeedai/utils/data/extract.util';
 import type {
   ExecutableNode,
   NodeExecutionResult,
 } from '@genfeedai/workflows/engine';
-import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -55,11 +55,6 @@ export const link = (
   target,
   targetHandle,
 });
-
-const readRecord = (value: unknown): Row =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Row)
-    : {};
 
 export type WorkflowRunWorldOptions = {
   brandId?: string | null;
@@ -339,11 +334,12 @@ export function createWorkflowRunWorld({
     }) as object,
   );
 
-  const logger = createMockLogger();
   /** The errors in the log, oldest first. */
   const errors: unknown[] = [];
-  logger.error = vi.fn((message: unknown) => {
-    errors.push(message);
+  const logger = createMockLogger({
+    error: (message: unknown) => {
+      errors.push(message);
+    },
   });
 
   for (const key of ['owner', 'admin', 'creator'])
@@ -462,9 +458,7 @@ export function createWorkflowRunWorld({
       },
     } as unknown as ActivityRecorderService,
     new AgentStrategiesService(prisma, logger),
-    new AgentStrategySpendService(prisma, {
-      get: () => undefined,
-    } as unknown as ConfigService),
+    new AgentStrategySpendService(prisma, { get: () => undefined }),
   );
 
   /** A second executor on the same tables, as another API process would be. */

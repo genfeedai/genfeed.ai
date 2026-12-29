@@ -16,7 +16,6 @@ import {
 } from '@api/common/organization-modules/organization-module-execution.context';
 import type { OrganizationPaidAccessService } from '@api/common/subscriptions/organization-paid-access.service';
 import { runWithActionOrigin } from '@api/index';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActionOrigin,
   WorkflowExecutionStatus,
@@ -31,6 +30,7 @@ import {
 } from '@genfeedai/contracts/queue';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 type JobData = Record<string, unknown>;
@@ -125,14 +125,14 @@ function createSetUp() {
   const flags: Record<string, boolean> = {};
   const policy = { isUnreachable: false, organizationId: 'org-1' };
   const access = new OrganizationModuleAccessService(
-    {
+    asPrismaService({
       organization: {
         findFirst: async ({ where }: { where: { id: string } }) =>
           where.id === policy.organizationId
             ? { id: where.id, settings: { id: 'settings-1' } }
             : null,
       },
-    } as unknown as PrismaService,
+    }),
     {
       isSubscriptionGatedFresh: async () => false,
     } as unknown as OrganizationPaidAccessService,

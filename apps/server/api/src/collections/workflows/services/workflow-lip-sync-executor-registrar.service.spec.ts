@@ -35,7 +35,6 @@ import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import type { NodeExecutor, WorkflowEngine } from '@genfeedai/workflows/engine';
 import { asConfigService } from '@libs/config/config.mock';
-import type { ConfigService } from '@libs/config/config.service';
 import type { ModuleRef } from '@nestjs/core';
 
 vi.unmock('@genfeedai/prisma');
@@ -216,10 +215,14 @@ function createWorld({
     } as unknown as SharedService,
     new MetadataService(prisma, logger),
     new IngredientsService(prisma, logger, moduleRef),
-    new WorkflowNodeContinuationService(prisma, logger, {
-      // Webhooks reach this deployment, so no poll is queued.
-      get: () => 'https://hooks.genfeed.test',
-    } as unknown as ConfigService),
+    new WorkflowNodeContinuationService(
+      prisma,
+      logger,
+      asConfigService({
+        // Webhooks reach this deployment, so no poll is queued.
+        get: () => 'https://hooks.genfeed.test',
+      }),
+    ),
   );
   const avatarBilling = new AvatarVideoBillingService(
     service,
