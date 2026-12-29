@@ -12,13 +12,13 @@ import {
   exposureCollectionContext,
   prepareExposureCollectionSource,
 } from '@api/analytics/services/analytics-exposure-source.util';
-import type { CapturedReplyAnalyticsService } from '@api/analytics/services/captured-reply-analytics.service';
 import {
   AccountAnalyticsSnapshotService,
   extractProfileCounts,
 } from '@api/endpoints/analytics/account-analytics-snapshot.service';
 import {
   SERVER_TOKENS,
+  type ServerCapturedReplyAnalytics,
   type ServerCredentialStore,
   type ServerLogger,
   type ServerPostAnalytics,
@@ -217,7 +217,7 @@ export class AnalyticsTwitterCollectionService {
   /** Collects one captured reply, whose numbers belong to its comment. */
   async collectReply(
     data: TwitterAnalyticsCollectionInput,
-    replies: Pick<CapturedReplyAnalyticsService, 'record' | 'recordFailure'>,
+    replies: ServerCapturedReplyAnalytics,
     authorization?: AnalyticsCollectionAuthorization,
   ): Promise<AnalyticsPersistenceContext> {
     const [reply] = data.posts;

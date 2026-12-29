@@ -220,7 +220,10 @@ async function linkCapturedReply(
     direction: SocialMessageDirection.OUTBOUND,
     externalMessageId: reply.externalMessageId,
     organizationId: scope.organizationId,
-    origin: reply.origin ?? SocialMessageOrigin.EXTENSION,
+    origin:
+      reply.origin === 'NATIVE'
+        ? SocialMessageOrigin.NATIVE
+        : SocialMessageOrigin.EXTENSION,
     platform: reply.platform,
     userId: scope.userId,
   });

@@ -11,6 +11,10 @@ import {
   type TwitterPostMetrics,
 } from '@api/collections/posts/services/post-analytics-platform-metrics';
 import { extensionPublicationCaptureAnalyticsAvailability } from '@api/collections/posts/services/post-publication-capture.util';
+import type {
+  ServerCapturedReplyAnalytics,
+  ServerCapturedReplyRef,
+} from '@api/server.dependencies';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
@@ -35,8 +39,6 @@ export interface CapturedReplyTarget {
   id: string;
 }
 
-type ReplyRef = { brandId: string; id: string; organizationId: string };
-
 /**
  * The numbers of a reply the extension captured. The reply is a comment, so its
  * schedule sits with the capture in `metadata.extensionCapture`, on the same
@@ -44,7 +46,9 @@ type ReplyRef = { brandId: string; id: string; organizationId: string };
  */
 @Traced()
 @Injectable()
-export class CapturedReplyAnalyticsService {
+export class CapturedReplyAnalyticsService
+  implements ServerCapturedReplyAnalytics
+{
   constructor(private readonly prisma: PrismaService) {}
 
   /**
@@ -109,7 +113,7 @@ export class CapturedReplyAnalyticsService {
 
   /** Stores today's numbers, one row per reply and day. */
   async record(
-    reply: ReplyRef & { credentialId: string },
+    reply: ServerCapturedReplyRef & { credentialId: string },
     analytics: TwitterPostMetrics,
   ): Promise<void> {
     const collectedAt = new Date();
@@ -135,10 +139,7 @@ export class CapturedReplyAnalyticsService {
     const sample = {
       ...totals,
       credentialId: reply.credentialId,
-      engagementRate: snapshotEngagementRate(
-        metrics,
-        CredentialPlatform.TWITTER,
-      ),
+      engagementRate: snapshotEngagementRate(metrics, 'TWITTER'),
       impressions: metrics.impressions,
       metricAvailability: mapDailyPostMetrics(metrics, reply.credentialId)
         .metricAvailability,
@@ -159,10 +160,9 @@ export class CapturedReplyAnalyticsService {
         socialMessageId: reply.id,
       },
       update: sample,
-      where: {
-        organizationId: reply.organizationId,
+      where: scopedWhere(reply.organizationId, {
         socialMessageId_date: { date: today, socialMessageId: reply.id },
-      },
+      }),
     });
     await this.saveSchedule(reply, (_capture, publishedAt) => ({
       collectionState: TargetAnalyticsCollectionState.READY,
@@ -176,7 +176,7 @@ export class CapturedReplyAnalyticsService {
 
   /** Plans the next try like a failed post; the last numbers stay. */
   async recordFailure(
-    reply: ReplyRef,
+    reply: ServerCapturedReplyRef,
     failure: AnalyticsCollectionFailure,
   ): Promise<void> {
     const failedAt = new Date();
@@ -201,7 +201,7 @@ export class CapturedReplyAnalyticsService {
    * sync can write at the same moment: a changed row is read again.
    */
   private async saveSchedule(
-    reply: ReplyRef,
+    reply: ServerCapturedReplyRef,
     change: (
       capture: Record<string, unknown>,
       publishedAt: Date | null,

@@ -109,7 +109,9 @@ are safe to run again, but Prisma records the migration as failed and refuses ev
 
 ## Replies stored as posts (v0.3.43)
 
-A reply is a comment (#13112). Replies collected or captured before v0.3.43 are copied from
+A reply is a comment (#13112). From v0.3.43 a new reply is stored only as a comment, and the
+database client refuses to add one to `source_posts` or `posts` (#13113). A segment of the
+brand's own thread stays a post. Replies collected or captured before are copied from
 `source_posts` and `posts` into `social_messages`, and each original points at its comment
 through `replacedByMessageId`. A replaced original is no longer read, so a reply is shown and
 counted once at every moment. Nothing is deleted, and nothing is announced: no unread count,
@@ -127,7 +129,8 @@ notification, workflow or credit charge.
 **Going back to v0.3.42.** That release reads replies only from the originals, so run
 `legacy-replies-undo` with `live` first. It brings back every hidden original except one whose
 comment a person has deleted since. What v0.3.42 does not show afterwards is anything only a
-comment holds.
+comment holds: every reply collected or captured since v0.3.43. Its collector stores a recent
+one again when it next meets it.
 
 By hand, against the database in `DATABASE_URL`, from the root of the server image:
 

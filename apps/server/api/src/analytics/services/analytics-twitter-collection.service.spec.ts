@@ -105,6 +105,84 @@ function input(): TwitterAnalyticsCollectionInput {
 describe('AnalyticsTwitterCollectionService', () => {
   afterEach(() => vi.restoreAllMocks());
 
+  describe('a captured reply', () => {
+    const REPLY = {
+      brandId: 'brand-1',
+      credentialId: 'credential-1',
+      id: 'post-1',
+      organizationId: 'org-1',
+    };
+    function createReplies() {
+      const stored: unknown[] = [];
+      const failed: unknown[] = [];
+      return {
+        failed,
+        record: async (...args: unknown[]) => {
+          stored.push(args);
+        },
+        recordFailure: async (...args: unknown[]) => {
+          failed.push(args);
+        },
+        stored,
+      };
+    }
+
+    it('gives the numbers to the comment and leaves the posts alone', async () => {
+      const h = createHarness();
+      const replies = createReplies();
+      const numbers = { comments: 1, likes: 2, views: 42 };
+      h.twitter.getMediaAnalyticsBatch.mockResolvedValue(
+        new Map([['tweet-1', numbers]]),
+      );
+
+      await expect(h.service.collectReply(input(), replies)).resolves.toEqual({
+        brandId: 'brand-1',
+        credentialId: 'credential-1',
+        organizationId: 'org-1',
+      });
+      expect(replies.stored).toEqual([[REPLY, numbers]]);
+      expect(replies.failed).toEqual([]);
+      expect(h.postAnalytics.processTwitterAnalytics).not.toHaveBeenCalled();
+      expect(h.collectionState.markReadyBatch).not.toHaveBeenCalled();
+    });
+
+    it('plans another try when X has no numbers yet or refuses the read', async () => {
+      const h = createHarness();
+      const replies = createReplies();
+      h.twitter.getMediaAnalyticsBatch.mockResolvedValueOnce(new Map());
+      await h.service.collectReply(input(), replies);
+      h.twitter.getMediaAnalyticsBatch.mockRejectedValueOnce(
+        new Error('X is down'),
+      );
+      await expect(h.service.collectReply(input(), replies)).rejects.toThrow(
+        'X is down',
+      );
+
+      expect(replies.stored).toEqual([]);
+      expect(replies.failed).toEqual([
+        [REPLY, expect.objectContaining({ isRetryable: true })],
+        [REPLY, expect.objectContaining({ isRetryable: true })],
+      ]);
+    });
+
+    it('reads nothing once the caller lost its access', async () => {
+      const h = createHarness();
+      const replies = createReplies();
+      const denied = new Error('key_revoked');
+      const authorization = {
+        ...analyticsCollectionAuthorizationFixture,
+        admit: async () => {
+          throw denied;
+        },
+      };
+      await expect(
+        h.service.collectReply(input(), replies, authorization),
+      ).rejects.toBe(denied);
+      expect(h.twitter.getMediaAnalyticsBatch).not.toHaveBeenCalled();
+      expect(replies.failed).toEqual([]);
+    });
+  });
+
   it('propagates native denial before private account reads or provider dispatch', async () => {
     const h = createHarness();
     const denied = new Error('key_revoked');

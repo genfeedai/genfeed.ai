@@ -126,9 +126,15 @@ async function makeService() {
       },
     ),
     findFirst: vi.fn(
-      async ({ where }: { where: { externalMessageId?: string } }) =>
-        comments.find(
-          (comment) => comment.externalMessageId === where.externalMessageId,
+      async ({
+        where,
+      }: {
+        where: { externalMessageId?: string; id?: string };
+      }) =>
+        comments.find((comment) =>
+          where.id
+            ? comment.id === where.id
+            : comment.externalMessageId === where.externalMessageId,
         ) ?? null,
     ),
   };
@@ -229,6 +235,7 @@ describe('PostsService reported publication capture', () => {
     const result = await f.service.recordExternalPublication(input, scope);
     expect(result).toEqual({
       postId: 'created',
+      isComment: false,
       created: true,
       source: 'extension',
       externalId: '123',
@@ -362,6 +369,7 @@ describe('PostsService reported publication capture', () => {
         brandId: 'brand-1',
         platform: 'twitter',
         isDeleted: false,
+        replacedByMessageId: null,
         OR: [
           { externalId: '123' },
           { url: row.url },
@@ -581,7 +589,7 @@ describe('PostsService reported publication capture', () => {
       'unsupported-publication-kind',
     ],
   ] as const)(
-    'persists an observed own %s comment as context-only without replacing its ID',
+    'keeps an observed own %s reply as a comment, never as a post, with its own ID',
     async (platform, contextUrl, availability) => {
       const f = await makeService();
       const externalId = platform === 'twitter' ? '456' : 'own-comment';
@@ -603,19 +611,8 @@ describe('PostsService reported publication capture', () => {
         contextUrl,
         analyticsAvailability: availability,
       });
-      expect(f.post.create.mock.calls[0][0].data).toMatchObject({
-        externalId,
-        url: null,
-        platform,
-        isAnalyticsEnabled: false,
-        targetSettings: {
-          extensionCapture: expect.objectContaining({
-            contextUrl,
-            publicationKind: 'reply',
-            urlKind: 'context-only',
-          }),
-        },
-      });
+      expect(f.rows).toEqual([]);
+      expect(result).toMatchObject({ isComment: true, postId: 'comment-1' });
       expect(f.comments).toEqual([
         expect.objectContaining({
           body: input.description,
@@ -623,6 +620,14 @@ describe('PostsService reported publication capture', () => {
           // No connected account matches the author, so it proves nothing.
           direction: SocialMessageDirection.OBSERVED,
           externalMessageId: externalId,
+          metadata: {
+            extensionCapture: expect.objectContaining({
+              contextUrl,
+              publicationKind: 'reply',
+              urlKind: 'context-only',
+              version: 1,
+            }),
+          },
           organizationId: 'org-1',
           origin: SocialMessageOrigin.EXTENSION,
           platform,
@@ -651,7 +656,8 @@ describe('PostsService reported publication capture', () => {
         }),
       }),
     );
-    expect(f.post.create.mock.calls[0][0].data.url).toBeNull();
+    expect(f.comments).toHaveLength(1);
+    expect(f.comments[0]?.sourceUrl ?? null).toBeNull();
   });
   it.each([TargetExecutionState.DRAFT, TargetExecutionState.SCHEDULED])(
     'rejects lifecycle conflict %s',

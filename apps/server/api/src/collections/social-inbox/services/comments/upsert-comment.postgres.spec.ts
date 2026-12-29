@@ -8,14 +8,13 @@ import type { UpsertCommentInput } from '@api/collections/social-inbox/services/
 import { ingestInboundSocialMessage } from '@api/collections/social-inbox/services/ingestion/inbound-message-ingestion';
 import { markOutboundMessageSent } from '@api/collections/social-inbox/services/mark-outbound-message-sent.util';
 import { SocialInboxQueryService } from '@api/collections/social-inbox/services/social-inbox-query.service';
-import { recordCollectedComment } from '@api/collections/source-posts/services/collected-comment.util';
+import { recordCollectedReply } from '@api/collections/source-posts/services/collected-comment.util';
 import {
   SocialConversationType,
   SocialMessageDirection,
   SocialMessageOrigin,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
-import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
@@ -43,7 +42,6 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
   const brandId = randomUUID();
   const otherBrandId = randomUUID();
   const scope = { brandId, organizationId, userId };
-  const logger = createMockLogger();
   const queueCommentTrigger = vi.fn().mockResolvedValue(undefined);
   const inbox = new SocialInboxQueryService(asPrismaService(prisma));
   let sourceId: string;
@@ -135,7 +133,7 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
     raw: Record<string, unknown>,
     isOwnAccount = false,
   ) =>
-    recordCollectedComment(prisma, logger, {
+    recordCollectedReply(prisma, {
       brandId,
       isOwnAccount,
       organizationId,
@@ -740,15 +738,6 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
         direction: 'outbound',
         origin: 'NATIVE',
       });
-    });
-
-    it('stores no comment for posts, thread segments and unknown items', async () => {
-      const ids = [nextId(), nextId(), nextId()];
-      await collect(ids[0], { inReplyToId: null });
-      await collect(ids[1], { inReplyToId: 'author' });
-      await collect(ids[2], {});
-      for (const id of ids) expect(await rows(id)).toEqual([]);
-      expect(logger.error).not.toHaveBeenCalled();
     });
   });
 

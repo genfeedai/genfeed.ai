@@ -5,7 +5,13 @@ import {
 import type { AnalyticsQueryFilters } from '@genfeedai/contracts/interfaces';
 import AnalyticsPostsList from '@/features/analytics/posts-list/analytics-posts-list';
 import '@testing-library/jest-dom/vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const pushMock = vi.fn();
@@ -13,11 +19,15 @@ const replaceMock = vi.fn();
 const useTopPostsMock = vi.fn();
 const useWinnerPostsMock = vi.fn();
 const openRemixMock = vi.fn();
+const trackLinkMock = vi.fn();
 
 function ToolbarHost() {
-  const { searchNode, toolbarNode } = useAnalyticsContext();
+  const { searchNode, setBrandId, toolbarNode } = useAnalyticsContext();
   return (
     <>
+      <button type="button" onClick={() => setBrandId('brand-1')}>
+        Select brand
+      </button>
       {searchNode}
       {toolbarNode}
     </>
@@ -86,6 +96,10 @@ vi.mock('@ui/navigation/filter-menu/FilterMenu', () => ({
       ))}
     </div>
   ),
+}));
+
+vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
+  useAuthedService: () => async () => ({ trackLink: trackLinkMock }),
 }));
 
 vi.mock('@/features/research/remix/DiscoveryRemixProvider', () => ({
@@ -445,6 +459,40 @@ describe('AnalyticsPostsList', () => {
     ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Clear Focus' })).toBeVisible();
   });
+
+  it.each([
+    { isComment: false, postId: 'post-9' },
+    { isComment: true, postId: undefined },
+  ])(
+    'focuses the list on a tracked link only when it is a post (isComment: $isComment)',
+    async ({ isComment, postId }) => {
+      trackLinkMock.mockResolvedValue({
+        analyticsAvailability: 'eligible',
+        created: true,
+        isComment,
+        postId: 'post-9',
+      });
+      useTopPostsMock.mockReturnValue({
+        isLoading: false,
+        refetch: vi.fn(),
+        topPosts: [],
+      });
+      renderPostsList();
+      fireEvent.click(screen.getByRole('button', { name: 'Select brand' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Track a post' }));
+      fireEvent.change(screen.getByLabelText(/Post link/), {
+        target: { value: 'https://x.com/alice/status/123' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Import post' }));
+
+      await waitFor(() =>
+        expect(screen.queryByLabelText(/Post link/)).not.toBeInTheDocument(),
+      );
+      expect(useTopPostsMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ postId }),
+      );
+    },
+  );
 
   it('shows posts as ranked cards with their metrics and media', () => {
     useTopPostsMock.mockReturnValue({

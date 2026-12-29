@@ -11,7 +11,6 @@ import type {
 } from '@api/collections/workflows/system-workflow-runner.service';
 import { SocialTimelineService } from '@api/services/social-timeline/social-timeline.service';
 import type { SocialTimelineProviderService } from '@api/services/social-timeline/social-timeline-provider.service';
-import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -347,7 +346,6 @@ describe('connected timeline isolation and action delivery', () => {
       asPrismaService(createPrisma(tables, hooks)),
       provider as unknown as SocialTimelineProviderService,
       workflows as unknown as SystemWorkflowRunnerService,
-      createMockLogger(),
     );
     service.onModuleInit();
   });
