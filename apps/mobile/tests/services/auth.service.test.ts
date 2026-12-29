@@ -69,11 +69,16 @@ describe('mobileAuthService', () => {
       () =>
         mobileAuthService.signInWithEmail({ email: 'a@b.co', password: 'pw' }),
     ],
-    ['Apple', () => mobileAuthService.signInWithApple()],
+    [
+      'Apple',
+      () => {
+        vi.mocked(Apple.signInAsync).mockResolvedValueOnce({
+          identityToken: 'signed-token',
+        } as Apple.AppleAuthenticationCredential);
+        return mobileAuthService.signInWithApple();
+      },
+    ],
   ])('stays signed in on iPhone after %s sign-in', async (_name, signIn) => {
-    vi.mocked(Apple.signInAsync).mockResolvedValueOnce({
-      identityToken: 'signed-token',
-    } as Apple.AppleAuthenticationCredential);
     mockFetch.mockImplementation(iosFetchAgainstApi());
     const session = await signIn();
     expect(await mobileAuthService.getJwt(session?.cookieHeader ?? '')).toBe(
