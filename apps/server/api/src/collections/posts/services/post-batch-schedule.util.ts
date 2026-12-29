@@ -12,7 +12,6 @@ import {
 import { assertPublishingPaymentAdmission } from '@api/collections/posts/services/post-publishing-payment-admission.util';
 import { bindScheduledPublishApprovals } from '@api/collections/posts/services/post-schedule-approval.util';
 import {
-  reportScheduleRefusals,
   type ScheduleRefusal,
   scheduleRefusalError,
 } from '@api/collections/posts/services/post-schedule-refusal.util';
@@ -276,6 +275,19 @@ async function findApproverRefusals(
   });
 }
 
+/** Adds what earlier steps refused to the list this refusal already carries. */
+function withEarlierRefusals(
+  error: unknown,
+  earlier: PostBatchScheduleResult['refusedTargets'],
+): unknown {
+  if (!(error instanceof Error)) return error;
+  const own =
+    'refusedTargets' in error && Array.isArray(error.refusedTargets)
+      ? error.refusedTargets
+      : [];
+  return Object.assign(error, { refusedTargets: [...earlier, ...own] });
+}
+
 /**
  * Schedule a batch of posts in a fixed number of round-trips.
  *
@@ -430,8 +442,21 @@ export async function batchSchedulePosts(
       );
   const { refusedTargets, updateIndexes, results } = planned;
 
+  const allRefusals = [
+    ...approverRefusals.map(({ targetId, error }) => ({
+      reason: scheduleRefusalError(error).message,
+      targetId,
+    })),
+    ...refusedTargets,
+  ];
+  // The posts this person may not approve were left as they were; say so.
+  const reportApproverRefusals = () => {
+    if (approverRefusals.length > 0)
+      throw withEarlierRefusals(approverRefusals[0].error, allRefusals);
+  };
+
   if (results.length === 0) {
-    reportScheduleRefusals(approverRefusals);
+    reportApproverRefusals();
     return { refusedTargets, missingPostIds, posts: [] };
   }
 
@@ -456,7 +481,7 @@ export async function batchSchedulePosts(
   } catch (error: unknown) {
     // Refused posts were paused after the first invalidation.
     await invalidateCache();
-    throw error;
+    throw withEarlierRefusals(error, allRefusals);
   }
   context.logger.log('Batch scheduled posts', {
     invalid: refusedTargets.length,
@@ -465,8 +490,7 @@ export async function batchSchedulePosts(
     requested: requestedIds.length,
     updated: updateIndexes.length,
   });
-  // The posts nobody here may approve were left as they were; say so.
-  reportScheduleRefusals(approverRefusals);
+  reportApproverRefusals();
   return { refusedTargets, missingPostIds, posts };
 }
 

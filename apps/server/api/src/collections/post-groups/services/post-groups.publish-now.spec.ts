@@ -415,6 +415,38 @@ describe('PostGroupsService publishing now', () => {
       },
     );
 
+    it.each([
+      [
+        'the post',
+        (id: string, postId: string, scheduledDate: string) =>
+          world.service.updateTarget(ORG, PLAIN_MEMBER, id, postId, {
+            scheduledDate,
+          }),
+      ],
+      [
+        'its release',
+        (id: string, _postId: string, scheduledDate: string) =>
+          world.service.update(ORG, PLAIN_MEMBER, id, { scheduledDate }),
+      ],
+    ])(
+      'leaves a failed post as it was when a plain member gives %s a new date',
+      async (_what, move) => {
+        const { id, postId } = await createWaiting();
+        const failed = {
+          reviewDecision: 'REJECTED',
+          scheduledDate: new Date('2030-01-01T09:00:00.000Z'),
+          targetExecutionState: TargetExecutionState.FAILED,
+        };
+        Object.assign(world.rows('post')[0], failed);
+
+        await expect(
+          move(id, postId, '2031-01-01T09:00:00.000Z'),
+        ).rejects.toThrow('Your role cannot approve posts');
+
+        expect(world.rows('post')[0]).toMatchObject(failed);
+      },
+    );
+
     describe('held by a publishing rule', () => {
       const createHeld = async (role: MemberRole) => {
         const { id, postId } = await createWaiting(role);

@@ -352,11 +352,13 @@ export const rescheduleFailedTarget = traced(
     userId: string,
     input: { scheduledDate: string; timezone?: string },
   ): Promise<void> => {
+    const { organizationId } = group;
+    await assertMaySchedule(tx, { organizationId, userId }, target);
     await transitionScheduledTarget(
       tx,
       {
         groupId: group.id,
-        organizationId: group.organizationId,
+        organizationId,
         scheduledDate: dependencies.contractService.parseFutureScheduleDate(
           input.scheduledDate,
         ),

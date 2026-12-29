@@ -53,17 +53,17 @@ const nameDates = (rows: readonly SeriesRow[]): string =>
 
 /** Which dates of a series went back on schedule and which stayed paused. */
 function describeStoppedResume(
-  paused: readonly SeriesRow[],
-  stoppedAt: number,
+  stopped: SeriesRow,
+  resumed: readonly SeriesRow[],
+  stillPaused: readonly SeriesRow[],
   nextStep: string,
 ): string {
-  const resumed = paused.slice(0, stoppedAt);
   return [
-    `The post for ${nameDates([paused[stoppedAt]])} is waiting for approval.`,
+    `The post for ${nameDates([stopped])} is waiting for approval.`,
     resumed.length > 0
       ? `Resumed: ${nameDates(resumed)}.`
       : 'Nothing was resumed.',
-    `Still paused: ${nameDates(paused.slice(stoppedAt))}.`,
+    `Still paused: ${nameDates(stillPaused)}.`,
     nextStep,
   ].join(' ');
 }
@@ -116,9 +116,16 @@ export class PostGroupRecurrenceService {
       isPaused: false,
     });
     const paused = future.filter((row) => row.status === ReleaseStatus.PAUSED);
-    for (const [index, row] of paused.entries()) {
+    const resumed: typeof paused = [];
+    for (const row of paused) {
       try {
-        await this.postGroupsService.resume(organizationId, userId, row.id);
+        const release = await this.postGroupsService.resume(
+          organizationId,
+          userId,
+          row.id,
+        );
+        // A channel can refuse a post that stays paused without an error.
+        if (release.status !== ReleaseStatus.PAUSED) resumed.push(row);
       } catch (error: unknown) {
         const nextStep =
           error instanceof OpenApprovalConflictException
@@ -128,7 +135,12 @@ export class PostGroupRecurrenceService {
               : null;
         if (!nextStep) throw error;
         throw new ConflictException(
-          describeStoppedResume(paused, index, nextStep),
+          describeStoppedResume(
+            row,
+            resumed,
+            paused.filter((candidate) => !resumed.includes(candidate)),
+            nextStep,
+          ),
         );
       }
     }

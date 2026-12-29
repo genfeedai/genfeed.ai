@@ -12,6 +12,7 @@ import {
   PostCategory,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { BadRequestException } from '@nestjs/common';
 
 describe('batchSchedulePosts channel target validation (#5193)', () => {
   // Instagram accepts an image, so the fixture ingredient (which the planner
@@ -202,50 +203,104 @@ describe('batchSchedulePosts channel target validation (#5193)', () => {
     });
   });
 
-  it('leaves a post the person may not approve and schedules the rest', async () => {
-    const draft = {
-      category: PostCategory.TEXT,
-      parentId: null,
-      policyViolations: [],
-      publishApprovalId: null,
-      reviewDecision: null,
-      reviewItemId: null,
-      reviewTurboRunId: null,
-      targetExecutionState: TargetExecutionState.DRAFT,
-      targetSettings: {},
-      userId: 'user-1',
-      visibility: null,
+  describe('with a post the person may not approve', () => {
+    const makeMixedBatch = (publishApprovalsService?: unknown) => {
+      const draft = {
+        category: PostCategory.TEXT,
+        parentId: null,
+        policyViolations: [],
+        publishApprovalId: null,
+        reviewDecision: null,
+        reviewItemId: null,
+        reviewTurboRunId: null,
+        targetExecutionState: TargetExecutionState.DRAFT,
+        targetSettings: {},
+        userId: 'user-1',
+        visibility: null,
+      };
+      const waiting = {
+        ...draft,
+        id: 'post-waiting',
+        reviewItemId: 'review-1',
+      };
+      const { context, updateCalls } = makeContext([
+        waiting,
+        { ...draft, id: 'post-without-media' },
+        { ...draft, id: 'post-ordinary' },
+      ]);
+      Object.assign(context.prisma, {
+        member: { findFirst: vi.fn().mockResolvedValue(null) },
+        organization: {
+          ...paidOrganization,
+          findFirst: ({ where }: { where: { userId?: string } }) =>
+            where.userId ? null : paidOrganization.findFirst(),
+        },
+      });
+      if (publishApprovalsService)
+        Object.assign(context, {
+          normalizeDocument: ({ id }: { id: string }) => ({
+            id,
+            organizationId: 'org-1',
+            scheduledDate: new Date('2031-01-01T09:00:00.000Z'),
+            targetExecutionState: TargetExecutionState.SCHEDULED,
+          }),
+          postLifecycleService: { transition: vi.fn() },
+          publishApprovalsService,
+        });
+      const schedule = () =>
+        batchSchedulePosts(
+          context,
+          ['post-waiting', 'post-without-media', 'post-ordinary'].map(
+            (postId) => ({
+              ingredientIds:
+                postId === 'post-without-media' ? [] : ['ingredient-1'],
+              postId,
+              scheduledDate: '2026-11-27T14:30:00Z',
+              text: 'Caption',
+            }),
+          ),
+          'org-1',
+          target,
+        );
+      return { schedule, updateCalls };
     };
-    const waiting = { ...draft, id: 'post-waiting', reviewItemId: 'review-1' };
-    const { context, updateCalls } = makeContext([
-      waiting,
-      { ...draft, id: 'post-ordinary' },
-    ]);
-    Object.assign(context.prisma, {
-      member: { findFirst: vi.fn().mockResolvedValue(null) },
-      organization: {
-        ...paidOrganization,
-        findFirst: ({ where }: { where: { userId?: string } }) =>
-          where.userId ? null : paidOrganization.findFirst(),
+    const refusedBefore = [
+      {
+        reason: expect.stringContaining('Your role cannot approve posts'),
+        targetId: 'post-waiting',
       },
+      {
+        reason: expect.stringContaining('requires at least'),
+        targetId: 'post-without-media',
+      },
+    ];
+
+    it('schedules the rest and names every refused post', async () => {
+      const { schedule, updateCalls } = makeMixedBatch();
+
+      const refusal = await schedule().catch((error: unknown) => error);
+
+      expect(refusal).toBeInstanceOf(PostApproverRequiredException);
+      expect(refusal).toMatchObject({ refusedTargets: refusedBefore });
+      expect(updateCalls.map(({ where }) => where)).toEqual([
+        expect.objectContaining({ id: 'post-ordinary' }),
+      ]);
     });
 
-    await expect(
-      batchSchedulePosts(
-        context,
-        ['post-waiting', 'post-ordinary'].map((postId) => ({
-          ingredientIds: ['ingredient-1'],
-          postId,
-          scheduledDate: '2026-11-27T14:30:00Z',
-          text: 'Caption with an image',
-        })),
-        'org-1',
-        target,
-      ),
-    ).rejects.toThrow(PostApproverRequiredException);
+    it('names them too when approving another post fails', async () => {
+      const { schedule } = makeMixedBatch({
+        createForCurrentPost: vi
+          .fn()
+          .mockRejectedValue(new BadRequestException('Video too long')),
+      });
 
-    expect(updateCalls.map(({ where }) => where)).toEqual([
-      expect.objectContaining({ id: 'post-ordinary' }),
-    ]);
+      await expect(schedule()).rejects.toMatchObject({
+        message: 'Video too long',
+        refusedTargets: [
+          ...refusedBefore,
+          { reason: 'Video too long', targetId: 'post-ordinary' },
+        ],
+      });
+    });
   });
 });

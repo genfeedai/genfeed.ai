@@ -71,6 +71,8 @@ describe('PostGroupRecurrenceService', () => {
   /** The releases with a post that still waits for approval. */
   let waiting: Set<string>;
   let refusal: Error;
+  /** The releases whose channel refuses the post, so it stays paused. */
+  let stuck: Set<string>;
 
   const group = (id: string, fields: Partial<Group> = {}): Group => ({
     createdAt: new Date('2026-08-01T00:00:00.000Z'),
@@ -98,6 +100,7 @@ describe('PostGroupRecurrenceService', () => {
 
   beforeEach(() => {
     waiting = new Set();
+    stuck = new Set();
     // A published root release and its next scheduled occurrence.
     groups = [
       group(ROOT, {
@@ -191,7 +194,13 @@ describe('PostGroupRecurrenceService', () => {
         move(id, [TargetExecutionState.SCHEDULED], TargetExecutionState.PAUSED),
       resume: async (_org: string, _user: string, id: string) => {
         if (waiting.has(id)) throw refusal;
-        move(id, [TargetExecutionState.PAUSED], TargetExecutionState.SCHEDULED);
+        if (!stuck.has(id))
+          move(
+            id,
+            [TargetExecutionState.PAUSED],
+            TargetExecutionState.SCHEDULED,
+          );
+        return deriveReleaseStatusProjectionFromTargets(statesOf(id));
       },
       update: async (
         _org: string,
@@ -297,6 +306,23 @@ describe('PostGroupRecurrenceService', () => {
       ]);
     },
   );
+
+  it('names an earlier date as still paused when its channel refused it', async () => {
+    refusal = new OpenApprovalConflictException();
+    groups.push(
+      group('release-17', {
+        scheduledAt: new Date('2026-08-17T09:00:00.000Z'),
+      }),
+    );
+    targets.push(target('release-17', TargetExecutionState.SCHEDULED));
+    await service.pauseFuture(ORG, USER, ROOT);
+    stuck.add(NEXT);
+    waiting.add('release-17');
+
+    await expect(service.resumeFuture(ORG, USER, ROOT)).rejects.toThrow(
+      'Nothing was resumed. Still paused: August 10, 2026; August 17, 2026.',
+    );
+  });
 
   it('cancels the future occurrence and exhausts the whole lineage', async () => {
     await service.cancelFuture(ORG, USER, ROOT);
