@@ -38,7 +38,7 @@ const resolution = (
   prices,
 });
 
-/** black-forest-labs/flux-3-image: exactly twice the 2026-10-01 reviewed rates. */
+/** black-forest-labs/flux-3-image: the same prices as the 2026-12-29 rate sheet. */
 export const FLUX_3_IMAGE_TIERS: PageTier[] = [
   resolution('768sq', perImage('$0.041')),
   resolution('1k', perImage('$0.048')),

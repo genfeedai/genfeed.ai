@@ -537,8 +537,8 @@ describe('PricingContent', () => {
     expect(range).toHaveTextContent(
       `${IMAGE_CREDIT_COSTS.image1kTo2k.minCredits}–${IMAGE_CREDIT_COSTS.image1kTo2k.maxCredits} credits`,
     );
-    expect(range).toHaveTextContent('4–8 credits');
-    expect(fourK).toHaveTextContent('46 credits');
+    expect(range).toHaveTextContent('8–15 credits');
+    expect(fourK).toHaveTextContent('92 credits');
     expect(screen.queryByText(/^50 credits/)).not.toBeInTheDocument();
   });
   it('states how long unposted videos are stored on each plan', () => {
