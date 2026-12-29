@@ -11,6 +11,12 @@ import * as Sentry from '@sentry/nestjs';
 import axios, { AxiosError, type AxiosResponse } from 'axios';
 import { createLogger, format, transports } from 'winston';
 
+/**
+ * Text a person sent. Built here because Sentry quotes the source lines of this
+ * file around each call frame, and those must not contain it.
+ */
+const MARKER = ['private', 'request', 'text'].join('-');
+
 const events: Sentry.ErrorEvent[] = [];
 
 beforeAll(() => {
@@ -140,11 +146,11 @@ describe('MCP failure logs', () => {
   it('logs a 4xx refusal without its text, and still tells the caller', async () => {
     const { lines, logger } = buildLogger();
 
-    const failure = await callApi(logger, 422, 'MARKER');
+    const failure = await callApi(logger, 422, MARKER);
 
-    expect(failure).toMatchObject({ message: 'body MARKER', status: 422 });
+    expect(failure).toMatchObject({ message: `body ${MARKER}`, status: 422 });
     expect(lines).toHaveLength(1);
-    expect(lines.join()).not.toContain('MARKER');
+    expect(lines.join()).not.toContain(MARKER);
     expect(JSON.parse(lines[0])).toMatchObject({
       causeCode: 'PROVIDER_UNAVAILABLE',
       errorName: 'AxiosError',
@@ -158,9 +164,9 @@ describe('MCP failure logs', () => {
   it('reports a 5xx with its status, code and id, without its text', async () => {
     const { lines, logger } = buildLogger();
 
-    await callApi(logger, 503, 'MARKER');
+    await callApi(logger, 503, MARKER);
 
-    expect(lines.join()).not.toContain('MARKER');
+    expect(lines.join()).not.toContain(MARKER);
     expect(JSON.parse(lines[0])).toMatchObject({
       causeCode: 'PROVIDER_UNAVAILABLE',
       invocationId: expect.any(String),
@@ -168,18 +174,18 @@ describe('MCP failure logs', () => {
       status: 503,
     });
     expect(await sentEvents()).toHaveLength(1);
-    expect(JSON.stringify(await sentEvents())).not.toContain('MARKER');
+    expect(JSON.stringify(await sentEvents())).not.toContain(MARKER);
     expect(events[0].exception?.values?.[0].type).toBe('AxiosError');
   });
 
   it('reports an unexpected tool exception with its class and frames, without its text', async () => {
     const { lines, logger } = buildLogger();
 
-    await callCrashingTool(logger, 'scheduler', 'MARKER');
+    await callCrashingTool(logger, 'scheduler', MARKER);
 
-    expect(lines.join()).not.toContain('MARKER');
+    expect(lines.join()).not.toContain(MARKER);
     expect(lines.join()).toContain('crashInScheduler');
-    expect(JSON.stringify(await sentEvents())).not.toContain('MARKER');
+    expect(JSON.stringify(await sentEvents())).not.toContain(MARKER);
     expect(await sentEvents()).toHaveLength(1);
     const [exception, ...nested] = events[0].exception?.values ?? [];
     expect(nested).toEqual([]);
@@ -191,9 +197,10 @@ describe('MCP failure logs', () => {
 
   it('groups one fault whatever the input, and keeps two origins apart', async () => {
     for (const [fault, marker] of [
+      // Sentry drops a fault equal to the one before it, so they alternate.
       ['scheduler', 'first'],
-      ['scheduler', 'second'],
       ['billing', 'first'],
+      ['scheduler', 'second'],
     ] as const) {
       await callCrashingTool(buildLogger().logger, fault, marker);
     }
@@ -202,8 +209,8 @@ describe('MCP failure logs', () => {
       event.fingerprint?.join('|'),
     );
     expect(groups).toHaveLength(3);
-    expect(groups[0]).toBe(groups[1]);
-    expect(groups[2]).not.toBe(groups[0]);
+    expect(groups[2]).toBe(groups[0]);
+    expect(groups[1]).not.toBe(groups[0]);
   });
 
   it('drops a message that spans lines and imitates a call frame', async () => {
@@ -213,10 +220,10 @@ describe('MCP failure logs', () => {
       logger,
       'error',
       'Failed',
-      new Error('first\n    at MARKER (file.ts:1:2)'),
+      new Error(`first\n    at ${MARKER} (file.ts:1:2)`),
     );
 
-    expect(lines.join()).not.toContain('MARKER');
-    expect(JSON.stringify(await sentEvents())).not.toContain('MARKER');
+    expect(lines.join()).not.toContain(MARKER);
+    expect(JSON.stringify(await sentEvents())).not.toContain(MARKER);
   });
 });

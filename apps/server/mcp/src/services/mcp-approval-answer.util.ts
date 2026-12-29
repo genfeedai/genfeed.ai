@@ -417,7 +417,7 @@ export async function claimRedeemableApproval(
  */
 export async function attachApprovalResultSafely(
   clientService: Pick<ClientService, 'attachApprovalResult'>,
-  logger: Pick<LoggerService, 'error'>,
+  logger: Pick<LoggerService, 'error' | 'warn'>,
   approvalId: string,
   result: Record<string, unknown>,
 ): Promise<void> {
