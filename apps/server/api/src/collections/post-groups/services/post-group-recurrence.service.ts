@@ -3,6 +3,7 @@ import { PostGroupContractService } from '@api/collections/post-groups/services/
 import { OpenApprovalConflictException } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import { scopedWhere } from '@api/index';
+import { PostApproverRequiredException } from '@api/publish-approvals/publish-approval-permission';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ReleaseStatus } from '@genfeedai/contracts';
 import {
@@ -118,9 +119,10 @@ export class PostGroupRecurrenceService {
       try {
         await this.postGroupsService.resume(organizationId, userId, row.id);
       } catch (error: unknown) {
-        if (!(error instanceof OpenApprovalConflictException)) {
-          throw error;
-        }
+        const isWaiting =
+          error instanceof OpenApprovalConflictException ||
+          error instanceof PostApproverRequiredException;
+        if (!isWaiting) throw error;
         throw new ConflictException(describeStoppedResume(paused, index));
       }
     }

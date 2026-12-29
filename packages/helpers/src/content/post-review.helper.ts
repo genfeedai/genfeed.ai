@@ -1,4 +1,8 @@
-import { normalizeReviewDecision, ReviewDecision } from '@genfeedai/contracts';
+import {
+  normalizeReviewDecision,
+  ReviewDecision,
+  TargetExecutionState,
+} from '@genfeedai/contracts';
 
 export interface PostReviewLineageFields {
   reviewTurboRunId?: string | null;
@@ -41,5 +45,33 @@ export function needsPostApprover(post: PostAwaitingReviewFields): boolean {
   return (
     hasPostReviewLineage(post) &&
     normalizeReviewDecision(post.reviewDecision) !== ReviewDecision.APPROVED
+  );
+}
+
+export interface PostHoldFields {
+  policyViolations?: unknown;
+  publishApprovalId?: string | null;
+  targetExecutionState?: string | null;
+}
+
+/**
+ * A publishing rule stopped this post until a person approves it. The rules it
+ * broke stay on the post afterwards, so they count only while it is paused or
+ * has no approval. A tone note is advice and never holds a post.
+ */
+export function isPostHeld(post: PostHoldFields): boolean {
+  const broken: unknown[] = Array.isArray(post.policyViolations)
+    ? post.policyViolations
+    : [];
+  return (
+    broken.some(
+      (violation) =>
+        typeof violation === 'object' &&
+        violation !== null &&
+        'rule' in violation &&
+        violation.rule !== 'guardrail',
+    ) &&
+    (post.targetExecutionState === TargetExecutionState.PAUSED ||
+      !post.publishApprovalId)
   );
 }

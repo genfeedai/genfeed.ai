@@ -152,6 +152,13 @@ function readHttpUrl(value: unknown): string | null {
   return url && HTTP_PROTOCOL_PREFIX_PATTERN.test(url) ? url : null;
 }
 
+/** Below admin a viewer decides only the posts an agent asks to schedule. */
+function answerableRequests(access: ReviewInboxViewerAccess) {
+  return access.canResolveMcpApprovals
+    ? {}
+    : { toolName: SCHEDULED_RELEASE_TOOL_NAME };
+}
+
 /**
  * Read side of the publishing review inbox (#7340): the workflow review gates,
  * MCP approvals and agent questions waiting on a human, projected into one row
@@ -417,10 +424,7 @@ export class ReviewInboxService {
       take: REVIEW_INBOX_SOURCE_LIMIT,
       where: scopedWhere(organizationId, {
         status: McpApprovalStatus.PENDING,
-        // Below admin a viewer decides only the posts an agent asks to schedule.
-        ...(access.canResolveMcpApprovals
-          ? {}
-          : { toolName: SCHEDULED_RELEASE_TOOL_NAME }),
+        ...answerableRequests(access),
       }),
     });
 

@@ -9,6 +9,7 @@ import {
   PostLifecycleService,
   scopedWhere,
 } from '@api/index';
+import { assertMayApprovePosts } from '@api/publish-approvals/publish-approval-permission';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { AutonomousPublishPolicyService } from '@api/services/autonomous-publishing/autonomous-publish-policy.service';
 import { HarnessReviewFeedbackService } from '@api/services/harness/harness-review-feedback.service';
@@ -38,7 +39,7 @@ import {
   scheduleApprovedReviewPost,
 } from '@api/services/turbo-run/turbo-run-review-approval';
 import {
-  hasBeenRewritten,
+  findUneditedApprovals,
   recordTurboReviewFeedback,
 } from '@api/services/turbo-run/turbo-run-review-harness-feedback';
 import {
@@ -259,17 +260,17 @@ export class TurboRunReviewService {
   ): Promise<ITurboRunSummary> {
     if (autonomous)
       await this.prejudgeAutonomousDrafts(turboRunId, itemIds, orgId);
-    else
-      await this.publishApprovalsService.assertMayApprovePosts({
-        actorUserId: createdByUserId,
-        organizationId: orgId,
-      });
     let uneditedApprovals: TurboRunItemFull[] = [];
     let approvedBrandId: string | undefined;
     const updatedTurboRun = await this.withLockedTurboRun(
       turboRunId,
       orgId,
       async (transaction, turboRunRecord) => {
+        if (!autonomous)
+          await assertMayApprovePosts(transaction, {
+            actorUserId: createdByUserId,
+            organizationId: orgId,
+          });
         const turboRunItems = resolveTurboRunItems(turboRunRecord);
         const itemIdSet = new Set(itemIds);
         assertReviewSelection(turboRunItems, itemIds, expectedPostVersions);
@@ -284,13 +285,7 @@ export class TurboRunReviewService {
         // before the approval mutates the items.
         uneditedApprovals = autonomous
           ? []
-          : turboRunItems.filter(
-              (item) =>
-                itemIdSet.has(item.id) &&
-                item.status === TurboRunItemStatus.COMPLETED &&
-                item.reviewDecision !== ReviewDecision.APPROVED &&
-                !hasBeenRewritten(item),
-            );
+          : findUneditedApprovals(turboRunItems, itemIdSet);
         approvedBrandId = turboRunRecord.brandId ?? undefined;
         return this.approveItemsInTransaction(transaction, {
           turboRunId,

@@ -63,6 +63,7 @@ export const findApprovalPostOrThrow = traced(
         isDeleted: true,
         organizationId: true,
         platform: true,
+        policyViolations: true,
         publishApprovalId: true,
         reviewDecision: true,
         reviewItemId: true,

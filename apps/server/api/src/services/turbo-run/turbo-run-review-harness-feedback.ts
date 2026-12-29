@@ -1,6 +1,10 @@
 import type { HarnessReviewFeedbackService } from '@api/services/harness/harness-review-feedback.service';
 import type { TurboRunItemFull } from '@api/services/turbo-run/turbo-run.types';
-import { ReviewDecision, ReviewRejectionReason } from '@genfeedai/contracts';
+import {
+  ReviewDecision,
+  ReviewRejectionReason,
+  TurboRunItemStatus,
+} from '@genfeedai/contracts';
 
 /** How each refusal reason reads in the brand's feedback trail. */
 const REJECTION_REASON_TEXT: Readonly<
@@ -64,8 +68,22 @@ export function recordTurboReviewFeedback(
 }
 
 /** A rewrite is logged as a `Content rewritten` change request on the item. */
-export function hasBeenRewritten(item: TurboRunItemFull): boolean {
+function hasBeenRewritten(item: TurboRunItemFull): boolean {
   return (item.reviewEvents ?? []).some(
     (event) => event.decision === ReviewDecision.REQUEST_CHANGES,
+  );
+}
+
+/** The finished drafts this approval takes as they are, not approved before. */
+export function findUneditedApprovals(
+  items: readonly TurboRunItemFull[],
+  approvedIds: ReadonlySet<string>,
+): TurboRunItemFull[] {
+  return items.filter(
+    (item) =>
+      approvedIds.has(item.id) &&
+      item.status === TurboRunItemStatus.COMPLETED &&
+      item.reviewDecision !== ReviewDecision.APPROVED &&
+      !hasBeenRewritten(item),
   );
 }

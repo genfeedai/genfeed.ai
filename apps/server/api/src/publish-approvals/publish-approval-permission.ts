@@ -1,16 +1,26 @@
 import { getActionOriginContext } from '@api/action-origin/action-origin.context';
+import { findActorApiKey } from '@api/authorization/brand-access/actor-api-key.util';
 import type { ServerPrisma } from '@api/server.dependencies';
 import { scopedWhere } from '@api/tenancy/scoped-where';
-import { ApiKeyScope, PUBLISH_APPROVER_ROLES } from '@genfeedai/contracts';
 import {
+  ActionOrigin,
+  ApiKeyScope,
+  PUBLISH_APPROVER_ROLES,
+} from '@genfeedai/contracts';
+import {
+  isPostHeld,
   needsPostApprover,
   type PostAwaitingReviewFields,
+  type PostHoldFields,
 } from '@genfeedai/helpers/content/post-review.helper';
 import { traced } from '@libs/tracing/traced';
 import { ForbiddenException } from '@nestjs/common';
 
-type ApproverPrisma = Pick<ServerPrisma, 'apiKey' | 'member' | 'organization'>;
+type ApproverPrisma = Pick<ServerPrisma, 'member' | 'organization'>;
 type Actor = { actorUserId: string; organizationId: string };
+
+/** The actor may not approve posts, by role or by API key. */
+export class PostApproverRequiredException extends ForbiddenException {}
 
 /** The scopes an API key needs to approve a post. */
 const APPROVAL_KEY_SCOPES: readonly string[] = [
@@ -42,14 +52,15 @@ export const assertMayApprovePosts = traced(
         where: { id: organizationId, isDeleted: false, userId: actorUserId },
       }),
       apiKeyId
-        ? prisma.apiKey.findFirst({
-            select: { scopes: true },
-            where: { id: apiKeyId, isRevoked: false, userId: actorUserId },
+        ? findActorApiKey(prisma, {
+            apiKeyId,
+            organizationId,
+            userId: actorUserId,
           })
         : null,
     ]);
     if (!approver && !ownedOrganization) {
-      throw new ForbiddenException(
+      throw new PostApproverRequiredException(
         'Your role cannot approve posts. Ask an owner, admin or creator to approve this one.',
       );
     }
@@ -57,7 +68,7 @@ export const assertMayApprovePosts = traced(
       apiKeyId &&
       !apiKey?.scopes.some((scope) => APPROVAL_KEY_SCOPES.includes(scope))
     ) {
-      throw new ForbiddenException(
+      throw new PostApproverRequiredException(
         'This post needs approval, and this API key may not approve posts. Use a key with the approve permission.',
       );
     }
@@ -66,15 +77,24 @@ export const assertMayApprovePosts = traced(
 
 /**
  * Publishing or scheduling a post records the actor's approval, which also
- * closes its review. A post nobody was asked to review is left alone.
+ * closes its review and, in the app, lifts a hold. Outside the app the
+ * publishing rules judge a held post again themselves. A post nobody was asked
+ * to review is left alone.
  */
 export const assertMayCloseOpenReview = traced(
   'assertMayCloseOpenReview',
   async (
     prisma: ApproverPrisma,
-    params: Actor & { posts: readonly PostAwaitingReviewFields[] },
+    params: Actor & {
+      posts: readonly (PostAwaitingReviewFields & PostHoldFields)[];
+    },
   ): Promise<void> => {
-    if (params.posts.some(needsPostApprover)) {
+    const isInApp = getActionOriginContext().origin === ActionOrigin.UI;
+    if (
+      params.posts.some(
+        (post) => needsPostApprover(post) || (isInApp && isPostHeld(post)),
+      )
+    ) {
       await assertMayApprovePosts(prisma, params);
     }
   },

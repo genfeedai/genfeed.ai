@@ -66,11 +66,11 @@ export type BrandedPublishHold =
 
 const HOLD_MESSAGES: Record<BrandedPublishHoldReason, string> = {
   needs_review:
-    'This post is held: its generation receipt is not cleared (validation is unavailable or unconfirmed). A member must approve it in the app before it can publish.',
+    'This post is held: its generation receipt is not cleared (validation is unavailable or unconfirmed). An owner, admin or creator must approve it in the app before it can publish.',
   policy_violation:
-    'This post is held: it breaks the brand Policy. A member must approve it in the app before it can publish.',
+    'This post is held: it breaks the brand Policy. An owner, admin or creator must approve it in the app before it can publish.',
   provisional_brand:
-    'This post is held: it was generated from a provisional brand kit that nobody has approved. A member must approve it in the app, or the brand needs an approved kit, before it can publish.',
+    'This post is held: it was generated from a provisional brand kit that nobody has approved. An owner, admin or creator must approve it in the app, or the brand needs an approved kit, before it can publish.',
 };
 
 /** A cleared receipt, or a raw one a member chose to generate without the brand. */

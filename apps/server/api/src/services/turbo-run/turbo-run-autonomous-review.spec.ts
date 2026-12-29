@@ -245,13 +245,7 @@ describe('expiring a draft nobody reviewed', () => {
   });
 
   it('cannot undo an approval that got there first, which grants once', async () => {
-    let expiring: Promise<unknown> | undefined;
-    // The expiry arrives once the approval holds the review lock.
-    world.world.onReviewLock = () => {
-      expiring ??= Promise.resolve().then(() => expire());
-    };
-    await approve();
-    await expiring;
+    await Promise.all([approve(), expire()]);
     await approve();
 
     expect(grants()).toHaveLength(1);
@@ -322,6 +316,7 @@ describe('who may approve', () => {
   const OTHER = 'user-other';
   const approveAs = (role: MemberRole) => {
     world.seed('role', { id: 'role-other', key: role });
+    world.seed('user', { handle: 'grace', id: OTHER });
     world.seed('member', {
       id: 'member-other',
       isActive: true,

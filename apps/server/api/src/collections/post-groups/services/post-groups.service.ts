@@ -35,7 +35,7 @@ import {
 } from '@api/collections/post-groups/services/post-group-release-transition.util';
 import {
   assertFailedRescheduleSafe,
-  assertNoOpenApproval,
+  assertMayResume,
   assertNotAwaitingReview,
   isFailedReschedule,
   readApprovalState,
@@ -74,6 +74,7 @@ import {
   PostLifecycleService,
   scopedWhere,
 } from '@api/index';
+import { assertMayCloseOpenReview } from '@api/publish-approvals/publish-approval-permission';
 import type { RecordingCommit } from '@api/services/activity-recording/activity-recording.types';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
@@ -694,20 +695,14 @@ export class PostGroupsService {
         organizationId,
         releaseId,
       );
-      await this.publishApprovalsService.assertMayCloseOpenReview(
-        {
-          actorUserId: userId,
-          organizationId,
-          posts: await readApprovalState(
-            tx,
-            organizationId,
-            targets.filter((target) =>
-              GROUP_ACTION_STATES.has(target.targetExecutionState),
-            ),
-          ),
-        },
-        tx,
+      const publishing = targets.filter((target) =>
+        GROUP_ACTION_STATES.has(target.targetExecutionState),
       );
+      await assertMayCloseOpenReview(tx, {
+        actorUserId: userId,
+        organizationId,
+        posts: await readApprovalState(tx, organizationId, publishing),
+      });
 
       /**
        * Readiness is resolved inside the write transaction, exactly as
@@ -722,17 +717,10 @@ export class PostGroupsService {
         await this.readinessService.resolveForCredentials(
           tx,
           organizationId,
-          targets
-            .filter((target) =>
-              GROUP_ACTION_STATES.has(target.targetExecutionState),
-            )
-            .map((target) => target.credentialId),
+          publishing.map((target) => target.credentialId),
         );
 
-      for (const target of targets) {
-        if (!GROUP_ACTION_STATES.has(target.targetExecutionState)) {
-          continue;
-        }
+      for (const target of publishing) {
         const validation = validateChannelTargetSettings({
           caption: this.contractService.readPostCaption(group, target),
           credentialId: target.credentialId,
@@ -766,17 +754,12 @@ export class PostGroupsService {
 
       await this.readinessService.assertXPostingAllowed(
         organizationId,
-        targets.filter((target) =>
-          GROUP_ACTION_STATES.has(target.targetExecutionState),
-        ),
+        publishing,
         tx,
       );
 
       const scheduledDate = new Date();
-      for (const target of targets) {
-        if (!GROUP_ACTION_STATES.has(target.targetExecutionState)) {
-          continue;
-        }
+      for (const target of publishing) {
         await this.postLifecycleService.transition(
           {
             actorId: userId,
@@ -901,8 +884,9 @@ export class PostGroupsService {
           throw new NotFoundException('Post', targetId);
         }
       }
-      if (nextState === TargetExecutionState.SCHEDULED && !targetIds) {
-        await assertNoOpenApproval(tx, organizationId, targets);
+      if (nextState === TargetExecutionState.SCHEDULED) {
+        const actor = { actorUserId: userId, organizationId };
+        await assertMayResume(tx, actor, targets, targetIds);
       }
       for (const target of targets) {
         if (targetIds && !targetIds.includes(target.id)) {

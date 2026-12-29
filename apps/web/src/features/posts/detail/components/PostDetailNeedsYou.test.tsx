@@ -494,6 +494,28 @@ describe('PostDetailNeedsYou', () => {
       expect(onApproveHeld).toHaveBeenCalledTimes(1);
     });
 
+    it('shows a plain member who may lift the hold instead of letting them', () => {
+      viewer.memberRole = 'user';
+      render(
+        <PostDetailNeedsYou
+          isPublished={false}
+          onApproveHeld={vi.fn()}
+          onReviewHref="/review"
+          post={heldPost()}
+        />,
+      );
+      viewer.memberRole = 'creator';
+
+      expect(
+        screen.getByText(
+          'Held for review before it can publish. Only an owner, admin or creator can approve posts.',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Approve and schedule' }),
+      ).toBeDisabled();
+    });
+
     it('offers reapproval immediately after an edit paused the schedule', () => {
       render(
         <PostDetailNeedsYou

@@ -368,6 +368,7 @@ export class LearningDatasetScaleFixture {
       })),
       credentialId: post.credentialId,
       platform: post.platform,
+      policyViolations: [],
       reviewDecision: null,
       reviewItemId: null,
       reviewTurboRunId: null,

@@ -28,6 +28,21 @@ import {
   Logger,
 } from '@nestjs/common';
 
+/** Creators answer the posts an agent asks to schedule; the rest is for admins. */
+function assertMayAnswerRequest(
+  access: ReviewInboxViewerAccess,
+  toolName: string,
+): void {
+  const canAnswer =
+    access.canResolveMcpApprovals ||
+    (access.canApprovePosts && toolName === SCHEDULED_RELEASE_TOOL_NAME);
+  if (!canAnswer) {
+    throw new ForbiddenException(
+      'Your role cannot answer this request. Ask an owner or admin, or also a creator when it schedules posts.',
+    );
+  }
+}
+
 /**
  * Resolves a review inbox item through the service that owns its gate. Each
  * owner fences its own transition (the review-gate lease, the MCP approval's
@@ -120,15 +135,7 @@ export class ReviewInboxDecisionService {
         parsed.approvalId,
         organizationId,
       );
-      const canResolve =
-        access.canResolveMcpApprovals ||
-        (access.canApprovePosts &&
-          pending.toolName === SCHEDULED_RELEASE_TOOL_NAME);
-      if (!canResolve) {
-        throw new ForbiddenException(
-          'Your role cannot answer this request. Ask an owner or admin, or also a creator when it schedules posts.',
-        );
-      }
+      assertMayAnswerRequest(access, pending.toolName);
       const isBatch =
         readScheduledReleaseBatch(pending.toolName, pending.arguments) !== null;
       // A batch is read in full before it is approved: the reviewer's own

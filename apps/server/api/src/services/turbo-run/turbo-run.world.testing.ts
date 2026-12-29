@@ -66,6 +66,14 @@ const RELATIONS: NonNullable<InMemoryTablesOptions['relations']> = {
     role: { from: 'roleId', table: 'role', to: 'id' },
     user: { from: 'userId', table: 'user', to: 'id' },
   },
+  organization: {
+    apiKeys: {
+      from: 'id',
+      isMany: true,
+      table: 'apiKey',
+      to: 'organizationId',
+    },
+  },
   post: {
     children: { from: 'id', isMany: true, table: 'post', to: 'parentId' },
     ingredientLinks: {

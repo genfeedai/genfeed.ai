@@ -4,6 +4,7 @@ import type {
 } from '@api/collections/post-groups/services/post-group.types';
 import { assertPublishRetry } from '@api/collections/posts/services/assert-publish-retry';
 import { reapprovalHold } from '@api/collections/posts/services/post-reapproval-hold.util';
+import { assertMayCloseOpenReview } from '@api/publish-approvals/publish-approval-permission';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   PostProviderPublishReceiptStatus,
@@ -54,11 +55,13 @@ export const readApprovalState = traced(
   ) =>
     tx.post.findMany({
       select: {
+        policyViolations: true,
         publishApprovalId: true,
         reviewDecision: true,
         reviewItemId: true,
         reviewTurboRunId: true,
         targetError: true,
+        targetExecutionState: true,
       },
       where: scopedWhere(organizationId, {
         id: { in: targets.map(({ id }) => id) },
@@ -95,7 +98,7 @@ export class OpenApprovalConflictException extends ConflictException {
  * schedule, also the ones nobody looked at. It is refused while one of them has
  * an open approval: a member approves that post by name, from its own page.
  */
-export const assertNoOpenApproval = traced(
+const assertNoOpenApproval = traced(
   'assertNoOpenApproval',
   async (
     tx: Pick<SchedulerTx, 'post'>,
@@ -115,6 +118,36 @@ export const assertNoOpenApproval = traced(
     ) {
       throw new OpenApprovalConflictException();
     }
+  },
+);
+
+/**
+ * Whether this person may put these paused posts back on their schedule. With
+ * no post named, one open approval refuses them all.
+ */
+export const assertMayResume = traced(
+  'assertMayResume',
+  async (
+    tx: SchedulerTx,
+    actor: { actorUserId: string; organizationId: string },
+    targets: readonly Pick<
+      SchedulerPostTarget,
+      'id' | 'targetExecutionState'
+    >[],
+    targetIds?: readonly string[],
+  ): Promise<void> => {
+    if (!targetIds) {
+      await assertNoOpenApproval(tx, actor.organizationId, targets);
+    }
+    const resuming = targets.filter(
+      ({ id, targetExecutionState }) =>
+        targetExecutionState === TargetExecutionState.PAUSED &&
+        (targetIds?.includes(id) ?? true),
+    );
+    await assertMayCloseOpenReview(tx, {
+      ...actor,
+      posts: await readApprovalState(tx, actor.organizationId, resuming),
+    });
   },
 );
 

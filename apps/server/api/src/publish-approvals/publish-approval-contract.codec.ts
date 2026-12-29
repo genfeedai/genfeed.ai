@@ -57,6 +57,7 @@ export type ApprovalPost = {
   isDeleted: boolean;
   organizationId: string;
   platform: string;
+  policyViolations: unknown;
   publishApprovalId: string | null;
   reviewDecision: unknown;
   reviewItemId: string | null;

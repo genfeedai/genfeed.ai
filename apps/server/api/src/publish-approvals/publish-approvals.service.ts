@@ -81,7 +81,6 @@ import type {
   IPublishScheduleIntent,
   PublishExecutionClaim,
 } from '@genfeedai/contracts/interfaces';
-import type { PostAwaitingReviewFields } from '@genfeedai/helpers/content/post-review.helper';
 import type { Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
@@ -106,7 +105,6 @@ export class PublishApprovalsService {
     private readonly prisma: Pick<
       ServerPrisma,
       | '$transaction'
-      | 'apiKey'
       | 'credential'
       | 'member'
       | 'organization'
@@ -127,18 +125,6 @@ export class PublishApprovalsService {
     organizationId: string;
   }): Promise<void> {
     return assertMayApprovePosts(this.prisma, params);
-  }
-
-  /** Refuses an actor who would close a review by publishing and may not approve. */
-  assertMayCloseOpenReview(
-    params: {
-      actorUserId: string;
-      organizationId: string;
-      posts: readonly PostAwaitingReviewFields[];
-    },
-    transaction?: Prisma.TransactionClient,
-  ): Promise<void> {
-    return assertMayCloseOpenReview(transaction ?? this.prisma, params);
   }
 
   toPublicInterface(row: unknown): IPublishApproval {
@@ -184,14 +170,11 @@ export class PublishApprovalsService {
       params.transaction,
     );
     if (!params.isReviewDecision) {
-      await this.assertMayCloseOpenReview(
-        {
-          actorUserId: params.actorUserId,
-          organizationId: params.organizationId,
-          posts: [post],
-        },
-        params.transaction,
-      );
+      await assertMayCloseOpenReview(params.transaction ?? this.prisma, {
+        actorUserId: params.actorUserId,
+        organizationId: params.organizationId,
+        posts: [post],
+      });
     }
     const scheduleIntent: IPublishScheduleIntent =
       params.mode === 'scheduled'

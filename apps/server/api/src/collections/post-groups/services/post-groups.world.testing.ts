@@ -75,6 +75,12 @@ const RELATIONS = {
     role: { from: 'roleId', table: 'role', to: 'id' },
   },
   organization: {
+    apiKeys: {
+      from: 'id',
+      isMany: true,
+      table: 'apiKey',
+      to: 'organizationId',
+    },
     creditTransactions: {
       from: 'id',
       isMany: true,

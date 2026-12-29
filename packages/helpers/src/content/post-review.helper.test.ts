@@ -2,6 +2,7 @@ import { ReviewDecision } from '@genfeedai/contracts';
 import {
   hasPostReviewLineage,
   isPostAwaitingReview,
+  isPostHeld,
 } from '@helpers/content/post-review.helper';
 import { describe, expect, it } from 'vitest';
 
@@ -51,5 +52,56 @@ describe('isPostAwaitingReview', () => {
         reviewItemId: 'item-1',
       }),
     ).toBe(true);
+  });
+});
+
+describe('isPostHeld', () => {
+  const broken = [{ detail: 'Reviewed first.', rule: 'video_always_reviewed' }];
+
+  it.each([
+    [
+      'paused by a rule',
+      { policyViolations: broken, targetExecutionState: 'paused' },
+      true,
+    ],
+    [
+      'paused although it was approved once',
+      {
+        policyViolations: broken,
+        publishApprovalId: 'approval-1',
+        targetExecutionState: 'paused',
+      },
+      true,
+    ],
+    [
+      'stopped before its first approval',
+      { policyViolations: broken, targetExecutionState: 'draft' },
+      true,
+    ],
+    [
+      'approved and scheduled since',
+      {
+        policyViolations: broken,
+        publishApprovalId: 'approval-1',
+        targetExecutionState: 'scheduled',
+      },
+      false,
+    ],
+    [
+      'paused by hand with only a tone note',
+      {
+        policyViolations: [{ detail: 'Too stiff.', rule: 'guardrail' }],
+        targetExecutionState: 'paused',
+      },
+      false,
+    ],
+    [
+      'paused by hand',
+      { policyViolations: [], targetExecutionState: 'paused' },
+      false,
+    ],
+    ['without recorded rules', {}, false],
+  ])('reads a post %s', (_what, post, expected) => {
+    expect(isPostHeld(post)).toBe(expected);
   });
 });

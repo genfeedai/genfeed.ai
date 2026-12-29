@@ -415,6 +415,79 @@ describe('PostGroupsService publishing now', () => {
       },
     );
 
+    describe('held by a publishing rule', () => {
+      const createHeld = async (role: MemberRole) => {
+        const { id, postId } = await createWaiting(role);
+        Object.assign(world.rows('post')[0], {
+          policyViolations: [
+            {
+              detail: 'Video is always reviewed.',
+              rule: 'video_always_reviewed',
+            },
+          ],
+          reviewItemId: null,
+          targetExecutionState: TargetExecutionState.PAUSED,
+        });
+        return { id, postId };
+      };
+      const inApp = <T>(run: () => Promise<T>) =>
+        runWithActionOrigin(
+          { actorUserId: PLAIN_MEMBER, origin: ActionOrigin.UI },
+          run,
+        );
+      const lifts = [
+        [
+          'resuming it',
+          (id: string, postId: string) =>
+            world.service.resume(ORG, PLAIN_MEMBER, id, postId),
+        ],
+        [
+          'resuming its release',
+          (id: string) => world.service.resume(ORG, PLAIN_MEMBER, id),
+        ],
+        [
+          'publishing it now',
+          (id: string, postId: string) =>
+            world.service.publishTargetNow(ORG, PLAIN_MEMBER, id, postId),
+        ],
+        [
+          'publishing its release now',
+          (id: string) => world.service.publishNow(ORG, PLAIN_MEMBER, id),
+        ],
+      ] as const;
+      const heldRow = () => world.rows('post')[0];
+
+      it.each(lifts)(
+        'refuses a plain member to lift the hold by %s',
+        async (_what, lift) => {
+          const { id, postId } = await createHeld(MemberRole.USER);
+
+          await expect(inApp(() => lift(id, postId))).rejects.toThrow(
+            'Your role cannot approve posts',
+          );
+
+          expect(heldRow().targetExecutionState).toBe(
+            TargetExecutionState.PAUSED,
+          );
+          expect(world.rows('publishApproval')).toEqual([]);
+          expect(queued()).toEqual([]);
+        },
+      );
+
+      it.each(lifts)(
+        'lets a creator lift the hold by %s',
+        async (_what, lift) => {
+          const { id, postId } = await createHeld(MemberRole.CREATOR);
+          heldRow().scheduledDate = new Date('2031-01-01T09:00:00.000Z');
+
+          await inApp(() => lift(id, postId));
+
+          expect(heldRow().targetExecutionState).toBe(SCHEDULED);
+          expect(world.rows('publishApproval')).toHaveLength(1);
+        },
+      );
+    });
+
     it.each(ways)(
       'refuses an API key that may not approve to publish %s',
       async (_what, publish) => {
