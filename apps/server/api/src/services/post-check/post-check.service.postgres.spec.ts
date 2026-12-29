@@ -11,8 +11,8 @@ vi.unmock('@prisma/adapter-pg');
 // Explicit opt-in only: an isolated migrated database, never DATABASE_URL.
 const connectionString = process.env.BILLING_ACCOUNT_SCOPE_TEST_DATABASE_URL;
 
-/** Long before any other suite's rows in the shared test database. */
-const NOW = new Date('2002-01-02T12:00:00.000Z');
+/** Long after any other suite's rows in the shared test database, so they fall outside the window. */
+const NOW = new Date('2102-01-02T12:00:00.000Z');
 const minutesAgo = (minutes: number) =>
   new Date(NOW.getTime() - minutes * 60_000);
 
