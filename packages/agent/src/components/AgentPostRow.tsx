@@ -16,8 +16,6 @@ interface AgentPostRowProps {
   /** Buttons of the card the row is in, above its link. */
   children?: ReactNode;
   item: AgentWhatWorkedItem;
-  /** Whose post it is, where a card mixes the brand's own with others. */
-  sourceLabel?: string;
   testId: string;
 }
 
@@ -31,7 +29,6 @@ const LEADING_AT_PATTERN = /^@/;
 export function AgentPostRow({
   children,
   item,
-  sourceLabel,
   testId,
 }: AgentPostRowProps): ReactElement {
   const translate = useTranslations('agent.postRow');
@@ -100,7 +97,6 @@ export function AgentPostRow({
         <MetaLine
           as="p"
           items={[
-            sourceLabel,
             item.author?.handle
               ? `@${item.author.handle.replace(LEADING_AT_PATTERN, '')}`
               : item.author?.name,
