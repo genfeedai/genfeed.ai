@@ -14,6 +14,7 @@ import {
   APP_ROUTES,
   STUDIO_APP_ROUTE_PREFIXES,
 } from '@genfeedai/contracts/constants';
+import { starterThumbnail } from '@genfeedai/helpers/media/starter/starter-thumbnail.helper';
 import type { PageHelpContent } from '@genfeedai/props/ui/layout/page-help.props';
 import {
   Calendar,
@@ -45,6 +46,11 @@ interface PageContextConfig {
   placeholder: string;
 }
 
+/** What a route offers by default. The type makes a cover mandatory. */
+interface RouteContextConfig extends PageContextConfig {
+  suggestedActions: (SuggestedAction & { thumbnailUrl: string })[];
+}
+
 // Pinned so a brand with personalized suggestions still gets the one-click
 // "plan today" shortcut on the surfaces where it is offered.
 function createPlanTodaysTweetsAction(iconClassName: string) {
@@ -53,6 +59,7 @@ function createPlanTodaysTweetsAction(iconClassName: string) {
     isPinned: true,
     label: PLAN_TODAYS_TWEETS_LABEL,
     prompt: PLAN_TODAYS_TWEETS_PROMPT,
+    thumbnailUrl: starterThumbnail('agent', 'ideas'),
   } satisfies SuggestedAction;
 }
 
@@ -67,11 +74,12 @@ function createPageHelpAction(help: PageHelpContent): SuggestedAction {
     isPinned: true,
     label: 'About this page',
     prompt: `Explain this page to me: "${help.title}". ${help.body} Tell me what I can do here and suggest the single best next step for my brand, then offer to do it.`,
+    thumbnailUrl: starterThumbnail('agent', 'page-help'),
   };
 }
 
 // Every former Studio app (`/turbo`, `/storyboard`, ...) shares one context.
-const STUDIO_PAGE_CONTEXT: PageContextConfig = {
+const STUDIO_PAGE_CONTEXT: RouteContextConfig = {
   placeholder: 'Ask about this asset...',
   suggestedActions: [
     {
@@ -81,6 +89,7 @@ const STUDIO_PAGE_CONTEXT: PageContextConfig = {
       label: 'Next step',
       prompt:
         'Summarize the best next step for the asset I am viewing right now.',
+      thumbnailUrl: starterThumbnail('agent', 'next-step'),
     },
     {
       icon: createElement(Paintbrush, {
@@ -88,11 +97,12 @@ const STUDIO_PAGE_CONTEXT: PageContextConfig = {
       }),
       label: 'Variations',
       prompt: 'Suggest variations or remixes I should try for this asset.',
+      thumbnailUrl: starterThumbnail('agent', 'variations'),
     },
   ],
 };
 
-const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
+const ROUTE_CONTEXT_MAP: Record<string, RouteContextConfig> = {
   [APP_ROUTES.ANALYTICS.ROOT]: {
     placeholder: 'Ask about your analytics...',
     suggestedActions: [
@@ -102,16 +112,19 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Compare',
         prompt: 'Compare my content performance across platforms',
+        thumbnailUrl: starterThumbnail('agent', 'compare'),
       },
       {
         icon: createElement(Trophy, { className: 'size-5 text-foreground/50' }),
         label: 'Top posts',
         prompt: 'What was my best performing content this month?',
+        thumbnailUrl: starterThumbnail('agent', 'top-posts'),
       },
       {
         icon: createElement(Rocket, { className: 'size-5 text-foreground/50' }),
         label: 'Growth',
         prompt: 'Give me growth tips based on my analytics data',
+        thumbnailUrl: starterThumbnail('agent', 'growth'),
       },
     ],
   },
@@ -125,12 +138,14 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         label: 'Summarize',
         prompt:
           'Summarize my AI insights and tell me the highest-priority next step.',
+        thumbnailUrl: starterThumbnail('agent', 'summary'),
       },
       {
         icon: createElement(Rocket, { className: 'size-5 text-foreground/50' }),
         label: 'Repeat',
         prompt:
           'Based on my current insight suggestions, what should I repeat or remix next?',
+        thumbnailUrl: starterThumbnail('agent', 'remix'),
       },
     ],
   },
@@ -144,6 +159,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         label: 'Patterns',
         prompt:
           'Show me the strongest creative patterns and explain how I should reuse them.',
+        thumbnailUrl: starterThumbnail('agent', 'patterns'),
       },
       {
         icon: createElement(SquarePen, {
@@ -152,6 +168,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         label: 'Remix',
         prompt:
           'Take the best-performing pattern here and suggest a fresh remix for my next asset.',
+        thumbnailUrl: starterThumbnail('agent', 'remix'),
       },
     ],
   },
@@ -164,6 +181,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Write',
         prompt: 'Help me write a new long-form article',
+        thumbnailUrl: starterThumbnail('agent', 'write'),
       },
       {
         icon: createElement(SquarePen, {
@@ -171,6 +189,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Edit',
         prompt: 'Help me edit and polish my latest article draft',
+        thumbnailUrl: starterThumbnail('agent', 'edit'),
       },
     ],
   },
@@ -181,11 +200,13 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         icon: createElement(Wrench, { className: 'size-5 text-foreground/50' }),
         label: 'Create',
         prompt: 'Help me create a new automation workflow',
+        thumbnailUrl: starterThumbnail('agent', 'workflow'),
       },
       {
         icon: createElement(Pause, { className: 'size-5 text-foreground/50' }),
         label: 'Pause',
         prompt: 'Pause my current running programs',
+        thumbnailUrl: starterThumbnail('agent', 'pause'),
       },
       {
         icon: createElement(Sparkles, {
@@ -193,6 +214,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Status',
         prompt: 'Show me the status of all my automated bots',
+        thumbnailUrl: starterThumbnail('agent', 'status'),
       },
     ],
   },
@@ -207,6 +229,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         label: 'Fill gaps',
         prompt:
           'Find gaps in my content schedule and suggest posts to fill them',
+        thumbnailUrl: starterThumbnail('agent', 'fill-gaps'),
       },
       {
         icon: createElement(Calendar, {
@@ -214,6 +237,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Plan',
         prompt: 'Plan my content schedule for next week',
+        thumbnailUrl: starterThumbnail('agent', 'plan-week'),
       },
       {
         icon: createElement(Calendar, {
@@ -221,6 +245,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Reschedule',
         prompt: 'Help me reorganize my posting schedule for better engagement',
+        thumbnailUrl: starterThumbnail('agent', 'reschedule'),
       },
     ],
   },
@@ -231,6 +256,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         icon: createElement(Calendar, { className: 'size-5 text-info' }),
         label: 'Generate posts for this week',
         prompt: 'Generate 20 posts for this week across my connected platforms',
+        thumbnailUrl: starterThumbnail('agent', 'create-posts'),
       },
       createPlanTodaysTweetsAction('size-5 text-info'),
       {
@@ -239,6 +265,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Review pending content',
         prompt: "Show me what's waiting for review",
+        thumbnailUrl: starterThumbnail('agent', 'review'),
       },
       {
         icon: createElement(ChartColumn, {
@@ -246,17 +273,20 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: "Check this week's analytics",
         prompt: 'How did my content perform this week? Show me the analytics',
+        thumbnailUrl: starterThumbnail('agent', 'growth'),
       },
       {
         icon: createElement(Image, { className: 'size-5 text-foreground/50' }),
         label: 'Create',
         prompt: 'Generate a professional lifestyle photo for Instagram',
+        thumbnailUrl: starterThumbnail('agent', 'image'),
         visibleTo: ['owner', 'admin', 'creator'] as MemberRole[],
       },
       {
         icon: createElement(Film, { className: 'size-5 text-foreground/50' }),
         label: 'Video',
         prompt: 'Help me plan and generate a short brand video.',
+        thumbnailUrl: starterThumbnail('agent', 'video'),
         visibleTo: ['owner', 'admin', 'creator'] as MemberRole[],
       },
       {
@@ -266,12 +296,14 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         label: 'Agents',
         prompt:
           'Help me hire an agent to create recurring content for this brand',
+        thumbnailUrl: starterThumbnail('agent', 'hire-agent'),
         visibleTo: ['owner', 'admin'] as MemberRole[],
       },
       {
         icon: createElement(Users, { className: 'size-5 text-foreground/50' }),
         label: 'Team',
         prompt: 'Help me manage team members and permissions',
+        thumbnailUrl: starterThumbnail('agent', 'team'),
         visibleTo: ['owner', 'admin'] as MemberRole[],
       },
     ],
@@ -285,6 +317,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Improve',
         prompt: 'Review the current draft and suggest concrete improvements.',
+        thumbnailUrl: starterThumbnail('agent', 'edit'),
       },
       {
         icon: createElement(Sparkles, {
@@ -292,6 +325,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Rewrite',
         prompt: 'Rewrite this draft in a sharper brand voice.',
+        thumbnailUrl: starterThumbnail('agent', 'write'),
       },
       {
         icon: createElement(ClipboardCheck, {
@@ -299,6 +333,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Ready?',
         prompt: 'Check whether this draft is ready to publish.',
+        thumbnailUrl: starterThumbnail('agent', 'ready-check'),
       },
     ],
   },
@@ -309,6 +344,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         icon: createElement(Search, { className: 'size-5 text-foreground/50' }),
         label: 'Search',
         prompt: 'Help me find images in my library for a new post',
+        thumbnailUrl: starterThumbnail('agent', 'search'),
       },
       {
         icon: createElement(Paintbrush, {
@@ -316,6 +352,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Variations',
         prompt: 'Create variations of my recent images',
+        thumbnailUrl: starterThumbnail('agent', 'variations'),
       },
       {
         icon: createElement(FolderOpen, {
@@ -323,6 +360,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Organize',
         prompt: 'Help me organize my media library',
+        thumbnailUrl: starterThumbnail('agent', 'organize'),
       },
     ],
   },
@@ -333,6 +371,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         icon: createElement(Image, { className: 'size-5 text-foreground/50' }),
         label: 'Generate',
         prompt: 'Generate a professional lifestyle photo for Instagram',
+        thumbnailUrl: starterThumbnail('agent', 'image'),
       },
       {
         icon: createElement(Paintbrush, {
@@ -340,11 +379,13 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Variations',
         prompt: 'Create variations of my recent images',
+        thumbnailUrl: starterThumbnail('agent', 'variations'),
       },
       {
         icon: createElement(Search, { className: 'size-5 text-foreground/50' }),
         label: 'Search',
         prompt: 'Help me find images in my library for a new post',
+        thumbnailUrl: starterThumbnail('agent', 'search'),
       },
     ],
   },
@@ -355,11 +396,13 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         icon: createElement(Film, { className: 'size-5 text-foreground/50' }),
         label: 'Create',
         prompt: 'Help me create a new video from my images',
+        thumbnailUrl: starterThumbnail('agent', 'video'),
       },
       {
         icon: createElement(Search, { className: 'size-5 text-foreground/50' }),
         label: 'Search',
         prompt: 'Help me find videos in my library',
+        thumbnailUrl: starterThumbnail('agent', 'search'),
       },
     ],
   },
@@ -372,6 +415,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Generate',
         prompt: 'Generate 20 posts for this week across my connected platforms',
+        thumbnailUrl: starterThumbnail('agent', 'create-posts'),
       },
       {
         icon: createElement(ClipboardCheck, {
@@ -379,6 +423,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Review',
         prompt: "Show me what's waiting for review",
+        thumbnailUrl: starterThumbnail('agent', 'review'),
       },
       {
         icon: createElement(ChartColumn, {
@@ -386,6 +431,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Analytics',
         prompt: 'How did my content perform this week? Show me the analytics',
+        thumbnailUrl: starterThumbnail('agent', 'growth'),
       },
     ],
   },
@@ -398,6 +444,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Generate',
         prompt: 'Generate 20 posts for this week across my connected platforms',
+        thumbnailUrl: starterThumbnail('agent', 'create-posts'),
       },
       {
         icon: createElement(ClipboardCheck, {
@@ -405,6 +452,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Review',
         prompt: "Show me what's waiting for review",
+        thumbnailUrl: starterThumbnail('agent', 'review'),
       },
       {
         icon: createElement(ChartColumn, {
@@ -412,6 +460,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Analytics',
         prompt: 'How did my content perform this week? Show me the analytics',
+        thumbnailUrl: starterThumbnail('agent', 'growth'),
       },
     ],
   },
@@ -424,11 +473,13 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Summary',
         prompt: 'Give me a summary of recent content activity',
+        thumbnailUrl: starterThumbnail('agent', 'summary'),
       },
       {
         icon: createElement(Search, { className: 'size-5 text-foreground/50' }),
         label: 'Engage',
         prompt: 'Search for posts I should engage with',
+        thumbnailUrl: starterThumbnail('agent', 'engage'),
       },
     ],
   },
@@ -442,6 +493,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Schedule',
         prompt: 'Help me schedule my pending posts for this week',
+        thumbnailUrl: starterThumbnail('agent', 'reschedule'),
       },
       {
         icon: createElement(ClipboardCheck, {
@@ -449,6 +501,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Review',
         prompt: 'Show me all posts in the review queue',
+        thumbnailUrl: starterThumbnail('agent', 'review'),
       },
       {
         icon: createElement(SquarePen, {
@@ -456,6 +509,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Captions',
         prompt: 'Write engaging captions for my latest posts',
+        thumbnailUrl: starterThumbnail('agent', 'write'),
       },
     ],
   },
@@ -470,6 +524,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         label: 'Performance',
         prompt:
           'Review this post and tell me whether I should analyze, remix, or leave it alone.',
+        thumbnailUrl: starterThumbnail('agent', 'growth'),
       },
       {
         icon: createElement(SquarePen, {
@@ -478,6 +533,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         label: 'Remix',
         prompt:
           'Suggest a remix direction for this post based on what usually performs best.',
+        thumbnailUrl: starterThumbnail('agent', 'remix'),
       },
     ],
   },
@@ -490,6 +546,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Queue',
         prompt: 'Show me all content waiting for review',
+        thumbnailUrl: starterThumbnail('agent', 'review'),
       },
       {
         icon: createElement(Sparkles, {
@@ -497,6 +554,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Approve',
         prompt: 'Review and approve all posts that are ready to publish',
+        thumbnailUrl: starterThumbnail('agent', 'ready-check'),
       },
       {
         icon: createElement(SquarePen, {
@@ -504,6 +562,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Captions',
         prompt: 'Improve the captions on my pending review posts',
+        thumbnailUrl: starterThumbnail('agent', 'write'),
       },
     ],
   },
@@ -514,6 +573,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         icon: createElement(Rocket, { className: 'size-5 text-foreground/50' }),
         label: 'Trending',
         prompt: 'What topics are trending in my niche right now?',
+        thumbnailUrl: starterThumbnail('agent', 'trends'),
       },
       {
         icon: createElement(Sparkles, {
@@ -521,6 +581,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         }),
         label: 'Ideas',
         prompt: 'Suggest content ideas based on current trends',
+        thumbnailUrl: starterThumbnail('agent', 'ideas'),
       },
     ],
   },
@@ -534,6 +595,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         label: 'Top ads',
         prompt:
           'List the best-performing ads in my niche and explain why they work.',
+        thumbnailUrl: starterThumbnail('agent', 'ads'),
       },
       {
         icon: createElement(ChartColumn, {
@@ -542,12 +604,14 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
         label: 'Compare',
         prompt:
           'Compare Meta Ads versus Google Ads winners for my current niche.',
+        thumbnailUrl: starterThumbnail('agent', 'compare'),
       },
       {
         icon: createElement(Wrench, { className: 'size-5 text-foreground/50' }),
         label: 'Workflow',
         prompt:
           'Create an ad remix workflow from the strongest winner on this page.',
+        thumbnailUrl: starterThumbnail('agent', 'workflow'),
       },
     ],
   },
@@ -556,13 +620,14 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
   ),
 };
 
-const DEFAULT_CONTEXT: PageContextConfig = {
+const DEFAULT_CONTEXT: RouteContextConfig = {
   placeholder: 'Ask me anything...',
   suggestedActions: [
     {
       icon: createElement(Calendar, { className: 'size-5 text-info' }),
       label: 'Generate posts for this week',
       prompt: 'Generate 20 posts for this week across my connected platforms',
+      thumbnailUrl: starterThumbnail('agent', 'create-posts'),
     },
     createPlanTodaysTweetsAction('size-5 text-info'),
     {
@@ -571,6 +636,7 @@ const DEFAULT_CONTEXT: PageContextConfig = {
       }),
       label: 'Review pending content',
       prompt: "Show me what's waiting for review",
+      thumbnailUrl: starterThumbnail('agent', 'review'),
     },
     {
       icon: createElement(ChartColumn, {
@@ -578,6 +644,7 @@ const DEFAULT_CONTEXT: PageContextConfig = {
       }),
       label: "Check this week's analytics",
       prompt: 'How did my content perform this week? Show me the analytics',
+      thumbnailUrl: starterThumbnail('agent', 'growth'),
     },
   ],
 };
@@ -608,7 +675,7 @@ function matchesFilteredRoute(
   );
 }
 
-function getContextForRoute(pathname: string, search = ''): PageContextConfig {
+function getContextForRoute(pathname: string, search = ''): RouteContextConfig {
   const filteredRoute = FILTERED_ROUTE_KEYS.find((route) =>
     matchesFilteredRoute(route, pathname, search),
   );

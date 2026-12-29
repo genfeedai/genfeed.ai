@@ -33,6 +33,7 @@ import {
 } from '@genfeedai/agent/utils/plan-thread-switch-fetches';
 import { isRenderableThreadId } from '@genfeedai/agent/utils/thread-id.util';
 import { AgentThreadStatus, type MemberRole } from '@genfeedai/contracts';
+import { starterThumbnail } from '@genfeedai/helpers/media/starter/starter-thumbnail.helper';
 import {
   BarChart3,
   Calendar,
@@ -59,6 +60,7 @@ const DEFAULT_AGENT_ACTIONS: SuggestedAction[] = [
     label: 'Draft launch thread',
     prompt:
       'Draft a high-performing 4-part thread in my brand voice with 2 hook variations',
+    thumbnailUrl: starterThumbnail('agent', 'write'),
   },
   {
     description:
@@ -67,6 +69,7 @@ const DEFAULT_AGENT_ACTIONS: SuggestedAction[] = [
     label: 'Create hero visuals',
     prompt:
       'Generate 2 distinct campaign visual concepts and draft matching copy for my brand',
+    thumbnailUrl: starterThumbnail('agent', 'image'),
   },
   {
     description:
@@ -77,6 +80,7 @@ const DEFAULT_AGENT_ACTIONS: SuggestedAction[] = [
     label: 'Cut 9:16 reel',
     prompt:
       'Help me script or clip a 30-second 9:16 vertical launch reel with punchy captions',
+    thumbnailUrl: starterThumbnail('agent', 'video'),
   },
   {
     description:
@@ -85,6 +89,7 @@ const DEFAULT_AGENT_ACTIONS: SuggestedAction[] = [
     label: 'Plan this week',
     prompt:
       'Help me plan this week of content and review what drafts need attention',
+    thumbnailUrl: starterThumbnail('agent', 'plan-week'),
   },
   {
     description:
@@ -93,6 +98,7 @@ const DEFAULT_AGENT_ACTIONS: SuggestedAction[] = [
     label: 'Repurpose a URL',
     prompt:
       'Repurpose a link or video into 3 social variations across X, LinkedIn, and short-form video',
+    thumbnailUrl: starterThumbnail('agent', 'remix'),
   },
   {
     description:
@@ -101,6 +107,7 @@ const DEFAULT_AGENT_ACTIONS: SuggestedAction[] = [
     label: 'Audit recent posts',
     prompt:
       'Review our recent top-performing posts and propose 3 high-leverage follow-up angles',
+    thumbnailUrl: starterThumbnail('agent', 'growth'),
   },
 ];
 

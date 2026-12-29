@@ -54,6 +54,22 @@ describe('useAgentPageContext', () => {
     expect(result.current.placeholder).toBe(placeholder);
   });
 
+  it.each([
+    '/acme/main/analytics',
+    '/acme/main/library/assets?type=image',
+    '/acme/main/studio/clipper',
+    '/org/brand/definitely-not-a-route',
+  ])('gives every suggestion on %s a cover', (href) => {
+    const { result } = renderAt(href);
+
+    expect(result.current.suggestedActions.length).toBeGreaterThan(0);
+    for (const action of result.current.suggestedActions) {
+      expect(action.thumbnailUrl).toMatch(
+        /\/assets\/starters\/agent\/[a-z-]+\.webp$/,
+      );
+    }
+  });
+
   it('falls back to the default context for an unmapped route', () => {
     const { result } = renderAt('/org/brand/definitely-not-a-route');
 

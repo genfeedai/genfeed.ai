@@ -33,6 +33,20 @@ function renderThread(
 }
 
 describe('storyboard agent thread starter cards', () => {
+  it.each([
+    ['video', ['video', 'team', 'page-help']],
+    ['slideshow', ['create-posts', 'edit', 'remix']],
+  ])('shows a cover on every %s starter', (kind, covers) => {
+    renderThread({ isSlideshow: kind === 'slideshow' });
+    const sources = [
+      ...screen.getByTestId('storyboard-starter-cards').querySelectorAll('img'),
+    ].map((image) => decodeURIComponent(image.src));
+
+    expect(sources).toEqual(
+      covers.map((id) => expect.stringContaining(`/starters/agent/${id}.webp`)),
+    );
+  });
+
   it('fills the composer with the picked pitch and does not send it', () => {
     const onSubmit = vi.fn();
     renderThread({ onSubmit });

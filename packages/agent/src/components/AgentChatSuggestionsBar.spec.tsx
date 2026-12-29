@@ -1,31 +1,7 @@
 import { AgentChatSuggestionsBar } from '@genfeedai/agent/components/AgentChatSuggestionsBar';
+import { starterThumbnail } from '@genfeedai/helpers/media/starter/starter-thumbnail.helper';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-
-vi.mock(
-  '@ui/prompt-bars/components/suggestions/PromptBarSuggestions',
-  async (importOriginal) => ({
-    ...(await importOriginal<
-      typeof import('@ui/prompt-bars/components/suggestions/PromptBarSuggestions')
-    >()),
-    default: ({
-      className,
-      variant,
-    }: {
-      className?: string;
-      children?: ReactNode;
-      variant?: string;
-    }) => (
-      <div
-        className={className}
-        data-variant={variant}
-        role="toolbar"
-        aria-label="Prompt suggestions"
-      />
-    ),
-  }),
-);
 
 const suggestedActions = [
   { label: 'Generate posts', prompt: 'Generate posts for this week' },
@@ -65,6 +41,38 @@ describe('AgentChatSuggestionsBar', () => {
     );
   });
 
+  it.each(['dock', 'equal'] as const)(
+    'shows the cover of a %s suggestion, and its icon when the cover does not load',
+    (layout) => {
+      render(
+        <AgentChatSuggestionsBar
+          isReadOnly={false}
+          layout={layout}
+          onSend={vi.fn()}
+          suggestedActions={[
+            {
+              icon: <span data-testid="icon" />,
+              label: 'Next step',
+              prompt: 'Summarize the best next step',
+              thumbnailUrl: starterThumbnail('agent', 'next-step'),
+            },
+          ]}
+        />,
+      );
+      const card = screen.getByRole('button', { name: 'Next step' });
+      const cover = card.querySelector('img');
+      expect(decodeURIComponent(cover?.getAttribute('src') ?? '')).toContain(
+        '/assets/starters/agent/next-step.webp',
+      );
+      expect(screen.queryByTestId('icon')).toBeNull();
+
+      fireEvent.error(cover as HTMLImageElement);
+
+      expect(card.querySelector('img')).toBeNull();
+      expect(screen.getByTestId('icon')).toBeInTheDocument();
+    },
+  );
+
   it('disables dock cards for a read-only conversation', () => {
     const onSend = vi.fn();
     render(
@@ -91,9 +99,6 @@ describe('AgentChatSuggestionsBar', () => {
       />,
     );
 
-    expect(
-      screen.getByRole('toolbar', { name: 'Prompt suggestions' }),
-    ).toHaveAttribute('data-variant', 'cards');
     expect(
       screen.getByRole('toolbar', { name: 'Prompt suggestions' }),
     ).toHaveClass(

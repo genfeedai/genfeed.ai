@@ -1,10 +1,6 @@
 import type { SuggestedAction } from '@genfeedai/agent/models/agent-suggested-action.model';
-import { CardGap, CardPadding } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import Card from '@ui/card/Card';
-import PromptBarSuggestions, {
-  PROMPT_BAR_SUGGESTION_LIMIT,
-} from '@ui/prompt-bars/components/suggestions/PromptBarSuggestions';
+import PromptBarSuggestions from '@ui/prompt-bars/components/suggestions/PromptBarSuggestions';
 import { BotMessageSquare } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useMemo } from 'react';
@@ -46,36 +42,17 @@ export function AgentChatSuggestionsBar({
 
   if (layout === 'dock') {
     return (
-      <div
-        aria-label={translate('suggestionsAria')}
-        className="grid w-full min-w-0 grid-cols-3 gap-2"
-        role="toolbar"
-      >
-        {normalized.slice(0, PROMPT_BAR_SUGGESTION_LIMIT).map((action) => (
-          <Card
-            key={action.id}
-            aria-label={action.label}
-            padding={CardPadding.SM}
-            gap={CardGap.SM}
-            bodyClassName="h-full"
-            className="min-h-28 min-w-0"
-            isDisabled={isReadOnly}
-            onClick={() => onSend(action.prompt)}
-          >
-            <span className="text-muted-foreground">
-              {action.icon ?? <BotMessageSquare className="size-4" />}
-            </span>
-            <span className="break-words text-sm font-semibold tracking-normal">
-              {action.label}
-            </span>
-            {action.description ? (
-              <span className="line-clamp-2 text-xs leading-snug text-muted-foreground">
-                {action.description}
-              </span>
-            ) : null}
-          </Card>
-        ))}
-      </div>
+      <PromptBarSuggestions
+        ariaLabel={translate('suggestionsAria')}
+        className="grid-cols-3"
+        isDisabled={isReadOnly}
+        onSuggestionSelect={(action) => onSend(action.prompt)}
+        suggestions={normalized.map((action) => ({
+          ...action,
+          icon: action.icon ?? <BotMessageSquare className="size-4" />,
+        }))}
+        variant="cards"
+      />
     );
   }
 

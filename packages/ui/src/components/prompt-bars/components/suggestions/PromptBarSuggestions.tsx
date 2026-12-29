@@ -16,6 +16,8 @@ interface PromptBarSuggestionsProps {
   onSuggestionSelect: (item: PromptBarSuggestionItem) => void;
   isDisabled?: boolean;
   className?: string;
+  /** The translated name of the group of suggestions. */
+  ariaLabel?: string;
   /** The suggestion shown as chosen (a ring, `aria-pressed`). Leave out when picking never sticks. */
   activeId?: string;
   /**
@@ -78,6 +80,7 @@ const PromptBarSuggestions = memo(function PromptBarSuggestions({
   onSuggestionSelect,
   isDisabled = false,
   className,
+  ariaLabel = 'Prompt suggestions',
   activeId,
   variant = 'chips',
 }: PromptBarSuggestionsProps): ReactElement | null {
@@ -113,7 +116,7 @@ const PromptBarSuggestions = memo(function PromptBarSuggestions({
           : 'flex min-w-0 flex-wrap items-center justify-center gap-2',
         className,
       )}
-      aria-label="Prompt suggestions"
+      aria-label={ariaLabel}
       role="toolbar"
     >
       {visibleSuggestions.map((suggestion) => {

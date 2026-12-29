@@ -1,7 +1,8 @@
 import { cdnAsset } from '../cdn/cdn.helper';
 
-/** Creative apps whose starter cards carry an illustration. */
+/** Surfaces whose starter cards carry an illustration; `agent` is the agent panel. */
 export type StarterThumbnailApp =
+  | 'agent'
   | 'clipper'
   | 'editor'
   | 'motion'
