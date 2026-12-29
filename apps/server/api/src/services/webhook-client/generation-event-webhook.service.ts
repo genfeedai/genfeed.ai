@@ -108,7 +108,6 @@ export class GenerationEventWebhookService {
       }
 
       const properties = {
-        $groups: { organization: organizationId },
         generationType: kind,
       };
       await funnelCaptureService.capture({

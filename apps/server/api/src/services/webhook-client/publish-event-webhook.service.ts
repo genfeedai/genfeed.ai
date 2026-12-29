@@ -124,7 +124,6 @@ export class PublishEventWebhookService {
         event: POST_PUBLISHED_EVENT,
         organizationId,
         properties: {
-          $groups: { organization: organizationId },
           platform: input.platform ?? 'unknown',
           surface: 'social',
         },
@@ -191,7 +190,6 @@ export class PublishEventWebhookService {
         event: FIRST_SUCCESSFUL_PUBLISH_EVENT,
         organizationId,
         properties: {
-          $groups: { organization: organizationId },
           platform: input.platform ?? 'unknown',
           surface: 'social',
         },

@@ -5,6 +5,7 @@ import {
 } from '@api/collections/users/services/user-setup.world.testing';
 import { UsersService } from '@api/collections/users/services/users.service';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import type { ServerFunnelCaptureService } from '@api/services/analytics/server-funnel-capture.service';
 import type { LifecycleEmailService } from '@api/services/lifecycle-emails/lifecycle-email.service';
 import type { SignupPrefillWorkflowService } from '@api/services/signup-prefill/signup-prefill-workflow.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -55,6 +56,7 @@ function createWorld() {
   const lifecycle: string[] = [];
   const prefills: Row[] = [];
   const alerts: Row[] = [];
+  const events: Row[] = [];
   const queues = {
     lifecycle: async (userId: string) => {
       lifecycle.push(userId);
@@ -79,6 +81,11 @@ function createWorld() {
     } as unknown as ActivityRecorderService,
     setup.logger,
     new UsersService(withAdvisoryLocks(setup.prisma), setup.logger),
+    {
+      capture: async (event: Row) => {
+        events.push(event);
+      },
+    } as unknown as ServerFunnelCaptureService,
   );
   const addUser = (id: string, fields: Row = {}) =>
     setup.seed('user', {
@@ -87,7 +94,16 @@ function createWorld() {
       platformRole: 'USER',
       ...fields,
     });
-  return { ...setup, addUser, alerts, lifecycle, listener, prefills, queues };
+  return {
+    ...setup,
+    addUser,
+    alerts,
+    events,
+    lifecycle,
+    listener,
+    prefills,
+    queues,
+  };
 }
 
 type AlertPayload = Record<string, unknown>;
@@ -144,6 +160,18 @@ describe('UserProvisioningListener', () => {
     await signUp();
 
     expect(t.counts()).toEqual(first);
+  });
+
+  it('reports the new account with its workspace and nothing about the person', async () => {
+    await signUp({ name: 'Vincent' });
+
+    expect(t.events).toEqual([
+      {
+        distinctId: 'u_1',
+        event: 'account_created',
+        organizationId: t.rows('organization')[0].id,
+      },
+    ]);
   });
 
   it('queues the brand prefill for the new brand with the sign-up email', async () => {
@@ -213,7 +241,12 @@ describe('UserProvisioningListener', () => {
     await expect(signUp()).resolves.toBeUndefined();
 
     expect(t.messages()).toContain('Failed to provision Better Auth user u_1');
-    expect([t.lifecycle, t.prefills, t.alerts]).toEqual([[], [], []]);
+    expect([t.lifecycle, t.prefills, t.alerts, t.events]).toEqual([
+      [],
+      [],
+      [],
+      [],
+    ]);
   });
 
   it('carries on when lifecycle mail cannot be scheduled', async () => {
