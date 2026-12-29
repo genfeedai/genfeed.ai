@@ -357,6 +357,8 @@ describe('PostGroupsService with paused, failed and published posts', () => {
       'outcome_unknown',
       'publish_outcome_unverified',
       'publish_retries_exhausted',
+      'publish_validation_failed',
+      'schedule_missed',
       'content_rejected',
       'duplicate_content',
       'unknown',
@@ -411,13 +413,40 @@ describe('PostGroupsService with paused, failed and published posts', () => {
       ).rejects.toThrow('Edit the rejected content');
     });
 
-    it('schedules it after its attempts ran out when the channel surely has nothing', async () => {
-      const created = await createFailed('publish_retries_exhausted');
+    it.each([
+      'publish_retries_exhausted',
+      'publish_validation_failed',
+      'schedule_missed',
+    ])(
+      'schedules it after %s when the channel surely has nothing',
+      async (code) => {
+        const created = await createFailed(code);
+        receipt({ status: RELEASED })(created);
+
+        await move(created);
+
+        expect(created.post.targetExecutionState).toBe(SCHEDULED);
+      },
+    );
+
+    it('schedules a post the brand Policy held from the post page', async () => {
+      const created = await createFailed('publish_validation_failed');
       receipt({ status: RELEASED })(created);
 
-      await move(created);
+      await world.service.scheduleTarget(
+        ORG,
+        MEMBER,
+        created.id,
+        created.post.id,
+        LATER,
+        { source: 'post-desk' },
+      );
 
-      expect(created.post.targetExecutionState).toBe(SCHEDULED);
+      expect(created.post).toMatchObject({
+        scheduledDate: new Date(LATER),
+        targetExecutionState: SCHEDULED,
+      });
+      expect(approvedPosts(world)).toEqual([created.post.id]);
     });
 
     it('is not a new attempt when the date stays the same', async () => {

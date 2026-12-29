@@ -5,6 +5,7 @@ import {
   ButtonVariant,
   formatPlatformLabel,
   IngredientCategory,
+  TargetExecutionState,
 } from '@genfeedai/contracts';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { publishRecovery } from '@helpers/publisher/publish-recovery.helper';
@@ -23,6 +24,11 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 
 const posts = (token: string) => PostsService.getInstance(token);
+/** Stopped before the channel was called, so the same post can take a new time. */
+const RESCHEDULABLE_CODES = new Set([
+  'publish_validation_failed',
+  'schedule_missed',
+]);
 const credentials = (token: string) => CredentialsService.getInstance(token);
 
 interface PostScheduleRecoveryProps {
@@ -122,6 +128,16 @@ export default function PostScheduleRecovery({
   const reason =
     post.targetError?.message?.trim() ||
     (post.isConvertingVideo ? t('waitingForCopy') : t('unconfirmed'));
+  const heldRules =
+    post.targetError?.code === 'publish_validation_failed'
+      ? (post.policyViolations ?? [])
+          .filter(({ rule }) => rule !== 'guardrail')
+          .map(({ detail }) => detail.trim())
+          .filter(Boolean)
+      : [];
+  const canReschedule =
+    post.targetExecutionState === TargetExecutionState.FAILED &&
+    RESCHEDULABLE_CODES.has(post.targetError?.code ?? '');
   const problems =
     checks.data?.filter(
       (item) =>
@@ -151,6 +167,8 @@ export default function PostScheduleRecovery({
           ? `${t(isFuture ? 'scheduledFor' : 'wasDue', { date: due })} `
           : null}
         {reason}
+        {heldRules.length > 0 ? <p>{heldRules.join(' ')}</p> : null}
+        {canReschedule ? <p>{t('keepPost')}</p> : null}
         {fix ? <p>{t(fix)}</p> : null}
         {waiting && !post.isConvertingVideo ? (
           <p>{t('waitingForCopy')}</p>
@@ -160,10 +178,20 @@ export default function PostScheduleRecovery({
         {creationFailed ? <p>{t('draftError')}</p> : null}
       </AlertDescription>
       <AlertActions>
+        {canPost ? (
+          <Button
+            type="button"
+            size={ButtonSize.SM}
+            variant={ButtonVariant.DEFAULT}
+            isDisabled={isPublishing || creating}
+            label={t(problems.length ? 'convertAndPost' : 'postNow')}
+            onClick={onPublish}
+          />
+        ) : null}
         <Button
           type="button"
           size={ButtonSize.SM}
-          variant={ButtonVariant.DEFAULT}
+          variant={canPost ? ButtonVariant.SECONDARY : ButtonVariant.DEFAULT}
           isLoading={creating}
           isDisabled={
             quote.isFetching ||
@@ -180,16 +208,6 @@ export default function PostScheduleRecovery({
           }
           onClick={() => void draft()}
         />
-        {canPost ? (
-          <Button
-            type="button"
-            size={ButtonSize.SM}
-            variant={ButtonVariant.SECONDARY}
-            isDisabled={isPublishing || creating}
-            label={t(problems.length ? 'convertAndPost' : 'postNow')}
-            onClick={onPublish}
-          />
-        ) : null}
         <Button
           type="button"
           size={ButtonSize.SM}

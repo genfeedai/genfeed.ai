@@ -130,6 +130,15 @@ const REFUSED_PUBLISH_CODES = new Set([
   'rate_limited',
 ]);
 
+// These say why the post stopped, not that it stayed unsent. The publish run
+// leaves a released receipt when nothing reached the channel; older posts may
+// have none.
+const RECEIPT_PROVEN_PUBLISH_CODES = new Set([
+  'publish_retries_exhausted',
+  'publish_validation_failed',
+  'schedule_missed',
+]);
+
 export const assertFailedRescheduleSafe = traced(
   'assertFailedRescheduleSafe',
   async (
@@ -143,11 +152,10 @@ export const assertFailedRescheduleSafe = traced(
       error && typeof error === 'object' && !Array.isArray(error)
         ? error.code
         : undefined;
-    // An exhausted budget alone says nothing about delivery on older posts.
     const refused =
       typeof code === 'string' &&
       (REFUSED_PUBLISH_CODES.has(code) ||
-        (code === 'publish_retries_exhausted' &&
+        (RECEIPT_PROVEN_PUBLISH_CODES.has(code) &&
           (await tx.postProviderPublishReceipt.findFirst({
             where: scopedWhere(organizationId, {
               postId: target.id,

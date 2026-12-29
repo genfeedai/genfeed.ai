@@ -473,8 +473,35 @@ describe('usePostDetailActions', () => {
       );
     });
 
+    it('says why the server refused the schedule', async () => {
+      mockScheduleTarget.mockRejectedValue({
+        response: {
+          data: {
+            errors: [{ detail: 'Reconnect the channel first.', status: '409' }],
+          },
+        },
+      });
+      const { result } = renderHook(() =>
+        usePostDetailActions({
+          ...baseProps,
+          isScheduleDirty: true,
+          scheduleDraft: '2025-06-01T10:00',
+        }),
+      );
+
+      await act(async () => {
+        await result.current.handleScheduleSave();
+      });
+
+      expect(mockNotificationsService.error.mock.calls).toEqual([
+        ['Reconnect the channel first.'],
+      ]);
+    });
+
     it('notifies when scheduling fails', async () => {
-      mockScheduleTarget.mockRejectedValue(new Error('boom'));
+      mockScheduleTarget.mockRejectedValue(
+        Object.assign(new Error('boom'), { status: 500 }),
+      );
       const { result } = renderHook(() =>
         usePostDetailActions({
           ...baseProps,
