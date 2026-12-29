@@ -216,8 +216,9 @@ describe('batchSchedulePosts channel target validation (#5193)', () => {
       userId: 'user-1',
       visibility: null,
     };
+    const waiting = { ...draft, id: 'post-waiting', reviewItemId: 'review-1' };
     const { context, updateCalls } = makeContext([
-      { ...draft, id: 'post-waiting', reviewItemId: 'review-1' },
+      waiting,
       { ...draft, id: 'post-ordinary' },
     ]);
     Object.assign(context.prisma, {

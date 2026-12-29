@@ -16,6 +16,7 @@ import type { Prisma } from '@genfeedai/prisma';
 import { traced } from '@libs/tracing/traced';
 import { ForbiddenException } from '@nestjs/common';
 
+type ApproverPrisma = Pick<Prisma.TransactionClient, 'member' | 'organization'>;
 type Actor = { actorUserId: string; organizationId: string };
 
 /** The actor may not approve posts, by role or by API key. */
@@ -34,7 +35,7 @@ const APPROVAL_KEY_SCOPES: readonly string[] = [
  */
 export const assertMayApprovePosts = traced(
   'assertMayApprovePosts',
-  async (prisma: Prisma.TransactionClient, actor: Actor): Promise<void> => {
+  async (prisma: ApproverPrisma, actor: Actor): Promise<void> => {
     const { actorUserId, organizationId } = actor;
     const { apiKeyId } = getActionOriginContext();
     const [approver, ownedOrganization, apiKey] = await Promise.all([
@@ -83,7 +84,7 @@ export const assertMayApprovePosts = traced(
 export const assertMayCloseOpenReview = traced(
   'assertMayCloseOpenReview',
   async (
-    prisma: Prisma.TransactionClient,
+    prisma: ApproverPrisma,
     params: Actor & {
       posts: readonly (PostAwaitingReviewFields & PostHoldFields)[];
     },
