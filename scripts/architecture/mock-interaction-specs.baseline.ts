@@ -157,15 +157,8 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'packages/agent/src/hooks/agent-chat-stream.restore.spec.ts',
   // keep: Each stream event's contract is the store action and timer it triggers; the handlers return nothing.
   'packages/agent/src/hooks/agent-chat-stream.subscriptions.spec.ts',
-  'packages/cli/tests/api/api-keys.test.ts',
-  'packages/cli/tests/api/threads.test.ts',
   // keep: The CLI command's output is its calls: the API operation requested and what is printed.
   'packages/cli/tests/commands/keys.test.ts',
-  'packages/cli/tests/commands/media-wait-recovery.test.ts',
-  'packages/cli/tests/commands/performance.test.ts',
-  'packages/cli/tests/commands/schedule.test.ts',
-  'packages/cli/tests/commands/whoami.test.ts',
-  'packages/cli/tests/commands/workflow.test.ts',
   // keep: Which of auth, update, cache refresh and navigation run at each completion boundary is the behaviour.
   'packages/contexts/onboarding/onboarding-context.test.tsx',
   // keep: The hand-off is the behaviour: the API call and the redirect URL carrying return_to and brand.
@@ -191,18 +184,12 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/web/src/hooks/utils/on-foreground/on-foreground.test.ts',
   // keep: The hook returns a subscribe function; its behaviour is the socket subscriptions it opens and the callbacks it runs.
   'apps/web/src/hooks/utils/use-generation-listener/use-generation-listener.test.ts',
-  'packages/libs/bootstrap/env-loader.spec.ts',
-  'packages/libs/bootstrap/graceful-drain.spec.ts',
   // keep: Bootstrap wiring: the shell boots, listens on the configured port and exits when startup fails.
   'packages/libs/bootstrap/run-service.spec.ts',
-  'packages/libs/logger/logger.service.spec.ts',
-  'packages/libs/redis/in-process-redis.service.spec.ts',
-  'packages/libs/websockets/websockets.gateway.spec.ts',
   // keep: Wire contract: the room and event payload published for each status.
   'packages/libs/websockets/websockets.service.spec.ts',
   // keep: The logger's output is the behaviour: what reaches the console and Sentry, with which tags and fingerprint.
   'packages/services/core/logger.service.test.ts',
-  'packages/storage/src/local-storage.provider.spec.ts',
   // keep: Renders nothing; the behaviour is when it subscribes to live balance events and refreshes the balances.
   'apps/web/src/components/topbars/credits-bar/CreditsLiveSync.test.tsx',
   // keep: The helper's output channel is the injected stores and API client; it returns nothing.

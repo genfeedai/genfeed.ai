@@ -1,203 +1,156 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { scheduleCommand } from '../../src/commands/schedule';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type ApiRequest, reply, resource, serveApi } from '../support/fake-api';
+import { runGf, saveProfile } from '../support/run-gf';
 
-const {
-  mockCancelScheduledRelease,
-  mockConfirm,
-  mockGetOptimalTime,
-  mockGetScheduledRelease,
-  mockHandleError,
-  mockPrint,
-  mockPrintJson,
-  mockRequireAuth,
-  mockRescheduleScheduledRelease,
-} = vi.hoisted(() => ({
-  mockCancelScheduledRelease: vi.fn(),
-  mockConfirm: vi.fn(),
-  mockGetOptimalTime: vi.fn(),
-  mockGetScheduledRelease: vi.fn(),
-  mockHandleError: vi.fn((error: unknown) => {
-    throw error;
-  }),
-  mockPrint: vi.fn(),
-  mockPrintJson: vi.fn(),
-  mockRequireAuth: vi.fn(),
-  mockRescheduleScheduledRelease: vi.fn(),
-}));
+const terminal = vi.hoisted(() => ({ answer: true, questions: [] as string[] }));
 
 vi.mock('@inquirer/prompts', () => ({
-  confirm: (options: unknown) => mockConfirm(options),
+  confirm: async ({ message }: { message: string }) => {
+    terminal.questions.push(message);
+    return terminal.answer;
+  },
 }));
 
-vi.mock('ora', () => {
-  const spinner = {
-    fail: vi.fn(),
-    start: () => spinner,
-    stop: vi.fn(),
-    succeed: vi.fn(),
-    warn: vi.fn(),
-  };
-  return { default: () => spinner };
-});
-
-vi.mock('../../src/api/client', () => ({
-  requireAuth: () => mockRequireAuth(),
-}));
-
-vi.mock('../../src/api/schedules', () => ({
-  cancelScheduledRelease: (releaseId: string) => mockCancelScheduledRelease(releaseId),
-  getOptimalTime: (platform: string, timezone?: string) => mockGetOptimalTime(platform, timezone),
-  getScheduledRelease: (releaseId: string) => mockGetScheduledRelease(releaseId),
-  rescheduleScheduledRelease: (releaseId: string, scheduledDate: string) =>
-    mockRescheduleScheduledRelease(releaseId, scheduledDate),
-}));
-
-vi.mock('../../src/ui/theme', () => ({
-  formatHeader: (value: string) => value,
-  formatLabel: (label: string, value: string) => `${label}: ${value}`,
-  formatSuccess: (value: string) => value,
-  formatWarning: (value: string) => value,
-  print: (value?: unknown) => mockPrint(value),
-  printJson: (value: unknown) => mockPrintJson(value),
-}));
-
-vi.mock('../../src/utils/errors', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/utils/errors')>()),
-  handleError: (error: unknown) => mockHandleError(error),
-}));
-
-const release = {
-  id: 'release-1',
-  scheduledAt: '2026-09-01T10:00:00.000Z',
-  status: 'scheduled',
-  targets: [],
+const learned = {
+  basis: 'learned',
+  eligibleCount: 24,
+  method: 'median-by-slot',
+  metric: 'engagementRate',
+  platform: 'twitter',
+  reasoning: ['Ranked by median engagement rate per 3-hour slot.'],
+  spanDays: 84,
   timezone: 'Europe/Malta',
-  title: 'Launch',
+  windows: [
+    { endHour: 21, median: 0.0345, sampleCount: 12, startHour: 18, weekday: 3 },
+    { endHour: 15, median: 0.021, sampleCount: 12, startHour: 12, weekday: 0 },
+  ],
 };
 
-describe('schedule lifecycle commands', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockRequireAuth.mockResolvedValue('gf_test_auth');
-    mockConfirm.mockResolvedValue(true);
-    mockGetScheduledRelease.mockResolvedValue(release);
-    mockCancelScheduledRelease.mockResolvedValue({
-      ...release,
-      status: 'cancelled',
-    });
-    mockRescheduleScheduledRelease.mockResolvedValue(release);
+describe('gf schedule', () => {
+  let recommendation: object;
+  let release: {
+    id: string;
+    scheduledAt: string;
+    status: string;
+    targets: { id: string }[];
+    timezone: string;
+    title: string;
+  };
+  let requests: ApiRequest[];
+
+  beforeEach(async () => {
+    terminal.answer = true;
+    terminal.questions = [];
+    recommendation = learned;
+    release = {
+      id: 'release-1',
+      scheduledAt: '2026-08-01T10:00:00.000Z',
+      status: 'scheduled',
+      targets: [{ id: 'target-1' }],
+      timezone: 'Europe/Malta',
+      title: 'Launch',
+    };
+    await saveProfile({});
+    ({ requests } = serveApi(({ body, method, path }) => {
+      if (path === '/schedules/optimal' && method === 'POST') return reply(recommendation);
+      if (path !== '/post-groups/release-1') return undefined;
+      const change = (body ?? {}) as { action?: string; scheduledDate?: string };
+      if (change.action === 'cancel') release.status = 'cancelled';
+      if (change.scheduledDate) release.scheduledAt = change.scheduledDate;
+      return reply({ data: resource('post-group', release) });
+    }));
   });
 
-  it('reads a canonical scheduled release status', async () => {
-    await scheduleCommand.parseAsync(['status', 'release-1', '--json'], {
-      from: 'user',
-    });
-
-    expect(mockRequireAuth).toHaveBeenCalled();
-    expect(mockGetScheduledRelease).toHaveBeenCalledWith('release-1');
-    expect(mockPrintJson).toHaveBeenCalledWith(release);
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
-  it('cancels a scheduled release with force mode', async () => {
-    await scheduleCommand.parseAsync(['cancel', 'release-1', '--force', '--json'], {
-      from: 'user',
-    });
+  it('shows the status of a release', async () => {
+    const { stdout } = await runGf('schedule', 'status', 'release-1');
 
-    expect(mockConfirm).not.toHaveBeenCalled();
-    expect(mockCancelScheduledRelease).toHaveBeenCalledWith('release-1');
-    expect(mockPrintJson).toHaveBeenCalledWith(expect.objectContaining({ status: 'cancelled' }));
+    expect(stdout).toMatch(/Title.*Launch/);
+    expect(stdout).toMatch(/Status.*scheduled/);
+    expect(stdout).toMatch(/Targets.*1/);
+    expect(JSON.parse((await runGf('schedule', 'status', 'release-1', '--json')).stdout)).toEqual(
+      release
+    );
   });
 
-  it('does not cancel when confirmation is declined', async () => {
-    mockConfirm.mockResolvedValue(false);
+  it('exits with the reason when the release does not exist', async () => {
+    const run = await runGf('schedule', 'status', 'release-9', '--json');
 
-    await scheduleCommand.parseAsync(['cancel', 'release-1'], {
-      from: 'user',
-    });
-
-    expect(mockCancelScheduledRelease).not.toHaveBeenCalled();
-    expect(mockPrint).toHaveBeenCalledWith('Cancellation aborted');
+    expect(run).toMatchObject({ exitCode: 1, stdout: '' });
+    expect(run.stderr).toContain('Not found');
   });
 
-  it('reschedules a release with the canonical scheduledDate field', async () => {
-    await scheduleCommand.parseAsync(
-      ['reschedule', 'release-1', '--scheduled-at', '2026-09-01T10:00:00.000Z', '--json'],
-      { from: 'user' }
+  it('cancels after the person confirms', async () => {
+    const { stdout } = await runGf('schedule', 'cancel', 'release-1');
+
+    expect(terminal.questions).toEqual(['Cancel scheduled release release-1?']);
+    expect(release.status).toBe('cancelled');
+    expect(stdout).toMatch(/Status.*cancelled/);
+  });
+
+  it('leaves the release scheduled when the person declines', async () => {
+    terminal.answer = false;
+
+    const { stdout } = await runGf('schedule', 'cancel', 'release-1');
+
+    expect(release.status).toBe('scheduled');
+    expect(stdout).toContain('Cancellation aborted');
+  });
+
+  it('cancels without a question with --force', async () => {
+    const { stdout } = await runGf('schedule', 'cancel', 'release-1', '--force', '--json');
+
+    expect(terminal.questions).toEqual([]);
+    expect(release.status).toBe('cancelled');
+    expect(JSON.parse(stdout)).toMatchObject({ id: 'release-1', status: 'cancelled' });
+  });
+
+  it('moves a release to the date typed', async () => {
+    const date = '2026-09-01T10:00:00.000Z';
+    const { stdout } = await runGf(
+      ...['schedule', 'reschedule', 'release-1', '--scheduled-at', date, '--json']
     );
 
-    expect(mockRescheduleScheduledRelease).toHaveBeenCalledWith(
-      'release-1',
-      '2026-09-01T10:00:00.000Z'
-    );
-    expect(mockPrintJson).toHaveBeenCalledWith(release);
-  });
-
-  it('lists only commands that read or change a real scheduled release or posting times', () => {
-    expect(scheduleCommand.commands.map((command) => command.name()).sort()).toEqual([
-      'cancel',
-      'optimal',
-      'reschedule',
-      'status',
-    ]);
+    expect(release).toMatchObject({ scheduledAt: date, status: 'scheduled' });
+    expect(JSON.parse(stdout)).toMatchObject({ id: 'release-1', scheduledAt: date });
   });
 
   describe('optimal', () => {
-    const recommendation = {
-      basis: 'learned',
-      eligibleCount: 24,
-      method: 'median-by-slot',
-      metric: 'engagementRate',
-      platform: 'twitter',
-      reasoning: ['Ranked by median engagement rate per 3-hour slot.'],
-      spanDays: 84,
-      timezone: 'Europe/Malta',
-      windows: [
-        { endHour: 21, median: 0.0345, sampleCount: 12, startHour: 18, weekday: 3 },
-        { endHour: 15, median: 0.021, sampleCount: 12, startHour: 12, weekday: 0 },
-      ],
-    };
-    const args = ['optimal', '--platform', 'twitter', '--timezone', 'Europe/Malta'];
+    const optimal = ['schedule', 'optimal', '--platform', 'twitter'];
 
     it('prints learned windows with their weekday, median and sample count', async () => {
-      mockGetOptimalTime.mockResolvedValue(recommendation);
+      const { stdout } = await runGf(...optimal, '--timezone', 'Europe/Malta');
 
-      await scheduleCommand.parseAsync(args, { from: 'user' });
-
-      expect(mockGetOptimalTime).toHaveBeenCalledWith('twitter', 'Europe/Malta');
-      const lines = mockPrint.mock.calls.map(([line]) => String(line));
-      expect(lines).toContainEqual(expect.stringContaining('Learned from your posts for twitter'));
-      expect(lines).toContainEqual(
-        expect.stringContaining('Thu       18:00-21:00  median 0.0345 from 12 posts')
-      );
-      expect(lines).toContainEqual(
-        expect.stringContaining('Mon       12:00-15:00  median 0.0210 from 12 posts')
-      );
-      expect(lines).toContainEqual(expect.stringContaining('Ranked by median engagement rate'));
+      expect(requests[0].body).toEqual({ platform: 'twitter', timezone: 'Europe/Malta' });
+      expect(stdout).toContain('Learned from your posts for twitter (Europe/Malta)');
+      expect(stdout).toContain('Thu       18:00-21:00  median 0.0345 from 12 posts');
+      expect(stdout).toContain('Mon       12:00-15:00  median 0.0210 from 12 posts');
+      expect(stdout).toContain('Ranked by median engagement rate');
     });
 
     it('labels default times as defaults and omits the sample columns', async () => {
-      mockGetOptimalTime.mockResolvedValue({
-        ...recommendation,
+      recommendation = {
+        ...learned,
         basis: 'default',
         method: 'platform-default',
         reasoning: ['Default times for twitter, not learned from your posts.'],
         windows: [{ endHour: 10, median: null, sampleCount: null, startHour: 8, weekday: null }],
-      });
+      };
 
-      await scheduleCommand.parseAsync(args, { from: 'user' });
+      const { stdout } = await runGf(...optimal);
 
-      const lines = mockPrint.mock.calls.map(([line]) => String(line));
-      expect(lines).toContainEqual(expect.stringContaining('Default times for twitter'));
-      expect(lines).toContainEqual('  Every day 08:00-10:00');
-      expect(lines).toContainEqual(expect.stringContaining('not learned from your posts'));
+      expect(requests[0].body).toEqual({ platform: 'twitter' });
+      expect(stdout).toContain('Default times for twitter');
+      expect(stdout).toContain('  Every day 08:00-10:00\n');
+      expect(stdout).toContain('not learned from your posts');
     });
 
     it('prints the recommendation as JSON', async () => {
-      mockGetOptimalTime.mockResolvedValue(recommendation);
-
-      await scheduleCommand.parseAsync([...args, '--json'], { from: 'user' });
-
-      expect(mockPrintJson).toHaveBeenCalledWith(recommendation);
+      expect(JSON.parse((await runGf(...optimal, '--json')).stdout)).toEqual(learned);
     });
   });
 });
