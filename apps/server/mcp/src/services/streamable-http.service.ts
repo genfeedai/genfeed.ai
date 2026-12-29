@@ -36,6 +36,7 @@ import {
   readCardDirectAnswerRequest,
   verifyCardDirectAnswer,
 } from '@mcp/services/mcp-card-direct-answer.util';
+import { logMcpFailure } from '@mcp/services/mcp-failure-log.util';
 import {
   type McpLocalTurn,
   readMcpLocalTurn,
@@ -156,10 +157,10 @@ export class StreamableHttpService {
       error instanceof Error &&
       error.message.startsWith(REJECTED_INBOUND_REQUEST_PREFIX)
     ) {
-      this.logger.warn(message, error.message);
+      logMcpFailure(this.logger, 'warn', message, error);
       return;
     }
-    this.logger.error(message, error);
+    logMcpFailure(this.logger, 'error', message, error);
   }
 
   /**
@@ -203,7 +204,12 @@ export class StreamableHttpService {
     const handleRequest = toNodeHandler(handler, {
       maxRequestBodySize: 1024 * 1024,
       onerror: (error) =>
-        this.logger.error('MCP request adapter failed', error),
+        logMcpFailure(
+          this.logger,
+          'error',
+          'MCP request adapter failed',
+          error,
+        ),
     });
 
     try {
@@ -212,7 +218,12 @@ export class StreamableHttpService {
       // body, and the SDK accepts `undefined` for those verbs.
       await handleRequest(req, res, request.body ?? undefined);
     } catch (error: unknown) {
-      this.logger.error('Failed to handle MCP request', error);
+      logMcpFailure(
+        this.logger,
+        'error',
+        'Failed to handle MCP request',
+        error,
+      );
       if (!res.headersSent) {
         res.status(500).json({
           error: { code: -32603, message: 'Internal server error' },
@@ -482,7 +493,12 @@ export class StreamableHttpService {
         ? { key, keyId }
         : null;
     } catch (error: unknown) {
-      this.logger.warn('Approval card session refused', error);
+      logMcpFailure(
+        this.logger,
+        'warn',
+        'Approval card session refused',
+        error,
+      );
       return null;
     }
   }
@@ -498,7 +514,12 @@ export class StreamableHttpService {
       );
     } catch (error: unknown) {
       // The key expires on its own within minutes.
-      this.logger.warn('Approval card session was not revoked', error);
+      logMcpFailure(
+        this.logger,
+        'warn',
+        'Approval card session was not revoked',
+        error,
+      );
     }
   }
 

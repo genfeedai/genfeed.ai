@@ -3,6 +3,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
 import { SLIDING_WINDOW_LUA } from '@libs/redis/sliding-window';
 import { ConfigService } from '@mcp/config/config.service';
+import { logMcpFailure } from '@mcp/services/mcp-failure-log.util';
 import { Injectable } from '@nestjs/common';
 
 export interface RateLimitResult {
@@ -164,9 +165,12 @@ export class RateLimitService {
         ),
       };
     } catch (error: unknown) {
-      this.logger.error('MCP rate limit check failed, limiting in process', {
-        error: (error as Error)?.message,
-      });
+      logMcpFailure(
+        this.logger,
+        'error',
+        'MCP rate limit check failed, limiting in process',
+        error,
+      );
       return this.consumeLocally(key, limit);
     }
   }

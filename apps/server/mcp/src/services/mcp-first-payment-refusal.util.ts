@@ -2,6 +2,7 @@ import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { ClientService } from '@mcp/services/client.service';
+import { logMcpFailure } from '@mcp/services/mcp-failure-log.util';
 import {
   firstPaymentRequiredToolResult,
   isInsufficientCreditsFailure,
@@ -39,7 +40,12 @@ export async function firstPaymentRefusal(
       ? firstPaymentRequiredToolResult(profile.organizationSlug)
       : null;
   } catch (error: unknown) {
-    logger.warn('Could not check the first payment for a refused tool', error);
+    logMcpFailure(
+      logger,
+      'warn',
+      'Could not check the first payment for a refused tool',
+      error,
+    );
     return null;
   }
 }

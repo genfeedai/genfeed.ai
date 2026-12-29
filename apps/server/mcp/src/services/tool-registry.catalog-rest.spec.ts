@@ -903,8 +903,9 @@ describe('ToolRegistryService — agent result mapping', () => {
 
     expect(result.content[0].text).toContain('saved as a draft');
     expect(logger.error).toHaveBeenCalledWith(
-      expect.stringContaining('Failed to attach result to approval apr-1'),
+      expect.stringContaining('Failed to attach result to approval'),
       expect.any(Error),
+      {},
     );
   });
 });
