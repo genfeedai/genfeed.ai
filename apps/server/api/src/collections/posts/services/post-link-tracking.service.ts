@@ -126,6 +126,7 @@ export class PostLinkTrackingService {
             ? tweet.conversationId
             : undefined,
         repliedToExternalId: tweet.repliedToId,
+        repliedToAuthorId: tweet.repliedToAuthorId,
       };
       capture.description = tweet.text;
       capture.publicationDate = tweet.createdAt;

@@ -4,18 +4,15 @@ import type {
   UpsertCommentResult,
 } from '@api/collections/social-inbox/services/comments/upsert-comment.types';
 import type { CollectedCommentInput } from '@api/collections/source-posts/services/collected-comment.types';
+import { findFeedItem } from '@api/collections/source-posts/services/collected-replies/collected-reply.read';
 import { scopedWhere } from '@api/index';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   SocialMessageDirection,
   SocialMessageOrigin,
 } from '@genfeedai/contracts';
-import type { Prisma } from '@genfeedai/prisma';
-import {
-  readSourcePostReferences,
-  toSourcePostKind,
-} from '@helpers/content/source-post-publication.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import type { Prisma, SourcePost } from '@genfeedai/prisma';
+import { readSourcePostReferences } from '@helpers/content/source-post-publication.helper';
 import { traced } from '@libs/tracing/traced';
 
 /**
@@ -95,40 +92,35 @@ export const reactivateCollectedRow = traced(
 );
 
 /**
- * Keeps a collected reply as a comment too, and points its collected row at that
- * comment in the same transaction, so no read counts the reply twice. A thread
- * segment stays a post, and an item whose reply state is unknown is left alone.
+ * Keeps a collected reply as a comment and never as a collected post. A row an
+ * earlier version stored for it points at the comment from then on, so no read
+ * counts the reply twice.
  *
- * The collected post is already stored, so a failure is logged and collection
- * goes on; the reply stays in `source_posts`.
+ * Returns the reply as the feeds show it, or null when a person deleted it.
  */
-export const recordCollectedComment = traced(
-  'recordCollectedComment',
+export const recordCollectedReply = traced(
+  'recordCollectedReply',
   async (
     prisma: Pick<PrismaService, '$transaction'>,
-    logger: Pick<LoggerService, 'error'>,
     input: CollectedCommentInput,
-  ): Promise<void> => {
-    if (toSourcePostKind(input.post) !== 'REPLY') return;
-    try {
-      await prisma.$transaction(async (tx) => {
-        const comment = await storeCollectedReply(tx, input);
-        if (!comment) return;
-        await tx.sourcePost.updateMany({
-          data: { replacedByMessageId: comment.id },
-          where: scopedWhere(input.organizationId, {
-            brandId: input.brandId,
-            externalId: input.post.externalId,
-            sourceId: input.sourceId,
-          }),
-        });
+  ): Promise<SourcePost | null> =>
+    prisma.$transaction(async (tx) => {
+      const comment = await storeCollectedReply(tx, input);
+      if (!comment) return null;
+      await tx.sourcePost.updateMany({
+        data: { replacedByMessageId: comment.id },
+        where: scopedWhere(input.organizationId, {
+          brandId: input.brandId,
+          externalId: input.post.externalId,
+          sourceId: input.sourceId,
+        }),
       });
-    } catch (error: unknown) {
-      logger.error('Collected reply was not stored as a comment', {
-        error: error instanceof Error ? error.message : String(error),
-        externalId: input.post.externalId,
-        organizationId: input.organizationId,
-      });
-    }
-  },
+      const found = await findFeedItem(
+        tx,
+        input.organizationId,
+        comment.id,
+        input.brandId,
+      );
+      return found?.item ?? null;
+    }),
 );

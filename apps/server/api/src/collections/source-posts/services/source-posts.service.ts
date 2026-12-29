@@ -15,7 +15,7 @@ import {
 import type { SourcePostDocument } from '@api/collections/source-posts/schemas/source-post.schema';
 import {
   reactivateCollectedRow,
-  recordCollectedComment,
+  recordCollectedReply,
 } from '@api/collections/source-posts/services/collected-comment.util';
 import {
   countCollectedReplies,
@@ -43,7 +43,7 @@ import {
   SocialSourcePlatform,
   SocialSourceType,
   SourcePostActionType,
-  type SourcePostKind,
+  SourcePostKind,
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import type {
@@ -346,6 +346,19 @@ export class SourcePostsService {
       if (savedCopy) {
         postData.raw = { ...postData.raw, ...savedCopy };
       }
+      if (postData.kind === SourcePostKind.REPLY) {
+        const reply = await recordCollectedReply(this.prisma, {
+          brandId: source.brandId,
+          credentialId: accountSource.credentialId,
+          isOwnAccount:
+            accountSource.sourceType === SocialSourceType.OWN_ACCOUNT,
+          organizationId: source.organizationId,
+          post: { ...postData, externalId },
+          sourceId: source.id,
+        });
+        if (reply) collected.push(reply as SourcePostDocument);
+        continue;
+      }
       // tenant-scope-ignore: sourceId is tenant-owned and globally unique; isDeleted is omitted so recollection finds a tombstoned post, which is reactivated below.
       const saved = await this.db.sourcePost.upsert({
         create: {
@@ -411,14 +424,6 @@ export class SourcePostsService {
             );
         }
       }
-      await recordCollectedComment(this.prisma, this._logger, {
-        brandId: source.brandId,
-        credentialId: accountSource.credentialId,
-        isOwnAccount: accountSource.sourceType === SocialSourceType.OWN_ACCOUNT,
-        organizationId: source.organizationId,
-        post: { ...postData, externalId },
-        sourceId: source.id,
-      });
       collected.push(saved);
     }
 

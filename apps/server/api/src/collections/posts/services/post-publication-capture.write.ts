@@ -136,43 +136,88 @@ export async function recordExternalPublicationWrite(
   const normalized = normalizeExtensionPublication(capture);
   if (!toPrismaCredentialPlatform(capture.platform))
     throw new BadRequestException('Unsupported publication platform');
-  return prisma.$transaction(async (tx) => {
-    const result = await recordExternalPublicationInTransaction(
+  return prisma.$transaction((tx) =>
+    recordExternalPublicationInTransaction(
       tx,
       capture,
       scope,
       normalized,
       options,
-    );
-    await recordCapturedComment(tx, capture, scope, normalized, options);
-    return result;
-  });
+    ),
+  );
 }
 
 /**
- * Keeps a captured reply as the brand's comment, next to its post row. A pasted
- * link proves no authorship by itself, so it needs a matching account. An
- * extension report without one is kept as observed, outside the inbox.
+ * Whether the publication answers somebody else. The extension reports it. For a
+ * link X names who wrote the post it answers; without a name only its place in
+ * the thread is known, and it stays a post.
  */
-async function recordCapturedComment(
+function isReplyToOthers(
+  capture: ExtensionPublicationCaptureInput,
+  options?: PublicationCaptureOptions,
+): boolean {
+  if (!options) return capture.publicationKind === 'reply';
+  const repliedTo = options.thread?.repliedToAuthorId;
+  return Boolean(repliedTo) && repliedTo !== capture.author?.externalId;
+}
+
+/**
+ * Keeps a captured reply as a comment and never as a post. A pasted link proves
+ * no authorship by itself, so without a matching account it is kept as observed,
+ * outside the inbox. Null when the reply is a segment of the brand's own thread.
+ */
+async function recordCapturedReply(
   tx: Prisma.TransactionClient,
   capture: ExtensionPublicationCaptureInput,
   scope: ExtensionPublicationCaptureScope,
   normalized: NormalizedExtensionPublication,
+  credentialId: string | null,
   options?: PublicationCaptureOptions,
-): Promise<void> {
-  if (
-    !normalized.externalId ||
-    (capture.publicationKind !== 'reply' &&
-      !options?.thread?.repliedToExternalId)
-  )
-    return;
-  const credentialId = await findCaptureCredentialId(tx, capture, scope);
-  if (options && !credentialId) return;
-  await storeCapturedReply(tx, capture, scope, normalized, {
-    credentialId,
-    options,
-  });
+): Promise<ExtensionPublicationCaptureResult | null> {
+  const reply = { ...capture, publicationKind: 'reply' as const };
+  const { comment, isThreadSegment } = await storeCapturedReply(
+    tx,
+    reply,
+    scope,
+    normalized,
+    {
+      credentialId,
+      extensionCapture: buildCaptureRecord(reply, scope, normalized, options),
+      options,
+    },
+  );
+  if (isThreadSegment) return null;
+  const stored =
+    comment &&
+    (await tx.socialMessage.findFirst({
+      select: {
+        credentialId: true,
+        externalMessageId: true,
+        id: true,
+        metadata: true,
+        platform: true,
+        sourceUrl: true,
+      },
+      where: scopedWhere(scope.organizationId, { id: comment.id }),
+    }));
+  if (!stored)
+    throw new ConflictException(
+      'This reply was deleted in Messages, so it cannot be recorded again',
+    );
+  return extensionPublicationCaptureResult(
+    {
+      credentialId: stored.credentialId,
+      externalId: stored.externalMessageId,
+      id: stored.id,
+      isComment: true,
+      platform: stored.platform,
+      source: 'extension',
+      targetSettings: stored.metadata,
+      url: stored.sourceUrl,
+      visibility: observedPostVisibility(capture),
+    },
+    comment.isCreated,
+  );
 }
 
 /**
@@ -398,6 +443,8 @@ async function recordExternalPublicationInTransaction(
       brandId: scope.brandId,
       platform: capture.platform,
       isDeleted: false,
+      // A copied reply is its comment from then on.
+      replacedByMessageId: null,
       OR: identities,
     },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -446,6 +493,17 @@ async function recordExternalPublicationInTransaction(
     return extensionPublicationCaptureResult(existing[0], false);
   }
   const credentialId = await findCaptureCredentialId(tx, capture, scope);
+  if (isReplyToOthers(capture, options)) {
+    const reply = await recordCapturedReply(
+      tx,
+      capture,
+      scope,
+      normalized,
+      credentialId,
+      options,
+    );
+    if (reply) return reply;
+  }
   const rootId = await findThreadRootId(tx, capture, scope, options);
   const data = buildCapturedPostData(
     capture,
@@ -654,6 +712,56 @@ async function findCaptureCredentialId(
   return credentialId;
 }
 
+function observedPostVisibility(
+  capture: ExtensionPublicationCaptureInput,
+): PostVisibility | null {
+  switch (
+    resolveExtensionPublicationObservedVisibility(capture.observedVisibility)
+  ) {
+    case 'public':
+      return PostVisibility.PUBLIC;
+    case 'private':
+      return PostVisibility.PRIVATE;
+    case 'unlisted':
+      return PostVisibility.UNLISTED;
+    default:
+      return null;
+  }
+}
+
+/** What was reported about the publication, kept with the post or comment. */
+function buildCaptureRecord(
+  capture: ExtensionPublicationCaptureInput,
+  scope: ExtensionPublicationCaptureScope,
+  normalized: NormalizedExtensionPublication,
+  options?: PublicationCaptureOptions,
+): Prisma.JsonObject {
+  return {
+    version: 1,
+    ...(options ? { origin: options.origin } : {}),
+    observedByUserId: scope.userId,
+    observedAt: new Date().toISOString(),
+    publicationDate: capture.publicationDate,
+    publicationKind: capture.publicationKind,
+    urlKind: normalized.urlKind,
+    contextUrl: normalized.contextUrl,
+    urlIdentity: normalized.urlIdentity ? { ...normalized.urlIdentity } : null,
+    author: capture.author ? { ...capture.author } : null,
+    ...(options?.thread ? { thread: { ...options.thread } } : {}),
+    evidence:
+      options?.origin === 'source-post'
+        ? 'provider-read'
+        : options?.origin === 'link'
+          ? capture.platform === 'linkedin'
+            ? 'url-reported-publication'
+            : 'provider-read'
+          : 'client-reported-publication',
+    observedVisibility: resolveExtensionPublicationObservedVisibility(
+      capture.observedVisibility,
+    ),
+  };
+}
+
 function buildCapturedPostData(
   capture: ExtensionPublicationCaptureInput,
   scope: ExtensionPublicationCaptureScope,
@@ -671,17 +779,7 @@ function buildCapturedPostData(
           capture.publicationKind,
           normalized.urlIdentity,
         );
-  const observedVisibility = resolveExtensionPublicationObservedVisibility(
-    capture.observedVisibility,
-  );
-  const visibility =
-    observedVisibility === 'public'
-      ? PostVisibility.PUBLIC
-      : observedVisibility === 'private'
-        ? PostVisibility.PRIVATE
-        : observedVisibility === 'unlisted'
-          ? PostVisibility.UNLISTED
-          : null;
+  const visibility = observedPostVisibility(capture);
   return {
     userId: scope.userId,
     organizationId: scope.organizationId,
@@ -707,28 +805,11 @@ function buildCapturedPostData(
     isDeleted: false,
     targetSettings: {
       extensionCapture: {
-        version: 1,
-        ...(options ? { origin: options.origin } : {}),
-        observedByUserId: scope.userId,
-        observedAt: new Date().toISOString(),
-        publicationDate: capture.publicationDate,
-        publicationKind: capture.publicationKind,
-        urlKind: normalized.urlKind,
-        contextUrl: normalized.contextUrl,
-        urlIdentity: normalized.urlIdentity
-          ? { ...normalized.urlIdentity }
-          : null,
-        author: capture.author ? { ...capture.author } : null,
-        ...(options?.thread ? { thread: { ...options.thread } } : {}),
-        evidence:
-          options?.origin === 'source-post'
-            ? 'provider-read'
-            : options?.origin === 'link'
-              ? capture.platform === 'linkedin'
-                ? 'url-reported-publication'
-                : 'provider-read'
-              : 'client-reported-publication',
-        observedVisibility,
+        ...buildCaptureRecord(capture, scope, normalized, options),
+        // Only a segment of the brand's own thread gets here as a reply.
+        ...(capture.publicationKind === 'reply'
+          ? { isThreadSegment: true }
+          : {}),
       },
     },
     isAnalyticsEnabled: availability === 'eligible',

@@ -24,6 +24,7 @@ import { AnalyticsProviderCollectionService } from '@api/analytics/services/anal
 import { AnalyticsSocialCollectionService } from '@api/analytics/services/analytics-social-collection.service';
 import { AnalyticsTwitterCollectionService } from '@api/analytics/services/analytics-twitter-collection.service';
 import { AnalyticsYouTubeCollectionService } from '@api/analytics/services/analytics-youtube-collection.service';
+import { CapturedReplyAnalyticsService } from '@api/analytics/services/captured-reply-analytics.service';
 import { PostAnalyticsCollectionStateService } from '@api/analytics/services/post-analytics-collection-state.service';
 import type { BrandAccessActor } from '@api/authorization/brand-access/brand-access.service';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
@@ -90,7 +91,7 @@ type AnalyticsDiscovery = {
     id: string;
     /** Stamped only from the validated hidden root; the child re-validates it from its own record. */
     initiatingActor?: WorkflowInitiatingActor;
-    /** An Instagram thread child, whose `externalId` is a comment. */
+    /** An Instagram thread child, or on X a captured reply: `id` is the comment. */
     isComment?: boolean;
     isVideo?: boolean;
     organizationId: string;
@@ -168,6 +169,7 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
     private readonly outliers: OutliersService,
     private readonly prisma: PrismaService,
     private readonly brandAccess: BrandAccessService,
+    private readonly capturedReplies: CapturedReplyAnalyticsService,
   ) {}
 
   onModuleInit(): void {
@@ -311,6 +313,7 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
     const postId = this.readOptionalString(input.postId);
     const where = scopedWhere(organizationId, {
       externalId: { not: null },
+      replacedByMessageId: null,
       AND: [extensionPublicationAnalyticsDiscoveryFilter()],
       platform: platforms.length === 1 ? platforms[0] : { in: platforms },
       ...postExecutionStateReadFilter(TargetExecutionState.PUBLISHED),
@@ -386,6 +389,20 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
           platform,
         })),
       });
+    }
+
+    if (!postId && platforms.includes(CredentialPlatform.TWITTER)) {
+      const replies = await this.capturedReplies.claimDue(organizationId);
+      posts.push(
+        ...replies.map((reply) => ({
+          ...reply,
+          attemptKey,
+          ...(initiatingActor ? { initiatingActor } : {}),
+          isComment: true,
+          organizationId,
+          platform: CredentialPlatform.TWITTER,
+        })),
+      );
     }
 
     return { attemptKey, posts, requested: posts.length, skipped };
@@ -465,7 +482,13 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
       executionContext,
       input.item,
     );
-    const context = await this.twitterCollection.collect(data, authorization);
+    const context = post.isComment
+      ? await this.twitterCollection.collectReply(
+          data,
+          this.capturedReplies,
+          authorization,
+        )
+      : await this.twitterCollection.collect(data, authorization);
     return this.completeCollection(context, input);
   }
 
