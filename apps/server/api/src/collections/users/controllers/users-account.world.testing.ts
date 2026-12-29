@@ -4,6 +4,7 @@ import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { DefaultModelFieldsService } from '@api/collections/models/services/default-model-fields.service';
 import { ModelsService } from '@api/collections/models/services/models.service';
+import { ORGANIZATION_ONBOARDING_FINISHED_EVENT } from '@api/collections/organizations/constants/organization-events.constants';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { SettingsService } from '@api/collections/settings/services/settings.service';
 import { UsersController } from '@api/collections/users/controllers/users.controller';
@@ -138,7 +139,9 @@ export function createUsersAccountWorld() {
   const announced: Row[] = [];
   const captured: Row[] = [];
   const events = new EventEmitter2();
-  events.onAny((_name, payload: Row) => announced.push(payload));
+  events.on(ORGANIZATION_ONBOARDING_FINISHED_EVENT, (payload: Row) =>
+    announced.push(payload),
+  );
   /** The upload links signed by file storage. */
   const uploads: unknown[][] = [];
 

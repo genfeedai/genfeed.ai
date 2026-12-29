@@ -7,6 +7,7 @@ import { ModelsService } from '@api/collections/models/services/models.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { PublishingQuotaTierService } from '@api/collections/organization-settings/services/publishing-quota-tier.service';
 import { VoyagerOrgModelsService } from '@api/collections/organization-settings/services/voyager-org-models.service';
+import { ORGANIZATION_ONBOARDING_FINISHED_EVENT } from '@api/collections/organizations/constants/organization-events.constants';
 import { AgentPolicyOverridesService } from '@api/collections/organizations/services/agent-policy-overrides.service';
 import {
   type AccessBootstrapCachePayload,
@@ -219,7 +220,9 @@ export function createOrganizationSettingsWorld() {
   /** The onboarding events announced. */
   const finished: Row[] = [];
   const events = new EventEmitter2();
-  events.onAny((_event, payload: Row) => finished.push(payload));
+  events.on(ORGANIZATION_ONBOARDING_FINISHED_EVENT, (payload: Row) =>
+    finished.push(payload),
+  );
   const reflector = new Reflector();
 
   const services = {
