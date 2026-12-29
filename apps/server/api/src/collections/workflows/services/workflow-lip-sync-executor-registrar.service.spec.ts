@@ -1,427 +1,640 @@
+import { createCreditsWorld } from '@api/collections/credits/services/credits.world.testing';
+import { GenerationBillingService } from '@api/collections/credits/services/generation-billing.service';
+import { GenerationQuoteGroupService } from '@api/collections/credits/services/generation-quote-group.service';
+import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { MetadataService } from '@api/collections/metadata/services/metadata.service';
+import type { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
+import type { PersonasService } from '@api/collections/personas/services/personas.service';
+import { AvatarVideoBillingService } from '@api/collections/videos/services/avatar-video-billing.service';
+import type { AvatarVideoModelService } from '@api/collections/videos/services/avatar-video-model.service';
+import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { WorkflowLipSyncExecutorRegistrarService } from '@api/collections/workflows/services/workflow-lip-sync-executor-registrar.service';
-import type { WorkflowLipSyncFunding } from '@api/collections/workflows/services/workflow-lip-sync-funding.service';
+import { WorkflowLipSyncFundingService } from '@api/collections/workflows/services/workflow-lip-sync-funding.service';
+import { WorkflowNodeContinuationService } from '@api/collections/workflows/services/workflow-node-continuation.service';
+import { photoAnimationSnapshot } from '@api/helpers/utils/credits/avatar-duration-quote.fixture';
+import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
+import type { CreditDeductionQueueService } from '@api/queues/credit-deduction/credit-deduction-queue.service';
+import type { ByokService } from '@api/services/byok/byok.service';
+import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
+import type { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
+import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
+import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
-import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
+import type { SharedService } from '@api/shared/services/shared/shared.service';
+import type { Row } from '@api/shared/testing/in-memory-tables';
+import {
+  AgentFailureReason,
+  ByokProvider,
+  IngredientCategory,
+  IngredientStatus,
+  MetadataExtension,
+} from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
-import type {
-  INodeExecutor,
-  NodeExecutor,
-  WorkflowEngine,
-} from '@genfeedai/workflows/engine';
-import { describe, expect, it, vi } from 'vitest';
+import { quoteModelBillablePricing } from '@genfeedai/pricing';
+import type { NodeExecutor, WorkflowEngine } from '@genfeedai/workflows/engine';
+import { asConfigService } from '@libs/config/config.mock';
+import type { ModuleRef } from '@nestjs/core';
 
-vi.mock(
-  '@api/collections/workflows/services/workflow-engine-executor-helper.service',
-  () => ({ WorkflowEngineExecutorHelperService: class {} }),
-);
-vi.mock('@api/services/files-microservice/client/files-client.service', () => ({
-  FilesClientService: class {},
-}));
-vi.mock('@api/services/integrations/heygen/services/heygen.service', () => ({
-  HeyGenService: class {},
-}));
-vi.mock(
-  '@api/services/integrations/replicate/services/replicate.service',
-  () => ({ ReplicateService: class {} }),
-);
+vi.unmock('@genfeedai/prisma');
 
-type Arguments = ConstructorParameters<
-  typeof WorkflowLipSyncExecutorRegistrarService
->;
-
-const context = {
-  organizationId: 'org-1',
-  runId: 'run-1',
-  userId: 'user-1',
-  workflowId: 'workflow-1',
-  workflowVersionId: 'version-1',
-};
-
-function fundingDouble(overrides: Partial<WorkflowLipSyncFunding> = {}) {
-  const order: string[] = [];
-  const funding: WorkflowLipSyncFunding = {
-    apiKey: 'connection-key',
-    isByok: false,
-    bind: vi.fn(async () => {
-      order.push('bind');
+function syncSnapshot(seconds: number) {
+  const quote = quoteModelBillablePricing(
+    billableProfile({
+      cost: 0,
+      key: 'sync/lipsync-2',
+      pricingType: 'per-second',
+      provider: 'replicate',
+      providerCostUsd: 0.05,
     }),
-    reject: vi.fn(async () => {
-      order.push('reject');
-    }),
-    releasePool: vi.fn(async () => {
-      order.push('releasePool');
-    }),
-    ...overrides,
-  };
-  return { funding, order };
+    { duration: seconds, modelKey: 'sync/lipsync-2', provider: 'replicate' },
+    3.33,
+    '2026-10-14T00:00:00.000Z',
+  );
+  if (quote.status !== 'priced') throw new Error(quote.reason);
+  return quote.snapshot;
 }
 
-function setup(options: {
+type Options = {
+  /** What the source of the lip-sync is. */
   category?: IngredientCategory;
-  funding?: WorkflowLipSyncFunding;
-  fundingError?: Error;
-  photo?: ReturnType<typeof vi.fn>;
-  runModel?: ReturnType<typeof vi.fn>;
-  audioExtension?: string;
-  isAuthorizedMediaDeliveryEnabled?: boolean;
-  issuer?: { issueServerPublish: ReturnType<typeof vi.fn> };
-}) {
-  const category = options.category ?? IngredientCategory.IMAGE;
-  const { funding, order } = options.funding
-    ? { funding: options.funding, order: [] as string[] }
-    : fundingDouble();
-  const handlers = new Map<string, NodeExecutor>();
-  const photo =
-    options.photo ??
-    vi.fn(async () => {
-      order.push('submit');
-      return 'heygen-job';
+  kindsOff?: 'video'[];
+  /** A HeyGen or Replicate key of the organization's own. */
+  isByok?: boolean;
+  isMediaDeliveryAuthorized?: boolean;
+  personas?: Pick<PersonasService, 'resolveCharacterReferences'>;
+};
+
+/**
+ * The lip-sync node with the real funding, wallet, output rows and provider
+ * continuation. Storage, HeyGen, Replicate, the key vault and the price list
+ * are fakes.
+ */
+function createWorld({
+  category = IngredientCategory.IMAGE,
+  isByok = false,
+  isMediaDeliveryAuthorized = false,
+  kindsOff = [],
+  personas,
+}: Options = {}) {
+  const credits = createCreditsWorld({
+    unique: { workflowNodeContinuation: ['executionId', 'nodeId'] },
+  });
+  const { logger, prisma, rows, seed, service, wallet } = credits;
+  // Enough for the longest clip these specs price.
+  wallet.balance = 1000;
+  const config = asConfigService({
+    ingredientsEndpoint: 'https://api.test',
+    isAuthorizedMediaDeliveryEnabled: isMediaDeliveryAuthorized,
+  });
+  seed('workflowExecution', {
+    generationBilling: null,
+    id: 'execution-1',
+    organizationId: 'org-1',
+    workflowVersionId: 'version-1',
+  });
+  const addAsset = (id: string, columns: Row = {}, metadata: Row = {}): Row => {
+    seed('metadata', { id: `metadata-${id}`, ...metadata });
+    return seed('ingredient', {
+      brandId: 'brand-1',
+      category: IngredientCategory.IMAGE,
+      id,
+      metadataId: `metadata-${id}`,
+      organizationId: 'org-1',
+      s3Key: `ingredients/images/${id}-key`,
+      status: IngredientStatus.UPLOADED,
+      ...columns,
     });
-  const runModel =
-    options.runModel ??
-    vi.fn(async () => {
-      order.push('submit');
-      return 'prediction';
-    });
-  const failProviderContinuationSubmission = vi.fn();
-  const createAndLinkProcessingOutput = vi.fn(
-    async (args: {
-      runProvider: (id: string, continuation: string) => Promise<unknown>;
-    }) => {
-      await args.runProvider('output-1', 'continuation-1');
-      return { ingredientId: 'output-1', metadataId: 'metadata-1' };
-    },
-  );
-  const requireMediaAsset = vi.fn(async (value: unknown) => ({
-    brandId: 'brand-1',
-    category: value === 'speech' ? IngredientCategory.AUDIO : category,
-    id: String(value),
-    storageKey: `${String(value)}-key`,
-    storageType: value === 'speech' ? 'audios' : 'images',
-  }));
-  const helper = {
-    buildVideoIngredientUrl: (id: string) => `https://api.test/videos/${id}`,
-    createAndLinkProcessingOutput,
-    failProviderContinuationSubmission,
-    findStoredExtension: async () => options.audioExtension ?? 'MP3',
-    readConfigString: (config: Record<string, unknown>, key: string) =>
-      config[key],
-    requireMediaAsset,
-    wrapEngineExecutor:
-      (executor: INodeExecutor): NodeExecutor =>
-      async (node, inputs, ctx) =>
-        (await executor.execute({ context: ctx, inputs, node })).data,
   };
-  const fundingService = {
-    fundPhotoAnimation: options.fundingError
-      ? vi.fn().mockRejectedValue(options.fundingError)
-      : vi.fn().mockResolvedValue(funding),
-    fundVideoLipSync: options.fundingError
-      ? vi.fn().mockRejectedValue(options.fundingError)
-      : vi.fn().mockResolvedValue(funding),
-  };
-  const files = {
-    copyInS3: vi.fn(async () => undefined),
-    getPresignedDownloadUrlForObjectKey: vi.fn(
-      async (key: string) => `https://storage.test/${key}?sig=1`,
-    ),
-    getPresignedDownloadUrl: vi.fn(
-      async (key: string) => `https://storage.test/${key}`,
-    ),
-  };
-  new WorkflowLipSyncExecutorRegistrarService(
-    generationKindsWithOff(),
-    helper as unknown as Arguments[1],
-    fundingService as unknown as Arguments[2],
-    { generatePhotoAvatarVideo: photo } as unknown as Arguments[3],
-    { runModel } as unknown as Arguments[4],
-    files as unknown as Arguments[5],
+  const source = addAsset(
+    'source',
     {
-      isAuthorizedMediaDeliveryEnabled:
-        options.isAuthorizedMediaDeliveryEnabled ?? false,
-    } as unknown as Arguments[6],
-    options.issuer as unknown as Arguments[7],
+      category,
+      s3Key:
+        category === IngredientCategory.VIDEO
+          ? 'ingredients/videos/source-key'
+          : 'ingredients/images/source-key',
+    },
+    { duration: 9.4 },
+  );
+  const speech = addAsset(
+    'speech',
+    {
+      category: IngredientCategory.AUDIO,
+      s3Key: 'ingredients/audios/speech-key',
+    },
+    { duration: 4.2, extension: MetadataExtension.MP3 },
+  );
+
+  /** What HeyGen or Replicate were sent, with what was held at that moment. */
+  const submissions: Array<{
+    heldAmount: unknown;
+    provider: string;
+    sent: unknown[];
+  }> = [];
+  const provider = {
+    /** Runs when a job arrives; throw to make the provider refuse it. */
+    onSubmit: (): void => {},
+  };
+  const submit = (name: string, sent: unknown[]) => {
+    submissions.push({ heldAmount: wallet.heldAmount, provider: name, sent });
+    provider.onSubmit();
+    return 'provider-job-1';
+  };
+  /** Copies made in storage, as `from -> to`. */
+  const copies: string[] = [];
+  const files = {
+    copyInS3: async (from: string, to: string) => {
+      copies.push(`${from} -> ${to}`);
+    },
+    getPresignedDownloadUrl: async (key: string) =>
+      `https://storage.test/${key}`,
+    getPresignedDownloadUrlForObjectKey: async (key: string) =>
+      `https://storage.test/${key}?sig=1`,
+  } as unknown as FilesClientService;
+  const heygen = {
+    generatePhotoAvatarVideo: async (...sent: unknown[]) =>
+      submit('heygen', sent),
+    resolveOrganizationConnection: async (organizationId: string) => ({
+      apiKey: isByok ? 'customer-key' : 'platform-key',
+      binding: { kind: isByok ? 'byok' : 'platform', organizationId },
+    }),
+  } as unknown as HeyGenService;
+  const replicate = {
+    runModel: async (...sent: unknown[]) => submit('replicate', sent),
+  } as unknown as ReplicateService;
+  const byok = {
+    lookupApiKey: async (_organizationId: string, name: ByokProvider) =>
+      isByok && name === ByokProvider.REPLICATE
+        ? { apiKey: 'customer-key' }
+        : null,
+  } as unknown as ByokService;
+  const quotes = {
+    quoteSnapshotByKey: async (
+      key: string,
+      { duration }: { duration: number },
+    ) =>
+      key === MODEL_KEYS.HEYGEN_AVATAR
+        ? photoAnimationSnapshot(duration)
+        : syncSnapshot(duration),
+  } as unknown as ModelCreditQuoteService;
+
+  const billing = new GenerationBillingService(
+    service,
+    {} as unknown as CreditDeductionQueueService,
+    prisma,
+    logger,
+    new GenerationQuoteGroupService(service, prisma, logger),
+  );
+  const moduleRef = { get: () => undefined } as unknown as ModuleRef;
+  let outputs = 0;
+  const helper = new WorkflowEngineExecutorHelperService(
+    config,
+    {
+      createMediaDocumentsInternal: async (input: Row) => {
+        outputs += 1;
+        const id = `output-${outputs}`;
+        addAsset(
+          id,
+          {
+            brandId: input.brandId,
+            category: input.category,
+            personaId: input.personaId,
+            s3Key: null,
+            sources: input.sourceIds,
+            status: input.status,
+          },
+          { model: input.model },
+        );
+        return {
+          ingredientData: { id },
+          metadataData: { id: `metadata-${id}` },
+        };
+      },
+    } as unknown as SharedService,
+    new MetadataService(prisma, logger),
+    new IngredientsService(prisma, logger, moduleRef),
+    new WorkflowNodeContinuationService(
+      prisma,
+      logger,
+      asConfigService({
+        // Webhooks reach this deployment, so no poll is queued.
+        get: () => 'https://hooks.genfeed.test',
+      }),
+    ),
+  );
+  const avatarBilling = new AvatarVideoBillingService(
+    service,
+    billing,
+    quotes,
+    logger,
+    {} as unknown as AvatarVideoModelService,
+    byok,
+    heygen,
+    prisma,
+    files,
+  );
+  const authorized = {
+    isDenied: false,
+    issueServerPublish: async (_organizationId: string, ids: string[]) => {
+      if (authorized.isDenied) throw new Error('Scoped media unavailable');
+      return new Map(
+        ids.map((id) => [id, `https://authorized.test/${id}?grant=1`]),
+      );
+    },
+  };
+  const handlers = new Map<string, NodeExecutor>();
+  new WorkflowLipSyncExecutorRegistrarService(
+    generationKindsWithOff(...kindsOff),
+    helper,
+    new WorkflowLipSyncFundingService(
+      avatarBilling,
+      billing,
+      quotes,
+      heygen,
+      byok,
+      prisma,
+      logger,
+      helper,
+    ),
+    heygen,
+    replicate,
+    files,
+    config,
+    authorized as unknown as AuthorizedMediaUrlService,
+    personas as unknown as PersonasService | undefined,
   ).register({
     registerExecutor: (name: string, handler: NodeExecutor) =>
       handlers.set(name, handler),
   } as unknown as WorkflowEngine);
-  const handler = handlers.get('lipSync');
-  if (!handler) throw new Error('Lip-sync executor was not registered');
-  const execute = (config: Record<string, unknown> = {}) =>
-    handler(
-      { config, id: 'lips', inputs: [], label: 'Lip sync', type: 'lipSync' },
+
+  const execute = (nodeConfig: Row = {}) => {
+    const handler = handlers.get('lipSync');
+    if (!handler) throw new Error('Lip-sync executor was not registered');
+    return handler(
+      {
+        config: nodeConfig,
+        id: 'lips',
+        inputs: [],
+        label: 'Lip sync',
+        type: 'lipSync',
+      },
       new Map<string, unknown>([
         [category === IngredientCategory.VIDEO ? 'video' : 'image', 'source'],
         ['audio', 'speech'],
       ]),
-      context,
+      {
+        executionId: 'execution-1',
+        organizationId: 'org-1',
+        runId: 'run-1',
+        userId: 'user-1',
+        workflowId: 'workflow-1',
+        workflowVersionId: 'version-1',
+      },
     );
+  };
+
   return {
-    createAndLinkProcessingOutput,
+    authorized,
+    copies,
     execute,
-    failProviderContinuationSubmission,
-    files,
-    funding,
-    fundingService,
-    order,
-    photo,
-    requireMediaAsset,
-    runModel,
+    holds: () => rows('creditReservation'),
+    provider,
+    onQuery: (statement: string, run: (data: Row) => void) => {
+      credits.world.onQuery = (name, args) => {
+        if (name === statement) run((args.data ?? {}) as Row);
+      };
+    },
+    rows,
+    source,
+    speech,
+    submissions,
+    wallet,
+    /** Nothing was held, created or sent. */
+    expectUntouched: () => {
+      expect(rows('creditReservation')).toEqual([]);
+      expect(rows('ingredient')).toHaveLength(2);
+      expect(submissions).toEqual([]);
+      expect(wallet.heldAmount).toBe(0);
+    },
   };
 }
 
-describe('WorkflowLipSyncExecutorRegistrarService photo animation', () => {
-  it('holds the voice length before output, binds before HeyGen sees the job, and dispatches with the resolved connection key', async () => {
-    const state = setup({});
+const photoCredits = photoAnimationSnapshot(5).credits;
 
-    const result = await state.execute({ model: MODEL_KEYS.HEYGEN_AVATAR });
+describe('the lip-sync node on a photo', () => {
+  it('holds the voice length before HeyGen is asked and leaves the output processing', async () => {
+    const world = createWorld();
 
-    expect(state.fundingService.fundPhotoAnimation).toHaveBeenCalledWith({
-      audioIngredientId: 'speech',
-      brandId: 'brand-1',
-      organizationId: 'org-1',
-      userId: 'user-1',
-    });
-    expect(state.fundingService.fundVideoLipSync).not.toHaveBeenCalled();
-    expect(state.funding.bind).toHaveBeenCalledWith('output-1');
-    expect(state.photo).toHaveBeenCalledWith(
-      'output-1',
-      'https://storage.test/source-key',
-      'https://storage.test/speech-key',
-      'org-1',
-      'user-1',
-      'connection-key',
-    );
-    expect(state.order).toEqual(['bind', 'submit', 'releasePool']);
-    expect(state.funding.reject).not.toHaveBeenCalled();
-    expect(state.createAndLinkProcessingOutput).toHaveBeenCalledWith(
-      expect.objectContaining({
-        continuation: expect.objectContaining({
-          actionId: 'lipSync',
-          isByok: false,
-          provider: 'heygen',
-        }),
-      }),
-    );
-    expect(result).toMatchObject({
+    await expect(
+      world.execute({ model: MODEL_KEYS.HEYGEN_AVATAR }),
+    ).resolves.toMatchObject({
       id: 'output-1',
       status: IngredientStatus.PROCESSING,
+      videoUrl: 'https://api.test/videos/output-1',
     });
+
+    expect(world.submissions).toEqual([
+      {
+        heldAmount: photoCredits,
+        provider: 'heygen',
+        sent: [
+          'output-1',
+          'https://storage.test/ingredients/images/source-key?sig=1',
+          'https://storage.test/ingredients/audios/speech-key?sig=1',
+          'org-1',
+          'user-1',
+          'platform-key',
+        ],
+      },
+    ]);
+    // What was held is now held for the output, not for an unclaimed pool.
+    expect(
+      world.holds().filter((hold) => hold.workloadId === 'output-1'),
+    ).toMatchObject([{ amount: photoCredits, status: 'RESERVED' }]);
+    expect(world.wallet.heldAmount).toBe(photoCredits);
+    expect(world.rows('workflowNodeContinuation')).toMatchObject([
+      {
+        actionId: 'lipSync',
+        externalId: 'provider-job-1',
+        ingredientId: 'output-1',
+        isByok: false,
+        provider: 'heygen',
+      },
+    ]);
   });
 
-  it('records a customer HeyGen key as BYOK on the continuation', async () => {
-    const { funding } = fundingDouble({
-      apiKey: 'customer-key',
-      isByok: true,
-    });
-    const state = setup({ funding });
+  it("uses the organization's own HeyGen key and holds nothing", async () => {
+    const world = createWorld({ isByok: true });
 
-    await state.execute();
+    await world.execute();
 
-    expect(state.photo).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.any(String),
-      expect.any(String),
-      'org-1',
-      'user-1',
-      'customer-key',
+    expect(world.submissions).toMatchObject([{ heldAmount: 0 }]);
+    expect(world.submissions[0].sent.at(-1)).toBe('customer-key');
+    expect(world.holds()).toEqual([]);
+    expect(world.rows('workflowNodeContinuation')).toMatchObject([
+      { isByok: true },
+    ]);
+  });
+
+  it('gives the hold back when HeyGen refuses the job', async () => {
+    const world = createWorld();
+    world.provider.onSubmit = () => {
+      throw new HeyGenSubmissionRejectedError();
+    };
+
+    await expect(world.execute()).rejects.toBeInstanceOf(
+      HeyGenSubmissionRejectedError,
     );
-    expect(state.createAndLinkProcessingOutput).toHaveBeenCalledWith(
-      expect.objectContaining({
-        continuation: expect.objectContaining({ isByok: true }),
-      }),
-    );
+
+    expect(world.wallet.heldAmount).toBe(0);
+    expect(world.wallet.balance).toBe(1000);
+    expect(world.rows('workflowNodeContinuation')).toMatchObject([
+      { status: 'FAILED' },
+    ]);
   });
 
-  it('returns the hold when HeyGen definitively rejects the submission', async () => {
-    const rejected = new HeyGenSubmissionRejectedError();
-    const state = setup({ photo: vi.fn().mockRejectedValue(rejected) });
+  it('keeps the hold when nobody knows whether HeyGen took the job', async () => {
+    const world = createWorld();
+    world.provider.onSubmit = () => {
+      throw new Error('socket hang up');
+    };
 
-    await expect(state.execute()).rejects.toBe(rejected);
+    await expect(world.execute()).rejects.toThrow('socket hang up');
 
-    expect(state.funding.reject).toHaveBeenCalledWith('output-1');
-    expect(state.funding.releasePool).toHaveBeenCalledTimes(1);
-    // The helper fails the continuation for a provider rejection itself.
-    expect(state.failProviderContinuationSubmission).not.toHaveBeenCalled();
+    expect(world.wallet.heldAmount).toBe(photoCredits);
+    expect(world.rows('workflowNodeContinuation')).not.toMatchObject([
+      { status: 'FAILED' },
+    ]);
   });
 
-  it('keeps the hold when the submission outcome is ambiguous', async () => {
-    const state = setup({
-      photo: vi.fn().mockRejectedValue(new Error('socket hang up')),
+  it('sends nothing, fails the continuation and returns the credits when the output cannot be tied to its hold', async () => {
+    const world = createWorld();
+    world.onQuery('creditReservation.create', (args) => {
+      // The pool is made first; the hold of the output is the second one.
+      if (args.workloadId === 'output-1') throw new Error('bind failed');
     });
 
-    await expect(state.execute()).rejects.toThrow('socket hang up');
+    await expect(world.execute()).rejects.toThrow('bind failed');
 
-    expect(state.funding.reject).not.toHaveBeenCalled();
-    expect(state.funding.releasePool).toHaveBeenCalledTimes(1);
+    expect(world.submissions).toEqual([]);
+    expect(world.wallet.heldAmount).toBe(0);
+    expect(world.rows('workflowNodeContinuation')).toMatchObject([
+      { error: 'bind failed', status: 'FAILED' },
+    ]);
   });
 
-  it('fails the continuation and returns the hold when binding fails before dispatch', async () => {
-    const { funding } = fundingDouble({
-      bind: vi.fn().mockRejectedValue(new Error('bind failed')),
-    });
-    const state = setup({ funding });
+  it('creates no output and sends nothing when the wallet cannot cover it', async () => {
+    const world = createWorld();
+    world.wallet.balance = 0;
 
-    await expect(state.execute()).rejects.toThrow('bind failed');
+    await expect(world.execute()).rejects.toThrow(/credits/i);
 
-    expect(state.photo).not.toHaveBeenCalled();
-    expect(state.failProviderContinuationSubmission).toHaveBeenCalledWith({
-      continuationId: 'continuation-1',
-      error: 'bind failed',
-      organizationId: 'org-1',
-    });
-    expect(funding.reject).toHaveBeenCalledWith('output-1');
+    world.expectUntouched();
   });
 
-  it('creates no output and dispatches nothing when funding is refused', async () => {
-    const state = setup({ fundingError: new Error('Insufficient credits') });
+  it('is refused while video generation is switched off', async () => {
+    const world = createWorld({ kindsOff: ['video'] });
 
-    await expect(state.execute()).rejects.toThrow('Insufficient credits');
+    await expect(world.execute()).rejects.toThrow(/video/i);
 
-    expect(state.createAndLinkProcessingOutput).not.toHaveBeenCalled();
-    expect(state.photo).not.toHaveBeenCalled();
+    world.expectUntouched();
+  });
+
+  it('records the character of the source on the output', async () => {
+    const world = createWorld({
+      personas: {
+        resolveCharacterReferences: async () => ({ personaId: 'persona-1' }),
+      } as unknown as PersonasService,
+    });
+
+    await world.execute();
+
+    expect(world.rows('ingredient').at(-1)).toMatchObject({
+      personaId: 'persona-1',
+    });
+  });
+
+  it('refuses a character the brand can no longer use before holding anything', async () => {
+    const world = createWorld({
+      personas: {
+        resolveCharacterReferences: async () => {
+          throw new Error('Character access was revoked');
+        },
+      } as unknown as PersonasService,
+    });
+
+    await expect(world.execute()).rejects.toThrow('revoked');
+
+    world.expectUntouched();
   });
 });
 
-describe('WorkflowLipSyncExecutorRegistrarService video lip-sync', () => {
-  it('funds the Sync model with its clip and sync mode and dispatches through a durable continuation', async () => {
-    const state = setup({ category: IngredientCategory.VIDEO });
+describe('the lip-sync node on a video', () => {
+  const video = () => createWorld({ category: IngredientCategory.VIDEO });
+  const named = 'https://storage.test/provider-inputs';
 
-    await state.execute({ model: 'sync/lipsync-2', syncMode: 'silence' });
+  it('holds the longest possible length and sends Replicate copies named after their format', async () => {
+    const world = video();
 
-    expect(state.fundingService.fundVideoLipSync).toHaveBeenCalledWith({
-      audioIngredientId: 'speech',
-      brandId: 'brand-1',
-      model: 'sync/lipsync-2',
-      organizationId: 'org-1',
-      syncMode: 'silence',
-      userId: 'user-1',
-      videoIngredientId: 'source',
-      videoUrl: 'https://storage.test/provider-inputs/videos/source.mp4?sig=1',
-    });
-    expect(state.runModel).toHaveBeenCalledWith(
-      'sync/lipsync-2',
+    await world.execute({ model: 'sync/lipsync-2', syncMode: 'silence' });
+
+    // `silence` returns the whole 9.4 s clip, so ten seconds are held.
+    const held = syncSnapshot(10).credits;
+    expect(world.submissions).toEqual([
       {
-        audio: 'https://storage.test/provider-inputs/audios/speech.mp3?sig=1',
-        sync_mode: 'silence',
-        video: 'https://storage.test/provider-inputs/videos/source.mp4?sig=1',
+        heldAmount: held,
+        provider: 'replicate',
+        sent: [
+          'sync/lipsync-2',
+          {
+            audio: `${named}/audios/speech.mp3?sig=1`,
+            sync_mode: 'silence',
+            video: `${named}/videos/source.mp4?sig=1`,
+          },
+          undefined,
+          expect.any(String),
+        ],
       },
-      'connection-key',
-      'continuation-1',
-    );
-    expect(state.order).toEqual(['bind', 'submit', 'releasePool']);
-    expect(state.photo).not.toHaveBeenCalled();
-    expect(state.createAndLinkProcessingOutput).toHaveBeenCalledWith(
-      expect.objectContaining({
-        continuation: expect.objectContaining({ provider: 'replicate' }),
-        output: expect.objectContaining({ references: ['source', 'speech'] }),
-      }),
-    );
+    ]);
+    expect(world.copies).toEqual([
+      'ingredients/videos/source-key -> provider-inputs/videos/source.mp4',
+      'ingredients/audios/speech-key -> provider-inputs/audios/speech.mp3',
+    ]);
+    expect(world.wallet.heldAmount).toBe(held);
+    expect(world.rows('ingredient').at(-1)).toMatchObject({
+      category: IngredientCategory.VIDEO,
+      sources: ['source', 'speech'],
+    });
+    expect(world.rows('workflowNodeContinuation')).toMatchObject([
+      { provider: 'replicate' },
+    ]);
   });
 
-  it.each(['granted', 'denied'] as const)(
-    'delegates activated lip-sync media to the scoped issuer (%s)',
-    async (grant) => {
-      const issuer = {
-        issueServerPublish: vi.fn(
-          async (_organizationId: string, ids: readonly string[]) => {
-            if (grant === 'denied') throw new Error('Scoped media unavailable');
-            return new Map(
-              ids.map((id) => [
-                id,
-                `https://authorized.test/${id}?signature=grant`,
-              ]),
-            );
-          },
-        ),
-      };
-      const state = setup({
-        category: IngredientCategory.VIDEO,
-        isAuthorizedMediaDeliveryEnabled: true,
-        issuer,
-      });
-      const pending = state.execute({ mode: 'video' });
-      if (grant === 'denied') {
-        await expect(pending).rejects.toThrow('Scoped media unavailable');
-        expect(state.fundingService.fundVideoLipSync).not.toHaveBeenCalled();
-        expect(state.runModel).not.toHaveBeenCalled();
-      } else {
-        await pending;
-        expect(state.runModel).toHaveBeenCalledWith(
-          'sync/lipsync-2',
-          expect.objectContaining({
-            audio:
-              'https://storage.test/provider-inputs/audios/speech.mp3?sig=1',
-            video:
-              'https://storage.test/provider-inputs/videos/source.mp4?sig=1',
-          }),
-          'connection-key',
-          'continuation-1',
-        );
-      }
-      expect(state.files.getPresignedDownloadUrl).not.toHaveBeenCalled();
-    },
-  );
+  it("holds only the length of the voice when looping and uses the organization's own key for free", async () => {
+    const own = createWorld({
+      category: IngredientCategory.VIDEO,
+      isByok: true,
+    });
+    const platform = video();
+
+    await own.execute();
+    await platform.execute();
+
+    expect(own.holds()).toEqual([]);
+    expect(own.submissions[0].sent[2]).toBe('customer-key');
+    expect(platform.wallet.heldAmount).toBe(syncSnapshot(5).credits);
+    expect(platform.submissions[0].sent[1]).toMatchObject({
+      sync_mode: 'loop',
+    });
+  });
 
   it.each([
-    ['WAV', 'https://storage.test/provider-inputs/audios/speech.wav?sig=1'],
+    [MetadataExtension.WAV, `${named}/audios/speech.wav?sig=1`],
     // Never claim a format the stored file does not have.
-    ['MP4', 'https://storage.test/speech-key'],
-  ])('sends a voice stored as %s under %s', async (audioExtension, audio) => {
-    const state = setup({ audioExtension, category: IngredientCategory.VIDEO });
+    [
+      MetadataExtension.MP4,
+      'https://storage.test/ingredients/audios/speech-key?sig=1',
+    ],
+  ])('sends a voice stored as %s under %s', async (extension, audio) => {
+    const world = video();
+    const metadata = world
+      .rows('metadata')
+      .find((row) => row.id === 'metadata-speech');
+    if (metadata) metadata.extension = extension;
 
-    await state.execute({ mode: 'video' });
+    await world.execute({ mode: 'video' });
 
-    expect(state.runModel).toHaveBeenCalledWith(
-      'sync/lipsync-2',
-      expect.objectContaining({ audio }),
-      'connection-key',
-      'continuation-1',
-    );
+    expect(world.submissions[0].sent[1]).toMatchObject({ audio });
   });
 
-  it('rejects a foreign or unfinished source before any funding or dispatch', async () => {
-    const state = setup({ category: IngredientCategory.VIDEO });
-    state.requireMediaAsset.mockRejectedValueOnce(
-      new Error('Unavailable source'),
-    );
+  it('returns the hold when Replicate rejects the job', async () => {
+    const world = video();
+    world.provider.onSubmit = () => {
+      throw new ReplicateProviderError(
+        AgentFailureReason.INSUFFICIENT_CREDITS,
+        'provider rejected the request',
+        { isRetryable: false, statusCode: 402 },
+      );
+    };
 
-    await expect(state.execute()).rejects.toThrow('Unavailable source');
+    await expect(world.execute()).rejects.toThrow('rejected');
 
-    expect(state.fundingService.fundVideoLipSync).not.toHaveBeenCalled();
-    expect(state.createAndLinkProcessingOutput).not.toHaveBeenCalled();
+    expect(world.wallet.heldAmount).toBe(0);
   });
 
-  it('rejects a mismatched brand before funding', async () => {
-    const state = setup({ category: IngredientCategory.VIDEO });
+  it('names copies and keeps the grant check when delivery is authorized', async () => {
+    const world = createWorld({
+      category: IngredientCategory.VIDEO,
+      isMediaDeliveryAuthorized: true,
+    });
 
-    await expect(state.execute({ brandId: 'other-brand' })).rejects.toThrow(
-      'brand',
-    );
+    await world.execute();
 
-    expect(state.fundingService.fundVideoLipSync).not.toHaveBeenCalled();
-    expect(state.createAndLinkProcessingOutput).not.toHaveBeenCalled();
+    expect(world.submissions[0].sent[1]).toMatchObject({
+      audio: `${named}/audios/speech.mp3?sig=1`,
+      video: `${named}/videos/source.mp4?sig=1`,
+    });
   });
 
-  it('rejects source media and audio from different brands', async () => {
-    const state = setup({ category: IngredientCategory.VIDEO });
-    state.requireMediaAsset.mockImplementation(async (value: unknown) => ({
-      brandId: value === 'speech' ? 'brand-2' : 'brand-1',
-      category:
-        value === 'speech'
-          ? IngredientCategory.AUDIO
-          : IngredientCategory.VIDEO,
-      id: String(value),
-      storageKey: 'key',
-      storageType: 'videos',
-    }));
+  it('does nothing when the grant for the media is denied', async () => {
+    const world = createWorld({
+      category: IngredientCategory.VIDEO,
+      isMediaDeliveryAuthorized: true,
+    });
+    world.authorized.isDenied = true;
 
-    await expect(state.execute()).rejects.toThrow(
-      'Lip-sync source media and audio must belong to the same brand',
-    );
+    await expect(world.execute()).rejects.toThrow('Scoped media unavailable');
 
-    expect(state.files.getPresignedDownloadUrl).not.toHaveBeenCalled();
-    expect(state.fundingService.fundVideoLipSync).not.toHaveBeenCalled();
+    expect(world.copies).toEqual([]);
+    world.expectUntouched();
   });
+
+  it.each<[string, (world: ReturnType<typeof video>) => void, string]>([
+    [
+      'the source belongs to another organization',
+      (world) => {
+        world.source.organizationId = 'org-2';
+      },
+      'unavailable',
+    ],
+    [
+      'the source is unfinished',
+      (world) => {
+        world.source.status = IngredientStatus.PROCESSING;
+      },
+      'unfinished',
+    ],
+    [
+      'the voice is of another brand',
+      (world) => {
+        world.speech.brandId = 'brand-2';
+      },
+      'same brand',
+    ],
+  ])('does nothing when %s', async (_why, arrange, message) => {
+    const world = video();
+    arrange(world);
+
+    await expect(world.execute()).rejects.toThrow(message);
+
+    expect(world.copies).toEqual([]);
+    world.expectUntouched();
+  });
+
+  it.each([
+    [{ brandId: 'other-brand' }, 'brand'],
+    [{ mode: 'image' }, 'mode'],
+    [{ model: MODEL_KEYS.HEYGEN_AVATAR }, 'does not support'],
+  ])(
+    'refuses the settings %o before holding anything',
+    async (settings, message) => {
+      const world = video();
+
+      await expect(world.execute(settings)).rejects.toThrow(message);
+
+      world.expectUntouched();
+    },
+  );
 });

@@ -1,662 +1,422 @@
-import { AutonomousPublishPolicyService } from '@api/services/autonomous-publishing/autonomous-publish-policy.service';
-import { buildAgentReviewActivity } from '@api/services/notifications/workflow-notifications/workflow-outcome-activity';
-import type { TurboRunItemFull } from '@api/services/turbo-run/turbo-run.types';
-import { TurboRunReviewService } from '@api/services/turbo-run/turbo-run-review.service';
 import {
-  AgentPublishDecision,
-  ContentFormat,
-  PersistedReviewDecision,
+  BRAND,
+  createTurboRunWorld,
+  LATER,
+  MEMBER,
+  ORG,
+  type TurboRunWorld,
+} from '@api/services/turbo-run/turbo-run.world.testing';
+import {
   ReviewDecision,
   TargetExecutionState,
   TurboRunItemStatus,
-  TurboRunStatus,
 } from '@genfeedai/contracts';
-import type { ITurboRunSummary } from '@genfeedai/contracts/interfaces';
-import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const reviewActivity = { key: 'agent-review-expired' };
-vi.mock(
-  '@api/services/notifications/workflow-notifications/workflow-outcome-activity',
-  () => ({
-    buildAgentReviewActivity: vi.fn(async () => reviewActivity),
-  }),
-);
+vi.unmock('@genfeedai/prisma');
 
-function fixture() {
-  let item: TurboRunItemFull = {
-    id: 'item-1',
-    postId: 'post-1',
-    caption: 'Caption',
-    format: ContentFormat.IMAGE,
-    platform: 'instagram',
-    status: TurboRunItemStatus.COMPLETED,
-    reviewDecision: ReviewDecision.UNSET as ReviewDecision,
-    scheduledDate: '2099-09-24T15:00:00.000Z',
-  };
-  let post = {
-    id: 'post-1',
-    brandId: 'brand-1',
-    platform: 'instagram',
-    updatedAt: new Date('2026-09-20T00:00:00Z'),
-    agentStrategyId: 'strategy-1',
-    credentialId: 'credential-1',
-    targetExecutionState: TargetExecutionState.DRAFT,
-    isDeleted: false,
-    reviewDecision: null as string | null,
-    scheduledDate: null as Date | null,
-    createdAt: new Date('2026-09-20T00:00:00Z'),
-  };
-  const calls: string[] = [];
-  let turboRunUpdatedAt = new Date('2026-09-20T00:00:00Z');
-  const turboRun = () => ({
-    id: 'run-1',
-    brandId: 'brand-1',
-    organizationId: 'org-1',
-    userId: 'user-1',
+const DRAFTED = new Date('2026-09-20T00:00:00.000Z');
+/** What `post.updatedAt` reads when a reviewer is shown the draft. */
+const SEEN = { 'post-1': DRAFTED.toISOString() };
+
+let world: TurboRunWorld;
+const post = () => world.row('post', 'post-1');
+const item = () => world.reviewItem('item-1');
+const platformState = () =>
+  (
+    world.row('agentStrategy', 'strategy-1').policies as {
+      publishPolicy: {
+        platformStates: {
+          twitter: { approvalStreak: number; autoPublishEnabled: boolean };
+        };
+      };
+    }
+  ).publishPolicy.platformStates.twitter;
+
+beforeEach(() => {
+  world = createTurboRunWorld();
+  world.seed('agentStrategy', {
+    brandId: BRAND,
     config: {},
-    items: [{ ...item }],
-    status: TurboRunStatus.COMPLETED,
-    updatedAt: turboRunUpdatedAt,
-  });
-  const tx = {
-    $queryRaw: vi.fn(async () => {
-      calls.push('lock');
-      return [{ id: 'run-1' }];
-    }),
-    turboRun: {
-      findFirst: vi.fn(async () => {
-        calls.push('read');
-        return turboRun();
-      }),
-      updateMany: vi.fn(async ({ data }) => {
-        item = data.items[0];
-        return { count: 1 };
-      }),
-    },
-    turboRunItem: { upsert: vi.fn() },
-    agentStrategy: {
-      findFirst: vi.fn().mockResolvedValue({
-        isActive: true,
-        config: {},
-        policies: {
-          publishPolicy: {
-            autoPublishEnabled: true,
-            platformStates: {
-              instagram: { approvalStreak: 4, autoPublishEnabled: true },
-            },
-          },
+    id: 'strategy-1',
+    isActive: true,
+    organizationId: ORG,
+    policies: {
+      publishPolicy: {
+        autoPublishEnabled: true,
+        platformStates: {
+          twitter: { approvalStreak: 4, autoPublishEnabled: false },
         },
-      }),
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
     },
-    brand: { findFirst: vi.fn().mockResolvedValue({ agentConfig: {} }) },
-    agentPublishAudit: { create: vi.fn() },
-    post: {
-      findFirst: vi.fn(async () => (post.isDeleted ? null : { ...post })),
-      findMany: vi.fn(async () => [{ ...post }]),
-      updateMany: vi.fn(async () => ({ count: 1 })),
-    },
-  };
-  // Transactions queue like the database's run row lock; concurrent review calls must reload after their predecessor commits.
-  let tail = Promise.resolve();
-  const prisma = {
-    // The pre-transaction read that warms the Policy judge.
-    turboRun: { findFirst: vi.fn(async () => turboRun()) },
-    $transaction: <T>(fn: (client: typeof tx) => Promise<T>) => {
-      const result = tail.then(() => fn(tx));
-      tail = result.then(
-        () => undefined,
-        () => undefined,
-      );
-      return result;
-    },
-  };
-  const approvals = {
-    createForCurrentPost: vi.fn(async () => ({
-      id: 'grant-1',
-      artifactVersionPinId: 'pin-1',
-    })),
-    invalidatePost: vi.fn(
-      async (
-        _org: string,
-        _id: string,
-        _reason: string,
-        _actor?: string,
-        _tx?: unknown,
-      ) => {},
-    ),
-  };
-  const lifecycle = {
-    transition: vi.fn(async ({ nextState, mutation }, client) => {
-      expect(client).toBe(tx);
-      post = { ...post, ...mutation, targetExecutionState: nextState };
-      return { kind: 'transitioned', target: post };
-    }),
-  };
-  const policy = {
-    assessPostMediaReasons: vi.fn().mockResolvedValue([]),
-    recordReviewDecision: vi.fn(),
-    resolveReviewTimeoutHours: vi.fn(async () => 24),
-    resolveForPost: vi.fn(async () => ({
-      reviewTimeoutHours: 24,
-      result: { decision: AgentPublishDecision.DENIED },
-    })),
-  };
-  const activityRecorder = { recordInTransaction: vi.fn() };
-  const service = new TurboRunReviewService(
-    prisma as unknown as ConstructorParameters<typeof TurboRunReviewService>[0],
-    { log: vi.fn() } as unknown as ConstructorParameters<
-      typeof TurboRunReviewService
-    >[1],
-    {} as unknown as ConstructorParameters<typeof TurboRunReviewService>[2],
-    lifecycle as unknown as ConstructorParameters<
-      typeof TurboRunReviewService
-    >[3],
-    approvals as unknown as ConstructorParameters<
-      typeof TurboRunReviewService
-    >[4],
-    {
-      toTurboRunSummary: async (row: unknown) => row,
-    } as unknown as ConstructorParameters<typeof TurboRunReviewService>[5],
-    policy as unknown as ConstructorParameters<typeof TurboRunReviewService>[6],
-    activityRecorder as unknown as ConstructorParameters<
-      typeof TurboRunReviewService
-    >[7],
-    {
-      assertActive: vi.fn(),
-      run: vi.fn(
-        async (
-          _ids: string[],
-          _org: string,
-          operation: () => Promise<unknown>,
-        ) => operation(),
-      ),
-    } as never,
+  });
+  world.seedPost('post-1', {
+    agentStrategyId: 'strategy-1',
+    createdAt: DRAFTED,
+    scheduledDate: new Date(LATER),
+    updatedAt: DRAFTED,
+  });
+  world.seedRun('run-1', [
+    world.item('item-1', { postId: 'post-1', scheduledDate: LATER }),
+  ]);
+});
+
+/** Lets the brand publish this agent's drafts without a person. */
+const allowAutoPublish = () => {
+  world.row('brand', BRAND).agentConfig = { autoPublish: { enabled: true } };
+  platformState().autoPublishEnabled = true;
+};
+const approve = (
+  options: {
+    expected?: Record<string, string>;
+    isAutonomous?: boolean;
+    scheduledDate?: string;
+  } = {},
+) =>
+  world.review.approveItems(
+    'run-1',
+    ['item-1'],
+    ORG,
+    MEMBER,
+    options.isAutonomous,
+    options.expected,
+    options.scheduledDate,
   );
-  return {
-    activityRecorder,
-    service,
-    updateUnrelatedTurboRun: () => {
-      turboRunUpdatedAt = new Date('2026-09-27T00:00:00Z');
-    },
-    tx,
-    approvals,
-    lifecycle,
-    policy,
-    calls,
-    current: () => ({ item, post }),
-  };
-}
+const rewrite = (caption = 'Rewritten caption', jobId?: string) =>
+  world.review.applyRewrites(
+    'run-1',
+    ORG,
+    MEMBER,
+    new Map([['item-1', caption]]),
+    new Map([['post-1', DRAFTED]]),
+    jobId,
+  );
+const expire = (now?: Date) =>
+  world.review.expireAutonomousReviewTurboRun('run-1', ORG, now);
+const grants = () => world.rows('publishApproval');
 
-describe('Autonomous review transaction boundary', () => {
-  it('applies rewrites as edits, invalidates approval, and leaves publication in draft', async () => {
-    const f = fixture();
-    vi.spyOn(f.service, 'getTurboRun').mockResolvedValue({
-      id: 'run-1',
-      items: [],
-    } as unknown as ITurboRunSummary);
-    f.current().item.reviewDecision = ReviewDecision.APPROVED;
-    f.current().post.reviewDecision = PersistedReviewDecision.APPROVED;
-    const realPolicy = new AutonomousPublishPolicyService(
-      asPrismaService(f.tx),
-      f.activityRecorder as unknown as ConstructorParameters<
-        typeof AutonomousPublishPolicyService
-      >[1],
-    );
-    f.policy.recordReviewDecision.mockImplementation((input, transaction) =>
-      realPolicy.recordReviewDecision(input, transaction),
-    );
-    const expectedDate = new Date('2026-09-20T00:00:00Z');
-    await f.service.applyRewrites(
-      'run-1',
-      'org-1',
-      'user-1',
-      new Map([['item-1', 'Rewritten caption']]),
-      new Map([['post-1', expectedDate]]),
-    );
-    expect(f.current().item.caption).toBe('Rewritten caption');
-    expect(f.current().item.reviewDecision).toBe(ReviewDecision.UNSET);
-    expect(f.current().post.reviewDecision).toBeNull();
-    expect(f.tx.turboRunItem.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        update: expect.objectContaining({ reviewDecision: null }),
-      }),
-    );
-    expect(f.tx.agentStrategy.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          policies: expect.objectContaining({
-            publishPolicy: expect.objectContaining({
-              platformStates: expect.objectContaining({
-                instagram: expect.objectContaining({
-                  approvalStreak: 0,
-                  autoPublishEnabled: false,
-                }),
-              }),
-            }),
-          }),
-        }),
-      }),
-    );
-    expect(f.current().item.reviewEvents).toEqual([
+describe('applying a rewrite', () => {
+  it('edits the draft, withdraws its approval and waits for review again', async () => {
+    allowAutoPublish();
+    await approve();
+    post().updatedAt = DRAFTED;
+
+    const summary = await rewrite();
+
+    expect(post()).toMatchObject({
+      description: 'Rewritten caption',
+      reviewDecision: null,
+      reviewVersionPinId: null,
+      targetExecutionState: TargetExecutionState.DRAFT,
+    });
+    expect(grants().map(({ status }) => status)).not.toContain('approved');
+    expect(summary.items[0]).toMatchObject({
+      caption: 'Rewritten caption',
+      reviewDecision: ReviewDecision.UNSET,
+    });
+    expect(summary.items[0]?.versionPinId).toBeUndefined();
+    expect(summary.items[0]?.publishApproval).toBeUndefined();
+    expect(item().reviewEvents).toEqual([
+      expect.objectContaining({ decision: ReviewDecision.APPROVED }),
       expect.objectContaining({
         decision: ReviewDecision.REQUEST_CHANGES,
-        reviewerId: 'user-1',
+        reviewerId: MEMBER,
       }),
     ]);
-    expect(f.policy.recordReviewDecision).toHaveBeenCalledWith(
+    expect(world.row('turboRunItem', 'item-1').reviewDecision).toBeNull();
+    // An edited draft ends the platform's run of clean approvals.
+    expect(platformState()).toMatchObject({
+      approvalStreak: 0,
+      autoPublishEnabled: false,
+    });
+  });
+
+  it('records the rewrite job on the review event', async () => {
+    await rewrite('New', 'job-1');
+
+    expect(item().reviewEvents).toEqual([
       expect.objectContaining({
-        hasRewriteHistory: true,
-        decision: ReviewDecision.REQUEST_CHANGES,
+        feedback: 'Content rewritten',
+        rewriteJobId: 'job-1',
       }),
-      f.tx,
-    );
-    expect(f.approvals.invalidatePost).toHaveBeenCalledWith(
-      'org-1',
-      'post-1',
-      'Content rewritten',
-      'user-1',
-      f.tx,
-    );
-    expect(f.approvals.createForCurrentPost).not.toHaveBeenCalled();
-    expect(f.lifecycle.transition).toHaveBeenCalledWith(
-      expect.objectContaining({
-        nextState: TargetExecutionState.DRAFT,
-        mutation: expect.objectContaining({ description: 'Rewritten caption' }),
-      }),
-      f.tx,
-    );
-  });
-
-  it('allows unrelated run updates after the post snapshot', async () => {
-    const f = fixture();
-    vi.spyOn(f.service, 'getTurboRun').mockResolvedValue({
-      id: 'run-1',
-      items: [],
-    } as unknown as ITurboRunSummary);
-    const versions = new Map([['post-1', f.current().post.updatedAt]]);
-    f.updateUnrelatedTurboRun();
-    await expect(
-      f.service.applyRewrites(
-        'run-1',
-        'org-1',
-        'user-1',
-        new Map([['item-1', 'New']]),
-        versions,
-      ),
-    ).resolves.toMatchObject({ id: 'run-1' });
-    expect(f.current().item.caption).toBe('New');
-    expect(f.tx.$queryRaw).toHaveBeenCalledTimes(2);
-  });
-
-  it('records the rewrite job on the review event in the apply transaction', async () => {
-    const f = fixture();
-    vi.spyOn(f.service, 'getTurboRun').mockResolvedValue({
-      id: 'run-1',
-      items: [],
-    } as unknown as ITurboRunSummary);
-
-    await f.service.applyRewrites(
-      'run-1',
-      'org-1',
-      'user-1',
-      new Map([['item-1', 'New']]),
-      new Map([['post-1', f.current().post.updatedAt]]),
-      'job-1',
-    );
-
-    expect(f.current().item.reviewEvents?.at(-1)).toMatchObject({
-      feedback: 'Content rewritten',
-      rewriteJobId: 'job-1',
-    });
-    expect(f.tx.turboRunItem.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        update: expect.objectContaining({
-          data: expect.objectContaining({
-            reviewEvents: expect.arrayContaining([
-              expect.objectContaining({ rewriteJobId: 'job-1' }),
-            ]),
-          }),
-        }),
-      }),
-    );
-  });
-
-  it('rejects a rewrite when rejection skips the item before the apply lock', async () => {
-    const f = fixture();
-    const versions = new Map([['post-1', f.current().post.updatedAt]]);
-    f.current().item.status = TurboRunItemStatus.SKIPPED;
-    f.current().item.reviewDecision = ReviewDecision.REJECTED;
-    await expect(
-      f.service.applyRewrites(
-        'run-1',
-        'org-1',
-        'user-1',
-        new Map([['item-1', 'New']]),
-        versions,
-      ),
-    ).rejects.toBeInstanceOf(ConflictException);
-    expect(f.current().item.caption).toBe('Caption');
-    expect(f.lifecycle.transition).not.toHaveBeenCalled();
-    expect(f.tx.turboRun.updateMany).not.toHaveBeenCalled();
-    expect(f.approvals.invalidatePost).not.toHaveBeenCalled();
-  });
-
-  it('allows an intentional rewrite of an approved completed item', async () => {
-    const f = fixture();
-    f.current().item.reviewDecision = ReviewDecision.APPROVED;
-    vi.spyOn(f.service, 'getTurboRun').mockResolvedValue({
-      id: 'run-1',
-      items: [],
-    } as unknown as ITurboRunSummary);
-    await f.service.applyRewrites(
-      'run-1',
-      'org-1',
-      'user-1',
-      new Map([['item-1', 'New']]),
-      new Map([['post-1', f.current().post.updatedAt]]),
-    );
-    expect(f.current().item.caption).toBe('New');
-    expect(f.current().item.reviewDecision).toBe(ReviewDecision.UNSET);
-  });
-
-  it('returns 409 when a selected post changes after the snapshot', async () => {
-    const f = fixture();
-    const versions = new Map([['post-1', f.current().post.updatedAt]]);
-    f.current().post.updatedAt = new Date('2026-09-27T00:00:00Z');
-    await expect(
-      f.service.applyRewrites(
-        'run-1',
-        'org-1',
-        'user-1',
-        new Map([['item-1', 'New']]),
-        versions,
-      ),
-    ).rejects.toMatchObject({
-      constructor: ConflictException,
-      status: 409,
-    });
-    expect(f.lifecycle.transition).not.toHaveBeenCalled();
-    expect(f.tx.turboRun.updateMany).not.toHaveBeenCalled();
-    expect(f.approvals.invalidatePost).not.toHaveBeenCalled();
-    expect(f.policy.recordReviewDecision).not.toHaveBeenCalled();
-  });
-
-  it('expires a pending draft without ever creating a publish grant', async () => {
-    const f = fixture();
-    expect(
-      await f.service.expireAutonomousReviewTurboRun('run-1', 'org-1'),
-    ).toEqual(['post-1']);
-    expect(f.calls.slice(0, 2)).toEqual(['lock', 'read']);
-    expect(f.approvals.createForCurrentPost).not.toHaveBeenCalled();
-    // The sweep reads only the review window, never the publish gate (#7339).
-    expect(f.policy.resolveForPost).not.toHaveBeenCalled();
-    expect(f.policy.resolveReviewTimeoutHours).toHaveBeenCalledWith(
-      'org-1',
-      expect.anything(),
-      f.tx,
-    );
-    expect(f.approvals.invalidatePost.mock.calls[0]?.[4]).toBe(f.tx);
-    expect(f.current().post).toMatchObject({
-      isDeleted: true,
-      targetExecutionState: TargetExecutionState.CANCELLED,
-    });
-    expect(f.current().item.reviewFeedback).toContain('expired');
-    expect(buildAgentReviewActivity).toHaveBeenCalledWith(
-      f.tx,
-      expect.objectContaining({ expired: true, postId: 'post-1' }),
-    );
-    // Recorded inside the run transaction, so it commits with the expiry.
-    expect(f.activityRecorder.recordInTransaction).toHaveBeenCalledWith(
-      f.tx,
-      reviewActivity,
-    );
-  });
-  it('preserves interactive drafts without an autonomous origin and respects a configured review window', async () => {
-    const interactive = fixture();
-    interactive.current().post.agentStrategyId = '';
-    expect(
-      await interactive.service.expireAutonomousReviewTurboRun(
-        'run-1',
-        'org-1',
-        new Date('2026-09-24T00:00:00Z'),
-      ),
-    ).toEqual([]);
-    expect(interactive.lifecycle.transition).not.toHaveBeenCalled();
-    const delayed = fixture();
-    delayed.policy.resolveReviewTimeoutHours.mockResolvedValue(168);
-    expect(
-      await delayed.service.expireAutonomousReviewTurboRun(
-        'run-1',
-        'org-1',
-        new Date('2026-09-24T00:00:00Z'),
-      ),
-    ).toEqual([]);
-    expect(delayed.lifecycle.transition).not.toHaveBeenCalled();
-  });
-
-  it('expiration winning the lock makes a racing approval a replay without a grant', async () => {
-    const f = fixture();
-    await Promise.all([
-      f.service.expireAutonomousReviewTurboRun('run-1', 'org-1'),
-      f.service.approveItems('run-1', ['item-1'], 'org-1', 'user-1'),
-    ]);
-    expect(f.approvals.createForCurrentPost).not.toHaveBeenCalled();
-    expect(f.current().post.targetExecutionState).toBe(
-      TargetExecutionState.CANCELLED,
-    );
-  });
-  it('approval winning the lock prevents expiry and repeated approval cannot mint another grant', async () => {
-    const f = fixture();
-    await Promise.all([
-      f.service.approveItems('run-1', ['item-1'], 'org-1', 'user-1'),
-      f.service.expireAutonomousReviewTurboRun('run-1', 'org-1'),
-    ]);
-    await f.service.approveItems('run-1', ['item-1'], 'org-1', 'user-1');
-    expect(f.approvals.createForCurrentPost).toHaveBeenCalledTimes(1);
-    expect(f.policy.recordReviewDecision).toHaveBeenCalledTimes(1);
-    expect(f.approvals.invalidatePost).not.toHaveBeenCalled();
-    expect(f.current().post.targetExecutionState).toBe(
-      TargetExecutionState.SCHEDULED,
-    );
-  });
-  it('rejects callbacks for a prior post version before any grant or rejection', async () => {
-    const f = fixture();
-    const stale = { 'post-1': '2026-09-19T00:00:00.000Z' };
-    await expect(
-      f.service.approveItems(
-        'run-1',
-        ['item-1'],
-        'org-1',
-        'user-1',
-        false,
-        stale,
-      ),
-    ).rejects.toThrow('older draft version');
-    await expect(
-      f.service.rejectItems(
-        'run-1',
-        ['item-1'],
-        'org-1',
-        undefined,
-        'user-1',
-        stale,
-      ),
-    ).rejects.toThrow('older draft version');
-    expect(f.approvals.createForCurrentPost).not.toHaveBeenCalled();
-    expect(f.approvals.invalidatePost).not.toHaveBeenCalled();
-  });
-
-  it('rejects a callback retargeted to a different post or an item without a post', async () => {
-    const f = fixture();
-    const expected = { 'original-post': '2026-09-20T00:00:00.000Z' };
-    await expect(
-      f.service.approveItems(
-        'run-1',
-        ['item-1'],
-        'org-1',
-        'user-1',
-        false,
-        expected,
-      ),
-    ).rejects.toThrow('expected draft');
-    await expect(
-      f.service.rejectItems(
-        'run-1',
-        ['item-1'],
-        'org-1',
-        undefined,
-        'user-1',
-        expected,
-      ),
-    ).rejects.toThrow('expected draft');
-    delete f.current().item.postId;
-    await expect(
-      f.service.approveItems(
-        'run-1',
-        ['item-1'],
-        'org-1',
-        'user-1',
-        false,
-        expected,
-      ),
-    ).rejects.toThrow('expected draft');
-    expect(f.approvals.createForCurrentPost).not.toHaveBeenCalled();
-    expect(f.lifecycle.transition).not.toHaveBeenCalled();
-  });
-
-  it('denies autonomous approval inside the transaction even when invoked directly', async () => {
-    const f = fixture();
-    await expect(
-      f.service.approveItems('run-1', ['item-1'], 'org-1', 'user-1', true),
-    ).rejects.toThrow('explicit policy');
-    expect(f.approvals.createForCurrentPost).not.toHaveBeenCalled();
-    expect(f.policy.recordReviewDecision).not.toHaveBeenCalled();
-  });
-  it('does not count machine approval toward human graduation', async () => {
-    const f = fixture();
-    f.policy.resolveForPost.mockResolvedValue({
-      reviewTimeoutHours: 24,
-      result: { decision: AgentPublishDecision.PERMITTED },
-    });
-    await f.service.approveItems('run-1', ['item-1'], 'org-1', 'user-1', true);
-    expect(f.approvals.createForCurrentPost).toHaveBeenCalledTimes(1);
-    expect(f.policy.recordReviewDecision).not.toHaveBeenCalled();
-  });
-  it('judges the brand Policy before the transaction, then again inside it', async () => {
-    const f = fixture();
-    f.policy.resolveForPost.mockResolvedValue({
-      reviewTimeoutHours: 24,
-      result: { decision: AgentPublishDecision.PERMITTED },
-    });
-    await f.service.approveItems('run-1', ['item-1'], 'org-1', 'user-1', true);
-    expect(f.policy.resolveForPost.mock.calls).toEqual([
-      [expect.objectContaining({ organizationId: 'org-1', postId: 'post-1' })],
-      [expect.objectContaining({ postId: 'post-1' }), f.tx],
     ]);
   });
-  it('evaluates the brand Policy caps and schedules the post in the same transaction (#7458)', async () => {
-    const f = fixture();
-    f.policy.resolveForPost.mockResolvedValue({
-      reviewTimeoutHours: 24,
-      result: { decision: AgentPublishDecision.PERMITTED },
-    });
-    await f.service.approveItems('run-1', ['item-1'], 'org-1', 'user-1', true);
-    // The evaluation that counts the caps takes the brand lock in this
-    // transaction, which stays open until the SCHEDULED write commits.
-    expect(f.policy.resolveForPost.mock.calls).toContainEqual([
-      expect.objectContaining({ postId: 'post-1' }),
-      f.tx,
-    ]);
-    expect(f.lifecycle.transition).toHaveBeenCalledWith(
-      expect.objectContaining({ nextState: TargetExecutionState.SCHEDULED }),
-      f.tx,
-    );
-    expect(f.approvals.createForCurrentPost).toHaveBeenCalledWith(
-      expect.objectContaining({ transaction: f.tx }),
-    );
+
+  it('is not put off by other changes to the run', async () => {
+    world.row('turboRun', 'run-1').updatedAt = new Date();
+
+    await rewrite('New');
+
+    expect(item().caption).toBe('New');
+  });
+
+  it.each([
+    [
+      'the item was rejected meanwhile',
+      () => {
+        Object.assign(world.row('turboRunItem', 'item-1'), {
+          data: { ...item(), status: TurboRunItemStatus.SKIPPED },
+        });
+      },
+    ],
+    ['the post changed meanwhile', () => (post().updatedAt = new Date())],
+    ['the post is gone', () => (post().isDeleted = true)],
+    [
+      'the post moved on while it was rewritten',
+      () => {
+        world.world.onQuery = (statement, args) => {
+          const data = args.data as Record<string, unknown> | undefined;
+          if (statement === 'post.updateMany' && data?.description)
+            post().updatedAt = new Date(0);
+        };
+      },
+    ],
+  ])('refuses with a conflict when %s', async (_label, arrange) => {
+    arrange();
+
+    await expect(rewrite()).rejects.toThrow(ConflictException);
+
+    expect(post().description).toBe('Caption');
+    expect(item().caption).toBe('Caption');
+    expect(platformState().approvalStreak).toBe(4);
   });
 });
 
-describe('Approving a draft whose planned time has passed', () => {
-  const minutesAgo = (minutes: number) =>
-    new Date(Date.now() - minutes * 60_000).toISOString();
-  const approve = (f: ReturnType<typeof fixture>, scheduledDate?: string) =>
-    f.service.approveItems(
-      'run-1',
-      ['item-1'],
-      'org-1',
-      'user-1',
-      false,
-      undefined,
-      scheduledDate,
+describe('expiring a draft nobody reviewed', () => {
+  it('cancels it and tells the owner, without ever granting a publish', async () => {
+    expect(await expire()).toEqual(['post-1']);
+
+    expect(world.statements.indexOf('tx:turboRun.findFirst')).toBe(0);
+    expect(grants()).toEqual([]);
+    expect(post()).toMatchObject({
+      isDeleted: true,
+      targetExecutionState: TargetExecutionState.CANCELLED,
+    });
+    expect(item()).toMatchObject({
+      reviewDecision: ReviewDecision.REJECTED,
+      reviewFeedback: expect.stringContaining('expired'),
+      status: TurboRunItemStatus.SKIPPED,
+    });
+    expect(world.rows('activity').map(({ entityId }) => entityId)).toContain(
+      'post-1',
     );
-
-  it('refuses it without a new date, and schedules nothing', async () => {
-    const f = fixture();
-    f.current().item.scheduledDate = minutesAgo(90);
-
-    await expect(approve(f)).rejects.toThrow(
-      'The planned time of this draft has passed.',
-    );
-
-    expect(f.approvals.createForCurrentPost).not.toHaveBeenCalled();
-    expect(f.lifecycle.transition).not.toHaveBeenCalled();
-    expect(f.current().item.reviewDecision).toBe(ReviewDecision.UNSET);
+    expect(world.rows('notificationDelivery').length).toBeGreaterThan(0);
   });
 
-  it('moves the post and its thread to the new date before it is scheduled', async () => {
-    const f = fixture();
-    f.current().item.scheduledDate = minutesAgo(90);
+  it('leaves a draft no agent or persona wrote', async () => {
+    post().agentStrategyId = null;
 
-    await approve(f, '2099-10-01T09:00:00+02:00');
+    expect(await expire()).toEqual([]);
+    expect(post().targetExecutionState).toBe(TargetExecutionState.DRAFT);
+  });
 
-    expect(f.tx.post.updateMany).toHaveBeenCalledWith({
-      data: { scheduledDate: new Date('2099-10-01T07:00:00.000Z') },
-      where: expect.objectContaining({
-        OR: [{ id: { in: ['post-1'] } }, { parentId: { in: ['post-1'] } }],
-        organizationId: 'org-1',
-        targetExecutionState: TargetExecutionState.DRAFT,
-      }),
+  it('waits as long as the strategy allows', async () => {
+    const policies = world.row('agentStrategy', 'strategy-1').policies as {
+      publishPolicy: Record<string, unknown>;
+    };
+    policies.publishPolicy.reviewTimeoutHours = 168;
+    const hoursLater = (hours: number) =>
+      new Date(DRAFTED.getTime() + hours * 3_600_000);
+
+    expect(await expire(hoursLater(167))).toEqual([]);
+    expect(await expire(hoursLater(168))).toEqual(['post-1']);
+  });
+
+  it.each([
+    ['a decided item', () => (item().reviewDecision = 'approved')],
+    ['a decided post', () => (post().reviewDecision = 'APPROVED')],
+  ])('leaves %s', async (_label, arrange) => {
+    arrange();
+
+    expect(await expire()).toEqual([]);
+    expect(post().isDeleted).toBe(false);
+  });
+
+  it('makes an approval that arrives after it grant nothing', async () => {
+    await Promise.all([expire(), approve()]);
+
+    expect(grants()).toEqual([]);
+    expect(post().targetExecutionState).toBe(TargetExecutionState.CANCELLED);
+  });
+
+  it('cannot undo an approval that got there first, which grants once', async () => {
+    await Promise.all([approve(), expire()]);
+    await approve();
+
+    expect(grants()).toHaveLength(1);
+    expect(platformState().approvalStreak).toBe(5);
+    expect(post().targetExecutionState).toBe(TargetExecutionState.SCHEDULED);
+  });
+});
+
+describe('a decision made from a message', () => {
+  const reject = (expected: Record<string, string>) =>
+    world.review.rejectItems(
+      'run-1',
+      ['item-1'],
+      ORG,
+      undefined,
+      MEMBER,
+      expected,
+    );
+  const untouched = () => {
+    expect(grants()).toEqual([]);
+    expect(post().targetExecutionState).toBe(TargetExecutionState.DRAFT);
+    expect(item().reviewDecision).toBeUndefined();
+  };
+
+  it('refuses a selection naming an item the reviewer was not shown', async () => {
+    const expected = { 'post-1': DRAFTED.toISOString() };
+
+    await expect(
+      world.review.approveItems(
+        'run-1',
+        ['item-1', 'missing'],
+        ORG,
+        MEMBER,
+        false,
+        expected,
+      ),
+    ).rejects.toThrow('no longer refers');
+    untouched();
+  });
+
+  it('refuses an older version of the draft', async () => {
+    const expected = { 'post-1': '2026-09-19T00:00:00.000Z' };
+
+    await expect(approve({ expected })).rejects.toThrow('older draft version');
+    await expect(reject(expected)).rejects.toThrow('older draft version');
+    untouched();
+  });
+
+  it.each([
+    ['another post', () => {}, { 'original-post': DRAFTED.toISOString() }],
+    ['an item with no post', () => delete item().postId, SEEN],
+  ])('refuses one that now points at %s', async (_label, arrange, expected) => {
+    arrange();
+
+    await expect(approve({ expected })).rejects.toThrow('expected draft');
+    await expect(reject(expected)).rejects.toThrow('expected draft');
+    untouched();
+  });
+
+  it('applies to the version the reviewer saw', async () => {
+    await approve({ expected: SEEN });
+
+    expect(post().targetExecutionState).toBe(TargetExecutionState.SCHEDULED);
+  });
+});
+
+describe('approving without a person', () => {
+  const unattended = () => approve({ isAutonomous: true });
+
+  it('is refused unless the brand policy permits it', async () => {
+    await expect(unattended()).rejects.toThrow('explicit policy');
+
+    expect(grants()).toEqual([]);
+    expect(post().targetExecutionState).toBe(TargetExecutionState.DRAFT);
+  });
+
+  it.each([
+    ['a destination', () => (post().credentialId = null)],
+    ['a schedule', () => delete item().scheduledDate],
+  ])('is refused without %s', async (_label, arrange) => {
+    allowAutoPublish();
+    arrange();
+
+    await expect(unattended()).rejects.toThrow('explicit policy');
+    expect(grants()).toEqual([]);
+  });
+
+  it('decides again inside the transaction that schedules the post', async () => {
+    allowAutoPublish();
+
+    await unattended();
+
+    // The first reading is the judge's, before any lock is held (#7458).
+    const reads = world.statements.filter((statement) =>
+      statement.endsWith('agentStrategy.findFirst'),
+    );
+    expect(reads[0]).toBe('agentStrategy.findFirst');
+    expect(reads).toContain('tx:agentStrategy.findFirst');
+    expect(grants()).toHaveLength(1);
+    expect(post().targetExecutionState).toBe(TargetExecutionState.SCHEDULED);
+  });
+
+  it('refuses when the permission is withdrawn before the transaction', async () => {
+    allowAutoPublish();
+    world.world.onReviewLock = () => {
+      world.row('brand', BRAND).agentConfig = {};
+    };
+
+    await expect(unattended()).rejects.toThrow('explicit policy');
+    expect(grants()).toEqual([]);
+  });
+
+  it("does not count toward the platform's human approvals", async () => {
+    allowAutoPublish();
+
+    await unattended();
+
+    expect(platformState().approvalStreak).toBe(4);
+  });
+});
+
+describe('approving a draft whose planned time has passed', () => {
+  const minutesAgo = (minutes: number) =>
+    new Date(Date.now() - minutes * 60_000);
+  const planned = (minutes: number) => {
+    item().scheduledDate = minutesAgo(minutes).toISOString();
+    post().scheduledDate = minutesAgo(minutes);
+  };
+
+  it('is refused without a new date, and schedules nothing', async () => {
+    planned(90);
+
+    await expect(approve()).rejects.toThrow(
+      'The planned time of this draft has passed.',
+    );
+    expect(grants()).toEqual([]);
+    expect(item().reviewDecision).toBeUndefined();
+  });
+
+  it('moves the post and its thread to the new date before approving', async () => {
+    planned(90);
+    world.seedPost('reply', { parentId: 'post-1' });
+
+    await approve({ scheduledDate: '2099-10-01T09:00:00+02:00' });
+
+    const moved = new Date('2099-10-01T07:00:00.000Z');
+    expect(post()).toMatchObject({
+      scheduledDate: moved,
+      targetExecutionState: TargetExecutionState.SCHEDULED,
     });
-    expect(f.tx.post.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
-      f.approvals.createForCurrentPost.mock.invocationCallOrder[0] ?? 0,
-    );
-    expect(f.current().item.scheduledDate).toBe('2099-10-01T07:00:00.000Z');
-    expect(f.current().post.targetExecutionState).toBe(
-      TargetExecutionState.SCHEDULED,
-    );
+    expect(world.row('post', 'reply').scheduledDate).toEqual(moved);
+    expect(item().scheduledDate).toBe(moved.toISOString());
+    expect(grants()).toHaveLength(1);
   });
 
   it('refuses a new date that has passed as well', async () => {
-    const f = fixture();
-
-    await expect(approve(f, minutesAgo(90))).rejects.toThrow(
-      'Pick a date that has not passed yet.',
-    );
-    expect(f.tx.post.updateMany).not.toHaveBeenCalled();
+    await expect(
+      approve({ scheduledDate: minutesAgo(90).toISOString() }),
+    ).rejects.toThrow('Pick a date that has not passed yet.');
+    expect(post().scheduledDate).toEqual(new Date(LATER));
   });
 
   it('goes by the post when it was moved after the draft was written', async () => {
-    const f = fixture();
-    f.current().item.scheduledDate = minutesAgo(90);
-    f.current().post.scheduledDate = new Date('2099-10-01T07:00:00.000Z');
+    item().scheduledDate = minutesAgo(90).toISOString();
 
-    await approve(f);
+    await approve();
 
-    expect(f.current().post.targetExecutionState).toBe(
-      TargetExecutionState.SCHEDULED,
-    );
+    expect(post().targetExecutionState).toBe(TargetExecutionState.SCHEDULED);
   });
 
-  it('still accepts a draft that came due while it was being decided', async () => {
-    const f = fixture();
-    f.current().item.scheduledDate = minutesAgo(1);
+  it('accepts a draft that came due while it was being decided', async () => {
+    planned(1);
 
-    await approve(f);
+    await approve();
 
-    expect(f.current().item.reviewDecision).toBe(ReviewDecision.APPROVED);
+    expect(item().reviewDecision).toBe(ReviewDecision.APPROVED);
   });
 });
