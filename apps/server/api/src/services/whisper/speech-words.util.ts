@@ -33,7 +33,7 @@ export function splitSpeechWords(text: string): string[] {
 }
 
 /** Shares a stretch of speech between words, longer words taking longer. */
-function spreadWords(
+export function spreadWords(
   words: readonly string[],
   startSeconds: number,
   endSeconds: number,
@@ -58,7 +58,10 @@ function spreadWords(
  * timed neighbours. Returns nothing when no word is timed, which is what it
  * sends for a language it has no alignment model for.
  */
-export function readAlignedWords(segments: unknown): SpeechWord[] | undefined {
+export function readAlignedWords(
+  segments: unknown,
+  speechStart = 0,
+): SpeechWord[] | undefined {
   if (!Array.isArray(segments)) return undefined;
   const words: PartlyTimedWord[] = [];
   let speechEnd = 0;
@@ -90,7 +93,11 @@ export function readAlignedWords(segments: unknown): SpeechWord[] | undefined {
       continue;
     }
     timed.push(
-      ...spreadWords(untimed, timed.at(-1)?.endSeconds ?? 0, startSeconds),
+      ...spreadWords(
+        untimed,
+        timed.at(-1)?.endSeconds ?? speechStart,
+        startSeconds,
+      ),
       {
         endSeconds: round(endSeconds),
         startSeconds: round(startSeconds),
@@ -101,7 +108,7 @@ export function readAlignedWords(segments: unknown): SpeechWord[] | undefined {
   }
   return [
     ...timed,
-    ...spreadWords(untimed, timed.at(-1)?.endSeconds ?? 0, speechEnd),
+    ...spreadWords(untimed, timed.at(-1)?.endSeconds ?? speechStart, speechEnd),
   ];
 }
 
