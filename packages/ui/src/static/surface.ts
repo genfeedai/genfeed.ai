@@ -38,6 +38,7 @@ const darkThemeVariables = staticSurfaceThemeVariables('dark');
 export const staticSurfaceClassNames = {
   badge: 'gf-badge',
   button: 'gf-button',
+  buttonGhost: 'gf-button gf-button-ghost',
   buttonPrimary: 'gf-button gf-button-primary',
   buttonSecondary: 'gf-button gf-button-secondary',
   card: 'gf-card',
@@ -71,10 +72,8 @@ ${lightThemeVariables}
   --gf-radius-md: ${radiusTokens.md};
   --gf-radius-lg: ${radiusTokens.lg};
   --gf-radius-xl: ${radiusTokens.xl};
-  /* Single knob for the editorial "sharp border" surface language of the
-     HTML-only pages. Raise to a token (e.g. ${radiusTokens.xs}) to soften every
-     surface at once. */
-  --gf-surface-radius: ${radiusTokens.none};
+  /* Single knob: the product's control radius on every HTML-only surface. */
+  --gf-surface-radius: ${radiusTokens.md};
   --gf-shadow-border: inset 0 0 0 1px var(--gf-border);
   --gf-shadow-border-strong: inset 0 0 0 1px var(--gf-border-strong);
 }
@@ -189,19 +188,18 @@ ${darkThemeVariables}
 }
 .gf-button {
   display: inline-flex;
-  min-height: 32px;
+  min-height: 40px;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   border: 1px solid var(--gf-border-strong);
   border-radius: var(--gf-surface-radius);
   background: transparent;
   color: var(--gf-text-primary);
-  padding: 0 14px;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 14px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  padding: 0 18px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
   white-space: nowrap;
   transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
 }
@@ -223,6 +221,17 @@ ${darkThemeVariables}
   background: var(--gf-bg-secondary);
   color: var(--gf-text-secondary);
 }
+.gf-button-ghost {
+  min-height: 32px;
+  border-color: transparent;
+  color: var(--gf-text-muted);
+  padding: 0 10px;
+  font-size: 12px;
+}
+.gf-button-ghost:hover {
+  border-color: transparent;
+  color: var(--gf-text-primary);
+}
 .gf-badge,
 .gf-chip {
   display: inline-flex;
@@ -231,23 +240,17 @@ ${darkThemeVariables}
   border-radius: var(--gf-surface-radius);
   background: var(--gf-fill-subtle);
   color: var(--gf-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 14px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
 }
 .gf-badge {
-  padding: 5px 8px;
+  padding: 3px 8px;
 }
 .gf-chip {
   gap: 7px;
   padding: 6px 8px;
   color: var(--gf-text-secondary);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
 }
 .gf-inline-code,
 .gf-code-block {
