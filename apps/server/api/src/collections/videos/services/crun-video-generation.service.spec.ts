@@ -1,284 +1,353 @@
-import { noCharacterAdmission } from '@api/collections/personas/utils/character-admission.util';
+import { NOW } from '@api/collections/credits/services/credits.world.testing';
 import { CreateVideoDto } from '@api/collections/videos/dto/create-video.dto';
-import { CrunVideoGenerationService } from '@api/collections/videos/services/crun-video-generation.service';
-import { CrunVideoInputService } from '@api/collections/videos/services/crun-video-input.service';
 import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
-import { mediaGenerationReceiptsStub } from '@api/shared/testing/media-generation-receipts.stub';
-import { MetadataExtension } from '@genfeedai/contracts';
+import {
+  BRAND_ID,
+  type CrunWorld,
+  createCrunWorld,
+  FOLDER_ID,
+  KLING,
+  ORG_ID,
+  USER_ID,
+  VEO,
+} from '@api/services/integrations/crun/crun.world.testing';
+import type { Row } from '@api/shared/testing/in-memory-tables';
 import { VideoGenerationSerializer } from '@genfeedai/serializers';
 
-const brand = '12345678-1234-4234-8234-123456789abc';
-const folder = 'abcdef12-1234-4234-8234-123456789abc';
-const user = { userId: brand, organizationId: folder, brandId: brand };
-const intent = {
-  model: 'crun/kling/v2-5-turbo-pro',
-  text: 'A bird',
-  crunControls: { contractVersion: 'reviewed', guidanceScale: 0 },
-  crunQuoteId: 'frozen',
-};
-function fixture() {
-  const input = new CrunVideoInputService(
-    {} as never,
-    {} as never,
-    {} as never,
-    {} as never,
-    {} as never,
-    {} as never,
-    {} as never,
-    {
-      resolveCharacterReferences: vi
-        .fn()
-        .mockResolvedValue(noCharacterAdmission()),
-    } as never,
-  );
-  const preview = {
-    preview: vi.fn(),
-    consume: vi.fn().mockResolvedValue({
-      kind: 'replay',
-      ingredientIds: ['first', 'second'],
-    }),
-    assertCurrent: vi.fn(),
-  };
-  const tasks = { submit: vi.fn(), prepareRows: vi.fn() };
-  const shared = { createMediaDocuments: vi.fn() };
-  const prisma = {
-    model: { findFirst: vi.fn() },
-    prompt: { findFirst: vi.fn() },
-  };
-  const service = new CrunVideoGenerationService(
-    preview as never,
-    input,
-    tasks as never,
-    {} as never,
-    {} as never,
-    shared as never,
-    {} as never,
-    {
-      findOne: vi.fn().mockResolvedValue({ id: 'first', category: 'VIDEO' }),
-    } as never,
-    prisma as never,
-    {} as never,
-    mediaGenerationReceiptsStub(),
-  );
-  return { service, preview, tasks, shared, prisma };
-}
-async function dtoFrom(body: unknown): Promise<CreateVideoDto> {
-  return (await new ValidationPipe().transform(body, {
-    type: 'body',
+vi.unmock('@genfeedai/prisma');
+vi.mock('@genfeedai/config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@genfeedai/config')>()),
+  usesMeteredCredits: () => true,
+}));
+
+const START = '55555555-5555-4555-8555-555555555555';
+const END = '66666666-6666-4666-8666-666666666666';
+
+const dtoFrom = async (body: unknown): Promise<CreateVideoDto> =>
+  (await new ValidationPipe().transform(body, {
     metatype: CreateVideoDto,
+    type: 'body',
   })) as CreateVideoDto;
-}
-describe('Crun original HTTP video intent', () => {
-  it.each([false, true])(
-    'decodes the real serializer and preserves aliases/zero with JSON API=%s',
-    async (jsonApi) => {
-      const f = fixture();
-      const values = { ...intent, brand, folder, waitForCompletion: false };
-      const body: unknown = jsonApi
-        ? JSON.parse(
-            JSON.stringify(VideoGenerationSerializer.serialize(values)),
-          )
-        : values;
-      if (jsonApi)
-        expect(body).not.toHaveProperty('data.attributes.generationEntry');
-      const dto = await dtoFrom(body);
-      const result = await f.service.generate(user as never, dto, {
-        body,
-      } as never);
-      expect(f.preview.consume).toHaveBeenCalledWith(
-        expect.objectContaining({
-          brandId: brand,
-          folderId: folder,
-          crunControls: { contractVersion: 'reviewed', guidanceScale: 0 },
-        }),
-        'frozen',
-        user,
-      );
-      expect(result.data).toMatchObject({
-        attributes: { pendingIngredientIds: ['first', 'second'] },
-      });
-      expect(f.preview.preview).not.toHaveBeenCalled();
-      expect(f.tasks.submit).not.toHaveBeenCalled();
-    },
-  );
-  it.each([false, true])(
-    'rejects response-only generation entry metadata before preparation with JSON API=%s',
-    async (jsonApi) => {
-      const f = fixture();
-      const values = {
-        ...intent,
-        generationEntry: { channel: 'api', attribution: 'server_verified' },
-      };
-      const body: unknown = jsonApi
-        ? JSON.parse(
-            JSON.stringify(VideoGenerationSerializer.serialize(values)),
-          )
-        : values;
-      expect(body).toHaveProperty(
-        jsonApi ? 'data.attributes.generationEntry' : 'generationEntry',
-        values.generationEntry,
-      );
-      const dto = await dtoFrom(body);
-      expect(dto).not.toHaveProperty('generationEntry');
-      await expect(
-        f.service.generate(user as never, dto, { body } as never),
-      ).rejects.toMatchObject({ response: { code: 'CRUN_INVALID_INPUT' } });
-      expect(f.preview.preview).not.toHaveBeenCalled();
-      expect(f.preview.consume).not.toHaveBeenCalled();
-      expect(f.prisma.model.findFirst).not.toHaveBeenCalled();
-      expect(f.prisma.prompt.findFirst).not.toHaveBeenCalled();
-      expect(f.tasks.prepareRows).not.toHaveBeenCalled();
-      expect(f.tasks.submit).not.toHaveBeenCalled();
-      expect(f.shared.createMediaDocuments).not.toHaveBeenCalled();
-    },
-  );
-  it('rejects a root key silently removed by the real DTO pipe before any preparation', async () => {
-    const f = fixture();
-    const body = { ...intent, unreviewed: true };
-    const dto = await dtoFrom(body);
-    expect(dto).not.toHaveProperty('unreviewed');
-    await expect(
-      f.service.generate(user as never, dto, { body } as never),
-    ).rejects.toMatchObject({ response: { code: 'CRUN_INVALID_INPUT' } });
-    expect(f.preview.consume).not.toHaveBeenCalled();
-    expect(f.prisma.model.findFirst).not.toHaveBeenCalled();
-    expect(f.shared.createMediaDocuments).not.toHaveBeenCalled();
+
+const asJsonApi = (values: Row): Row =>
+  JSON.parse(JSON.stringify(VideoGenerationSerializer.serialize(values)));
+
+describe('CrunVideoGenerationService.generate', () => {
+  let world: CrunWorld;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    world = createCrunWorld();
   });
-  it('rejects a nested key stripped by the real controls DTO', async () => {
-    const f = fixture();
-    const body = {
-      ...intent,
-      crunControls: { ...intent.crunControls, audio: true },
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const quote = async (extra: Row = {}) => {
+    const intent = world.videoIntent(extra);
+    const quoted = await world.videoPreview.preview(intent, world.user);
+    return { ...intent, crunQuoteId: quoted.quoteId };
+  };
+  /** A call the way the route makes it: the raw body and its piped DTO. */
+  const post = async (body: Row, extra: Row = {}) =>
+    world.videos.generate(
+      world.user,
+      await dtoFrom(body),
+      world.request({ body, ...extra }),
+    );
+  const column = (table: string, name: string) =>
+    world.rows(table).map((row) => row[name]);
+  const attributes = (response: { data?: unknown }) =>
+    (response.data as { attributes: Row }).attributes;
+  const creationInput = () => world.creations()[0].input.input as Row;
+  /** A quote for the intent, and the check that a refusal left it unused. */
+  const quoteToKeep = async () => {
+    const sent = await quote({ folderId: FOLDER_ID });
+    const callCount = world.calls.length;
+    return {
+      sent,
+      expectUntouched: () => {
+        expect(world.calls).toHaveLength(callCount);
+        expect(world.rows('ingredient')).toEqual([]);
+        expect(world.rows('creditReservation')).toEqual([]);
+        expect(world.wallet.heldAmount).toBe(0);
+        expect(
+          [...world.cached.keys()].filter((key) => key.includes(':consumed')),
+        ).toEqual([]);
+      },
     };
-    const dto = await dtoFrom(body);
-    expect(dto.crunControls).not.toHaveProperty('audio');
-    await expect(
-      f.service.generate(user as never, dto, { body } as never),
-    ).rejects.toMatchObject({ response: { code: 'CRUN_INVALID_INPUT' } });
-    expect(f.preview.consume).not.toHaveBeenCalled();
-  });
-  it.each(['brand', 'brandId', 'folder', 'folderId'])(
-    'rejects every malformed supplied %s even alongside a valid counterpart',
-    async (key) => {
-      for (const invalid of [null, false, 0, '', '  ', [], {}]) {
-        const f = fixture();
-        const body = {
-          ...intent,
-          brandId: brand,
-          brand,
-          folderId: folder,
-          folder,
-          [key]: invalid,
-        };
-        const dto = await dtoFrom(intent);
-        await expect(
-          f.service.generate(user as never, dto, { body } as never),
-        ).rejects.toMatchObject({ response: { code: 'CRUN_INVALID_INPUT' } });
-        expect(f.preview.consume).not.toHaveBeenCalled();
-        expect(f.prisma.prompt.findFirst).not.toHaveBeenCalled();
-        expect(f.prisma.model.findFirst).not.toHaveBeenCalled();
-      }
-    },
-  );
+  };
+  const refusal = { response: { code: 'CRUN_INVALID_INPUT' } };
+
   it.each([
-    null,
-    [],
-    { ...intent, brandId: brand, brand: folder },
-    { ...intent, folderId: folder, folder: brand },
-    { ...intent, model: 'crun/google/veo3-1-fast-t2v' },
-    { ...intent, crunQuoteId: '' },
-    { ...intent, crunQuoteId: 0 },
-    { ...intent, waitForCompletion: true },
-    { data: { type: 'image', attributes: intent } },
-    { data: { type: 'video', attributes: intent, relationships: {} } },
-    { data: { type: 'video', attributes: intent }, included: [] },
-    { data: { type: 'video', attributes: intent, id: 0 } },
+    ['plain', (values: Row) => values],
+    ['JSON:API', asJsonApi],
   ])(
-    'denies malformed original bodies without consuming a quote: %j',
-    async (body) => {
-      const f = fixture();
-      const dto = await dtoFrom(intent);
-      await expect(
-        f.service.generate(user as never, dto, { body } as never),
-      ).rejects.toMatchObject({ response: { code: 'CRUN_INVALID_INPUT' } });
-      expect(f.preview.consume).not.toHaveBeenCalled();
-      expect(f.shared.createMediaDocuments).not.toHaveBeenCalled();
+    'generates from a %s body that names brand and folder by their aliases and asks for zero guidance',
+    async (_format, encode) => {
+      const crunControls = {
+        contractVersion: world.version(KLING),
+        guidanceScale: 0,
+      };
+      const { crunQuoteId } = await quote({
+        crunControls,
+        folderId: FOLDER_ID,
+        outputs: 2,
+      });
+
+      const response = await post(
+        encode({
+          brand: BRAND_ID,
+          crunControls,
+          crunQuoteId,
+          folder: FOLDER_ID,
+          model: KLING,
+          outputs: 2,
+          text: 'A bird',
+          waitForCompletion: false,
+        }),
+      );
+
+      const ids = column('ingredient', 'id');
+      expect(attributes(response).pendingIngredientIds).toEqual(ids);
+      expect(response.data).toMatchObject({ id: ids[0] });
+      expect(column('ingredient', 'brandId')).toEqual([BRAND_ID, BRAND_ID]);
+      expect(column('ingredient', 'folderId')).toEqual([FOLDER_ID, FOLDER_ID]);
+      expect(column('metadata', 'extension')).toEqual(['MP4', 'MP4']);
+      expect(creationInput().cfg_scale).toBe(0);
+      expect(world.hold()).toMatchObject({ amount: 63, status: 'RESERVED' });
     },
   );
-  it('prepares one quote with reviewed defaults for a bare non-preview caller', async () => {
-    const f = fixture();
-    f.prisma.model.findFirst.mockResolvedValue({
-      reviewedProviderContractVersion: 'current',
+
+  it('answers a repeat of the same quote with the same videos and no second charge', async () => {
+    const sent = await quote({ outputs: 2 });
+    const first = attributes(await post(sent)).pendingIngredientIds;
+    const callCount = world.calls.length;
+
+    const replay = await post(sent);
+
+    expect(attributes(replay).pendingIngredientIds).toEqual(first);
+    expect(world.calls).toHaveLength(callCount);
+    expect(world.rows('ingredient')).toHaveLength(2);
+    expect(world.wallet.heldAmount).toBe(63);
+  });
+
+  it('quotes once on the reviewed contract for a caller that sends only model and prompt', async () => {
+    await post({ model: KLING, text: 'A bird' });
+
+    expect(world.calls.map((call) => call.route)).toEqual([
+      'estimate-credits',
+      'CreateTask',
+    ]);
+    expect(column('crunGenerationTask', 'contractVersion')).toEqual([
+      world.version(KLING),
+    ]);
+    expect(world.rows('ingredient')).toHaveLength(1);
+    expect(world.hold()).toMatchObject({ amount: 32, status: 'RESERVED' });
+  });
+
+  it('sends the start and end frames to Crun and links them to the output', async () => {
+    world.seedImage(START);
+    world.seedImage(END);
+    const sent = await quote({
+      endFrame: END,
+      parentId: START,
+      references: [START],
     });
-    f.preview.preview.mockResolvedValue({ isAvailable: true, quoteId: 'new' });
-    const body = { model: intent.model, text: intent.text };
-    await f.service.generate(user as never, await dtoFrom(body), {
-      body,
-    } as never);
-    expect(f.preview.preview).toHaveBeenCalledOnce();
-    expect(f.preview.preview).toHaveBeenCalledWith(
-      { ...body, crunControls: { contractVersion: 'current' } },
-      user,
-    );
-    expect(f.preview.consume).toHaveBeenCalledWith(
-      { ...body, crunControls: { contractVersion: 'current' } },
-      'new',
-      user,
-    );
-    expect(f.tasks.submit).not.toHaveBeenCalled();
-  });
-  it('uses the DTO fallback only for an undefined original body', async () => {
-    const f = fixture();
-    const dto = await dtoFrom(intent);
-    await f.service.generate(user as never, dto, {} as never);
-    expect(f.preview.consume).toHaveBeenCalledOnce();
-  });
-});
 
-describe('Crun in-process DTO fallback presence', () => {
-  it.each([null, false, 0, 1])(
-    'retains a defined incumbent seed=%j for strict rejection',
-    async (seed) => {
-      const f = fixture();
-      const dto = { ...(await dtoFrom(intent)), seed };
-      await expect(
-        f.service.generate(user as never, dto as never, {} as never),
-      ).rejects.toMatchObject({ response: { code: 'CRUN_INVALID_INPUT' } });
-      expect(f.preview.consume).not.toHaveBeenCalled();
+    await post(sent);
+
+    const output = world.rows('ingredient')[2];
+    expect(output).toMatchObject({
+      parentId: START,
+      sources: { connect: [{ id: START }, { id: END }] },
+      version: 2,
+    });
+    expect(column('crunGenerationTask', 'inputMetadata')).toEqual([
+      expect.objectContaining({ referenceCount: 2 }),
+    ]);
+    const input = JSON.stringify(creationInput());
+    expect(input).toContain(`https://media.test/images/${START}`);
+    expect(input).toContain(`https://media.test/images/${END}`);
+  });
+
+  it('refuses a frame that belongs to another organization', async () => {
+    world.seedImage(START, { organizationId: 'org-2' });
+
+    await expect(
+      post(world.videoIntent({ references: [START] })),
+    ).rejects.toMatchObject(refusal);
+
+    expect(world.rows('ingredient')).toHaveLength(1);
+    expect(world.calls).toEqual([]);
+  });
+
+  it.each([
+    ['plain', (values: Row) => values],
+    ['JSON:API', asJsonApi],
+  ])(
+    'refuses a %s body that claims its own generation entry',
+    async (_format, encode) => {
+      const { sent, expectUntouched } = await quoteToKeep();
+      const body = encode({
+        ...sent,
+        generationEntry: { attribution: 'server_verified', channel: 'api' },
+      });
+
+      await expect(post(body)).rejects.toMatchObject(refusal);
+      expectUntouched();
     },
   );
-  it('retains a defined unknown field in the in-process fallback', async () => {
-    const f = fixture();
-    const dto = { ...(await dtoFrom(intent)), unknown: false };
-    await expect(
-      f.service.generate(user as never, dto, {} as never),
-    ).rejects.toMatchObject({ response: { code: 'CRUN_INVALID_INPUT' } });
-    expect(f.preview.consume).not.toHaveBeenCalled();
-  });
-  it('does not remove undefined unknown keys from an actual HTTP body', async () => {
-    const f = fixture();
-    const body = { ...intent, unknown: undefined };
-    await expect(
-      f.service.generate(user as never, await dtoFrom(intent), {
-        body,
-      } as never),
-    ).rejects.toMatchObject({ response: { code: 'CRUN_INVALID_INPUT' } });
-    expect(f.preview.consume).not.toHaveBeenCalled();
-  });
-});
 
-describe('Crun video dispatch strategy', () => {
-  const { service } = fixture();
-  const strategy = service['strategy'];
-  it('links the references and end frame to each output and counts them', () => {
-    const value = { references: ['a', 'b'], endFrame: 'c' } as never;
-    expect(strategy.sourceIds(value)).toEqual(['a', 'b', 'c']);
-    expect(strategy.referenceCount(value)).toBe(3);
-    expect(strategy.sourceIds({} as never)).toEqual([]);
-    expect(strategy.referenceCount({} as never)).toBe(0);
+  it('refuses a key that the DTO pipe would silently drop', async () => {
+    const { sent, expectUntouched } = await quoteToKeep();
+
+    await expect(post({ ...sent, unreviewed: true })).rejects.toMatchObject(
+      refusal,
+    );
+    await expect(
+      post({ ...sent, crunControls: { ...sent.crunControls, audio: true } }),
+    ).rejects.toMatchObject(refusal);
+    expectUntouched();
   });
-  it('compensates a failed funding preflight and writes mp4 outputs', () => {
-    expect(strategy.isPreflightCompensated).toBe(true);
-    expect(strategy.extension({} as never)).toBe(MetadataExtension.MP4);
+
+  it.each(['brand', 'brandId', 'folder', 'folderId'])(
+    'refuses every malformed %s, even beside a valid counterpart',
+    async (key) => {
+      const { sent, expectUntouched } = await quoteToKeep();
+      const dto = await dtoFrom(sent);
+
+      for (const invalid of [null, false, 0, '', '  ', [], {}])
+        await expect(
+          world.videos.generate(
+            world.user,
+            dto,
+            world.request({
+              body: {
+                ...sent,
+                brand: BRAND_ID,
+                folder: FOLDER_ID,
+                [key]: invalid,
+              },
+            }),
+          ),
+        ).rejects.toMatchObject(refusal);
+      expectUntouched();
+    },
+  );
+
+  it.each<[string, (sent: Row) => unknown]>([
+    ['null', () => null],
+    ['a list', () => []],
+    ['two different brands', (sent) => ({ ...sent, brand: FOLDER_ID })],
+    ['two different folders', (sent) => ({ ...sent, folder: BRAND_ID })],
+    ['another model than the DTO', (sent) => ({ ...sent, model: VEO })],
+    ['an empty quote id', (sent) => ({ ...sent, crunQuoteId: '' })],
+    ['a numeric quote id', (sent) => ({ ...sent, crunQuoteId: 0 })],
+    ['a wait for completion', (sent) => ({ ...sent, waitForCompletion: true })],
+    [
+      'another resource type',
+      (sent) => ({ data: { attributes: sent, type: 'image' } }),
+    ],
+    [
+      'relationships',
+      (sent) => ({
+        data: { attributes: sent, relationships: {}, type: 'video' },
+      }),
+    ],
+    [
+      'included resources',
+      (sent) => ({
+        data: { attributes: sent, type: 'video' },
+        included: [],
+      }),
+    ],
+    [
+      'a numeric resource id',
+      (sent) => ({ data: { attributes: sent, id: 0, type: 'video' } }),
+    ],
+  ])('refuses a body with %s', async (_name, malform) => {
+    const { sent, expectUntouched } = await quoteToKeep();
+
+    await expect(
+      world.videos.generate(
+        world.user,
+        await dtoFrom(sent),
+        world.request({ body: malform(sent) }),
+      ),
+    ).rejects.toMatchObject(refusal);
+    expectUntouched();
+  });
+
+  describe('called in process, without an HTTP body', () => {
+    const call = (dto: unknown) =>
+      world.videos.generate(world.user, dto as CreateVideoDto, world.request());
+
+    it('generates from the DTO', async () => {
+      await call(await dtoFrom(await quote()));
+
+      expect(world.creations()).toHaveLength(1);
+    });
+
+    it.each<[string, Row]>([
+      ['a null seed', { seed: null }],
+      ['a false seed', { seed: false }],
+      ['a zero seed', { seed: 0 }],
+      ['a seed', { seed: 1 }],
+      ['an unknown field', { unknown: false }],
+    ])('refuses %s on the DTO', async (_name, extra) => {
+      const { sent, expectUntouched } = await quoteToKeep();
+
+      await expect(
+        call({ ...(await dtoFrom(sent)), ...extra }),
+      ).rejects.toMatchObject(refusal);
+      expectUntouched();
+    });
+
+    it('still refuses an unknown key that an HTTP body carries without a value', async () => {
+      const { sent, expectUntouched } = await quoteToKeep();
+
+      await expect(
+        world.videos.generate(
+          world.user,
+          await dtoFrom(sent),
+          world.request({ body: { ...sent, unknown: undefined } }),
+        ),
+      ).rejects.toMatchObject(refusal);
+      expectUntouched();
+    });
+  });
+
+  it('takes an enhanced prompt only from the stored prompt that records both texts', async () => {
+    const typed = { generationOriginalPrompt: 'Original idea' };
+    const prompt = world.seed('prompt', {
+      brandId: BRAND_ID,
+      enhanced: 'A bird',
+      id: START,
+      organizationId: ORG_ID,
+      original: 'Something else',
+      userId: USER_ID,
+    });
+    const sent = await quote({ promptId: START });
+
+    await expect(post(sent, typed)).rejects.toMatchObject({
+      response: { code: 'CRUN_ENHANCEMENT_REQUIRED' },
+    });
+    expect(world.rows('ingredient')).toEqual([]);
+
+    prompt.original = 'Original idea';
+    // A colleague's prompt cannot vouch for the caller's text.
+    prompt.userId = 'colleague';
+    await expect(post(sent, typed)).rejects.toMatchObject({
+      response: { code: 'CRUN_ENHANCEMENT_REQUIRED' },
+    });
+    expect(world.rows('ingredient')).toEqual([]);
+
+    prompt.userId = USER_ID;
+    await post(sent, typed);
+
+    expect(column('ingredient', 'promptId')).toEqual([START]);
   });
 });
