@@ -199,6 +199,7 @@ export * from './content/model.interface';
 export * from './content/mood-board.interface';
 export * from './content/newsletter-module.interface';
 export * from './content/newsletter-status.interface';
+export * from './content/output-check.interface';
 export * from './content/persona.interface';
 export * from './content/post.interface';
 export * from './content/post-draft-generation.interface';

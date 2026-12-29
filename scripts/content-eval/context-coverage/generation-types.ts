@@ -159,10 +159,11 @@ export const GENERATION_TYPES: readonly GenerationTypeEntry[] = [
     source: `${API}/endpoints/ads-research/ads-research.service.ts`,
   },
   {
+    alsoCovers: [`${API}/services/output-check/script-check.service.ts`],
     enumRefs: { ContentType: ['SCRIPT'] },
     id: 'script',
     marker: 'resolveTextBrief',
-    note: 'generate_content type script composes the harness brief (contentType script) and fails with a retryable 503 when it or the provider is unavailable; there is no template fallback. Avatar speech text is tracked separately under avatar-video. When the rules of the brand cannot be read, the default packs write it and the result is marked for review (#12126).',
+    note: 'generate_content type script composes the harness brief (contentType script) and fails with a retryable 503 when it or the provider is unavailable; there is no template fallback. Avatar speech text is tracked separately under avatar-video. When the rules of the brand cannot be read, the default packs write it and the result is marked for review (#12126). ScriptCheckService judges a finished script against the same kind of brief, only when an operator starts it.',
     path: 'harness',
     smoke: 'text',
     source: `${API}/services/script-generation/script-generation.service.ts`,
