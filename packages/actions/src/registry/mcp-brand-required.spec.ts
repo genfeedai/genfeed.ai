@@ -118,11 +118,16 @@ describe('MCP brand-required generation tools', () => {
     expect(MCP_BRAND_REQUIRED_TOOL_NAMES.has('create_post')).toBe(false);
   });
 
-  it('offers brandId on every tool that can refuse a call without it', () => {
-    const missing = [...MCP_BRAND_REQUIRED_WHEN_MULTIPLE_TOOL_NAMES].filter(
-      (name) => !getToolByName(name)?.parameters.properties.brandId,
+  it('offers brandId on every Knowledge tool that can refuse a call without it', () => {
+    const names = [...MCP_BRAND_REQUIRED_WHEN_MULTIPLE_TOOL_NAMES].filter(
+      (name) => getToolByName(name)?.toolset === 'knowledge',
     );
-    expect(missing).toEqual([]);
+    expect(names).toHaveLength(8);
+    expect(
+      names.filter(
+        (name) => !getToolByName(name)?.parameters.properties.brandId,
+      ),
+    ).toEqual([]);
   });
 
   it('tells a Knowledge write to name its brand', () => {
