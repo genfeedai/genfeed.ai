@@ -11,6 +11,7 @@ import { CreatePostingCadenceDto } from '@api/collections/posting-cadences/dto/c
 import { UpdatePostingCadenceDto } from '@api/collections/posting-cadences/dto/update-posting-cadence.dto';
 import { PostingCadencesService } from '@api/collections/posting-cadences/services/posting-cadences.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -60,6 +61,7 @@ export class PostingCadencesController {
 
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   async list(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -78,6 +80,7 @@ export class PostingCadencesController {
   }
 
   @Get('slots')
+  @ApiKeyReadAccess()
   async listSlots(
     @Req() request: Request,
     @CurrentUser() user: User,

@@ -4,6 +4,7 @@ import {
   SourcePostNativeActionDto,
 } from '@api/collections/social-sources/dto/social-timeline.dto';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BrandScopeQueryDto } from '@api/helpers/dto/brand-scope-query.dto';
@@ -32,6 +33,7 @@ export class SocialTimelineController {
   constructor(private readonly timelines: SocialTimelineService) {}
 
   @Get()
+  @ApiKeyReadAccess()
   read(
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: BrandScopeQueryDto,

@@ -10,6 +10,8 @@ import type { EvaluationDocument } from '@api/collections/evaluations/schemas/ev
 import { EvaluationsService } from '@api/collections/evaluations/services/evaluations.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -62,6 +64,13 @@ const ENTITY_TYPE_TO_CONTENT_TYPE: Record<
 @AutoSwagger()
 @Controller('evaluations')
 @UseGuards(RolesGuard)
+@InheritedRouteAccess({
+  create: RequiredScopes(ApiKeyScope.ADMIN),
+  findAll: ApiKeyReadAccess(),
+  findOne: ApiKeyReadAccess(),
+  patch: RequiredScopes(ApiKeyScope.ADMIN),
+  remove: RequiredScopes(ApiKeyScope.ADMIN),
+})
 export class EvaluationsController extends BaseCRUDController<
   EvaluationDocument,
   unknown,
@@ -243,6 +252,7 @@ export class EvaluationsController extends BaseCRUDController<
    */
   @TenantReadPolicy('selected')
   @Get('analytics/trends')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getTrends(
     @Query() filters: EvaluationFiltersDto,

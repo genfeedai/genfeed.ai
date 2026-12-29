@@ -46,6 +46,7 @@ export class BrandSubscribersController {
 
   @TenantReadPolicy('owner')
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   async list(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -64,6 +65,7 @@ export class BrandSubscribersController {
 
   @TenantReadPolicy('owner')
   @Get('stats')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   async stats(
     @CurrentUser() user: AuthenticatedUser,
     @Param('brandId') brandId: string,
@@ -73,6 +75,7 @@ export class BrandSubscribersController {
 
   @TenantReadPolicy('owner')
   @Get('export')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="subscribers.csv"')
   @Header('Cache-Control', 'no-store')

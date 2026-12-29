@@ -7,6 +7,8 @@ import type { MonitoredAccountDocument } from '@api/collections/monitored-accoun
 import { MonitoredAccountsService } from '@api/collections/monitored-accounts/services/monitored-accounts.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -37,6 +39,12 @@ import type { Request } from 'express';
 @AutoSwagger()
 @Controller('monitored-accounts')
 @OrganizationModule('discovery')
+@InheritedRouteAccess({
+  create: RequiredScopes(ApiKeyScope.ADMIN),
+  findAll: ApiKeyReadAccess(),
+  patch: RequiredScopes(ApiKeyScope.ADMIN),
+  remove: RequiredScopes(ApiKeyScope.ADMIN),
+})
 export class MonitoredAccountsController extends BaseCRUDController<
   MonitoredAccountDocument,
   CreateMonitoredAccountDto,
@@ -102,6 +110,7 @@ export class MonitoredAccountsController extends BaseCRUDController<
 
   @TenantReadPolicy('selected')
   @Get(':id')
+  @ApiKeyReadAccess()
   async findOne(
     @Req() request: Request,
     @CurrentUser() user: User,

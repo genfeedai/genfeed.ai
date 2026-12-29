@@ -7,6 +7,7 @@ import {
 import { CreateTaskCommentDto } from '@api/collections/task-comments/dto/create-task-comment.dto';
 import { TaskCommentsService } from '@api/collections/task-comments/services/task-comments.service';
 import { UsersService } from '@api/collections/users/services/users.service';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -42,6 +43,7 @@ export class TaskCommentsController {
 
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   async findAll(
     @Req() request: Request,
     @Param('taskId') taskId: string,

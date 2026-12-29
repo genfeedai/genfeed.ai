@@ -13,6 +13,8 @@ import {
 import { buildTrainingOrderBy } from '@api/collections/trainings/utils/training-list-order.util';
 import { Credits } from '@api/helpers/decorators/credits/credits.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -74,6 +76,10 @@ import type { Request } from 'express';
 @Controller('trainings')
 @UseGuards(RolesGuard)
 @UseInterceptors(CreditsInterceptor)
+@InheritedRouteAccess({
+  patch: RequiredScopes(ApiKeyScope.ADMIN),
+  remove: RequiredScopes(ApiKeyScope.ADMIN),
+})
 export class TrainingsController extends BaseCRUDController<
   TrainingDocument,
   CreateTrainingDto,
@@ -166,6 +172,7 @@ export class TrainingsController extends BaseCRUDController<
    */
   @TenantReadPolicy('selected')
   @Get(':trainingId')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findOne(
     @Req() request: Request,
@@ -204,6 +211,7 @@ export class TrainingsController extends BaseCRUDController<
    * Explicit findAll to bind TrainingsQueryDto at runtime and avoid validation issues
    */
   @Get()
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findAll(
     @Req() request: Request,

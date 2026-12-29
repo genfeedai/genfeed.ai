@@ -39,8 +39,8 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
-class UndecoratedController {
-  route(): void {}
+class RoutesController {
+  undeclaredRoute(): void {}
 
   @ApiKeyReadAccess()
   readAccessRoute(): void {}
@@ -59,9 +59,11 @@ class BrandsWriteController {
 
 class OperatorRoutesController {
   @McpOperatorAccess()
+  @ApiKeyReadAccess()
   reviewedRead(): void {}
 
   @McpOperatorAccess()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   reviewedWrite(): void {}
 }
 
@@ -82,9 +84,9 @@ const PAID_AGENT_SIGNUP = [...PAID_AGENT_SIGNUP_SCOPES];
 const INFERENCE_ONLY = [ApiKeyScope.MANAGED_INFERENCE_EXECUTE];
 const NO_SCOPES: string[] = [];
 
-const undecorated = UndecoratedController.prototype.route;
-const readAccess = UndecoratedController.prototype.readAccessRoute;
-const videosCreate = UndecoratedController.prototype.videosCreateRoute;
+const undeclared = RoutesController.prototype.undeclaredRoute;
+const readAccess = RoutesController.prototype.readAccessRoute;
+const videosCreate = RoutesController.prototype.videosCreateRoute;
 const classScoped = BrandsWriteController.prototype.route;
 const handlerOverride = BrandsWriteController.prototype.brandsReadRoute;
 const credentialsPatch = CredentialsController.prototype.update;
@@ -159,29 +161,15 @@ function routeContext(
 
 describe('ApiKeyAuthGuard deny-by-default baseline', () => {
   it.each([
-    ['read preset', READ, 'GET', UndecoratedController, undecorated],
-    ['read preset', READ, 'HEAD', UndecoratedController, undecorated],
-    ['read preset', READ, 'POST', UndecoratedController, readAccess],
-    [
-      'analytics-only key',
-      ANALYTICS_ONLY,
-      'GET',
-      UndecoratedController,
-      undecorated,
-    ],
-    ['draft-only key', DRAFT_ONLY, 'GET', UndecoratedController, undecorated],
-    ['draft-only key', DRAFT_ONLY, 'POST', UndecoratedController, undecorated],
-    ['content preset', CONTENT, 'POST', UndecoratedController, undecorated],
-    ['content preset', CONTENT, 'POST', UndecoratedController, videosCreate],
-    ['mcp preset', MCP, 'GET', UndecoratedController, undecorated],
-    ['mcp preset', MCP, 'PATCH', UndecoratedController, undecorated],
-    ['mcp preset', MCP, 'DELETE', UndecoratedController, undecorated],
-    ['claude MCP ceiling', CLAUDE, 'GET', UndecoratedController, undecorated],
-    ['claude MCP ceiling', CLAUDE, 'POST', UndecoratedController, undecorated],
-    ['full preset', FULL, 'DELETE', UndecoratedController, undecorated],
-    ['managed credits key', MANAGED, 'PUT', UndecoratedController, undecorated],
-    ['admin key', ADMIN, 'GET', UndecoratedController, undecorated],
-    ['admin key', ADMIN, 'DELETE', UndecoratedController, undecorated],
+    ['read preset', READ, 'GET', RoutesController, readAccess],
+    ['read preset', READ, 'HEAD', RoutesController, readAccess],
+    ['read preset', READ, 'POST', RoutesController, readAccess],
+    ['analytics-only key', ANALYTICS_ONLY, 'GET', RoutesController, readAccess],
+    ['draft-only key', DRAFT_ONLY, 'GET', RoutesController, readAccess],
+    ['content preset', CONTENT, 'POST', RoutesController, videosCreate],
+    ['mcp preset', MCP, 'GET', RoutesController, readAccess],
+    ['claude MCP ceiling', CLAUDE, 'GET', RoutesController, readAccess],
+    ['admin key', ADMIN, 'GET', RoutesController, readAccess],
     [
       'brands:read key',
       [ApiKeyScope.BRANDS_READ],
@@ -211,45 +199,15 @@ describe('ApiKeyAuthGuard deny-by-default baseline', () => {
   );
 
   it.each([
-    ['read preset', READ, 'POST', UndecoratedController, undecorated],
-    ['read preset', READ, 'PATCH', UndecoratedController, undecorated],
-    ['read preset', READ, 'PUT', UndecoratedController, undecorated],
-    ['read preset', READ, 'DELETE', UndecoratedController, undecorated],
-    ['read preset', READ, 'POST', UndecoratedController, videosCreate],
+    ['read preset', READ, 'POST', RoutesController, videosCreate],
+    ['key without scopes', NO_SCOPES, 'GET', RoutesController, readAccess],
+    ['key without scopes', NO_SCOPES, 'POST', RoutesController, readAccess],
     [
-      'analytics-only key',
-      ANALYTICS_ONLY,
-      'DELETE',
-      UndecoratedController,
-      undecorated,
-    ],
-    [
-      'key without scopes',
-      NO_SCOPES,
+      'managed-inference-only key',
+      INFERENCE_ONLY,
       'GET',
-      UndecoratedController,
-      undecorated,
-    ],
-    [
-      'key without scopes',
-      NO_SCOPES,
-      'POST',
-      UndecoratedController,
+      RoutesController,
       readAccess,
-    ],
-    [
-      'managed-inference-only key',
-      INFERENCE_ONLY,
-      'GET',
-      UndecoratedController,
-      undecorated,
-    ],
-    [
-      'managed-inference-only key',
-      INFERENCE_ONLY,
-      'POST',
-      UndecoratedController,
-      undecorated,
     ],
     ['read preset', READ, 'PATCH', BrandsWriteController, classScoped],
     ['mcp preset', MCP, 'PATCH', BrandsWriteController, classScoped],
@@ -281,6 +239,28 @@ describe('ApiKeyAuthGuard deny-by-default baseline', () => {
     },
   );
 
+  describe('a route that declares nothing', () => {
+    it.each(
+      ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'].flatMap((method) =>
+        (
+          [
+            ['read preset', READ],
+            ['content preset', CONTENT],
+            ['mcp preset', MCP],
+            ['full preset', FULL],
+            ['admin key', ADMIN],
+          ] as const
+        ).map(([label, scopes]) => [method, label, scopes] as const),
+      ),
+    )('refuses %s to the %s', async (method, _label, scopes) => {
+      const guard = buildGuard(keyWithScopes([...scopes]));
+
+      await expect(
+        guard.canActivate(routeContext(method, RoutesController, undeclared)),
+      ).rejects.toThrow(new UnauthorizedException('Insufficient permissions'));
+    });
+  });
+
   it('denies a read-preset key disconnecting a social credential', async () => {
     const guard = buildGuard(keyWithScopes(READ));
 
@@ -305,14 +285,12 @@ describe('ApiKeyAuthGuard deny-by-default baseline', () => {
       ['models3d:write', MODELS3D_WRITE, 'POST'],
       ['models3d:write', MODELS3D_WRITE, 'DELETE'],
     ])(
-      'refuses a key limited to %s on %s of a route that names no scope',
+      'refuses a key limited to %s on %s of a route open to any key that can read',
       async (_label, scopes, method) => {
         const guard = buildGuard(keyWithScopes(scopes));
 
         await expect(
-          guard.canActivate(
-            routeContext(method, UndecoratedController, undecorated),
-          ),
+          guard.canActivate(routeContext(method, RoutesController, readAccess)),
         ).rejects.toThrow(
           new UnauthorizedException('Insufficient permissions'),
         );
@@ -323,9 +301,7 @@ describe('ApiKeyAuthGuard deny-by-default baseline', () => {
       const guard = buildGuard(keyWithScopes(MODELS3D_WRITE));
 
       await expect(
-        guard.canActivate(
-          routeContext('POST', UndecoratedController, videosCreate),
-        ),
+        guard.canActivate(routeContext('POST', RoutesController, videosCreate)),
       ).rejects.toThrow(new UnauthorizedException('Insufficient permissions'));
     });
 
@@ -365,15 +341,13 @@ describe('ApiKeyAuthGuard deny-by-default baseline', () => {
       ).rejects.toThrow(new UnauthorizedException('Insufficient permissions'));
     });
 
-    it('still lets a models3d scope ride along with a broad scope on undecorated routes', async () => {
+    it('still lets a models3d scope ride along with a broad scope on routes open to any key that can read', async () => {
       const guard = buildGuard(
         keyWithScopes([...READ, ApiKeyScope.MODELS3D_READ]),
       );
 
       await expect(
-        guard.canActivate(
-          routeContext('GET', UndecoratedController, undecorated),
-        ),
+        guard.canActivate(routeContext('GET', RoutesController, readAccess)),
       ).resolves.toBe(true);
     });
   });
@@ -384,9 +358,9 @@ describe('ApiKeyAuthGuard deny-by-default baseline', () => {
       keyWithScopes(PARTNER, { kind: PARTNER_API_KEY_KIND });
 
     it.each([
-      ['GET', undecorated],
-      ['POST', undecorated],
-      ['DELETE', undecorated],
+      ['GET', undeclared],
+      ['POST', undeclared],
+      ['DELETE', undeclared],
       ['POST', readAccess],
     ])(
       'refuses a partner key on %s of a route without a scope %#',
@@ -394,9 +368,7 @@ describe('ApiKeyAuthGuard deny-by-default baseline', () => {
         const guard = buildGuard(partnerKey());
 
         await expect(
-          guard.canActivate(
-            routeContext(method, UndecoratedController, handler),
-          ),
+          guard.canActivate(routeContext(method, RoutesController, handler)),
         ).rejects.toThrow(
           new UnauthorizedException('Insufficient permissions'),
         );
@@ -417,19 +389,15 @@ describe('ApiKeyAuthGuard deny-by-default baseline', () => {
       const guard = buildGuard(partnerKey());
 
       await expect(
-        guard.canActivate(
-          routeContext('POST', UndecoratedController, videosCreate),
-        ),
+        guard.canActivate(routeContext('POST', RoutesController, videosCreate)),
       ).rejects.toThrow(new UnauthorizedException('Insufficient permissions'));
     });
 
-    it('still lets a self-service key with the same scopes read an undecorated route', async () => {
+    it('still lets a self-service key with the same scopes read a route open to any key that can read', async () => {
       const guard = buildGuard(keyWithScopes(PARTNER));
 
       await expect(
-        guard.canActivate(
-          routeContext('GET', UndecoratedController, undecorated),
-        ),
+        guard.canActivate(routeContext('GET', RoutesController, readAccess)),
       ).resolves.toBe(true);
     });
   });
@@ -523,7 +491,7 @@ describe('ApiKeyAuthGuard deny-by-default baseline', () => {
     });
 
     it.each([
-      ['GET', UndecoratedController, undecorated],
+      ['GET', RoutesController, undeclared],
       [
         'POST',
         ImagesOperationsController,
@@ -531,8 +499,8 @@ describe('ApiKeyAuthGuard deny-by-default baseline', () => {
       ],
       ['DELETE', VideosController, VideosController.prototype.remove],
       ['GET', BrandsController, BrandsController.prototype.findAll],
-      ['POST', UndecoratedController, readAccess],
-      ['POST', UndecoratedController, videosCreate],
+      ['POST', RoutesController, readAccess],
+      ['POST', RoutesController, videosCreate],
       ['PATCH', CredentialsController, credentialsPatch],
     ] as const)(
       'refuses %s of any other route, whatever its scopes %#',
@@ -634,18 +602,16 @@ describe('ApiKeyAuthGuard deny-by-default baseline', () => {
     });
 
     it.each([
-      ['GET', undecorated],
+      ['GET', undeclared],
       ['GET', readAccess],
-      ['DELETE', undecorated],
+      ['DELETE', undeclared],
     ])(
       'refuses an operator key on %s of a route nobody reviewed for operators %#',
       async (method, handler) => {
         const guard = buildGuard(operatorKey());
 
         await expect(
-          guard.canActivate(
-            routeContext(method, UndecoratedController, handler),
-          ),
+          guard.canActivate(routeContext(method, RoutesController, handler)),
         ).rejects.toThrow(
           new UnauthorizedException(
             'Operator keys reach only the reviewed operator routes',
@@ -654,13 +620,11 @@ describe('ApiKeyAuthGuard deny-by-default baseline', () => {
       },
     );
 
-    it('still lets an ordinary admin-scope key reach an undecorated route', async () => {
+    it('still lets an ordinary admin-scope key reach a route open to any key that can read', async () => {
       const guard = buildGuard(keyWithScopes(ADMIN));
 
       await expect(
-        guard.canActivate(
-          routeContext('GET', UndecoratedController, undecorated),
-        ),
+        guard.canActivate(routeContext('GET', RoutesController, readAccess)),
       ).resolves.toBe(true);
     });
   });

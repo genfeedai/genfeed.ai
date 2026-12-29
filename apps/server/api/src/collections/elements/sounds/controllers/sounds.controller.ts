@@ -8,6 +8,8 @@ import { CreateElementSoundDto } from '@api/collections/elements/sounds/dto/crea
 import { UpdateElementSoundDto } from '@api/collections/elements/sounds/dto/update-sound.dto';
 import { ElementsSoundsService } from '@api/collections/elements/sounds/services/sounds.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -41,6 +43,9 @@ import type { Request } from 'express';
 @ApiBearerAuth()
 @AutoSwagger()
 @UseGuards(RolesGuard)
+@InheritedRouteAccess({
+  findAll: ApiKeyReadAccess(),
+})
 export class ElementsSoundsController extends ElementsCRUDController<
   ElementSound,
   CreateElementSoundDto,
@@ -55,6 +60,7 @@ export class ElementsSoundsController extends ElementsCRUDController<
   }
 
   @Get(':id')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Get a specific sound' })
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   findOne(

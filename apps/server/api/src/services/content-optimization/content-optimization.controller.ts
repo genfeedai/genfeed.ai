@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { OrganizationBrandGuard } from '@api/helpers/guards/organization-brand/organization-brand.guard';
@@ -68,6 +69,7 @@ export class ContentOptimizationController {
   @OrganizationModule('analytics', 'write')
   @TenantReadPolicy('mutating')
   @Get('analysis')
+  @ApiKeyReadAccess()
   async getAnalysis(
     @Param('brandId') brandId: string,
     @CurrentUser() user: User,
@@ -118,6 +120,7 @@ export class ContentOptimizationController {
   @TenantReadPolicy('mutating')
   @OrganizationModule('analytics', 'write')
   @Get('recommendations')
+  @ApiKeyReadAccess()
   async getRecommendations(
     @Param('brandId') brandId: string,
     @CurrentUser() user: User,
@@ -137,6 +140,7 @@ export class ContentOptimizationController {
   @TenantReadPolicy('mutating')
   @OrganizationModule('analytics', 'write')
   @Get('suggestions')
+  @ApiKeyReadAccess()
   async getSuggestions(
     @Param('brandId') brandId: string,
     @CurrentUser() user: User,

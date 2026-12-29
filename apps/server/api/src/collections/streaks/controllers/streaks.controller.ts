@@ -5,6 +5,7 @@ import { StreaksService } from '@api/collections/streaks/services/streaks.servic
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -31,6 +32,7 @@ export class StreaksController {
 
   @TenantReadPolicy('owner')
   @Get('me')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getMyStreak(
     @Param('organizationId') organizationId: string,
@@ -50,6 +52,7 @@ export class StreaksController {
 
   @TenantReadPolicy('owner')
   @Get('me/calendar')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getMyCalendar(
     @Param('organizationId') organizationId: string,

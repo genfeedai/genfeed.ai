@@ -13,6 +13,7 @@ import {
 } from '@api/collections/tracked-links/utils/link-card-page.util';
 import { isCountableVisitor } from '@api/endpoints/public/services/public-views.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -81,6 +82,7 @@ export class TrackedLinksController {
    */
   @TenantReadPolicy('selected')
   @Get('links/:id')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getLink(
     @Req() req: ExpressRequest,
@@ -98,6 +100,7 @@ export class TrackedLinksController {
    */
   @TenantReadPolicy('selected')
   @Get('links')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getLinks(
     @Req() req: ExpressRequest,
@@ -133,6 +136,7 @@ export class TrackedLinksController {
    */
   @TenantReadPolicy('selected')
   @Get('results')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getResults(
     @Query() query: LinkResultsQueryDto,
@@ -147,6 +151,7 @@ export class TrackedLinksController {
    */
   @TenantReadPolicy('selected')
   @Get('links/:id/performance')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getLinkPerformance(
     @Param('id') linkId: string,
@@ -165,6 +170,7 @@ export class TrackedLinksController {
    */
   @TenantReadPolicy('selected')
   @Get('content/:contentId/cta-stats')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getContentCTAStats(
     @Param('contentId') contentId: string,

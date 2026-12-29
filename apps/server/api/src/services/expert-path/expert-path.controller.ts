@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -49,6 +50,7 @@ export class ExpertPathController {
 
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   getStatus(
     @Param('brandId') brandId: string,
     @CurrentUser() user: User,
@@ -100,6 +102,7 @@ export class ExpertPathController {
   /** The current first content system plan and its items, for review. */
   @TenantReadPolicy('selected')
   @Get('first-system')
+  @ApiKeyReadAccess()
   async getFirstSystem(
     @Req() req: Request,
     @Param('brandId') brandId: string,

@@ -147,6 +147,7 @@ export class BeehiivController {
    */
   @TenantReadPolicy('owner')
   @Get('publications')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   async listPublications(
     @CurrentUser() user: User,
     @Query('brandId') brandId: string,
@@ -182,6 +183,7 @@ export class BeehiivController {
    */
   @TenantReadPolicy('owner')
   @Get('subscribers')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   async getSubscribers(
     @CurrentUser() user: User,
     @Query('brandId') brandId: string,

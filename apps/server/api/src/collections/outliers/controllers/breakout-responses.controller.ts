@@ -5,6 +5,7 @@ import {
 } from '@api/collections/outliers/dto/breakout-response-query.dto';
 import { BreakoutResponseReadsService } from '@api/collections/outliers/services/breakout-response-reads.service';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -59,6 +60,7 @@ export class BreakoutResponsesController {
   }
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   async list(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -71,6 +73,7 @@ export class BreakoutResponsesController {
   }
   @TenantReadPolicy('selected')
   @Get(':id')
+  @ApiKeyReadAccess()
   async detail(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,

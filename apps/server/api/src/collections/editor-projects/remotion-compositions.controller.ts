@@ -2,6 +2,7 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { RenderRemotionCompositionDto } from '@api/collections/editor-projects/dto/render-remotion-composition.dto';
 import { RemotionCompositionsService } from '@api/collections/editor-projects/services/remotion-compositions.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -42,6 +43,7 @@ export class RemotionCompositionsController {
 
   @WithoutBrandLimit('shared-catalog')
   @Get()
+  @ApiKeyReadAccess()
   catalog(@Req() request: Request) {
     return serializeCollection(request, RemotionCompositionSerializer, {
       docs: this.compositions.catalog(),
@@ -65,6 +67,7 @@ export class RemotionCompositionsController {
 
   @TenantReadPolicy('owner')
   @Get(':id')
+  @ApiKeyReadAccess()
   async status(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,

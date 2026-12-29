@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -36,6 +37,7 @@ export class AgentWorkflowsController {
 
   @TenantReadPolicy('selected')
   @Get(':workflowId')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Get an agent workflow state machine' })
   async getWorkflow(
     @Param('workflowId') workflowId: string,

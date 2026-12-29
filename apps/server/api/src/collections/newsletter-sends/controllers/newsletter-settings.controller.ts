@@ -40,6 +40,7 @@ export class NewsletterSettingsController {
 
   @TenantReadPolicy('owner')
   @Get('settings')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   async get(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -71,6 +72,7 @@ export class NewsletterSettingsController {
 
   @TenantReadPolicy('owner')
   @Get('usage')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   async getUsage(
     @CurrentUser() user: AuthenticatedUser,
     @Param('brandId') brandId: string,

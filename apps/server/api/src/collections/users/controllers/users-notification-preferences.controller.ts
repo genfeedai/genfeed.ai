@@ -2,6 +2,7 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { NotificationTopicChannelParamsDto } from '@api/collections/users/dto/notification-topic-channel-params.dto';
 import { UpdateWorkflowEmailNotificationPreferenceDto } from '@api/collections/users/dto/update-workflow-email-notification-preference.dto';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -33,6 +34,7 @@ export class UsersNotificationPreferencesController {
   ) {}
 
   @Get()
+  @ApiKeyReadAccess()
   async findTopicChannelPreferences(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -47,6 +49,7 @@ export class UsersNotificationPreferencesController {
   }
 
   @Get(':topic/:channel')
+  @ApiKeyReadAccess()
   async findTopicChannelPreference(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,

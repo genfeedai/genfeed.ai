@@ -2,6 +2,7 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { resolveOwnedAnalyticsTenantScope } from '@api/endpoints/analytics/analytics-tenant-scope';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -39,6 +40,7 @@ class BriefSchedule extends BriefQuery {
 export class DailyCoachController {
   constructor(private readonly coach: DailyCoachService) {}
   @Get('daily-brief')
+  @ApiKeyReadAccess()
   @Header('Cache-Control', 'private, no-store')
   async get(
     @CurrentUser() user: AuthenticatedUser,

@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandMemoryService } from '@api/collections/brand-memory/services/brand-memory.service';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -19,6 +20,7 @@ export class BrandMemoryController {
 
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   async getMemory(
     @Req() req: Request,
     @Param('brandId') brandId: string,
@@ -41,6 +43,7 @@ export class BrandMemoryController {
 
   @TenantReadPolicy('selected')
   @Get('insights')
+  @ApiKeyReadAccess()
   async getInsights(
     @Req() req: Request,
     @Param('brandId') brandId: string,

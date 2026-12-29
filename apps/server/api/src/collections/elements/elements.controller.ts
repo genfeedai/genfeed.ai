@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { ElementsService } from '@api/collections/elements/elements.service';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -32,6 +33,7 @@ export class ElementsController {
   constructor(private readonly elementsService: ElementsService) {}
 
   @Get()
+  @ApiKeyReadAccess()
   @Cache({
     keyGenerator: (req) =>
       `elements:list:${(req.user?.organizationId as string | undefined) ?? 'global'}`,

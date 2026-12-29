@@ -3,6 +3,7 @@ import { MembersService } from '@api/collections/members/services/members.servic
 import type { IRequestContext } from '@api/common/interfaces/request-context.interface';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { McpIdentity } from '@api/helpers/guards/api-key/mcp-identity.decorator';
 import { UnclaimedAgentAccess } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
@@ -43,6 +44,7 @@ export class AuthWhoamiController {
   @UnclaimedAgentAccess()
   @TenantReadPolicy('owner')
   @Get('whoami')
+  @ApiKeyReadAccess()
   async whoami(@Req() req: AuthWhoamiRequest) {
     const user = req.user;
     const context = req.context;

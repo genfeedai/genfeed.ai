@@ -62,6 +62,7 @@ export class PersonaReferencesController {
   }
 
   @Get(':id/references')
+  @ApiKeyReadAccess()
   @TenantReadPolicy('selected')
   async list(
     @CurrentUser() user: User,

@@ -3,6 +3,7 @@ import { UpdateMoodBoardDto } from '@api/collections/mood-boards/dto/update-mood
 import { MoodBoardsService } from '@api/collections/mood-boards/services/mood-boards.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -40,6 +41,7 @@ export class MoodBoardsController {
 
   @TenantReadPolicy('mutating')
   @Get()
+  @ApiKeyReadAccess()
   async findByBrand(
     @Req() request: Request,
     @CurrentUser() user: User,

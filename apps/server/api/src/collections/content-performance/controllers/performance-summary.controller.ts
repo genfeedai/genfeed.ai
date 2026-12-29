@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { PerformanceSummaryService } from '@api/collections/content-performance/services/performance-summary.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -57,6 +58,7 @@ export class PerformanceSummaryController {
    */
   @TenantReadPolicy('selected')
   @Get('weekly')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getWeeklySummary(
     @Req() req: Request,
@@ -88,6 +90,7 @@ export class PerformanceSummaryController {
    */
   @TenantReadPolicy('selected')
   @Get('top-performers')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getTopPerformers(
     @Query('brandId') brandId: string,
@@ -115,6 +118,7 @@ export class PerformanceSummaryController {
    */
   @TenantReadPolicy('selected')
   @Get('prompt-performance')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getPromptPerformance(
     @Query('brandId') brandId: string,
@@ -138,6 +142,7 @@ export class PerformanceSummaryController {
    */
   @TenantReadPolicy('selected')
   @Get('generation-context')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getGenerationContext(
     @Query('brandId') brandId: string,

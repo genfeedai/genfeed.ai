@@ -15,6 +15,7 @@ import { ListeningTopicAttributionService } from '@api/collections/listening-top
 import { ListeningTopicCollectorService } from '@api/collections/listening-topics/services/listening-topic-collector.service';
 import { ListeningTopicsService } from '@api/collections/listening-topics/services/listening-topics.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BrandScopeQueryDto } from '@api/helpers/dto/brand-scope-query.dto';
@@ -62,6 +63,7 @@ export class ListeningTopicsController {
   ) {}
 
   @Get()
+  @ApiKeyReadAccess()
   async findAll(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -88,6 +90,7 @@ export class ListeningTopicsController {
   }
 
   @Get(':id')
+  @ApiKeyReadAccess()
   async findOne(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -158,6 +161,7 @@ export class ListeningTopicsController {
   }
 
   @Get(':topicId/themes/:themeId/outcomes')
+  @ApiKeyReadAccess()
   async listThemeOutcomes(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -209,6 +213,7 @@ export class ListeningTopicsController {
   }
 
   @Get(':id/evidence')
+  @ApiKeyReadAccess()
   async listEvidence(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -225,6 +230,7 @@ export class ListeningTopicsController {
   }
 
   @Get(':id/themes')
+  @ApiKeyReadAccess()
   async listThemes(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -241,6 +247,7 @@ export class ListeningTopicsController {
   }
 
   @Get(':id/signals')
+  @ApiKeyReadAccess()
   async listSignals(
     @Req() request: Request,
     @CurrentUser() user: User,

@@ -6,6 +6,8 @@ import { UpdateElementStyleDto } from '@api/collections/elements/styles/dto/upda
 import type { ElementStyleDocument } from '@api/collections/elements/styles/schemas/style.schema';
 import { ElementsStylesService } from '@api/collections/elements/styles/services/styles.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -38,6 +40,9 @@ import type { Request } from 'express';
 @ApiTags('styles')
 @ApiBearerAuth()
 @UseGuards(RolesGuard)
+@InheritedRouteAccess({
+  findAll: ApiKeyReadAccess(),
+})
 export class ElementsStylesController extends ElementsCRUDController<
   ElementStyleDocument,
   CreateElementStyleDto,
@@ -52,6 +57,7 @@ export class ElementsStylesController extends ElementsCRUDController<
   }
 
   @Get(':id')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Get a specific style' })
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   findOne(

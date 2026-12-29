@@ -301,6 +301,7 @@ export class StripeController {
 
   @WithoutBrandLimit('billing')
   @Get('portal')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   async getBillingPortalUrl(
     @CurrentUser() user: User,
     @Req() request: Request,

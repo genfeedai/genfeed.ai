@@ -1,4 +1,5 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -36,6 +37,7 @@ export class GenerationHarnessController {
 
   @TenantReadPolicy('selected')
   @Get('settings')
+  @ApiKeyReadAccess()
   get(
     @CurrentUser() user: AuthenticatedUser,
     @Query('brandId') brandId?: string,

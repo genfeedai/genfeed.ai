@@ -11,6 +11,8 @@ import { AgentStrategyWorkflowRunService } from '@api/collections/agent-strategi
 import { toWorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -65,6 +67,11 @@ import type { Request } from 'express';
 @OrganizationModule('automation')
 @UseInterceptors(RunCreditsInterceptor)
 @Controller('agent-strategies')
+@InheritedRouteAccess({
+  create: RequiredScopes(ApiKeyScope.ADMIN),
+  findOne: ApiKeyReadAccess(),
+  remove: RequiredScopes(ApiKeyScope.ADMIN),
+})
 export class AgentStrategiesController extends BaseCRUDController<
   AgentStrategyDocument,
   CreateAgentStrategyDto,
@@ -191,6 +198,7 @@ export class AgentStrategiesController extends BaseCRUDController<
    * metatype, so query-string booleans would otherwise reach Prisma as strings.
    */
   @Get()
+  @ApiKeyReadAccess()
   override async findAll(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -267,6 +275,7 @@ export class AgentStrategiesController extends BaseCRUDController<
 
   @TenantReadPolicy('selected')
   @Get(':id/workflow-binding')
+  @ApiKeyReadAccess()
   @ApiOperation({
     summary:
       'Preview the deterministic workflow bound to this agent and filled input slots',
@@ -313,6 +322,7 @@ export class AgentStrategiesController extends BaseCRUDController<
 
   @TenantReadPolicy('selected')
   @Get(':id/performance-snapshot')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Fetch the latest autopilot performance snapshot' })
   async performanceSnapshot(
     @Param('id') id: string,
@@ -326,6 +336,7 @@ export class AgentStrategiesController extends BaseCRUDController<
 
   @TenantReadPolicy('mutating')
   @Get(':id/opportunities')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Refresh and list strategy opportunities' })
   async listOpportunities(
     @Req() request: Request,
@@ -348,6 +359,7 @@ export class AgentStrategiesController extends BaseCRUDController<
 
   @TenantReadPolicy('selected')
   @Get(':id/reports')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'List strategy report history' })
   async listReports(
     @Param('id') id: string,

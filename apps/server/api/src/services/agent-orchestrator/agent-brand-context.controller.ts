@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -35,6 +36,7 @@ export class AgentBrandContextController {
 
   @TenantReadPolicy('mutating')
   @Get()
+  @ApiKeyReadAccess()
   @ApiOperation({
     summary:
       'Snapshot of the brand context, memories, skills, model, and system prompt the agent uses',

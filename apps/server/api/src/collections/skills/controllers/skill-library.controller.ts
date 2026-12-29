@@ -11,6 +11,7 @@ import {
   SkillVersionListQueryDto,
 } from '@api/collections/skills/dto/skill-version-query.dto';
 import { SkillLibraryService } from '@api/collections/skills/services/skill-library.service';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -47,6 +48,7 @@ export class SkillLibraryController {
   constructor(private readonly library: SkillLibraryService) {}
 
   @Get(':id/versions')
+  @ApiKeyReadAccess()
   @Header('Cache-Control', 'private,no-store')
   @Header('Vary', 'Cookie,Authorization')
   async listVersions(
@@ -66,6 +68,7 @@ export class SkillLibraryController {
   }
 
   @Get(':id/versions/:versionId')
+  @ApiKeyReadAccess()
   @Header('Cache-Control', 'private,no-store')
   @Header('Vary', 'Cookie,Authorization')
   async getVersion(
@@ -151,6 +154,7 @@ export class SkillLibraryController {
 
   @TenantReadPolicy('owner')
   @Get(':id/export')
+  @ApiKeyReadAccess()
   exportSkill(@CurrentUser() user: User, @Param('id') id: string) {
     return this.library.export(this.actor(user), id);
   }

@@ -5,6 +5,7 @@ import { UpdateContentPlanDto } from '@api/collections/content-plans/dto/update-
 import { ContentPlansService } from '@api/collections/content-plans/services/content-plans.service';
 import { AUTOMATION_WORKFLOW_IDS } from '@api/collections/workflows/services/automation-workflow-definitions';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import {
@@ -118,6 +119,7 @@ export class ContentEngineController {
    */
   @TenantReadPolicy('selected')
   @Get('plans/seeds')
+  @ApiKeyReadAccess()
   async getPlanSeeds(
     @CurrentUser() user: User,
     @Param('brandId') brandId: string,
@@ -128,6 +130,7 @@ export class ContentEngineController {
 
   @TenantReadPolicy('selected')
   @Get('plans')
+  @ApiKeyReadAccess()
   async listPlans(
     @Req() req: Request,
     @CurrentUser() user: User,
@@ -145,6 +148,7 @@ export class ContentEngineController {
 
   @TenantReadPolicy('selected')
   @Get('plans/:planId')
+  @ApiKeyReadAccess()
   async getPlan(
     @Req() req: Request,
     @CurrentUser() user: User,

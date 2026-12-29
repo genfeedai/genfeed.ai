@@ -24,6 +24,7 @@ import { WorkflowExecutorService } from '@api/collections/workflows/services/wor
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -104,6 +105,7 @@ export class WorkflowExecutionsController {
   }
 
   @Get()
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'List all workflow executions' })
   @ApiQuery({
     description: 'Filter by workflow ID',
@@ -322,6 +324,7 @@ export class WorkflowExecutionsController {
 
   @TenantReadPolicy('selected')
   @Get('workflow/:workflowId/stats')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Get execution statistics for a workflow' })
   @ApiParam({ description: 'Workflow ID', name: 'workflowId' })
   @ApiResponse({ description: 'Execution statistics', status: 200 })
@@ -337,6 +340,7 @@ export class WorkflowExecutionsController {
 
   @TenantReadPolicy('selected')
   @Get(':id/batch-results')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Get each item of a run over a list, in order' })
   @ApiParam({ description: 'Batch execution ID', name: 'id' })
   @ApiResponse({
@@ -371,6 +375,7 @@ export class WorkflowExecutionsController {
 
   @TenantReadPolicy('selected')
   @Get(':id')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Get a specific execution by ID' })
   @ApiParam({ description: 'Execution ID', name: 'id' })
   @ApiResponse({ description: 'Execution details', status: 200 })

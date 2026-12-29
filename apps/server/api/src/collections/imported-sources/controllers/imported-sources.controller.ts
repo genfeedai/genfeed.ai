@@ -5,6 +5,7 @@ import {
   SaveImportedSourceDto,
 } from '@api/collections/imported-sources/dto/imported-source.dto';
 import { ImportedSourcesService } from '@api/collections/imported-sources/services/imported-sources.service';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -49,6 +50,7 @@ export class ImportedSourcesController {
     );
   }
   @Get()
+  @ApiKeyReadAccess()
   async list(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -63,6 +65,7 @@ export class ImportedSourcesController {
   }
   @TenantReadPolicy('selected')
   @Get(':id')
+  @ApiKeyReadAccess()
   async get(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,

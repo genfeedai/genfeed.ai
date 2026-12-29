@@ -4,6 +4,7 @@ import { OrganizationModule } from '@api/common/organization-modules/organizatio
 import { AnalyticsService } from '@api/endpoints/analytics/analytics.service';
 import { resolveOwnedAnalyticsTenantScope } from '@api/endpoints/analytics/analytics-tenant-scope';
 import { WinnerPostsQueryDto } from '@api/endpoints/analytics/dto/winner-posts-query.dto';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -28,6 +29,7 @@ export class AnalyticsWinnersController {
   ) {}
 
   @Get('winners')
+  @ApiKeyReadAccess()
   async findWinners(
     @CurrentUser() user: User,
     @Req() req: ExpressRequest,

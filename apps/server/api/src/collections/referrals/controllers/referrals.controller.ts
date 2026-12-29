@@ -11,6 +11,7 @@ import {
   AnyMemberWrite,
   RolesDecorator,
 } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -69,6 +70,7 @@ export class ReferralsController {
 
   @WithoutBrandLimit('own-account')
   @Get('me')
+  @ApiKeyReadAccess()
   @RateLimit({ limit: 60, scope: 'user', windowMs: 60_000 })
   async getMine(@Req() request: RequestWithContext, @CurrentUser() user: User) {
     const program = await this.referralsService.getMine(
@@ -79,6 +81,7 @@ export class ReferralsController {
 
   @WithoutBrandLimit('own-account')
   @Get('me/rewards')
+  @ApiKeyReadAccess()
   @RateLimit({ limit: 60, scope: 'user', windowMs: 60_000 })
   async listMine(
     @Req() request: RequestWithContext,

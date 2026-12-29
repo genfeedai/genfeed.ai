@@ -23,6 +23,7 @@ import {
 import { SocialInboxSuggestedReplyService } from '@api/collections/social-inbox/services/social-inbox-suggested-reply.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { RefusePartnerKeys } from '@api/helpers/decorators/scopes/refuse-partner-keys.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -30,6 +31,7 @@ import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import type { ITenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.types';
+import { API_KEY_POST_READ_SCOPES } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import {
   serializeCollection,
   serializeSingle,
@@ -73,6 +75,8 @@ export class SocialInboxController {
   ) {}
 
   @Get()
+  @RequiredScopes(...API_KEY_POST_READ_SCOPES)
+  @RefusePartnerKeys()
   @ApiOperation({ summary: 'List social inbox conversations' })
   async listConversations(
     @Req() request: Request,
@@ -85,6 +89,8 @@ export class SocialInboxController {
   }
 
   @Get('unread-count')
+  @RequiredScopes(...API_KEY_POST_READ_SCOPES)
+  @RefusePartnerKeys()
   @ApiOperation({
     summary: 'Count social inbox conversations with unread messages',
   })
@@ -132,6 +138,8 @@ export class SocialInboxController {
 
   @TenantReadPolicy('selected')
   @Get(':conversationId')
+  @RequiredScopes(...API_KEY_POST_READ_SCOPES)
+  @RefusePartnerKeys()
   @ApiOperation({ summary: 'Inspect one social conversation' })
   async getConversation(
     @Req() request: Request,
@@ -153,6 +161,8 @@ export class SocialInboxController {
 
   @TenantReadPolicy('selected')
   @Get(':conversationId/messages')
+  @RequiredScopes(...API_KEY_POST_READ_SCOPES)
+  @RefusePartnerKeys()
   @ApiOperation({ summary: 'List messages in a social conversation' })
   async listMessages(
     @Req() request: Request,

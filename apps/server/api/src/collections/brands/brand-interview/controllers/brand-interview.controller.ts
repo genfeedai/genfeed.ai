@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { SubmitBrandInterviewAnswerDto } from '@api/collections/brands/brand-interview/dto/submit-brand-interview-answer.dto';
 import { BrandInterviewService } from '@api/collections/brands/brand-interview/services/brand-interview.service';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -84,6 +85,7 @@ export class BrandInterviewController {
    */
   @TenantReadPolicy('selected')
   @Get(':brandId/interview/active')
+  @ApiKeyReadAccess()
   async getActiveForBrand(
     @Param('brandId') brandId: string,
     @CurrentUser() user: User,
@@ -107,6 +109,7 @@ export class BrandInterviewController {
    */
   @TenantReadPolicy('selected')
   @Get(':brandId/completeness')
+  @ApiKeyReadAccess()
   async getCompleteness(
     @Param('brandId') brandId: string,
     @CurrentUser() user: User,
@@ -124,6 +127,7 @@ export class BrandInterviewController {
    */
   @TenantReadPolicy('selected')
   @Get('interview/:interviewId')
+  @ApiKeyReadAccess()
   async getById(
     @Param('interviewId') interviewId: string,
     @CurrentUser() user: User,

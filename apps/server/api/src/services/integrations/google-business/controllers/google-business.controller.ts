@@ -65,6 +65,7 @@ export class GoogleBusinessController {
    * catalog hides the tile until this says `available`.
    */
   @Get('connect-readiness')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   getConnectReadiness(): { status: 'available' | 'unavailable' } {
     return this.googleBusinessService.getConnectReadiness();
   }
@@ -211,6 +212,7 @@ export class GoogleBusinessController {
   /** The locations a pending connection can still choose from. */
   @TenantReadPolicy('owner')
   @Get(':credentialId/locations')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   async listLocations(
     @CurrentUser() user: User,
     @Param('credentialId') credentialId: string,

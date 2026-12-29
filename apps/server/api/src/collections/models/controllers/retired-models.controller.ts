@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { ModelsQueryDto } from '@api/collections/models/dto/models-query.dto';
 import { ModelsService } from '@api/collections/models/services/models.service';
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -28,6 +29,7 @@ export class RetiredModelsController {
   constructor(private readonly modelsService: ModelsService) {}
 
   @Get('retired')
+  @ApiKeyReadAccess()
   async findRetired(
     @Req() request: RequestWithContext,
     @CurrentUser() user: User,

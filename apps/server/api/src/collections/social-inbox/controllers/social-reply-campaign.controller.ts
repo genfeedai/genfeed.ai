@@ -12,6 +12,7 @@ import type { SocialInboxScope } from '@api/collections/social-inbox/services/so
 import { SocialReplyCampaignService } from '@api/collections/social-inbox/services/social-reply-campaign.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { RefusePartnerKeys } from '@api/helpers/decorators/scopes/refuse-partner-keys.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -19,6 +20,7 @@ import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import type { ITenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.types';
+import { API_KEY_POST_READ_SCOPES } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import {
   serializeCollection,
   serializeSingle,
@@ -65,6 +67,8 @@ export class SocialReplyCampaignController {
 
   @TenantReadPolicy('selected')
   @Get()
+  @RequiredScopes(...API_KEY_POST_READ_SCOPES)
+  @RefusePartnerKeys()
   @ApiOperation({ summary: 'List throttled inbox reply campaigns' })
   async list(
     @Req() request: Request,
@@ -126,6 +130,8 @@ export class SocialReplyCampaignController {
 
   @TenantReadPolicy('selected')
   @Get(':campaignId')
+  @RequiredScopes(...API_KEY_POST_READ_SCOPES)
+  @RefusePartnerKeys()
   @ApiOperation({ summary: 'Inspect one reply campaign' })
   async get(
     @Req() request: Request,
@@ -139,6 +145,8 @@ export class SocialReplyCampaignController {
 
   @TenantReadPolicy('selected')
   @Get(':campaignId/recipients')
+  @RequiredScopes(...API_KEY_POST_READ_SCOPES)
+  @RefusePartnerKeys()
   @ApiOperation({ summary: 'List a campaign’s recipients in drain order' })
   async listRecipients(
     @Req() request: Request,

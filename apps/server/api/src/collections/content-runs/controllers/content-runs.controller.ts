@@ -27,6 +27,7 @@ import {
   Credits,
   DeferCreditsUntilModelResolution,
 } from '@api/helpers/decorators/credits/credits.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import {
@@ -161,6 +162,7 @@ export class ContentRunsController {
 
   @TenantReadPolicy('selected')
   @Get('brands/:brandId/content-runs')
+  @ApiKeyReadAccess()
   @ApiQuery({
     enum: ContentRunStatus,
     enumName: 'ContentRunStatus',
@@ -190,6 +192,7 @@ export class ContentRunsController {
   }
 
   @Get('brands/:brandId/content-runs/remixes')
+  @ApiKeyReadAccess()
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'search', required: false, type: String })
@@ -245,6 +248,7 @@ export class ContentRunsController {
 
   @TenantReadPolicy('selected')
   @Get('content-runs/:id')
+  @ApiKeyReadAccess()
   async getRun(
     @Req() req: Request,
     @Param('id') id: string,
@@ -259,6 +263,7 @@ export class ContentRunsController {
 
   @TenantReadPolicy('mutating')
   @Get('content-runs/:id/remix')
+  @ApiKeyReadAccess()
   async getBrandRemixRun(
     @Req() req: Request,
     @Param('id') id: string,

@@ -17,6 +17,7 @@ import { assertCanIncludeSystemWorkflows } from '@api/collections/workflows/util
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -115,6 +116,7 @@ export class WorkflowCrudController {
   }
 
   @Get()
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findAll(
     @Req() request: Request,
@@ -228,6 +230,7 @@ export class WorkflowCrudController {
 
   @TenantReadPolicy('owner')
   @Get(':workflowId/export-comfyui')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async exportComfyUI(
     @Param('workflowId') workflowId: string,
@@ -251,6 +254,7 @@ export class WorkflowCrudController {
 
   @TenantReadPolicy('selected')
   @Get(':workflowId')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findOne(
     @Req() request: Request,
