@@ -104,11 +104,7 @@ export class VideoTranslationService {
     user: User,
     videoId: string,
     video: IngredientDocument,
-    {
-      languages,
-      maximumCredits,
-      relationKind = IngredientRelationKind.TRANSFORMATION,
-    }: VideoTranslationRequest,
+    { languages, maximumCredits }: VideoTranslationRequest,
   ): Promise<VideoTranslationResult> {
     await this.generationKinds.assertGenerationKindAllowed(
       user.organizationId,
@@ -129,7 +125,6 @@ export class VideoTranslationService {
     const source: VideoTranslationSource = {
       apiKey: connection.apiKey,
       isByok: connection.binding.kind === 'byok',
-      relationKind,
       video,
       videoId,
       videoUrl,
@@ -219,7 +214,8 @@ export class VideoTranslationService {
           language,
           model: MODEL_KEYS.HEYGEN_VIDEO_TRANSLATION,
         },
-        relationKind: source.relationKind,
+        // Another language is another video, so the original stays active.
+        relationKind: IngredientRelationKind.DERIVATIVE,
         sourceIds: [source.videoId],
         status: IngredientStatus.PROCESSING,
       });
