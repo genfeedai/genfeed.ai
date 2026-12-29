@@ -1,5 +1,8 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 
+/** A text that already says so, rather than the name of a resource. */
+const ALREADY_NOT_FOUND = /\bnot found\b/i;
+
 /**
  * Canonical JSON:API-shaped 404. Every "not found" in the API should throw
  * this (never `@nestjs/common`'s built-in) so clients get one consistent
@@ -9,6 +12,8 @@ import { HttpException, HttpStatus } from '@nestjs/common';
  * - `new NotFoundException('Post', postId)` — builds
  *   `"Post with identifier 'postId' not found"` and sets `source.parameter`.
  * - `new NotFoundException('Persona')` — builds `"Persona not found"`.
+ * - `new NotFoundException('Post not found')` — a text that already says so is
+ *   used as it is.
  * - `new NotFoundException({ message })` — uses `message` verbatim as `detail`,
  *   for the handful of cases whose 404 text is a full sentence rather than a
  *   `<Resource> not found` phrase.
@@ -26,7 +31,9 @@ export class NotFoundException extends HttpException {
       ? resourceOrOptions.message
       : identifier
         ? `${resourceOrOptions} with identifier '${identifier}' not found`
-        : `${resourceOrOptions} not found`;
+        : ALREADY_NOT_FOUND.test(resourceOrOptions)
+          ? resourceOrOptions
+          : `${resourceOrOptions} not found`;
 
     super(
       {

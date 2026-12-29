@@ -22,7 +22,12 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { crawlSite, fetchPath, fetchSitemapUniverse } from './seo/crawl';
+import {
+  crawlSite,
+  fetchPath,
+  fetchSitemapUniverse,
+  liveApiPageFamily,
+} from './seo/crawl';
 import { parsePage } from './seo/page-parser';
 import {
   auditPage,
@@ -197,7 +202,7 @@ async function main(): Promise<void> {
     `  sitemap: ${sitemap.size} URLs (public origin ${publicOrigin})`,
   );
 
-  const { linksFrom, pages, reachable } = await crawlSite({
+  const { linksFrom, pages, reachable, skipped } = await crawlSite({
     concurrency: CONCURRENCY,
     origin: BASE_URL,
     seeds: ['/', ...sitemap],
@@ -209,6 +214,7 @@ async function main(): Promise<void> {
     (page) => page.isHtml && page.html !== null,
   );
   console.log(`  crawled: ${pages.size} URLs (${htmlPages.length} HTML)`);
+  console.log(`  skipped: ${skipped.size} creator pages beyond the sample`);
 
   const inputs: PageInput[] = htmlPages.map((page) => ({
     expectedCanonical: `${publicOrigin}${page.path}`,
@@ -220,9 +226,16 @@ async function main(): Promise<void> {
     ...inputs.flatMap((pageInput) => auditPage(pageInput)),
     ...checkDuplicateTitles(inputs),
     ...checkDuplicateDescriptions(inputs),
-    ...checkInboundLinks(inputs, linksFrom),
+    // Most links to a creator page come from creator pages left out of the sample.
+    ...checkInboundLinks(
+      inputs.filter((page) => liveApiPageFamily(page.path) === null),
+      linksFrom,
+    ),
     ...checkSitemapCoverage(inputs, sitemap),
-    ...checkSitemapEntriesResolve(sitemap, reachable),
+    ...checkSitemapEntriesResolve(
+      new Set([...sitemap].filter((entry) => !skipped.has(entry))),
+      reachable,
+    ),
     ...(await probeNotFoundRoutes()),
     ...(await checkBreadcrumbTargets(inputs, publicOrigin)),
   ];

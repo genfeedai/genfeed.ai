@@ -19,7 +19,6 @@ import { useAgentStrategies } from '@/features/agents/hooks/agent-strategies/use
 import { createWorkflowApiService } from '@/features/workflows/services/workflow-api';
 import { useWorkflowExecutions } from '@/hooks/data/workflow-executions/use-workflow-executions';
 import ContentPlansSection from '../autopilot/ContentPlansSection';
-import ActiveRunsPanel from '../runs/ActiveRunsPanel';
 import RunHistoryList from '../runs/RunHistoryList';
 import RunStatsStrip from '../runs/RunStatsStrip';
 
@@ -122,8 +121,10 @@ export default function AutomationOverviewPage() {
             title="Active runs"
           >
             {activeExecutions.length > 0 ? (
-              <ActiveRunsPanel
+              <RunHistoryList
                 executions={activeExecutions}
+                isCompact
+                isLoading={false}
                 onCancel={cancelExecution}
               />
             ) : (

@@ -6,43 +6,25 @@ import {
   formatEnumLabel,
   isTerminalWorkflowExecutionStatus,
 } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
+import { createLibraryAssetRoute } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Skeleton } from '@ui/primitives/skeleton';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useMemo } from 'react';
 import IngredientThumbnail from '@/components/ingredients/ingredient-thumbnail/IngredientThumbnail';
+import { useRunOutputs } from '@/features/workflows/hooks/use-run-outputs';
 import type { RunSectionProps } from '@/features/workflows/props/run-inspector.props';
-import { createWorkflowApiService } from '@/features/workflows/services/workflow-api';
-import { useIngredientsById } from '@/hooks/media/use-ingredients-by-id';
-
-const ACTIVE_OUTPUTS_REFRESH_MS = 5_000;
 
 /** The media a run made, each linked to its asset in the Library. */
 export default function RunOutputs({ execution }: RunSectionProps) {
   const translate = useTranslations('pages.automation.workflows.runDetail');
   const { href } = useOrgUrl();
   const isActive = !isTerminalWorkflowExecutionStatus(execution.status);
-  const query = useAuthedQuery({
-    queryFn: (service) => service.listExecutionOutputs(execution.id),
-    // The status is part of the key, so a run that just ended reads the
-    // media its last step saved.
-    queryKey: ['workflow-execution', execution.id, 'outputs', execution.status],
-    refetchInterval: isActive ? ACTIVE_OUTPUTS_REFRESH_MS : false,
-    service: createWorkflowApiService,
-  });
-  const outputs = query.data;
-  const ids = useMemo(
-    () => (outputs ?? []).map((output) => output.id),
-    [outputs],
-  );
-  const ingredients = useIngredientsById(ids);
+  const { ingredients, isError, outputs } = useRunOutputs(execution);
 
-  if (query.isError && !outputs) {
+  if (isError) {
     return (
       <InlineMessage tone="error">{translate('outputsFailed')}</InlineMessage>
     );
@@ -65,12 +47,20 @@ export default function RunOutputs({ execution }: RunSectionProps) {
         const name =
           ingredient?.metadataLabel || formatEnumLabel(output.category);
 
+        if (output.isDeleted) {
+          return (
+            <Card key={output.id}>
+              <p className="text-sm text-muted-foreground">
+                {translate('outputDeleted')}
+              </p>
+            </Card>
+          );
+        }
+
         return (
           <Link
             className="block h-full rounded-card focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-            href={href(
-              `${APP_ROUTES.LIBRARY.ASSETS}?asset=${encodeURIComponent(output.id)}`,
-            )}
+            href={href(createLibraryAssetRoute(output.category, output.id))}
             key={output.id}
           >
             <Card

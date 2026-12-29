@@ -14,6 +14,14 @@ export function createWarmupTables() {
   return createInMemoryTables({
     defaults: {
       billingAccountOrganization: { status: 'LINKED' },
+      contentPreview: {
+        claimedAt: null,
+        ctaClickCount: 0,
+        firstViewedAt: null,
+        lastViewedAt: null,
+        revokedAt: null,
+        viewCount: 0,
+      },
       creditBalance: { balance: 0, heldAmount: 0, version: 0 },
       organizationSetting: { hasEverHadCredits: false, isFirstLogin: true },
       setting: { isFirstLogin: true },

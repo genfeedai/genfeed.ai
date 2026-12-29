@@ -3,6 +3,7 @@ import type {
   ResolvedPostVariationSource,
   SourcePostVariationRequest,
 } from '@api/collections/posts/services/source-post-variation.types';
+import { findFeedItem } from '@api/collections/source-posts/services/collected-replies/collected-reply.read';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -79,15 +80,13 @@ export class PostVariationSourceGuard implements CanActivate {
 
     const sourcePostId = this.asString(body.sourcePostId);
     if (sourcePostId) {
-      const sourcePost = await this.prisma.sourcePost.findFirst({
-        select: {
-          id: true,
-          platform: true,
-          sourceUrl: true,
-          text: true,
-        },
-        where: scopedWhere(organizationId, { brandId, id: sourcePostId }),
-      });
+      const found = await findFeedItem(
+        this.prisma,
+        organizationId,
+        sourcePostId,
+        brandId,
+      );
+      const sourcePost = found?.item;
       return this.requireContent(
         sourcePost
           ? {

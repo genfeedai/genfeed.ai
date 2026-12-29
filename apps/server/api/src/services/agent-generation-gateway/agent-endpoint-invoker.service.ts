@@ -105,21 +105,24 @@ export class AgentEndpointInvoker {
       ),
       endpoint.shouldDeferCreditsUntilModelResolution === true,
     );
-    if (invocation.approvedGenerationQuote) {
-      if (!request.creditsConfig?.deferred) {
-        throw new Error('Approved model quote admission is unavailable.');
-      }
-      request.creditsConfig = {
-        ...request.creditsConfig,
-        approvedGenerationQuote: invocation.approvedGenerationQuote,
-      };
-    }
 
-    await this.modelsGuard.validate(request, endpoint.modelValidation);
-
-    const dto = await this.validateBody(request.body, endpoint.dto);
-
+    // The credits are held from here on, so every way out must settle or
+    // release them, a refused model or body included.
     try {
+      if (invocation.approvedGenerationQuote) {
+        if (!request.creditsConfig?.deferred) {
+          throw new Error('Approved model quote admission is unavailable.');
+        }
+        request.creditsConfig = {
+          ...request.creditsConfig,
+          approvedGenerationQuote: invocation.approvedGenerationQuote,
+        };
+      }
+
+      await this.modelsGuard.validate(request, endpoint.modelValidation);
+
+      const dto = await this.validateBody(request.body, endpoint.dto);
+
       const result = await runWithOrganizationModule(
         {
           organizationId: user.organizationId,

@@ -3513,6 +3513,10 @@ learningCheckpoints ContentLearningCheckpoint[]
   seoScore                       Float?
   seoBreakdown                   Json?
   isDeleted                      Boolean            @default(false)
+  /// The comment that replaces this reply, and when the reply was hidden because
+  /// of it. An undo restores only rows with `replacedAt`.
+  replacedByMessageId  String?
+  replacedAt           DateTime?
   createdAt                      DateTime           @default(now())
   updatedAt                      DateTime           @updatedAt
 
@@ -6127,6 +6131,7 @@ model SocialMessage {
 
   botActivities BotActivity[]
   analytics     SocialMessageAnalytics[]
+  nativeActions SourcePostNativeAction[]
 
   @@unique([id, organizationId], map: "social_messages_id_organizationId_key")
   /// One comment can be outbound for one brand and inbound for another of the
@@ -7284,6 +7289,9 @@ model SocialSource {
   lastSyncStatus     String?
   lastSyncError      String?
   lastPostExternalId String?
+  /// How far the comments on this account's own native X posts were read, and the
+  /// windows still to read. Null until the first inbox sync.
+  commentSync        Json?
   metadata           Json         @default("{}")
   isDeleted          Boolean      @default(false)
   createdAt          DateTime     @default(now())
@@ -7334,6 +7342,10 @@ model SourcePost {
   collectedAt          DateTime     @default(now())
   raw                  Json         @default("{}")
   isDeleted            Boolean      @default(false)
+  /// The comment that replaces this reply, and when the reply was hidden because
+  /// of it. An undo restores only rows with `replacedAt`.
+  replacedByMessageId  String?
+  replacedAt           DateTime?
   createdAt            DateTime     @default(now())
   updatedAt            DateTime     @updatedAt
 
@@ -11529,8 +11541,12 @@ model SourcePostNativeAction {
   id String @id @default(cuid())
   organizationId String
   brandId String
-  postId String
-  post SourcePost @relation(fields: [postId, organizationId, brandId], references: [id, organizationId, brandId], onDelete: Restrict, onUpdate: Cascade, map: "source_post_native_actions_post_scope_fkey")
+  /// What the action answers: a collected post, or a comment. Exactly one is set
+  /// (check constraint "source_post_native_actions_one_target_check").
+  postId String?
+  post SourcePost? @relation(fields: [postId, organizationId, brandId], references: [id, organizationId, brandId], onDelete: Restrict, onUpdate: Cascade, map: "source_post_native_actions_post_scope_fkey")
+  messageId String?
+  comment SocialMessage? @relation(fields: [messageId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "source_post_native_actions_message_scope_fkey")
   credentialId String
   credential Credential @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "source_post_native_actions_credential_org_fkey")
   userId String
@@ -11547,6 +11563,7 @@ model SourcePostNativeAction {
 
   @@unique([organizationId, brandId, idempotencyKey], map: "source_post_native_actions_scope_key")
   @@index([organizationId, brandId, postId, isDeleted], map: "source_post_native_actions_scope_post_idx")
+  @@index([messageId, organizationId], map: "source_post_native_actions_message_idx")
   @@map("source_post_native_actions")
 }
 

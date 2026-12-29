@@ -1,7 +1,7 @@
 import { hasPrivatePath } from '@genfeedai/helpers/security/private-path.helper';
 import type { Event } from '@sentry/nextjs';
 
-type EventWithPaths = Pick<Event, 'contexts' | 'request'>;
+type EventWithPaths = Pick<Event, 'breadcrumbs' | 'contexts' | 'request'>;
 
 function isPrivate(value: unknown): boolean {
   return typeof value === 'string' && hasPrivatePath(value);
@@ -29,6 +29,15 @@ export function stripPrivatePaths<TEvent extends EventWithPaths>(
     if (isPrivate(value)) {
       delete request?.headers?.[name];
     }
+  }
+
+  // A server error keeps the calls made before it, such as the invite read.
+  if (event.breadcrumbs) {
+    event.breadcrumbs = event.breadcrumbs.filter(
+      (breadcrumb) =>
+        !Object.values(breadcrumb.data ?? {}).some(isPrivate) &&
+        !isPrivate(breadcrumb.message),
+    );
   }
 
   return event;

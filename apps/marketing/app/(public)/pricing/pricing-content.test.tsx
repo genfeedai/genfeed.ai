@@ -1,14 +1,15 @@
+import { NO_MODEL_PRICES } from '@data/model-prices';
 import {
-  AVATAR_CREDIT_COSTS,
-  avatarClipCreditRange,
+  MARKUP_WORDING,
+  SAMPLE_MODEL_PRICES,
+} from '@data/model-prices.fixture';
+import {
   formatOutputs,
   formatPrice,
   getLaunchPrice,
   getLaunchPriceTerm,
   getPlanByTier,
   getScalePlan,
-  IMAGE_CREDIT_COSTS,
-  VOICE_CREDIT_COSTS,
 } from '@genfeedai/pricing';
 import { withSimulatedNumberLocale } from '@shared/localeTestUtils';
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -66,7 +67,7 @@ vi.mock('@services/core/environment.service', () => ({
 
 describe('PricingContent', () => {
   it('puts the solo plans in the first row and the team offers in small boxes below', () => {
-    render(<PricingContent />);
+    render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
     const card = (name: string) => screen.getByLabelText(name);
     const solo = ['Pay As You Go', 'Creator', 'Pro'].map(card);
     const teams = ['Team', 'Scale', 'Done with you'].map(card);
@@ -111,7 +112,7 @@ describe('PricingContent', () => {
   ])(
     'says only the price, key facts and button on the %s box',
     (name, facts) => {
-      render(<PricingContent />);
+      render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
       const box = screen.getByLabelText(name);
 
       expect(within(box).queryAllByRole('listitem')).toEqual([]);
@@ -123,13 +124,13 @@ describe('PricingContent', () => {
   );
 
   it('never prints the per-credit price', () => {
-    render(<PricingContent />);
+    render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
     expect(screen.queryByText(/\$0\.01/)).not.toBeInTheDocument();
     expect(screen.queryByText(/\/credit/)).not.toBeInTheDocument();
   });
 
   it('compares the self-serve plans in a table', () => {
-    render(<PricingContent />);
+    render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
     const table = within(screen.getByRole('table', { name: 'Compare plans' }));
     expect(
       table.getAllByRole('columnheader').map((header) => header.textContent),
@@ -205,7 +206,9 @@ describe('PricingContent', () => {
   });
 
   it('names no app as the thing a plan unlocks', () => {
-    const { container } = render(<PricingContent />);
+    const { container } = render(
+      <PricingContent prices={SAMPLE_MODEL_PRICES} />,
+    );
 
     expect(container.textContent).not.toContain(
       'Automation, Messages, Discovery',
@@ -213,7 +216,7 @@ describe('PricingContent', () => {
   });
 
   it('has no top-up row on the page that sells plans', () => {
-    render(<PricingContent />);
+    render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
 
     expect(screen.queryByText('$1,000')).not.toBeInTheDocument();
     expect(screen.queryByText('100,000 credits')).not.toBeInTheDocument();
@@ -221,7 +224,7 @@ describe('PricingContent', () => {
   });
 
   it('offers the $5 start and no free credits', () => {
-    render(<PricingContent />);
+    render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
     const offer =
       'There are no free credits. Start with $5: it buys $10 of credits, and Genfeed writes your first X, Instagram and LinkedIn posts with them while it reads your brand.';
 
@@ -232,7 +235,7 @@ describe('PricingContent', () => {
   });
 
   it('prices Done with you as a from price with a direct booking link', () => {
-    render(<PricingContent />);
+    render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
     const managed = within(screen.getByLabelText('Done with you'));
     expect(managed.getByText('$999')).toBeInTheDocument();
     expect(managed.getByText('3-month minimum')).toBeInTheDocument();
@@ -247,7 +250,7 @@ describe('PricingContent', () => {
   });
 
   it('sells Creator at $19 with 1,900 credits and no bring-your-own-key', () => {
-    render(<PricingContent />);
+    render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
     const creator = within(screen.getByLabelText('Creator'));
 
     expect(creator.getByText('$19')).toBeInTheDocument();
@@ -257,7 +260,7 @@ describe('PricingContent', () => {
   });
 
   it('names what Pro unlocks on the Pro card', () => {
-    render(<PricingContent />);
+    render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
     const pro = within(screen.getByLabelText('Pro'));
     expect(
       pro.getByText('Trend scans in your niche: 5 a day'),
@@ -274,7 +277,7 @@ describe('PricingContent', () => {
   });
 
   it('keeps the details the small boxes leave out in the compare table', () => {
-    render(<PricingContent />);
+    render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
     const table = within(screen.getByRole('table', { name: 'Compare plans' }));
     const teamAndScale = (name: string) =>
       [
@@ -317,14 +320,16 @@ describe('PricingContent', () => {
       ],
     ],
   ])('shows one-line bullets on the %s card', (name, bullets) => {
-    render(<PricingContent />);
+    render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
     const items = within(screen.getByLabelText(name)).getAllByRole('listitem');
 
     expect(items.map((item) => item.textContent)).toEqual(bullets);
   });
 
   it('names no Enterprise promise the product does not deliver', () => {
-    const { container } = render(<PricingContent />);
+    const { container } = render(
+      <PricingContent prices={SAMPLE_MODEL_PRICES} />,
+    );
     const text = container.textContent ?? '';
 
     expect(text).not.toMatch(/\bSSO\b/);
@@ -334,7 +339,7 @@ describe('PricingContent', () => {
   });
 
   it('puts the launch price badge on Pro, not on Scale', () => {
-    render(<PricingContent />);
+    render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
 
     expect(screen.queryByText('Popular')).not.toBeInTheDocument();
     expect(
@@ -359,7 +364,7 @@ describe('PricingContent', () => {
     (card, buttonName, plan) => {
       const listener = vi.fn();
       window.addEventListener('genfeed:marketing:button-click', listener);
-      render(<PricingContent />);
+      render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
 
       fireEvent.click(
         within(screen.getByLabelText(card)).getByRole('link', {
@@ -379,7 +384,7 @@ describe('PricingContent', () => {
   it('sends one pricing_plan_click event carrying payg from the Pay As You Go button', () => {
     const listener = vi.fn();
     window.addEventListener('genfeed:marketing:button-click', listener);
-    render(<PricingContent />);
+    render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
 
     fireEvent.click(
       screen.getByRole('link', {
@@ -396,7 +401,7 @@ describe('PricingContent', () => {
   });
 
   it('shows Pro at the launch price with the full price crossed out', () => {
-    render(<PricingContent />);
+    render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
     const pro = within(screen.getByLabelText('Pro'));
 
     expect(pro.getByText('$49').tagName).toBe('DEL');
@@ -405,7 +410,7 @@ describe('PricingContent', () => {
   });
 
   it('states the 12-month term of the Pro launch price in a tooltip on $39', async () => {
-    render(<PricingContent />);
+    render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
     const pro = within(screen.getByLabelText('Pro'));
 
     // Keyboard focus always follows a key press (Tab).
@@ -418,14 +423,14 @@ describe('PricingContent', () => {
   });
 
   it('adds no line under the Pro price for the term', () => {
-    render(<PricingContent />);
+    render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
     const pro = within(screen.getByLabelText('Pro'));
 
     expect(pro.queryByText(/12 months/)).not.toBeInTheDocument();
   });
 
   it('states the 12-month term of the Pro launch price in the FAQ', () => {
-    render(<PricingContent />);
+    render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
 
     expect(
       screen.getByText('How long does the Pro launch price last?'),
@@ -442,7 +447,7 @@ describe('PricingContent', () => {
     it('shows Pro at the full price with no term anywhere', () => {
       vi.mocked(getLaunchPrice).mockReturnValue(null);
       vi.mocked(getLaunchPriceTerm).mockReturnValue(null);
-      render(<PricingContent />);
+      render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
       const pro = within(screen.getByLabelText('Pro'));
 
       expect(pro.getByText('$49').tagName).not.toBe('DEL');
@@ -453,7 +458,7 @@ describe('PricingContent', () => {
   });
 
   it('does not strike through the Scale price', () => {
-    render(<PricingContent />);
+    render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
 
     expect(screen.getByText('$499')).not.toHaveClass('line-through');
   });
@@ -461,7 +466,7 @@ describe('PricingContent', () => {
   it('formats public pricing numbers deterministically across runtime locales', async () => {
     await withSimulatedNumberLocale('de-DE', async () => {
       await Promise.resolve();
-      render(<PricingContent />);
+      render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
 
       expect(screen.getByText('$999')).toBeInTheDocument();
       expect(screen.getByText('60,000 credits included')).toBeInTheDocument();
@@ -494,52 +499,56 @@ describe('PricingContent', () => {
     expect(getPriceQualifier(getPlanByTier('payg'))).toBe('No monthly fee');
   });
 
-  it('prices the avatar clip from the reviewed HeyGen rates, not a flat per-second guess', () => {
-    render(<PricingContent />);
-    const { maxCredits, minCredits } = avatarClipCreditRange(4);
-    const row = screen.getByText('Avatar clip (4s)').parentElement;
+  function outputCost(label: string): string | null | undefined {
+    return screen.getByText(label).nextElementSibling?.textContent;
+  }
 
-    expect(AVATAR_CREDIT_COSTS.avatar4s).toEqual({ maxCredits, minCredits });
-    expect(row).toHaveTextContent(`${minCredits}–${maxCredits} credits`);
-    // Photo animation to Avatar 6 at 2K: 24–87 credits, not the old 400.
-    expect(row).toHaveTextContent('24–87 credits');
-    expect(row).not.toHaveTextContent('400 credits');
-  });
+  it('quotes the model prices it is given', () => {
+    render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
 
-  it('quotes the eight-second example at both H3 resolutions', () => {
-    render(<PricingContent />);
-    expect(
-      screen.getByText('Short video (8s)').parentElement,
-    ).toHaveTextContent('96–156 credits');
+    expect(outputCost('Image (1K–2K)')).toBe('11–19 credits');
+    expect(outputCost('Image (4K)')).toBe('123 credits');
+    expect(outputCost('Short video (8s)')).toBe('88–1,234 credits');
+    expect(outputCost('Avatar clip (4s)')).toBe('33–77 credits');
+    expect(outputCost('Voiceover (1,000 characters)')).toBe('5–9 credits');
+    expect(outputCost('Article / SEO post')).toBe('Quoted by length');
     expect(screen.getByText(/MiniMax H3/)).toHaveTextContent(/768P.*2K/);
   });
 
-  it('prices voiceover by characters and leaves articles to the quote', () => {
-    render(<PricingContent />);
+  it.each([
+    ['en', 'In Studio'],
+    ['de', 'In Studio'],
+    ['es', 'En Studio'],
+    ['fr', 'Dans Studio'],
+  ] as const)(
+    'shows no number in %s for a price it does not have',
+    (locale, text) => {
+      render(<PricingContent locale={locale} prices={NO_MODEL_PRICES} />);
 
-    const { maxCredits, minCredits } = VOICE_CREDIT_COSTS.voice1kCharacters;
-    expect(
-      screen.getByText('Voiceover (1,000 characters)').parentElement,
-    ).toHaveTextContent(`${minCredits}–${maxCredits} credits`);
-    expect(
-      screen.getByText('Article / SEO post').parentElement,
-    ).toHaveTextContent('Quoted by length');
-  });
+      expect(screen.getAllByText(text)).toHaveLength(5);
+      expect(screen.getByText(/MiniMax H3/)).not.toHaveTextContent('%');
+    },
+  );
 
-  it('prices images from the reviewed FLUX.3 rates, not a flat 50 credits', () => {
-    render(<PricingContent />);
-    const range = screen.getByText('Image (1K–2K)').parentElement;
-    const fourK = screen.getByText('Image (4K)').parentElement;
+  it.each([
+    ['en', 'Studio shows it before you generate'],
+    ['de', 'Studio zeigt ihn vor dem Generieren an'],
+    ['es', 'Studio lo muestra antes de generar'],
+    ['fr', 'Studio l’affiche avant la génération'],
+  ] as const)(
+    'says in %s that the price is in credits and shown first, not what we add to it',
+    (locale, text) => {
+      const { container } = render(
+        <PricingContent locale={locale} prices={SAMPLE_MODEL_PRICES} />,
+      );
 
-    expect(range).toHaveTextContent(
-      `${IMAGE_CREDIT_COSTS.image1kTo2k.minCredits}–${IMAGE_CREDIT_COSTS.image1kTo2k.maxCredits} credits`,
-    );
-    expect(range).toHaveTextContent('4–8 credits');
-    expect(fourK).toHaveTextContent('46 credits');
-    expect(screen.queryByText(/^50 credits/)).not.toBeInTheDocument();
-  });
+      expect(container).toHaveTextContent(text);
+      expect(container).not.toHaveTextContent(MARKUP_WORDING);
+    },
+  );
+
   it('states how long unposted videos are stored on each plan', () => {
-    render(<PricingContent />);
+    render(<PricingContent prices={SAMPLE_MODEL_PRICES} />);
     const cells = within(
       screen.getByRole('rowheader', { name: 'Unposted video storage' })
         .parentElement as HTMLElement,
@@ -571,7 +580,9 @@ describe('PricingContent', () => {
     ] as const)(
       'words %s in its own language with the same prices',
       (locale, title, compareTitle) => {
-        const { container } = render(<PricingContent locale={locale} />);
+        const { container } = render(
+          <PricingContent locale={locale} prices={SAMPLE_MODEL_PRICES} />,
+        );
 
         expect(
           screen.getByRole('heading', { name: compareTitle }),

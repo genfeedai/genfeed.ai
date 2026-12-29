@@ -30,6 +30,7 @@ import { AdminUnitEconomicsModule } from '@api/endpoints/admin/unit-economics/un
 import { AdminWaitlistModule } from '@api/endpoints/admin/waitlist/waitlist.module';
 import { AdminWarmupAccountsModule } from '@api/endpoints/admin/warmup-accounts/warmup-accounts.module';
 import { AdminWorkflowSyncModule } from '@api/endpoints/admin/workflow-sync/workflow-sync.module';
+import { AdminXCommentBackfillModule } from '@api/endpoints/admin/x-comment-backfill/x-comment-backfill.module';
 import { Module } from '@nestjs/common';
 
 @Module({
@@ -66,6 +67,7 @@ import { Module } from '@nestjs/common';
     AdminOutputQualityModule,
     AdminPublishPipelineModule,
     AdminUnitEconomicsModule,
+    AdminXCommentBackfillModule,
   ],
 })
 export class AdminModule {}

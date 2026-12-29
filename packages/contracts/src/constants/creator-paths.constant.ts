@@ -73,6 +73,14 @@ export function creatorPostPath(handle: string, postId: string): string {
 }
 
 /**
+ * The private link to a prepared profile. The token is the only credential, so
+ * the address is never indexed, cached publicly or sent to analytics.
+ */
+export function creatorInvitePath(handle: string, token: string): string {
+  return `${creatorProfilePath(handle)}/invite/${encodeURIComponent(token)}`;
+}
+
+/**
  * The handle an article is published under. Only Genfeed's own organization
  * publishes articles without a brand, and those belong to `@genfeedai`.
  */

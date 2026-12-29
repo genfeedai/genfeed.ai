@@ -7,6 +7,11 @@ import {
   toPastedCandidates,
 } from '@api/collections/brands/utils/brand-voice-corpus.util';
 import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
+import {
+  findCollectedReplies,
+  mergeNewest,
+  NOT_REPLACED,
+} from '@api/collections/source-posts/services/collected-replies/collected-reply.read';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
@@ -32,6 +37,8 @@ const LEADING_AT_SIGN_PATTERN = /^@/;
  * posts per account) across a few connected accounts while bounding the read.
  */
 const OWN_ACCOUNT_FETCH_LIMIT = 600;
+/** More connected accounts than one brand has. */
+const OWN_ACCOUNT_SOURCE_LIMIT = 100;
 const PUBLISHED_POST_FETCH_LIMIT = 300;
 
 const RETWEET_PREFIX_PATTERN = /^RT @/u;
@@ -174,13 +181,24 @@ export class BrandVoiceCorpusService {
     organizationId: string,
     brandId: string,
   ): Promise<IBrandVoiceCorpusCandidate[]> {
-    const rows = await this.prisma.sourcePost.findMany({
+    const sources = await this.prisma.socialSource.findMany({
+      orderBy: { createdAt: 'asc' },
+      select: { handle: true, id: true },
+      take: OWN_ACCOUNT_SOURCE_LIMIT,
+      where: scopedWhere(organizationId, {
+        brandId,
+        sourceType: SocialSourceType.OWN_ACCOUNT,
+      }),
+    });
+    const sourceOf = new Map(sources.map((source) => [source.id, source]));
+    const posts = await this.prisma.sourcePost.findMany({
       orderBy: [
         { publishedAt: { nulls: 'last', sort: 'desc' } },
         { id: 'asc' },
       ],
       select: {
         authorHandle: true,
+        collectedAt: true,
         id: true,
         metrics: true,
         platform: true,
@@ -192,6 +210,7 @@ export class BrandVoiceCorpusService {
       take: OWN_ACCOUNT_FETCH_LIMIT,
       where: scopedWhere(organizationId, {
         ...knownOffYoutubeWhere(),
+        ...NOT_REPLACED,
         brandId,
         source: {
           is: scopedWhere(organizationId, {
@@ -202,6 +221,22 @@ export class BrandVoiceCorpusService {
         text: { not: null },
       }),
     });
+    const newest = { isUndatedLast: true, take: OWN_ACCOUNT_FETCH_LIMIT };
+    // The account's replies are comments, and its own writing all the same.
+    const replies = await findCollectedReplies(
+      this.prisma,
+      organizationId,
+      { brandId, sourceIds: [...sourceOf.keys()] },
+      newest,
+    );
+    const rows = mergeNewest(
+      posts,
+      replies.map((reply) => ({
+        ...reply,
+        source: { handle: sourceOf.get(reply.sourceId)?.handle ?? '' },
+      })),
+      newest,
+    );
 
     return rows.flatMap((row) => {
       const kind = classifyOwnAccountPost(row);

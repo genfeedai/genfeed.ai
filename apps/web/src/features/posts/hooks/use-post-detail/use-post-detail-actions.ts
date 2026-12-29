@@ -12,7 +12,10 @@ import type {
   PostUpdateInput,
 } from '@genfeedai/services/content/posts.service';
 import type { ReleaseGroupsService } from '@genfeedai/services/content/release-groups.service';
-import { getJsonApiErrorMember } from '@genfeedai/services/core/json-api-error-message';
+import {
+  getJsonApiErrorMember,
+  getJsonApiErrorMessage,
+} from '@genfeedai/services/core/json-api-error-message';
 import { logger } from '@genfeedai/services/core/logger.service';
 import type { NotificationsService } from '@genfeedai/services/core/notifications.service';
 import { isSafeDiagnosticText } from '@genfeedai/services/core/operation-error';
@@ -206,7 +209,9 @@ export function usePostDetailActions({
         notificationsService.success(successMessage);
       } catch (err) {
         logger.error('Failed to update schedule', err);
-        notificationsService.error('Failed to update schedule');
+        notificationsService.error(
+          getJsonApiErrorMessage(err, 'Failed to update schedule'),
+        );
       } finally {
         setIsSavingSchedule(false);
       }
@@ -246,7 +251,9 @@ export function usePostDetailActions({
         notificationsService.success('Schedule date cleared');
       } catch (err) {
         logger.error('Failed to update schedule', err);
-        notificationsService.error('Failed to update schedule');
+        notificationsService.error(
+          getJsonApiErrorMessage(err, 'Failed to update schedule'),
+        );
       } finally {
         setIsSavingSchedule(false);
       }
@@ -291,7 +298,9 @@ export function usePostDetailActions({
       notificationsService.success('Publishing now');
     } catch (err) {
       logger.error('Failed to publish now', err);
-      notificationsService.error('Failed to publish now');
+      notificationsService.error(
+        getJsonApiErrorMessage(err, 'Failed to publish now'),
+      );
     } finally {
       setIsSavingSchedule(false);
     }
@@ -366,7 +375,9 @@ export function usePostDetailActions({
       notificationsService.success('Retrying publish');
     } catch (err) {
       logger.error('Failed to retry publish', err);
-      notificationsService.error('Failed to retry publish');
+      notificationsService.error(
+        getJsonApiErrorMessage(err, 'Failed to retry publish'),
+      );
     } finally {
       setIsSavingSchedule(false);
     }

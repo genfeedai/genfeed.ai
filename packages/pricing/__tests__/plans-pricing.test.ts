@@ -1,4 +1,3 @@
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { CreditPackTier } from '@genfeedai/contracts/interfaces';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -8,14 +7,11 @@ import {
   resolvePaygCreditPack,
 } from '../src/checkout-offers';
 import {
-  AVATAR_CREDIT_COSTS,
   applyMargin,
-  avatarClipCreditRange,
   CREDIT_VALUE_DOLLARS,
   creditPackPrice,
   creditPackTotalCredits,
   DEFAULT_GENERATION_MARGIN_MULTIPLIER,
-  flux3ImageCredits,
   formatOutputs,
   formatPlanIncludedCredits,
   formatPlanMonthlyPrice,
@@ -30,7 +26,6 @@ import {
   getPlanLabel,
   getRuntimeMarginMultiplier,
   getScalePlan,
-  IMAGE_CREDIT_COSTS,
   type LaunchPromotionProps,
   MAX_MARGIN_MULTIPLIER,
   PAYG_CREDIT_PACKS,
@@ -41,12 +36,9 @@ import {
   SUBSCRIPTION_PRICE_CONTRACTS,
   setRuntimeMarginMultiplier,
   TIER_INCLUDED_MONTHLY_CREDITS,
-  VIDEO_CREDIT_COSTS,
-  VOICE_CREDIT_COSTS,
   WEBSITE_CREDIT_PACKS,
   websitePlans,
 } from '../src/plans-pricing';
-import { REVIEWED_RATE_SHEET_ENTRIES } from '../src/reviewed-rates';
 
 describe('plan lookups', () => {
   it('finds plans by label case-insensitively', () => {
@@ -385,67 +377,6 @@ describe('pricing constants', () => {
       includedMonthlyCredits: 60_000,
       interval: 'month',
       unitAmount: 49_900,
-    });
-  });
-
-  it('prices the public video and voiceover from the reviewed rates', () => {
-    // H3 bills $0.08/s at 768P and $0.13/s at 2K, with no reference video.
-    expect(VIDEO_CREDIT_COSTS.video8s).toEqual({
-      maxCredits: 156,
-      minCredits: 96,
-    });
-    // ElevenLabs: $0.00004 and $0.00008 per character, at the 1.5 margin.
-    expect(VOICE_CREDIT_COSTS.voice1kCharacters).toEqual({
-      maxCredits: 12,
-      minCredits: 6,
-    });
-  });
-
-  it('derives the avatar clip range from the reviewed HeyGen per-second rates', () => {
-    const avatarEndpoints: readonly string[] = [
-      MODEL_KEYS.HEYGEN_AVATAR,
-      MODEL_KEYS.HEYGEN_AVATAR_IV,
-      MODEL_KEYS.HEYGEN_AVATAR_V,
-      MODEL_KEYS.HEYGEN_AVATAR_6,
-      MODEL_KEYS.HEYGEN_AVATAR_6_TURBO,
-    ];
-    const avatarRates = REVIEWED_RATE_SHEET_ENTRIES.filter(
-      (entry) =>
-        entry.provider === 'heygen' && avatarEndpoints.includes(entry.endpoint),
-    ).flatMap((entry) => entry.rates.map((rate) => rate.unitPriceUsd));
-    const clip = (usdPerSecond: number) =>
-      applyMargin(usdPerSecond * 4, DEFAULT_GENERATION_MARGIN_MULTIPLIER);
-
-    expect(AVATAR_CREDIT_COSTS.avatar4s).toEqual({
-      maxCredits: clip(Math.max(...avatarRates)),
-      minCredits: clip(Math.min(...avatarRates)),
-    });
-    // Photo animation $0.0385/s and Avatar 6 at 2K $0.145/s, 4 s at the 1.5
-    // margin.
-    expect(AVATAR_CREDIT_COSTS.avatar4s).toEqual({
-      maxCredits: 87,
-      minCredits: 24,
-    });
-    // An Avatar IV digital twin ($0.0805/s) falls inside the range.
-    expect(clip(0.0805)).toBe(49);
-  });
-
-  it('prices the public FLUX.3 image from the reviewed rates, not a flat 50', () => {
-    // $0.024, $0.05 and $0.3035 per image at the 1.5 margin.
-    expect(flux3ImageCredits('1k')).toBe(4);
-    expect(flux3ImageCredits('2k')).toBe(8);
-    expect(flux3ImageCredits('4k')).toBe(46);
-    expect(IMAGE_CREDIT_COSTS).toEqual({
-      image1kTo2k: { maxCredits: 8, minCredits: 4 },
-      image4k: 46,
-    });
-  });
-
-  it('scales an avatar clip with its length the way admission holds it', () => {
-    // Avatar 6 at 2K, $1.45 for 10 s, and the photo animation, $0.385.
-    expect(avatarClipCreditRange(10)).toEqual({
-      maxCredits: 218,
-      minCredits: 58,
     });
   });
 });

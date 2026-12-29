@@ -49,6 +49,7 @@ function matches(row: Row, where: Where): boolean {
     if (value !== null && typeof value === 'object') {
       if ('in' in value) return (value.in as unknown[]).includes(column);
       if ('not' in value) return column !== value.not;
+      if ('notIn' in value) return !(value.notIn as unknown[]).includes(column);
     }
     return column === value;
   });
@@ -64,6 +65,7 @@ const gif = (id: string, overrides: Row = {}): Row => ({
   organizationId,
   scope: AssetScope.USER,
   status: 'completed',
+  userId,
   ...overrides,
 });
 
@@ -95,10 +97,17 @@ function setup(rows: Row[], votes: Row[] = []) {
       return { docs, totalDocs: docs.length };
     },
     findOne,
-    remove: async (id: string) => {
+    softDeleteOneScoped: async ({
+      editor,
+      id,
+    }: {
+      editor: { userIds: readonly string[] };
+      id: string;
+    }) => {
       const row = rows.find((item) => item.id === id);
-      if (row) row.isDeleted = true;
-      return row ? { ...row } : null;
+      if (!row || !editor.userIds.includes(String(row.userId))) return null;
+      row.isDeleted = true;
+      return { ...row };
     },
   };
   const votesService = {
@@ -143,6 +152,7 @@ describe('GifsController', () => {
         gif('own-deleted', { isDeleted: true }),
         gif('own-failed', { status: 'failed' }),
         gif('own-image', { category: 'IMAGE' }),
+        gif('colleague-private', { userId: 'cmuser0000000000000000002' }),
       ]);
 
       const result = await controller.findAll(request, user, query());
@@ -311,6 +321,13 @@ describe('GifsController', () => {
         'another organization gif',
         gif('cmgif000000000000000000001', {
           organizationId: otherOrganizationId,
+        }),
+      ],
+      [
+        'a colleague’s gif',
+        gif('cmgif000000000000000000001', {
+          scope: AssetScope.BRAND,
+          userId: 'cmuser0000000000000000002',
         }),
       ],
       [

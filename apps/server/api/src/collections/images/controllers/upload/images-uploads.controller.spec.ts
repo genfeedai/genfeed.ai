@@ -58,6 +58,8 @@ describe('ImagesUploadsController', () => {
   let storage: Row[];
   /** What storage answers after it took a file. */
   let stored: Row;
+  /** Why storage takes no file, when it is down. */
+  let outage: Error | undefined;
   let uploadMethod: 'POST_JSON' | 'PUT';
   let settings: Record<string, string>;
   let nft: { image: string; name?: string };
@@ -67,6 +69,7 @@ describe('ImagesUploadsController', () => {
     network.response = undefined;
     storage = [];
     stored = {};
+    outage = undefined;
     uploadMethod = 'PUT';
     settings = {};
     nft = {
@@ -117,6 +120,7 @@ describe('ImagesUploadsController', () => {
           filename: string;
         },
       ) => {
+        if (outage) throw outage;
         // A disk stream has to be read while the temp file still exists.
         const chunks: Buffer[] = [];
         if (Buffer.isBuffer(upload.data)) chunks.push(upload.data);
@@ -140,6 +144,7 @@ describe('ImagesUploadsController', () => {
         return stored;
       },
       uploadToS3: async (key: string, folder: string, source: Row) => {
+        if (outage) throw outage;
         storage.push({ folder, key, operation: 'upload', source });
         return stored;
       },
@@ -236,6 +241,14 @@ describe('ImagesUploadsController', () => {
       ]);
       expect(onlyIngredient()).toMatchObject(stored);
       expect(existsSync(filePath)).toBe(false);
+    });
+
+    it('marks the upload failed when storage does not take the file', async () => {
+      outage = new Error('Storage is down');
+
+      await expect(upload(file('image/jpeg', 'test.jpg'))).rejects.toBe(outage);
+
+      expect(onlyIngredient().status).toBe(IngredientStatus.FAILED);
     });
 
     it.each([
@@ -353,6 +366,15 @@ describe('ImagesUploadsController', () => {
       ]);
       expect(row.s3Key).toBe('ingredients/images/nft');
       expect(result).toMatchObject({ data: { id: row.id } });
+    });
+
+    it('marks the upload failed when storage does not take the image', async () => {
+      answer('image-data', 'image/png');
+      outage = new Error('Storage is down');
+
+      await expect(uploadNft()).rejects.toBe(outage);
+
+      expect(onlyIngredient().status).toBe(IngredientStatus.FAILED);
     });
 
     it('falls back to JPEG and the address when the NFT names neither', async () => {

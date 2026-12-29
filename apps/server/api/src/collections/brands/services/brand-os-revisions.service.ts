@@ -543,6 +543,7 @@ export class BrandOsRevisionsService {
     if (!finishing) throw new BadRequestException('Invalid Brand OS finishing');
     const columns = brandFinishingColumns(finishing);
     await this.watermarkLogos.validateKitSettings(
+      tx,
       brandId,
       organizationId,
       columns,

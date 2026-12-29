@@ -6,6 +6,7 @@ import { assertMediaUrlSigningConfig } from '@libs/media/media-url.util';
 import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { createBrandLimitExtension } from './brand-limit.extension';
+import { createCommentsOnlyRepliesExtension } from './comments-only-replies.extension';
 import {
   billingAccountModelNamesFromMetadata,
   tenantModelsFromMetadata,
@@ -139,6 +140,7 @@ export class PrismaService
       }),
     )
       .$extends(createBrandLimitExtension())
+      .$extends(createCommentsOnlyRepliesExtension())
       .$extends(createMediaUrlExtension(mediaUrlConfig));
 
     Object.defineProperty(extended, 'isCloudTenantGuard', {

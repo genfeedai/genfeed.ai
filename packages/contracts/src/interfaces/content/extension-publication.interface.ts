@@ -56,7 +56,9 @@ export interface ExtensionPublicationUrlIdentity {
 }
 
 export interface ExtensionPublicationCaptureResult {
+  /** The stored publication: a post, or the comment that holds a reply. */
   postId: string;
+  isComment: boolean;
   created: boolean;
   source: string | null;
   externalId: string | null;
@@ -90,5 +92,7 @@ export interface PublicationCaptureOptions {
   thread?: {
     conversationExternalId?: string;
     repliedToExternalId?: string;
+    /** Who wrote the post it answers: another account makes it a reply. */
+    repliedToAuthorId?: string;
   };
 }

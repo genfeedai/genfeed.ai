@@ -46,23 +46,13 @@ export interface ModelPriceObservationPoint {
   sourceUrl: string | null;
 }
 
+/** An endpoint that can serve a public model. It never says what it charges. */
 export interface PublicModelProviderOffer {
-  billingUnit: string | null;
   endpoint: string;
   id: string;
   isActive: boolean;
-  isCheapest: boolean;
   isPrimary: boolean;
-  isPromotionActive: boolean;
-  maxUnitPriceUsd: number | null;
-  minUnitPriceUsd: number | null;
-  priority: number;
-  promoDiscountPct: number | null;
-  promoEndsAt: string | null;
   provider: string;
-  rates: ReviewedProviderRate[];
-  sourceUrl: string | null;
-  verifiedAt: string | null;
 }
 
 export interface PublicModelSampleOutput {
@@ -78,13 +68,23 @@ export interface PublicModelSampleOutput {
   width: number | null;
 }
 
+/** What a customer pays for one unit of a model's output, for one variant. */
+export interface PublicModelCreditRate {
+  /** Not rounded: a job's total is rounded up once, after the quantity. */
+  creditsPerUnit: number;
+  /** `output`, `second`, `character` and so on. */
+  unit: string;
+  /** The settings this price applies to, such as `{ resolution: '1k' }`. */
+  when: Record<string, string | number | boolean>;
+}
+
 export interface PublicModelDetail {
   aspectRatios: string[];
   capabilities: string[];
   category: string;
-  cost: number;
-  costPerUnit: number | null;
   costTier?: string;
+  /** What a customer pays, per variant. Our own cost is not public. */
+  creditRates: PublicModelCreditRate[];
   defaultAspectRatio?: string;
   defaultDuration?: number;
   description?: string;
@@ -97,11 +97,8 @@ export interface PublicModelDetail {
   isHighlighted: boolean;
   key: string;
   label: string;
-  marginMultiplier: number;
   maxOutputs?: number;
   maxReferences?: number;
-  minCost: number | null;
-  priceHistory: ModelPriceObservationPoint[];
   pricingType?: string;
   provider: string;
   providers: PublicModelProviderOffer[];

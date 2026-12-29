@@ -162,7 +162,7 @@ describe('BrandRemixSourceMediaService', () => {
       organizationId: ORG,
       origin: 'IMPORTED',
       s3Key: 'ingredients/videos/token',
-      scope: 'USER',
+      scope: 'BRAND',
       sourceActionId: CACHED,
       status: 'UPLOADED',
       userId: USER,

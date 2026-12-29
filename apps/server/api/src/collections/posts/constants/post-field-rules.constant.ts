@@ -103,6 +103,8 @@ export const POST_FIELD_RULES = {
   qualityCheckedAt: { material: false, writable: false },
   quoteTweetId: { material: true, writable: true },
   removedFromPlatformAt: { material: false, writable: false },
+  replacedAt: { material: false, writable: false },
+  replacedByMessageId: { material: false, writable: false },
   repeatCount: { material: false, writable: true },
   repeatDaysOfWeek: { material: true, writable: true },
   repeatEndDate: { material: true, writable: true },

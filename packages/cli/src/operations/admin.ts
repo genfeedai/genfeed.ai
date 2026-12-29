@@ -5,6 +5,8 @@ import type {
   ApiKeyPermissionLevel,
   BrandKitFieldKey,
   IAdminPartnerApiKeyResult,
+  IContentPreview,
+  IContentPreviewMintRequest,
   IHarnessActivationReport,
   IOnboardingDraftsReview,
   IOnboardingFunnelReport,
@@ -14,6 +16,7 @@ import type {
   IPublishPipelineReport,
   ISystemNotificationOverview,
   ITraining,
+  IWarmupAccount,
   ModelPricingAttentionLevel,
   ModelPricingFixResult,
 } from '@genfeedai/contracts/interfaces';
@@ -432,6 +435,48 @@ export async function prepareWarmupAccount(
     await adminPost<JsonApiDocument>(
       `/admin/warmup-accounts/${encodeURIComponent(accountId)}/prepare`,
       input
+    )
+  );
+}
+
+const warmupPath = (accountId: string) => `/admin/warmup-accounts/${encodeURIComponent(accountId)}`;
+
+/** One warm-up account, with its private links and the drafts they can show. */
+export async function readWarmupAccount(accountId: string): Promise<IWarmupAccount> {
+  return flattenSingle<IWarmupAccount>(await adminGet<JsonApiDocument>(warmupPath(accountId)));
+}
+
+/** The only response that carries the link's address. */
+export async function createWarmupPrivateLink(
+  accountId: string,
+  input: IContentPreviewMintRequest
+): Promise<IContentPreview> {
+  return flattenSingle<IContentPreview>(
+    await adminPost<JsonApiDocument>(`${warmupPath(accountId)}/previews`, input)
+  );
+}
+
+export async function revokeWarmupPrivateLink(
+  accountId: string,
+  linkId: string
+): Promise<IContentPreview> {
+  return flattenSingle<IContentPreview>(
+    await adminPost<JsonApiDocument>(
+      `${warmupPath(accountId)}/previews/${encodeURIComponent(linkId)}/revoke`,
+      {}
+    )
+  );
+}
+
+export async function extendWarmupPrivateLink(
+  accountId: string,
+  linkId: string,
+  extendByDays: number
+): Promise<IContentPreview> {
+  return flattenSingle<IContentPreview>(
+    await adminPost<JsonApiDocument>(
+      `${warmupPath(accountId)}/previews/${encodeURIComponent(linkId)}/extend`,
+      { extendByDays }
     )
   );
 }

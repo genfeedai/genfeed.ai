@@ -12,6 +12,36 @@
 export const ASSET_EXTENSIONS =
   /\.(png|jpe?g|gif|svg|webp|avif|ico|css|js|mjs|json|xml|txt|pdf|woff2?|ttf|map|zip|mp4|webm)$/i;
 
+/** Pages crawled per family of `liveApiPageFamily`. */
+const LIVE_API_PAGES_PER_FAMILY = 5;
+
+/**
+ * The template behind a page that calls the production API each time it is first
+ * rendered: creator profiles, their tabs and their posts. There are hundreds of
+ * them, and crawling every one sent the API more requests than it allows one
+ * address, which raised the rate-limit alarm on ordinary pull requests.
+ * Null for every other page, articles included: the build renders those.
+ */
+export function liveApiPageFamily(path: string): string | null {
+  if (path.startsWith('/posts/')) {
+    return 'post';
+  }
+  if (!path.startsWith('/@')) {
+    return null;
+  }
+  const [, , section, item] = path.split('/');
+  if (section === undefined) {
+    return 'profile';
+  }
+  if (item === undefined) {
+    return `profile/${section}`;
+  }
+  if (section === 'articles') {
+    return null;
+  }
+  return section === 'posts' ? 'post' : `profile/${section}/item`;
+}
+
 export interface LinkIssue {
   readonly path: string;
   readonly status: number;
@@ -54,6 +84,8 @@ export interface CrawlResult {
   readonly reachable: Set<string>;
   readonly broken: LinkIssue[];
   readonly redirects: LinkIssue[];
+  /** Pages left out because enough of their family was already crawled. */
+  readonly skipped: Set<string>;
   /** Outgoing internal links per crawled page, in document order. */
   readonly linksFrom: Map<string, string[]>;
 }
@@ -209,7 +241,8 @@ export async function fetchSitemapUniverse(
 /**
  * BFS-crawl every internal link reachable from the seeds, bounded by a worker
  * pool. Redirects are followed once so discovery continues past a 3xx, but the
- * redirecting link itself is still recorded.
+ * redirecting link itself is still recorded. Pages that call the production API
+ * are sampled per family, see `liveApiPageFamily`.
  */
 export async function crawlSite(options: CrawlOptions): Promise<CrawlResult> {
   const { origin, concurrency, isSuppressed } = options;
@@ -221,8 +254,11 @@ export async function crawlSite(options: CrawlOptions): Promise<CrawlResult> {
   const redirects: LinkIssue[] = [];
   const linksFrom = new Map<string, string[]>();
 
-  const queued = new Map<string, string>(seeds.map((seed) => [seed, 'seed']));
-  const frontier: string[] = [...seeds];
+  const skipped = new Set<string>();
+  const familyCounts = new Map<string, number>();
+
+  const queued = new Map<string, string>();
+  const frontier: string[] = [];
   let active = 0;
 
   function suppressed(path: string): boolean {
@@ -230,10 +266,24 @@ export async function crawlSite(options: CrawlOptions): Promise<CrawlResult> {
   }
 
   function enqueue(path: string, source: string): void {
-    if (!queued.has(path)) {
-      queued.set(path, source);
-      frontier.push(path);
+    if (queued.has(path) || skipped.has(path)) {
+      return;
     }
+    const family = liveApiPageFamily(path);
+    if (family !== null) {
+      const count = familyCounts.get(family) ?? 0;
+      if (count >= LIVE_API_PAGES_PER_FAMILY) {
+        skipped.add(path);
+        return;
+      }
+      familyCounts.set(family, count + 1);
+    }
+    queued.set(path, source);
+    frontier.push(path);
+  }
+
+  for (const seed of seeds) {
+    enqueue(seed, 'seed');
   }
 
   async function processPath(path: string): Promise<void> {
@@ -336,5 +386,5 @@ export async function crawlSite(options: CrawlOptions): Promise<CrawlResult> {
     pump();
   });
 
-  return { broken, linksFrom, pages, reachable, redirects };
+  return { broken, linksFrom, pages, reachable, redirects, skipped };
 }

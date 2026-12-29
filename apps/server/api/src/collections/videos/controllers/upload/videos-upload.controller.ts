@@ -25,7 +25,6 @@ import {
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
   ApiKeyScope,
-  AssetScope,
   FileInputType,
   IngredientCategory,
   IngredientOrigin,
@@ -97,7 +96,6 @@ export class VideosUploadController {
         extension: MetadataExtension.MP4,
         label: validatedFile.originalname,
         organizationId: user.organizationId,
-        scope: AssetScope.USER,
         status: IngredientStatus.PROCESSING,
       });
 

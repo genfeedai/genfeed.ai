@@ -1,4 +1,3 @@
-import { FAQ_CATEGORIES } from '@data/faq.data';
 import { getPlanByTier } from '@genfeedai/pricing';
 import { describe, expect, it } from 'vitest';
 import { getFaqCategories, getFaqPageCopy } from './faq';
@@ -18,7 +17,7 @@ describe('getFaqCategories', () => {
         english.map((category) => category.slug),
       );
       expect(translated.map((category) => category.questions.length)).toEqual(
-        FAQ_CATEGORIES.map((category) => category.questions.length),
+        english.map((category) => category.questions.length),
       );
     },
   );

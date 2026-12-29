@@ -26,7 +26,7 @@ export async function generateMetadata({
   const title = `${model.label} Pricing & Providers | Genfeed.ai`;
   const description =
     model.description ??
-    `Compare live ${model.label} (${model.key}) pricing, promotions, and provider routing across Replicate, fal.ai, and more on Genfeed.`;
+    `See ${model.label} (${model.key}) prices in credits, providers and capabilities on Genfeed.`;
   const canonicalUrl = `https://genfeed.ai/models/${model.slug}`;
   const ogImageUrl = `https://genfeed.ai/og/models/${model.slug}`;
 

@@ -52,7 +52,7 @@ export class PublicModelsController {
   @Get()
   @Cache({
     keyGenerator: (req) =>
-      `public:models:${req.query.category ?? 'all'}:${req.query.provider ?? 'all'}:${req.query.page ?? 1}:${req.query.limit ?? 50}`,
+      `public:models:rates:${req.query.category ?? 'all'}:${req.query.provider ?? 'all'}:${req.query.page ?? 1}:${req.query.limit ?? 50}`,
     tags: ['models', 'public'],
     ttl: 3600, // 1 hour — the catalog changes on seed/approval, not per request
   })
@@ -77,8 +77,9 @@ export class PublicModelsController {
   }
 
   /**
-   * Public detail view for one platform model, including multi-provider offer
-   * pricing, active promotions, and recorded price history (#12552).
+   * Public detail view for one platform model: what a customer pays in credits,
+   * and the providers that serve it (#12552). Provider rates, recorded price
+   * changes and the margin stay in the admin endpoints.
    */
   @Get(':slug')
   @Cache({

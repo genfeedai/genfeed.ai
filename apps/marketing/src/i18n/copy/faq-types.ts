@@ -61,6 +61,11 @@ export interface FaqPageCopy {
   title: string;
 }
 
+export interface CreditSpan {
+  isRange: boolean;
+  text: string;
+}
+
 /**
  * Numbers and names the answers quote. They come from the pricing package, so
  * a repriced plan changes every language at once; each language only chooses
@@ -74,9 +79,8 @@ export interface FaqTokens {
   creatorPrice: string;
   creditAdvantage: string;
   enterprise: string;
-  generationMarkup: string;
-  imageMaxCredits: string;
-  imageMinCredits: string;
+  /** Credits of a FLUX.3 image, 1K to 2K; `null` when it is not known. */
+  imageCredits: CreditSpan | null;
   payg: string;
   paygMinPurchase: string;
   pro: string;

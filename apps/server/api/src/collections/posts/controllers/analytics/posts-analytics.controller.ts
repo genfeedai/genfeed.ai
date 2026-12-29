@@ -274,7 +274,7 @@ export class PostsAnalyticsController {
       throw new BadRequestException(
         'An authenticated organization and selected brand are required',
       );
-    const post = await this.postsService.findOne(
+    const stored = await this.postsService.findOne(
       scopedWhere(user.organizationId, {
         id: postId,
         brandId: selectedBrandId,
@@ -284,6 +284,16 @@ export class PostsAnalyticsController {
         },
       }),
     );
+
+    // A captured reply is a comment, which an old post id can still lead to.
+    const reply =
+      stored && !stored.replacedByMessageId
+        ? null
+        : await this.analyticsSyncWorkflowService.findCapturedReply(
+            { brandId: selectedBrandId, organizationId: user.organizationId },
+            stored?.replacedByMessageId ?? postId,
+          );
+    const post = reply ?? stored;
 
     if (!post) {
       return returnNotFound(this.constructorName, postId);
@@ -297,27 +307,8 @@ export class PostsAnalyticsController {
         'This captured publication is not eligible for analytics collection',
       );
 
-    // Check rate limiting - one refresh per hour per post
     const lastRefreshKey = `analytics_refresh:${postId}`;
-    const lastRefresh = await this.postsService.getCachedData(lastRefreshKey);
-
-    if (lastRefresh) {
-      const timeSinceRefresh = Date.now() - parseInt(lastRefresh, 10);
-      const oneHourInMs = 60 * 60 * 1000;
-
-      if (timeSinceRefresh < oneHourInMs) {
-        const remainingMinutes = Math.ceil(
-          (oneHourInMs - timeSinceRefresh) / 60000,
-        );
-        throw new HttpException(
-          {
-            detail: `Analytics can only be refreshed once per hour. Please try again in ${remainingMinutes} minutes.`,
-            title: 'Rate limit exceeded',
-          },
-          HttpStatus.TOO_MANY_REQUESTS,
-        );
-      }
-    }
+    await this.assertNotRefreshedThisHour(lastRefreshKey);
 
     // Get credential for the post.
     const credentialId = post.credentialId;
@@ -364,7 +355,7 @@ export class PostsAnalyticsController {
     const refresh = await this.analyticsSyncWorkflowService.queuePostRefresh({
       organizationId,
       platform: credential.platform as CredentialPlatform,
-      postId,
+      postId: post.id,
       userId: user.userId,
     });
 
@@ -377,8 +368,9 @@ export class PostsAnalyticsController {
 
     // Get updated analytics
     const summary = await this.postAnalyticsService.getPostAnalyticsSummary(
-      postId,
+      post.id,
       user.organizationId,
+      Boolean(reply),
     );
 
     return {
@@ -456,5 +448,24 @@ export class PostsAnalyticsController {
       this.loggerService.error(`${url} failed`, error);
       throw error;
     }
+  }
+
+  /** One refresh per hour per post. */
+  private async assertNotRefreshedThisHour(key: string): Promise<void> {
+    const lastRefresh = await this.postsService.getCachedData(key);
+    if (!lastRefresh) return;
+    const oneHourInMs = 60 * 60 * 1000;
+    const timeSinceRefresh = Date.now() - parseInt(lastRefresh, 10);
+    if (timeSinceRefresh >= oneHourInMs) return;
+    const remainingMinutes = Math.ceil(
+      (oneHourInMs - timeSinceRefresh) / 60000,
+    );
+    throw new HttpException(
+      {
+        detail: `Analytics can only be refreshed once per hour. Please try again in ${remainingMinutes} minutes.`,
+        title: 'Rate limit exceeded',
+      },
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
   }
 }

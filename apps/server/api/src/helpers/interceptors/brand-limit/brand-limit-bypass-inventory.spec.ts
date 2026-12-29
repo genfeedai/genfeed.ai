@@ -38,6 +38,8 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
   'collections/trends/services/trend-reference-corpus.service.ts': {
     'brand-filtered': 2,
   },
+  'collections/source-posts/services/collected-replies/collected-reply.read.ts':
+    { 'brand-filtered': 3 },
   'collections/outliers/services/winner-classification.service.ts': {
     'brand-filtered': 1,
   },

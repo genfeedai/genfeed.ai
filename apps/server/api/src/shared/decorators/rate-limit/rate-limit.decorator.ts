@@ -14,6 +14,11 @@ export interface RateLimitOptions {
   skipFailedRequests?: boolean; // Skip counting failed requests
   keyGenerator?: string; // Custom key generator function name
   user?: string; // Custom user identifier for rate limiting
+  /**
+   * For a route the website reads from its server: count the reader it names
+   * instead of the website's own address.
+   */
+  countsWebsiteVisitor?: boolean;
 }
 
 export const RATE_LIMIT_KEY = 'rateLimit';

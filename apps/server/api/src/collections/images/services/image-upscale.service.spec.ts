@@ -168,8 +168,21 @@ describe('ImageUpscaleService.upscaleImage', () => {
       status: 'RESERVED',
     });
     expect(world.wallet).toMatchObject({ balance: 1000, heldAmount: 5 });
+    // Topaz runs with the settings that were chosen, not with its defaults.
     expect(runs).toEqual([
-      { input: expect.objectContaining({ image: SOURCE_URL }), model: MODEL },
+      {
+        input: {
+          enhance_model: body.enhanceModel,
+          face_enhancement: body.faceEnhancement,
+          face_enhancement_creativity: body.faceEnhancementCreativity,
+          face_enhancement_strength: body.faceEnhancementStrength,
+          image: SOURCE_URL,
+          output_format: body.outputFormat,
+          subject_detection: body.subjectDetection,
+          upscale_factor: body.upscaleFactor,
+        },
+        model: MODEL,
+      },
     ]);
     expect(world.rows('activity')).toEqual([
       expect.objectContaining({

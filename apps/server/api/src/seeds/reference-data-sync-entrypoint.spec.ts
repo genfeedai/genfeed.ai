@@ -33,7 +33,7 @@ describe('self-hosted reference sync bootstrap', () => {
         writeFileSync(
           path,
           command === 'node'
-            ? '#!/bin/bash\nprintf "%s" "$PORT" > "$SYNC_PORT_TRACE"\n'
+            ? '#!/bin/bash\ncase "$*" in *reference-data-sync*) printf "%s" "$PORT" > "$SYNC_PORT_TRACE" ;; esac\n'
             : '#!/bin/bash\nexit 0\n',
         );
         chmodSync(path, 0o755);

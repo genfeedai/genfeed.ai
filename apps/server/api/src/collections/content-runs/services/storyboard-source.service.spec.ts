@@ -116,7 +116,7 @@ describe('Storyboard source snapshots', () => {
           id: 'image-1',
           isDeleted: false,
           category: 'IMAGE',
-          scope: 'USER',
+          scope: { in: ['USER', 'BRAND'] },
         }),
       }),
     );

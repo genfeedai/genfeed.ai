@@ -9,16 +9,26 @@ import {
 import { expect, test } from '../../fixtures/auth.fixture';
 import { PostsPage } from '../../pages/posts.page';
 
-for (const state of ['convertible', 'ready', 'stopped', 'phone'] as const) {
+for (const state of [
+  'convertible',
+  'ready',
+  'stopped',
+  'phone',
+  'held',
+] as const) {
   test(`stopped post recovery with mocked delivery and pricing (${state})`, async ({
     authenticatedPage: page,
   }, testInfo) => {
     const stopped = state === 'stopped';
+    const held = state === 'held';
+    const isCopyReady = state === 'ready' || held;
     if (state === 'phone')
       await page.setViewportSize({ width: 390, height: 844 });
-    const reason = stopped
-      ? 'The video is too long for this channel.'
-      : 'The video was too large for this channel.';
+    const reason = held
+      ? 'This post is held: it breaks the brand Policy.'
+      : stopped
+        ? 'The video is too long for this channel.'
+        : 'The video was too large for this channel.';
     const post = generateMockPost({
       id: 'release-video',
       category: 'video',
@@ -28,9 +38,20 @@ for (const state of ['convertible', 'ready', 'stopped', 'phone'] as const) {
       platform: 'twitter',
       scheduledDate: stopped ? '2099-12-28T14:00:00Z' : '2025-12-18T17:26:00Z',
       status: PostStatus.DRAFT,
-      targetExecutionState: TargetExecutionState.PAUSED,
+      targetExecutionState: held
+        ? TargetExecutionState.FAILED
+        : TargetExecutionState.PAUSED,
+      policyViolations: held
+        ? [
+            {
+              detail:
+                'Video is always reviewed by a member before it publishes.',
+              rule: 'video_always_reviewed',
+            },
+          ]
+        : [],
       targetError: {
-        code: 'schedule_approval_refused',
+        code: held ? 'publish_validation_failed' : 'schedule_approval_refused',
         message: reason,
         isRetryable: false,
       },
@@ -49,8 +70,7 @@ for (const state of ['convertible', 'ready', 'stopped', 'phone'] as const) {
           assetId: 'video-1',
           isAvailable: true,
           isConvertible: !stopped,
-          conversion:
-            state === 'ready' ? { state: 'ready', copyId: 'copy-1' } : null,
+          conversion: isCopyReady ? { state: 'ready', copyId: 'copy-1' } : null,
           diagnostics: [
             {
               property: stopped ? 'duration' : 'height',
@@ -68,7 +88,7 @@ for (const state of ['convertible', 'ready', 'stopped', 'phone'] as const) {
       { timeout: 15000 },
     );
     await expect(
-      alert.getByRole('button', { name: /Make a new post.*2 credits/ }),
+      alert.getByRole('button', { name: /Write a new version.*2 credits/ }),
     ).toBeEnabled();
     await expect(
       alert.getByRole('button', { name: 'Delete post' }),
@@ -80,10 +100,15 @@ for (const state of ['convertible', 'ready', 'stopped', 'phone'] as const) {
     } else {
       await expect(
         alert.getByRole('button', {
-          name: state === 'ready' ? 'Post now' : 'Convert and post now',
+          name: isCopyReady ? 'Post now' : 'Convert and post now',
           exact: true,
         }),
       ).toBeEnabled();
+    }
+    if (held) {
+      await expect(alert).toContainText('Video is always reviewed by a member');
+      await expect(alert).toContainText('pick a new time and press Schedule');
+      await expect(alert.getByRole('button').first()).toHaveText('Post now');
     }
     const bounds = await alert.boundingBox();
     expect(bounds).toBeTruthy();
@@ -157,7 +182,7 @@ for (const state of ['convertible', 'ready', 'stopped', 'phone'] as const) {
         await route.fulfill({ json: draft });
       });
       await alert
-        .getByRole('button', { name: /Make a new post.*2 credits/ })
+        .getByRole('button', { name: /Write a new version.*2 credits/ })
         .dblclick();
       await expect(page).toHaveURL(/\/review-draft(?:[?#].*)?$/);
       expect(requests).toEqual([

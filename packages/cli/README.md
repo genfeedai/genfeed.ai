@@ -454,6 +454,10 @@ genfeed admin brand approve <revision> --updated-at <iso>
 genfeed admin marketplace listings                # store listings waiting for review
 genfeed admin marketplace approve <listing>       # preview; add --yes to publish it
 genfeed admin marketplace reject <listing> --reason "<text>" --yes
+genfeed admin warmup link list <account>          # private links with view and claim-click counts, and the drafts a link can show
+genfeed admin warmup link mint <account> --post <draft> [<draft>...] [--days 14] --yes   # prints the address once; no email is sent
+genfeed admin warmup link revoke <account> <link> --yes
+genfeed admin warmup link extend <account> <link> [--days 14] --yes
 genfeed admin logout                              # revoke the session
 ```
 

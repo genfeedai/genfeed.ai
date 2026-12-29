@@ -37,6 +37,8 @@ import {
   TwitterInboxService,
   type TwitterInboxTweet,
   type TwitterMentionsPage,
+  type XConversationRepliesPage,
+  type XConversationWindow,
 } from './twitter-inbox.service';
 import {
   type CreateXArticleDraftResult,
@@ -613,6 +615,24 @@ export class TwitterService {
     );
   }
 
+  /** One page of the replies in several of the account's conversations. */
+  public async listConversationReplies(
+    organizationId: string,
+    brandId: string,
+    window: XConversationWindow,
+    credentialId?: string,
+  ): Promise<XConversationRepliesPage> {
+    return observeXRequest(
+      this.creditAlerts,
+      this.inboxService.listConversationReplies(
+        organizationId,
+        brandId,
+        window,
+        credentialId,
+      ),
+    );
+  }
+
   /**
    * Direct-message events for the connected account. Own sends are dropped so
    * the inbox only records inbound messages.
@@ -760,6 +780,7 @@ export class TwitterService {
             'author_id',
             'text',
             'conversation_id',
+            'in_reply_to_user_id',
             'referenced_tweets',
             'note_tweet',
           ],
@@ -786,6 +807,7 @@ export class TwitterService {
         createdAt: tweet.created_at,
         id: tweet.id,
         likeCount: metrics?.like_count,
+        repliedToAuthorId: tweet.in_reply_to_user_id,
         repliedToId: tweet.referenced_tweets?.find(
           (reference) => reference.type === 'replied_to',
         )?.id,

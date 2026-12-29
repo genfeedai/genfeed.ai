@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { recordExternalPublicationWrite } from '@api/collections/posts/services/post-publication-capture.write';
+import { readCollectedDetails } from '@api/collections/social-inbox/services/comments/comment-metadata.util';
 import {
   releaseSyncedCopy,
   upsertComment,
@@ -8,14 +9,16 @@ import type { UpsertCommentInput } from '@api/collections/social-inbox/services/
 import { ingestInboundSocialMessage } from '@api/collections/social-inbox/services/ingestion/inbound-message-ingestion';
 import { markOutboundMessageSent } from '@api/collections/social-inbox/services/mark-outbound-message-sent.util';
 import { SocialInboxQueryService } from '@api/collections/social-inbox/services/social-inbox-query.service';
-import { recordCollectedComment } from '@api/collections/source-posts/services/collected-comment.util';
+import {
+  dropCollectedSource,
+  recordCollectedReply,
+} from '@api/collections/source-posts/services/collected-comment.util';
 import {
   SocialConversationType,
   SocialMessageDirection,
   SocialMessageOrigin,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
-import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
@@ -43,7 +46,6 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
   const brandId = randomUUID();
   const otherBrandId = randomUUID();
   const scope = { brandId, organizationId, userId };
-  const logger = createMockLogger();
   const queueCommentTrigger = vi.fn().mockResolvedValue(undefined);
   const inbox = new SocialInboxQueryService(asPrismaService(prisma));
   let sourceId: string;
@@ -118,6 +120,20 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
         userId,
       },
     });
+  /** A send the platform has not confirmed yet. */
+  const pendingSend = (conversationId: string) =>
+    prisma.socialMessage.create({
+      data: {
+        body: 'good point',
+        brandId,
+        conversationId,
+        direction: 'outbound',
+        idempotencyKey: randomUUID(),
+        organizationId,
+        platform: 'twitter',
+        status: 'pending',
+      },
+    });
   const sourcePost = (externalId: string) =>
     prisma.sourcePost.create({
       data: {
@@ -135,19 +151,21 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
     raw: Record<string, unknown>,
     isOwnAccount = false,
   ) =>
-    recordCollectedComment(prisma, logger, {
+    recordCollectedReply(prisma, {
       brandId,
       isOwnAccount,
       organizationId,
       post: {
         authorHandle: 'author',
         authorId: 'author',
+        contentType: 'tweet',
         externalId,
         platform: 'twitter',
         publishedAt: new Date('2026-12-01T10:00:00Z'),
         raw: { authorId: 'author', ...raw },
         text: 'collected reply',
       },
+      sourceId: 'source',
     });
 
   beforeAll(async () => {
@@ -739,15 +757,6 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
         origin: 'NATIVE',
       });
     });
-
-    it('stores no comment for posts, thread segments and unknown items', async () => {
-      const ids = [nextId(), nextId(), nextId()];
-      await collect(ids[0], { inReplyToId: null });
-      await collect(ids[1], { inReplyToId: 'author' });
-      await collect(ids[2], {});
-      for (const id of ids) expect(await rows(id)).toEqual([]);
-      expect(logger.error).not.toHaveBeenCalled();
-    });
   });
 
   describe('inbox sync', () => {
@@ -941,6 +950,141 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
       senderExternalId: 'brand-account',
       senderHandle: 'known already',
     });
+  });
+
+  it('leads everything a copy replaced, hidden or not, to the send that takes its id', async () => {
+    const id = nextId();
+    const copy = await upsertComment(
+      prisma,
+      reply(id, { origin: SocialMessageOrigin.NATIVE }),
+    );
+    const replacedByMessageId = copy?.id;
+    const collected = await sourcePost(id);
+    await prisma.sourcePost.update({
+      data: { isDeleted: true, replacedAt: new Date(), replacedByMessageId },
+      where: { id: collected.id, organizationId },
+    });
+    const captured = await post(id);
+    await prisma.post.update({
+      data: { replacedByMessageId },
+      where: { id: captured.id, organizationId },
+    });
+    const pending = await pendingSend(copy?.conversationId ?? '');
+
+    await prisma.$transaction((tx) =>
+      releaseSyncedCopy(
+        tx,
+        { brandId, externalMessageId: id, organizationId, platform: 'twitter' },
+        pending.id,
+      ),
+    );
+
+    expect(
+      await prisma.sourcePost.findUnique({ where: { id: collected.id } }),
+    ).toMatchObject({ isDeleted: true, replacedByMessageId: pending.id });
+    expect(
+      await prisma.post.findUnique({ where: { id: captured.id } }),
+    ).toMatchObject({ isDeleted: false, replacedByMessageId: pending.id });
+  });
+
+  describe('when two sources collect the same reply at once', () => {
+    const from = (source: string) => ({
+      collected: {
+        collectedAt: new Date().toISOString(),
+        contentType: 'tweet',
+        sourceIds: [source],
+      } as never,
+    });
+    const sourcesOf = async (id: string) =>
+      readCollectedDetails(
+        (await prisma.socialMessage.findUnique({ where: { id } }))?.metadata,
+      )?.sourceIds;
+    /** A client whose first change of a comment comes after `meanwhile`. */
+    const overtaken = (meanwhile: () => Promise<unknown>) => {
+      let hasRun = false;
+      return asPrismaService(
+        prisma.$extends({
+          query: {
+            socialMessage: {
+              async updateMany({ args, query }) {
+                if (!hasRun) {
+                  hasRun = true;
+                  await meanwhile();
+                }
+                return query(args);
+              },
+            },
+          },
+        }),
+      );
+    };
+
+    it('keeps the reply in both feeds', async () => {
+      const id = nextId();
+      const stored = await upsertComment(prisma, reply(id, from('first')));
+
+      await upsertComment(
+        overtaken(() => upsertComment(prisma, reply(id, from('second')))),
+        reply(id, from('third')),
+      );
+
+      expect(await sourcesOf(stored?.id ?? '')).toEqual([
+        'first',
+        'second',
+        'third',
+      ]);
+    });
+
+    it('takes along what a copy learned while its send was confirmed', async () => {
+      const id = nextId();
+      const native = { origin: SocialMessageOrigin.NATIVE };
+      const copy = await upsertComment(
+        prisma,
+        reply(id, { ...native, ...from('first') }),
+      );
+      const pending = await pendingSend(copy?.conversationId ?? '');
+
+      await releaseSyncedCopy(
+        overtaken(() =>
+          upsertComment(prisma, reply(id, { ...native, ...from('second') })),
+        ),
+        { brandId, externalMessageId: id, organizationId, platform: 'twitter' },
+        pending.id,
+      );
+
+      expect(await sourcesOf(pending.id)).toEqual(['first', 'second']);
+    });
+
+    it('takes it out of one feed without undoing the other', async () => {
+      const id = nextId();
+      const stored = await upsertComment(prisma, reply(id, from('first')));
+
+      await dropCollectedSource(
+        overtaken(() => upsertComment(prisma, reply(id, from('second')))),
+        scope,
+        stored?.id ?? '',
+        'first',
+      );
+
+      expect(await sourcesOf(stored?.id ?? '')).toEqual(['second']);
+    });
+  });
+
+  it('keeps a long reply whole, also one an inbox sync had cut off', async () => {
+    const [id, cutId, otherId] = [nextId(), nextId(), nextId()];
+    const body = 'a long reply '.repeat(1_000).trim();
+    await upsertComment(prisma, reply(id, { body }));
+    expect((await row(id)).body).toBe(body);
+
+    for (const [externalId, stored] of [
+      [cutId, body.slice(0, 10_000)],
+      [otherId, 'edited since'],
+    ])
+      await upsertComment(prisma, reply(externalId, { body: stored }));
+    await upsertComment(prisma, reply(cutId, { body }));
+    await upsertComment(prisma, reply(otherId, { body }));
+    expect((await row(cutId)).body).toBe(body);
+    expect((await row(otherId)).body).toBe('edited since');
   });
 
   it('returns the comment that took over while an older copy was updated', async () => {

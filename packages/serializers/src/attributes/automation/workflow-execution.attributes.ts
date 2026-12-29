@@ -18,6 +18,7 @@ export const workflowExecutionAttributes = createEntityAttributes([
   'startedAt',
   'completedAt',
   'durationMs',
+  'outputPreview',
   'error',
   'failure',
   'failureReason',

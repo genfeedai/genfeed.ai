@@ -1,10 +1,10 @@
 import { MARKETING_OG_SIZE } from '@data/marketing-og.data';
+import { creditRateLines, creditRateRange } from '@data/model-credit-rates';
 import type { PublicModelDetail } from '@genfeedai/contracts/interfaces';
 import { loadDmSansBlackSatoriFonts } from '@genfeedai/fonts/og';
 import { BrandMark } from '@web-components/og/brand-mark';
 import { ImageResponse } from 'next/og';
 
-const TRAILING_ZERO_PATTERN = /0$/;
 const WORD_SEPARATOR_PATTERN = /[-_]/;
 
 const INK = '#0A0A0A';
@@ -35,21 +35,8 @@ const PROVIDER_PANEL_HEX: Record<string, string> = {
   voyager: '#5560DC',
 };
 
-const UNIT_SHORT: Record<string, string> = {
-  character: 'char',
-  frame: 'frame',
-  megapixel: 'MP',
-  output: 'output',
-  request: 'run',
-  second: 's',
-};
-
-function formatUsd(value: number): string {
-  if (value < 0.01) return `$${value.toFixed(4)}`;
-  if (value < 0.1)
-    return `$${value.toFixed(3).replace(TRAILING_ZERO_PATTERN, '')}`;
-  return `$${value.toFixed(2)}`;
-}
+/** The panel has room for this many settings under the headline price. */
+const MAX_PRICE_BARS = 3;
 
 function titleCase(value: string): string {
   return value
@@ -276,49 +263,36 @@ function ProviderGlyph({
   return null;
 }
 
-function summarizeModelPricing(model: PublicModelDetail): {
-  heroValue: string;
-  secondaryLine: string;
-  unitLabel: string;
-} {
-  const activeWithRates = model.providers.filter(
-    (offer) => offer.isActive && offer.minUnitPriceUsd !== null,
-  );
-  const unit =
-    activeWithRates[0]?.billingUnit ??
-    (model.pricingType === 'per-second' ? 'second' : 'output');
-  const unitLabel = UNIT_SHORT[unit] ?? unit;
-
-  if (activeWithRates.length > 0) {
-    const effectivePrices = activeWithRates.map((offer) => {
-      const base = offer.minUnitPriceUsd ?? Infinity;
-      return offer.isPromotionActive && offer.promoDiscountPct
-        ? base * (1 - offer.promoDiscountPct / 100)
-        : base;
-    });
-    const minEffective = Math.min(...effectivePrices);
-    const maxEffective = Math.max(...effectivePrices);
-    const providerCount = new Set(
-      activeWithRates.map((offer) => offer.provider),
-    ).size;
-    const secondaryLine =
-      maxEffective > minEffective
-        ? `${formatUsd(minEffective)}–${formatUsd(maxEffective)}/${unitLabel} across ${providerCount} providers`
-        : providerCount > 1
-          ? `Verified across ${providerCount} providers · Auto-routed`
-          : 'Verified provider rate · Auto-routed';
-
+function summarizeModelPricing(model: PublicModelDetail) {
+  const lines = creditRateLines(model.creditRates);
+  const range = creditRateRange(lines);
+  if (!range) {
     return {
-      heroValue: `${formatUsd(minEffective)}/${unitLabel}`,
-      secondaryLine,
-      unitLabel,
+      bars: [],
+      heroLabel: 'Priced in',
+      heroValue: 'Credits',
+      secondaryLine: 'Shown before you generate',
     };
   }
 
+  const { highest, lowest } = range;
   return {
-    heroValue: 'Live routing',
-    secondaryLine: 'Verified provider pricing',
-    unitLabel,
+    bars: lines
+      .filter((line) => line.unit === lowest.unit)
+      .slice(0, MAX_PRICE_BARS)
+      .map((line) => ({
+        ...line,
+        widthPct: Math.max(
+          24,
+          Math.round((line.amount / highest.amount) * 100),
+        ),
+      })),
+    heroLabel: 'From',
+    heroValue: lowest.credits,
+    secondaryLine:
+      highest.amount > lowest.amount
+        ? `per ${lowest.unit} · up to ${highest.credits}`
+        : `per ${lowest.unit}`,
   };
 }
 
@@ -373,15 +347,8 @@ export async function renderModelOg(
     ).values(),
   ].slice(0, 3);
 
-  const promoOffer = candidateProviders.find(
-    (offer) => offer.isPromotionActive,
-  );
-  const cheapestOffer =
-    promoOffer ??
-    candidateProviders.find((offer) => offer.isCheapest) ??
-    uniqueProviders[0];
   const leadProvider = (
-    cheapestOffer?.provider ?? model.provider
+    uniqueProviders[0]?.provider ?? model.provider
   ).toLowerCase();
 
   const panelHex = PROVIDER_PANEL_HEX[leadProvider] ?? DEFAULT_PANEL_HEX;
@@ -394,19 +361,6 @@ export async function renderModelOg(
   const displayName = model.label.toUpperCase();
   const headlineSize = fitHeadlineSize(displayName);
   const subHeadlineSize = Math.min(48, Math.max(36, headlineSize - 8));
-
-  const providerDisplay = uniqueProviders.map((offer) => {
-    const base = offer.minUnitPriceUsd;
-    const effective =
-      base !== null && offer.isPromotionActive && offer.promoDiscountPct
-        ? base * (1 - offer.promoDiscountPct / 100)
-        : base;
-    return { effective, offer };
-  });
-  const maxBarPrice = Math.max(
-    ...providerDisplay.map((item) => item.effective ?? 0.01),
-    0.01,
-  );
 
   const badgeSize = 98;
   const badgeLeft = PANEL_LEFT - Math.round(badgeSize / 2);
@@ -470,9 +424,7 @@ export async function renderModelOg(
               textTransform: 'uppercase',
             }}
           >
-            {promoOffer?.promoDiscountPct
-              ? `${providerLabel(promoOffer.provider)} -${Math.round(promoOffer.promoDiscountPct)}% PROMO`
-              : `${titleCase(model.category)} · ${uniqueProviders.length || 1} ${uniqueProviders.length === 1 ? 'Provider' : 'Providers'}`}
+            {`${titleCase(model.category)} · ${uniqueProviders.length || 1} ${uniqueProviders.length === 1 ? 'Provider' : 'Providers'}`}
           </div>
           <div
             style={{
@@ -554,7 +506,7 @@ export async function renderModelOg(
       >
         <PaperCutArtwork panelHex={panelHex} panelInk={panelInk} />
 
-        {/* Panel top bar: lead provider mark + promo/status pill */}
+        {/* Panel top bar: lead provider mark + category pill */}
         <div
           style={{
             alignItems: 'center',
@@ -587,9 +539,9 @@ export async function renderModelOg(
 
           <div
             style={{
-              backgroundColor: promoOffer ? panelInk : panelChipBg,
+              backgroundColor: panelChipBg,
               borderRadius: 999,
-              color: promoOffer ? panelHex : panelInk,
+              color: panelInk,
               display: 'flex',
               fontSize: 15,
               fontWeight: 900,
@@ -598,9 +550,7 @@ export async function renderModelOg(
               textTransform: 'uppercase',
             }}
           >
-            {promoOffer?.promoDiscountPct
-              ? `-${Math.round(promoOffer.promoDiscountPct)}% PROMO`
-              : `${titleCase(model.category)} MODEL`}
+            {`${titleCase(model.category)} MODEL`}
           </div>
         </div>
 
@@ -622,13 +572,13 @@ export async function renderModelOg(
               textTransform: 'uppercase',
             }}
           >
-            Best Live Route · From
+            {pricing.heroLabel}
           </div>
           <div
             style={{
               color: panelInk,
               display: 'flex',
-              fontSize: pricing.heroValue.length > 9 ? 60 : 74,
+              fontSize: pricing.heroValue.length > 10 ? 60 : 74,
               fontWeight: 900,
               letterSpacing: '-0.03em',
               lineHeight: 0.98,
@@ -650,7 +600,7 @@ export async function renderModelOg(
           </div>
         </div>
 
-        {/* Bottom live provider comparison bars + specs */}
+        {/* Bottom credit price per setting + specs */}
         <div
           style={{
             borderTop: `2px solid ${panelRule}`,
@@ -662,75 +612,59 @@ export async function renderModelOg(
             width: '100%',
           }}
         >
-          {providerDisplay.map(({ effective, offer }) => {
-            const widthPct =
-              effective !== null
-                ? Math.max(24, Math.round((effective / maxBarPrice) * 100))
-                : 45;
-            const isLead =
-              offer.isPromotionActive ||
-              offer.isCheapest ||
-              offer.provider.toLowerCase() === leadProvider;
-            return (
+          {pricing.bars.map((bar) => (
+            <div
+              key={bar.key}
+              style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
+            >
               <div
-                key={offer.provider}
                 style={{
+                  alignItems: 'center',
                   display: 'flex',
-                  flexDirection: 'column',
-                  gap: 6,
+                  fontSize: 17,
+                  fontWeight: 900,
+                  gap: 16,
+                  justifyContent: 'space-between',
                 }}
               >
                 <div
                   style={{
-                    alignItems: 'center',
-                    display: 'flex',
-                    fontSize: 17,
-                    fontWeight: 900,
-                    justifyContent: 'space-between',
+                    display: 'block',
+                    flex: 1,
+                    letterSpacing: '0.02em',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    textTransform: 'uppercase',
+                    whiteSpace: 'nowrap',
                   }}
                 >
-                  <div
-                    style={{
-                      display: 'flex',
-                      letterSpacing: '0.02em',
-                      textTransform: 'uppercase',
-                    }}
-                  >
-                    {providerLabel(offer.provider)}
-                    {offer.isPromotionActive
-                      ? ' · PROMO'
-                      : offer.isCheapest
-                        ? ' · BEST'
-                        : ''}
-                  </div>
-                  <div style={{ display: 'flex' }}>
-                    {effective !== null
-                      ? `${formatUsd(effective)}/${pricing.unitLabel}`
-                      : 'Tracked'}
-                  </div>
+                  {bar.setting}
                 </div>
+                <div style={{ display: 'flex', flexShrink: 0 }}>
+                  {bar.credits}
+                </div>
+              </div>
+              <div
+                style={{
+                  backgroundColor: panelTrack,
+                  borderRadius: 999,
+                  display: 'flex',
+                  height: 9,
+                  width: '100%',
+                }}
+              >
                 <div
                   style={{
-                    backgroundColor: panelTrack,
+                    backgroundColor: panelInk,
                     borderRadius: 999,
                     display: 'flex',
                     height: 9,
-                    width: '100%',
+                    width: `${bar.widthPct}%`,
                   }}
-                >
-                  <div
-                    style={{
-                      backgroundColor: isLead ? panelInk : panelInkMuted,
-                      borderRadius: 999,
-                      display: 'flex',
-                      height: 9,
-                      width: `${widthPct}%`,
-                    }}
-                  />
-                </div>
+                />
               </div>
-            );
-          })}
+            </div>
+          ))}
 
           {specsLine ? (
             <div

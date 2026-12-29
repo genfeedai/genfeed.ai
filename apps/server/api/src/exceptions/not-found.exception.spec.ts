@@ -14,6 +14,19 @@ describe('NotFoundException', () => {
     });
   });
 
+  it.each(['Execution run_1 not found', 'Skill not found: writer'])(
+    'does not say it twice for "%s"',
+    (text) => {
+      const error = new NotFoundException(text);
+
+      expect(error.message).toBe(text);
+      expect(error.getResponse()).toEqual({
+        detail: text,
+        title: 'Resource Not Found',
+      });
+    },
+  );
+
   it('includes the identifier in the detail and source parameter', () => {
     const error = new NotFoundException('Batch', 'batch_1');
 

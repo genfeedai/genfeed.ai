@@ -50,6 +50,11 @@ export interface RunSectionProps {
   execution: ExecutionResult;
 }
 
+export interface RunFactLineProps extends RunSectionProps {
+  /** The way back to the workflow, on the run's own page. */
+  workflowLink?: { href: string; label: string };
+}
+
 export interface RunApprovalProps extends RunSectionProps {
   /** The conversation the decision is made from, when there is one. */
   actionContext?: WorkflowActionContext;

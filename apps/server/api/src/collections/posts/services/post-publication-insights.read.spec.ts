@@ -26,6 +26,7 @@ const row = {
   visibility: null,
   targetSettings: {},
   publicationDate: null,
+  createdAt: new Date('2026-01-01T00:00:00Z'),
   analyticsCollectionState: 'unavailable',
 };
 function fixture(rows: object[] = [row], samples: object[] = []) {
@@ -56,13 +57,24 @@ function fixture(rows: object[] = [row], samples: object[] = []) {
       post,
       credential,
       brand,
+      // No captured reply is stored as a comment.
+      socialMessage: {
+        count: async () => 0,
+        findFirst: async () => null,
+        findMany: async () => [],
+      },
       $queryRaw: raw,
     }),
   };
 }
 describe('publication insights scoped read model', () => {
   it('keeps original source replay, scopes count identically and uses canonical pagination', async () => {
-    const f = fixture();
+    const f = fixture(
+      Array.from({ length: 11 }, (_, index) => ({
+        ...row,
+        id: `post-${index}`,
+      })),
+    );
     const data = await listPublicationInsights(
       f.prisma,
       {
@@ -100,8 +112,9 @@ describe('publication insights scoped read model', () => {
     expect(where.source).toBeUndefined();
     expect(where.AND[0].OR).toContainEqual({ externalId: '123' });
     expect(f.post.findMany.mock.calls[0][0]).toMatchObject({
-      take: 10,
+      // No captured reply shares the list, so page 1 is not read again.
       skip: 10,
+      take: 10,
       orderBy: [
         { publicationDate: { sort: 'desc', nulls: 'last' } },
         { createdAt: 'desc' },

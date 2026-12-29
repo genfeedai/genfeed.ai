@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   assertPlatformAvailable,
   hiddenYoutubeWhere,
@@ -13,25 +12,44 @@ import {
   replacePostIngredientLinks,
 } from '@api/collections/posts/services/post-ingredient-links.util';
 import type { SourcePostDocument } from '@api/collections/source-posts/schemas/source-post.schema';
-import { recordCollectedComment } from '@api/collections/source-posts/services/collected-comment.util';
+import {
+  findStoredReplyIds,
+  reactivateCollectedRow,
+  recordCollectedReply,
+} from '@api/collections/source-posts/services/collected-comment.util';
+import {
+  countCollectedReplies,
+  countCollectedRepliesBySource,
+  findCollectedReplies,
+  findFeedItem,
+  mergeNewest,
+  NOT_REPLACED,
+} from '@api/collections/source-posts/services/collected-replies/collected-reply.read';
 import { toSourcePostColumns } from '@api/collections/source-posts/services/source-post-columns.util';
+import { formatCorpusPost } from '@api/collections/source-posts/services/source-post-corpus.util';
+import {
+  buildAttributionIdempotencyKey,
+  buildDraftDescription,
+  buildDraftLabel,
+  normalizeCredentialPlatform,
+} from '@api/collections/source-posts/services/source-post-draft.util';
 import {
   readPlaybackFields,
   type TrendPlaybackFields,
 } from '@api/collections/trends/services/modules/trend-playback.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { mergedPageReads } from '@api/helpers/utils/merged-page/merged-page.util';
 import { scopedWhere } from '@api/index';
 import type { SourceCollectResult } from '@api/services/source-collector/source-collector.types';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
-  CredentialPlatform,
   isPlatform,
   type Platform,
   PostVisibility,
   SocialSourcePlatform,
   SocialSourceType,
   SourcePostActionType,
-  type SourcePostKind,
+  SourcePostKind,
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import type {
@@ -44,6 +62,12 @@ import { MAX_LISTENING_ATTRIBUTION_EVIDENCE_IDS } from '@genfeedai/contracts/int
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+
+const FEED_ORDER = [
+  { publishedAt: 'desc' },
+  { collectedAt: 'desc' },
+  { id: 'asc' },
+];
 
 type SourceRecord = {
   id: string;
@@ -188,15 +212,45 @@ export class SourcePostsService {
     const page = Math.max(1, query.page ?? 1);
     const limit = Math.min(100, Math.max(1, query.limit ?? 25));
     const where = this.buildScopedWhere(context, query);
-    const [docs, total] = await Promise.all([
-      this.db.sourcePost.findMany({
-        orderBy: [{ publishedAt: 'desc' }, { collectedAt: 'desc' }],
-        skip: (page - 1) * limit,
-        take: limit,
-        where,
-      }),
-      this.db.sourcePost.count({ where }),
+    const window = { skip: (page - 1) * limit, take: limit };
+    const { organizationId } = context;
+    const replyFilter = {
+      brandId: context.brandId,
+      excludeSourceTypes: [...(query.excludeSourceTypes ?? [])],
+      // The posts leave a deleted source out only when its type matters too.
+      isLiveSourceOnly: Boolean(
+        query.sourceType || query.excludeSourceTypes?.length,
+      ),
+      platform: query.platform,
+      search: query.search,
+      sourceIds: query.sourceId ? [query.sourceId] : undefined,
+      sourceTypes: query.sourceType ? [query.sourceType] : undefined,
+    };
+    const [postTotal, replyTotal] = await Promise.all([
+      this.db.sourcePost.count({ where: scopedWhere(organizationId, where) }),
+      countCollectedReplies(this.prisma, organizationId, replyFilter),
     ]);
+    // Replies are comments: a page holds the newest of both.
+    const reads = mergedPageReads(window, postTotal, replyTotal);
+    const [posts, replies] = await Promise.all([
+      this.db.sourcePost.findMany({
+        orderBy: FEED_ORDER,
+        ...reads.first,
+        where: scopedWhere(organizationId, where),
+      }),
+      findCollectedReplies(
+        this.prisma,
+        organizationId,
+        replyFilter,
+        reads.second,
+      ),
+    ]);
+    const docs = mergeNewest(
+      posts,
+      replies as SourcePostDocument[],
+      reads.merged,
+    );
+    const total = postTotal + replyTotal;
 
     return {
       docs,
@@ -213,7 +267,7 @@ export class SourcePostsService {
     externalId: string,
     excludedSourceTypes: readonly SocialSourceType[] = [],
   ): Promise<SourcePostDocument | null> {
-    return this.db.sourcePost.findFirst({
+    const post = await this.db.sourcePost.findFirst({
       where: scopedWhere(context.organizationId, {
         brandId: context.brandId,
         externalId,
@@ -232,25 +286,39 @@ export class SourcePostsService {
           : {}),
       }),
     });
+    if (post) return post;
+    const [reply] = await findCollectedReplies(
+      this.prisma,
+      context.organizationId,
+      {
+        brandId: context.brandId,
+        excludeSourceTypes: [...excludedSourceTypes],
+        externalId,
+        isLiveSourceOnly: excludedSourceTypes.length > 0,
+        platform,
+      },
+      { take: 1 },
+    );
+    return (reply as SourcePostDocument) ?? null;
   }
 
   async findOneScoped(
     id: string,
     context: { organizationId: string; brandId: string },
   ): Promise<SourcePostDocument> {
-    const post = await this.db.sourcePost.findFirst({
-      where: scopedWhere(context.organizationId, {
-        brandId: context.brandId,
-        id,
-      }),
-    });
+    const found = await findFeedItem(
+      this.prisma,
+      context.organizationId,
+      id,
+      context.brandId,
+    );
 
-    if (!post) {
+    if (!found) {
       throw new NotFoundException({ message: 'Source post not found' });
     }
-    assertPlatformAvailable(post.platform);
+    assertPlatformAvailable(found.item.platform);
 
-    return post;
+    return found.item as SourcePostDocument;
   }
 
   async upsertCollectedPosts(
@@ -284,6 +352,16 @@ export class SourcePostsService {
     let rejectedCount = 0;
 
     const savedCopies = await this.readSavedPlaybackCopies(source, posts);
+    const storedReplies = await findStoredReplyIds(
+      this.prisma,
+      source,
+      source.platform,
+      posts.flatMap(({ externalId }) =>
+        typeof externalId === 'string' && externalId.trim()
+          ? [externalId.trim()]
+          : [],
+      ),
+    );
 
     for (const post of posts) {
       const externalId =
@@ -298,8 +376,24 @@ export class SourcePostsService {
       if (savedCopy) {
         postData.raw = { ...postData.raw, ...savedCopy };
       }
-      // tenant-scope-ignore: sourceId is tenant-owned and globally unique; isDeleted is omitted so recollection reactivates a matching tombstoned post.
-      const saved = await this.db.sourcePost.upsert({
+      if (
+        postData.kind === SourcePostKind.REPLY ||
+        storedReplies.has(externalId)
+      ) {
+        const reply = await recordCollectedReply(this.prisma, {
+          brandId: source.brandId,
+          credentialId: accountSource.credentialId,
+          isOwnAccount:
+            accountSource.sourceType === SocialSourceType.OWN_ACCOUNT,
+          organizationId: source.organizationId,
+          post: { ...postData, externalId },
+          sourceId: source.id,
+        });
+        if (reply) collected.push(reply as SourcePostDocument);
+        continue;
+      }
+      // tenant-scope-ignore: sourceId is tenant-owned and globally unique; isDeleted is omitted so recollection finds a tombstoned post, which is reactivated below.
+      const stored = await this.db.sourcePost.upsert({
         create: {
           ...postData,
           brandId: source.brandId,
@@ -307,10 +401,7 @@ export class SourcePostsService {
           organizationId: source.organizationId,
           sourceId: source.id,
         },
-        update: {
-          ...postData,
-          isDeleted: false,
-        },
+        update: postData,
         where: {
           sourceId_externalId: {
             externalId,
@@ -318,6 +409,7 @@ export class SourcePostsService {
           },
         },
       });
+      const saved = await reactivateCollectedRow(this.prisma, stored);
       if (
         accountSource.sourceType === SocialSourceType.OWN_ACCOUNT &&
         accountSource.credentialId &&
@@ -365,13 +457,6 @@ export class SourcePostsService {
             );
         }
       }
-      await recordCollectedComment(this.prisma, this._logger, {
-        brandId: source.brandId,
-        credentialId: accountSource.credentialId,
-        isOwnAccount: accountSource.sourceType === SocialSourceType.OWN_ACCOUNT,
-        organizationId: source.organizationId,
-        post: { ...postData, externalId },
-      });
       collected.push(saved);
     }
 
@@ -504,25 +589,43 @@ export class SourcePostsService {
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
     const sourceIds = filter.sourceIds?.filter(Boolean) ?? [];
     const sourceTypes = filter.sourceTypes?.filter(Boolean) ?? [];
-    const posts = await this.db.sourcePost.findMany({
-      orderBy: [{ publishedAt: 'desc' }, { collectedAt: 'desc' }],
-      take: Math.min(100, Math.max(1, limit)),
-      where: scopedWhere(organizationId, {
-        brandId,
-        ...hiddenYoutubeWhere('youtube'),
-        ...(sourceIds.length > 0 ? { sourceId: { in: sourceIds } } : {}),
-        ...(sourceTypes.length > 0
-          ? { source: { is: { sourceType: { in: sourceTypes } } } }
-          : {}),
-        OR: [
-          { publishedAt: { gte: since } },
-          { publishedAt: null, collectedAt: { gte: since } },
-        ],
+    const take = Math.min(100, Math.max(1, limit));
+    const [collected, replies] = await Promise.all([
+      this.db.sourcePost.findMany({
+        orderBy: FEED_ORDER,
+        take: take,
+        where: scopedWhere(organizationId, {
+          brandId,
+          ...hiddenYoutubeWhere('youtube'),
+          ...NOT_REPLACED,
+          ...(sourceIds.length > 0 ? { sourceId: { in: sourceIds } } : {}),
+          ...(sourceTypes.length > 0
+            ? { source: { is: { sourceType: { in: sourceTypes } } } }
+            : {}),
+          OR: [
+            { publishedAt: { gte: since } },
+            { publishedAt: null, collectedAt: { gte: since } },
+          ],
+        }),
       }),
+      findCollectedReplies(
+        this.prisma,
+        organizationId,
+        {
+          brandId,
+          since,
+          sourceIds: sourceIds.length > 0 ? sourceIds : undefined,
+          sourceTypes: sourceTypes.length > 0 ? sourceTypes : undefined,
+        },
+        { take },
+      ),
+    ]);
+    const posts = mergeNewest(collected, replies as SourcePostDocument[], {
+      take,
     });
 
     const corpus = posts
-      .map((post, index) => this.formatCorpusPost(post, index + 1))
+      .map((post, index) => formatCorpusPost(post, index + 1))
       .join('\n\n');
 
     return {
@@ -551,17 +654,24 @@ export class SourcePostsService {
       by: ['sourceId'],
       where: scopedWhere(organizationId, {
         brandId,
+        ...NOT_REPLACED,
         OR: [
           { publishedAt: { gte: since } },
           { publishedAt: null, collectedAt: { gte: since } },
         ],
       }),
     });
-
-    return grouped.reduce<Record<string, number>>((acc, row) => {
-      acc[row.sourceId] = row._count._all;
-      return acc;
-    }, {});
+    const counts = Object.fromEntries(
+      grouped.map((row) => [row.sourceId, row._count._all]),
+    );
+    const replies = await countCollectedRepliesBySource(
+      this.prisma,
+      organizationId,
+      { brandId, since },
+    );
+    for (const [sourceId, count] of Object.entries(replies))
+      counts[sourceId] = (counts[sourceId] ?? 0) + count;
+    return counts;
   }
 
   async createDraftFromPost(
@@ -571,7 +681,7 @@ export class SourcePostsService {
   ): Promise<SourcePostDraftActionResult> {
     const sourcePost = await this.findOneScoped(id, context);
     const attribution = await this.resolveListeningAttribution(
-      sourcePost.id,
+      id,
       input,
       context,
     );
@@ -592,7 +702,7 @@ export class SourcePostsService {
     const actionType = input.actionType ?? SourcePostActionType.DRAFT;
     const description = input.text?.trim() || buildDraftDescription(sourcePost);
     const targetIdempotencyKey = attribution
-      ? buildAttributionIdempotencyKey(sourcePost.id, actionType, attribution)
+      ? buildAttributionIdempotencyKey(id, actionType, attribution)
       : null;
     const data = {
       brandId: context.brandId,
@@ -614,7 +724,8 @@ export class SourcePostsService {
           ? sourcePost.externalId
           : null,
       source: 'source-post',
-      sourceActionId: sourcePost.id,
+      // Listening evidence names the item by the id the caller has.
+      sourceActionId: id,
       targetExecutionState: TargetExecutionState.DRAFT,
       userId: context.userId,
       visibility: PostVisibility.PUBLIC,
@@ -797,6 +908,7 @@ export class SourcePostsService {
     const where: Record<string, unknown> = scopedWhere(context.organizationId, {
       brandId: context.brandId,
       ...hiddenYoutubeWhere('youtube'),
+      ...NOT_REPLACED,
     });
 
     if (query.platform) {
@@ -836,95 +948,4 @@ export class SourcePostsService {
 
     return where;
   }
-
-  private formatCorpusPost(post: SourcePostDocument, index: number): string {
-    const metrics = post.metrics ?? {};
-    const metricText = [
-      typeof metrics.likes === 'number' ? `${metrics.likes} likes` : undefined,
-      typeof metrics.comments === 'number'
-        ? `${metrics.comments} comments`
-        : undefined,
-      typeof metrics.shares === 'number'
-        ? `${metrics.shares} shares`
-        : undefined,
-      typeof metrics.views === 'number' ? `${metrics.views} views` : undefined,
-    ]
-      .filter(Boolean)
-      .join(', ');
-
-    return [
-      `${index}. ${post.platform} @${post.authorHandle ?? 'unknown'}${
-        post.publishedAt
-          ? ` (${new Date(post.publishedAt).toISOString().slice(0, 10)})`
-          : ''
-      }`,
-      post.text?.trim() || '(media-only post)',
-      metricText ? `Metrics: ${metricText}` : undefined,
-      post.sourceUrl ? `Source: ${post.sourceUrl}` : undefined,
-    ]
-      .filter((line): line is string => Boolean(line))
-      .join('\n');
-  }
-}
-
-function buildAttributionIdempotencyKey(
-  sourcePostId: string,
-  actionType: SourcePostDraftActionInput['actionType'],
-  attribution: ListeningPostAttributionInput,
-): string {
-  const digest = createHash('sha256')
-    .update(
-      [
-        sourcePostId,
-        actionType ?? SourcePostActionType.DRAFT,
-        attribution.listeningTopicId,
-        attribution.listeningThemeId,
-        ...attribution.listeningEvidenceIds,
-      ].join(':'),
-    )
-    .digest('hex');
-  return `listening-response:${digest}`;
-}
-
-function normalizeCredentialPlatform(platform: string): CredentialPlatform {
-  switch (platform) {
-    case SocialSourcePlatform.INSTAGRAM:
-      return CredentialPlatform.INSTAGRAM;
-    case SocialSourcePlatform.TIKTOK:
-      return CredentialPlatform.TIKTOK;
-    case SocialSourcePlatform.YOUTUBE:
-      return CredentialPlatform.YOUTUBE;
-    case SocialSourcePlatform.LINKEDIN:
-      return CredentialPlatform.LINKEDIN;
-    case SocialSourcePlatform.THREADS:
-      return CredentialPlatform.THREADS;
-    default:
-      return CredentialPlatform.TWITTER;
-  }
-}
-
-function buildDraftDescription(sourcePost: SourcePostDocument): string {
-  const sourceText = sourcePost.text?.trim() || 'this source post';
-  if (sourcePost.platform === SocialSourcePlatform.TWITTER) {
-    return `Draft a brand-fit response inspired by: ${sourceText}`;
-  }
-  return `Draft a brand-fit remix inspired by: ${sourceText}`;
-}
-
-function buildDraftLabel(
-  actionType: SourcePostDraftActionInput['actionType'],
-  sourcePost: SourcePostDocument,
-): string {
-  const prefix =
-    actionType === SourcePostActionType.REPLY
-      ? 'Reply'
-      : actionType === SourcePostActionType.QUOTE
-        ? 'Quote'
-        : actionType === SourcePostActionType.REPOST
-          ? 'Repost'
-          : 'Source draft';
-  const handle = sourcePost.authorHandle
-    ? `@${sourcePost.authorHandle}`
-    : sourcePost.platform;
-  return `${prefix}: ${handle}`.slice(0, 120);
 }

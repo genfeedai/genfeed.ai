@@ -283,7 +283,7 @@ describe('ModelCatalogSeedService', () => {
       isActive: true,
       isDiscovered: false,
       isPublic: true,
-      providerCostUsd: 0.024,
+      providerCostUsd: 0.048,
     });
   });
 

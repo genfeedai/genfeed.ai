@@ -325,8 +325,10 @@ export default function AnalyticsPostsList() {
             setTrackingResult(result);
             setFilter('query', undefined);
             setFilter('show', undefined);
-            setFilter('postId', result.postId);
-            setFocusedPost(result.postId);
+            // A reply is a comment, so the posts list has nothing to focus.
+            const postId = result.isComment ? undefined : result.postId;
+            setFilter('postId', postId);
+            setFocusedPost(postId);
             void refetch();
           }}
         />

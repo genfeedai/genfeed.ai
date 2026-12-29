@@ -171,6 +171,7 @@ describe('post link import', () => {
       authorId: 'alice-id',
       authorUsername: 'alice',
       conversationId: '100',
+      repliedToAuthorId: 'alice-id',
       repliedToId: '122',
       text: 'Reply in a thread',
       createdAt: '2026-01-01T00:00:00.000Z',
@@ -189,6 +190,7 @@ describe('post link import', () => {
           extensionCapture: expect.objectContaining({
             thread: {
               conversationExternalId: '100',
+              repliedToAuthorId: 'alice-id',
               repliedToExternalId: '122',
             },
           }),

@@ -17,6 +17,7 @@ import {
   IngredientCategory,
   IngredientOrigin,
   IngredientStatus,
+  MemberRole,
 } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { asConfigService } from '@libs/config/config.mock';
@@ -66,6 +67,7 @@ function createRoutes({ isAuthorizedMediaDeliveryEnabled = false } = {}) {
       ingredient: {
         metadata: { from: 'metadataId', table: 'metadata', to: 'id' },
       },
+      member: { role: { from: 'roleId', table: 'role', to: 'id' } },
     },
   });
   const uploads = { bytes: 0 };
@@ -164,6 +166,14 @@ function createRoutes({ isAuthorizedMediaDeliveryEnabled = false } = {}) {
         ...values,
       });
     },
+    /** Makes the caller an active member of the organization with this role. */
+    join: (key: MemberRole): Row =>
+      tables.insert('member', {
+        isActive: true,
+        organizationId: ORG,
+        roleId: tables.insert('role', { key }).id,
+        userId: USER_ID,
+      }),
     metadataOf: (row: Row): Row =>
       tables.table('metadata').find(({ id }) => id === row.metadataId) ?? {},
     /** The row a clone added. */
@@ -476,32 +486,49 @@ describe('IngredientsOperationsController', () => {
       expect(routes.cache.invalidated).toEqual([]);
     });
 
-    it('trashes the editable assets of a selection and reports the rest', async () => {
-      const routes = createRoutes();
-      const own = routes.add();
-      const shared = routes.add({
-        scope: AssetScope.ORGANIZATION,
-        userId: OTHER_USER,
-      });
-      const hidden = routes.add({ userId: OTHER_USER });
-      const theirs = routes.add({ organizationId: OTHER_ORG });
-      const ids = [own, shared, hidden, theirs].map(({ id }) => String(id));
+    it.each([
+      { role: MemberRole.ADMIN, isSharedTrashed: true },
+      { role: MemberRole.CREATOR, isSharedTrashed: false },
+    ])(
+      'trashes the assets of a selection a member with the $role role manages and reports the rest',
+      async ({ isSharedTrashed, role }) => {
+        const routes = createRoutes();
+        routes.join(role);
+        const own = routes.add();
+        const shared = routes.add({
+          scope: AssetScope.BRAND,
+          userId: OTHER_USER,
+        });
+        const hidden = routes.add({ userId: OTHER_USER });
+        const theirs = routes.add({ organizationId: OTHER_ORG });
+        const ids = [own, shared, hidden, theirs].map(({ id }) => String(id));
 
-      const result = await routes.controller.bulkDelete(user, { ids });
+        const result = await routes.controller.bulkDelete(user, { ids });
 
-      expect(result).toEqual({
-        deleted: [own.id, shared.id],
-        failed: [hidden.id, theirs.id],
-        message: 'Successfully deleted 2 ingredient(s), failed to delete 2',
-      });
-      expect(routes.ingredients().map(({ isDeleted }) => isDeleted)).toEqual([
-        true,
-        true,
-        false,
-        false,
-      ]);
-      expect(routes.cache.invalidated).toEqual([['ingredients']]);
-    });
+        expect(result).toMatchObject(
+          isSharedTrashed
+            ? {
+                deleted: [own.id, shared.id],
+                failed: [hidden.id, theirs.id],
+                message:
+                  'Successfully deleted 2 ingredient(s), failed to delete 2',
+              }
+            : {
+                deleted: [own.id],
+                failed: [shared.id, hidden.id, theirs.id],
+                message:
+                  'Successfully deleted 1 ingredient(s), failed to delete 3',
+              },
+        );
+        expect(routes.ingredients().map(({ isDeleted }) => isDeleted)).toEqual([
+          true,
+          isSharedTrashed,
+          false,
+          false,
+        ]);
+        expect(routes.cache.invalidated).toEqual([['ingredients']]);
+      },
+    );
 
     it('leaves the list cache alone when a selection trashes nothing', async () => {
       const routes = createRoutes();

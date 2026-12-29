@@ -186,7 +186,7 @@ describe('PublicModelsController', () => {
         id: 'model-happywan',
         key: 'alibaba/happywan',
         label: 'HappyWan',
-        priceHistory: [],
+        creditRates: [],
         providers: [],
         slug: 'alibaba-happywan',
       };
@@ -217,6 +217,7 @@ describe('PublicModelsController', () => {
           'category',
           'cost',
           'costTier',
+          'creditRates',
           'description',
           'isDefault',
           'isHighlighted',

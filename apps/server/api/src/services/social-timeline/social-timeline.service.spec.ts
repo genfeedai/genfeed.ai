@@ -11,7 +11,6 @@ import type {
 } from '@api/collections/workflows/system-workflow-runner.service';
 import { SocialTimelineService } from '@api/services/social-timeline/social-timeline.service';
 import type { SocialTimelineProviderService } from '@api/services/social-timeline/social-timeline-provider.service';
-import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -98,6 +97,7 @@ function postRow(overrides: Row = {}): Row {
     platform: 'twitter',
     publishedAt: at,
     raw: {},
+    replacedByMessageId: null,
     sourceId: 'source-a',
     updatedAt: at,
     ...overrides,
@@ -136,6 +136,9 @@ function createPrisma(
     };
 
   const prisma = {
+    // No reply is stored as a comment.
+    $queryRaw: async () => [],
+    socialMessage: { findFirst: async () => null, findMany: async () => [] },
     credential: {
       findFirst: find(tables.credentials),
       findMany: async ({ where }: { where: Where }) =>
@@ -205,6 +208,7 @@ function createPrisma(
           createdAt: new Date(),
           id: nextId('post'),
           isDeleted: false,
+          replacedByMessageId: null,
           updatedAt: new Date(),
           ...create,
         };
@@ -342,7 +346,6 @@ describe('connected timeline isolation and action delivery', () => {
       asPrismaService(createPrisma(tables, hooks)),
       provider as unknown as SocialTimelineProviderService,
       workflows as unknown as SystemWorkflowRunnerService,
-      createMockLogger(),
     );
     service.onModuleInit();
   });

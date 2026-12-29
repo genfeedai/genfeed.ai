@@ -6,15 +6,32 @@ import { typographyTokens } from '@ui/core/typography';
 const INVARIANT_NATIVE_COLORS = {
   agentForeground: '#000000',
   black: '#000000',
-  google: '#4285F4',
   overlayScrim: 'rgba(0, 0, 0, 0.7)',
   transparent: 'transparent',
   white: '#FFFFFF',
 } as const;
 
-function toNativeThemeColors(colors: SemanticThemeColors) {
+/** Google's own sign-in button colors. Its branding rules do not allow ours. */
+const GOOGLE_BUTTON_COLORS = {
+  dark: {
+    googleButton: '#131314',
+    googleButtonBorder: '#8E918F',
+    googleButtonForeground: '#E3E3E3',
+  },
+  light: {
+    googleButton: '#FFFFFF',
+    googleButtonBorder: '#747775',
+    googleButtonForeground: '#1F1F1F',
+  },
+};
+
+function toNativeThemeColors(
+  colors: SemanticThemeColors,
+  googleButtonColors: (typeof GOOGLE_BUTTON_COLORS)['dark'],
+) {
   return {
     ...INVARIANT_NATIVE_COLORS,
+    ...googleButtonColors,
     accent: colors.accent.hex,
     accentDark: colors.accentForeground.hex,
     accentForeground: colors.accentForeground.hex,
@@ -47,8 +64,14 @@ function toNativeThemeColors(colors: SemanticThemeColors) {
 }
 
 export const nativeThemeColors = {
-  dark: toNativeThemeColors(semanticColorTokens.dark),
-  light: toNativeThemeColors(semanticColorTokens.light),
+  dark: toNativeThemeColors(
+    semanticColorTokens.dark,
+    GOOGLE_BUTTON_COLORS.dark,
+  ),
+  light: toNativeThemeColors(
+    semanticColorTokens.light,
+    GOOGLE_BUTTON_COLORS.light,
+  ),
 } as const;
 
 export type NativeThemeColors = (typeof nativeThemeColors)['dark'];

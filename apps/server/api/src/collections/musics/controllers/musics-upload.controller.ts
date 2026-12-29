@@ -16,7 +16,6 @@ import {
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
   ApiKeyScope,
-  AssetScope,
   FileInputType,
   IngredientCategory,
   IngredientOrigin,
@@ -86,7 +85,6 @@ export class MusicsUploadController {
         category: IngredientCategory.MUSIC,
         extension: MetadataExtension.MP3,
         label: file.originalname,
-        scope: AssetScope.USER,
         status: IngredientStatus.UPLOADED,
       },
     );
