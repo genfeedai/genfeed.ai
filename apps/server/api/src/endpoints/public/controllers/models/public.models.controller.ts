@@ -77,8 +77,9 @@ export class PublicModelsController {
   }
 
   /**
-   * Public detail view for one platform model, including multi-provider offer
-   * pricing, active promotions, and recorded price history (#12552).
+   * Public detail view for one platform model: what a customer pays in credits,
+   * and the providers that serve it (#12552). Provider rates, recorded price
+   * changes and the margin stay in the admin endpoints.
    */
   @Get(':slug')
   @Cache({
