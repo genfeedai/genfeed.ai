@@ -61,11 +61,12 @@ describe('IngredientTileOverlays', () => {
       />,
     );
 
-    expect(
-      screen.getByLabelText(
-        "Used in a post with 4.2x this account's usual views",
-      ),
-    ).toHaveTextContent('4.2x views');
+    const badge = screen.getByLabelText(
+      "Used in a post with 4.2x this account's usual views",
+    );
+    expect(badge).toHaveTextContent('4.2x views');
+    // The tile's badge sits on a photo, so it needs the dark overlay surface.
+    expect(badge).toHaveClass('bg-black/60', 'text-white');
   });
 
   it('counts the images behind a carousel cover', () => {

@@ -13,8 +13,11 @@ import { useTranslations } from 'next-intl';
  * badge never reads as a bad result.
  */
 export default function IngredientPerformanceBadge({
+  isOverMedia = false,
   performance,
 }: {
+  /** On top of a picture the tier colours are unreadable; use the overlay. */
+  isOverMedia?: boolean;
   performance: IIngredientPerformance | null | undefined;
 }) {
   const translate = useTranslations('pages.library.performance');
@@ -30,7 +33,7 @@ export default function IngredientPerformanceBadge({
       aria-label={translate(`description.${performance.signal}`, { multiple })}
       icon={<TrendingUp aria-hidden="true" className="size-3.5" />}
       value={translate(`badge.${performance.signal}`, { multiple })}
-      variant={tierVariant(performance.tier)}
+      variant={isOverMedia ? 'overlay' : tierVariant(performance.tier)}
     />
   );
 }

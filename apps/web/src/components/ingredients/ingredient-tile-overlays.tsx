@@ -145,7 +145,10 @@ export default function IngredientTileOverlays({
       ) : null}
       <div className={FACT_BADGES_CLASS}>
         <IngredientStackBadge stack={ingredient.stack} />
-        <IngredientPerformanceBadge performance={ingredient.performance} />
+        <IngredientPerformanceBadge
+          isOverMedia
+          performance={ingredient.performance}
+        />
       </div>
       <LibraryReviewBadge
         className={REVIEW_BADGE_CLASS}
