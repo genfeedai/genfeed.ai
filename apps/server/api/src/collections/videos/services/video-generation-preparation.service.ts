@@ -3,6 +3,10 @@ import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { buildPromptBrandingFromBrand } from '@api/collections/brands/utils/brand-context.util';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
+import {
+  hasOnlyNativeSound,
+  NATIVE_SOUND_MESSAGE,
+} from '@api/collections/models/utils/native-sound.util';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import { PromptEntity } from '@api/collections/prompts/entities/prompt.entity';
 import { PromptsService } from '@api/collections/prompts/services/prompts.service';
@@ -88,7 +92,6 @@ import {
   getModelMaxVideoReferences,
   hasVideoReferences,
   MODEL_KEYS,
-  MODEL_OUTPUT_CAPABILITIES,
 } from '@genfeedai/contracts/constants';
 import type { GenerationHarnessReceipt } from '@genfeedai/contracts/interfaces';
 import { resolveGenerationDimensions } from '@genfeedai/pricing';
@@ -186,7 +189,7 @@ export class VideoGenerationPreparationService {
     const registeredModel = validationOrgId
       ? await this.validateVideoModel(model, validationOrgId)
       : undefined;
-    const hasNativeSound = requiresNativeSound(model, registeredModel);
+    const hasNativeSound = hasOnlyNativeSound(model, registeredModel);
     if (hasNativeSound) createVideoDto = requireNativeSound(createVideoDto);
     const edited = await this.applySourceVideoEdit(createVideoDto, {
       brandId: brand.id,
@@ -859,28 +862,9 @@ export class VideoGenerationPreparationService {
   }
 }
 
-function requiresNativeSound(
-  model: string,
-  registered?: {
-    provider?: string | null;
-    hasSpeech?: boolean | null;
-    hasAudioToggle?: boolean | null;
-  } | null,
-) {
-  return (
-    model === MODEL_KEYS.FAL_KLING_V4_5_PREVIEW ||
-    (registered?.provider === ModelProvider.REPLICATE &&
-      !(model in MODEL_OUTPUT_CAPABILITIES) &&
-      registered.hasSpeech === true &&
-      registered.hasAudioToggle === false)
-  );
-}
-
 function requireNativeSound(dto: CreateVideoDto): CreateVideoDto {
   if (dto.isAudioEnabled === false)
-    throw new BadRequestException(
-      'This model always generates sound. Choose a model with an audio switch to mute it.',
-    );
+    throw new BadRequestException(NATIVE_SOUND_MESSAGE);
   return Object.assign(new CreateVideoDto(), dto, { isAudioEnabled: true });
 }
 
