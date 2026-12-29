@@ -15,6 +15,7 @@ import {
 } from '@api/collections/users/controllers/users-account.world.testing';
 import { UpdateUserDto } from '@api/collections/users/dto/update-user.dto';
 import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
+import type { Row } from '@api/shared/testing/in-memory-tables';
 import { MemberRole } from '@genfeedai/contracts';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
@@ -87,17 +88,18 @@ describe('UsersController', () => {
     it('reads the default, then stores the change for the caller only', async () => {
       const read = () =>
         t.relationships.findWorkflowEmailNotificationPreference(request, user);
-      const before = await read();
+      const isEnabled = async () =>
+        ((await read()).data?.attributes as { isEnabled?: boolean } | undefined)
+          ?.isEnabled;
+      const before = await isEnabled();
 
       await t.relationships.updateWorkflowEmailNotificationPreference(
         request,
         user,
-        { isEnabled: !before.data?.attributes?.isEnabled },
+        { isEnabled: !before },
       );
 
-      expect((await read()).data?.attributes?.isEnabled).toBe(
-        !before.data?.attributes?.isEnabled,
-      );
+      expect(await isEnabled()).toBe(!before);
       expect(t.rows('notificationPreference')).toEqual([
         expect.objectContaining({ userId: ACCOUNT_USER_ID }),
       ]);
@@ -635,7 +637,7 @@ describe('UsersController', () => {
 
     const stored = () => t.settingsOf(ACCOUNT_USER_ID).favoriteWorkflowIds;
     const favorites = (response: Awaited<ReturnType<typeof saveMine>>) =>
-      response.data?.attributes?.favoriteWorkflowIds;
+      (response.data?.attributes as Row | undefined)?.favoriteWorkflowIds;
 
     it.each([
       ['a workflow of another organization', ['other-org-workflow']],
@@ -711,9 +713,7 @@ describe('UsersController', () => {
       const settings = await t.relationships.findMeSettings(request, user);
       const me = JSON.stringify(await t.controller.findMe(request, user));
 
-      expect(settings.data?.attributes?.favoriteWorkflowIds).toEqual([
-        'workflow-1',
-      ]);
+      expect(favorites(settings)).toEqual(['workflow-1']);
       expect(me).not.toContain('deleted-workflow');
       expect(me).not.toContain('other-org-workflow');
     });
