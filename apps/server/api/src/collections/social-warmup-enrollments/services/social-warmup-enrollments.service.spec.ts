@@ -778,6 +778,7 @@ describe('SocialWarmupEnrollmentsService', () => {
     describe.each([
       ['whose access broke', { isConnected: false }],
       ['the member disconnected', REMOVED],
+      ['deleted without a disconnect', { isDeleted: true }],
     ])('of an account %s', (_, broken) => {
       beforeEach(() => {
         later(minimumElapsedDays);
