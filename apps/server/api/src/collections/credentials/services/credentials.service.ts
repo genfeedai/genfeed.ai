@@ -31,6 +31,7 @@ import {
 import { patchCredentialIfUnchanged } from '@api/collections/credentials/utils/credential-conditional-patch.util';
 import {
   accountlessConnectionData,
+  canRestartSignIn,
   hashOAuthRequestToken,
   requireCredentialRelationId,
   retireStalePendingCredentials,
@@ -657,12 +658,7 @@ export class CredentialsService
         platform,
         userId: credentialUserId,
       });
-      // A connected row that names no account came from a sign-in that broke
-      // off. Signing in again finishes that row, so it never stays behind next
-      // to the account. An ads-only login has a name and is left alone.
-      const isUnfinished =
-        existing?.isConnected && !existing.externalId && !existing.externalName;
-      if (existing && (!existing.isConnected || isUnfinished)) {
+      if (existing && canRestartSignIn(existing)) {
         await this.patch(existing.id, {
           ...fields,
           isConnected: false,
