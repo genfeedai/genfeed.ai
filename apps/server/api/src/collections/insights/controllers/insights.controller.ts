@@ -18,7 +18,7 @@ import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
-import { finalizeDeferredTextCredits } from '@api/helpers/utils/credits/finalize-deferred-credits.util';
+import { settleDeferredTextCredits } from '@api/helpers/utils/credits/finalize-deferred-credits.util';
 import {
   assertOrganizationCreditsAvailable,
   getDefaultTextMinimumCredits,
@@ -116,15 +116,9 @@ export class InsightsController {
       organization,
       await getDefaultTextMinimumCredits(this.modelsService),
     );
-    let billedCredits = 0;
-    const result = await this.insightsService.predictViral(
-      dto,
-      organization,
-      (amount) => {
-        billedCredits += amount;
-      },
+    const result = await settleDeferredTextCredits(req, (onBilling) =>
+      this.insightsService.predictViral(dto, organization, onBilling),
     );
-    finalizeDeferredTextCredits(req, billedCredits);
     return result;
   }
 
@@ -148,14 +142,9 @@ export class InsightsController {
       organization,
       await getDefaultTextMinimumCredits(this.modelsService),
     );
-    let billedCredits = 0;
-    const result = await this.insightsService.getContentGaps(
-      organization,
-      (amount) => {
-        billedCredits += amount;
-      },
+    const result = await settleDeferredTextCredits(req, (onBilling) =>
+      this.insightsService.getContentGaps(organization, onBilling),
     );
-    finalizeDeferredTextCredits(req, billedCredits);
     return result;
   }
 
@@ -184,16 +173,14 @@ export class InsightsController {
       organization,
       await getDefaultTextMinimumCredits(this.modelsService),
     );
-    let billedCredits = 0;
-    const result = await this.insightsService.getBestTimes(
-      platform || 'instagram',
-      timezone || 'UTC',
-      organization,
-      (amount) => {
-        billedCredits += amount;
-      },
+    const result = await settleDeferredTextCredits(req, (onBilling) =>
+      this.insightsService.getBestTimes(
+        platform || 'instagram',
+        timezone || 'UTC',
+        organization,
+        onBilling,
+      ),
     );
-    finalizeDeferredTextCredits(req, billedCredits);
     return result;
   }
 

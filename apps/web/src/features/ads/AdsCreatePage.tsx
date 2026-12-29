@@ -11,10 +11,14 @@ import { InlineMessage } from '@ui/primitives/inline-message';
 import { Megaphone } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import AdsAccountChoice from '@/features/ads/AdsAccountChoice';
 import AdsAccountGate from '@/features/ads/AdsAccountGate';
 import AdsConnectionNotice from '@/features/ads/AdsConnectionNotice';
 import AdsCreateForm from '@/features/ads/AdsCreateForm';
-import { canEditAdsLogin } from '@/features/ads/ads-manager.helpers';
+import {
+  canEditAdsLogin,
+  pickAdAccountToCreateIn,
+} from '@/features/ads/ads-manager.helpers';
 import { useAdsAccount } from '@/features/ads/use-ads-account';
 import { useAdsAccountFacets } from '@/features/ads/use-ads-account-facets';
 import { useAdDraftDefaults } from '@/features/ads/use-ads-create';
@@ -25,8 +29,12 @@ import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
 export default function AdsCreatePage() {
   const translate = useTranslations('pages.adsManager');
   const { choose, clear, location } = useAdsLocation();
-  const selection = useAdsAccount(location, AdsPlatform.META);
-  const { account, login, scope } = selection;
+  const selection = useAdsAccount(
+    location,
+    AdsPlatform.META,
+    pickAdAccountToCreateIn,
+  );
+  const { account, accounts, login, scope } = selection;
   // The API refuses anyone else, so they are told before filling in a form.
   const role = useUserRole();
   const canManage = role === MemberRole.OWNER || role === MemberRole.ADMIN;
@@ -38,7 +46,7 @@ export default function AdsCreatePage() {
   const facets = useAdsAccountFacets(selection, undefined, choose);
 
   function renderBody() {
-    if (!account || !scope || !login) return null;
+    if (!login) return null;
     if (!canManage)
       return (
         <EmptyState
@@ -50,6 +58,13 @@ export default function AdsCreatePage() {
       );
     if (!canCreate)
       return <AdsConnectionNotice credential={login} kind="editPermission" />;
+    if (!account || !scope)
+      return (
+        <AdsAccountChoice
+          accounts={accounts.data ?? []}
+          onChoose={(id) => choose('account', id)}
+        />
+      );
     if (defaults.isError && !defaults.data)
       return (
         <EmptyState
@@ -76,7 +91,9 @@ export default function AdsCreatePage() {
         <AdsCreateForm
           account={account}
           defaults={defaults.data}
+          isReloading={defaults.isFetching}
           key={`${scope.credentialId}:${scope.adAccountId}:${formNumber}`}
+          onReload={() => void defaults.refetch()}
           onStartOver={() => setFormNumber((current) => current + 1)}
           scope={scope}
         />

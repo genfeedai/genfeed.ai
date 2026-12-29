@@ -15,6 +15,7 @@ import {
   getCredentialAdsPlatform,
   getReviewedValues,
   pickAdAccount,
+  pickAdAccountToCreateIn,
   pickAdsLogin,
   rankAdResults,
   rebaseEntityDraft,
@@ -135,6 +136,19 @@ describe('default choices', () => {
       ] as Accounts)?.id,
     ).toBe('tt');
     expect(pickAdAccount([])).toBeUndefined();
+  });
+
+  it('picks an account to create in only when there is no choice to make', () => {
+    const accounts = [
+      { id: 'closed', status: '101' },
+      { id: 'open', status: '1' },
+    ] as Accounts;
+    const several = [...accounts, { id: 'other', status: '1' }] as Accounts;
+    expect(pickAdAccountToCreateIn(accounts)?.id).toBe('open');
+    expect(pickAdAccountToCreateIn(accounts.slice(0, 1))?.id).toBe('closed');
+    expect(pickAdAccountToCreateIn(several)).toBeUndefined();
+    expect(pickAdAccountToCreateIn(several, 'other')?.id).toBe('other');
+    expect(pickAdAccountToCreateIn(accounts, 'gone')).toBeUndefined();
   });
 });
 

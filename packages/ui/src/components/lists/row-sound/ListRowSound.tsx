@@ -155,7 +155,7 @@ export default function ListRowSound({
         </Button>
 
         {actions ? (
-          <div className="col-start-2 flex min-h-11 shrink-0 items-center justify-start gap-2 lg:col-start-3 lg:min-h-0 lg:justify-end">
+          <div className="col-start-2 flex min-h-11 min-w-0 flex-wrap items-center justify-start gap-2 lg:col-start-3 lg:min-h-0 lg:shrink-0 lg:flex-nowrap lg:justify-end">
             {actions}
           </div>
         ) : null}

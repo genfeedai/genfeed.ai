@@ -255,6 +255,16 @@ describe('VoicesService', () => {
       expect(result).toMatchObject({ id: 'voice_1', voiceSource: 'imported' });
     });
 
+    it('shares an imported reference with every brand', async () => {
+      http.post.mockResolvedValue(
+        axiosResponse(resourceDocument({}, { id: 'voice_1' })),
+      );
+
+      await service.shareImportedVoice('voice_1');
+
+      expect(http.post).toHaveBeenCalledWith('/imported/voice_1/share');
+    });
+
     it('unlinks an imported reference', async () => {
       http.delete.mockResolvedValue(
         axiosResponse(resourceDocument({}, { id: 'voice_1' })),

@@ -19,6 +19,8 @@ const state = vi.hoisted(() => ({
     listAccounts: vi.fn(),
   },
   openGallery: vi.fn(),
+  query: '',
+  replace: vi.fn(),
   role: 'admin',
 }));
 
@@ -29,8 +31,8 @@ vi.mock('next-intl', async () => {
 vi.mock('next/navigation', () => ({
   useParams: () => ({ brandSlug: 'demo', orgSlug: 'acme' }),
   usePathname: () => '/acme/demo/ads/create',
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn(), replace: state.replace }),
+  useSearchParams: () => new URLSearchParams(state.query),
 }));
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => state.brand,
@@ -92,8 +94,13 @@ async function chooseCategory(name: string): Promise<void> {
   fireEvent.click(await screen.findByRole('option', { name }));
 }
 
-async function fillIn(): Promise<void> {
+function chooseGoal(name: 'Sales' | 'Traffic'): void {
+  fireEvent.click(screen.getByRole('radio', { name: new RegExp(`^${name}`) }));
+}
+
+async function fillIn(goal: 'Sales' | 'Traffic' = 'Traffic'): Promise<void> {
   await screen.findByRole('button', { name: 'Review ad' });
+  chooseGoal(goal);
   fireEvent.click(screen.getByRole('button', { name: /Library image/i }));
   type(/^Name/, 'Winter launch');
   type(/^Headline\b/, 'Winter coats');
@@ -112,6 +119,7 @@ async function createIt(): Promise<void> {
 beforeEach(() => {
   vi.clearAllMocks();
   state.role = 'admin';
+  state.query = '';
   state.brand = {
     selectedBrand: {
       credentials: [
@@ -199,6 +207,7 @@ describe('AdsCreatePage', () => {
             countries: ['MT'],
             dailyBudget: 5,
           },
+          goal: 'TRAFFIC',
           headline: 'Winter coats',
           linkUrl: 'https://example.com/coats',
           name: 'Winter launch',
@@ -427,5 +436,151 @@ describe('AdsCreatePage', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Review ad' })).toBeNull();
     expect(state.gateway.getMetaDraftDefaults).not.toHaveBeenCalled();
+  });
+
+  describe('for sales', () => {
+    const shop = {
+      id: '111',
+      lastEventAt: '2026-12-20T10:00:00.000Z',
+      name: 'Shop pixel',
+    };
+    const withPixels = (pixels?: object[]) =>
+      state.gateway.getMetaDraftDefaults.mockResolvedValue({
+        country: 'MT',
+        currency: 'EUR',
+        minDailyBudget: 5,
+        ...(pixels && { pixels }),
+      });
+    const review = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Review ad' }));
+
+    it('asks for the goal instead of assuming one', async () => {
+      withPixels([shop]);
+      show();
+      await screen.findByRole('button', { name: 'Review ad' });
+      review();
+      expect(screen.getByText('Choose Sales or Traffic')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('uses the only pixel and names everything before it is created', async () => {
+      withPixels([shop]);
+      state.gateway.createMetaDraft.mockResolvedValue(complete);
+      show();
+      await fillIn('Sales');
+      expect(screen.getByText(/Last event of any kind: .*2026/)).toBeVisible();
+      review();
+      const dialog = within(await screen.findByRole('dialog'));
+      for (const text of ['Sales', 'Shop pixel (111)', 'Demo shop', 'EUR'])
+        expect(dialog.getByText(text)).toBeInTheDocument();
+      fireEvent.click(dialog.getByRole('button', { name: 'Create paused ad' }));
+      await screen.findByText('The ad is created and paused');
+      expect(state.gateway.createMetaDraft.mock.calls[0][0]).toMatchObject({
+        goal: 'SALES',
+        pixelId: '111',
+      });
+    });
+
+    it('asks which pixel when there are several, and flags a silent one', async () => {
+      withPixels([shop, { id: '222', name: 'Blog pixel' }]);
+      show();
+      await fillIn('Sales');
+      review();
+      expect(
+        screen.getByText('Choose a pixel', { selector: 'p' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).toBeNull();
+
+      fireEvent.click(screen.getByRole('combobox', { name: /Tracking pixel/ }));
+      fireEvent.click(
+        await screen.findByRole('option', { name: 'Blog pixel (222)' }),
+      );
+      expect(
+        await screen.findByText(/reports no event from this pixel/),
+      ).toBeInTheDocument();
+      review();
+      expect(
+        within(await screen.findByRole('dialog')).getByText('Blog pixel (222)'),
+      ).toBeInTheDocument();
+    });
+
+    it('says why sales cannot be reviewed without a pixel, and still allows traffic', async () => {
+      withPixels([]);
+      show();
+      await fillIn('Sales');
+      expect(
+        screen.getByText('This ad account has no pixel'),
+      ).toBeInTheDocument();
+      review();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      chooseGoal('Traffic');
+      expect(screen.queryByText('This ad account has no pixel')).toBeNull();
+      review();
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    });
+
+    it('loads the pixels again after Meta did not answer, and keeps the form', async () => {
+      withPixels();
+      show();
+      await fillIn('Sales');
+      expect(
+        screen.getByText('Could not load the pixels of this ad account'),
+      ).toBeInTheDocument();
+      withPixels([shop]);
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(
+        await screen.findByText(/Last event of any kind/),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText(/^Name/)).toHaveValue('Winter launch');
+    });
+  });
+
+  describe('with several ad accounts', () => {
+    beforeEach(() => {
+      state.gateway.listAccounts.mockResolvedValue([
+        {
+          currency: 'THB',
+          id: 'act_9',
+          name: 'Personal',
+          platform: 'meta',
+          status: '1',
+        },
+        {
+          currency: 'EUR',
+          id: 'act_1',
+          name: 'Demo shop',
+          platform: 'meta',
+          status: '1',
+        },
+      ]);
+    });
+
+    it('preselects none and asks before there is a form', async () => {
+      show();
+      const choice = await screen.findByRole('combobox', {
+        name: 'Which ad account is this ad for?',
+      });
+      expect(choice).toHaveTextContent('Choose an ad account');
+      expect(screen.queryByRole('button', { name: 'Review ad' })).toBeNull();
+      expect(state.gateway.getMetaDraftDefaults).not.toHaveBeenCalled();
+      fireEvent.click(choice);
+      fireEvent.click(
+        await screen.findByRole('option', { name: 'Demo shop (EUR)' }),
+      );
+      expect(state.replace.mock.calls[0][0]).toBe(
+        '/acme/demo/ads/create?account=act_1',
+      );
+    });
+
+    it('opens on the account of the link and names it next to the budget', async () => {
+      state.query = 'account=act_1&credential=login-1';
+      show();
+      expect(
+        await screen.findByText(/^Paid by Demo shop in EUR\./),
+      ).toBeInTheDocument();
+      expect(state.gateway.getMetaDraftDefaults.mock.calls[0][0]).toMatchObject(
+        { adAccountId: 'act_1' },
+      );
+    });
   });
 });

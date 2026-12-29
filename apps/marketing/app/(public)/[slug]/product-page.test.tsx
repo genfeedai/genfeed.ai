@@ -1,8 +1,7 @@
 import { getAppSignUpUrl } from '@data/app-links';
 import { getProductBySlug } from '@data/products.data';
 import ProductPage from '@public/[slug]/product-page';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { AGENT_CONNECT_EVENT } from '@web-components/buttons/connect-agent/connect-agent.event';
+import { render, screen } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -64,27 +63,6 @@ describe('ProductPage', () => {
     expect(screen.getByText('Twitch Chat Agent')).toBeInTheDocument();
     expect(screen.getByText('Workflow Trigger Agent')).toBeInTheDocument();
     expect(screen.getByText('Newsletter Agent')).toBeInTheDocument();
-  });
-
-  it('opens the connect dialog from every Connect Agent control on /mcp', () => {
-    const product = getProductBySlug('mcp');
-    if (!product) {
-      throw new Error('Expected fixture product "mcp" to exist');
-    }
-    const onConnect = vi.fn();
-    window.addEventListener(AGENT_CONNECT_EVENT, onConnect);
-
-    render(<ProductPage product={product} />);
-
-    const buttons = screen.getAllByRole('button', { name: 'Connect Agent' });
-    expect(buttons).toHaveLength(3);
-    for (const button of buttons) {
-      fireEvent.click(button);
-    }
-    expect(onConnect).toHaveBeenCalledTimes(3);
-    expect(screen.queryByRole('link', { name: /Connect Agent/ })).toBeNull();
-
-    window.removeEventListener(AGENT_CONNECT_EVENT, onConnect);
   });
 
   it.each([

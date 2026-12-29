@@ -38,7 +38,7 @@ import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenan
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { API_KEY_POSTING_CONFIGURATION_SCOPES } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
-import { finalizeDeferredTextCredits } from '@api/helpers/utils/credits/finalize-deferred-credits.util';
+import { settleDeferredTextCredits } from '@api/helpers/utils/credits/finalize-deferred-credits.util';
 import {
   serializeCollection,
   serializeSingle,
@@ -235,16 +235,16 @@ export class CampaignsController {
     @CurrentUser() user: User,
     @Body() dto: GenerateCampaignPlanDto,
   ) {
-    let billedCredits = 0;
-    const { campaign, notice } = await this.planningService.generate(
-      user.organizationId,
-      this.resolveUserId(user),
-      dto,
-      (amount) => {
-        billedCredits += amount;
-      },
+    const { campaign, notice } = await settleDeferredTextCredits(
+      request,
+      (onBilling) =>
+        this.planningService.generate(
+          user.organizationId,
+          this.resolveUserId(user),
+          dto,
+          onBilling,
+        ),
     );
-    finalizeDeferredTextCredits(request, billedCredits);
     const serialized = serializeSingle(request, CampaignSerializer, campaign);
     return notice ? { ...serialized, meta: { notice } } : serialized;
   }

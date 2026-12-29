@@ -22,7 +22,7 @@ import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.in
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
-import { finalizeDeferredTextCredits } from '@api/helpers/utils/credits/finalize-deferred-credits.util';
+import { settleDeferredTextCredits } from '@api/helpers/utils/credits/finalize-deferred-credits.util';
 import {
   assertOrganizationCreditsAvailable,
   getDefaultTextMinimumCredits,
@@ -190,17 +190,15 @@ export class TemplatesController {
         await getDefaultTextMinimumCredits(this.modelsService),
       );
     }
-    let billedCredits = 0;
-    const result = await this.templatesService.useTemplate(
-      dto,
-      organization,
-      user.id,
-      (amount) => {
-        billedCredits += amount;
-      },
-      creditsConfig?.byokApiKeyOverride,
+    const result = await settleDeferredTextCredits(req, (onBilling) =>
+      this.templatesService.useTemplate(
+        dto,
+        organization,
+        user.id,
+        onBilling,
+        creditsConfig?.byokApiKeyOverride,
+      ),
     );
-    finalizeDeferredTextCredits(req, billedCredits);
     return result; // Returns filled template content, not a template document
   }
 
@@ -232,16 +230,14 @@ export class TemplatesController {
         await getDefaultTextMinimumCredits(this.modelsService),
       );
     }
-    let billedCredits = 0;
-    const templates = await this.templatesService.suggestTemplates(
-      dto,
-      organization,
-      (amount) => {
-        billedCredits += amount;
-      },
-      creditsConfig?.byokApiKeyOverride,
+    const templates = await settleDeferredTextCredits(request, (onBilling) =>
+      this.templatesService.suggestTemplates(
+        dto,
+        organization,
+        onBilling,
+        creditsConfig?.byokApiKeyOverride,
+      ),
     );
-    finalizeDeferredTextCredits(request, billedCredits);
     return serializeCollection(request, TemplateSerializer, {
       docs: templates,
     });
