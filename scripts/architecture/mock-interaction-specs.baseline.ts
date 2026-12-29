@@ -29,8 +29,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/articles/services/articles-content.service.orchestration.spec.ts',
   // keep: The effects are the behaviour: which media stage is queued next and what is persisted on the clip.
   'apps/server/api/src/collections/clipper-projects/services/raw-cut-clip-completion.service.spec.ts',
-  'apps/server/api/src/collections/content-learning/services/learning-experiment-evidence.service.spec.ts',
-  'apps/server/api/src/collections/content-learning/services/learning-release.service.spec.ts',
   // keep: Funding and dispatch: what is charged, retained or sent to the provider for a generation is the behaviour.
   'apps/server/api/src/collections/images/services/image-reframe.service.spec.ts',
   // keep: Funding and dispatch: what is charged, retained or sent to the provider for a generation is the behaviour.
