@@ -520,7 +520,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'output',
-        unitPriceUsd: 0.0205,
+        unitPriceUsd: 0.041,
         when: {
           resolution: '768sq',
         },
@@ -528,7 +528,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'output',
-        unitPriceUsd: 0.024,
+        unitPriceUsd: 0.048,
         when: {
           resolution: '1k',
         },
@@ -536,7 +536,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'output',
-        unitPriceUsd: 0.035,
+        unitPriceUsd: 0.07,
         when: {
           resolution: '1.5k',
         },
@@ -544,7 +544,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'output',
-        unitPriceUsd: 0.05,
+        unitPriceUsd: 0.1,
         when: {
           resolution: '2k',
         },
@@ -552,14 +552,14 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'output',
-        unitPriceUsd: 0.3035,
+        unitPriceUsd: 0.607,
         when: {
           resolution: '4k',
         },
       },
     ],
     sourceUrl: 'https://replicate.com/black-forest-labs/flux-3-image',
-    verifiedAt: '2026-10-01T00:00:00.000Z',
+    verifiedAt: '2026-12-29T00:00:00.000Z',
   },
   {
     endpoint: 'black-forest-labs/flux-3-image-edit',
@@ -568,7 +568,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'output',
-        unitPriceUsd: 0.0205,
+        unitPriceUsd: 0.041,
         when: {
           resolution: '768sq',
         },
@@ -576,7 +576,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'output',
-        unitPriceUsd: 0.024,
+        unitPriceUsd: 0.048,
         when: {
           resolution: '1k',
         },
@@ -584,7 +584,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'output',
-        unitPriceUsd: 0.035,
+        unitPriceUsd: 0.07,
         when: {
           resolution: '1.5k',
         },
@@ -592,7 +592,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'output',
-        unitPriceUsd: 0.05,
+        unitPriceUsd: 0.1,
         when: {
           resolution: '2k',
         },
@@ -600,14 +600,14 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'output',
-        unitPriceUsd: 0.3035,
+        unitPriceUsd: 0.607,
         when: {
           resolution: '4k',
         },
       },
     ],
     sourceUrl: 'https://replicate.com/black-forest-labs/flux-3-image',
-    verifiedAt: '2026-10-01T00:00:00.000Z',
+    verifiedAt: '2026-12-29T00:00:00.000Z',
   },
   {
     endpoint: 'black-forest-labs/flux-kontext-pro',
@@ -3912,33 +3912,33 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
   {
     endpoint: 'alibaba/wan-3',
     provider: 'replicate',
-    // Replicate billing tiers (read 2026-11-24): $0.035 / $0.07 / $0.14 per
+    // Replicate billing tiers (read 2026-12-29): $0.05 / $0.10 / $0.20 per
     // second of output video at 480p / 720p / 1080p. No promotion on the page.
     rates: [
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.035,
+        unitPriceUsd: 0.05,
         when: { resolution: '480p' },
         isPerOutput: true,
       },
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.07,
+        unitPriceUsd: 0.1,
         when: { resolution: '720p' },
         isPerOutput: true,
       },
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.14,
+        unitPriceUsd: 0.2,
         when: { resolution: '1080p' },
         isPerOutput: true,
       },
     ],
     sourceUrl: 'https://replicate.com/alibaba/wan-3',
-    verifiedAt: '2026-11-24T11:30:00.000Z',
+    verifiedAt: '2026-12-29T00:00:00.000Z',
   },
   {
     endpoint: 'alibaba/happywan',
@@ -4967,6 +4967,134 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     ],
     sourceUrl: 'https://fal.ai/models/fal-ai/nano-banana-2',
     verifiedAt: '2026-10-21T20:55:14.793Z',
+  },
+  {
+    endpoint: 'fal-ai/nano-banana-pro',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.15,
+        when: { resolution: '1K' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.15,
+        when: { resolution: '2K' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.3,
+        when: { resolution: '4K' },
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/fal-ai/nano-banana-pro',
+    verifiedAt: '2026-12-29T00:00:00.000Z',
+  },
+  {
+    endpoint: 'fal-ai/nano-banana-pro/edit',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.15,
+        when: { resolution: '1K' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.15,
+        when: { resolution: '2K' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.3,
+        when: { resolution: '4K' },
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/fal-ai/nano-banana-pro/edit',
+    verifiedAt: '2026-12-29T00:00:00.000Z',
+  },
+  {
+    endpoint: 'blackforestlabs/flux-3/text-to-image',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.041,
+        when: { resolution: '768sq' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.048,
+        when: { resolution: '1k' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.07,
+        when: { resolution: '1.5k' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.1,
+        when: { resolution: '2k' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.607,
+        when: { resolution: '4k' },
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/blackforestlabs/flux-3/text-to-image',
+    verifiedAt: '2026-12-29T00:00:00.000Z',
+  },
+  {
+    endpoint: 'blackforestlabs/flux-3/edit-image',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.041,
+        when: { resolution: '768sq' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.048,
+        when: { resolution: '1k' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.07,
+        when: { resolution: '1.5k' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.1,
+        when: { resolution: '2k' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.607,
+        when: { resolution: '4k' },
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/blackforestlabs/flux-3/edit-image',
+    verifiedAt: '2026-12-29T00:00:00.000Z',
   },
   {
     // fal bills GPT Image 2.6 per token ($30/M image output) and has published

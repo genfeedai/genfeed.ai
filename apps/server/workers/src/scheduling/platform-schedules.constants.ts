@@ -46,6 +46,7 @@ export const PLATFORM_SCHEDULED_TASKS = {
     'turbo-run-credit-settlement-reconcile',
   TURBO_RUN_RECONCILE: 'turbo-run-reconcile',
   TURBO_PROJECT_RECONCILE: 'turbo-project-reconcile',
+  UNFINISHED_TEXT_RUN_RECONCILE: 'unfinished-text-run-reconcile',
   BEATAPI_MODEL_DISCOVERY: 'beatapi-model-discovery',
   CREATOR_SUBSCRIPTION_RENEWAL: 'creator-subscription-renewal',
   ORGANIC_SEARCH_SYNC: 'organic-search-sync',
@@ -80,6 +81,7 @@ export const PLATFORM_SCHEDULED_TASKS = {
   POSTS_MANUAL_POST_REMINDERS: 'posts-manual-post-reminders',
   POSTS_PREPARE: 'posts-prepare',
   POSTS_PUBLISH: 'posts-publish',
+  POSTS_QUALITY_CHECK: 'posts-quality-check',
   POSTS_THREAD_COMMENTS: 'posts-thread-comments',
   QUEUE_METRICS_PUBLISH: 'queue-metrics-publish',
   RAW_CUT_CLIP_RECONCILE: 'raw-cut-clip-reconcile',
@@ -269,6 +271,10 @@ export const PLATFORM_SCHEDULE_CATALOG = {
     pattern: '43 */6 * * *',
     timezone: 'UTC',
   },
+  [PLATFORM_SCHEDULED_TASKS.UNFINISHED_TEXT_RUN_RECONCILE]: {
+    pattern: '27 * * * *',
+    timezone: 'UTC',
+  },
   [PLATFORM_SCHEDULED_TASKS.INGREDIENT_PROCESSING_RECONCILE]: {
     pattern: '*/10 * * * *',
     timezone: 'UTC',
@@ -348,6 +354,12 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   // quote). Reminders are hourly, so a 15 minute sweep is early enough.
   [PLATFORM_SCHEDULED_TASKS.POSTS_MANUAL_POST_REMINDERS]: {
     pattern: '*/15 * * * *',
+    timezone: 'UTC',
+  },
+  // Looks once, for free, at posts that are scheduled or waiting for approval.
+  // It runs on `system-sweeps`, so it never takes a slot from the publish sweeps.
+  [PLATFORM_SCHEDULED_TASKS.POSTS_QUALITY_CHECK]: {
+    pattern: '* * * * *',
     timezone: 'UTC',
   },
   // A creator can park a comment one minute behind its post, so this sweep

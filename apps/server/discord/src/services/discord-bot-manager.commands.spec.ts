@@ -1,1372 +1,469 @@
-import { ConfigService } from '@discord/config/config.service';
-import { DiscordBotManager } from '@discord/services/discord-bot-manager.service';
-import type {
-  BotInternalApiClient,
-  BotWorkflowExecutionClient,
-  OrgIntegration,
-  UserSettings,
-  WorkflowInput,
-  WorkflowSession,
-} from '@genfeedai/integrations';
-import { LoggerService } from '@libs/logger/logger.service';
-import { RedisService } from '@libs/redis/redis.service';
-import { HttpService } from '@nestjs/axios';
-import { Test, type TestingModule } from '@nestjs/testing';
-import type { Message } from 'discord.js';
-import { of, throwError } from 'rxjs';
+import {
+  createDiscordBots,
+  createDiscordUser,
+  storedIntegration,
+  USER_ID,
+} from '@discord/services/discord-bots.testing';
+import { discord } from '@discord/services/discord-server.testing';
 
-const { mockClient, mockRest } = vi.hoisted(() => ({
-  mockClient: {
-    destroy: vi.fn(),
-    login: vi.fn(),
-    on: vi.fn(),
-    once: vi.fn(),
-  },
-  mockRest: {
-    put: vi.fn().mockResolvedValue([]),
-    setToken: vi.fn().mockReturnThis(),
-  },
-}));
-
-vi.mock('discord.js', () => {
-  // The service invokes each of these builders with `new`. A `vi.fn()` spy
-  // called with `new` runs its implementation through `Reflect.construct`, and
-  // arrow functions are not constructible — so every implementation has to be a
-  // real function. Declarations, not expressions: Biome's `useArrowFunction`
-  // autofix rewrites function *expressions* straight back to arrows.
-  function ActionRowBuilderImpl() {
-    return { addComponents: vi.fn().mockReturnThis() };
-  }
-  function ButtonBuilderImpl() {
-    return {
-      setCustomId: vi.fn().mockReturnThis(),
-      setLabel: vi.fn().mockReturnThis(),
-      setStyle: vi.fn().mockReturnThis(),
-    };
-  }
-  function ClientImpl() {
-    return mockClient;
-  }
-  function RestImpl() {
-    return mockRest;
-  }
-  function SlashCommandBuilderImpl() {
-    return {
-      setDescription: vi.fn().mockReturnThis(),
-      setName: vi.fn().mockReturnThis(),
-      toJSON: vi.fn().mockReturnValue({}),
-    };
-  }
-
+vi.mock('discord.js', async (importOriginal) => {
+  const library = await importOriginal<typeof import('discord.js')>();
+  const server = await import('@discord/services/discord-server.testing');
+  server.discord.textChannelPrototype = library.BaseGuildTextChannel.prototype;
   return {
-    ActionRowBuilder: vi.fn(ActionRowBuilderImpl),
-    BaseGuildTextChannel: class BaseGuildTextChannel {},
-    ButtonBuilder: vi.fn(ButtonBuilderImpl),
-    ButtonStyle: { Danger: 4, Primary: 1, Secondary: 2, Success: 3 },
-    Client: vi.fn(ClientImpl),
-    Events: { ClientReady: 'clientReady' },
-    GatewayIntentBits: {
-      DirectMessages: 4,
-      GuildMessages: 2,
-      Guilds: 1,
-      MessageContent: 3,
-    },
-    REST: vi.fn(RestImpl),
-    Routes: { applicationCommands: vi.fn().mockReturnValue('/commands') },
-    SlashCommandBuilder: vi.fn(SlashCommandBuilderImpl),
+    ...library,
+    Client: server.FakeDiscordClient,
+    REST: server.FakeDiscordRest,
   };
 });
 
-interface ManagerLoggerMocks {
-  debug: ReturnType<typeof vi.fn>;
-  error: ReturnType<typeof vi.fn>;
-  log: ReturnType<typeof vi.fn>;
-  warn: ReturnType<typeof vi.fn>;
-}
+const CANCELLED = 'Cancelled. Use /workflows to start again.';
+const REFUSED = 'You are not authorized to use this bot.';
 
-interface MessagePayload {
-  components?: unknown[];
-  content?: string;
-  ephemeral?: boolean;
-}
-
-interface CommandInteraction {
-  channel?: { send?: ReturnType<typeof vi.fn> } | null;
-  channelId: string | null;
-  customId?: string;
-  deferReply?: ReturnType<typeof vi.fn>;
-  deferUpdate?: ReturnType<typeof vi.fn>;
-  editReply?: ReturnType<typeof vi.fn>;
-  reply?: ReturnType<typeof vi.fn>;
-  update?: ReturnType<typeof vi.fn>;
-  user: { id: string };
-}
-
-/** Typed access to the manager's private surface for white-box unit tests. */
-interface ManagerInternals {
-  extractWorkflowInputs(workflow: {
-    id: string;
-    name: string;
-    nodes?: Record<
-      string,
-      {
-        type: string;
-        data?: {
-          label?: string;
-          inputType?: 'text' | 'image';
-          defaultValue?: string;
-          required?: boolean;
-        };
-      }
-    >;
-  }): WorkflowInput[];
-  fetchActiveIntegrations(): Promise<OrgIntegration[]>;
-  fetchAndAddIntegration(integrationId: string): Promise<void>;
-  fetchAndUpdateIntegration(integrationId: string): Promise<void>;
-  fetchOrgWorkflows(orgId: string): Promise<Array<{ id: string }>>;
-  handleAttachmentInput(message: Message, sessionKey: string): Promise<void>;
-  handleButtonInteraction(
-    interaction: CommandInteraction,
-    orgId: string,
-  ): Promise<void>;
-  handleCancelCommand(interaction: CommandInteraction): Promise<void>;
-  handleEdit(interaction: CommandInteraction): Promise<void>;
-  handleRun(interaction: CommandInteraction, orgId: string): Promise<void>;
-  handleSettingsCommand(interaction: CommandInteraction): Promise<void>;
-  handleStatusCommand(interaction: CommandInteraction): Promise<void>;
-  handleTextInput(message: Message, sessionKey: string): Promise<void>;
-  handleWorkflowsCommand(
-    interaction: CommandInteraction,
-    orgId: string,
-  ): Promise<void>;
-  internalApiClient: BotInternalApiClient;
-  logger: ManagerLoggerMocks;
-  monitorWorkflowExecution(
-    orgId: string,
-    sessionKey: string,
-    send: (msg: string) => Promise<unknown>,
-  ): Promise<void>;
-  promptNextInput(
-    sessionKey: string,
-    channel: { editReply?: ReturnType<typeof vi.fn> },
-  ): Promise<void>;
-  promptNextInputViaChannel(
-    sessionKey: string,
-    channel: { send: ReturnType<typeof vi.fn> },
-  ): Promise<void>;
-  registerSlashCommands(clientId: string, botToken: string): Promise<void>;
-  sessions: Map<string, WorkflowSession>;
-  userSettings: Map<string, UserSettings>;
-  workflowExecutionClient: BotWorkflowExecutionClient;
-}
-
-const SESSION_KEY = 'ch-1:user-1';
-
-function createSession(overrides: Partial<WorkflowSession>): WorkflowSession {
-  return {
-    collectedInputs: new Map(),
-    currentInputIndex: 0,
-    orgId: 'org-1',
-    requiredInputs: [],
-    startedAt: Date.now(),
-    state: 'collecting',
-    ...overrides,
-  };
-}
-
-function createMessage(overrides: {
-  attachments?: Map<string, { url: string }>;
-  content?: string;
-  isSendable?: boolean;
-  send?: ReturnType<typeof vi.fn>;
-}): Message {
-  const send = overrides.send ?? vi.fn().mockResolvedValue(undefined);
-  return {
-    attachments: overrides.attachments ?? new Map<string, { url: string }>(),
-    channel: {
-      isSendable: vi.fn().mockReturnValue(overrides.isSendable ?? true),
-      send,
+const PORTRAIT = {
+  description: 'A portrait from a photo',
+  id: 'wf-portrait',
+  name: 'Portrait',
+  nodes: {
+    model: { data: { label: 'Not an input' }, type: 'generate' },
+    style: {
+      data: { defaultValue: 'cinematic', label: 'Style' },
+      type: 'input',
     },
-    content: overrides.content ?? '',
-  } as unknown as Message;
-}
-
-const mockIntegration: OrgIntegration = {
-  botToken: 'bot-token',
-  config: { allowedUserIds: ['user-1'] },
-  createdAt: new Date('2026-01-01'),
-  id: 'int-1',
-  orgId: 'org-1',
-  platform: 'DISCORD',
-  status: 'ACTIVE',
-  updatedAt: new Date('2026-01-01'),
+    title: { data: {}, type: 'input' },
+    photo: { data: { inputType: 'image', label: 'Your photo' }, type: 'input' },
+  },
 };
+const PHOTO_FIRST = {
+  id: 'wf-photo',
+  name: 'Photo first',
+  nodes: { photo: PORTRAIT.nodes.photo, style: PORTRAIT.nodes.style },
+};
+const SURPRISE = { id: 'wf-surprise', name: 'Surprise' };
 
-describe('DiscordBotManager command handlers', () => {
-  let service: DiscordBotManager;
-  let internals: ManagerInternals;
-  let httpService: { get: ReturnType<typeof vi.fn> };
-  let logger: ManagerLoggerMocks;
+describe('Discord bot conversations', () => {
+  let bots: ReturnType<typeof createDiscordBots>;
+  let user: ReturnType<typeof createDiscordUser>;
+
+  const contents = (messages: Array<{ content: string }>) =>
+    messages.map(({ content }) => content);
+  const status = async () => (await user.command('status'))[0]?.content;
+  /** The bot looks at a run every two seconds. */
+  const nextLook = () => vi.advanceTimersByTimeAsync(2_000);
+
+  async function startBot(config: Record<string, unknown>) {
+    bots = createDiscordBots();
+    bots.api.integrations.push(storedIntegration({ config }));
+    bots.api.workflows.set('org-1', [PORTRAIT, PHOTO_FIRST, SURPRISE]);
+    await bots.manager.onModuleInit();
+  }
+
+  /** Pick the workflow without inputs and run it. */
+  async function runSurprise() {
+    await user.command('workflows');
+    await user.press('Surprise');
+    return user.press('Run');
+  }
 
   beforeEach(async () => {
-    vi.clearAllMocks();
-    mockRest.put.mockResolvedValue([]);
-    mockRest.setToken.mockReturnThis();
-
-    httpService = { get: vi.fn() };
-    logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        DiscordBotManager,
-        { provide: LoggerService, useValue: logger },
-        {
-          provide: ConfigService,
-          useValue: { API_KEY: 'test-key', API_URL: 'http://api.test' },
-        },
-        { provide: HttpService, useValue: httpService },
-        {
-          provide: RedisService,
-          useValue: { subscribe: vi.fn(), unsubscribe: vi.fn() },
-        },
-      ],
-    }).compile();
-
-    service = module.get<DiscordBotManager>(DiscordBotManager);
-    internals = service as unknown as ManagerInternals;
-    internals.logger = logger;
+    vi.useFakeTimers();
+    discord.reset();
+    user = createDiscordUser();
+    await startBot({ allowedUserIds: [USER_ID] });
   });
 
-  describe('registerSlashCommands', () => {
-    it('should register the four slash commands', async () => {
-      await internals.registerSlashCommands('client-1', 'bot-token');
-
-      expect(mockRest.setToken).toHaveBeenCalledWith('bot-token');
-      expect(mockRest.put).toHaveBeenCalledWith('/commands', {
-        body: [{}, {}, {}, {}],
-      });
-      expect(logger.log).toHaveBeenCalledWith(
-        'Registered slash commands for bot client-1',
-      );
-    });
-
-    it('should log and swallow registration failures', async () => {
-      const error = new Error('rate limited');
-      mockRest.put.mockRejectedValueOnce(error);
-
-      await internals.registerSlashCommands('client-1', 'bot-token');
-
-      expect(logger.error).toHaveBeenCalledWith(
-        'Failed to register slash commands:',
-        expect.objectContaining({ message: error.message }),
-      );
-    });
+  afterEach(async () => {
+    await bots.manager.onModuleDestroy();
+    vi.useRealTimers();
   });
 
-  describe('handleWorkflowsCommand', () => {
-    function createWorkflowsInteraction(): CommandInteraction {
-      return {
-        channelId: 'ch-1',
-        deferReply: vi.fn().mockResolvedValue(undefined),
-        editReply: vi.fn().mockResolvedValue(undefined),
-        user: { id: 'user-1' },
-      };
-    }
+  describe('who may use the bot', () => {
+    it('refuses people who are not on the list, for them alone to see', async () => {
+      const stranger = createDiscordUser({ id: 'stranger' });
 
-    it('should refuse to start while a workflow is running', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({ state: 'running', workflowName: 'Image Gen' }),
-      );
-      const interaction = createWorkflowsInteraction();
+      const shown = [
+        ...(await stranger.command('workflows')),
+        ...(await stranger.pressRaw('wf:wf-surprise')),
+      ];
 
-      await internals.handleWorkflowsCommand(interaction, 'org-1');
-
-      expect(interaction.editReply).toHaveBeenCalledWith(
-        'A workflow is running. Use /status to check progress or /cancel to abort.',
-      );
-    });
-
-    it('should report when no workflows exist', async () => {
-      vi.spyOn(
-        internals.internalApiClient,
-        'fetchOrgWorkflows',
-      ).mockResolvedValue([]);
-      const interaction = createWorkflowsInteraction();
-
-      await internals.handleWorkflowsCommand(interaction, 'org-1');
-
-      expect(interaction.editReply).toHaveBeenCalledWith(
-        'No workflows available for your organization.',
-      );
-      expect(internals.sessions.has(SESSION_KEY)).toBe(false);
-    });
-
-    it('should list workflows as buttons and open a selecting session', async () => {
-      vi.spyOn(
-        internals.internalApiClient,
-        'fetchOrgWorkflows',
-      ).mockResolvedValue([
-        { id: 'wf-1', name: 'Image Gen' },
-        { id: 'wf-2', name: 'Video Gen' },
+      expect(shown).toMatchObject([
+        { content: REFUSED, isPrivate: true },
+        { content: REFUSED, isPrivate: true },
       ]);
-      const interaction = createWorkflowsInteraction();
-
-      await internals.handleWorkflowsCommand(interaction, 'org-1');
-
-      expect(interaction.editReply).toHaveBeenCalledWith(
-        expect.objectContaining({
-          components: expect.any(Array),
-          content: expect.stringContaining('Genfeed AI Workflows'),
-        }),
-      );
-      const session = internals.sessions.get(SESSION_KEY);
-      expect(session?.state).toBe('selecting');
-      expect(session?.orgId).toBe('org-1');
+      expect(bots.logger.warn).not.toHaveBeenCalled();
     });
 
-    it('should cap the button grid at five rows of five', async () => {
-      const workflows = Array.from({ length: 30 }, (_, index) => ({
-        id: `wf-${index}`,
-        name: `Workflow ${index}`,
-      }));
-      vi.spyOn(
-        internals.internalApiClient,
-        'fetchOrgWorkflows',
-      ).mockResolvedValue(workflows);
-      const interaction = createWorkflowsInteraction();
-
-      await internals.handleWorkflowsCommand(interaction, 'org-1');
-
-      const payload = interaction.editReply?.mock.calls[0][0] as MessagePayload;
-      expect(payload.components).toHaveLength(5);
-    });
-
-    it('should report a failure when replying blows up', async () => {
-      vi.spyOn(
-        internals.internalApiClient,
-        'fetchOrgWorkflows',
-      ).mockResolvedValue([{ id: 'wf-1', name: 'Image Gen' }]);
-      const interaction = createWorkflowsInteraction();
-      interaction.editReply
-        ?.mockRejectedValueOnce(new Error('discord down'))
-        .mockResolvedValueOnce(undefined);
-
-      await internals.handleWorkflowsCommand(interaction, 'org-1');
-
-      expect(logger.error).toHaveBeenCalledWith(
-        'Failed to fetch workflows:',
-        expect.objectContaining({ message: expect.any(String) }),
-      );
-      expect(interaction.editReply).toHaveBeenLastCalledWith(
-        'Failed to load workflows. Please try again.',
-      );
-    });
-  });
-
-  describe('handleStatusCommand', () => {
-    function createReplyInteraction(): CommandInteraction {
-      return {
-        channelId: 'ch-1',
-        reply: vi.fn().mockResolvedValue(undefined),
-        user: { id: 'user-1' },
-      };
-    }
-
-    it('should report idle without a session', async () => {
-      const interaction = createReplyInteraction();
-
-      await internals.handleStatusCommand(interaction);
-
-      expect(interaction.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Idle — no active workflow'),
-      );
-    });
-
-    it.each([
-      ['selecting', 'Selecting a workflow'],
-      ['confirming', 'Waiting for confirmation'],
-    ] as const)('should report the %s state', async (state, expected) => {
-      internals.sessions.set(SESSION_KEY, createSession({ state }));
-      const interaction = createReplyInteraction();
-
-      await internals.handleStatusCommand(interaction);
-
-      expect(interaction.reply).toHaveBeenCalledWith(
-        expect.stringContaining(expected),
-      );
-    });
-
-    it('should report collecting progress', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({
-          currentInputIndex: 1,
-          requiredInputs: [
-            { inputType: 'text', label: 'A', nodeId: 'a' },
-            { inputType: 'text', label: 'B', nodeId: 'b' },
-          ],
-          state: 'collecting',
-        }),
-      );
-      const interaction = createReplyInteraction();
-
-      await internals.handleStatusCommand(interaction);
-
-      expect(interaction.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Collecting inputs (1/2)'),
-      );
-    });
-
-    it('should report the live execution status when running', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({
-          executionId: 'exec-1',
-          state: 'running',
-          workflowName: 'Image Gen',
-        }),
-      );
-      vi.spyOn(internals.workflowExecutionClient, 'get').mockResolvedValue({
-        nodeResults: [],
-        status: 'processing',
-      });
-      const interaction = createReplyInteraction();
-
-      await internals.handleStatusCommand(interaction);
-
-      expect(interaction.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Running **Image Gen** (processing)'),
-      );
-    });
-
-    it('should keep the base line when the execution has no status', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({
-          executionId: 'exec-1',
-          state: 'running',
-          workflowName: 'Image Gen',
-        }),
-      );
-      vi.spyOn(internals.workflowExecutionClient, 'get').mockResolvedValue({
-        nodeResults: [],
-      });
-      const interaction = createReplyInteraction();
-
-      await internals.handleStatusCommand(interaction);
-
-      expect(interaction.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Running **Image Gen**'),
-      );
-    });
-
-    it('should warn and fall back when the status fetch fails', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({
-          executionId: 'exec-1',
-          state: 'running',
-          workflowName: 'Image Gen',
-        }),
-      );
-      vi.spyOn(internals.workflowExecutionClient, 'get').mockRejectedValue(
-        new Error('api down'),
-      );
-      const interaction = createReplyInteraction();
-
-      await internals.handleStatusCommand(interaction);
-
-      expect(logger.warn).toHaveBeenCalledWith(
-        'Failed to fetch workflow execution status',
-        expect.objectContaining({ executionId: 'exec-1' }),
-      );
-      expect(interaction.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Running **Image Gen**'),
-      );
-    });
-  });
-
-  describe('handleCancelCommand', () => {
-    function createReplyInteraction(): CommandInteraction {
-      return {
-        channelId: 'ch-1',
-        reply: vi.fn().mockResolvedValue(undefined),
-        user: { id: 'user-1' },
-      };
-    }
-
-    it('should report nothing to cancel without a session', async () => {
-      const interaction = createReplyInteraction();
-
-      await internals.handleCancelCommand(interaction);
-
-      expect(interaction.reply).toHaveBeenCalledWith('Nothing to cancel.');
-    });
-
-    it('should report nothing to cancel for an idle session', async () => {
-      internals.sessions.set(SESSION_KEY, createSession({ state: 'idle' }));
-      const interaction = createReplyInteraction();
-
-      await internals.handleCancelCommand(interaction);
-
-      expect(interaction.reply).toHaveBeenCalledWith('Nothing to cancel.');
-    });
-
-    it('should cancel the running execution and clear the session', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({ executionId: 'exec-1', state: 'running' }),
-      );
-      const cancelSpy = vi
-        .spyOn(internals.workflowExecutionClient, 'cancel')
-        .mockResolvedValue(undefined);
-      const interaction = createReplyInteraction();
-
-      await internals.handleCancelCommand(interaction);
-
-      expect(cancelSpy).toHaveBeenCalledWith('org-1', 'exec-1');
-      expect(internals.sessions.has(SESSION_KEY)).toBe(false);
-      expect(interaction.reply).toHaveBeenCalledWith(
-        'Cancelled. Use /workflows to start again.',
-      );
-    });
-
-    it('should still clear the session when cancelling the execution fails', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({ executionId: 'exec-1', state: 'running' }),
-      );
-      vi.spyOn(internals.workflowExecutionClient, 'cancel').mockRejectedValue(
-        new Error('api down'),
-      );
-      const interaction = createReplyInteraction();
-
-      await internals.handleCancelCommand(interaction);
-
-      expect(logger.warn).toHaveBeenCalledWith(
-        'Failed to cancel workflow execution',
-        expect.objectContaining({ executionId: 'exec-1' }),
-      );
-      expect(internals.sessions.has(SESSION_KEY)).toBe(false);
-    });
-
-    it('should clear a collecting session without touching the API', async () => {
-      internals.sessions.set(SESSION_KEY, createSession({}));
-      const cancelSpy = vi.spyOn(internals.workflowExecutionClient, 'cancel');
-      const interaction = createReplyInteraction();
-
-      await internals.handleCancelCommand(interaction);
-
-      expect(cancelSpy).not.toHaveBeenCalled();
-      expect(internals.sessions.has(SESSION_KEY)).toBe(false);
-    });
-  });
-
-  describe('handleSettingsCommand', () => {
-    it('should render defaults when the user has no settings', async () => {
-      const interaction: CommandInteraction = {
-        channelId: 'ch-1',
-        reply: vi.fn().mockResolvedValue(undefined),
-        user: { id: 'user-1' },
-      };
-
-      await internals.handleSettingsCommand(interaction);
-
-      expect(interaction.reply).toHaveBeenCalledWith(
-        expect.objectContaining({
-          components: expect.any(Array),
-          content: expect.stringContaining('Settings'),
-        }),
-      );
-    });
-
-    it('should highlight the stored user settings', async () => {
-      internals.userSettings.set('user-1', {
-        imageModel: 'sdxl',
-        videoModel: 'kling',
-      });
-      const interaction: CommandInteraction = {
-        channelId: 'ch-1',
-        reply: vi.fn().mockResolvedValue(undefined),
-        user: { id: 'user-1' },
-      };
-
-      await internals.handleSettingsCommand(interaction);
-
-      expect(interaction.reply).toHaveBeenCalled();
-    });
-  });
-
-  describe('handleButtonInteraction', () => {
-    function createButtonInteraction(customId: string): CommandInteraction {
-      return {
-        channelId: 'ch-1',
-        customId,
-        deferUpdate: vi.fn().mockResolvedValue(undefined),
-        editReply: vi.fn().mockResolvedValue(undefined),
-        reply: vi.fn().mockResolvedValue(undefined),
-        update: vi.fn().mockResolvedValue(undefined),
-        user: { id: 'user-1' },
-      };
-    }
-
-    it('should select a workflow and prompt for the first input', async () => {
-      httpService.get.mockReturnValue(
-        of({
-          data: {
-            description: 'Makes images',
-            id: 'wf-1',
-            name: 'Image Gen',
-            nodes: {
-              'node-image': {
-                data: { inputType: 'image', label: 'Reference' },
-                type: 'input',
-              },
-              'node-output': { type: 'output' },
-              'node-prompt': {
-                data: {
-                  defaultValue: 'a panda',
-                  inputType: 'text',
-                  label: 'Prompt',
-                },
-                type: 'input',
-              },
-              'node-untyped': { type: 'input' },
-            },
-          },
-        }),
-      );
-      const interaction = createButtonInteraction('wf:wf-1');
-
-      await internals.handleButtonInteraction(interaction, 'org-1');
-
-      expect(httpService.get).toHaveBeenCalledWith(
-        'http://api.test/v1/orgs/org-1/workflows/wf-1',
-      );
-      const session = internals.sessions.get(SESSION_KEY);
-      expect(session?.state).toBe('collecting');
-      expect(session?.requiredInputs).toHaveLength(2);
-      expect(interaction.editReply).toHaveBeenCalledWith(
-        expect.objectContaining({
-          content: expect.stringContaining('requires **2** input(s)'),
-        }),
-      );
-      expect(interaction.editReply).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          content: expect.stringContaining('Please upload an image.'),
-        }),
-      );
-    });
-
-    it('should report workflow load failures', async () => {
-      httpService.get.mockReturnValue(throwError(() => new Error('not found')));
-      const interaction = createButtonInteraction('wf:wf-404');
-
-      await internals.handleButtonInteraction(interaction, 'org-1');
-
-      expect(logger.error).toHaveBeenCalledWith(
-        'Failed to select workflow:',
-        expect.objectContaining({ message: expect.any(String) }),
-      );
-      expect(interaction.editReply).toHaveBeenCalledWith({
-        components: [],
-        content: 'Failed to load workflow details. Please try again.',
-      });
-    });
-
-    it('should cancel the flow on confirm:cancel', async () => {
-      internals.sessions.set(SESSION_KEY, createSession({}));
-      const interaction = createButtonInteraction('confirm:cancel');
-
-      await internals.handleButtonInteraction(interaction, 'org-1');
-
-      expect(internals.sessions.has(SESSION_KEY)).toBe(false);
-      expect(interaction.update).toHaveBeenCalledWith({
-        components: [],
-        content: 'Cancelled. Use /workflows to start again.',
-      });
-    });
-
-    it('should store the image model on cfg:img buttons', async () => {
-      const interaction = createButtonInteraction('cfg:img:sdxl');
-
-      await internals.handleButtonInteraction(interaction, 'org-1');
-
-      expect(internals.userSettings.get('user-1')?.imageModel).toBe('sdxl');
-      expect(interaction.reply).toHaveBeenCalledWith({
-        content: 'Image model set to: **sdxl**',
-        ephemeral: true,
-      });
-    });
-
-    it('should store the video model on cfg:vid buttons', async () => {
-      internals.userSettings.set('user-1', {
-        imageModel: 'sdxl',
-        videoModel: 'runway',
-      });
-      const interaction = createButtonInteraction('cfg:vid:kling');
-
-      await internals.handleButtonInteraction(interaction, 'org-1');
-
-      expect(internals.userSettings.get('user-1')?.videoModel).toBe('kling');
-      expect(interaction.reply).toHaveBeenCalledWith({
-        content: 'Video model set to: **kling**',
-        ephemeral: true,
-      });
-    });
-
-    it('should ignore unknown custom ids', async () => {
-      const interaction = createButtonInteraction('something:else');
-
-      await internals.handleButtonInteraction(interaction, 'org-1');
-
-      expect(interaction.reply).not.toHaveBeenCalled();
-      expect(interaction.update).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('promptNextInput', () => {
-    it('should do nothing without a session', async () => {
-      const editReply = vi.fn();
-
-      await internals.promptNextInput(SESSION_KEY, { editReply });
-
-      expect(editReply).not.toHaveBeenCalled();
-    });
-
-    it('should include the default hint for text inputs', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({
-          requiredInputs: [
-            {
-              defaultValue: 'a panda',
-              inputType: 'text',
-              label: 'Prompt',
-              nodeId: 'node-1',
-            },
-          ],
-        }),
-      );
-      const editReply = vi.fn().mockResolvedValue(undefined);
-
-      await internals.promptNextInput(SESSION_KEY, { editReply });
-
-      expect(editReply).toHaveBeenCalledWith({
-        components: [],
-        content: expect.stringContaining('Default: `a panda`'),
-      });
-    });
-
-    it('should show the confirmation once all inputs are collected', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({
-          collectedInputs: new Map([['node-1', 'value']]),
-          currentInputIndex: 1,
-          requiredInputs: [
-            { inputType: 'text', label: 'Prompt', nodeId: 'node-1' },
-          ],
-          workflowName: 'Image Gen',
-        }),
-      );
-      const editReply = vi.fn().mockResolvedValue(undefined);
-
-      await internals.promptNextInput(SESSION_KEY, { editReply });
-
-      expect(internals.sessions.get(SESSION_KEY)?.state).toBe('confirming');
-      expect(editReply).toHaveBeenCalledWith(
-        expect.objectContaining({
-          content: expect.stringContaining('Review your inputs'),
-        }),
-      );
-    });
-
-    it('should tolerate channels without editReply', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({
-          requiredInputs: [
-            { inputType: 'image', label: 'Reference', nodeId: 'node-1' },
-          ],
-        }),
+    it('answers anyone on an open bot, and warns the operator', async () => {
+      await bots.manager.onModuleDestroy();
+      await startBot({ allowedUserIds: [], isOpenToAllUsers: true });
+
+      const [answer] = await createDiscordUser({ id: 'stranger' }).command(
+        'status',
       );
 
-      await expect(
-        internals.promptNextInput(SESSION_KEY, {}),
-      ).resolves.toBeUndefined();
-    });
-  });
-
-  describe('handleTextInput', () => {
-    it('should ignore messages without a collecting session', async () => {
-      const send = vi.fn().mockResolvedValue(undefined);
-      const message = createMessage({ content: 'hello', send });
-
-      await internals.handleTextInput(message, SESSION_KEY);
-
-      expect(send).not.toHaveBeenCalled();
-    });
-
-    it('should ignore text while an image input is expected', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({
-          requiredInputs: [
-            { inputType: 'image', label: 'Reference', nodeId: 'node-1' },
-          ],
-        }),
-      );
-      const message = createMessage({ content: 'hello' });
-
-      await internals.handleTextInput(message, SESSION_KEY);
-
-      expect(internals.sessions.get(SESSION_KEY)?.collectedInputs.size).toBe(0);
-    });
-
-    it('should ignore non-sendable channels', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({
-          requiredInputs: [
-            { inputType: 'text', label: 'Prompt', nodeId: 'node-1' },
-          ],
-        }),
-      );
-      const message = createMessage({ content: 'hello', isSendable: false });
-
-      await internals.handleTextInput(message, SESSION_KEY);
-
-      expect(internals.sessions.get(SESSION_KEY)?.collectedInputs.size).toBe(0);
-    });
-
-    it('should substitute the default value when the user types default', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({
-          requiredInputs: [
-            {
-              defaultValue: 'a panda',
-              inputType: 'text',
-              label: 'Prompt',
-              nodeId: 'node-1',
-            },
-            { inputType: 'text', label: 'Style', nodeId: 'node-2' },
-          ],
-        }),
-      );
-      const send = vi.fn().mockResolvedValue(undefined);
-      const message = createMessage({ content: 'DEFAULT', send });
-
-      await internals.handleTextInput(message, SESSION_KEY);
-
-      const session = internals.sessions.get(SESSION_KEY);
-      expect(session?.collectedInputs.get('node-1')).toBe('a panda');
-      expect(session?.currentInputIndex).toBe(1);
-      expect(send).toHaveBeenCalledWith(
-        expect.stringContaining('**Input (2/2):** Style'),
-      );
-    });
-
-    it('should collect the value and show the confirmation when done', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({
-          requiredInputs: [
-            { inputType: 'text', label: 'Prompt', nodeId: 'node-1' },
-          ],
-          workflowName: 'Image Gen',
-        }),
-      );
-      const send = vi.fn().mockResolvedValue(undefined);
-      const message = createMessage({ content: 'a red panda', send });
-
-      await internals.handleTextInput(message, SESSION_KEY);
-
-      const session = internals.sessions.get(SESSION_KEY);
-      expect(session?.collectedInputs.get('node-1')).toBe('a red panda');
-      expect(session?.state).toBe('confirming');
-      expect(send).toHaveBeenCalledWith(
-        expect.objectContaining({
-          content: expect.stringContaining('Review your inputs'),
-        }),
-      );
-    });
-  });
-
-  describe('handleAttachmentInput', () => {
-    it('should ignore attachments without a collecting session', async () => {
-      const send = vi.fn().mockResolvedValue(undefined);
-      const message = createMessage({
-        attachments: new Map([['a-1', { url: 'https://cdn/img.png' }]]),
-        send,
-      });
-
-      await internals.handleAttachmentInput(message, SESSION_KEY);
-
-      expect(send).not.toHaveBeenCalled();
-    });
-
-    it('should ignore attachments while a text input is expected', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({
-          requiredInputs: [
-            { inputType: 'text', label: 'Prompt', nodeId: 'node-1' },
-          ],
-        }),
-      );
-      const message = createMessage({
-        attachments: new Map([['a-1', { url: 'https://cdn/img.png' }]]),
-      });
-
-      await internals.handleAttachmentInput(message, SESSION_KEY);
-
-      expect(internals.sessions.get(SESSION_KEY)?.collectedInputs.size).toBe(0);
-    });
-
-    it('should ignore messages without an attachment payload', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({
-          requiredInputs: [
-            { inputType: 'image', label: 'Reference', nodeId: 'node-1' },
-          ],
-        }),
-      );
-      const message = createMessage({});
-
-      await internals.handleAttachmentInput(message, SESSION_KEY);
-
-      expect(internals.sessions.get(SESSION_KEY)?.collectedInputs.size).toBe(0);
-    });
-
-    it('should store the attachment url and prompt the next input', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({
-          requiredInputs: [
-            { inputType: 'image', label: 'Reference', nodeId: 'node-1' },
-            { inputType: 'image', label: 'Mask', nodeId: 'node-2' },
-          ],
-        }),
-      );
-      const send = vi.fn().mockResolvedValue(undefined);
-      const message = createMessage({
-        attachments: new Map([['a-1', { url: 'https://cdn/img.png' }]]),
-        send,
-      });
-
-      await internals.handleAttachmentInput(message, SESSION_KEY);
-
-      const session = internals.sessions.get(SESSION_KEY);
-      expect(session?.collectedInputs.get('node-1')).toBe(
-        'https://cdn/img.png',
-      );
-      expect(send).toHaveBeenCalledWith('Image received.');
-      expect(send).toHaveBeenCalledWith(
-        expect.stringContaining('Please upload an image.'),
-      );
-    });
-  });
-
-  describe('promptNextInputViaChannel', () => {
-    it('should do nothing without a session', async () => {
-      const send = vi.fn();
-
-      await internals.promptNextInputViaChannel(SESSION_KEY, { send });
-
-      expect(send).not.toHaveBeenCalled();
-    });
-
-    it('should include the default hint for text inputs', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({
-          requiredInputs: [
-            {
-              defaultValue: 'a panda',
-              inputType: 'text',
-              label: 'Prompt',
-              nodeId: 'node-1',
-            },
-          ],
-        }),
-      );
-      const send = vi.fn().mockResolvedValue(undefined);
-
-      await internals.promptNextInputViaChannel(SESSION_KEY, { send });
-
-      expect(send).toHaveBeenCalledWith(
-        expect.stringContaining('Default: `a panda`'),
-      );
-    });
-  });
-
-  describe('handleRun', () => {
-    function createRunInteraction(
-      sendMock?: ReturnType<typeof vi.fn> | null,
-    ): CommandInteraction {
-      return {
-        channel: sendMock === null ? null : { send: sendMock },
-        channelId: 'ch-1',
-        deferUpdate: vi.fn().mockResolvedValue(undefined),
-        editReply: vi.fn().mockResolvedValue(undefined),
-        update: vi.fn().mockResolvedValue(undefined),
-        user: { id: 'user-1' },
-      };
-    }
-
-    it('should refuse to run without a selected workflow', async () => {
-      const interaction = createRunInteraction();
-
-      await internals.handleRun(interaction, 'org-1');
-
-      expect(interaction.update).toHaveBeenCalledWith({
-        components: [],
-        content: 'No workflow selected. Use /workflows to start.',
-      });
-    });
-
-    it('should start the execution with collected inputs and user settings', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({
-          collectedInputs: new Map([['node-1', 'a red panda']]),
-          state: 'confirming',
-          workflowId: 'wf-1',
-          workflowName: 'Image Gen',
-        }),
-      );
-      internals.userSettings.set('user-1', {
-        imageModel: 'sdxl',
-        videoModel: 'kling',
-      });
-      const createSpy = vi
-        .spyOn(internals.workflowExecutionClient, 'create')
-        .mockResolvedValue('exec-1');
-      vi.spyOn(
-        internals.workflowExecutionClient,
-        'waitForTerminal',
-      ).mockResolvedValue({ nodeResults: [], status: 'completed' });
-      const send = vi.fn().mockResolvedValue(undefined);
-      const interaction = createRunInteraction(send);
-
-      await internals.handleRun(interaction, 'org-1');
-      await new Promise((resolve) => setImmediate(resolve));
-
-      expect(createSpy).toHaveBeenCalledWith(
-        'org-1',
-        'wf-1',
-        { 'node-1': 'a red panda' },
-        { imageModel: 'sdxl', videoModel: 'kling' },
-      );
-      expect(interaction.update).toHaveBeenCalledWith({
-        components: [],
-        content: 'Running **Image Gen**...\nUse /status to check progress.',
-      });
-      expect(send).toHaveBeenCalledWith('Workflow completed successfully.');
-      expect(internals.sessions.has(SESSION_KEY)).toBe(false);
-    });
-
-    it('should omit metadata and monitoring when there are no settings or channel', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({ state: 'confirming', workflowId: 'wf-1' }),
-      );
-      const createSpy = vi
-        .spyOn(internals.workflowExecutionClient, 'create')
-        .mockResolvedValue('exec-1');
-      const interaction = createRunInteraction(null);
-
-      await internals.handleRun(interaction, 'org-1');
-
-      expect(createSpy).toHaveBeenCalledWith('org-1', 'wf-1', {}, undefined);
-      expect(internals.sessions.get(SESSION_KEY)?.executionId).toBe('exec-1');
-    });
-
-    it('should notify and clear the session when starting fails', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({ state: 'confirming', workflowId: 'wf-1' }),
-      );
-      vi.spyOn(internals.workflowExecutionClient, 'create').mockRejectedValue(
-        new Error(
-          'agent-error:{"source":"network","message":"opaque transport envelope"}',
-        ),
-      );
-      const send = vi.fn().mockResolvedValue(undefined);
-      const interaction = createRunInteraction(send);
-
-      await internals.handleRun(interaction, 'org-1');
-
-      expect(logger.error).toHaveBeenCalledWith(
-        'Failed to execute workflow:',
-        expect.objectContaining({ message: expect.any(String) }),
-      );
-      expect(send).toHaveBeenCalledWith(
-        expect.stringContaining('Connection interrupted'),
-      );
-      expect(internals.sessions.has(SESSION_KEY)).toBe(false);
-    });
-
-    it('should clear the session on failure even without a channel', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({ state: 'confirming', workflowId: 'wf-1' }),
-      );
-      vi.spyOn(internals.workflowExecutionClient, 'create').mockRejectedValue(
-        new Error('no credits'),
-      );
-      const interaction = createRunInteraction(null);
-
-      await internals.handleRun(interaction, 'org-1');
-
-      expect(internals.sessions.has(SESSION_KEY)).toBe(false);
-    });
-  });
-
-  describe('monitorWorkflowExecution', () => {
-    it('should do nothing without an execution id', async () => {
-      internals.sessions.set(SESSION_KEY, createSession({ state: 'running' }));
-      const send = vi.fn();
-
-      await internals.monitorWorkflowExecution('org-1', SESSION_KEY, send);
-
-      expect(send).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('handleEdit', () => {
-    it('should do nothing without a session', async () => {
-      const interaction: CommandInteraction = {
-        channelId: 'ch-1',
-        deferUpdate: vi.fn(),
-        editReply: vi.fn(),
-        update: vi.fn(),
-        user: { id: 'user-1' },
-      };
-
-      await internals.handleEdit(interaction);
-
-      expect(interaction.update).not.toHaveBeenCalled();
-    });
-
-    it('should reset collected inputs and restart collection', async () => {
-      internals.sessions.set(
-        SESSION_KEY,
-        createSession({
-          collectedInputs: new Map([['node-1', 'old value']]),
-          currentInputIndex: 1,
-          requiredInputs: [
-            { inputType: 'text', label: 'Prompt', nodeId: 'node-1' },
-          ],
-          state: 'confirming',
-        }),
-      );
-      const interaction: CommandInteraction = {
-        channelId: 'ch-1',
-        deferUpdate: vi.fn().mockResolvedValue(undefined),
-        editReply: vi.fn().mockResolvedValue(undefined),
-        update: vi.fn().mockResolvedValue(undefined),
-        user: { id: 'user-1' },
-      };
-
-      await internals.handleEdit(interaction);
-
-      const session = internals.sessions.get(SESSION_KEY);
-      expect(session?.state).toBe('collecting');
-      expect(session?.currentInputIndex).toBe(0);
-      expect(session?.collectedInputs.size).toBe(0);
-      expect(interaction.update).toHaveBeenCalledWith({
-        components: [],
-        content: "Inputs cleared. Let's start over.",
-      });
-      expect(interaction.editReply).toHaveBeenCalledWith(
-        expect.objectContaining({
-          content: expect.stringContaining('**Input (1/1):** Prompt'),
-        }),
-      );
-    });
-  });
-
-  describe('API fetch fallbacks', () => {
-    it('should warn on ECONNREFUSED and start with zero bots', async () => {
-      vi.spyOn(
-        internals.internalApiClient,
-        'fetchActiveIntegrations',
-      ).mockRejectedValue(new Error('connect ECONNREFUSED 127.0.0.1:3010'));
-
-      const integrations = await internals.fetchActiveIntegrations();
-
-      expect(integrations).toEqual([]);
-      expect(logger.warn).toHaveBeenCalledWith(
-        expect.stringContaining('API unavailable at http://api.test'),
-      );
-    });
-
-    it('should warn on 401 responses', async () => {
-      const error = Object.assign(new Error('Request failed'), {
-        response: { status: 401 },
-      });
-      vi.spyOn(
-        internals.internalApiClient,
-        'fetchActiveIntegrations',
-      ).mockRejectedValue(error);
-
-      const integrations = await internals.fetchActiveIntegrations();
-
-      expect(integrations).toEqual([]);
-      expect(logger.warn).toHaveBeenCalledWith(
-        expect.stringContaining('GENFEEDAI_API_KEY'),
-      );
-    });
-
-    it('should log unexpected integration fetch errors', async () => {
-      const error = new Error('boom');
-      vi.spyOn(
-        internals.internalApiClient,
-        'fetchActiveIntegrations',
-      ).mockRejectedValue(error);
-
-      const integrations = await internals.fetchActiveIntegrations();
-
-      expect(integrations).toEqual([]);
-      expect(logger.error).toHaveBeenCalledWith(
-        'Failed to fetch integrations:',
-        expect.objectContaining({ message: error.message }),
-      );
-    });
-
-    it('should add the integration returned by fetchAndAddIntegration', async () => {
-      vi.spyOn(
-        internals.internalApiClient,
-        'fetchIntegration',
-      ).mockResolvedValue(mockIntegration);
-      const addSpy = vi
-        .spyOn(service, 'addIntegration')
-        .mockResolvedValue(undefined);
-
-      await internals.fetchAndAddIntegration('int-1');
-
-      expect(addSpy).toHaveBeenCalledWith(mockIntegration);
-    });
-
-    it('should warn when fetchAndAddIntegration cannot normalize the payload', async () => {
-      vi.spyOn(
-        internals.internalApiClient,
-        'fetchIntegration',
-      ).mockResolvedValue(null);
-      const addSpy = vi.spyOn(service, 'addIntegration');
-
-      await internals.fetchAndAddIntegration('int-1');
-
-      expect(addSpy).not.toHaveBeenCalled();
-      expect(logger.warn).toHaveBeenCalledWith(
-        'Unable to normalize Discord integration payload: int-1',
-      );
-    });
-
-    it('should log when fetchAndAddIntegration fails', async () => {
-      const error = new Error('boom');
-      vi.spyOn(
-        internals.internalApiClient,
-        'fetchIntegration',
-      ).mockRejectedValue(error);
-
-      await internals.fetchAndAddIntegration('int-1');
-
-      expect(logger.error).toHaveBeenCalledWith(
-        'Failed to fetch and add integration int-1:',
-        expect.objectContaining({ message: error.message }),
-      );
-    });
-
-    it('should update the integration returned by fetchAndUpdateIntegration', async () => {
-      vi.spyOn(
-        internals.internalApiClient,
-        'fetchIntegration',
-      ).mockResolvedValue(mockIntegration);
-      const updateSpy = vi
-        .spyOn(service, 'updateIntegration')
-        .mockResolvedValue(undefined);
-
-      await internals.fetchAndUpdateIntegration('int-1');
-
-      expect(updateSpy).toHaveBeenCalledWith(mockIntegration);
-    });
-
-    it('should warn when fetchAndUpdateIntegration cannot normalize the payload', async () => {
-      vi.spyOn(
-        internals.internalApiClient,
-        'fetchIntegration',
-      ).mockResolvedValue(null);
-
-      await internals.fetchAndUpdateIntegration('int-1');
-
-      expect(logger.warn).toHaveBeenCalledWith(
-        'Unable to normalize Discord integration payload: int-1',
-      );
-    });
-
-    it('should log when fetchAndUpdateIntegration fails', async () => {
-      const error = new Error('boom');
-      vi.spyOn(
-        internals.internalApiClient,
-        'fetchIntegration',
-      ).mockRejectedValue(error);
-
-      await internals.fetchAndUpdateIntegration('int-1');
-
-      expect(logger.error).toHaveBeenCalledWith(
-        'Failed to fetch and update integration int-1:',
-        expect.objectContaining({ message: error.message }),
-      );
-    });
-
-    it('should return an empty list when fetching org workflows fails', async () => {
-      const error = new Error('boom');
-      vi.spyOn(
-        internals.internalApiClient,
-        'fetchOrgWorkflows',
-      ).mockRejectedValue(error);
-
-      const workflows = await internals.fetchOrgWorkflows('org-1');
-
-      expect(workflows).toEqual([]);
-      expect(logger.error).toHaveBeenCalledWith(
-        'Failed to fetch workflows:',
-        expect.objectContaining({ message: error.message }),
-      );
-    });
-  });
-
-  describe('createBotInstance access warnings', () => {
-    it('should warn when the bot is open to all users', async () => {
-      mockClient.login.mockResolvedValue('token');
-
-      await service.createBotInstance({
-        ...mockIntegration,
-        config: { allowedUserIds: [], isOpenToAllUsers: true },
-      });
-
-      expect(logger.warn).toHaveBeenCalledWith(
+      expect(answer?.content).toContain('Idle');
+      expect(bots.logger.warn).toHaveBeenCalledWith(
         expect.stringContaining('open to all users'),
       );
     });
 
-    it('should not warn for allowlisted bots', async () => {
-      mockClient.login.mockResolvedValue('token');
+    it('does not talk to other bots', async () => {
+      await user.command('workflows');
+      await user.press('Portrait');
 
-      await service.createBotInstance(mockIntegration);
+      expect(await createDiscordUser({ isBot: true }).say('noir')).toEqual([]);
+      expect(await status()).toContain('(0/3)');
+    });
+  });
 
-      expect(logger.warn).not.toHaveBeenCalled();
+  describe('choosing a workflow', () => {
+    it("offers the organization's workflows as buttons", async () => {
+      bots.api.workflows.set('org-2', [{ id: 'wf-foreign', name: 'Foreign' }]);
+
+      const [menu] = await user.command('workflows');
+
+      expect(menu?.content).toContain('Select a workflow to run:');
+      expect(
+        menu?.buttons.map(({ custom_id, label }) => [custom_id, label]),
+      ).toEqual([
+        ['wf:wf-portrait', 'Portrait'],
+        ['wf:wf-photo', 'Photo first'],
+        ['wf:wf-surprise', 'Surprise'],
+      ]);
+    });
+
+    it.each([
+      [25, 5],
+      [30, 5],
+      [7, 2],
+    ])('shows %i workflows in %i rows', async (count, rows) => {
+      bots.api.workflows.set(
+        'org-1',
+        Array.from({ length: count }, (_, index) => ({
+          id: `wf-${index}`,
+          name: `Workflow ${index} ${'x'.repeat(100)}`,
+        })),
+      );
+
+      const [menu] = await user.command('workflows');
+
+      expect(menu?.rows).toBe(rows);
+      expect(menu?.buttons).toHaveLength(Math.min(count, 25));
+    });
+
+    it('says when there is nothing to run', async () => {
+      bots.api.workflows.clear();
+
+      expect(contents(await user.command('workflows'))).toEqual([
+        'No workflows available for your organization.',
+      ]);
+      expect(await status()).toContain('Idle');
+    });
+
+    it('offers nothing when the workflows cannot be loaded', async () => {
+      bots.api.refuse('/v1/orgs/org-1/workflows', 'api down');
+
+      expect(contents(await user.command('workflows'))).toEqual([
+        'No workflows available for your organization.',
+      ]);
+    });
+
+    it('says so when the menu could not be delivered', async () => {
+      discord.failNext('Select a workflow');
+
+      expect(contents(await user.command('workflows'))).toEqual([
+        'Failed to load workflows. Please try again.',
+      ]);
+    });
+
+    it('describes the chosen workflow and asks for its first input', async () => {
+      await user.command('workflows');
+
+      const shown = await user.press('Portrait');
+
+      expect(contents(shown)).toEqual([
+        '**Portrait**\nA portrait from a photo\nThis workflow requires **3** input(s).',
+        '**Input (1/3):** Style\n\nPlease type your value.\nDefault: `cinematic` (type "default" to use it)',
+      ]);
+      expect(shown.flatMap(({ buttons }) => buttons)).toEqual([]);
+      expect(await status()).toContain('Collecting inputs (0/3)');
+    });
+
+    it('asks for an image when the first input is one', async () => {
+      await user.command('workflows');
+
+      expect(contents(await user.press('Photo first'))[1]).toBe(
+        '**Input (1/2):** Your photo\n\nPlease upload an image.',
+      );
+    });
+
+    it('goes straight to the review when nothing has to be filled in', async () => {
+      await user.command('workflows');
+
+      const [, review] = await user.press('Surprise');
+
+      expect(review?.content).toContain('Review your inputs');
+      expect(review?.buttons.map(({ label }) => label)).toEqual([
+        'Run',
+        'Edit',
+        'Cancel',
+      ]);
+    });
+
+    it('asks to try again when the workflow cannot be loaded', async () => {
+      await user.command('workflows');
+      bots.api.refuse('/workflows/wf-portrait', 'api down');
+
+      expect(contents(await user.press('Portrait'))).toEqual([
+        'Failed to load workflow details. Please try again.',
+      ]);
+    });
+
+    it('shows nothing for a button it does not know', async () => {
+      expect(await user.pressRaw('unknown')).toEqual([]);
+    });
+  });
+
+  describe('collecting inputs', () => {
+    beforeEach(async () => {
+      await user.command('workflows');
+      await user.press('Portrait');
+    });
+
+    it('asks for one input after the other, then shows every answer', async () => {
+      expect(contents(await user.say('noir'))).toEqual([
+        '**Input (2/3):** title\n\nPlease type your value.',
+      ]);
+      expect(contents(await user.say('Ada at night'))).toEqual([
+        '**Input (3/3):** Your photo\n\nPlease upload an image.',
+      ]);
+
+      const [received, review] = await user.upload('https://cdn.test/ada.jpg');
+
+      expect(received?.content).toBe('Image received.');
+      expect(review?.content).toBe(
+        '**Review your inputs:**\n\n**Workflow:** Portrait\n\n**Style:** noir\n**title:** Ada at night\n**Your photo:** [Image uploaded]',
+      );
+      expect(review?.buttons.map(({ label }) => label)).toEqual([
+        'Run',
+        'Edit',
+        'Cancel',
+      ]);
+      expect(await status()).toContain('Waiting for confirmation');
+    });
+
+    it('waits for the right kind of input', async () => {
+      expect(await user.upload('https://cdn.test/ada.jpg')).toEqual([]);
+      expect(await user.say('')).toEqual([]);
+      expect(await status()).toContain('(0/3)');
+
+      await user.say('noir');
+      await user.say('Ada at night');
+      expect(await user.say('not an image')).toEqual([]);
+      expect(await status()).toContain('(2/3)');
+    });
+
+    it('takes no input from a channel it cannot answer in', async () => {
+      discord.channels.set('studio', { isSendable: false });
+
+      await user.say('noir');
+
+      expect(await status()).toContain('(0/3)');
+    });
+
+    it('starts over on edit', async () => {
+      await user.say('noir');
+      await user.say('Ada at night');
+      await user.upload('https://cdn.test/ada.jpg');
+
+      const shown = contents(await user.press('Edit'));
+
+      expect(shown[0]).toBe("Inputs cleared. Let's start over.");
+      expect(shown[1]).toContain('**Input (1/3):** Style');
+      expect(await status()).toContain('(0/3)');
+    });
+
+    it('drops everything on cancel', async () => {
+      await user.say('noir');
+      await user.say('Ada at night');
+      await user.upload('https://cdn.test/ada.jpg');
+
+      const [cancelled] = await user.press('Cancel');
+
+      expect(cancelled).toMatchObject({ buttons: [], content: CANCELLED });
+      expect(await user.press('Edit')).toEqual([]);
+      expect(contents(await user.press('Run'))).toEqual([
+        'No workflow selected. Use /workflows to start.',
+      ]);
+      expect(bots.api.executions).toEqual([]);
+    });
+  });
+
+  it('takes no image from a channel it cannot answer in', async () => {
+    discord.channels.set('studio', { isSendable: false });
+    await user.command('workflows');
+    await user.press('Photo first');
+
+    await user.upload('https://cdn.test/ada.jpg');
+
+    expect(await status()).toContain('(0/2)');
+  });
+
+  it('leaves ordinary channel messages alone', async () => {
+    expect(await user.say('good morning')).toEqual([]);
+    expect(await user.upload('https://cdn.test/lunch.jpg')).toEqual([]);
+  });
+
+  it('keeps conversations in two channels apart', async () => {
+    await user.command('workflows');
+
+    const [elsewhere] = await createDiscordUser({
+      channelId: 'lounge',
+    }).command('status');
+
+    expect(elsewhere?.content).toContain('Idle');
+    expect(await status()).toContain('Selecting a workflow');
+  });
+
+  describe('running a workflow', () => {
+    it('runs with the collected inputs and delivers what came out', async () => {
+      await user.command('workflows');
+      await user.press('Portrait');
+      await user.say('Default');
+      await user.say('Ada at night');
+      await user.upload('https://cdn.test/ada.jpg');
+
+      const [started] = await user.press('Run');
+
+      expect(started).toMatchObject({
+        buttons: [],
+        content: 'Running **Portrait**...\nUse /status to check progress.',
+      });
+      expect(bots.api.executions).toMatchObject([
+        {
+          inputValues: {
+            photo: 'https://cdn.test/ada.jpg',
+            style: 'cinematic',
+            title: 'Ada at night',
+          },
+          organizationId: 'org-1',
+          workflowId: 'wf-portrait',
+        },
+      ]);
+      expect(bots.api.executions[0]?.metadata).toBeUndefined();
+
+      await nextLook();
+      expect(user.shown().at(-1)).toEqual(started);
+
+      bots.api.finishRun([
+        { caption: 'You, noir', imageUrl: 'https://cdn.test/a.png' },
+        { text: 'A short story' },
+      ]);
+      await nextLook();
+
+      expect(contents(user.shown().slice(-2))).toEqual([
+        'You, noir\nhttps://cdn.test/a.png',
+        'A short story',
+      ]);
+      expect(await status()).toContain('Idle');
+      expect(discord.unanswered).toEqual([]);
+    });
+
+    it('reports it when the API refuses the run', async () => {
+      bots.api.refuse(
+        '/workflow-executions',
+        'agent-error:{"source":"network","message":"opaque transport envelope"}',
+      );
+
+      const shown = await runSurprise();
+
+      expect(shown[1]?.content).toContain('Connection interrupted');
+      expect(await status()).toContain('Idle');
+    });
+
+    it('explains a failed run', async () => {
+      await runSurprise();
+      bots.api.finishRun([], 'failed', 'HTTP 429 Bearer private-token');
+      await nextLook();
+
+      expect(user.shown().at(-1)?.content).toBe(
+        'Provider rate limited\nThe model provider asked us to slow down.\nWait a moment, then retry the message.',
+      );
+      expect(await status()).toContain('Idle');
+    });
+
+    it('shows how the run is doing, and offers nothing else meanwhile', async () => {
+      await runSurprise();
+
+      expect(await status()).toContain('Running **Surprise** (running)');
+      expect(contents(await user.command('workflows'))).toEqual([
+        'A workflow is running. Use /status to check progress or /cancel to abort.',
+      ]);
+    });
+
+    it('leaves out the live state when the API does not answer', async () => {
+      await runSurprise();
+      bots.api.refuse('/workflow-executions/', 'api down');
+      expect(await status()).toMatch(/Running \*\*Surprise\*\*$/);
+
+      bots.api.restore();
+      bots.api.reply('/workflow-executions/', { data: {} });
+      expect(await status()).toMatch(/Running \*\*Surprise\*\*$/);
+    });
+
+    it('cancels the run at the API', async () => {
+      await runSurprise();
+
+      expect(contents(await user.command('cancel'))).toEqual([CANCELLED]);
+      expect(bots.api.executions[0]?.status).toBe('cancelled');
+      expect(await status()).toContain('Idle');
+    });
+
+    it('lets go of the run when the API cannot cancel it', async () => {
+      await runSurprise();
+      bots.api.refuse('/workflow-executions/', 'api down');
+
+      expect(contents(await user.command('cancel'))).toEqual([CANCELLED]);
+      expect(contents(await user.command('cancel'))).toEqual([
+        'Nothing to cancel.',
+      ]);
+    });
+  });
+
+  describe('settings', () => {
+    it('marks the chosen models and uses them for the next run', async () => {
+      const marked = async () =>
+        (await user.command('settings'))
+          .flatMap(({ buttons }) => buttons)
+          .map(({ label }) => label)
+          .filter((label) => label.startsWith('['));
+      expect(await marked()).toEqual(['[flux-dev]', '[luma-dream-machine]']);
+
+      expect([
+        ...(await user.press('sdxl')),
+        ...(await user.press('kling-ai')),
+      ]).toMatchObject([
+        { content: 'Image model set to: **sdxl**', isPrivate: true },
+        { content: 'Video model set to: **kling-ai**', isPrivate: true },
+      ]);
+      expect(await marked()).toEqual(['[sdxl]', '[kling-ai]']);
+
+      await runSurprise();
+      expect(bots.api.executions[0]?.metadata).toEqual({
+        imageModel: 'sdxl',
+        videoModel: 'kling-ai',
+      });
+    });
+
+    it('keeps the default image model when only the video model was chosen', async () => {
+      await user.command('settings');
+      await user.press('runway-gen3');
+      await runSurprise();
+
+      expect(bots.api.executions[0]?.metadata).toEqual({
+        imageModel: 'flux-dev',
+        videoModel: 'runway-gen3',
+      });
     });
   });
 });

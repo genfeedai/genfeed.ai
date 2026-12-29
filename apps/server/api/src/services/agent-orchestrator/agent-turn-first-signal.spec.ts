@@ -1,259 +1,212 @@
 import { AgentStreamEffectsService } from '@api/services/agent-orchestrator/agent-stream-effects.service';
+import type { AgentStreamPublisherService } from '@api/services/agent-orchestrator/agent-stream-publisher.service';
 import {
   AgentTurnWorkflowExecutionService,
   type PreparedAgentTurnState,
 } from '@api/services/agent-orchestrator/agent-turn-workflow-execution.service';
-import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { AgentGenerationMode } from '@genfeedai/contracts';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
+const NOW = new Date('2026-09-10T09:00:00.000Z');
+const STATE: PreparedAgentTurnState = {
+  executionId: 'run-1',
+  organizationId: 'org-1',
+  request: { content: 'Hello', threadId: 'thread-1' },
+  threadId: 'thread-1',
+  userId: 'user-1',
+};
+const phase = (name: string) => ({
+  organizationId: 'org-1',
+  phase: name,
+  runId: 'run-1',
+  threadId: 'thread-1',
+  timestamp: NOW.toISOString(),
+  userId: 'user-1',
+});
 
-function setup() {
-  const settingsGate = deferred();
-  const settingsEntered = deferred();
-  const promptGate = deferred();
-  const promptEntered = deferred();
-  const laneGate = deferred();
-  const laneEntered = deferred();
+/** A turn whose steps are fakes that write down when they run. */
+function createWorld() {
+  /** What happened, oldest first: steps by name, and what the app was sent. */
+  const timeline: unknown[] = [];
+  const warnings: unknown[] = [];
   const publisher = {
-    publishStreamStart: vi.fn(),
-    publishTurnPhase: vi.fn(),
-    publishWorkEvent: vi.fn(),
+    /** Runs before a phase goes out; throw to make that fail. */
+    onPhase: (): void => undefined,
   };
-  const logger = { warn: vi.fn() };
+  const step =
+    <T>(name: string, result: T) =>
+    async () => {
+      timeline.push(name);
+      return result;
+    };
   const effects = new AgentStreamEffectsService(
-    publisher as never,
-    logger as never,
-    {} as never,
-  );
-  const state: PreparedAgentTurnState = {
-    executionId: 'run-1',
-    organizationId: 'org-1',
-    request: { content: 'Hello', threadId: 'thread-1' },
-    threadId: 'thread-1',
-    userId: 'user-1',
-  };
-  const settings = {
-    findOne: vi.fn(async () => {
-      settingsEntered.resolve();
-      await settingsGate.promise;
-      return undefined;
+    {
+      publishStreamStart: async (event: { model: string; runId: string }) => {
+        timeline.push({ model: event.model, started: event.runId });
+      },
+      publishTurnPhase: async (event: unknown) => {
+        publisher.onPhase();
+        timeline.push(event);
+      },
+      publishWorkEvent: async ({ label }: { label: string }) => {
+        timeline.push({ label });
+      },
+    } as unknown as AgentStreamPublisherService,
+    createMockLogger({
+      warn: (...line: unknown[]) => warnings.push(line),
     }),
-    findOneSelect: delegateFindOneSelect(),
-  };
-  const context = {
-    resolveSystemPromptAndModel: vi.fn(async () => {
-      promptEntered.resolve();
-      await promptGate.promise;
-      return {
+    {} as unknown as ConstructorParameters<typeof AgentStreamEffectsService>[2],
+  );
+  const service = Reflect.construct(AgentTurnWorkflowExecutionService, [
+    { workflowExecution: { findFirst: async () => null } },
+    { findOneSelect: step('read settings', null) },
+    {
+      findOne: async () => ({ brandId: 'brand-1', contextVersion: 0 }),
+      findOneSelect: async () => ({ title: 'Hello', userId: 'user-1' }),
+    },
+    {
+      addMessage: async () => undefined,
+      countMessages: async () => 0,
+      getMessagesByRoom: async () => [
+        { content: 'Hello back', role: 'assistant' },
+      ],
+    },
+    { checkOrganizationCreditsAvailable: async () => true },
+    {
+      getDefaultModelKey: async () => 'test-model',
+      getMaximumRoundCredits: async () => 1,
+    },
+    {
+      resolveSystemPromptAndModel: step('build prompt', {
         model: 'test-model',
         policy: { generationPriority: 'speed' },
         preparedScope: {
-          existingScope: {
-            contextVersion: 0,
-            isLegacyFallback: false,
-            isVersionExplicit: false,
-            organizationId: state.organizationId,
-            source: 'thread',
-            threadId: state.threadId,
-            userId: state.userId,
-          },
+          existingScope: { contextVersion: 0, organizationId: 'org-1' },
         },
         systemPrompt: 'Resolved prompt',
-      };
-    }),
-  };
-  const streamLoop = {
-    runStreamLoop: vi.fn(async () => {
-      await effects.publishStreamLifecycleStarted({
-        context: {
-          executionId: state.executionId,
-          organizationId: state.organizationId,
-          userId: state.userId,
-        },
-        model: 'test-model',
-        threadId: state.threadId,
-      });
-    }),
-  };
-  const lane = {
-    runHostedTurn: vi.fn(async (_turn: unknown, run: () => Promise<void>) => {
-      laneEntered.resolve();
-      await laneGate.promise;
-      await run();
-    }),
-  };
-  const uiAction = {
-    handleThreadUiAction: vi.fn().mockResolvedValue({
-      creditsRemaining: 90,
-      creditsUsed: 10,
-      message: {
-        content: 'Image generation accepted.',
-        metadata: {},
-        role: 'assistant',
-      },
-      threadId: state.threadId,
-      toolCalls: [],
-    }),
-  };
-  const dependencies = [
-    { workflowExecution: { findFirst: vi.fn().mockResolvedValue(null) } },
-    settings,
-    {
-      findOne: vi.fn().mockResolvedValue({
-        id: state.threadId,
-        title: 'Hello',
-        userId: state.userId,
       }),
-      findOneSelect: delegateFindOneSelect(),
     },
+    { tryHandlePlanModeTurnStream: async () => false },
+    { tryHandleTurboRunTurnStream: async () => false },
+    { tryHandleRecurringTaskDraftTurnStream: async () => false },
     {
-      addMessage: vi.fn(),
-      countMessages: vi.fn().mockResolvedValue(0),
-      getMessagesByRoom: vi
-        .fn()
-        .mockResolvedValue([{ content: 'Hello back', role: 'assistant' }]),
+      runStreamLoop: () =>
+        effects.publishStreamLifecycleStarted({
+          context: {
+            executionId: 'run-1',
+            organizationId: 'org-1',
+            userId: 'user-1',
+          },
+          model: 'test-model',
+          threadId: 'thread-1',
+        }),
     },
-    { checkOrganizationCreditsAvailable: vi.fn().mockResolvedValue(true) },
-    {
-      getDefaultModelKey: vi.fn().mockResolvedValue('test-model'),
-      getMaximumRoundCredits: vi.fn().mockResolvedValue(1),
-    },
-    context,
-    { tryHandlePlanModeTurnStream: vi.fn().mockResolvedValue(false) },
-    { tryHandleTurboRunTurnStream: vi.fn().mockResolvedValue(false) },
-    { tryHandleRecurringTaskDraftTurnStream: vi.fn().mockResolvedValue(false) },
-    streamLoop,
     {},
-    uiAction,
+    {
+      handleThreadUiAction: async (
+        { payload }: { payload: { requestedSkillSlugs?: string[] } },
+        { requestedSkillSlugs }: { requestedSkillSlugs?: string[] },
+      ) => {
+        timeline.push({
+          forAction: payload.requestedSkillSlugs,
+          forContext: requestedSkillSlugs,
+        });
+        return {
+          creditsUsed: 10,
+          message: {
+            content: 'Image generation accepted.',
+            metadata: {},
+            role: 'assistant',
+          },
+          threadId: 'thread-1',
+          toolCalls: [],
+        };
+      },
+    },
     effects,
-    { recordThreadTurnRequested: vi.fn() },
-    lane,
-    { upsertBinding: vi.fn() },
+    { recordThreadTurnRequested: async () => undefined },
+    {
+      runHostedTurn: async (_turn: unknown, run: () => Promise<void>) => {
+        timeline.push('got a place');
+        await run();
+      },
+    },
+    { upsertBinding: async () => undefined },
     {},
-  ];
-  const service = Reflect.construct(
-    AgentTurnWorkflowExecutionService,
-    dependencies,
-  ) as AgentTurnWorkflowExecutionService;
-  return {
-    context,
-    lane,
-    laneEntered,
-    laneGate,
-    logger,
-    promptEntered,
-    promptGate,
-    publisher,
-    service,
-    settings,
-    settingsEntered,
-    settingsGate,
-    state,
-    streamLoop,
-    uiAction,
-  };
+  ]) as AgentTurnWorkflowExecutionService;
+  return { publisher, service, timeline, warnings };
 }
 
-describe('agent turn first signal', () => {
-  it('publishes preparing before deferred settings and prompt resolution, then waiting before lane acquisition', async () => {
-    const h = setup();
-    const turn = h.service.execute(h.state);
-    await h.settingsEntered.promise;
-    expect(h.publisher.publishTurnPhase).toHaveBeenCalledExactlyOnceWith({
-      organizationId: h.state.organizationId,
-      phase: 'preparing',
-      runId: h.state.executionId,
-      threadId: h.state.threadId,
-      timestamp: expect.any(String),
-      userId: h.state.userId,
-    });
-    expect(h.context.resolveSystemPromptAndModel).not.toHaveBeenCalled();
-    expect(h.publisher.publishStreamStart).not.toHaveBeenCalled();
-    h.settingsGate.resolve();
-    await h.promptEntered.promise;
-    expect(h.publisher.publishTurnPhase).toHaveBeenCalledTimes(1);
-    expect(h.lane.runHostedTurn).not.toHaveBeenCalled();
-    h.promptGate.resolve();
-    await h.laneEntered.promise;
-    expect(h.publisher.publishTurnPhase).toHaveBeenNthCalledWith(2, {
-      organizationId: h.state.organizationId,
-      phase: 'waiting_for_lane',
-      runId: h.state.executionId,
-      threadId: h.state.threadId,
-      timestamp: expect.any(String),
-      userId: h.state.userId,
-    });
-    expect(
-      h.publisher.publishTurnPhase.mock.invocationCallOrder[1],
-    ).toBeLessThan(h.lane.runHostedTurn.mock.invocationCallOrder[0]);
-    expect(h.streamLoop.runStreamLoop).not.toHaveBeenCalled();
-    expect(h.publisher.publishStreamStart).not.toHaveBeenCalled();
-    h.laneGate.resolve();
-    await expect(turn).resolves.toMatchObject({
+describe('the first signs of an agent turn', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('come before each wait: for the prompt, and for a free place', async () => {
+    const world = createWorld();
+
+    await expect(world.service.execute(STATE)).resolves.toMatchObject({
       content: 'Hello back',
       model: 'test-model',
-      threadId: h.state.threadId,
+      threadId: 'thread-1',
     });
-    expect(h.publisher.publishStreamStart).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        model: 'test-model',
-        runId: h.state.executionId,
-      }),
-    );
-    expect(h.publisher.publishWorkEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ event: 'started', label: 'Agent started' }),
-    );
+
+    expect(world.timeline).toEqual([
+      phase('preparing'),
+      'read settings',
+      'build prompt',
+      phase('waiting_for_lane'),
+      'got a place',
+      { model: 'test-model', started: 'run-1' },
+      { label: 'Agent started' },
+    ]);
   });
 
-  it('continues through the lane and existing lifecycle after phase publication fails', async () => {
-    const h = setup();
-    h.publisher.publishTurnPhase.mockRejectedValue(
-      new Error('Private request error'),
-    );
-    h.settingsGate.resolve();
-    h.promptGate.resolve();
-    h.laneGate.resolve();
-    await expect(h.service.execute(h.state)).resolves.toMatchObject({
+  it('do not hold up the turn when they cannot be sent', async () => {
+    const world = createWorld();
+    world.publisher.onPhase = () => {
+      throw new Error('Private request error');
+    };
+
+    await expect(world.service.execute(STATE)).resolves.toMatchObject({
       content: 'Hello back',
     });
-    expect(h.streamLoop.runStreamLoop).toHaveBeenCalledOnce();
-    expect(h.publisher.publishStreamStart).toHaveBeenCalledOnce();
-    expect(h.logger.warn).toHaveBeenCalledTimes(2);
-    expect(JSON.stringify(h.logger.warn.mock.calls)).not.toContain(
-      'Private request',
-    );
+
+    expect(world.timeline).toEqual([
+      'read settings',
+      'build prompt',
+      'got a place',
+      { model: 'test-model', started: 'run-1' },
+      { label: 'Agent started' },
+    ]);
+    // The log says which phase failed, not what the request held.
+    expect(world.warnings).toMatchObject([
+      [expect.any(String), { phase: 'preparing', runId: 'run-1' }],
+      [expect.any(String), { phase: 'waiting_for_lane', runId: 'run-1' }],
+    ]);
+    expect(JSON.stringify(world.warnings)).not.toContain('Private request');
   });
 
-  it('keeps explicit media on the existing UI-action path without chat preparation phases', async () => {
-    const h = setup();
+  it('are left out for media, which starts without a chat', async () => {
+    const world = createWorld();
+
     await expect(
-      h.service.execute({
-        ...h.state,
+      world.service.execute({
+        ...STATE,
         request: {
-          ...h.state.request,
+          ...STATE.request,
           generationMode: AgentGenerationMode.IMAGE,
           requestedSkillSlugs: ['cinema'],
         },
       }),
     ).resolves.toMatchObject({ content: 'Image generation accepted.' });
-    expect(h.uiAction.handleThreadUiAction).toHaveBeenCalledWith(
-      expect.objectContaining({
-        payload: expect.objectContaining({ requestedSkillSlugs: ['cinema'] }),
-      }),
-      expect.objectContaining({ requestedSkillSlugs: ['cinema'] }),
-      expect.anything(),
-    );
-    expect(h.publisher.publishTurnPhase).not.toHaveBeenCalled();
-    expect(h.settings.findOne).not.toHaveBeenCalled();
-    expect(h.context.resolveSystemPromptAndModel).not.toHaveBeenCalled();
-    expect(h.lane.runHostedTurn).not.toHaveBeenCalled();
-    expect(h.streamLoop.runStreamLoop).not.toHaveBeenCalled();
+
+    expect(world.timeline).toEqual([
+      { forAction: ['cinema'], forContext: ['cinema'] },
+    ]);
   });
 });

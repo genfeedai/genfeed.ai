@@ -19,6 +19,7 @@ import {
   GenerateArticlesDto,
 } from '@api/collections/articles/dto/generate-articles.dto';
 import { ReviewArticleDto } from '@api/collections/articles/dto/review-article.dto';
+import { ArticleGenerationActivityService } from '@api/collections/articles/services/article-generation-activity.service';
 import { ArticleGenerationCreditsService } from '@api/collections/articles/services/article-generation-credits.service';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
@@ -41,22 +42,16 @@ import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
-import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import type { ActivityRef } from '@api/services/activity-recording/activity-recording.types';
-import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import {
   RateLimit,
   RateLimitPresets,
 } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import {
-  ActivityEntityModel,
-  ActivityKey,
   ActivitySource,
   ApiKeyScope,
   ModelCategory,
 } from '@genfeedai/contracts';
 import { ArticleSerializer } from '@genfeedai/serializers';
-import { getUserRoomName } from '@libs/websockets/room-name.util';
 import {
   Body,
   Controller,
@@ -93,7 +88,7 @@ export class ArticlesOperationsController {
   private static readonly ARTICLE_TEXT_MAX_OVERDRAFT_CREDITS = 5;
 
   constructor(
-    private readonly activityRecorder: ActivityRecorderService,
+    private readonly articleActivity: ArticleGenerationActivityService,
     private readonly apiKeysService: ApiKeysService,
     private readonly articleGenerationCreditsService: ArticleGenerationCreditsService,
     private readonly articlesService: ArticlesService,
@@ -101,7 +96,6 @@ export class ArticlesOperationsController {
     private readonly membersService: MembersService,
     private readonly modelsService: ModelsService,
     private readonly generationKinds: GenerationKindAccessService,
-    private readonly websocketService: NotificationsPublisherService,
     private readonly textTaskModel: TextTaskModelService,
   ) {}
 
@@ -150,30 +144,8 @@ export class ArticlesOperationsController {
       dto,
     );
 
-    // Create activity for article generation start
-    const activity = await this.activityRecorder.record({
-      brandId,
-      key: ActivityKey.ARTICLE_PROCESSING,
-      organizationId: user.organizationId,
-      source: ActivitySource.ARTICLE_GENERATION,
-      userId: user.userId ?? user.id,
-      value: JSON.stringify({
-        count: dto.count || 1,
-        prompt: dto.prompt?.substring(0, 100),
-        type: generationType,
-      }),
-    });
-
-    // Emit background-task-update WebSocket event
-    await this.websocketService.publishBackgroundTaskUpdate({
-      activityId: activity.id.toString(),
-      label: isXArticle ? 'X Article Generation' : 'Article Generation',
-      progress: 0,
-      room: getUserRoomName(user.id),
-      status: 'processing',
-      taskId: activity.id.toString(),
-      userId: user.id,
-    });
+    const run = { brandId, type: generationType, user };
+    const activity = await this.articleActivity.start(run, dto);
 
     try {
       const { articles, billedCredits } =
@@ -187,36 +159,7 @@ export class ArticlesOperationsController {
 
       this.settleDeferredCredits(request, billedCredits);
 
-      // Create activities for each generated article
-      for (const [index, article] of articles.entries()) {
-        const completion = {
-          brandId,
-          entityId: article.id,
-          entityModel: ActivityEntityModel.ARTICLE,
-          key: ActivityKey.ARTICLE_GENERATED,
-          organizationId: user.organizationId,
-          source: ActivitySource.ARTICLE_GENERATION,
-          userId: user.userId ?? user.id,
-          value: article.id.toString(),
-          isRead: false,
-        };
-        if (index === 0) {
-          await this.activityRecorder.update(activity, completion);
-        } else {
-          await this.activityRecorder.record(completion);
-        }
-
-        await this.websocketService.publishBackgroundTaskUpdate({
-          activityId: activity.id.toString(),
-          label: isXArticle ? 'X Article Generation' : 'Article Generation',
-          progress: 100,
-          resultId: article.id.toString(),
-          room: getUserRoomName(user.id),
-          status: 'completed',
-          taskId: article.id.toString(),
-          userId: user.id,
-        });
-      }
+      await this.articleActivity.complete(run, activity, articles);
 
       if (isXArticle && articles[0]) {
         return serializeSingle(request, ArticleSerializer, articles[0]);
@@ -226,7 +169,7 @@ export class ArticlesOperationsController {
         docs: articles,
       });
     } catch (error: unknown) {
-      await this.recordGenerationFailure(activity, error, isXArticle, user.id);
+      await this.articleActivity.fail(run, activity, error);
 
       throw error;
     }
@@ -284,34 +227,6 @@ export class ArticlesOperationsController {
       maxOverdraftCredits:
         ArticlesOperationsController.ARTICLE_TEXT_MAX_OVERDRAFT_CREDITS,
     };
-  }
-
-  private async recordGenerationFailure(
-    activity: ActivityRef,
-    error: unknown,
-    isXArticle: boolean,
-    userId: string,
-  ): Promise<void> {
-    const errorMessage =
-      (error as Error)?.message || 'Article generation failed';
-
-    const activityId = activity.id;
-    await this.activityRecorder.update(activity, {
-      key: ActivityKey.ARTICLE_FAILED,
-      value: JSON.stringify({
-        error: errorMessage,
-      }),
-    });
-
-    await this.websocketService.publishBackgroundTaskUpdate({
-      activityId,
-      error: errorMessage,
-      label: isXArticle ? 'X Article Generation' : 'Article Generation',
-      room: getUserRoomName(userId),
-      status: 'failed',
-      taskId: activityId,
-      userId,
-    });
   }
 
   /**

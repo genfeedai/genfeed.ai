@@ -16,6 +16,7 @@ import { ThreadList } from '@/components/ThreadList';
 import { useMobileAuth } from '@/contexts/auth-context';
 import { useGuest } from '@/contexts/guest-context';
 import { useMobileTheme } from '@/contexts/theme-context';
+import { useAIConsent } from '@/hooks/use-ai-consent';
 import { useAsyncItem } from '@/hooks/use-async-data';
 import { apiRequest } from '@/services/api/base-http.service';
 import { loadRequestScope } from '@/services/api/request-scope';
@@ -34,10 +35,12 @@ function Conversation({
   onOpen,
   threadId,
   title,
+  withConsent,
 }: {
   onOpen: (thread: string, title: string) => void;
   threadId: string | null;
   title: string;
+  withConsent: ReturnType<typeof useAIConsent>;
 }) {
   const { colors: c } = useMobileTheme();
 
@@ -208,7 +211,7 @@ function Conversation({
         isSendDisabled={isBlocked}
         maxLength={32000}
         onChangeText={setDraft}
-        onSend={() => void send()}
+        onSend={() => withConsent(send)}
         placeholder={
           isHome
             ? 'What do you want to make?'
@@ -222,6 +225,8 @@ function Conversation({
 }
 
 export default function Agent() {
+  // Held here so starting or switching threads does not ask again.
+  const withConsent = useAIConsent();
   const { colors } = useMobileTheme();
   const router = useRouter();
   const { fresh, thread, title } = useLocalSearchParams<{
@@ -247,6 +252,7 @@ export default function Agent() {
         }
         threadId={thread || null}
         title={title ?? ''}
+        withConsent={withConsent}
       />
     </SafeAreaView>
   );

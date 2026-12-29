@@ -1,7 +1,6 @@
 import type { IStudioGenerateDraft } from '@genfeedai/contracts/interfaces';
-import { logger } from '@services/core/logger.service';
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { useCallback } from 'react';
+import { act, renderHook } from '@testing-library/react';
+import { useCallback, useMemo, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StudioGenerateDraftPayload } from '@/features/studio/playground/types';
 import {
@@ -15,13 +14,84 @@ import {
   useStudioPlaygroundDraft,
 } from './useStudioPlaygroundDraft';
 
-const mocks = vi.hoisted(() => ({
-  getCurrent: vi.fn(),
+type StoredDraft = Pick<IStudioGenerateDraft, 'droppedReferenceIds'> &
+  StudioGenerateDraftPayload;
+
+interface SavedDraft {
+  brandId: string;
+  /** Sent so that it outlives the page. */
+  isKeepalive: boolean;
+  prompt: string;
+}
+
+const world = vi.hoisted(() => ({
   outbox: { current: null as StudioPlaygroundDraftOutbox | null },
-  saveCurrent: vi.fn(),
-  userId: { current: 'user-1' as string | null },
-  warning: vi.fn(),
+  server: null as unknown as DraftsServer,
+  userId: 'user-1' as string | null,
+  warnings: [] as string[],
 }));
+
+/** Keeps one draft per brand, as the API does for the signed-in member. */
+class DraftsServer {
+  readonly drafts = new Map<string, StoredDraft>();
+  /** Every save that was stored, oldest first. */
+  readonly saved: SavedDraft[] = [];
+  /** What the next reads or saves run into; `null` when they go through. */
+  readFailure: Error | null = null;
+  saveFailure: Error | null = null;
+  private gate: Promise<void> | null = null;
+
+  /** Reads and saves started from now on wait until the returned call. */
+  hold(): () => void {
+    let release: () => void = () => undefined;
+    this.gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    return () => {
+      this.gate = null;
+      release();
+    };
+  }
+
+  store(brandId: string, prompt: string, droppedReferenceIds: string[] = []) {
+    this.drafts.set(brandId, { ...buildPayload(prompt), droppedReferenceIds });
+  }
+
+  getCurrent = async (
+    brandId: string,
+  ): Promise<IStudioGenerateDraft | null> => {
+    if (this.readFailure) throw this.readFailure;
+    const draft = this.drafts.get(brandId);
+    await this.gate;
+    return draft
+      ? {
+          ...draft,
+          brandId,
+          createdAt: '2026-09-28T10:00:00.000Z',
+          id: `draft-${brandId}`,
+          isDeleted: false,
+          organizationId: 'org-1',
+          updatedAt: '2026-09-28T10:00:00.000Z',
+          userId: 'user-1',
+        }
+      : null;
+  };
+
+  saveCurrent = async (
+    brandId: string,
+    payload: StudioGenerateDraftPayload,
+    { isKeepalive = false }: { isKeepalive?: boolean } = {},
+  ): Promise<void> => {
+    if (this.saveFailure) throw this.saveFailure;
+    await this.gate;
+    this.drafts.set(brandId, { ...payload, droppedReferenceIds: [] });
+    this.saved.push({ brandId, isKeepalive, prompt: payload.prompt });
+  };
+
+  prompts(): string[] {
+    return this.saved.map(({ prompt }) => prompt);
+  }
+}
 
 // The outbox is module state; every test gets its own so none leaks.
 vi.mock(
@@ -34,25 +104,18 @@ vi.mock(
     return {
       ...actual,
       get studioPlaygroundDraftOutbox() {
-        return mocks.outbox.current;
+        return world.outbox.current;
       },
     };
   },
 );
 
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
-  useAuthedService: () =>
-    useCallback(
-      async () => ({
-        getCurrent: mocks.getCurrent,
-        saveCurrent: mocks.saveCurrent,
-      }),
-      [],
-    ),
+  useAuthedService: () => useCallback(async () => world.server, []),
 }));
 
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
-  useAuthIdentity: () => ({ userId: mocks.userId.current }),
+  useAuthIdentity: () => ({ userId: world.userId }),
 }));
 
 vi.mock('@services/content/studio-generate-drafts.service', () => ({
@@ -65,12 +128,15 @@ vi.mock('@services/core/logger.service', () => ({
 
 vi.mock('@services/core/notifications.service', () => ({
   NotificationsService: {
-    getInstance: () => ({ warning: mocks.warning }),
+    getInstance: () => ({
+      warning: (message: string) => world.warnings.push(message),
+    }),
   },
 }));
 
 vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
+  useTranslations: () => (key: string, values?: { count: number }) =>
+    values ? `${key}: ${values.count}` : key,
 }));
 
 function buildPayload(prompt: string): StudioGenerateDraftPayload {
@@ -84,440 +150,380 @@ function buildPayload(prompt: string): StudioGenerateDraftPayload {
   };
 }
 
-function buildDraft(prompt: string): IStudioGenerateDraft {
+interface ComposerProps
+  extends Partial<
+    Pick<
+      UseStudioGenerateDraftParams,
+      'brandId' | 'isAutosaveEnabled' | 'isRestoreBlocked'
+    >
+  > {
+  initialPrompt?: string;
+}
+
+/** A composer with a prompt field, saving and restoring through the hook. */
+function useComposer({
+  brandId = 'brand-1',
+  initialPrompt = '',
+  isAutosaveEnabled = true,
+  isRestoreBlocked = false,
+}: ComposerProps) {
+  const [prompt, setPrompt] = useState(initialPrompt);
+  const payload = useMemo(() => buildPayload(prompt), [prompt]);
+  const onRestore = useCallback(async (draft: IStudioGenerateDraft) => {
+    setPrompt(draft.prompt);
+    return 0;
+  }, []);
+  const { isLoaded, saveStatus } = useStudioPlaygroundDraft({
+    brandId,
+    canRestore: true,
+    isAutosaveEnabled,
+    isRestoreBlocked,
+    onRestore,
+    payload,
+  });
+  return { isLoaded, prompt, saveStatus, setPrompt };
+}
+
+const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+/** Long enough for an autosave to be sent. */
+const QUIET_PERIOD = STUDIO_PLAYGROUND_DRAFT_SAVE_DELAY_MS + 200;
+/** Long enough for a failed read or save to have been tried again. */
+const RETRY_PERIOD = 4_000;
+
+async function openComposer(props: ComposerProps = {}) {
+  const view = renderHook(useComposer, { initialProps: props });
+  await wait(0);
   return {
-    ...buildPayload(prompt),
-    brandId: 'brand-1',
-    createdAt: '2026-09-28T10:00:00.000Z',
-    droppedReferenceIds: [],
-    id: 'draft-1',
-    isDeleted: false,
-    organizationId: 'org-1',
-    updatedAt: '2026-09-28T10:00:00.000Z',
-    userId: 'user-1',
+    ...view,
+    composer: () => view.result.current,
+    type: (prompt: string) => act(() => view.result.current.setPrompt(prompt)),
   };
 }
 
-function deferred<T>() {
-  let resolve: (value: T) => void = () => undefined;
-  const promise = new Promise<T>((next) => {
-    resolve = next;
-  });
-  return { promise, resolve };
-}
-
-const QUIET_PERIOD = STUDIO_PLAYGROUND_DRAFT_SAVE_DELAY_MS + 200;
-
-function renderDraft(overrides: Partial<UseStudioGenerateDraftParams> = {}) {
-  const onRestore = vi.fn().mockResolvedValue(0);
-  const view = renderHook(
-    (props: UseStudioGenerateDraftParams) => useStudioPlaygroundDraft(props),
-    {
-      initialProps: {
-        brandId: 'brand-1',
-        canRestore: true,
-        isAutosaveEnabled: true,
-        isRestoreBlocked: false,
-        onRestore,
-        payload: buildPayload(''),
-        ...overrides,
-      },
-    },
-  );
-  return { ...view, onRestore };
-}
-
-function savedPrompts(): string[] {
-  return mocks.saveCurrent.mock.calls.map(
-    (call) => (call[1] as StudioGenerateDraftPayload).prompt,
+/** A draft the previous page of this browser never got to send. */
+function leaveUnsentDraft(ownerId: string, prompt: string) {
+  window.localStorage.setItem(
+    `${STUDIO_PLAYGROUND_DRAFT_OUTBOX_STORAGE_PREFIX}:brand-1`,
+    JSON.stringify({ ownerId, payload: buildPayload(prompt) }),
   );
 }
 
 describe('useStudioPlaygroundDraft', () => {
+  let server: DraftsServer;
+
   beforeEach(() => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.useFakeTimers();
+    window.localStorage.clear();
+    server = new DraftsServer();
+    world.server = server;
+    world.userId = 'user-1';
+    world.warnings = [];
+    world.outbox.current = createStudioPlaygroundDraftOutbox();
   });
 
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    window.localStorage.clear();
-    mocks.userId.current = 'user-1';
-    mocks.outbox.current = createStudioPlaygroundDraftOutbox();
-    mocks.getCurrent.mockResolvedValue(null);
-    mocks.saveCurrent.mockResolvedValue({});
+  it('saves what was typed under the brand open in this tab', async () => {
+    server.store('brand-2', 'other brand');
+    const { composer, type } = await openComposer();
+    expect(composer()).toMatchObject({ isLoaded: true, prompt: '' });
+
+    type('A');
+    await wait(QUIET_PERIOD);
+
+    expect(server.saved).toEqual([
+      { brandId: 'brand-1', isKeepalive: false, prompt: 'A' },
+    ]);
+    expect(server.drafts.get('brand-2')?.prompt).toBe('other brand');
   });
 
-  it('reads and writes the draft of the brand open in this tab', async () => {
-    const view = renderDraft();
-    await waitFor(() =>
-      expect(mocks.getCurrent).toHaveBeenCalledWith(
-        'brand-1',
-        expect.any(AbortSignal),
-      ),
-    );
+  it('waits for a pause in typing before saving', async () => {
+    const { type } = await openComposer();
 
-    view.rerender({ ...baseProps(view), payload: buildPayload('A') });
+    type('A');
+    await wait(STUDIO_PLAYGROUND_DRAFT_SAVE_DELAY_MS - 100);
+    type('AB');
+    await wait(STUDIO_PLAYGROUND_DRAFT_SAVE_DELAY_MS - 100);
+    expect(server.prompts()).toEqual([]);
 
-    await waitFor(() =>
-      expect(mocks.saveCurrent).toHaveBeenCalledWith(
-        'brand-1',
-        expect.objectContaining({ prompt: 'A' }),
-        { isKeepalive: false },
-      ),
-    );
+    await wait(QUIET_PERIOD);
+    expect(server.prompts()).toEqual(['AB']);
   });
 
   it('keeps typing done before the saved draft arrives, and saves it', async () => {
-    const pending = deferred<IStudioGenerateDraft | null>();
-    mocks.getCurrent.mockReturnValueOnce(pending.promise);
-    const view = renderDraft();
-    await waitFor(() => expect(mocks.getCurrent).toHaveBeenCalled());
+    server.store('brand-1', 'older draft');
+    const release = server.hold();
+    const { composer, type } = await openComposer();
 
-    view.rerender({ ...baseProps(view), payload: buildPayload('typed now') });
-    await act(async () => {
-      pending.resolve(buildDraft('older draft'));
-    });
+    type('typed now');
+    release();
+    await wait(0);
+    await wait(QUIET_PERIOD);
 
-    expect(view.onRestore).not.toHaveBeenCalled();
-    await waitFor(() => expect(savedPrompts()).toEqual(['typed now']));
+    expect(composer().prompt).toBe('typed now');
+    expect(server.prompts()).toEqual(['typed now']);
   });
 
   it('saves an Agent handoff that kept the saved draft from restoring', async () => {
-    mocks.getCurrent.mockResolvedValueOnce(buildDraft('older draft'));
-    const view = renderDraft({
+    server.store('brand-1', 'older draft');
+    const { composer } = await openComposer({
+      initialPrompt: 'From the Agent',
       isRestoreBlocked: true,
-      payload: buildPayload('From the Agent'),
     });
+    await wait(QUIET_PERIOD);
 
-    await waitFor(() => expect(savedPrompts()).toEqual(['From the Agent']));
-    expect(view.onRestore).not.toHaveBeenCalled();
+    expect(composer().prompt).toBe('From the Agent');
+    expect(server.prompts()).toEqual(['From the Agent']);
   });
 
   it('restores the saved draft and does not write it straight back', async () => {
-    mocks.getCurrent.mockResolvedValueOnce(buildDraft('saved'));
-    const view = renderDraft({ payload: buildPayload('saved') });
+    server.store('brand-1', 'saved');
+    const { composer } = await openComposer();
+    expect(composer().prompt).toBe('saved');
 
-    await waitFor(() => expect(view.onRestore).toHaveBeenCalledTimes(1));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(QUIET_PERIOD);
-    });
+    await wait(QUIET_PERIOD);
 
-    expect(mocks.saveCurrent).not.toHaveBeenCalled();
+    expect(server.saved).toEqual([]);
+    expect(world.warnings).toEqual([]);
+  });
+
+  it('says how many references the restored draft lost', async () => {
+    server.store('brand-1', 'saved', ['ref-1', 'ref-2']);
+
+    await openComposer();
+
+    expect(world.warnings).toEqual(['draft.referencesDropped: 2']);
   });
 
   it('does not create a draft for an untouched, empty composer', async () => {
-    renderDraft();
-    await waitFor(() => expect(mocks.getCurrent).toHaveBeenCalled());
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(QUIET_PERIOD);
-    });
+    await openComposer();
+    await wait(QUIET_PERIOD);
 
-    expect(mocks.saveCurrent).not.toHaveBeenCalled();
+    expect(server.drafts.size).toBe(0);
   });
 
   it('saves again when the composer returns to the stored draft mid-save', async () => {
-    mocks.getCurrent.mockResolvedValueOnce(buildDraft('A'));
-    const view = renderDraft({ payload: buildPayload('A') });
-    await waitFor(() => expect(view.onRestore).toHaveBeenCalled());
-
-    const saveB = deferred<unknown>();
-    mocks.saveCurrent.mockReturnValueOnce(saveB.promise);
-    view.rerender({ ...baseProps(view), payload: buildPayload('B') });
-    await waitFor(() => expect(savedPrompts()).toEqual(['B']));
+    server.store('brand-1', 'A');
+    const { type } = await openComposer();
+    const release = server.hold();
+    type('B');
+    await wait(QUIET_PERIOD);
 
     // Back to what the server held before B, while B is still in flight.
-    view.rerender({ ...baseProps(view), payload: buildPayload('A') });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(QUIET_PERIOD);
-    });
-    await act(async () => {
-      saveB.resolve({});
-    });
+    type('A');
+    await wait(QUIET_PERIOD);
+    release();
+    await wait(QUIET_PERIOD);
 
-    await waitFor(() => expect(savedPrompts()).toEqual(['B', 'A']));
+    expect(server.prompts()).toEqual(['B', 'A']);
   });
 
-  it('flushes edits still inside the quiet period when the workspace unmounts', async () => {
-    const view = renderDraft();
-    await waitFor(() => expect(mocks.getCurrent).toHaveBeenCalled());
-    await act(async () => {
-      await Promise.resolve();
-    });
+  it('saves the last keystrokes when the workspace closes', async () => {
+    const { type, unmount } = await openComposer();
 
-    view.rerender({ ...baseProps(view), payload: buildPayload('unsaved') });
-    view.unmount();
+    type('unsaved');
+    unmount();
+    await wait(0);
 
-    await waitFor(() =>
-      expect(mocks.saveCurrent).toHaveBeenCalledWith(
-        'brand-1',
-        expect.objectContaining({ prompt: 'unsaved' }),
-        { isKeepalive: true },
-      ),
-    );
+    expect(server.saved).toEqual([
+      { brandId: 'brand-1', isKeepalive: true, prompt: 'unsaved' },
+    ]);
   });
 
-  it('saves edits typed during an in-flight save when the workspace unmounts', async () => {
-    const view = renderDraft();
-    await waitFor(() => expect(mocks.getCurrent).toHaveBeenCalled());
-    await act(async () => {
-      await Promise.resolve();
-    });
+  it('saves the last keystrokes when the page goes away', async () => {
+    const { type } = await openComposer();
 
-    const saveA = deferred<unknown>();
-    mocks.saveCurrent.mockReturnValueOnce(saveA.promise);
-    view.rerender({ ...baseProps(view), payload: buildPayload('A') });
-    await waitFor(() => expect(savedPrompts()).toEqual(['A']));
+    type('unsaved');
+    window.dispatchEvent(new Event('pagehide'));
+    await wait(0);
 
-    // B is typed while A is still in flight, then the creator navigates away.
-    view.rerender({ ...baseProps(view), payload: buildPayload('B') });
-    view.unmount();
-    await act(async () => {
-      saveA.resolve({});
-    });
-
-    await waitFor(() => expect(savedPrompts()).toEqual(['A', 'B']));
-    expect(mocks.saveCurrent).toHaveBeenLastCalledWith(
-      'brand-1',
-      expect.objectContaining({ prompt: 'B' }),
-      { isKeepalive: true },
-    );
+    expect(server.saved).toEqual([
+      { brandId: 'brand-1', isKeepalive: true, prompt: 'unsaved' },
+    ]);
   });
 
-  it('keeps typing done during a draft load retry over the older draft', async () => {
-    mocks.getCurrent
-      .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValueOnce(buildDraft('older draft'));
-    const view = renderDraft();
-    await waitFor(() => expect(mocks.getCurrent).toHaveBeenCalledTimes(1));
+  it('saves edits typed during an in-flight save when the workspace closes', async () => {
+    const { type, unmount } = await openComposer();
+    const release = server.hold();
+    type('A');
+    await wait(QUIET_PERIOD);
 
-    // Typed during the retry backoff, before the second attempt starts.
-    view.rerender({ ...baseProps(view), payload: buildPayload('typed') });
+    type('B');
+    unmount();
+    release();
+    await wait(QUIET_PERIOD);
 
-    await waitFor(() => expect(mocks.getCurrent).toHaveBeenCalledTimes(2), {
-      timeout: 4000,
-    });
-    await waitFor(() => expect(savedPrompts()).toEqual(['typed']));
-    expect(view.onRestore).not.toHaveBeenCalled();
+    expect(server.saved).toEqual([
+      { brandId: 'brand-1', isKeepalive: false, prompt: 'A' },
+      { brandId: 'brand-1', isKeepalive: true, prompt: 'B' },
+    ]);
   });
 
-  it('replays a draft the previous page never got to send before loading', async () => {
-    window.localStorage.setItem(
-      `${STUDIO_PLAYGROUND_DRAFT_OUTBOX_STORAGE_PREFIX}:brand-1`,
-      JSON.stringify({ ownerId: 'user-1', payload: buildPayload('unsent B') }),
-    );
-    mocks.getCurrent.mockResolvedValueOnce(buildDraft('unsent B'));
-    const view = renderDraft();
+  it('keeps typing done while a failed load is retried', async () => {
+    server.store('brand-1', 'older draft');
+    server.readFailure = new Error('offline');
+    const { composer, type } = await openComposer();
+    server.readFailure = null;
 
-    await waitFor(() => expect(mocks.getCurrent).toHaveBeenCalled());
-    expect(savedPrompts()).toEqual(['unsent B']);
-    expect(mocks.saveCurrent.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.getCurrent.mock.invocationCallOrder[0] ?? 0,
-    );
-    await waitFor(() => expect(view.onRestore).toHaveBeenCalled());
+    type('typed');
+    await wait(RETRY_PERIOD);
+    await wait(QUIET_PERIOD);
+
+    expect(composer().prompt).toBe('typed');
+    expect(server.prompts()).toEqual(['typed']);
   });
 
-  it('retries restoration after an idle deadline and never reads stale content over an unsent draft', async () => {
-    mocks.outbox.current = createStudioPlaygroundDraftOutbox({
+  it('never saves over the stored draft until it has loaded', async () => {
+    server.store('brand-1', 'older draft');
+    server.readFailure = new Error('offline');
+    const { composer, type } = await openComposer();
+
+    type('typed');
+    await wait(RETRY_PERIOD);
+
+    expect(composer().isLoaded).toBe(false);
+    expect(server.drafts.get('brand-1')?.prompt).toBe('older draft');
+  });
+
+  it('sends and restores a draft the previous page never got to send', async () => {
+    server.store('brand-1', 'older draft');
+    leaveUnsentDraft('user-1', 'unsent B');
+
+    const { composer } = await openComposer();
+    await wait(QUIET_PERIOD);
+
+    expect(composer().prompt).toBe('unsent B');
+    expect(server.prompts()).toEqual(['unsent B']);
+  });
+
+  it('never restores the older draft while an unsent one cannot be sent', async () => {
+    world.outbox.current = createStudioPlaygroundDraftOutbox({
       idleTimeoutMs: 100,
       retryBaseMs: 100,
       retryMaxMs: 100,
     });
-    window.localStorage.setItem(
-      `${STUDIO_PLAYGROUND_DRAFT_OUTBOX_STORAGE_PREFIX}:brand-1`,
-      JSON.stringify({
-        ownerId: 'user-1',
-        payload: buildPayload('recoverable draft'),
-      }),
-    );
-    mocks.saveCurrent.mockRejectedValue(new Error('offline'));
-    mocks.getCurrent.mockResolvedValue(buildDraft('recoverable draft'));
-    const view = renderDraft();
-    await waitFor(() =>
-      expect(logger.error).toHaveBeenCalledWith(
-        'Failed to restore the Studio composer draft',
-        expect.objectContaining({
-          message: expect.stringContaining('timed out'),
-        }),
-      ),
-    );
-    expect(mocks.getCurrent).not.toHaveBeenCalled();
-    expect(view.onRestore).not.toHaveBeenCalled();
-    expect(mocks.outbox.current.readUnsent('brand-1', 'user-1')?.prompt).toBe(
+    server.store('brand-1', 'older draft');
+    server.saveFailure = new Error('offline');
+    leaveUnsentDraft('user-1', 'recoverable draft');
+
+    const { composer } = await openComposer();
+    await wait(1_000);
+    expect(composer()).toMatchObject({ isLoaded: false, prompt: '' });
+    expect(world.outbox.current.readUnsent('brand-1', 'user-1')?.prompt).toBe(
       'recoverable draft',
     );
-    mocks.saveCurrent.mockResolvedValue({});
-    await waitFor(
-      () =>
-        expect(view.onRestore).toHaveBeenCalledWith(
-          expect.objectContaining({ prompt: 'recoverable draft' }),
-          expect.any(AbortSignal),
-          expect.any(Function),
-        ),
-      { timeout: 3000 },
-    );
-    expect(mocks.outbox.current.readUnsent('brand-1', 'user-1')).toBeNull();
-    view.unmount();
+
+    server.saveFailure = null;
+    await wait(RETRY_PERIOD);
+    expect(composer()).toMatchObject({
+      isLoaded: true,
+      prompt: 'recoverable draft',
+    });
+    expect(world.outbox.current.readUnsent('brand-1', 'user-1')).toBeNull();
   });
 
-  it("never replays another user's unsent draft", async () => {
-    window.localStorage.setItem(
-      `${STUDIO_PLAYGROUND_DRAFT_OUTBOX_STORAGE_PREFIX}:brand-1`,
-      JSON.stringify({ ownerId: 'user-2', payload: buildPayload('not mine') }),
-    );
-    renderDraft();
+  it("never sends another user's unsent draft", async () => {
+    leaveUnsentDraft('user-2', 'not mine');
 
-    await waitFor(() => expect(mocks.getCurrent).toHaveBeenCalled());
-    expect(mocks.saveCurrent).not.toHaveBeenCalled();
+    const { composer } = await openComposer();
+    await wait(RETRY_PERIOD);
+
+    expect(composer().prompt).toBe('');
+    expect(server.drafts.size).toBe(0);
   });
 
-  it('waits for a write still retrying before reading the draft back', async () => {
+  it('waits for a save still being retried before reading the draft back', async () => {
     // No storage: this isolates the wait on a retrying in-memory write.
-    mocks.outbox.current = createStudioPlaygroundDraftOutbox({
+    world.outbox.current = createStudioPlaygroundDraftOutbox({
       getStorage: () => null,
       retryBaseMs: 300,
     });
-    const failingThenOk = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValueOnce({});
-    mocks.outbox.current.enqueue('brand-1', buildPayload('pending B'), {
+    server.store('brand-1', 'older draft');
+    server.saveFailure = new Error('offline');
+    world.outbox.current.enqueue('brand-1', buildPayload('pending B'), {
       ownerId: 'user-1',
-      write: failingThenOk,
+      write: server.saveCurrent,
     });
-    await waitFor(() => expect(failingThenOk).toHaveBeenCalledTimes(1));
+    await wait(0);
+    server.saveFailure = null;
 
-    renderDraft();
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(100);
-    });
-    // B is waiting on its retry: reading now would restore the older draft.
-    expect(mocks.getCurrent).not.toHaveBeenCalled();
+    const { composer } = await openComposer();
+    expect(composer()).toMatchObject({ isLoaded: false, prompt: '' });
 
-    await waitFor(() => expect(failingThenOk).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(mocks.getCurrent).toHaveBeenCalledTimes(1));
+    await wait(RETRY_PERIOD);
+    expect(composer()).toMatchObject({ isLoaded: true, prompt: 'pending B' });
   });
 
   it('never sends a queued draft under another user after an in-tab switch', async () => {
-    const view = renderDraft();
-    await waitFor(() => expect(mocks.getCurrent).toHaveBeenCalled());
-    await act(async () => {
-      await Promise.resolve();
-    });
-    mocks.saveCurrent.mockRejectedValueOnce(new Error('offline'));
-    view.rerender({ ...baseProps(view), payload: buildPayload('user-1 text') });
-    await waitFor(() => expect(savedPrompts()).toEqual(['user-1 text']));
+    const { rerender, type } = await openComposer();
+    server.saveFailure = new Error('offline');
+    type('user-1 text');
+    await wait(QUIET_PERIOD);
 
     // user-2 signs in on this tab while user-1's write waits on its retry.
-    mocks.userId.current = 'user-2';
-    view.rerender({ ...baseProps(view), payload: buildPayload('user-1 text') });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(2500);
-    });
+    world.userId = 'user-2';
+    rerender({});
+    server.saveFailure = null;
+    await wait(RETRY_PERIOD);
 
-    expect(savedPrompts()).toEqual(['user-1 text']);
+    expect(server.drafts.size).toBe(0);
   });
 
-  it('stops on a rejected draft and says it could not be saved', async () => {
-    const rejection = Object.assign(new Error('Bad Request'), {
+  it('gives up on a rejected draft and says it could not be saved', async () => {
+    const { composer, type } = await openComposer();
+    server.saveFailure = Object.assign(new Error('Bad Request'), {
       name: 'ServiceOperationError',
       status: 400,
     });
-    mocks.saveCurrent.mockRejectedValue(rejection);
-    const view = renderDraft();
-    await waitFor(() => expect(mocks.getCurrent).toHaveBeenCalled());
-    await act(async () => {
-      await Promise.resolve();
-    });
+    type('rejected');
+    await wait(QUIET_PERIOD);
+    expect(composer().saveStatus).toBe('failed');
 
-    view.rerender({ ...baseProps(view), payload: buildPayload('rejected') });
+    server.saveFailure = null;
+    await wait(RETRY_PERIOD);
 
-    await waitFor(() => expect(view.result.current.saveStatus).toBe('failed'));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(2500);
-    });
-    expect(mocks.saveCurrent).toHaveBeenCalledTimes(1);
+    expect(composer().saveStatus).toBe('failed');
+    expect(server.drafts.size).toBe(0);
   });
 
   it('saves pending edits to the brand being left, not the next one', async () => {
-    const view = renderDraft();
-    await waitFor(() => expect(mocks.getCurrent).toHaveBeenCalledTimes(1));
-    await act(async () => {
-      await Promise.resolve();
-    });
+    server.store('brand-2', 'draft of brand 2');
+    const { composer, rerender, type } = await openComposer();
 
-    view.rerender({ ...baseProps(view), payload: buildPayload('for brand 1') });
-    view.rerender({
-      ...baseProps(view),
-      brandId: 'brand-2',
-      payload: buildPayload('for brand 1'),
-    });
+    type('for brand 1');
+    rerender({ brandId: 'brand-2' });
+    await wait(QUIET_PERIOD);
 
-    await waitFor(() =>
-      expect(mocks.saveCurrent).toHaveBeenCalledWith(
-        'brand-1',
-        expect.objectContaining({ prompt: 'for brand 1' }),
-        { isKeepalive: true },
-      ),
-    );
-    await waitFor(() =>
-      expect(mocks.getCurrent).toHaveBeenLastCalledWith(
-        'brand-2',
-        expect.any(AbortSignal),
-      ),
-    );
+    expect(server.saved).toEqual([
+      { brandId: 'brand-1', isKeepalive: true, prompt: 'for brand 1' },
+    ]);
+    expect(composer().prompt).toBe('draft of brand 2');
   });
 
-  it('never autosaves over the stored draft until it has loaded', async () => {
-    mocks.getCurrent
-      .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValueOnce(null);
-    const view = renderDraft();
-    await waitFor(() => expect(mocks.getCurrent).toHaveBeenCalledTimes(1));
+  it('never shows the draft of a brand that was left before it arrived', async () => {
+    server.store('brand-1', 'draft of brand 1');
+    const release = server.hold();
+    const { composer, rerender } = await openComposer();
 
-    view.rerender({ ...baseProps(view), payload: buildPayload('typed') });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(QUIET_PERIOD);
-    });
-    expect(mocks.saveCurrent).not.toHaveBeenCalled();
+    rerender({ brandId: 'brand-2' });
+    release();
+    await wait(QUIET_PERIOD);
 
-    // The load is retried; once it succeeds the edit is saved.
-    await waitFor(() => expect(mocks.getCurrent).toHaveBeenCalledTimes(2), {
-      timeout: 4000,
-    });
-    await waitFor(() => expect(savedPrompts()).toEqual(['typed']));
+    expect(composer()).toMatchObject({ isLoaded: true, prompt: '' });
+    expect(server.saved).toEqual([]);
   });
 
   it('does not save while autosave is paused', async () => {
-    const view = renderDraft({ isAutosaveEnabled: false });
-    await waitFor(() => expect(mocks.getCurrent).toHaveBeenCalled());
+    const { type, unmount } = await openComposer({ isAutosaveEnabled: false });
 
-    view.rerender({
-      ...baseProps(view),
-      isAutosaveEnabled: false,
-      payload: buildPayload('remix objective'),
-    });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(QUIET_PERIOD);
-    });
-    view.unmount();
+    type('remix objective');
+    await wait(QUIET_PERIOD);
+    unmount();
+    await wait(QUIET_PERIOD);
 
-    expect(mocks.saveCurrent).not.toHaveBeenCalled();
+    expect(server.drafts.size).toBe(0);
   });
 });
-
-function baseProps(view: {
-  onRestore: UseStudioGenerateDraftParams['onRestore'];
-}): UseStudioGenerateDraftParams {
-  return {
-    brandId: 'brand-1',
-    canRestore: true,
-    isAutosaveEnabled: true,
-    isRestoreBlocked: false,
-    onRestore: view.onRestore,
-    payload: buildPayload(''),
-  };
-}

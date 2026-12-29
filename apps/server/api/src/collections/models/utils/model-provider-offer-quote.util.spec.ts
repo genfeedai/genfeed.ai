@@ -152,12 +152,23 @@ describe('logical model provider routing', () => {
   it('refuses instead of charging the standby price when the main offer has no price', async () => {
     const { cheaper, model, primary, quote } = fixture();
     model.key = 'fal-ai/gpt-image-2.6-flare';
-    primary.providerContracts = [];
+    Object.assign(primary.providerContracts[0].pricing.rates[0], {
+      when: { resolution: '4k' },
+    });
     cheaper.key = 'openai/gpt-image-2.6-flare';
 
     await expect(quote()).rejects.toMatchObject({
       response: { code: 'PRICING_UNAVAILABLE' },
     });
+  });
+  it('leaves a main offer without reviewed rates on its catalog price', async () => {
+    const { cheaper, model, primary, quote } = fixture();
+    model.key = 'fal-ai/gpt-image-2.6-flare';
+    primary.providerContracts = [];
+    cheaper.key = 'openai/gpt-image-2.6-flare';
+
+    // The same answer as for a model with no offers at all.
+    expect(await quote()).toBeUndefined();
   });
   it('rejects an incompatible input instead of dropping a requested feature', async () => {
     const f = fixture();

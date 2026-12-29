@@ -16,15 +16,19 @@ export interface IOutputQualityMediaWeek {
   /** Files in a post a person approved. */
   approved: number;
   category: string;
-  /** Files the automatic check failed. */
+  /** Files the quality check failed. */
   failed: number;
-  /** Files that failed the automatic check and were approved in a post anyway. */
+  /** Files that failed the quality check and were approved in a post anyway. */
   failedThenApproved: number;
   /** `failedThenApproved` of `failed`: the check's false alarms, 0 to 1. */
   failedThenApprovedShare: number | null;
   /** `failed` of `checked`, 0 to 1. */
   failedShare: number | null;
-  /** Files the automatic check reached a verdict on. */
+  /**
+   * Files the quality check reached a verdict on. Since v0.3.43 it looks at a
+   * generated video when a post with it is scheduled or sent for approval, so
+   * most videos are never checked; before, it looked at each finished video.
+   */
   checked: number;
   generated: number;
   /** Files the same person made again from the same brief within a day of seeing them. */
@@ -36,7 +40,7 @@ export interface IOutputQualityMediaWeek {
 
 export interface IOutputQualityFailureReason {
   category: string;
-  /** The automatic check that failed, such as `black_frames`. */
+  /** The quality check that failed, such as `black_frames`. */
   check: string;
   files: number;
 }

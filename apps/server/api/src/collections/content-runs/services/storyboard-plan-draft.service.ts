@@ -14,12 +14,12 @@ import {
   assembleStoryboardDraft,
   buildStoryboardDraftMessages,
   fitStoryboardSectionLabels,
-  STORYBOARD_MIN_SHOTS,
   type StoryboardDraftActor,
   StoryboardDraftOutputError,
   type StoryboardDraftRequest,
   storyboardDraftOutputSchema,
   storyboardMaxShots,
+  storyboardShotCountRule,
 } from '@api/collections/content-runs/services/storyboard-plan-draft';
 import {
   assembleStoryboardSlideshowDraft,
@@ -131,14 +131,17 @@ export class StoryboardPlanDraftService {
    * something that cannot be a plan, so the caller never saves a partial result.
    */
   async draft(request: StoryboardDraftRequest): Promise<StoryboardDraftResult> {
-    if (
-      storyboardMaxShots(
-        request.model.supportedDurationsSeconds,
-        request.runtimeBudgetSeconds,
-      ) < STORYBOARD_MIN_SHOTS
-    )
+    const maxShots = storyboardMaxShots(
+      request.model.supportedDurationsSeconds,
+      request.runtimeBudgetSeconds,
+    );
+    if (maxShots < 1)
       throw new ConflictException(
-        'The runtime budget is too short for two shots with the selected video model. Increase the runtime budget.',
+        'The runtime budget is too short for one shot with the selected video model. Increase the runtime budget.',
+      );
+    if (request.shotCount !== undefined && request.shotCount > maxShots)
+      throw new ConflictException(
+        `${request.shotCount} shots do not fit: at most ${maxShots} fit the ${request.runtimeBudgetSeconds} second runtime budget with the selected video model. Ask for fewer shots or increase the runtime budget.`,
       );
     const { notice, text: harnessBrief } =
       await this.resolveHarnessBrief(request);
@@ -177,7 +180,7 @@ export class StoryboardPlanDraftService {
         return await parseDraft([
           ...messages,
           {
-            content: `Your previous response did not match the required JSON schema (ensure shots has at least ${STORYBOARD_MIN_SHOTS} items and all required fields are valid). Return a complete, valid JSON object.`,
+            content: `Your previous response did not match the required JSON schema (return ${storyboardShotCountRule(request)}, with all required fields valid). Return a complete, valid JSON object.`,
             role: 'user',
           },
         ]);

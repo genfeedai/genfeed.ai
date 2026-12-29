@@ -150,6 +150,13 @@ export const ACTIVITY_ALERT_POLICIES = {
     severity: 'warning',
     topic: 'publishing.status',
   },
+  // The free check found something in a post that has not gone out yet. The
+  // post still goes out, so this is the bell only.
+  [ActivityKey.POST_CHECK_FOUND]: {
+    recipients: [{ channels: ['in_app'], recipient: 'actor' }],
+    severity: 'warning',
+    topic: 'publishing.status',
+  },
   // A channel that lost its connection stops every post scheduled on it, so
   // the owner is told off screen as well.
   [ActivityKey.SOCIAL_INTEGRATION_DISCONNECTED]: {

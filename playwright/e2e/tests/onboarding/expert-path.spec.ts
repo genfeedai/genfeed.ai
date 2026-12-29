@@ -52,13 +52,19 @@ test.describe('Expert Path Onboarding', () => {
     await expertOnboardingPage
       .getByRole('button', { name: 'Continue', exact: true })
       .click();
-    // A paid member goes from the drafts straight to the channels, and the
-    // desktop step shows on Mac browsers only.
+    // A paid member goes from the drafts straight to the channels, then to the
+    // publish step.
     for (const platform of ['instagram', 'tiktok', 'twitter', 'linkedin']) {
       await expect(
         expertOnboardingPage.getByTestId(`connect-row-${platform}`),
       ).toBeVisible();
     }
+    await expertOnboardingPage
+      .getByRole('button', { name: 'Skip', exact: true })
+      .click();
+    await expect(
+      expertOnboardingPage.getByTestId('onboarding-publish-twitter'),
+    ).toContainText('Round 1 twitter draft');
     await expertOnboardingPage
       .getByRole('button', { name: 'Finish', exact: true })
       .click();

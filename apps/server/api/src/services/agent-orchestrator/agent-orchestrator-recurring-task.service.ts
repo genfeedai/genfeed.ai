@@ -44,6 +44,11 @@ import { Injectable, Optional } from '@nestjs/common';
 const RECURRING_CADENCE_PATTERN =
   /\b(?:every|each)\s+(?:day|week|month|weekday|morning|afternoon|evening|night)\b/;
 const CONTENT_TYPE_WORD_PATTERN = /(image|video|post|newsletter)/;
+// "Hire an agent", "create an X content agent": the person wants an agent with
+// its own limits, which save_content_agent makes, not a scheduled workflow.
+const CONTENT_AGENT_SETUP_PATTERN =
+  /\bcontent[\s_]agents?\b|_content_agent\b|\b(?:hire|create|make|build|add|set up|want|need)\s+(?:me\s+)?(?:an?|another)\s+(?:[\w.-]+\s+){0,3}agent\b/i;
+const CONTENT_AGENT_SETUP_LOOKBACK = 20;
 const PLATFORM_WORD_PATTERN =
   /\b(instagram|tiktok|linkedin|x|twitter|facebook)\b/;
 const CREATE_WORD_PATTERN = /\bcreate\b/gi;
@@ -381,6 +386,9 @@ export class AgentOrchestratorRecurringTaskService {
     if (!activeDraft && !isRecurringIntent) {
       return null;
     }
+    if (!activeDraft && (await this.isContentAgentSetup(params))) {
+      return null;
+    }
 
     const defaultTimezone = await this.resolveOrganizationTimezone(
       params.context.organizationId,
@@ -629,6 +637,32 @@ export class AgentOrchestratorRecurringTaskService {
     }
 
     return resumeCursor as RecurringTaskResumeCursor;
+  }
+
+  /**
+   * A cadence such as "a daily post" also answers "how often?" while an agent
+   * is being set up, so the earlier messages of the person count too.
+   */
+  private async isContentAgentSetup(params: {
+    context: AgentChatContext;
+    requestContent: string;
+    threadId: string;
+  }): Promise<boolean> {
+    if (CONTENT_AGENT_SETUP_PATTERN.test(params.requestContent)) {
+      return true;
+    }
+
+    const messages = await this.agentMessagesService.getRecentMessages(
+      params.threadId,
+      CONTENT_AGENT_SETUP_LOOKBACK,
+      params.context.organizationId,
+    );
+
+    return messages.some(
+      (message) =>
+        message.role === AgentMessageRole.USER &&
+        CONTENT_AGENT_SETUP_PATTERN.test(message.content ?? ''),
+    );
   }
 
   private isRecurringTaskIntent(content: string): boolean {

@@ -1,331 +1,389 @@
-vi.mock('node:fs', () => ({
-  statSync: vi.fn().mockReturnValue({ size: 4096 }),
-}));
-vi.mock('node:fs/promises', () => ({
-  rm: vi.fn().mockResolvedValue(undefined),
-}));
-
-import { rm } from 'node:fs/promises';
+import { writeFileSync } from 'node:fs';
+import type { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import { BRANDED_AVATAR_RENDER_FIXTURE } from '@files/services/remotion/fixtures/branded-avatar.fixture';
 import { RemotionRenderJobService } from '@files/services/remotion/remotion-render-job.service';
-import { EditorRenderCancelledError } from '@files/services/remotion/remotion-renderer.service';
+import {
+  EditorRenderCancelledError,
+  type RemotionRendererService,
+} from '@files/services/remotion/remotion-renderer.service';
 import type { VideoJobData } from '@files/shared/interfaces/job.interface';
-import { EDITOR_RENDERER_VERSION } from '@genfeedai/contracts/interfaces';
+import {
+  createMediaWorld,
+  createVideoJob,
+  type MediaWorld,
+} from '@files/shared/testing/media-world.testing';
+import {
+  EDITOR_RENDER_PUBLIC_MESSAGES,
+  EDITOR_RENDERER_VERSION,
+  type IEditorRenderCorrelation,
+  type IEditorRenderJobParams,
+} from '@genfeedai/contracts/interfaces';
 import { FILE_JOB_TYPES as JOB_TYPES } from '@genfeedai/contracts/queue';
+import { asConfigService } from '@libs/config/config.mock';
 import type { Job } from 'bullmq';
 
-describe('RemotionRenderJobService', () => {
-  const ffmpegService = {
-    inspectVideoQa: vi.fn().mockResolvedValue({
-      decodeOk: true,
-      detectLog: '',
-      loudnessLog: null,
-      endFrameSsim: null,
-      probeJson: JSON.stringify({
-        format: { duration: '10' },
-        streams: [
-          {
-            codec_type: 'video',
-            width: 1080,
-            height: 1920,
-            avg_frame_rate: '30/1',
-          },
-        ],
-      }),
-    }),
-    cleanupTempFiles: vi.fn(),
-    getTempPath: vi.fn().mockReturnValue('/tmp/editor-render-output'),
-  };
-  const remotionRendererService = {
-    render: vi.fn().mockImplementation(async (_params, _output, onProgress) => {
-      onProgress(0.5);
-    }),
-  };
-  const s3Service = {
-    generateS3Key: vi.fn().mockReturnValue('videos/output-123.mp4'),
-    getPublicUrl: vi
-      .fn()
-      .mockReturnValue('https://cdn.example.com/videos/output-123.mp4'),
-    uploadFile: vi.fn().mockResolvedValue(undefined),
-    getPresignedDownloadUrlForStoredKey: vi
-      .fn()
-      .mockImplementation(
-        async (key: string) =>
-          `https://s3.example/${encodeURIComponent(key)}?Signature=fresh`,
-      ),
-  };
-  const webSocketService = {
-    emitError: vi.fn(),
-    emitProgress: vi.fn(),
-    emitSuccess: vi.fn(),
-  };
-  const completionPublisher = { publish: vi.fn().mockResolvedValue(undefined) };
-  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
-  const configService = { ingredientsEndpoint: 'https://cdn.example.com' };
+const CORRELATION: IEditorRenderCorrelation = {
+  ingredientId: 'output-123',
+  jobId: 'job-123',
+  metadataId: 'metadata-123',
+  projectId: 'project-123',
+  room: 'user-room',
+  userId: 'auth-user',
+};
+const SOURCE_KEY = 'ingredients/videos/raw%2Fsource?#.mp4';
+const SIGNED_URL = `https://signed.test/${encodeURIComponent(SOURCE_KEY)}?expires=900`;
 
-  const data = {
-    createdAt: new Date(),
-    id: 'job-data-123',
-    ingredientId: 'output-123',
-    metadata: { websocketUrl: '/videos/output-123' },
-    organizationId: 'org-123',
-    params: {
-      ...BRANDED_AVATAR_RENDER_FIXTURE,
-      editorRender: {
-        ingredientId: 'output-123',
-        jobId: 'job-123',
-        metadataId: 'metadata-123',
-        projectId: 'project-123',
-        room: 'user-room',
-        userId: 'auth-user',
+/** ffprobe and signal analysis of a file that matches the fixture's settings. */
+const CLEAN_INSPECTION = {
+  decodeOk: true,
+  detectLog: '',
+  endFrameSsim: null,
+  loudnessLog: null,
+  probeJson: JSON.stringify({
+    format: { duration: '10' },
+    streams: [
+      {
+        avg_frame_rate: '30/1',
+        codec_type: 'video',
+        height: 1920,
+        width: 1080,
       },
-    },
-    room: 'user-room',
-    type: JOB_TYPES.RENDER_EDITOR_COMPOSITION,
-    userId: 'database-user',
-  } as unknown as VideoJobData;
+    ],
+  }),
+};
 
-  const makeJob = (attemptsMade = 1): Job<VideoJobData> =>
-    ({
-      attemptsMade,
-      data: {
-        ...data,
-        params: {
-          ...data.params,
-          assetManifest: (data.params.assetManifest ?? []).map((asset) => ({
-            ...asset,
-          })),
+describe('RemotionRenderJobService', () => {
+  let world: MediaWorld;
+  /** The compositions the renderer was given. */
+  let rendered: IEditorRenderJobParams[];
+  let renderError: Error | undefined;
+  let isInspectionAvailable: boolean;
+  let savedProgress: unknown[];
+
+  const createService = (isAuthorizedMediaDeliveryEnabled = false) => {
+    const { completions, ffmpeg, logger, s3, websocket } = world.services;
+    return new RemotionRenderJobService(
+      asConfigService({
+        ingredientsEndpoint: 'https://cdn.example.com',
+        isAuthorizedMediaDeliveryEnabled,
+      }),
+      Object.assign(ffmpeg, {
+        inspectVideoQa: async () => {
+          if (!isInspectionAvailable) throw new Error('no ffprobe');
+          return CLEAN_INSPECTION;
+        },
+      } satisfies Partial<FFmpegService>),
+      {
+        render: async (
+          params: IEditorRenderJobParams,
+          outputPath: string,
+          onProgress: (progress: number) => void,
+        ) => {
+          rendered.push(params);
+          onProgress(0.5);
+          writeFileSync(outputPath, 'composition');
+          if (renderError) throw renderError;
+        },
+      } as unknown as RemotionRendererService,
+      s3,
+      websocket,
+      completions,
+      logger,
+    );
+  };
+
+  const createJob = (
+    params: VideoJobData['params'] = {},
+    attemptsMade = 0,
+  ): Job<VideoJobData> =>
+    Object.assign(
+      createVideoJob(
+        JOB_TYPES.RENDER_EDITOR_COMPOSITION,
+        {
+          ...structuredClone(BRANDED_AVATAR_RENDER_FIXTURE),
+          editorRender: CORRELATION,
+          ...params,
+        } as VideoJobData['params'],
+        { attemptsMade },
+      ),
+      {
+        opts: { attempts: 2 },
+        updateProgress: async (progress: unknown) => {
+          savedProgress.push(progress);
         },
       },
-      id: 'job-123',
-      name: JOB_TYPES.RENDER_EDITOR_COMPOSITION,
-      opts: { attempts: 2 },
-      updateData: vi.fn().mockResolvedValue(undefined),
-      updateProgress: vi.fn().mockResolvedValue(undefined),
-    }) as unknown as Job<VideoJobData>;
-
-  const makeService = (isAuthorizedMediaDeliveryEnabled = false) =>
-    new RemotionRenderJobService(
-      { ...configService, isAuthorizedMediaDeliveryEnabled } as never,
-      ffmpegService as never,
-      remotionRendererService as never,
-      s3Service as never,
-      webSocketService as never,
-      completionPublisher as never,
-      logger as never,
     );
+  const keyOf = (job: Job<VideoJobData>) =>
+    `ingredients/videos/${job.data.ingredientId}`;
+  const filesLeft = (job: Job<VideoJobData>) =>
+    world.filesLeft('editor-render', `${job.data.ingredientId}-${job.id}`);
+  /** Stored keys for every clip of the fixture, as the API resolves them. */
+  const editorSourceStorageKeys = Object.fromEntries(
+    BRANDED_AVATAR_RENDER_FIXTURE.assetManifest.map(({ clipId }) => [
+      clipId,
+      SOURCE_KEY,
+    ]),
+  );
+
+  beforeEach(() => {
+    world = createMediaWorld();
+    rendered = [];
+    renderError = undefined;
+    isInspectionAvailable = true;
+    savedProgress = [];
+  });
 
   afterEach(() => {
-    vi.clearAllMocks();
-    remotionRendererService.render.mockImplementation(
-      async (_params, _output, onProgress) => {
-        onProgress(0.5);
-      },
-    );
+    world.removeTempDirectories();
   });
 
-  it('allocates an unrelated object token and returns the actual stored render key when activated', async () => {
-    s3Service.uploadFile.mockResolvedValueOnce({
-      Key: 'ingredients/videos/actual-render-object',
-    });
-    const job = makeJob();
-    job.data.params.editorSourceStorageKeys = Object.fromEntries(
-      (job.data.params.assetManifest ?? []).map((asset) => [
-        asset.clipId,
-        'ingredients/videos/canonical-source.mp4',
-      ]),
-    );
-    const result = await makeService(true).process(job);
-    expect(s3Service.generateS3Key).toHaveBeenCalledWith(
-      'videos',
-      expect.stringMatching(/^[a-f0-9-]{36}$/),
-    );
-    expect(result.s3Key).toBe('ingredients/videos/actual-render-object');
-    expect(webSocketService.emitSuccess).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.objectContaining({ s3Key: result.s3Key }),
-      expect.any(String),
-      expect.any(String),
-    );
-  });
+  it('stores the rendered video and returns what the project needs to know', async () => {
+    const job = createJob();
+    const key = keyOf(job);
 
-  it('renders, uploads, reports progress, and returns durable metadata', async () => {
-    const job = makeJob();
+    const result = await createService().process(job);
 
-    const result = await makeService().process(job);
-
-    expect(remotionRendererService.render).toHaveBeenCalledWith(
-      expect.objectContaining({ rendererVersion: EDITOR_RENDERER_VERSION }),
-      '/tmp/editor-render-output/composition.mp4',
-      expect.any(Function),
-      'job-123',
-    );
-    expect(job.updateProgress).toHaveBeenCalledWith(50);
-    expect(s3Service.uploadFile).toHaveBeenCalledWith(
-      'videos/output-123.mp4',
-      '/tmp/editor-render-output/composition.mp4',
-      'video/mp4',
-    );
+    expect(world.storedFiles()).toEqual({ [key]: 'composition' });
+    expect(world.storedType(key)).toBe('video/mp4');
     expect(result).toEqual({
-      qualityAssessment: expect.objectContaining({
-        state: 'evaluated',
-        report: expect.objectContaining({ passed: true, durationSeconds: 10 }),
-      }),
       durationFrames: 300,
       durationSeconds: 10,
       fps: 30,
       height: 1920,
+      qualityAssessment: {
+        checkedAt: expect.any(String),
+        report: expect.objectContaining({ durationSeconds: 10, passed: true }),
+        state: 'evaluated',
+      },
       rendererVersion: EDITOR_RENDERER_VERSION,
-      s3Key: 'videos/output-123.mp4',
-      size: 4096,
+      s3Key: key,
+      size: 'composition'.length,
       success: true,
-      url: 'https://cdn.example.com/videos/output-123.mp4',
+      url: `https://cdn.test/${key}`,
       width: 1080,
     });
-    expect(rm).toHaveBeenCalledWith('/tmp/editor-render-output', {
-      force: true,
-      recursive: true,
-    });
+    expect(filesLeft(job)).toEqual([]);
   });
 
-  it('keeps a successful render explicitly unassessed when technical inspection is unavailable', async () => {
-    ffmpegService.inspectVideoQa.mockRejectedValueOnce(
-      new Error('inspection unavailable'),
-    );
-    const result = await makeService().process(makeJob());
-    expect(result.success).toBe(true);
-    expect(result.qualityAssessment).toMatchObject({
-      state: 'unavailable',
-      reason: 'signal_inspection_unavailable',
-    });
-  });
+  it('reports progress and the finished file to the browser and to the API', async () => {
+    const job = createJob();
+    const key = keyOf(job);
 
-  it('queues the completed event with the render result', async () => {
-    await makeService().process(makeJob());
+    const result = await createService().process(job);
 
-    expect(completionPublisher.publish).toHaveBeenCalledWith(
-      expect.objectContaining({
-        result: expect.objectContaining({
-          s3Key: 'videos/output-123.mp4',
-        }),
+    expect(savedProgress).toEqual([50]);
+    expect(world.noticesOf('progress')).toMatchObject([
+      { message: { percent: 50 }, room: 'room-1', userId: 'user-1' },
+    ]);
+    expect(world.noticesOf('success')).toMatchObject([
+      {
+        message: {
+          ingredientId: job.data.ingredientId,
+          s3Key: key,
+          url: `https://cdn.test/${key}`,
+        },
+        path: job.data.metadata.websocketUrl,
+        room: 'room-1',
+        userId: 'user-1',
+      },
+    ]);
+    expect(world.completions).toEqual([
+      {
+        editorRender: CORRELATION,
+        ingredientId: job.data.ingredientId,
+        organizationId: 'org-1',
+        result,
         status: 'completed',
-      }),
-    );
+        timestamp: expect.any(String),
+        userId: 'user-1',
+      },
+    ]);
+  });
+
+  it('tells nobody about a render whose caller polls the job', async () => {
+    const job = createJob({ isPersistedOutputOnly: true });
+
+    await expect(createService().process(job)).resolves.toMatchObject({
+      s3Key: keyOf(job),
+      success: true,
+    });
+
+    expect(savedProgress).toEqual([50]);
+    expect(world.noticesOf('progress')).toEqual([]);
+    expect(world.noticesOf('success')).toEqual([]);
+    expect(world.completions).toEqual([]);
+  });
+
+  it('delivers a render that could not be inspected, marked as unassessed', async () => {
+    isInspectionAvailable = false;
+
+    const result = await createService().process(createJob());
+
+    expect(result).toMatchObject({
+      qualityAssessment: {
+        reason: 'signal_inspection_unavailable',
+        state: 'unavailable',
+      },
+      success: true,
+    });
   });
 
   it('fails a finished render whose event was not stored, so it runs again', async () => {
-    completionPublisher.publish.mockRejectedValueOnce(
-      new Error('Redis is down'),
-    );
+    world.fail('completion queue', 'Redis is down');
 
-    await expect(makeService().process(makeJob(0))).rejects.toThrow(
+    await expect(createService().process(createJob())).rejects.toThrow(
       'Redis is down',
     );
   });
 
-  it('publishes a failed terminal event and removes temporary output', async () => {
-    remotionRendererService.render.mockRejectedValueOnce(
-      new Error('renderer failed'),
-    );
+  it('says nothing about a failure that will be retried', async () => {
+    renderError = new Error('renderer failed');
+    const job = createJob();
 
-    await expect(makeService().process(makeJob())).rejects.toThrow(
+    await expect(createService().process(job)).rejects.toThrow(
       'renderer failed',
     );
 
-    expect(webSocketService.emitError).toHaveBeenCalled();
-    expect(completionPublisher.publish).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'failed' }),
-    );
-    expect(rm).toHaveBeenCalledWith('/tmp/editor-render-output', {
-      force: true,
-      recursive: true,
-    });
+    expect(world.noticesOf('error')).toEqual([]);
+    expect(world.completions).toEqual([]);
+    expect(filesLeft(job)).toEqual([]);
   });
 
-  it('leaves a retryable first-attempt failure non-terminal', async () => {
-    remotionRendererService.render.mockRejectedValueOnce(
-      new Error('transient renderer failure'),
+  it('reports the failure of the last attempt in words for the user', async () => {
+    renderError = new Error('renderer failed');
+    const job = createJob({}, 1);
+
+    await expect(createService().process(job)).rejects.toThrow(
+      'renderer failed',
     );
 
-    await expect(makeService().process(makeJob(0))).rejects.toThrow(
-      'transient renderer failure',
-    );
-
-    expect(webSocketService.emitError).not.toHaveBeenCalled();
-    expect(completionPublisher.publish).not.toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'failed' }),
-    );
+    expect(world.storedFiles()).toEqual({});
+    expect(filesLeft(job)).toEqual([]);
+    expect(world.noticesOf('error')).toMatchObject([
+      { message: EDITOR_RENDER_PUBLIC_MESSAGES.renderer_failed },
+    ]);
+    expect(world.completions).toMatchObject([
+      {
+        editorRender: CORRELATION,
+        error: EDITOR_RENDER_PUBLIC_MESSAGES.renderer_failed,
+        ingredientId: job.data.ingredientId,
+        status: 'failed',
+        terminalAttempt: 2,
+        terminalReason: 'renderer_failed',
+      },
+    ]);
   });
 
-  it('publishes cancellation as an explicit non-retryable terminal reason', async () => {
-    remotionRendererService.render.mockRejectedValueOnce(
-      new EditorRenderCancelledError(),
-    );
+  it('leaves no unhandled rejection while it removes the files of a failed render', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    renderError = new Error('renderer failed');
 
-    await expect(makeService().process(makeJob(0))).rejects.toMatchObject({
+    try {
+      await expect(createService().process(createJob())).rejects.toThrow(
+        'renderer failed',
+      );
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
+  it('ends a render cancelled half way at once, without a retry', async () => {
+    renderError = new EditorRenderCancelledError();
+
+    await expect(createService().process(createJob())).rejects.toMatchObject({
       name: 'UnrecoverableError',
     });
-    expect(completionPublisher.publish).toHaveBeenCalledWith(
-      expect.objectContaining({
-        status: 'failed',
-        terminalReason: 'cancelled',
-      }),
-    );
+
+    expect(world.completions).toMatchObject([
+      { status: 'failed', terminalAttempt: 1, terminalReason: 'cancelled' },
+    ]);
   });
 
-  it('rejects an unapproved asset origin before renderer execution', async () => {
-    const job = makeJob(0);
-    const manifest = job.data.params.assetManifest;
-    if (!manifest)
-      throw new Error('the render fixture carries an asset manifest');
-    manifest[0] = {
-      ...manifest[0],
-      ingredientUrl: 'https://attacker.example/video.mp4',
-    };
+  it('does not start a render that was cancelled in the queue', async () => {
+    const job = createJob({
+      editorRender: {
+        ...CORRELATION,
+        cancelRequestedAt: '2026-01-01T00:00:00.000Z',
+      },
+    });
 
-    await expect(makeService().process(job)).rejects.toMatchObject({
+    await expect(createService().process(job)).rejects.toMatchObject({
+      name: 'UnrecoverableError',
+    });
+
+    expect(rendered).toEqual([]);
+    expect(world.completions).toMatchObject([{ terminalReason: 'cancelled' }]);
+  });
+
+  it('refuses an asset from another origin before it renders', async () => {
+    const [avatar, ...others] = BRANDED_AVATAR_RENDER_FIXTURE.assetManifest;
+    const job = createJob({
+      assetManifest: [
+        { ...avatar, ingredientUrl: 'https://attacker.example/video.mp4' },
+        ...others,
+      ],
+    });
+
+    await expect(createService().process(job)).rejects.toMatchObject({
       message: expect.stringContaining('asset origin is not approved'),
       name: 'UnrecoverableError',
     });
-    expect(remotionRendererService.render).not.toHaveBeenCalled();
-    expect(completionPublisher.publish).toHaveBeenCalledWith(
-      expect.objectContaining({
-        status: 'failed',
-        terminalReason: 'asset_unavailable',
-      }),
-    );
+
+    expect(rendered).toEqual([]);
+    expect(world.completions).toMatchObject([
+      { status: 'failed', terminalReason: 'asset_unavailable' },
+    ]);
   });
 
-  it('hydrates source keys per attempt without mutating persisted queue snapshots', async () => {
-    const job = makeJob();
-    const key = 'ingredients/videos/raw%2Fsource?#.mp4';
-    job.data.params.editorSourceStorageKeys = Object.fromEntries(
-      (job.data.params.assetManifest ?? []).map((asset) => [asset.clipId, key]),
-    );
-    const before = JSON.stringify(job.data);
-    s3Service.uploadFile.mockResolvedValueOnce({
-      Key: 'ingredients/videos/random-output.mp4',
+  describe('authorized media delivery', () => {
+    it('stores under a random name and reports the key the file really has', async () => {
+      const service = createService(true);
+
+      const { s3Key } = await service.process(
+        createJob({ editorSourceStorageKeys }),
+      );
+      expect(s3Key).toMatch(/^ingredients\/videos\/[a-f0-9-]{36}$/);
+
+      world.storedAs = 'ingredients/videos/actual-render-object';
+      const renamed = await service.process(
+        createJob({ editorSourceStorageKeys }),
+      );
+      expect(renamed.s3Key).toBe(world.storedAs);
+      expect(world.noticesOf('success').at(-1)).toMatchObject({
+        message: { s3Key: world.storedAs },
+      });
     });
-    await makeService(true).process(job);
-    expect(s3Service.getPresignedDownloadUrlForStoredKey).toHaveBeenCalledWith(
-      key,
-      900,
-    );
-    const hydrated = remotionRendererService.render.mock.calls[0][0];
-    expect(hydrated.assetManifest[0].ingredientUrl).toContain(
-      'Signature=fresh',
-    );
-    expect(hydrated.snapshot.tracks[0].clips[0].ingredientUrl).toBe(
-      hydrated.assetManifest[0].ingredientUrl,
-    );
-    expect(JSON.stringify(job.data)).toBe(before);
-  });
 
-  it('does not render or upload when an enabled source has no canonical key', async () => {
-    await expect(makeService(true).process(makeJob())).rejects.toThrow(
-      'canonical stored key',
-    );
-    expect(remotionRendererService.render).not.toHaveBeenCalled();
-    expect(s3Service.uploadFile).not.toHaveBeenCalled();
+    it('renders from fresh links that are never written to the queued job', async () => {
+      const job = createJob({ editorSourceStorageKeys });
+      const queued = structuredClone(job.data);
+
+      await createService(true).process(job);
+
+      const [{ assetManifest, snapshot }] = rendered;
+      expect(assetManifest.map((asset) => asset.ingredientUrl)).toEqual([
+        SIGNED_URL,
+        SIGNED_URL,
+        SIGNED_URL,
+      ]);
+      expect(
+        snapshot.tracks.map((track) =>
+          track.clips.map((clip) => clip.ingredientUrl),
+        ),
+      ).toEqual([[SIGNED_URL], [SIGNED_URL], ['', ''], [SIGNED_URL]]);
+      expect(job.data).toEqual(queued);
+    });
+
+    it('neither renders nor stores a source without a stored key', async () => {
+      await expect(createService(true).process(createJob())).rejects.toThrow(
+        'canonical stored key',
+      );
+
+      expect(rendered).toEqual([]);
+      expect(world.storedFiles()).toEqual({});
+    });
   });
 });

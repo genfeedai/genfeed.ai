@@ -10,6 +10,7 @@ import { FilesProcessingController } from '@files/controllers/files-processing.c
 import { FilesStorageController } from '@files/controllers/files-storage.controller';
 import { FilesTrendPlaybackController } from '@files/controllers/files-trend-playback.controller';
 import { FilesVideoComposeController } from '@files/controllers/files-video-compose.controller';
+import { FilesVideoQaController } from '@files/controllers/files-video-qa.controller';
 import { FilesWatermarkExportController } from '@files/controllers/files-watermark-export.controller';
 import { CronModule } from '@files/cron/cron.module';
 import { QueuesModule } from '@files/queues/queues.module';
@@ -28,6 +29,7 @@ import { Module } from '@nestjs/common';
     FilesAudioOverlayController,
     FilesProcessingController,
     FilesVideoComposeController,
+    FilesVideoQaController,
     FilesStorageController,
     FilesPresignedRefreshController,
     FilesTrendPlaybackController,

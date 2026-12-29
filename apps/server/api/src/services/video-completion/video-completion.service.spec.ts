@@ -1,473 +1,424 @@
-import { RawCutClipCompletionService } from '@api/collections/clipper-projects/services/raw-cut-clip-completion.service';
+import type { RawCutClipCompletionService } from '@api/collections/clipper-projects/services/raw-cut-clip-completion.service';
 import { EditorProjectsService } from '@api/collections/editor-projects/editor-projects.service';
 import { INGREDIENT_PROCESSING_TIMEOUT_ERROR } from '@api/collections/ingredients/constants/processing-timeout.constants';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
+import type { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
+import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { CacheService } from '@api/services/cache/cache.service';
+import type { CacheClientService } from '@api/services/cache/cache-client.service';
+import type { CacheTagsService } from '@api/services/cache/cache-tags.service';
+import { channelVideoActionId } from '@api/services/channel-video/channel-video.constants';
 import { ChannelVideoCompletionService } from '@api/services/channel-video/channel-video-completion.service';
-import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
+import type { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
+import type { MediaReadinessService } from '@api/services/media-readiness/media-readiness.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import {
   type VideoCompletionEvent,
   VideoCompletionService,
 } from '@api/services/video-completion/video-completion.service';
 import { GenerationEventWebhookService } from '@api/services/webhook-client/generation-event-webhook.service';
-import { createIngredientDocumentFixture } from '@api-test/fixtures/ingredient-document.fixture';
-import { ingredientRowWorld } from '@api-test/fixtures/ingredient-row.world';
-import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
-import { IngredientStatus, Status } from '@genfeedai/contracts';
+import type { WebhookDispatchService } from '@api/services/webhook-client/webhook-dispatch.service';
+import {
+  createInMemoryPrisma,
+  createInMemoryTables,
+  type Row,
+} from '@api/shared/testing/in-memory-tables';
+import {
+  CredentialPlatform,
+  EditorProjectStatus,
+  IngredientStatus,
+  Status,
+  TargetExecutionState,
+} from '@genfeedai/contracts';
+import { CHANNEL_VIDEO_GENERATION_SOURCE } from '@genfeedai/contracts/constants/channel-video.constant';
 import { EDITOR_RENDERER_VERSION } from '@genfeedai/contracts/interfaces';
-import { testId } from '@helpers/testing/test-id.helper';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ConflictException } from '@nestjs/common';
-import { Test, TestingModule } from '@nestjs/testing';
+import type { ModuleRef } from '@nestjs/core';
+
+vi.unmock('@genfeedai/prisma');
+
+const ORG = '11111111-1111-4111-8111-111111111111';
+const OTHER_ORG = '22222222-2222-4222-8222-222222222222';
+const INGREDIENT = '33333333-3333-4333-8333-333333333333';
+const METADATA = '44444444-4444-4444-8444-444444444444';
+const PROJECT = '55555555-5555-4555-8555-555555555555';
+const COPY = '66666666-6666-4666-8666-666666666666';
+const PARENT = '77777777-7777-4777-8777-777777777777';
+const S3_KEY = 'ingredients/videos/resized.mp4';
+
+const editorRender = {
+  ingredientId: INGREDIENT,
+  jobId: 'job-123',
+  metadataId: METADATA,
+  projectId: PROJECT,
+  room: 'user-auth-user',
+  userId: 'auth-user',
+};
+
+const renderOutput = {
+  durationFrames: 300,
+  durationSeconds: 10,
+  fps: 30,
+  height: 1080,
+  rendererVersion: EDITOR_RENDERER_VERSION,
+  s3Key: 'videos/output.mp4',
+  size: 4096,
+  url: 'https://cdn.example.com/videos/output.mp4',
+  width: 1920,
+};
 
 describe('VideoCompletionService', () => {
   let service: VideoCompletionService;
-  let ingredientsService: vi.Mocked<IngredientsService>;
-  let metadataService: vi.Mocked<MetadataService>;
-  let editorProjectsService: {
-    findRenderingProjects: ReturnType<typeof vi.fn>;
-    markAsCancelled: ReturnType<typeof vi.fn>;
-    markAsCompleted: ReturnType<typeof vi.fn>;
-    markAsFailed: ReturnType<typeof vi.fn>;
-    readRenderProvenance: ReturnType<typeof vi.fn>;
-  };
-  let fileQueueService: {
-    cancelEditorRender: ReturnType<typeof vi.fn>;
-    getJobStatus: ReturnType<typeof vi.fn>;
-  };
-  let notificationsPublisher: {
-    publishMediaFailed: ReturnType<typeof vi.fn>;
-    publishVideoComplete: ReturnType<typeof vi.fn>;
-  };
-  let channelVideoCompletionService: {
-    handleCompletion: ReturnType<typeof vi.fn>;
-  };
-  let rawCutClipCompletionService: {
-    handleCompletion: ReturnType<typeof vi.fn>;
-    reconcileActiveClips: ReturnType<typeof vi.fn>;
-  };
-  let generationEventWebhookService: {
-    emitGenerationCompleted: ReturnType<typeof vi.fn>;
-    emitGenerationFailed: ReturnType<typeof vi.fn>;
-  };
-  let cacheService: {
-    withLock: ReturnType<typeof vi.fn>;
-  };
+  let tables: ReturnType<typeof createInMemoryTables>;
+  /** Outbound generation webhooks and in-app notifications. */
+  let webhooks: { organizationId: string; payload: Row }[];
+  let published: { channel: string; data: Row }[];
+  /** What the raw-cut clip handler was given. */
+  let rawCut: unknown[];
+  let pausedPosts: Row[];
+  let cancelled: string[];
+  let job: Row;
+  let cancelError: Error | undefined;
+  let databaseError: { error: string; statement: string } | undefined;
+  let locks: Map<string, string>;
 
-  const mockIngredientId = testId('ingredient');
-  const mockUserId = testId('user');
-  const mockOrganizationId = testId('org');
-  const mockMetadataId = testId('metadata');
+  beforeEach(() => {
+    webhooks = [];
+    published = [];
+    rawCut = [];
+    pausedPosts = [];
+    cancelled = [];
+    job = { jobId: 'job-123', state: 'active' };
+    cancelError = undefined;
+    databaseError = undefined;
+    locks = new Map();
+    tables = createInMemoryTables({
+      relations: {
+        ingredient: {
+          metadata: { from: 'metadataId', table: 'metadata', to: 'id' },
+        },
+        post: {
+          ingredientLinks: {
+            from: 'id',
+            isMany: true,
+            table: 'postIngredient',
+            to: 'postId',
+          },
+        },
+      },
+    });
+    const prisma = createInMemoryPrisma(tables, {
+      // Row locks have nothing to lock here.
+      methods: () => ({ $queryRaw: async () => [] }),
+      onQuery: (statement) => {
+        if (databaseError?.statement === statement)
+          throw new Error(databaseError.error);
+      },
+    }) as never;
 
-  const ingredientIdentity = {
-    id: mockIngredientId.toString(),
-    isDeleted: false,
-    organizationId: mockOrganizationId.toString(),
-  };
-  let ingredientRow: Record<string, unknown>;
-
-  beforeEach(async () => {
-    ingredientRow = {
-      ...ingredientIdentity,
+    tables.insert('metadata', { id: METADATA });
+    tables.insert('ingredient', {
       generationError: null,
+      id: INGREDIENT,
+      metadataId: METADATA,
+      organizationId: ORG,
       status: IngredientStatus.PROCESSING,
-    };
-    editorProjectsService = {
-      findRenderingProjects: vi.fn().mockResolvedValue([]),
-      markAsCancelled: vi.fn().mockResolvedValue(undefined),
-      markAsCompleted: vi.fn().mockResolvedValue(undefined),
-      markAsFailed: vi.fn().mockResolvedValue(undefined),
-      readRenderProvenance: vi.fn(),
-    };
-    fileQueueService = {
-      cancelEditorRender: vi.fn().mockResolvedValue(undefined),
-      getJobStatus: vi.fn(),
-    };
-    notificationsPublisher = {
-      publishMediaFailed: vi.fn().mockResolvedValue(undefined),
-      publishVideoComplete: vi.fn().mockResolvedValue(undefined),
-    };
-    channelVideoCompletionService = {
-      handleCompletion: vi.fn().mockResolvedValue(false),
-    };
-    rawCutClipCompletionService = {
-      handleCompletion: vi.fn().mockResolvedValue(false),
-      reconcileActiveClips: vi.fn().mockResolvedValue(undefined),
-    };
-    generationEventWebhookService = {
-      emitGenerationCompleted: vi.fn().mockResolvedValue(undefined),
-      emitGenerationFailed: vi.fn().mockResolvedValue(undefined),
-    };
-    cacheService = {
-      withLock: vi
-        .fn()
-        .mockImplementation(
-          async (_key: string, run: () => Promise<void>) => await run(),
-        ),
-    };
+    });
 
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        VideoCompletionService,
-        {
-          provide: EditorProjectsService,
-          useValue: editorProjectsService,
-        },
-        {
-          provide: FileQueueService,
-          useValue: fileQueueService,
-        },
-        {
-          provide: GenerationEventWebhookService,
-          useValue: generationEventWebhookService,
-        },
-        {
-          provide: IngredientsService,
-          useValue: {
-            findOne: vi.fn(),
-            findOneSelect: delegateFindOneSelect(),
-            patch: vi.fn(ingredientRowWorld(ingredientRow).patch),
-            patchAll: vi.fn(ingredientRowWorld(ingredientRow).patchAll),
-          },
-        },
-        {
-          provide: MetadataService,
-          useValue: {
-            patch: vi.fn(),
-          },
-        },
-        {
-          provide: NotificationsPublisherService,
-          useValue: notificationsPublisher,
-        },
-        {
-          provide: ChannelVideoCompletionService,
-          useValue: channelVideoCompletionService,
-        },
-        {
-          provide: RawCutClipCompletionService,
-          useValue: rawCutClipCompletionService,
-        },
-        {
-          provide: CacheService,
-          useValue: cacheService,
-        },
-        {
-          provide: LoggerService,
-          useValue: {
-            debug: vi.fn(),
-            error: vi.fn(),
-            log: vi.fn(),
-            warn: vi.fn(),
-          },
-        },
-      ],
-    }).compile();
+    const logger = createMockLogger();
+    const moduleRef = {
+      get: (token: unknown) => {
+        if (token === IngredientsService) return ingredients;
+        if (token === MetadataService) return metadata;
+        return {};
+      },
+    } as unknown as ModuleRef;
+    const ingredients = new IngredientsService(prisma, logger, moduleRef);
+    const metadata = new MetadataService(prisma, logger);
 
-    service = module.get<VideoCompletionService>(VideoCompletionService);
-    ingredientsService = module.get(IngredientsService);
-    metadataService = module.get(MetadataService);
-
-    vi.clearAllMocks();
+    service = new VideoCompletionService(
+      new EditorProjectsService(prisma, logger),
+      {
+        cancelEditorRender: async (jobId: string) => {
+          if (cancelError) throw cancelError;
+          cancelled.push(jobId);
+        },
+        getJobStatus: async () => job,
+      } as unknown as FileQueueService,
+      new GenerationEventWebhookService(logger, {
+        dispatch: async (organizationId: string, payload: Row) => {
+          webhooks.push({ organizationId, payload });
+        },
+      } as unknown as WebhookDispatchService),
+      ingredients,
+      metadata,
+      new NotificationsPublisherService(
+        {
+          publish: async (channel: string, data: Row) => {
+            published.push({ channel, data });
+          },
+        } as never,
+        {} as never,
+      ),
+      {
+        handleCompletion: async (event: unknown) => {
+          rawCut.push(event);
+          return false;
+        },
+        reconcileActiveClips: async () => {
+          rawCut.push('reconciled');
+        },
+      } as unknown as RawCutClipCompletionService,
+      new ChannelVideoCompletionService(
+        {
+          record: async () => ({}),
+        } as unknown as ActivityRecorderService,
+        ingredients,
+        {} as MediaReadinessService,
+        metadata,
+        {
+          transition: async (change: Row) => {
+            pausedPosts.push(change);
+            return { kind: 'skipped' };
+          },
+        } as unknown as PostLifecycleService,
+        prisma,
+        logger,
+      ),
+      new CacheService(
+        {
+          instance: {
+            eval: async (
+              _script: string,
+              _keys: number,
+              key: string,
+              token: string,
+            ) => (locks.get(key) === token && locks.delete(key) ? 1 : 0),
+            set: async (key: string, token: string) => {
+              if (locks.has(key)) return null;
+              locks.set(key, token);
+              return 'OK';
+            },
+          },
+          isReady: true,
+        } as unknown as CacheClientService,
+        {} as CacheTagsService,
+        logger,
+      ),
+      logger,
+    );
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
+  const row = (table: string, id: string) =>
+    tables.table(table).find((candidate) => candidate.id === id) as Row;
+  const ingredient = () => row('ingredient', INGREDIENT);
+  const project = () => row('editorProject', PROJECT).config as Row;
+  const failure = () => (project().renderExport as Row).failure;
+  const deliver = (
+    event: Pick<VideoCompletionEvent, 'status'> & Partial<VideoCompletionEvent>,
+  ) =>
+    service.handleVideoCompletion({
+      ingredientId: INGREDIENT,
+      organizationId: ORG,
+      timestamp: new Date().toISOString(),
+      ...event,
+    });
+  const seedProject = (
+    status = EditorProjectStatus.RENDERING,
+    queuedAt = new Date().toISOString(),
+  ) =>
+    tables.insert('editorProject', {
+      config: { renderExport: { job: editorRender, queuedAt }, status },
+      id: PROJECT,
+      organizationId: ORG,
+    });
+  const anHourAgo = () => new Date(Date.now() - 60 * 60 * 1000).toISOString();
 
-  describe('handleVideoCompletion', () => {
-    it('atomically completes an editor render from its durable event', async () => {
-      const editorRender = {
-        userId: 'auth-user',
-        ingredientId: mockIngredientId,
-        jobId: 'job-123',
-        metadataId: 'metadata-123',
-        projectId: 'project-123',
-        room: 'user-auth-user',
-      };
-      const output = {
-        durationFrames: 300,
-        durationSeconds: 10,
-        fps: 30,
-        height: 1080,
-        rendererVersion: EDITOR_RENDERER_VERSION,
-        s3Key: 'videos/output.mp4',
-        size: 4096,
-        url: 'https://cdn.example.com/videos/output.mp4',
-        width: 1920,
-      };
-
-      await service.handleVideoCompletion({
+  describe('a finished editor render', () => {
+    const complete = () =>
+      deliver({
         editorRender,
-        ingredientId: mockIngredientId,
-        organizationId: mockOrganizationId,
-        result: output,
+        result: renderOutput,
         status: Status.COMPLETED,
-        timestamp: new Date().toISOString(),
       });
 
-      expect(editorProjectsService.markAsCompleted).toHaveBeenCalledWith(
-        'project-123',
-        mockIngredientId,
-        output,
-        'job-123',
-      );
-      expect(metadataService.patch).toHaveBeenCalledWith('metadata-123', {
+    const expectCompleted = () => {
+      expect(ingredient()).toMatchObject({
+        s3Key: 'videos/output.mp4',
+        status: IngredientStatus.GENERATED,
+      });
+      expect(row('metadata', METADATA)).toMatchObject({
         duration: 10,
         height: 1080,
         label: 'Editor Render',
         size: 4096,
         width: 1920,
       });
-      expect(notificationsPublisher.publishVideoComplete).toHaveBeenCalled();
+      expect(project().status).toBe(EditorProjectStatus.COMPLETED);
+      expect(row('editorProject', PROJECT).renderedVideoId).toBe(INGREDIENT);
+      expect(published).toHaveLength(1);
+    };
+
+    it('saves the output, completes the project and tells the user', async () => {
+      seedProject();
+
+      await complete();
+
+      expectCompleted();
     });
 
-    it('marks a late output failed when cancellation wins the project CAS, and reports the lost race', async () => {
-      const editorRender = {
-        userId: 'auth-user',
-        ingredientId: mockIngredientId,
-        jobId: 'job-123',
-        metadataId: 'metadata-123',
-        projectId: 'project-123',
-        room: 'user-auth-user',
+    it('is completed by reconciliation when the event never arrived', async () => {
+      seedProject();
+      job = { jobId: 'job-123', result: renderOutput, state: 'completed' };
+
+      await service.reconcileEditorRenders();
+
+      expectCompleted();
+    });
+
+    it('fails the late output when cancellation took the project first', async () => {
+      seedProject(EditorProjectStatus.CANCELLED);
+
+      await expect(complete()).rejects.toBeInstanceOf(ConflictException);
+
+      expect(ingredient().status).toBe(IngredientStatus.FAILED);
+      expect(project().status).toBe(EditorProjectStatus.CANCELLED);
+      expect(published).toEqual([]);
+    });
+
+    it('asks for a retry without failing the output when the project write fails', async () => {
+      seedProject();
+      databaseError = {
+        error: 'database unavailable',
+        statement: 'editorProject.update',
       };
-      editorProjectsService.markAsCompleted.mockRejectedValueOnce(
-        new ConflictException('Render job no longer owns this project'),
-      );
 
-      await expect(
-        service.handleVideoCompletion({
-          editorRender,
-          ingredientId: mockIngredientId,
-          organizationId: mockOrganizationId,
-          result: {
-            durationFrames: 300,
-            durationSeconds: 10,
-            fps: 30,
-            height: 1080,
-            rendererVersion: EDITOR_RENDERER_VERSION,
-            s3Key: 'videos/output.mp4',
-            size: 4096,
-            url: 'https://cdn.example.com/videos/output.mp4',
-            width: 1920,
-          },
-          status: Status.COMPLETED,
-          timestamp: new Date().toISOString(),
-        }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      await expect(complete()).rejects.toThrow('database unavailable');
 
-      expect(ingredientsService.patch).toHaveBeenLastCalledWith(
-        mockIngredientId,
-        { status: IngredientStatus.FAILED },
-      );
-      expect(
-        notificationsPublisher.publishVideoComplete,
-      ).not.toHaveBeenCalled();
+      expect(ingredient().status).toBe(IngredientStatus.GENERATED);
+      expect(project().status).toBe(EditorProjectStatus.RENDERING);
+      expect(published).toEqual([]);
     });
 
-    it('rejects when completion persistence fails transiently, so the queue retries without failing the output', async () => {
-      const editorRender = {
-        userId: 'auth-user',
-        ingredientId: mockIngredientId,
-        jobId: 'job-123',
-        metadataId: 'metadata-123',
-        projectId: 'project-123',
-        room: 'user-auth-user',
-      };
-      editorProjectsService.markAsCompleted.mockRejectedValueOnce(
-        new Error('database unavailable'),
-      );
+    it('leaves everything alone when another writer already ended the render', async () => {
+      seedProject(EditorProjectStatus.COMPLETED);
 
       await expect(
-        service.handleVideoCompletion({
+        deliver({
           editorRender,
-          ingredientId: mockIngredientId,
-          organizationId: mockOrganizationId,
-          result: {
-            durationFrames: 300,
-            durationSeconds: 10,
-            fps: 30,
-            height: 1080,
-            rendererVersion: EDITOR_RENDERER_VERSION,
-            s3Key: 'videos/output.mp4',
-            size: 4096,
-            url: 'https://cdn.example.com/videos/output.mp4',
-            width: 1920,
-          },
-          status: Status.COMPLETED,
-          timestamp: new Date().toISOString(),
-        }),
-      ).rejects.toThrow('database unavailable');
-
-      expect(ingredientsService.patch).not.toHaveBeenCalledWith(
-        mockIngredientId,
-        { status: IngredientStatus.FAILED },
-      );
-      expect(
-        notificationsPublisher.publishVideoComplete,
-      ).not.toHaveBeenCalled();
-    });
-
-    it('does not duplicate terminal side effects after another writer wins, and reports the lost race', async () => {
-      editorProjectsService.markAsFailed.mockRejectedValueOnce(
-        new ConflictException('Render job no longer owns this project'),
-      );
-
-      await expect(
-        service.handleVideoCompletion({
-          editorRender: {
-            userId: 'auth-user',
-            ingredientId: mockIngredientId,
-            jobId: 'job-123',
-            metadataId: 'metadata-123',
-            projectId: 'project-123',
-            room: 'user-auth-user',
-          },
-          ingredientId: mockIngredientId,
-          organizationId: mockOrganizationId,
           status: Status.FAILED,
           terminalReason: 'renderer_failed',
-          timestamp: new Date().toISOString(),
         }),
       ).rejects.toBeInstanceOf(ConflictException);
 
-      expect(ingredientsService.patch).not.toHaveBeenCalled();
-      expect(notificationsPublisher.publishMediaFailed).not.toHaveBeenCalled();
+      expect(ingredient().status).toBe(IngredientStatus.PROCESSING);
+      expect(published).toEqual([]);
+    });
+  });
+
+  describe('a render that runs too long', () => {
+    it('is cancelled and recorded as timed out', async () => {
+      seedProject(EditorProjectStatus.RENDERING, anHourAgo());
+
+      await service.reconcileEditorRenders();
+
+      expect(cancelled).toEqual(['job-123']);
+      expect(project().status).toBe(EditorProjectStatus.FAILED);
+      expect(failure()).toMatchObject({ reason: 'timed_out' });
+      expect(ingredient().status).toBe(IngredientStatus.FAILED);
+      expect(published).toHaveLength(1);
     });
 
-    async function deliver(
-      event: Pick<VideoCompletionEvent, 'status'> &
-        Partial<VideoCompletionEvent>,
-    ): Promise<void> {
-      await service.handleVideoCompletion({
-        ingredientId: mockIngredientId.toString(),
-        organizationId: mockOrganizationId.toString(),
-        timestamp: new Date().toISOString(),
-        userId: mockUserId.toString(),
-        ...event,
-      });
-    }
+    it('stays retryable when the renderer does not accept the cancellation', async () => {
+      seedProject(EditorProjectStatus.RENDERING, anHourAgo());
+      cancelError = new ConflictException('Editor render job is terminal');
 
-    const s3Key = 'ingredients/videos/resized.mp4';
+      await service.reconcileEditorRenders();
 
-    it.each([
-      [
-        'a processing resize',
-        { generationError: null, status: IngredientStatus.PROCESSING },
-        { generationError: null, s3Key, status: IngredientStatus.GENERATED },
-        true,
-      ],
-      [
-        'a resize the queuing request already settled',
-        { generationError: null, status: IngredientStatus.GENERATED },
-        { generationError: null, s3Key, status: IngredientStatus.GENERATED },
-        true,
-      ],
-      [
-        'a resize the processing-timeout cron failed',
-        {
-          generationError: INGREDIENT_PROCESSING_TIMEOUT_ERROR,
-          status: IngredientStatus.FAILED,
-        },
-        { generationError: null, s3Key, status: IngredientStatus.GENERATED },
-        true,
-      ],
-      [
-        'a resize the user cancelled (#9735)',
-        {
-          generationError: 'Cancelled by user',
-          status: IngredientStatus.FAILED,
-        },
-        {
-          generationError: 'Cancelled by user',
-          status: IngredientStatus.FAILED,
-        },
-        false,
-      ],
-    ])(
-      'settles a completion event for %s',
-      async (_label, before, after, isCompletionReported) => {
-        Object.assign(ingredientRow, before);
+      expect(project().status).toBe(EditorProjectStatus.RENDERING);
+      expect(ingredient().status).toBe(IngredientStatus.PROCESSING);
+      expect(published).toEqual([]);
+    });
+  });
 
-        await deliver({ result: { s3Key }, status: Status.COMPLETED });
-
-        expect(ingredientRow).toEqual({ ...ingredientIdentity, ...after });
-        expect(
-          generationEventWebhookService.emitGenerationCompleted.mock.calls,
-        ).toEqual(
-          isCompletionReported
-            ? [
-                [
-                  {
-                    generationId: mockIngredientId.toString(),
-                    kind: 'video',
-                    organizationId: mockOrganizationId.toString(),
-                    output: { mimeType: null, storageKey: s3Key, url: null },
-                  },
-                ],
-              ]
-            : [],
-        );
+  describe('a finished resize', () => {
+    const completed = () =>
+      deliver({ result: { s3Key: S3_KEY }, status: Status.COMPLETED });
+    const completionWebhook = {
+      organizationId: ORG,
+      payload: {
+        event: 'generation.completed',
+        generation: { id: INGREDIENT, output: { storageKey: S3_KEY } },
       },
-    );
+    };
 
     it.each([
+      ['is still processing', IngredientStatus.PROCESSING, null],
+      ['the request already settled', IngredientStatus.GENERATED, null],
       [
-        'a processing resize',
-        IngredientStatus.PROCESSING,
+        'the timeout cron failed',
         IngredientStatus.FAILED,
-        1,
-      ],
-      [
-        'a resize that already completed',
-        IngredientStatus.GENERATED,
-        IngredientStatus.GENERATED,
-        0,
+        INGREDIENT_PROCESSING_TIMEOUT_ERROR,
       ],
     ])(
-      'settles a failure event for %s',
-      async (_label, before, after, failureReports) => {
-        ingredientRow.status = before;
+      'stores the output and reports it when the resize %s',
+      async (_case, status, generationError) => {
+        Object.assign(ingredient(), { generationError, status });
 
-        await deliver({ error: 'Invalid format', status: Status.FAILED });
+        await completed();
 
-        expect(ingredientRow.status).toBe(after);
-        expect(
-          generationEventWebhookService.emitGenerationFailed,
-        ).toHaveBeenCalledTimes(failureReports);
+        expect(ingredient()).toMatchObject({
+          generationError: null,
+          s3Key: S3_KEY,
+          status: IngredientStatus.GENERATED,
+        });
+        expect(webhooks).toMatchObject([completionWebhook]);
       },
     );
 
-    it('reports the failure reason for a failed resize', async () => {
-      await deliver({ error: 'Invalid format', status: Status.FAILED });
-
-      expect(
-        generationEventWebhookService.emitGenerationFailed,
-      ).toHaveBeenCalledWith({
-        errorMessage: 'Invalid format',
-        generationId: mockIngredientId.toString(),
-        kind: 'video',
-        organizationId: mockOrganizationId.toString(),
+    it('keeps a resize the user cancelled failed and reports nothing', async () => {
+      Object.assign(ingredient(), {
+        generationError: 'Cancelled by user',
+        status: IngredientStatus.FAILED,
       });
+
+      await completed();
+
+      expect(ingredient()).toMatchObject({
+        generationError: 'Cancelled by user',
+        status: IngredientStatus.FAILED,
+      });
+      expect(ingredient().s3Key).toBeUndefined();
+      expect(webhooks).toEqual([]);
     });
 
-    it('marks a completed resize generated without an output key', async () => {
+    it.each([
+      ['a completion', Status.COMPLETED as const],
+      ['a failure', Status.FAILED as const],
+    ])("ignores %s for another organization's video", async (_case, status) => {
+      await deliver({
+        organizationId: OTHER_ORG,
+        result: { s3Key: S3_KEY },
+        status,
+      });
+
+      expect(ingredient().status).toBe(IngredientStatus.PROCESSING);
+      expect(webhooks).toEqual([]);
+    });
+
+    it('marks it generated without an output key and leaves the metadata alone', async () => {
       await deliver({ status: Status.COMPLETED });
 
-      expect(ingredientRow).toEqual({
-        ...ingredientIdentity,
-        generationError: null,
-        status: IngredientStatus.GENERATED,
-      });
-      expect(metadataService.patch).not.toHaveBeenCalled();
+      expect(ingredient().status).toBe(IngredientStatus.GENERATED);
+      expect(row('metadata', METADATA)).not.toHaveProperty('duration');
     });
 
     it.each([
       [
         'nested metadata',
-        { metadata: { duration: 10.5, height: 1080, width: 1920 }, s3Key },
+        { metadata: { duration: 10.5, height: 1080, width: 1920 } },
         { duration: 10.5, height: 1080, width: 1920 },
       ],
       [
@@ -475,212 +426,106 @@ describe('VideoCompletionService', () => {
         { dimensions: { height: 1920, width: 1080 }, duration: 24.2 },
         { duration: 24.2, height: 1920, width: 1080 },
       ],
-    ])(
-      'persists %s from a completed resize',
-      async (_label, result, metadata) => {
-        ingredientsService.findOne.mockResolvedValue(
-          createIngredientDocumentFixture({
-            id: mockIngredientId,
-            metadataId: mockMetadataId,
-          }),
-        );
+    ])('saves %s', async (_case, result, expected) => {
+      await deliver({ result, status: Status.COMPLETED });
 
-        await deliver({ result, status: Status.COMPLETED });
-
-        expect(metadataService.patch).toHaveBeenCalledWith(
-          mockMetadataId,
-          metadata,
-        );
-      },
-    );
-
-    it('does not persist metadata when the result carries none', async () => {
-      await deliver({ result: { s3Key }, status: Status.COMPLETED });
-
-      expect(metadataService.patch).not.toHaveBeenCalled();
+      expect(row('metadata', METADATA)).toMatchObject(expected);
     });
 
-    it('rejects a failed ingredient write so the queue retries it', async () => {
-      ingredientsService.patchAll.mockRejectedValue(
-        new Error('Database update failed'),
-      );
+    it('fails a processing resize and reports the reason', async () => {
+      await deliver({ error: 'Invalid format', status: Status.FAILED });
+
+      expect(ingredient().status).toBe(IngredientStatus.FAILED);
+      expect(webhooks).toMatchObject([
+        {
+          organizationId: ORG,
+          payload: {
+            event: 'generation.failed',
+            generation: {
+              error: { message: 'Invalid format' },
+              id: INGREDIENT,
+            },
+          },
+        },
+      ]);
+    });
+
+    it('ignores a failure for a resize that already completed', async () => {
+      ingredient().status = IngredientStatus.GENERATED;
+
+      await deliver({ error: 'Invalid format', status: Status.FAILED });
+
+      expect(ingredient().status).toBe(IngredientStatus.GENERATED);
+      expect(webhooks).toEqual([]);
+    });
+
+    it('asks for a retry when the video cannot be written', async () => {
+      databaseError = {
+        error: 'Database update failed',
+        statement: 'ingredient.updateMany',
+      };
 
       await expect(deliver({ status: Status.COMPLETED })).rejects.toThrow(
         'Database update failed',
       );
-      expect(ingredientRow.status).toBe(IngredientStatus.PROCESSING);
+
+      expect(ingredient().status).toBe(IngredientStatus.PROCESSING);
+      expect(webhooks).toEqual([]);
     });
   });
 
-  it('reconciles a completed editor render after a missed completion event', async () => {
-    const editorRender = {
-      ingredientId: mockIngredientId,
-      jobId: 'job-123',
-      metadataId: 'metadata-123',
-      projectId: 'project-123',
-      room: 'user-auth-user',
-      userId: 'auth-user',
-    };
-    const output = {
-      durationFrames: 300,
-      durationSeconds: 10,
-      fps: 30,
-      height: 1080,
-      rendererVersion: EDITOR_RENDERER_VERSION,
-      s3Key: 'videos/output.mp4',
-      size: 4096,
-      url: 'https://cdn.example.com/videos/output.mp4',
-      width: 1920,
-    };
-    editorProjectsService.findRenderingProjects.mockResolvedValue([
-      { id: 'project-123', organizationId: mockOrganizationId },
+  it('leaves a channel copy to its own handler, which pauses the waiting posts', async () => {
+    tables.insert('ingredient', {
+      generationSource: CHANNEL_VIDEO_GENERATION_SOURCE,
+      id: COPY,
+      organizationId: ORG,
+      parentId: PARENT,
+      sourceActionId: channelVideoActionId(CredentialPlatform.TIKTOK, PARENT),
+      status: IngredientStatus.PROCESSING,
+    });
+    tables.insert('post', {
+      id: 'post-1',
+      organizationId: ORG,
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+    });
+    tables.insert('postIngredient', { ingredientId: COPY, postId: 'post-1' });
+
+    await deliver({
+      error: 'encoder crashed',
+      ingredientId: COPY,
+      status: Status.FAILED,
+    });
+
+    expect(row('ingredient', COPY)).toMatchObject({
+      generationError: 'The video file could not be re-encoded.',
+      status: IngredientStatus.FAILED,
+    });
+    expect(pausedPosts).toMatchObject([
+      { nextState: TargetExecutionState.PAUSED, postId: 'post-1' },
     ]);
-    editorProjectsService.readRenderProvenance.mockReturnValue({
-      job: editorRender,
-      queuedAt: new Date().toISOString(),
-    });
-    fileQueueService.getJobStatus.mockResolvedValue({
-      jobId: 'job-123',
-      result: output,
-      state: 'completed',
-    });
-
-    await service.reconcileEditorRenders();
-
-    expect(editorProjectsService.markAsCompleted).toHaveBeenCalledWith(
-      'project-123',
-      mockIngredientId,
-      output,
-      'job-123',
-    );
+    // The channel copy is not reported as a generation of its own.
+    expect(webhooks).toEqual([]);
   });
 
-  it('routes raw-cut events without treating clip results as ingredients', async () => {
-    rawCutClipCompletionService.handleCompletion.mockResolvedValue(true);
-    const event: VideoCompletionEvent = {
-      ingredientId: 'clipper-result-1',
-      organizationId: mockOrganizationId,
-      result: {
-        jobId: 'raw-cut-trim-clipper-result-1',
-        jobType: 'clip-trim',
-      },
-      status: Status.COMPLETED,
-      timestamp: new Date().toISOString(),
-    };
+  it('hands a raw-cut clip to the clip handler and writes no video', async () => {
+    const result = { jobId: 'raw-cut-trim-clip-1', jobType: 'clip-trim' };
 
-    await service.handleVideoCompletion(event);
+    await deliver({ result, status: Status.COMPLETED });
 
-    expect(rawCutClipCompletionService.handleCompletion).toHaveBeenCalledWith(
-      event,
-    );
-    expect(ingredientsService.patch).not.toHaveBeenCalled();
+    expect(rawCut).toMatchObject([{ result }]);
+    expect(ingredient().status).toBe(IngredientStatus.PROCESSING);
+    expect(webhooks).toEqual([]);
   });
 
-  it('never falls through raw-cut events to ingredient persistence', async () => {
-    rawCutClipCompletionService.handleCompletion.mockResolvedValue(false);
+  it('reconciles raw-cut clips under a lock that one worker holds at a time', async () => {
+    locks.set('lock:raw-cut-clip-reconciliation', 'another-worker');
+    await service.reconcileRawCutClips();
+    expect(rawCut).toEqual([]);
 
-    await service.handleVideoCompletion({
-      ingredientId: 'clipper-result-1',
-      organizationId: mockOrganizationId.toString(),
-      result: {
-        jobId: 'raw-cut-trim-clipper-result-1',
-      },
-      status: Status.COMPLETED,
-      timestamp: new Date().toISOString(),
-    });
-
-    expect(rawCutClipCompletionService.handleCompletion).toHaveBeenCalled();
-    expect(ingredientsService.patch).not.toHaveBeenCalled();
-  });
-
-  it('polls raw-cut jobs during reconciliation', async () => {
+    locks.clear();
     await service.reconcileRawCutClips();
 
-    expect(cacheService.withLock).toHaveBeenCalledWith(
-      'raw-cut-clip-reconciliation',
-      expect.any(Function),
-      300,
-    );
-    expect(
-      rawCutClipCompletionService.reconcileActiveClips,
-    ).toHaveBeenCalledTimes(1);
-  });
-
-  it('leaves a channel copy to its own completion handler', async () => {
-    channelVideoCompletionService.handleCompletion.mockResolvedValue(true);
-
-    await service.handleVideoCompletion({
-      ingredientId: 'copy-1',
-      organizationId: mockOrganizationId,
-      result: { s3Key: 'ingredients/videos/copy-1' },
-      status: Status.COMPLETED,
-      timestamp: new Date().toISOString(),
-      userId: 'user-1',
-    });
-
-    expect(ingredientsService.patch).not.toHaveBeenCalled();
-    expect(ingredientsService.patchAll).not.toHaveBeenCalled();
-    expect(metadataService.patch).not.toHaveBeenCalled();
-  });
-
-  it('cancels and terminally classifies a stale active render', async () => {
-    const editorRender = {
-      ingredientId: mockIngredientId,
-      jobId: 'job-123',
-      metadataId: 'metadata-123',
-      projectId: 'project-123',
-      room: 'user-auth-user',
-      userId: 'auth-user',
-    };
-    editorProjectsService.findRenderingProjects.mockResolvedValue([
-      { id: 'project-123', organizationId: mockOrganizationId },
-    ]);
-    editorProjectsService.readRenderProvenance.mockReturnValue({
-      job: editorRender,
-      queuedAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
-    });
-    fileQueueService.getJobStatus.mockResolvedValue({
-      jobId: 'job-123',
-      state: 'active',
-    });
-
-    await service.reconcileEditorRenders();
-
-    expect(fileQueueService.cancelEditorRender).toHaveBeenCalledWith('job-123');
-    expect(editorProjectsService.markAsFailed).toHaveBeenCalledWith(
-      'project-123',
-      'job-123',
-      expect.objectContaining({ reason: 'timed_out' }),
-    );
-  });
-
-  it('leaves a stale render retryable when cancellation loses a race', async () => {
-    const editorRender = {
-      ingredientId: mockIngredientId,
-      jobId: 'job-123',
-      metadataId: 'metadata-123',
-      projectId: 'project-123',
-      room: 'user-auth-user',
-      userId: 'auth-user',
-    };
-    editorProjectsService.findRenderingProjects.mockResolvedValue([
-      { id: 'project-123', organizationId: mockOrganizationId },
-    ]);
-    editorProjectsService.readRenderProvenance.mockReturnValue({
-      job: editorRender,
-      queuedAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
-    });
-    fileQueueService.getJobStatus.mockResolvedValue({
-      jobId: 'job-123',
-      state: 'active',
-    });
-    fileQueueService.cancelEditorRender.mockRejectedValueOnce(
-      new ConflictException('Editor render job is already terminal'),
-    );
-
-    await service.reconcileEditorRenders();
-
-    expect(editorProjectsService.markAsFailed).not.toHaveBeenCalled();
-    expect(notificationsPublisher.publishMediaFailed).not.toHaveBeenCalled();
+    expect(rawCut).toEqual(['reconciled']);
+    expect(locks.size).toBe(0);
   });
 });

@@ -20,6 +20,8 @@ export type CallableGenerationModelType =
 export interface CallableGenerationModel {
   key: string;
   label: string;
+  /** A limit of the model to tell the person before choosing it. */
+  note?: string;
   type: CallableGenerationModelType;
 }
 

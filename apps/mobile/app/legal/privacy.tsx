@@ -60,10 +60,11 @@ export default function PrivacyPolicy() {
           <Text style={styles.heading}>4. Data Sharing</Text>
           <Text style={styles.paragraph}>
             We may share your information with: service providers who assist in
-            operating our platform; payment processors for transaction
-            processing; analytics providers to improve our services; and law
-            enforcement when required by law. We do not sell your personal
-            information to third parties.
+            operating our platform; third-party AI providers that process your
+            prompts and the context they need; payment processors for
+            transaction processing; analytics providers to improve our services;
+            and law enforcement when required by law. We do not sell your
+            personal information to third parties.
           </Text>
         </View>
 
@@ -82,8 +83,8 @@ export default function PrivacyPolicy() {
           <Text style={styles.paragraph}>
             We retain your personal information for as long as your account is
             active or as needed to provide services. You may request deletion of
-            your data at any time. Certain information may be retained as
-            required by law.
+            your account and data at any time under More → Delete account.
+            Certain information may be retained as required by law.
           </Text>
         </View>
 

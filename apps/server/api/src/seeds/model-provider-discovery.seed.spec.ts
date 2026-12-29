@@ -9,6 +9,7 @@ import {
   RATE_SHEET_REVIEWER,
   seedReviewedProviderRates,
 } from '@api/seeds/reviewed-provider-rates-seed';
+import { buildFlux3ImageInput } from '@api/services/prompt-builder/builders/replicate/flux-3-image.builder';
 import { KLING_45_OFFER } from '@genfeedai/contracts/constants';
 import {
   REVIEWED_RATE_SHEET_ENTRIES,
@@ -109,10 +110,26 @@ const FAL_ENDPOINTS: Record<string, string> = {
   'fal-ai/gpt-image-2.6-flare': 'openai/gpt-image-2.6/flare/text-to-image',
   'fal/bytedance/seedance-2.6/text-to-video':
     'bytedance/seedance-2.6/text-to-video',
+  'fal/blackforestlabs/flux-3/text-to-image':
+    'blackforestlabs/flux-3/text-to-image',
+  'fal/blackforestlabs/flux-3/edit-image': 'blackforestlabs/flux-3/edit-image',
 };
 
-/** What discovery stored for fal endpoints the rate sheet ships no schema for. */
+/** What discovery stored for endpoints the rate sheet ships no schema for. */
 const OBSERVED_CONTRACTS: Record<string, object[]> = {
+  'google/nano-banana-pro': [
+    {
+      inputSchema: {
+        type: 'object',
+        properties: {
+          prompt: { type: 'string' },
+          resolution: { type: 'string', enum: ['1K', '2K', '4K'] },
+        },
+        required: ['prompt'],
+      },
+      outputSchema: { type: 'string', format: 'uri' },
+    },
+  ],
   'bytedance/seedance-2.6/text-to-video': [
     {
       inputSchema: {
@@ -152,7 +169,7 @@ function registrationFixture(
     id: key,
     key,
     endpoint: FAL_ENDPOINTS[key] ?? key,
-    provider: key === primary ? 'fal' : 'replicate',
+    provider: key.startsWith('fal') ? 'fal' : 'replicate',
     category: key === primary ? 'music' : 'audio',
     isActive: key === primary,
     isDeleted: false,
@@ -495,6 +512,100 @@ it.each([
       isProviderVariant: true,
       isPublic: false,
     });
+  },
+);
+
+const nanoBananaPro = {
+  aspect_ratio: '16:9',
+  output_format: 'jpg',
+  prompt: 'a lighthouse',
+  resolution: '4K',
+  safety_filter_level: 'block_only_high',
+};
+const picture = 'https://cdn.example.org/source.jpg';
+
+it.each([
+  {
+    alternate: 'fal-ai/nano-banana-pro',
+    backupCost: 0.3,
+    category: 'image',
+    primary: 'google/nano-banana-pro',
+    providerInput: nanoBananaPro,
+  },
+  {
+    alternate: 'fal-ai/nano-banana-pro/edit',
+    backupCost: 0.3,
+    category: 'image',
+    primary: 'google/nano-banana-pro',
+    providerInput: { ...nanoBananaPro, image_input: [picture] },
+  },
+  {
+    alternate: 'fal/blackforestlabs/flux-3/text-to-image',
+    backupCost: 0.048,
+    category: 'image',
+    primary: 'black-forest-labs/flux-3-image',
+    providerInput: buildFlux3ImageInput('a lighthouse'),
+  },
+  {
+    alternate: 'fal/blackforestlabs/flux-3/edit-image',
+    backupCost: 0.048,
+    category: 'image-edit',
+    primary: 'black-forest-labs/flux-3-image-edit',
+    providerInput: buildFlux3ImageInput('add a boat', [picture]),
+  },
+])(
+  'keeps $primary on Replicate at its own price with $alternate standing by',
+  async ({ alternate, backupCost, category, primary, providerInput }) => {
+    setRuntimeMarginMultiplier(1.5);
+    for (const missing of [true, false]) {
+      const { seed, rows, rates, sync } = registrationFixture(
+        primary,
+        alternate,
+        missing,
+      );
+      Object.assign(rows[0], { category });
+      const quote = (input?: Record<string, unknown>) =>
+        findModelProviderOfferQuote(seed, primary, 'org', {
+          height: 1080,
+          outputs: 1,
+          providerInput: input,
+          requests: 1,
+          selectors: { resolution: providerInput.resolution },
+          width: 1920,
+        });
+
+      await sync();
+
+      const main = rates.find((entry) => entry.provider === 'replicate');
+      const routed = await quote(providerInput);
+      expect(routed).toMatchObject({
+        provider: 'replicate',
+        reviewedPricing: { rates: main?.rates },
+        routedDispatch: {
+          provider: 'replicate',
+          fallback: {
+            executionModelKey: alternate,
+            provider: 'fal',
+            providerCostUsd: backupCost,
+          },
+        },
+      });
+      expect(rows[1]).toMatchObject({
+        category,
+        isActive: true,
+        isProviderVariant: true,
+        isPublic: false,
+      });
+
+      // An estimate has no provider input yet: same price, no backup.
+      const estimate = await quote();
+      expect(estimate?.rateVersion).toBe(routed?.rateVersion);
+      expect(estimate?.routedDispatch?.fallback).toBeUndefined();
+
+      // Without reviewed rates the model keeps its catalog price, not fal's.
+      Object.assign(rows[0], { providerContracts: [] });
+      expect(await quote(providerInput)).toBeUndefined();
+    }
   },
 );
 

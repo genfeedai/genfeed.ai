@@ -15,6 +15,8 @@ export interface IUser extends IBaseEntity {
   banned?: boolean;
   banReason?: string | null;
   banExpires?: string | null;
+  // Set when the user asked for their account to be deleted; an operator deletes it.
+  deletionRequestedAt?: string | null;
   // Set when the user unsubscribed from lifecycle email; with no ban that makes them churned.
   lifecycleEmailPreference?: { marketingUnsubscribedAt?: string | null } | null;
   avatar?: string;

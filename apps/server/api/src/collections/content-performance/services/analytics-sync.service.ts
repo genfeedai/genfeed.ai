@@ -9,7 +9,7 @@ import {
 } from '@api/server.dependencies';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { engagementExposure } from '@genfeedai/contracts/analytics';
-import type { Prisma } from '@genfeedai/prisma';
+import { CredentialPlatform, type Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { Inject, Injectable } from '@nestjs/common';
 
@@ -20,9 +20,16 @@ export interface AnalyticsSyncOptions {
   brandId?: string;
   /** Set for a run an outside caller started. */
   isYoutubeExcluded?: boolean;
+  /** Reads records from this date again; a gap before it is still filled. */
   since?: Date;
-  /** Where YouTube resumes when an outside run moved `since` past it. */
-  youtubeSince?: Date;
+  /** The last record of the page before this one. */
+  after?: AnalyticsSyncCursor;
+}
+
+/** A place in the records of a sync, which are read by date, then by id. */
+export interface AnalyticsSyncCursor {
+  date: string;
+  id: string;
 }
 
 export interface AnalyticsSyncItem {
@@ -78,14 +85,15 @@ export class AnalyticsSyncService {
 
   async discoverItems(
     options: AnalyticsSyncOptions,
-  ): Promise<{ items: AnalyticsSyncItem[] }> {
+  ): Promise<{ items: AnalyticsSyncItem[]; next?: AnalyticsSyncCursor }> {
     const where: Prisma.PostAnalyticsWhereInput = {
       organizationId: options.organizationId,
       ...(options.brandId ? { brandId: options.brandId } : {}),
       ...(options.isYoutubeExcluded ? { platform: { not: 'YOUTUBE' } } : {}),
-      ...this.windowFilter(options),
+      AND: [await this.unsyncedFilter(options), this.pageFilter(options.after)],
+      post: { isDeleted: false, organizationId: options.organizationId },
     };
-    const analytics = await this.prisma.postAnalytics.findMany({
+    const found = await this.prisma.postAnalytics.findMany({
       orderBy: [{ date: 'asc' }, { id: 'asc' }],
       take: MAX_DISCOVERY_ITEMS + 1,
       where: scopedWhere(options.organizationId, where),
@@ -105,11 +113,12 @@ export class AnalyticsSyncService {
         userId: true,
       },
     });
-    if (analytics.length > MAX_DISCOVERY_ITEMS) {
-      throw new Error(
-        `Analytics discovery exceeded ${MAX_DISCOVERY_ITEMS} items; split the workflow window before retrying`,
-      );
-    }
+    const analytics = found.slice(0, MAX_DISCOVERY_ITEMS);
+    const last = analytics.at(-1);
+    const next =
+      last && found.length > analytics.length
+        ? { date: new Date(last.date).toISOString(), id: last.id }
+        : undefined;
 
     const postIds = [...new Set(analytics.map((row) => String(row.postId)))];
     const posts =
@@ -175,6 +184,7 @@ export class AnalyticsSyncService {
             : {}),
         } satisfies AnalyticsSyncItem;
       }),
+      ...(next ? { next } : {}),
     };
   }
 
@@ -308,40 +318,67 @@ export class AnalyticsSyncService {
   }
 
   /**
-   * Where YouTube has to resume when the shared window has moved past it, or
-   * null when the window already covers it.
+   * The records no sync has saved yet. Every channel of a brand resumes from
+   * its own newest saved record: a sync of one brand, or one without YouTube,
+   * must not move the others past records they still have to read.
    */
-  async getYoutubeCatchUpDate(
-    organizationId: string,
-    since: Date,
-    brandId?: string,
-  ): Promise<Date | null> {
-    const latest = await this.prisma.contentPerformance.findFirst({
-      orderBy: { createdAt: 'desc' },
-      where: scopedWhere(organizationId, {
-        ...(brandId ? { brandId } : {}),
-        platform: { equals: 'youtube', mode: 'insensitive' },
+  private async unsyncedFilter(
+    options: AnalyticsSyncOptions,
+  ): Promise<Prisma.PostAnalyticsWhereInput> {
+    const saved = await this.prisma.contentPerformance.groupBy({
+      _max: { createdAt: true, measuredAt: true },
+      by: ['brandId', 'platform'],
+      where: scopedWhere(options.organizationId, {
+        ...(options.brandId ? { brandId: options.brandId } : {}),
         source: PerformanceSource.API,
       }) as Prisma.ContentPerformanceWhereInput,
     });
-    const youtubeSince = latest ? this.readMeasuredAt(latest) : new Date(0);
-    return youtubeSince < since ? youtubeSince : null;
-  }
-
-  private windowFilter(
-    options: AnalyticsSyncOptions,
-  ): Prisma.PostAnalyticsWhereInput {
-    if (!options.since) return {};
-    if (!options.youtubeSince) return { date: { gte: options.since } };
+    const resumeByBrand = new Map<string, Map<CredentialPlatform, Date>>();
+    for (const { _max, brandId, platform: stored } of saved) {
+      const platform = this.readPlatform(stored);
+      const savedUntil = _max.measuredAt ?? _max.createdAt;
+      if (!brandId || !platform || !savedUntil) continue;
+      const channels = resumeByBrand.get(brandId) ?? new Map();
+      const known = channels.get(platform);
+      if (!known || known < savedUntil) channels.set(platform, savedUntil);
+      resumeByBrand.set(brandId, channels);
+    }
+    if (resumeByBrand.size === 0) return {};
     return {
       OR: [
-        { date: { gte: options.since } },
-        {
-          date: { gt: options.youtubeSince },
-          platform: 'YOUTUBE',
-        },
+        { brandId: { notIn: [...resumeByBrand.keys()] } },
+        ...[...resumeByBrand].flatMap(([brandId, channels]) => [
+          { brandId, platform: { notIn: [...channels.keys()] } },
+          ...[...channels].map(([platform, savedUntil]) => ({
+            brandId,
+            date: {
+              gte:
+                options.since && options.since < savedUntil
+                  ? options.since
+                  : savedUntil,
+            },
+            platform,
+          })),
+        ]),
       ],
     };
+  }
+
+  private pageFilter(
+    after: AnalyticsSyncCursor | undefined,
+  ): Prisma.PostAnalyticsWhereInput {
+    if (!after) return {};
+    const date = new Date(after.date);
+    return {
+      OR: [{ date: { gt: date } }, { date, id: { gt: after.id } }],
+    };
+  }
+
+  /** Older rows spell the platform in lower case. */
+  private readPlatform(value: string | null): CredentialPlatform | undefined {
+    return Object.values(CredentialPlatform).find(
+      (platform) => platform === value?.toUpperCase(),
+    );
   }
 
   private assertScope(item: AnalyticsSyncItem, organizationId: string): void {

@@ -189,7 +189,7 @@ describe('AgentKnowledgeToolHandler', () => {
     expect(contextCoverage.forActor).not.toHaveBeenCalled();
   });
 
-  it('returns coverage for the authenticated scope and defaults usage to search', async () => {
+  it('returns coverage for the named brand and defaults usage to search', async () => {
     const { contextCoverage, handler } = buildHandler();
     contextCoverage.forActor.mockResolvedValue({
       families: [
@@ -218,7 +218,10 @@ describe('AgentKnowledgeToolHandler', () => {
     );
 
     expect(contextCoverage.forActor).toHaveBeenCalledWith(
-      expect.objectContaining({ brandId: 'brand-1', organizationId: 'org-1' }),
+      expect.objectContaining({
+        brandId: 'other-brand',
+        organizationId: 'org-1',
+      }),
       { purposes: [KnowledgeSourcePurpose.RESEARCH], usage: 'search' },
     );
     expect(result.success).toBe(true);
@@ -460,6 +463,34 @@ describe('AgentKnowledgeToolHandler', () => {
     const dto = capture.capture.mock.calls[0][1];
     expect(dto).not.toHaveProperty('isTranscriptGenerationAllowed');
     expect(dto).not.toHaveProperty('transcriptUrl');
+  });
+
+  // #15038: the signed-in user's own brand replaced the brand the call named.
+  it("saves to the named brand, not the signed-in user's own", async () => {
+    const { capture, handler } = buildHandler();
+    const signedIn = {
+      ...ctx,
+      apiKeyContext: {
+        brandId: 'brand-user-default',
+        id: 'user-1',
+        organizationId: 'org-1',
+        userId: 'user-1',
+      },
+      brandId: undefined,
+    } as ToolExecutionContext;
+
+    await handler.captureKnowledge(
+      { brandId: 'brand-named', kind: 'TEXT', text: 'Note', title: 'Note' },
+      signedIn,
+    );
+    await handler.captureKnowledge(
+      { kind: 'TEXT', text: 'Note', title: 'Note' },
+      { ...signedIn, brandId: 'brand-session' },
+    );
+
+    expect(
+      capture.capture.mock.calls.map(([scopedActor]) => scopedActor.brandId),
+    ).toEqual(['brand-named', 'brand-session']);
   });
 
   it('acts in the brand the caller names when the connection has no session brand', async () => {

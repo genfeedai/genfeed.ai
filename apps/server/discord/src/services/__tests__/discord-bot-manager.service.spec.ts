@@ -1,839 +1,365 @@
-import { ConfigService } from '@discord/config/config.service';
-import { DiscordBotManager } from '@discord/services/discord-bot-manager.service';
 import {
-  type IntegrationEvent,
-  OrgIntegration,
-  REDIS_EVENTS,
-} from '@genfeedai/integrations';
-import { LoggerService } from '@libs/logger/logger.service';
-import { RedisService } from '@libs/redis/redis.service';
-import { HttpService } from '@nestjs/axios';
-import { Test, TestingModule } from '@nestjs/testing';
-import { BaseGuildTextChannel } from 'discord.js';
-import { of } from 'rxjs';
+  BOT_TOKEN,
+  createDiscordBots,
+  createDiscordUser,
+  storedIntegration,
+} from '@discord/services/discord-bots.testing';
+import { discord } from '@discord/services/discord-server.testing';
+import { REDIS_EVENTS } from '@genfeedai/integrations';
+import { GatewayIntentBits } from 'discord.js';
 
-// Hoist mocks
-const { mockClient, mockRest } = vi.hoisted(() => ({
-  mockClient: {
-    channels: { fetch: vi.fn() },
-    destroy: vi.fn(),
-    login: vi.fn(),
-    off: vi.fn(),
-    on: vi.fn(),
-    once: vi.fn(),
-    user: { id: '123456789', tag: 'TestBot#1234', username: 'TestBot' },
-  },
-  mockRest: {
-    put: vi.fn().mockResolvedValue([]),
-    setToken: vi.fn().mockReturnThis(),
-  },
-}));
-
-vi.mock('discord.js', () => {
-  // The service invokes each of these builders with `new`. A `vi.fn()` spy
-  // called with `new` runs its implementation through `Reflect.construct`, and
-  // arrow functions are not constructible — so every implementation has to be a
-  // real function. Declarations, not expressions: Biome's `useArrowFunction`
-  // autofix rewrites function *expressions* straight back to arrows.
-  function ActionRowBuilderImpl() {
-    return { addComponents: vi.fn().mockReturnThis() };
-  }
-  function ButtonBuilderImpl() {
-    return {
-      setCustomId: vi.fn().mockReturnThis(),
-      setLabel: vi.fn().mockReturnThis(),
-      setStyle: vi.fn().mockReturnThis(),
-    };
-  }
-  function ClientImpl() {
-    return mockClient;
-  }
-  function RestImpl() {
-    return mockRest;
-  }
-  function SlashCommandBuilderImpl() {
-    return {
-      setDescription: vi.fn().mockReturnThis(),
-      setName: vi.fn().mockReturnThis(),
-      toJSON: vi.fn().mockReturnValue({}),
-    };
-  }
-
+vi.mock('discord.js', async (importOriginal) => {
+  const library = await importOriginal<typeof import('discord.js')>();
+  const server = await import('@discord/services/discord-server.testing');
+  server.discord.textChannelPrototype = library.BaseGuildTextChannel.prototype;
   return {
-    ActionRowBuilder: vi.fn(ActionRowBuilderImpl),
-    // A bare factory replaces the whole module, so every export the service
-    // imports must be present or the import throws. The manager uses this one
-    // in an `instanceof` check when resolving a send-to-channel target.
-    BaseGuildTextChannel: class BaseGuildTextChannel {},
-    ButtonBuilder: vi.fn(ButtonBuilderImpl),
-    ButtonStyle: { Danger: 4, Primary: 1, Secondary: 2, Success: 3 },
-    Client: vi.fn(ClientImpl),
-    Events: { ClientReady: 'clientReady' },
-    GatewayIntentBits: {
-      DirectMessages: 4,
-      GuildMessages: 2,
-      Guilds: 1,
-      MessageContent: 3,
-    },
-    REST: vi.fn(RestImpl),
-    Routes: { applicationCommands: vi.fn().mockReturnValue('/commands') },
-    SlashCommandBuilder: vi.fn(SlashCommandBuilderImpl),
+    ...library,
+    Client: server.FakeDiscordClient,
+    REST: server.FakeDiscordRest,
   };
 });
 
-type DiscordBotInstance = Parameters<
-  DiscordBotManager['destroyBotInstance']
->[0];
+const OTHER_TOKEN = 'discord-other';
+const NEW_TOKEN = 'discord-new';
 
-function toApiIntegration(integration: OrgIntegration) {
-  const { orgId, ...fields } = integration;
-  return { ...fields, organizationId: orgId };
-}
+describe('DiscordBotManager bots', () => {
+  let bots: ReturnType<typeof createDiscordBots>;
 
-/** The Redis event the API publishes when an integration changes. */
-function integrationEvent(integrationId: string): IntegrationEvent {
-  return { integrationId, orgId: 'org-redis-event', platform: 'DISCORD' };
-}
-
-describe('DiscordBotManager', () => {
-  let service: DiscordBotManager;
-  let logger: LoggerService;
-  let httpService: HttpService;
-  let redisService: RedisService;
-
-  const mockIntegration: OrgIntegration = {
-    botToken: 'discord-bot-token-123',
-    config: {
-      allowedUserIds: ['987654321', '123456789'],
-      defaultWorkflow: 'wf-discord-gen',
-    },
-    createdAt: new Date('2024-01-01'),
-    id: 'discord-integration-1',
-    orgId: 'org-789',
-    platform: 'DISCORD',
-    status: 'ACTIVE',
-    updatedAt: new Date('2024-01-01'),
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const changed = async (
+    channel: string,
+    integrationId = 'discord-1',
+    platform = 'DISCORD',
+  ) => {
+    bots.api.emit(channel, { integrationId, orgId: 'org-1', platform });
+    await settle();
   };
+  const start = () => bots.manager.onModuleInit();
 
-  beforeEach(async () => {
-    vi.clearAllMocks();
-
-    const mockConfigService = {
-      API_KEY: 'test-key',
-      API_URL: 'http://localhost:3010',
-      get: vi.fn().mockReturnValue('test-value'),
-    };
-
-    const mockHttpService = {
-      get: vi.fn(),
-      post: vi.fn(),
-    };
-
-    const mockRedisService = {
-      publish: vi.fn(),
-      subscribe: vi.fn(),
-      unsubscribe: vi.fn(),
-    };
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        DiscordBotManager,
-        {
-          provide: LoggerService,
-          useValue: {
-            debug: vi.fn(),
-            error: vi.fn(),
-            log: vi.fn(),
-            warn: vi.fn(),
-          },
-        },
-        { provide: ConfigService, useValue: mockConfigService },
-        { provide: HttpService, useValue: mockHttpService },
-        { provide: RedisService, useValue: mockRedisService },
-      ],
-    }).compile();
-
-    service = module.get<DiscordBotManager>(DiscordBotManager);
-    logger = module.get(LoggerService);
-    httpService = module.get(HttpService);
-    redisService = module.get(RedisService);
+  beforeEach(() => {
+    discord.reset();
+    bots = createDiscordBots();
   });
 
-  describe('initialize', () => {
-    it('should initialize successfully', async () => {
-      (httpService.get as ReturnType<typeof vi.fn>).mockReturnValue(
-        of({ data: [] }),
+  describe('starting', () => {
+    it('logs in every active Discord integration', async () => {
+      bots.api.integrations.push(
+        storedIntegration(),
+        storedIntegration({ botToken: OTHER_TOKEN, id: 'discord-2' }),
+        storedIntegration({ botToken: 'paused', id: 'p', status: 'PAUSED' }),
+        storedIntegration({ botToken: 'x', id: 's', platform: 'SLACK' }),
       );
-      await service.initialize();
 
-      expect(logger.log).toHaveBeenCalledWith(
-        'Discord Bot Manager initialized with 0 bots',
-      );
-      expect(redisService.subscribe).toHaveBeenCalledWith(
-        REDIS_EVENTS.INTEGRATION_CREATED,
-        expect.any(Function),
+      await start();
+
+      expect(discord.online).toEqual([BOT_TOKEN, OTHER_TOKEN]);
+      expect(bots.manager.getActiveCount()).toBe(2);
+    });
+
+    it('may read messages in servers and in direct messages', async () => {
+      bots.api.integrations.push(storedIntegration());
+
+      await start();
+
+      expect(new Set(discord.client(BOT_TOKEN).options.intents)).toEqual(
+        new Set([
+          GatewayIntentBits.Guilds,
+          GatewayIntentBits.GuildMessages,
+          GatewayIntentBits.MessageContent,
+          GatewayIntentBits.DirectMessages,
+        ]),
       );
     });
 
-    it('starts the remaining integrations when one cannot log in', async () => {
-      (httpService.get as ReturnType<typeof vi.fn>).mockReturnValue(
-        of({
-          data: [
-            toApiIntegration({ ...mockIntegration, id: 'discord-broken' }),
-            toApiIntegration(mockIntegration),
-          ],
-        }),
-      );
-      mockClient.login.mockRejectedValueOnce(
-        new Error('An invalid token was provided.'),
-      );
+    it('offers its four slash commands', async () => {
+      bots.api.integrations.push(storedIntegration());
 
-      await service.initialize();
+      await start();
 
-      expect(service.getActiveCount()).toBe(1);
+      expect(discord.commands.get(BOT_TOKEN)).toEqual([
+        'workflows',
+        'status',
+        'cancel',
+        'settings',
+      ]);
     });
 
-    it('should subscribe to the three integration events plus the channel event', async () => {
-      (httpService.get as ReturnType<typeof vi.fn>).mockReturnValue(
-        of({ data: [] }),
-      );
-      await service.initialize();
+    it('stays online when Discord refuses the slash commands', async () => {
+      discord.isRefusingCommands = true;
+      bots.api.integrations.push(storedIntegration());
 
-      // `initialize()` runs `subscribeToIntegrationEvents()` (created/updated/
-      // deleted) and then `subscribeToChannelEvents()` — four in total.
-      expect(redisService.subscribe).toHaveBeenCalledTimes(4);
-      expect(redisService.subscribe).toHaveBeenCalledWith(
-        REDIS_EVENTS.INTEGRATION_CREATED,
-        expect.any(Function),
-      );
-      expect(redisService.subscribe).toHaveBeenCalledWith(
-        REDIS_EVENTS.INTEGRATION_UPDATED,
-        expect.any(Function),
-      );
-      expect(redisService.subscribe).toHaveBeenCalledWith(
-        REDIS_EVENTS.INTEGRATION_DELETED,
-        expect.any(Function),
-      );
-      expect(redisService.subscribe).toHaveBeenCalledWith(
-        REDIS_EVENTS.DISCORD_SEND_TO_CHANNEL,
-        expect.any(Function),
-      );
-    });
-  });
+      await start();
 
-  describe('shutdown', () => {
-    it('should shutdown successfully', async () => {
-      await service.shutdown();
-
-      expect(logger.log).toHaveBeenCalledWith(
-        'Shutting down Discord Bot Manager',
+      expect(discord.online).toEqual([BOT_TOKEN]);
+      expect(bots.logger.error).toHaveBeenCalledWith(
+        'Failed to register slash commands:',
+        expect.objectContaining({ message: 'Discord is down' }),
       );
     });
 
-    it('should destroy all active bots', async () => {
-      mockClient.login.mockResolvedValue(undefined);
-      mockClient.destroy.mockResolvedValue(undefined);
+    it('logs in the other bots when Discord rejects one', async () => {
+      discord.rejectedTokens.add(OTHER_TOKEN);
+      bots.api.integrations.push(
+        storedIntegration({ botToken: OTHER_TOKEN, id: 'discord-2' }),
+        storedIntegration(),
+      );
 
-      await service.addIntegration(mockIntegration);
-      expect(service.getActiveCount()).toBe(1);
+      await start();
 
-      await service.shutdown();
-
-      expect(mockClient.destroy).toHaveBeenCalled();
-      expect(service.getActiveCount()).toBe(0);
+      expect(discord.online).toEqual([BOT_TOKEN]);
+      expect(bots.manager.getActiveCount()).toBe(1);
     });
-  });
 
-  describe('createBotInstance', () => {
-    it('should create a Discord client with correct intents', async () => {
-      mockClient.login.mockResolvedValue(undefined);
+    it.each([
+      {
+        hint: 'API unavailable',
+        problem: 'is unreachable',
+        refusal: { message: 'connect ECONNREFUSED 127.0.0.1' },
+      },
+      {
+        hint: 'GENFEEDAI_API_KEY',
+        problem: 'refuses the key',
+        refusal: { message: 'Unauthorized', status: 401 },
+      },
+    ])(
+      'starts without bots and says why when the API $problem',
+      async ({ hint, refusal: { message, ...options } }) => {
+        bots.api.integrations.push(storedIntegration());
+        bots.api.refuse('/integrations/DISCORD', message, options);
 
-      const instance = await service.createBotInstance(mockIntegration);
+        await start();
 
-      expect(instance).toEqual({
-        client: mockClient,
-        id: mockIntegration.id,
-        integration: mockIntegration,
-        orgId: mockIntegration.orgId,
+        expect(discord.online).toEqual([]);
+        expect(bots.logger.warn).toHaveBeenCalledWith(
+          expect.stringContaining(hint),
+        );
+      },
+    );
+
+    it('keeps the API key out of the logs when the lookup fails', async () => {
+      bots.api.refuse('/integrations/DISCORD', 'sent Bearer internal-key', {
+        status: 500,
       });
 
-      const { Client } = await import('discord.js');
-      expect(Client).toHaveBeenCalledWith({
-        intents: [1, 2, 3, 4], // Guilds, GuildMessages, MessageContent, DirectMessages
-      });
+      await start();
+
+      const logged = JSON.stringify(vi.mocked(bots.logger.error).mock.calls);
+      expect(logged).toContain('Failed to fetch integrations');
+      expect(logged).toContain('500');
+      expect(logged).not.toContain('internal-key');
     });
 
-    it('should register event handlers', async () => {
-      mockClient.login.mockResolvedValue(undefined);
-
-      await service.createBotInstance(mockIntegration);
-
-      expect(mockClient.once).toHaveBeenCalledWith(
-        'clientReady',
-        expect.any(Function),
-      );
-      expect(mockClient.on).toHaveBeenCalledWith(
-        'interactionCreate',
-        expect.any(Function),
-      );
-      expect(mockClient.on).toHaveBeenCalledWith(
-        'messageCreate',
-        expect.any(Function),
-      );
-      expect(mockClient.login).toHaveBeenCalledWith('discord-bot-token-123');
-    });
-
-    it('should register slash commands on ready event', async () => {
-      mockClient.login.mockResolvedValue(undefined);
-
-      mockClient.once.mockImplementation(
-        (event: string, callback: (...args: unknown[]) => void) => {
-          if (event === 'clientReady') {
-            callback({ user: { id: '123456789', tag: 'TestBot#1234' } });
-          }
-          return mockClient;
-        },
-      );
-
-      await service.createBotInstance(mockIntegration);
-
-      expect(mockRest.setToken).toHaveBeenCalledWith('discord-bot-token-123');
-      expect(mockRest.put).toHaveBeenCalled();
-    });
-
-    it('should handle login failure', async () => {
-      mockClient.login.mockRejectedValue(new Error('Invalid token'));
-
-      await expect(service.createBotInstance(mockIntegration)).rejects.toThrow(
-        'Invalid token',
-      );
-    });
-  });
-
-  describe('destroyBotInstance', () => {
-    it('should destroy the Discord client', async () => {
-      const mockInstance: DiscordBotInstance = {
-        client: mockClient as unknown as DiscordBotInstance['client'],
-        id: mockIntegration.id,
-        integration: mockIntegration,
-        orgId: mockIntegration.orgId,
+    it('fails the start when it cannot follow integration changes', async () => {
+      bots.api.redis.subscribe = async () => {
+        throw new Error('redis down');
       };
 
-      mockClient.destroy.mockResolvedValue(undefined);
-
-      await service.destroyBotInstance(mockInstance);
-
-      expect(mockClient.destroy).toHaveBeenCalled();
-    });
-
-    it('should handle client destruction failure', async () => {
-      const mockInstance: DiscordBotInstance = {
-        client: mockClient as unknown as DiscordBotInstance['client'],
-        id: mockIntegration.id,
-        integration: mockIntegration,
-        orgId: mockIntegration.orgId,
-      };
-
-      const error = new Error('Destroy failed');
-      mockClient.destroy.mockRejectedValue(error);
-
-      await service.destroyBotInstance(mockInstance);
-
-      expect(logger.error).toHaveBeenCalledWith(
-        `Error stopping bot ${mockIntegration.id}`,
-        expect.objectContaining({ message: error.message }),
-      );
+      await expect(start()).rejects.toThrow('redis down');
     });
   });
 
-  describe('addIntegration', () => {
-    it('should add a new Discord integration successfully', async () => {
-      mockClient.login.mockResolvedValue(undefined);
-
-      await service.addIntegration(mockIntegration);
-
-      expect(service.getActiveCount()).toBe(1);
-    });
-
-    it('should update existing integration when adding duplicate', async () => {
-      mockClient.login.mockResolvedValue(undefined);
-      mockClient.destroy.mockResolvedValue(undefined);
-
-      await service.addIntegration(mockIntegration);
-      expect(service.getActiveCount()).toBe(1);
-
-      await service.addIntegration(mockIntegration);
-      expect(service.getActiveCount()).toBe(1);
-      expect(mockClient.destroy).toHaveBeenCalled();
-    });
-
-    it('should handle creation errors', async () => {
-      mockClient.login.mockRejectedValue(
-        new Error('Discord client creation failed'),
+  describe('stopping', () => {
+    it('logs every bot out with the module', async () => {
+      bots.api.integrations.push(
+        storedIntegration(),
+        storedIntegration({ botToken: OTHER_TOKEN, id: 'discord-2' }),
       );
+      await start();
 
-      await expect(service.addIntegration(mockIntegration)).rejects.toThrow(
-        'Discord client creation failed',
-      );
+      await bots.manager.onModuleDestroy();
 
-      expect(service.getActiveCount()).toBe(0);
+      expect(discord.online).toEqual([]);
+      expect(bots.manager.getActiveCount()).toBe(0);
     });
-  });
 
-  describe('updateIntegration', () => {
-    it('should update an existing integration', async () => {
-      mockClient.login.mockResolvedValue(undefined);
-      mockClient.destroy.mockResolvedValue(undefined);
+    it('logs the remaining bots out when one hangs', async () => {
+      bots.api.integrations.push(
+        storedIntegration(),
+        storedIntegration({ botToken: OTHER_TOKEN, id: 'discord-2' }),
+      );
+      await start();
+      discord.stuckTokens.add(BOT_TOKEN);
 
-      await service.addIntegration(mockIntegration);
+      await bots.manager.onModuleDestroy();
 
-      const updatedIntegration = {
-        ...mockIntegration,
-        config: {
-          ...mockIntegration.config,
-          defaultWorkflow: 'new-discord-workflow',
-        },
-      };
+      expect(discord.online).toEqual([BOT_TOKEN]);
+      expect(bots.manager.getActiveCount()).toBe(0);
+    });
 
-      await service.updateIntegration(updatedIntegration);
+    it('brings no bot online after that', async () => {
+      await start();
+      await bots.manager.onModuleDestroy();
+      bots.api.integrations.push(storedIntegration());
 
-      expect(mockClient.destroy).toHaveBeenCalled();
-      expect(mockClient.login).toHaveBeenCalledTimes(2);
-      expect(service.getActiveCount()).toBe(1);
+      await changed(REDIS_EVENTS.INTEGRATION_CREATED);
+
+      expect(discord.online).toEqual([]);
+    });
+
+    it('forgets conversations, so a restarted bot begins afresh', async () => {
+      bots.api.integrations.push(storedIntegration());
+      bots.api.workflows.set('org-1', [{ id: 'wf-1', name: 'Generator' }]);
+      await start();
+      const user = createDiscordUser();
+      await user.command('workflows');
+      await bots.manager.onModuleDestroy();
+      await start();
+
+      expect((await user.command('status'))[0]?.content).toContain('Idle');
     });
   });
 
-  describe('removeIntegration', () => {
-    it('should remove an existing integration', async () => {
-      mockClient.login.mockResolvedValue(undefined);
-      mockClient.destroy.mockResolvedValue(undefined);
+  describe('following integration changes', () => {
+    it('brings a new integration online and answers its users', async () => {
+      await start();
+      bots.api.integrations.push(storedIntegration());
 
-      await service.addIntegration(mockIntegration);
-      expect(service.getActiveCount()).toBe(1);
+      await changed(REDIS_EVENTS.INTEGRATION_CREATED);
 
-      await service.removeIntegration(mockIntegration.id);
-
-      expect(mockClient.destroy).toHaveBeenCalled();
-      expect(service.getActiveCount()).toBe(0);
+      expect(discord.online).toEqual([BOT_TOKEN]);
+      const [status] = await createDiscordUser().command('status');
+      expect(status?.content).toContain('Genfeed Bot Status');
     });
 
-    it('should handle removal of non-existent integration', async () => {
-      await service.removeIntegration('non-existent-discord-id');
+    it.each([
+      REDIS_EVENTS.INTEGRATION_UPDATED,
+      REDIS_EVENTS.INTEGRATION_CREATED,
+    ])('replaces a running bot on %s', async (channel) => {
+      bots.api.integrations.push(storedIntegration());
+      await start();
+      bots.api.integrations[0] = storedIntegration({ botToken: NEW_TOKEN });
 
-      expect(logger.warn).toHaveBeenCalledWith(
-        'Integration non-existent-discord-id not found',
-      );
+      await changed(channel);
+
+      expect(discord.online).toEqual([NEW_TOKEN]);
+      expect(bots.manager.getActiveCount()).toBe(1);
     });
-  });
 
-  describe('getActiveCount', () => {
-    it('should return 0 for empty manager', () => {
-      expect(service.getActiveCount()).toBe(0);
+    it('logs a paused integration out', async () => {
+      bots.api.integrations.push(storedIntegration());
+      await start();
+      bots.api.integrations[0] = storedIntegration({ status: 'PAUSED' });
+
+      await changed(REDIS_EVENTS.INTEGRATION_UPDATED);
+
+      expect(discord.online).toEqual([]);
     });
 
-    it('should return correct count after adding integrations', async () => {
-      mockClient.login.mockResolvedValue(undefined);
+    it('logs a deleted integration out and no other', async () => {
+      bots.api.integrations.push(
+        storedIntegration(),
+        storedIntegration({ botToken: OTHER_TOKEN, id: 'discord-2' }),
+      );
+      await start();
 
-      await service.addIntegration(mockIntegration);
-      expect(service.getActiveCount()).toBe(1);
+      await changed(REDIS_EVENTS.INTEGRATION_DELETED);
+      await changed(REDIS_EVENTS.INTEGRATION_DELETED, 'unknown');
 
-      const secondIntegration = {
-        ...mockIntegration,
-        botToken: 'another-discord-token',
-        id: 'discord-integration-2',
-        orgId: 'org-999',
-      };
-      await service.addIntegration(secondIntegration);
-      expect(service.getActiveCount()).toBe(2);
+      expect(discord.online).toEqual([OTHER_TOKEN]);
+      expect(bots.manager.getActiveCount()).toBe(1);
     });
-  });
 
-  describe('fetchAndAddIntegration', () => {
-    it('should fetch integration and add it', async () => {
-      mockClient.login.mockResolvedValue(undefined);
-      (httpService.get as ReturnType<typeof vi.fn>).mockReturnValue(
-        of({ data: toApiIntegration(mockIntegration) }),
-      );
+    it('ignores other platforms', async () => {
+      await start();
+      bots.api.integrations.push(storedIntegration());
 
-      await service.handleRedisEvent(
-        REDIS_EVENTS.INTEGRATION_CREATED,
-        integrationEvent('discord-integration-1'),
-      );
+      await changed(REDIS_EVENTS.INTEGRATION_CREATED, 'discord-1', 'TELEGRAM');
 
-      expect(httpService.get).toHaveBeenCalledWith(
-        expect.stringContaining(
-          '/v1/internal/integrations/DISCORD/discord-integration-1',
-        ),
-        expect.any(Object),
-      );
-      expect(service.getActiveCount()).toBe(1);
+      expect(discord.online).toEqual([]);
     });
-  });
 
-  describe('fetchAndUpdateIntegration', () => {
-    it('should fetch integration and update it', async () => {
-      mockClient.login.mockResolvedValue(undefined);
-      mockClient.destroy.mockResolvedValue(undefined);
+    it.each([
+      REDIS_EVENTS.INTEGRATION_CREATED,
+      REDIS_EVENTS.INTEGRATION_UPDATED,
+    ])('keeps the running bot when %s cannot be read back', async (channel) => {
+      bots.api.integrations.push(storedIntegration());
+      await start();
 
-      await service.addIntegration(mockIntegration);
-      (httpService.get as ReturnType<typeof vi.fn>).mockReturnValue(
-        of({ data: toApiIntegration(mockIntegration) }),
-      );
+      bots.api.refuse('/integrations/DISCORD/', 'api down');
+      await changed(channel);
+      bots.api.restore();
+      bots.api.reply('/integrations/DISCORD/', { id: 'discord-1' });
+      await changed(channel);
 
-      await service.handleRedisEvent(
-        REDIS_EVENTS.INTEGRATION_UPDATED,
-        integrationEvent('discord-integration-1'),
-      );
-
-      expect(httpService.get).toHaveBeenCalledWith(
-        expect.stringContaining(
-          '/v1/internal/integrations/DISCORD/discord-integration-1',
-        ),
-        expect.any(Object),
-      );
-      expect(service.getActiveCount()).toBe(1);
+      expect(discord.online).toEqual([BOT_TOKEN]);
     });
   });
 
-  describe('Redis hot reload', () => {
-    it('should hot-add integration for Discord events only', async () => {
-      const handlers = new Map<string, (message: unknown) => void>();
-
-      (redisService.subscribe as ReturnType<typeof vi.fn>).mockImplementation(
-        async (channel: string, handler?: (message: unknown) => void) => {
-          if (handler) {
-            handlers.set(channel, handler);
-          }
-        },
-      );
-
-      (httpService.get as ReturnType<typeof vi.fn>).mockImplementation(
-        (url: string) => {
-          if (url.endsWith('/v1/internal/integrations/DISCORD')) {
-            return of({ data: [] });
-          }
-          if (
-            url.endsWith(
-              '/v1/internal/integrations/DISCORD/discord-integration-1',
-            )
-          ) {
-            return of({ data: toApiIntegration(mockIntegration) });
-          }
-          return of({ data: [] });
-        },
-      );
-
-      mockClient.login.mockResolvedValue(undefined);
-
-      await service.initialize();
-
-      handlers.get(REDIS_EVENTS.INTEGRATION_CREATED)?.({
-        integrationId: 'discord-integration-1',
-        orgId: 'org-789',
-        platform: 'DISCORD',
+  describe('announcing in a channel', () => {
+    async function announce(orgId = 'org-1') {
+      bots.api.emit(REDIS_EVENTS.DISCORD_SEND_TO_CHANNEL, {
+        channelId: 'news',
+        message: 'We are live',
+        orgId,
+        requestId: '0f8fad5b-d9cb-469f-a165-70867728950e',
       });
-
-      await vi.waitFor(() => expect(service.getActiveCount()).toBe(1));
-    });
-
-    it('should ignore events for non-discord platforms', async () => {
-      const handlers = new Map<string, (message: unknown) => void>();
-
-      (redisService.subscribe as ReturnType<typeof vi.fn>).mockImplementation(
-        async (channel: string, handler?: (message: unknown) => void) => {
-          if (handler) {
-            handlers.set(channel, handler);
-          }
-        },
-      );
-
-      (httpService.get as ReturnType<typeof vi.fn>).mockReturnValue(
-        of({ data: [] }),
-      );
-
-      await service.initialize();
-
-      handlers.get(REDIS_EVENTS.INTEGRATION_CREATED)?.({
-        integrationId: 'slack-integration-1',
-        orgId: 'org-789',
-        platform: 'SLACK',
-      });
-
-      await new Promise((resolve) => setImmediate(resolve));
-
-      expect(service.getActiveCount()).toBe(0);
-    });
-  });
-
-  describe('sendToChannel', () => {
-    const launch = {
-      channelId: 'channel-1',
-      message: 'Launch day',
-      orgId: 'org-789',
-      requestId: 'req-1',
-    };
-
-    function textChannel(guildId: string, sent: string[]) {
-      return Object.assign(Object.create(BaseGuildTextChannel.prototype), {
-        guildId,
-        send: async ({ content }: { content: string }) => {
-          sent.push(content);
-          return { id: 'message-1' };
-        },
-      });
+      await settle();
+      return bots.api.published.at(-1);
     }
 
-    beforeEach(() => {
-      mockClient.login.mockResolvedValue(undefined);
-      mockClient.channels.fetch.mockReset();
-    });
-
-    it("sends through the organization's bot", async () => {
-      const sent: string[] = [];
-      mockClient.channels.fetch.mockResolvedValue(textChannel('guild-1', sent));
-      await service.addIntegration(mockIntegration);
-
-      expect(await service.sendToChannel(launch)).toEqual({
-        messageUrl: 'https://discord.com/channels/guild-1/channel-1/message-1',
-        status: 'delivered',
-      });
-      expect(sent).toEqual(['Launch day']);
-    });
-
-    it('tries the next bot of the organization when the first cannot see the channel', async () => {
-      const sent: string[] = [];
-      mockClient.channels.fetch
-        .mockRejectedValueOnce(new Error('Missing Access'))
-        .mockResolvedValueOnce(textChannel('guild-2', sent));
-      await service.addIntegration(mockIntegration);
-      await service.addIntegration({
-        ...mockIntegration,
-        id: 'discord-integration-2',
-      });
-
-      expect(await service.sendToChannel(launch)).toEqual({
-        messageUrl: 'https://discord.com/channels/guild-2/channel-1/message-1',
-        status: 'delivered',
-      });
-      expect(sent).toEqual(['Launch day']);
-    });
-
-    it('does not try the next bot when the first may already have posted', async () => {
-      const sent: string[] = [];
-      const slow = textChannel('guild-1', sent);
-      slow.send = async ({ content }: { content: string }) => {
-        sent.push(content);
-        throw new Error('The operation was aborted');
-      };
-      mockClient.channels.fetch
-        .mockResolvedValueOnce(slow)
-        .mockResolvedValueOnce(textChannel('guild-1', sent));
-      await service.addIntegration(mockIntegration);
-      await service.addIntegration({
-        ...mockIntegration,
-        id: 'discord-integration-2',
-      });
-
-      expect(await service.sendToChannel(launch)).toEqual({
-        reason: 'The operation was aborted',
-        status: 'unknown',
-      });
-      expect(sent).toEqual(['Launch day']);
-    });
-
-    it("never sends through another organization's bot", async () => {
-      const sent: string[] = [];
-      mockClient.channels.fetch.mockResolvedValue(textChannel('guild-1', sent));
-      await service.addIntegration(mockIntegration);
-
-      expect(
-        await service.sendToChannel({ ...launch, orgId: 'org-other' }),
-      ).toEqual({
-        reason: 'No active bot found for orgId: org-other',
-        status: 'failed',
-      });
-      expect(sent).toEqual([]);
-    });
-  });
-
-  describe('interaction handling', () => {
-    let interactionHandler: (interaction: unknown) => Promise<void>;
-
     beforeEach(async () => {
-      mockClient.login.mockResolvedValue(undefined);
-
-      mockClient.on.mockImplementation(
-        (event: string, callback: (...args: unknown[]) => void) => {
-          if (event === 'interactionCreate') {
-            interactionHandler = callback as (
-              interaction: unknown,
-            ) => Promise<void>;
-          }
-          return mockClient;
-        },
+      bots.api.integrations.push(
+        storedIntegration(),
+        storedIntegration({ botToken: OTHER_TOKEN, id: 'discord-2' }),
+        storedIntegration({
+          botToken: 'foreign',
+          id: 'discord-3',
+          organizationId: 'org-2',
+        }),
       );
-
-      await service.createBotInstance(mockIntegration);
+      await start();
     });
 
-    it('should reject unauthorized users', async () => {
-      const mockInteraction = {
-        channelId: 'channel-1',
-        commandName: 'workflows',
-        isButton: vi.fn().mockReturnValue(false),
-        isChatInputCommand: vi.fn().mockReturnValue(true),
-        isRepliable: vi.fn().mockReturnValue(true),
-        reply: vi.fn(),
-        user: { id: 'unauthorized-user' },
-      };
-
-      await interactionHandler(mockInteraction);
-
-      expect(mockInteraction.reply).toHaveBeenCalledWith({
-        content: 'You are not authorized to use this bot.',
-        ephemeral: true,
+    it("posts through the organization's bot and reports the link", async () => {
+      expect(await announce()).toEqual({
+        channel: REDIS_EVENTS.DISCORD_SEND_TO_CHANNEL_RESULT,
+        data: {
+          messageUrl: 'https://discord.com/channels/guild-1/news/message-1',
+          requestId: '0f8fad5b-d9cb-469f-a165-70867728950e',
+          status: 'delivered',
+        },
       });
+      expect(discord.messages).toMatchObject([
+        { channelId: 'news', content: 'We are live', token: BOT_TOKEN },
+      ]);
     });
 
-    it('should handle /status command for idle user', async () => {
-      const mockInteraction = {
-        channelId: 'channel-1',
-        commandName: 'status',
-        isButton: vi.fn().mockReturnValue(false),
-        isChatInputCommand: vi.fn().mockReturnValue(true),
-        isRepliable: vi.fn().mockReturnValue(true),
-        reply: vi.fn(),
-        user: { id: '123456789' },
-      };
+    it('uses the next bot when the first is not in that server', async () => {
+      discord.channels.set('news', { members: [OTHER_TOKEN] });
 
-      await interactionHandler(mockInteraction);
-
-      expect(mockInteraction.reply).toHaveBeenCalledWith(
-        expect.stringContaining('Idle'),
-      );
+      expect(await announce()).toMatchObject({ data: { status: 'delivered' } });
+      expect(discord.messages.map(({ token }) => token)).toEqual([OTHER_TOKEN]);
     });
 
-    it('should handle /cancel command with no active session', async () => {
-      const mockInteraction = {
-        channelId: 'channel-1',
-        commandName: 'cancel',
-        isButton: vi.fn().mockReturnValue(false),
-        isChatInputCommand: vi.fn().mockReturnValue(true),
-        isRepliable: vi.fn().mockReturnValue(true),
-        reply: vi.fn(),
-        user: { id: '123456789' },
-      };
+    it("never posts through another organization's bot", async () => {
+      discord.channels.set('news', { members: ['foreign'] });
 
-      await interactionHandler(mockInteraction);
-
-      expect(mockInteraction.reply).toHaveBeenCalledWith('Nothing to cancel.');
-    });
-
-    it('should handle /settings command', async () => {
-      const mockInteraction = {
-        channelId: 'channel-1',
-        commandName: 'settings',
-        isButton: vi.fn().mockReturnValue(false),
-        isChatInputCommand: vi.fn().mockReturnValue(true),
-        isRepliable: vi.fn().mockReturnValue(true),
-        reply: vi.fn(),
-        user: { id: '123456789' },
-      };
-
-      await interactionHandler(mockInteraction);
-
-      expect(mockInteraction.reply).toHaveBeenCalledWith(
-        expect.objectContaining({
-          components: expect.any(Array),
-          content: expect.stringContaining('Settings'),
-        }),
-      );
-    });
-
-    it('should handle /workflows command', async () => {
-      const mockWorkflows = [
-        { description: 'Generate images', id: 'wf-1', name: 'Image Gen' },
-        { id: 'wf-2', name: 'Video Gen' },
-      ];
-
-      (httpService.get as ReturnType<typeof vi.fn>).mockReturnValue(
-        of({ data: mockWorkflows }),
-      );
-
-      const mockInteraction = {
-        channelId: 'channel-1',
-        commandName: 'workflows',
-        deferReply: vi.fn().mockResolvedValue(undefined),
-        editReply: vi.fn().mockResolvedValue(undefined),
-        isButton: vi.fn().mockReturnValue(false),
-        isChatInputCommand: vi.fn().mockReturnValue(true),
-        isRepliable: vi.fn().mockReturnValue(true),
-        user: { id: '123456789' },
-      };
-
-      await interactionHandler(mockInteraction);
-
-      expect(mockInteraction.deferReply).toHaveBeenCalled();
-      expect(mockInteraction.editReply).toHaveBeenCalledWith(
-        expect.objectContaining({
-          components: expect.any(Array),
-          content: expect.stringContaining('Genfeed AI Workflows'),
-        }),
-      );
-    });
-
-    it('should handle button interaction for settings', async () => {
-      const mockInteraction = {
-        channelId: 'channel-1',
-        customId: 'cfg:img:flux-dev',
-        isButton: vi.fn().mockReturnValue(true),
-        isChatInputCommand: vi.fn().mockReturnValue(false),
-        isRepliable: vi.fn().mockReturnValue(true),
-        reply: vi.fn(),
-        user: { id: '123456789' },
-      };
-
-      await interactionHandler(mockInteraction);
-
-      expect(mockInteraction.reply).toHaveBeenCalledWith(
-        expect.objectContaining({
-          content: expect.stringContaining('flux-dev'),
-          ephemeral: true,
-        }),
-      );
-    });
-  });
-
-  describe('message handling', () => {
-    let messageHandler: (message: unknown) => Promise<void>;
-
-    beforeEach(async () => {
-      mockClient.login.mockResolvedValue(undefined);
-
-      mockClient.on.mockImplementation(
-        (event: string, callback: (...args: unknown[]) => void) => {
-          if (event === 'messageCreate') {
-            messageHandler = callback as (message: unknown) => Promise<void>;
-          }
-          return mockClient;
+      expect(await announce()).toMatchObject({ data: { status: 'failed' } });
+      expect(await announce('org-3')).toMatchObject({
+        data: {
+          reason: 'No active bot found for orgId: org-3',
+          status: 'failed',
         },
-      );
-
-      await service.createBotInstance(mockIntegration);
+      });
+      expect(discord.messages).toEqual([]);
     });
 
-    it('should ignore messages without active session', async () => {
-      const mockMessage = {
-        attachments: new Map(),
-        author: { bot: false, id: '123456789' },
-        channel: { send: vi.fn() },
-        channelId: 'channel-1',
-        content: 'Hello',
-      };
+    it('does not try again when the message may already be posted', async () => {
+      const attempts: string[] = [];
+      for (const token of [BOT_TOKEN, OTHER_TOKEN]) {
+        const client = discord.client(token);
+        const open = client.channels.fetch;
+        client.channels.fetch = async (id) => {
+          attempts.push(token);
+          return open(id);
+        };
+      }
+      discord.channels.set('news', { failure: { message: 'socket hang up' } });
 
-      await messageHandler(mockMessage);
-
-      expect(mockMessage.channel.send).not.toHaveBeenCalled();
+      expect(await announce()).toMatchObject({
+        data: { reason: 'socket hang up', status: 'unknown' },
+      });
+      expect(attempts).toEqual([BOT_TOKEN]);
     });
   });
 });

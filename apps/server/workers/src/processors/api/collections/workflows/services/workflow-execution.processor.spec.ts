@@ -9,7 +9,11 @@ import { buildDelayPauseOutput } from '@api/collections/workflows/utils/workflow
 import { ModuleSwitchedOffException } from '@api/common/organization-modules/module-access-denial.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { getActionOriginContext } from '@api/index';
-import { ActionOrigin, WorkflowExecutionStatus } from '@genfeedai/contracts';
+import {
+  ActionOrigin,
+  AgentFailureReason,
+  WorkflowExecutionStatus,
+} from '@genfeedai/contracts';
 import {
   PLATFORM_SYSTEM_WORKFLOW_QUEUE,
   WORKFLOW_BACKGROUND_QUEUE,
@@ -469,6 +473,7 @@ describe('WorkflowExecutionProcessor', () => {
         expect(mockWorkflowExecutions.cancelExecution).toHaveBeenCalledWith(
           'exec-pending',
           'org-1',
+          AgentFailureReason.TIMEOUT,
         );
         expect(mockSystemWorkflowRunner.startWorkflow).not.toHaveBeenCalled();
       });
@@ -609,6 +614,7 @@ describe('WorkflowExecutionProcessor', () => {
         expect(mockWorkflowExecutions.cancelExecution).toHaveBeenCalledWith(
           'exec-pending',
           'org-1',
+          AgentFailureReason.ACTION_NOT_ALLOWED,
         );
         expect(mockLogger.warn).toHaveBeenCalledWith(
           expect.stringContaining('skipped module-denied'),

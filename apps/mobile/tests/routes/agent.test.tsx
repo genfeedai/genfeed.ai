@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Alert } from 'react-native';
 import { beforeEach, expect, it, vi } from 'vitest';
 import Agent from '@/app/(protected)/(tabs)/agent';
 import { useMobileAuth } from '@/contexts/auth-context';
@@ -19,7 +20,15 @@ const history = {
   ],
 };
 
+function allowSharing() {
+  vi.mocked(Alert.alert)
+    .mock.calls.at(-1)?.[2]
+    ?.find((button) => button.text === 'Allow')
+    ?.onPress?.();
+}
+
 beforeEach(() => {
+  vi.mocked(Alert.alert).mockClear();
   vi.mocked(apiRequest).mockReset();
   vi.mocked(apiRequest).mockResolvedValue({ data: [] });
   vi.mocked(useLocalSearchParams).mockReturnValue({});
@@ -39,6 +48,7 @@ it('keeps follow-ups in the returned thread and restores a failed draft', async 
   const send = screen.getByRole('button', { name: 'Send' });
   fireEvent.change(input, { target: { value: 'Plan my week' } });
   fireEvent.click(send);
+  allowSharing();
   expect(await screen.findByText('Here is a plan.')).toBeTruthy();
   expect(apiRequest).toHaveBeenCalledWith(
     'token',
@@ -62,6 +72,21 @@ it('keeps follow-ups in the returned thread and restores a failed draft', async 
     },
   );
   expect(screen.getByDisplayValue('Add Friday')).toBeTruthy();
+});
+
+it('keeps the message local if the user declines AI sharing', () => {
+  render(<Agent />);
+  const input = screen.getByLabelText('Message Agent');
+  fireEvent.change(input, { target: { value: 'My private draft' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  const cancel = vi
+    .mocked(Alert.alert)
+    .mock.calls.at(-1)?.[2]
+    ?.find((button) => button.style === 'cancel');
+  expect(cancel).toBeDefined();
+  cancel?.onPress?.();
+  expect(apiRequest).not.toHaveBeenCalled();
+  expect(screen.getByDisplayValue('My private draft')).toBeTruthy();
 });
 
 it('fills the draft from a suggestion that shows its output, and sends nothing', async () => {
@@ -99,6 +124,7 @@ it('reopens a thread with its messages and answers in it without naming a brand'
     { target: { value: 'Add Friday' } },
   );
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  allowSharing();
   expect(await screen.findByText('Done.')).toBeTruthy();
   expect(apiRequest).toHaveBeenLastCalledWith(
     'token',
@@ -108,6 +134,29 @@ it('reopens a thread with its messages and answers in it without naming a brand'
       body: { content: 'Add Friday', clientRequestId: expect.any(String) },
     },
   );
+});
+
+it('asks for AI sharing once, not again in the next thread', async () => {
+  vi.mocked(apiRequest).mockResolvedValue({
+    threadId: 'thread',
+    message: { content: 'Done.' },
+  });
+  const { rerender } = render(<Agent />);
+  const send = () => {
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'Plan my week' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  };
+  send();
+  allowSharing();
+  expect(await screen.findByText('Done.')).toBeTruthy();
+  vi.mocked(useLocalSearchParams).mockReturnValue({ fresh: '1' });
+  rerender(<Agent />);
+  expect(screen.queryByText('Done.')).toBeNull();
+  send();
+  expect(await screen.findByText('Done.')).toBeTruthy();
+  expect(Alert.alert).toHaveBeenCalledTimes(1);
 });
 
 it('does not send into a thread whose messages failed to load', async () => {

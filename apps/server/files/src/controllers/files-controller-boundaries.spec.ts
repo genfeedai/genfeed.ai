@@ -11,6 +11,7 @@ import { FilesProcessingController } from '@files/controllers/files-processing.c
 import { FilesStorageController } from '@files/controllers/files-storage.controller';
 import { FilesTrendPlaybackController } from '@files/controllers/files-trend-playback.controller';
 import { FilesVideoComposeController } from '@files/controllers/files-video-compose.controller';
+import { FilesVideoQaController } from '@files/controllers/files-video-qa.controller';
 import { FilesWatermarkExportController } from '@files/controllers/files-watermark-export.controller';
 import { RequestMethod } from '@nestjs/common';
 import {
@@ -31,6 +32,7 @@ const controllers = [
   [FilesStorageController, 'files'],
   [FilesTrendPlaybackController, 'files'],
   [FilesVideoComposeController, 'files'],
+  [FilesVideoQaController, 'files'],
   [FilesWatermarkExportController, 'files'],
 ] as const;
 
@@ -101,7 +103,7 @@ const routes = [
     'processing/split-image',
   ],
   [
-    FilesProcessingController.prototype.inspectVideoQa,
+    FilesVideoQaController.prototype.inspectVideoQa,
     RequestMethod.POST,
     'processing/video-qa',
   ],
@@ -228,6 +230,7 @@ describe('files controller boundaries', () => {
       FilesAudioOverlayController,
       FilesProcessingController,
       FilesVideoComposeController,
+      FilesVideoQaController,
       FilesStorageController,
       FilesPresignedRefreshController,
       FilesTrendPlaybackController,

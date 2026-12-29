@@ -117,7 +117,7 @@ describe('native MCP untrusted-result integration', () => {
   it('never gates the proxy a second time', async () => {
     await registry().handleToolCall({
       name: 'search_knowledge',
-      arguments: { query: 'knowledge' },
+      arguments: { brandId: 'brand-1', query: 'knowledge' },
     });
     expect(client.executeAgentTool).toHaveBeenCalledTimes(1);
     expect(client.evaluateMcpToolResult).not.toHaveBeenCalled();

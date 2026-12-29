@@ -516,9 +516,9 @@ export function createInMemoryTables({
     }
   };
 
-  /** One row per group with its count and sums, as `GROUP BY` gives them. */
+  /** One row per group with its count, sums and highest values, as `GROUP BY` gives them. */
   const groupBy = (name: string, args: Row): Row[] => {
-    const { _count, _sum, by, where, ...others } = args;
+    const { _count, _max, _sum, by, where, ...others } = args;
     const [unsupported] = Object.keys(others);
     if (unsupported) throw new Error(`Unsupported groupBy ${unsupported}`);
     const groups = new Map<string, Row[]>();
@@ -533,6 +533,18 @@ export function createInMemoryTables({
         (by as string[]).map((field) => [field, rows[0][field] ?? null]),
       ),
       ...(_count ? { _count: { _all: rows.length } } : {}),
+      ...(_max
+        ? {
+            _max: Object.fromEntries(
+              Object.keys(_max).map((field) => {
+                const [highest] = select(name, rows, {
+                  orderBy: { [field]: { nulls: 'last', sort: 'desc' } },
+                });
+                return [field, highest[field] ?? null];
+              }),
+            ),
+          }
+        : {}),
       ...(_sum
         ? {
             _sum: Object.fromEntries(
@@ -573,6 +585,10 @@ export function createInMemoryTables({
     const update = (rows: Row[], data: Row) => {
       const written: UndoLog = [];
       const columns = { ...data };
+      // As in Prisma, a write without a value leaves the row as it is.
+      const stamp = Object.values(data).some((value) => value !== undefined)
+        ? { updatedAt: new Date() }
+        : {};
       const nested: Array<[Relation, Row]> = [];
       for (const [field, relation] of Object.entries(relations[name] ?? {})) {
         if (columns[field] === undefined) continue;
@@ -581,7 +597,7 @@ export function createInMemoryTables({
       }
       try {
         for (const row of rows) {
-          write(row, { updatedAt: new Date(), ...columns }, written);
+          write(row, { ...stamp, ...columns }, written);
           for (const [relation, related] of nested)
             writeRelated(relation, row, related, written);
           writeComputed(name, row, written);

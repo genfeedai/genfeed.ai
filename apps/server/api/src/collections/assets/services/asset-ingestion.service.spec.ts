@@ -4,14 +4,16 @@ import type { CreateAssetDto } from '@api/collections/assets/dto/create-asset.dt
 import type { CreateFromIngredientDto } from '@api/collections/assets/dto/create-from-ingredient.dto';
 import { AssetIngestionService } from '@api/collections/assets/services/asset-ingestion.service';
 import { AssetsService } from '@api/collections/assets/services/assets.service';
-import type { IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
-import { ValidationException } from '@api/exceptions/validation.exception';
-import { CacheService } from '@api/services/cache/cache.service';
-import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
-import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
+import type { CacheService } from '@api/services/cache/cache.service';
+import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
+import {
+  createInMemoryPrisma,
+  createInMemoryTables,
+  type Row,
+} from '@api/shared/testing/in-memory-tables';
 import {
   AssetCategory,
   AssetParent,
@@ -22,726 +24,680 @@ import {
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
-import {
-  BadRequestException,
-  ForbiddenException,
-  HttpException,
-} from '@nestjs/common';
+import type { ModuleRef } from '@nestjs/core';
 
-const { storedObjects } = vi.hoisted(() => ({
-  storedObjects: [] as { body: string; contentType?: string; key: string }[],
+vi.unmock('@genfeedai/prisma');
+
+const { storage } = vi.hoisted(() => ({
+  storage: {
+    isDown: false,
+    objects: [] as { body: string; contentType?: string; key: string }[],
+  },
 }));
 vi.mock('@genfeedai/storage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@genfeedai/storage')>()),
   createStorageProvider: () => ({
     upload: async (body: Buffer, key: string, contentType?: string) => {
-      storedObjects.push({ body: body.toString('utf8'), contentType, key });
+      if (storage.isDown) throw new Error('storage down');
+      storage.objects.push({ body: body.toString('utf8'), contentType, key });
       return key;
     },
   }),
 }));
 
-describe('AssetIngestionService', () => {
-  const userId = testId('user');
-  const brandId = testId('brand');
-  const ingredientId = testId('ingredient');
-  const metadataId = testId('metadata');
-  const assetId = testId('asset');
-  const user = {
-    id: 'legacy-user-id',
-    organizationId: testId('organization'),
-    userId,
-  } as User;
-  const file = {
-    buffer: Buffer.from('file'),
-    mimetype: 'image/png',
-    originalname: 'logo.png',
-    size: 1024,
-  } as Express.Multer.File;
-  const uploadDto: CreateAssetDto = {
-    category: AssetCategory.LOGO,
-    parentId: brandId,
-    parentType: AssetParent.BRAND,
+const ORG = testId('organization');
+const OTHER_ORG = testId('organization', 2);
+const BRAND = testId('brand');
+const OTHER_BRAND = testId('brand', 2);
+const USER_ID = testId('user');
+const INGREDIENT = testId('ingredient');
+const METADATA = testId('metadata');
+
+const user = {
+  id: 'legacy-user-id',
+  organizationId: ORG,
+  userId: USER_ID,
+} as User;
+
+const file = {
+  buffer: Buffer.from('file'),
+  mimetype: 'image/png',
+  originalname: 'logo.png',
+  size: 1024,
+} as Express.Multer.File;
+
+const SVG = 'http://www.w3.org/2000/svg';
+const svgFile = {
+  buffer: Buffer.from(
+    `<svg xmlns="${SVG}" width="80" height="20"><script>alert(1)</script><rect width="80" height="20"/></svg>`,
+  ),
+  mimetype: 'image/svg+xml',
+  originalname: 'mark.svg',
+  size: 128,
+} as Express.Multer.File;
+const SANITIZED_SVG = `<svg xmlns="${SVG}" xmlns:xlink="http://www.w3.org/1999/xlink" width="80" height="20"><rect width="80" height="20"></rect></svg>`;
+
+const logoUpload: CreateAssetDto = {
+  category: AssetCategory.LOGO,
+  parentId: BRAND,
+  parentType: AssetParent.BRAND,
+};
+
+const fromIngredient: CreateFromIngredientDto = {
+  category: AssetCategory.LOGO,
+  ingredientId: INGREDIENT,
+  parentId: BRAND,
+};
+
+/**
+ * The real ingestion, asset, ingredient and metadata services on in-memory
+ * tables. The files service, object storage, cache and sockets are stand-ins.
+ */
+function createWorld() {
+  storage.isDown = false;
+  storage.objects.length = 0;
+  const tables = createInMemoryTables();
+  const prisma = asPrismaService(createInMemoryPrisma(tables) as object);
+  const logger = createMockLogger();
+  const assets = () => tables.table('asset');
+  /** What a brand or organization read can pick: live and not pending. */
+  const visible = () =>
+    assets()
+      .filter(
+        (row) =>
+          !row.isDeleted && row.origin !== ASSET_ORIGIN_GENERATION_PENDING,
+      )
+      .map((row) => row.id);
+
+  const files = {
+    copies: [] as unknown[][],
+    uploads: [] as Row[],
+    /** Runs while the file is being stored; throw to make storing fail. */
+    onStore: (): void => undefined,
   };
-  const ingredientDto: CreateFromIngredientDto = {
-    category: AssetCategory.LOGO,
-    ingredientId,
-    parentId: brandId,
+  const cache = {
+    deleted: [] as string[],
+    /** Each cleared tag list, with what a read would have re-cached. */
+    invalidations: [] as { tags: string[]; visible: unknown[] }[],
   };
-  const asset = {
-    category: AssetCategory.LOGO,
-    id: assetId,
-    parentBrandId: brandId,
-    parentType: AssetParent.BRAND,
-    userId,
+  const events = {
+    assets: [] as unknown[][],
+    brands: [] as unknown[][],
   };
-  const ingredient = {
-    category: IngredientCategory.IMAGE,
-    id: ingredientId,
-    metadataId,
-    userId,
-  } as IngredientDocument;
-  const assetsService = {
-    create: vi.fn(),
-    patchAll: vi.fn(),
-    remove: vi.fn(),
-  };
-  const cacheService = {
-    del: vi.fn(),
-    invalidateByTags: vi.fn(),
-  };
-  const filesClientService = {
-    copyInS3: vi.fn(),
-    // The files service reads the size of an SVG; the other fixtures are not images, so it refuses them.
-    processImage: vi.fn(async (input: Buffer) => {
-      if (!input.toString().startsWith('<svg')) {
-        throw Object.assign(new Error('unreadable'), {
-          response: { status: 422 },
-        });
-      }
-      return {
-        decoder: 'test',
-        metadata: { format: 'svg', height: 20, width: 80 },
-        outputs: [],
-      };
-    }),
-    uploadToS3: vi.fn(),
-  };
-  const ingredientsService = {
-    findOne: vi.fn(),
-    findOneSelect: delegateFindOneSelect(),
-  };
-  const loggerService = createMockLogger();
-  const metadataService = {
-    findOne: vi.fn(),
-    findOneSelect: delegateFindOneSelect(),
-  };
-  const websocketService = {
-    publishAssetStatus: vi.fn(),
-    publishBrandRefresh: vi.fn(),
-  };
-  const prisma = {
-    asset: { updateMany: vi.fn() },
-    brand: { findFirst: vi.fn() },
-  };
+
+  tables.insert('brand', { id: BRAND, organizationId: ORG });
+  tables.insert('brand', { id: OTHER_BRAND, organizationId: OTHER_ORG });
+
   const service = new AssetIngestionService(
-    assetsService as unknown as AssetsService,
-    cacheService as unknown as CacheService,
-    filesClientService as unknown as FilesClientService,
-    ingredientsService as unknown as IngredientsService,
-    loggerService,
-    metadataService as unknown as MetadataService,
-    websocketService as unknown as NotificationsPublisherService,
-    asPrismaService(prisma),
+    new AssetsService(prisma, logger),
+    {
+      del: async (key: string) => {
+        cache.deleted.push(key);
+      },
+      invalidateByTags: async (tags: string[]) => {
+        cache.invalidations.push({ tags, visible: visible() });
+      },
+    } as unknown as CacheService,
+    {
+      copyInS3: async (...copy: unknown[]) => {
+        files.onStore();
+        files.copies.push(copy);
+      },
+      // The files service reads the size of an SVG and refuses other fixtures.
+      processImage: async (input: Buffer) => {
+        if (!input.toString().startsWith('<svg')) {
+          throw Object.assign(new Error('unreadable'), {
+            response: { status: 422 },
+          });
+        }
+        return {
+          decoder: 'test',
+          metadata: { format: 'svg', height: 20, width: 80 },
+          outputs: [],
+        };
+      },
+      uploadToS3: async (
+        key: string,
+        folder: string,
+        source: { contentType: string; data: Buffer; type: string },
+      ) => {
+        files.onStore();
+        files.uploads.push({
+          ...source,
+          data: source.data.toString('utf8'),
+          folder,
+          key,
+        });
+      },
+    } as unknown as FilesClientService,
+    new IngredientsService(prisma, logger, {} as unknown as ModuleRef),
+    logger,
+    new MetadataService(prisma, logger),
+    {
+      publishAssetStatus: async (...event: unknown[]) => {
+        events.assets.push(event);
+      },
+      publishBrandRefresh: async (...event: unknown[]) => {
+        events.brands.push(event);
+      },
+    } as unknown as NotificationsPublisherService,
+    prisma,
   );
 
-  beforeEach(() => {
-    assetsService.create.mockResolvedValue(asset);
-    assetsService.patchAll.mockResolvedValue({ modifiedCount: 1 });
-    assetsService.remove.mockResolvedValue(asset);
-    cacheService.del.mockResolvedValue(1);
-    cacheService.invalidateByTags.mockResolvedValue(4);
-    filesClientService.copyInS3.mockResolvedValue({});
-    filesClientService.uploadToS3.mockResolvedValue({});
-    ingredientsService.findOne.mockResolvedValue(ingredient);
-    metadataService.findOne.mockResolvedValue({ id: metadataId });
-    websocketService.publishAssetStatus.mockResolvedValue(undefined);
-    websocketService.publishBrandRefresh.mockResolvedValue(undefined);
-    prisma.brand.findFirst.mockResolvedValue({ id: brandId });
-  });
-
-  afterEach(() => {
-    vi.clearAllMocks();
-    storedObjects.length = 0;
-  });
-
-  describe('SVG brand logos (#9706)', () => {
-    const svgFile = {
-      buffer: Buffer.from(
-        '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="20"><script>alert(1)</script><rect width="80" height="20"/></svg>',
-      ),
-      mimetype: 'image/svg+xml',
-      originalname: 'mark.svg',
-      size: 128,
-    } as Express.Multer.File;
-    const sanitized =
-      '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="80" height="20"><rect width="80" height="20"></rect></svg>';
-
-    it('stores the sanitized SVG for rasterizing and keeps it as an opaque vector original', async () => {
-      const created: unknown[] = [];
-      const sentToFiles: unknown[] = [];
-      const assetUpdates: unknown[] = [];
-      assetsService.create.mockImplementation(async (data: unknown) => {
-        created.push(data);
-        return asset;
-      });
-      filesClientService.uploadToS3.mockImplementation(
-        async (key: string, folder: string, source: { data: Buffer }) => {
-          sentToFiles.push({
-            ...source,
-            data: source.data.toString('utf8'),
-            folder,
-            key,
-          });
-          return {};
-        },
-      );
-      prisma.asset.updateMany.mockImplementation(async (args: unknown) => {
-        assetUpdates.push(args);
-        return { count: 1 };
-      });
-
-      await service.createUpload(user, svgFile, uploadDto);
-
-      expect(created).toEqual([
-        expect.objectContaining({
-          originalFormat: 'svg',
-          originalHeight: 20,
-          originalWidth: 80,
-        }),
-      ]);
-      expect(sentToFiles).toEqual([
-        {
-          contentType: 'image/svg+xml',
-          data: sanitized,
-          folder: 'logos',
-          key: assetId,
-          type: FileInputType.BUFFER,
-        },
-      ]);
-      expect(storedObjects).toEqual([
-        {
-          body: sanitized,
-          contentType: 'application/octet-stream',
-          key: expect.stringMatching(
-            new RegExp(
-              `^brand-vectors/${user.organizationId}/${brandId}/${assetId}/[0-9a-f-]+\\.svg$`,
-            ),
-          ),
-        },
-      ]);
-      expect(assetUpdates).toEqual([
-        {
-          data: { vectorObjectKey: storedObjects[0].key },
-          where: {
-            id: assetId,
-            isDeleted: false,
-            parentOrgId: user.organizationId,
-          },
-        },
-        {
-          data: { origin: null },
-          where: {
-            id: assetId,
-            isDeleted: false,
-            parentOrgId: user.organizationId,
-          },
-        },
-      ]);
-    });
-
-    it('refuses an SVG banner before creating anything', async () => {
-      await expect(
-        service.createUpload(user, svgFile, {
-          ...uploadDto,
-          category: AssetCategory.BANNER,
-        }),
-      ).rejects.toThrow(BadRequestException);
-
-      expect(assetsService.create).not.toHaveBeenCalled();
-      expect(storedObjects).toEqual([]);
-    });
-  });
-
-  describe('a replacement that is still being stored (#9858)', () => {
-    interface SlotRow {
-      id: string;
-      isDeleted: boolean;
-      origin: string | null;
-    }
-    const previousId = testId('previous');
-    let rows: SlotRow[];
-    let visibleDuringStore: string[];
-    let visibleWhenRetired: string[];
-
-    /** What a brand read sees: live rows that are not pending. */
-    function visibleIds(): string[] {
-      return rows
-        .filter(
-          (row) =>
-            !row.isDeleted && row.origin !== ASSET_ORIGIN_GENERATION_PENDING,
-        )
-        .map((row) => row.id);
-    }
-
-    beforeEach(() => {
-      rows = [{ id: previousId, isDeleted: false, origin: null }];
-      visibleDuringStore = [];
-      visibleWhenRetired = [];
-      assetsService.create.mockImplementation(
-        async (data: { origin?: string }) => {
-          rows.push({
-            id: assetId,
-            isDeleted: false,
-            origin: data.origin ?? null,
-          });
-          return asset;
-        },
-      );
-      assetsService.remove.mockImplementation(async (id: string) => {
-        for (const row of rows) if (row.id === id) row.isDeleted = true;
-        return asset;
-      });
-      assetsService.patchAll.mockImplementation(async () => {
-        visibleWhenRetired = visibleIds();
-        for (const row of rows) if (row.id !== assetId) row.isDeleted = true;
-        return { modifiedCount: 1 };
-      });
-      prisma.asset.updateMany.mockImplementation(
-        async (args: {
-          data: { origin?: string | null };
-          where: { id: string };
-        }) => {
-          for (const row of rows)
-            if (row.id === args.where.id && 'origin' in args.data)
-              row.origin = args.data.origin ?? null;
-          return { count: 1 };
-        },
-      );
-    });
-
-    it('keeps the previous image readable while an upload is stored, then swaps', async () => {
-      filesClientService.uploadToS3.mockImplementation(async () => {
-        visibleDuringStore = visibleIds();
-        return {};
-      });
-
-      await service.createUpload(user, file, uploadDto);
-
-      expect(visibleDuringStore).toEqual([previousId]);
-      expect(visibleWhenRetired).toEqual([previousId, assetId]);
-      expect(visibleIds()).toEqual([assetId]);
-    });
-
-    it('keeps the previous image readable and hides the new row when the upload fails', async () => {
-      filesClientService.uploadToS3.mockRejectedValue(new Error('s3 down'));
-
-      await expect(service.createUpload(user, file, uploadDto)).rejects.toThrow(
-        's3 down',
-      );
-
-      expect(visibleIds()).toEqual([previousId]);
-    });
-
-    it('keeps the previous image readable while an ingredient copy runs, then swaps', async () => {
-      filesClientService.copyInS3.mockImplementation(async () => {
-        visibleDuringStore = visibleIds();
-        return {};
-      });
-
-      await service.createFromIngredient(user, ingredientDto);
-
-      expect(visibleDuringStore).toEqual([previousId]);
-      expect(visibleWhenRetired).toEqual([previousId, assetId]);
-      expect(visibleIds()).toEqual([assetId]);
-    });
-
-    it('keeps the previous image readable when an ingredient copy fails', async () => {
-      filesClientService.copyInS3.mockRejectedValue(new Error('s3 down'));
-
-      await expect(
-        service.createFromIngredient(user, ingredientDto),
-      ).rejects.toThrow(ValidationException);
-
-      expect(visibleIds()).toEqual([previousId]);
-    });
-  });
-
-  it('rejects FONT direct callers before legacy upload or ingredient side effects', async () => {
-    await expect(
-      service.createUpload(user, file, {
-        ...uploadDto,
-        category: AssetCategory.FONT,
-      }),
-    ).rejects.toThrow('font_asset_dedicated_route_required');
-    await expect(
-      service.createFromIngredient(user, {
-        ...ingredientDto,
-        category: AssetCategory.FONT,
-      }),
-    ).rejects.toThrow('font_asset_dedicated_route_required');
-    expect(assetsService.patchAll).not.toHaveBeenCalled();
-    expect(assetsService.create).not.toHaveBeenCalled();
-    expect(cacheService.invalidateByTags).not.toHaveBeenCalled();
-    expect(filesClientService.uploadToS3).not.toHaveBeenCalled();
-    expect(ingredientsService.findOne).not.toHaveBeenCalled();
-    expect(websocketService.publishBrandRefresh).not.toHaveBeenCalled();
-  });
-  it('retires the prior brand image only after the replacement is stored', async () => {
-    await expect(service.createUpload(user, file, uploadDto)).resolves.toBe(
-      asset,
-    );
-
-    expect(assetsService.patchAll).toHaveBeenCalledWith(
-      {
+  return {
+    /** A live asset that was there before. */
+    addAsset: (values: Row = {}) =>
+      tables.insert('asset', {
         category: AssetCategory.LOGO,
-        id: { not: assetId },
-        OR: [{ kitSlot: BrandKitSlot.LOGO_PRIMARY }, { kitSlot: null }],
-        parentBrandId: brandId,
+        parentBrandId: BRAND,
+        parentOrgId: ORG,
         parentType: AssetParent.BRAND,
-      },
-      { isDeleted: true },
-    );
-    expect(cacheService.invalidateByTags).toHaveBeenCalledWith([
-      'brands',
-      'links',
-      'assets',
-      'public',
-    ]);
-    expect(cacheService.del).toHaveBeenCalledWith(`brand:${brandId}`);
-    // The bust must follow the new asset, or a read in between re-caches the
-    // brand without its logo.
-    const invalidatedAt =
-      cacheService.invalidateByTags.mock.invocationCallOrder[0];
-    expect(assetsService.create.mock.invocationCallOrder[0]).toBeLessThan(
-      invalidatedAt,
-    );
-    expect(
-      filesClientService.uploadToS3.mock.invocationCallOrder[0],
-    ).toBeLessThan(invalidatedAt);
-    expect(assetsService.create).toHaveBeenCalledWith({
+        ...values,
+      }),
+    addIngredient: (values: Row = {}) => {
+      tables.insert('metadata', { id: METADATA });
+      return tables.insert('ingredient', {
+        category: IngredientCategory.IMAGE,
+        id: INGREDIENT,
+        metadataId: METADATA,
+        organizationId: ORG,
+        userId: USER_ID,
+        ...values,
+      });
+    },
+    assets,
+    cache,
+    events,
+    files,
+    service,
+    tables,
+    /** The row the call added, after the ones seeded before it. */
+    added: (): Row => assets()[assets().length - 1],
+    visible,
+  };
+}
+
+describe('AssetIngestionService', () => {
+  it('stores a brand logo, then retires only the logo it replaces', async () => {
+    const world = createWorld();
+    const primary = world.addAsset({ kitSlot: BrandKitSlot.LOGO_PRIMARY });
+    const unslotted = world.addAsset({ kitSlot: null });
+    const icon = world.addAsset({ kitSlot: BrandKitSlot.LOGO_ICON });
+    const banner = world.addAsset({ category: AssetCategory.BANNER });
+    const elsewhere = world.addAsset({ parentBrandId: OTHER_BRAND });
+
+    const created = await world.service.createUpload(user, file, logoUpload);
+
+    const row = world.added();
+    expect(created.id).toBe(row.id);
+    expect(row).toMatchObject({
       category: AssetCategory.LOGO,
+      isDeleted: false,
       kitSlot: BrandKitSlot.LOGO_PRIMARY,
-      origin: ASSET_ORIGIN_GENERATION_PENDING,
-      parentId: brandId,
-      parentOrgId: user.organizationId,
-      parentType: AssetParent.BRAND,
-      userId,
+      origin: null,
+      parentBrandId: BRAND,
+      parentOrgId: ORG,
+      userId: USER_ID,
     });
-    expect(filesClientService.uploadToS3).toHaveBeenCalledWith(
-      assetId,
-      'logos',
+    expect(world.files.uploads).toEqual([
       {
         contentType: 'image/png',
-        data: file.buffer,
+        data: 'file',
+        folder: 'logos',
+        key: row.id,
         type: FileInputType.BUFFER,
       },
-    );
-    expect(websocketService.publishAssetStatus).toHaveBeenCalledWith(
-      assetId,
-      'completed',
-      userId,
+    ]);
+    expect(primary.isDeleted).toBe(true);
+    expect(unslotted.isDeleted).toBe(true);
+    expect([icon, banner, elsewhere].map((kept) => kept.isDeleted)).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it('retires only the same slot when a logo variant is uploaded', async () => {
+    const world = createWorld();
+    const primary = world.addAsset({ kitSlot: BrandKitSlot.LOGO_PRIMARY });
+    const unslotted = world.addAsset({ kitSlot: null });
+    const icon = world.addAsset({ kitSlot: BrandKitSlot.LOGO_ICON });
+
+    await world.service.createUpload(user, file, {
+      ...logoUpload,
+      kitSlot: BrandKitSlot.LOGO_ICON,
+    });
+
+    expect(icon.isDeleted).toBe(true);
+    expect([primary.isDeleted, unslotted.isDeleted]).toEqual([false, false]);
+  });
+
+  it('clears the brand caches only once the new logo can be read, and tells the uploader', async () => {
+    const world = createWorld();
+    world.addAsset();
+
+    const created = await world.service.createUpload(user, file, logoUpload);
+
+    expect(world.cache.invalidations).toEqual([
+      { tags: ['brands', 'links', 'assets', 'public'], visible: [created.id] },
+    ]);
+    expect(world.cache.deleted).toEqual([`brand:${BRAND}`]);
+    expect(world.events.assets).toEqual([
+      [
+        created.id,
+        'completed',
+        USER_ID,
+        {
+          assetId: created.id,
+          category: AssetCategory.LOGO,
+          parentId: BRAND,
+          parentType: AssetParent.BRAND,
+        },
+      ],
+    ]);
+    expect(world.events.brands).toEqual([
+      [BRAND, USER_ID, { assetId: created.id, category: AssetCategory.LOGO }],
+    ]);
+  });
+
+  it('keeps the previous image readable while an upload is stored', async () => {
+    const world = createWorld();
+    const previous = world.addAsset();
+    let readableMeanwhile: unknown[] = [];
+    world.files.onStore = () => {
+      readableMeanwhile = world.visible();
+    };
+
+    await world.service.createUpload(user, file, logoUpload);
+
+    expect(readableMeanwhile).toEqual([previous.id]);
+    expect(world.visible()).toEqual([world.added().id]);
+  });
+
+  it('keeps the previous image and drops the new row when the upload fails', async () => {
+    const world = createWorld();
+    const previous = world.addAsset();
+    world.files.onStore = () => {
+      throw new Error('s3 down');
+    };
+
+    await expect(
+      world.service.createUpload(user, file, logoUpload),
+    ).rejects.toThrow('s3 down');
+
+    expect(world.visible()).toEqual([previous.id]);
+    expect(world.added().isDeleted).toBe(true);
+    expect(world.events.assets).toEqual([]);
+    expect(world.cache.invalidations).toEqual([]);
+  });
+
+  it('stores an SVG logo sanitized, with the vector kept as an opaque download', async () => {
+    const world = createWorld();
+
+    await world.service.createUpload(user, svgFile, logoUpload);
+
+    const row = world.added();
+    expect(world.files.uploads).toEqual([
       {
-        assetId,
-        category: AssetCategory.LOGO,
-        parentId: brandId,
-        parentType: AssetParent.BRAND,
+        contentType: 'image/svg+xml',
+        data: SANITIZED_SVG,
+        folder: 'logos',
+        key: row.id,
+        type: FileInputType.BUFFER,
       },
-    );
-    expect(websocketService.publishBrandRefresh).toHaveBeenCalledWith(
-      brandId,
-      userId,
-      { assetId, category: AssetCategory.LOGO },
-    );
-  });
-
-  it('keeps the prior brand image and drops the new row when the upload fails', async () => {
-    filesClientService.uploadToS3.mockRejectedValueOnce(new Error('s3 down'));
-
-    await expect(service.createUpload(user, file, uploadDto)).rejects.toThrow(
-      's3 down',
-    );
-
-    expect(assetsService.remove).toHaveBeenCalledWith(assetId);
-    expect(assetsService.patchAll).not.toHaveBeenCalled();
-    expect(websocketService.publishAssetStatus).not.toHaveBeenCalled();
-  });
-
-  it('verifies the brand belongs to the caller organization before writing', async () => {
-    await service.createUpload(user, file, uploadDto);
-
-    expect(prisma.brand.findFirst).toHaveBeenCalledWith({
-      select: { id: true },
-      where: {
-        id: brandId,
-        isDeleted: false,
-        organizationId: user.organizationId,
+    ]);
+    expect(storage.objects).toEqual([
+      {
+        body: SANITIZED_SVG,
+        contentType: 'application/octet-stream',
+        key: expect.stringMatching(
+          new RegExp(
+            `^brand-vectors/${ORG}/${BRAND}/${row.id}/[0-9a-f-]+\\.svg$`,
+          ),
+        ),
       },
+    ]);
+    expect(row).toMatchObject({
+      originalFormat: 'svg',
+      originalHeight: 20,
+      originalWidth: 80,
+      vectorObjectKey: storage.objects[0].key,
     });
   });
 
-  it('returns 404 and writes nothing for a brand in another organization', async () => {
-    prisma.brand.findFirst.mockResolvedValue(null);
+  it('keeps the previous logo when the SVG original cannot be stored', async () => {
+    const world = createWorld();
+    const previous = world.addAsset();
+    storage.isDown = true;
 
     await expect(
-      service.createUpload(user, file, uploadDto),
-    ).rejects.toBeInstanceOf(HttpException);
-    expect(assetsService.patchAll).not.toHaveBeenCalled();
-    expect(assetsService.create).not.toHaveBeenCalled();
-    expect(filesClientService.uploadToS3).not.toHaveBeenCalled();
+      world.service.createUpload(user, svgFile, logoUpload),
+    ).rejects.toMatchObject({ message: 'svg_logo_unstorable', status: 503 });
+
+    expect(world.visible()).toEqual([previous.id]);
+    expect(world.added().isDeleted).toBe(true);
   });
 
-  it('rejects an organization logo for an organization other than the session one', async () => {
+  it('refuses an SVG banner before creating anything', async () => {
+    const world = createWorld();
+
     await expect(
-      service.createUpload(user, file, {
+      world.service.createUpload(user, svgFile, {
+        ...logoUpload,
+        category: AssetCategory.BANNER,
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+
+    expect(world.assets()).toEqual([]);
+    expect(storage.objects).toEqual([]);
+  });
+
+  it('refuses a font on both routes without writing or storing anything', async () => {
+    const world = createWorld();
+    world.addIngredient();
+
+    await expect(
+      world.service.createUpload(user, file, {
+        ...logoUpload,
+        category: AssetCategory.FONT,
+      }),
+    ).rejects.toThrow('font_asset_dedicated_route_required');
+    await expect(
+      world.service.createFromIngredient(user, {
+        ...fromIngredient,
+        category: AssetCategory.FONT,
+      }),
+    ).rejects.toThrow('font_asset_dedicated_route_required');
+
+    expect(world.assets()).toEqual([]);
+    expect(world.files).toMatchObject({ copies: [], uploads: [] });
+    expect(world.cache.invalidations).toEqual([]);
+    expect(world.events.brands).toEqual([]);
+  });
+
+  it('answers 404 and writes nothing for a brand of another organization', async () => {
+    const world = createWorld();
+    const theirs = world.addAsset({
+      parentBrandId: OTHER_BRAND,
+      parentOrgId: OTHER_ORG,
+    });
+
+    await expect(
+      world.service.createUpload(user, file, {
+        ...logoUpload,
+        parentId: OTHER_BRAND,
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+
+    expect(world.assets()).toEqual([theirs]);
+    expect(theirs.isDeleted).toBe(false);
+    expect(world.files.uploads).toEqual([]);
+  });
+
+  it('refuses a logo for an organization other than the session one', async () => {
+    const world = createWorld();
+
+    await expect(
+      world.service.createUpload(user, file, {
         category: AssetCategory.LOGO,
-        parentId: testId('organization', 2),
+        parentId: OTHER_ORG,
         parentType: AssetParent.ORGANIZATION,
       }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(assetsService.create).not.toHaveBeenCalled();
+    ).rejects.toMatchObject({ status: 403 });
+
+    expect(world.assets()).toEqual([]);
   });
 
-  it('replaces the previous organization logo and stamps the organization', async () => {
-    const organizationId = user.organizationId as string;
+  it('replaces the organization logo of the session organization only', async () => {
+    const world = createWorld();
+    const organizationLogo = {
+      parentBrandId: null,
+      parentType: AssetParent.ORGANIZATION,
+    };
+    const previous = world.addAsset(organizationLogo);
+    const theirs = world.addAsset({
+      ...organizationLogo,
+      parentOrgId: OTHER_ORG,
+    });
+    const brandLogo = world.addAsset();
 
-    await service.createUpload(user, file, {
+    await world.service.createUpload(user, file, {
       category: AssetCategory.LOGO,
-      parentId: organizationId,
+      parentId: ORG,
       parentType: AssetParent.ORGANIZATION,
     });
 
-    expect(assetsService.patchAll).toHaveBeenCalledWith(
-      {
-        category: AssetCategory.LOGO,
-        parentOrgId: organizationId,
-        parentType: AssetParent.ORGANIZATION,
-      },
-      { isDeleted: true },
-    );
-    expect(assetsService.create).toHaveBeenCalledWith({
-      category: AssetCategory.LOGO,
-      parentId: organizationId,
-      parentOrgId: organizationId,
+    expect(previous.isDeleted).toBe(true);
+    expect([theirs.isDeleted, brandLogo.isDeleted]).toEqual([false, false]);
+    expect(world.added()).toMatchObject({
+      parentOrgId: ORG,
       parentType: AssetParent.ORGANIZATION,
-      userId,
     });
-    // An organization logo is not a brand refresh.
-    expect(websocketService.publishBrandRefresh).not.toHaveBeenCalled();
+    expect(world.cache.invalidations.map(({ tags }) => tags)).toEqual([
+      ['organizations'],
+    ]);
+    expect(world.events.brands).toEqual([]);
   });
 
-  it('drops an invalid optional parent id before upload persistence', async () => {
-    await service.createUpload(user, file, {
+  it('stores an upload without a parent when the parent id is not an id', async () => {
+    const world = createWorld();
+    const previous = world.addAsset();
+
+    await world.service.createUpload(user, file, {
       category: AssetCategory.REFERENCE,
       parentId: 'invalid-id',
       parentType: AssetParent.BRAND,
     });
 
-    expect(assetsService.create).toHaveBeenCalledWith({
-      category: AssetCategory.REFERENCE,
-      parentId: undefined,
-      parentOrgId: undefined,
-      parentType: AssetParent.BRAND,
-      userId,
-    });
-    expect(assetsService.patchAll).not.toHaveBeenCalled();
-    expect(websocketService.publishBrandRefresh).not.toHaveBeenCalled();
+    expect(world.added().parentBrandId).toBeUndefined();
+    expect(world.added().parentOrgId).toBeUndefined();
+    expect(previous.isDeleted).toBe(false);
+    expect(world.events.brands).toEqual([]);
   });
 
-  it('publishes upload events with the canonical fallback user id', async () => {
-    const fallbackUser = {
-      ...user,
-      userId: undefined,
-    } as unknown as User;
+  it('reports to the account id when the session carries no user id', async () => {
+    const world = createWorld();
 
-    await service.createUpload(fallbackUser, file, uploadDto);
-
-    expect(websocketService.publishAssetStatus).toHaveBeenCalledWith(
-      assetId,
-      'completed',
-      fallbackUser.id,
-      expect.any(Object),
+    await world.service.createUpload(
+      { ...user, userId: undefined } as unknown as User,
+      file,
+      logoUpload,
     );
+
+    expect(world.events.assets[0][2]).toBe(user.id);
   });
 
-  it('does not publish upload events without a user id', async () => {
-    const userWithoutId = {
-      organizationId: user.organizationId,
-    } as User;
+  it('publishes nothing when there is nobody to tell', async () => {
+    const world = createWorld();
+    world.addIngredient({ userId: undefined });
+    const nobody = { organizationId: ORG } as User;
 
-    await service.createUpload(userWithoutId, file, uploadDto);
+    await world.service.createUpload(nobody, file, logoUpload);
+    await world.service.createFromIngredient(nobody, fromIngredient);
 
-    expect(websocketService.publishAssetStatus).not.toHaveBeenCalled();
-    expect(websocketService.publishBrandRefresh).not.toHaveBeenCalled();
+    expect(world.events).toEqual({ assets: [], brands: [] });
   });
 
-  it('copies an owned image ingredient and publishes the exact completion payloads', async () => {
-    await expect(
-      service.createFromIngredient(user, ingredientDto),
-    ).resolves.toBe(asset);
+  it('copies an owned image to the brand slot and announces it', async () => {
+    const world = createWorld();
+    world.addIngredient();
+    const previous = world.addAsset();
+    const icon = world.addAsset({ kitSlot: BrandKitSlot.LOGO_ICON });
+    let readableMeanwhile: unknown[] = [];
+    world.files.onStore = () => {
+      readableMeanwhile = world.visible();
+    };
 
-    expect(ingredientsService.findOne).toHaveBeenCalledWith({
-      id: ingredientId,
-      isDeleted: false,
-      organizationId: user.organizationId,
-      userId,
-    });
-    expect(metadataService.findOne).toHaveBeenCalledWith({ id: metadataId });
-    expect(assetsService.patchAll).toHaveBeenCalledWith(
-      {
-        category: AssetCategory.LOGO,
-        id: { not: assetId },
-        OR: [{ kitSlot: BrandKitSlot.LOGO_PRIMARY }, { kitSlot: null }],
-        parentBrandId: brandId,
-        parentType: AssetParent.BRAND,
-      },
-      { isDeleted: true },
+    const created = await world.service.createFromIngredient(
+      user,
+      fromIngredient,
     );
-    expect(assetsService.create).toHaveBeenCalledWith({
-      category: AssetCategory.LOGO,
+
+    expect(readableMeanwhile).toEqual([previous.id, icon.id]);
+    expect(world.files.copies).toEqual([
+      [INGREDIENT, created.id, 'images', 'logos'],
+    ]);
+    expect(world.added()).toMatchObject({
       kitSlot: BrandKitSlot.LOGO_PRIMARY,
-      origin: ASSET_ORIGIN_GENERATION_PENDING,
-      parentId: brandId,
-      parentOrgId: user.organizationId,
-      parentType: AssetParent.BRAND,
-      userId,
+      origin: null,
+      parentBrandId: BRAND,
+      parentOrgId: ORG,
+      userId: USER_ID,
     });
-    expect(filesClientService.copyInS3).toHaveBeenCalledWith(
-      ingredientId,
-      assetId,
-      'images',
-      'logos',
-    );
-    expect(websocketService.publishAssetStatus).toHaveBeenCalledWith(
-      assetId,
-      'completed',
-      userId,
-      {
-        assetId,
-        category: AssetCategory.LOGO,
-        parentId: brandId,
-        parentType: AssetParent.BRAND,
-      },
-    );
-    expect(websocketService.publishBrandRefresh).toHaveBeenCalledWith(
-      brandId,
-      userId,
-      { assetId, category: AssetCategory.LOGO },
-    );
+    expect(world.visible()).toEqual([icon.id, created.id]);
+    expect(world.cache.invalidations[0].visible).toEqual([icon.id, created.id]);
+    expect(world.cache.deleted).toEqual([`brand:${BRAND}`]);
+    expect(world.events.assets).toEqual([
+      [
+        created.id,
+        'completed',
+        USER_ID,
+        {
+          assetId: created.id,
+          category: AssetCategory.LOGO,
+          parentId: BRAND,
+          parentType: AssetParent.BRAND,
+        },
+      ],
+    ]);
+    expect(world.events.brands).toEqual([
+      [BRAND, USER_ID, { assetId: created.id, category: AssetCategory.LOGO }],
+    ]);
   });
 
   it('copies from the key the image is stored under, not one built from its id', async () => {
+    const world = createWorld();
     // With authorized media delivery on, an image is stored under a fresh key.
-    ingredientsService.findOne.mockResolvedValueOnce({
-      ...ingredient,
+    world.addIngredient({
       s3Key: 'ingredients/images/6f1c2d3e-0000-4000-8000-000000000000.jpg',
     });
 
-    await service.createFromIngredient(user, {
-      ...ingredientDto,
+    const created = await world.service.createFromIngredient(user, {
+      ...fromIngredient,
       category: AssetCategory.BANNER,
     });
 
-    expect(filesClientService.copyInS3).toHaveBeenCalledWith(
-      '6f1c2d3e-0000-4000-8000-000000000000.jpg',
-      assetId,
-      'images',
-      'banners',
-    );
+    expect(world.files.copies).toEqual([
+      [
+        '6f1c2d3e-0000-4000-8000-000000000000.jpg',
+        created.id,
+        'images',
+        'banners',
+      ],
+    ]);
   });
 
   it('falls back to the id key when the recorded key is a URL', async () => {
-    ingredientsService.findOne.mockResolvedValueOnce({
-      ...ingredient,
+    const world = createWorld();
+    world.addIngredient({
       s3Key: 'https://cdn.genfeed.ai/ingredients/images/x.jpg',
     });
 
-    await service.createFromIngredient(user, ingredientDto);
-
-    expect(filesClientService.copyInS3).toHaveBeenCalledWith(
-      ingredientId,
-      assetId,
-      'images',
-      'logos',
+    const created = await world.service.createFromIngredient(
+      user,
+      fromIngredient,
     );
+
+    expect(world.files.copies).toEqual([
+      [INGREDIENT, created.id, 'images', 'logos'],
+    ]);
   });
 
-  it('preserves ingredient not-found behavior for the scoped lookup', async () => {
-    ingredientsService.findOne.mockResolvedValueOnce(null);
+  it.each([
+    ['of another organization', { organizationId: OTHER_ORG }],
+    ['of another member', { userId: testId('user', 2) }],
+    ['that was deleted', { isDeleted: true }],
+  ])('answers 404 for an image %s', async (_name, values) => {
+    const world = createWorld();
+    world.addIngredient(values);
 
     await expect(
-      service.createFromIngredient(user, ingredientDto),
-    ).rejects.toBeInstanceOf(HttpException);
-    expect(assetsService.patchAll).not.toHaveBeenCalled();
+      world.service.createFromIngredient(user, fromIngredient),
+    ).rejects.toMatchObject({ status: 404 });
+
+    expect(world.assets()).toEqual([]);
+    expect(world.files.copies).toEqual([]);
   });
 
-  it('does not publish ingredient events without a user id', async () => {
-    const userWithoutId = {
-      organizationId: user.organizationId,
-    } as User;
+  it('refuses a brand of another organization as the destination', async () => {
+    const world = createWorld();
+    world.addIngredient();
 
-    await service.createFromIngredient(userWithoutId, ingredientDto);
-
-    expect(websocketService.publishAssetStatus).not.toHaveBeenCalled();
-    expect(websocketService.publishBrandRefresh).not.toHaveBeenCalled();
-  });
-
-  it('rejects non-logo and non-banner ingredient destinations before reads', async () => {
     await expect(
-      service.createFromIngredient(user, {
-        ...ingredientDto,
+      world.service.createFromIngredient(user, {
+        ...fromIngredient,
+        parentId: OTHER_BRAND,
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+
+    expect(world.assets()).toEqual([]);
+    expect(world.files.copies).toEqual([]);
+  });
+
+  it('only copies to a logo or a banner', async () => {
+    const world = createWorld();
+    world.addIngredient();
+
+    await expect(
+      world.service.createFromIngredient(user, {
+        ...fromIngredient,
         category: AssetCategory.REFERENCE,
       }),
-    ).rejects.toThrow(ValidationException);
-    expect(ingredientsService.findOne).not.toHaveBeenCalled();
-  });
-
-  it('rejects non-image ingredients', async () => {
-    ingredientsService.findOne.mockResolvedValueOnce({
-      ...ingredient,
-      category: IngredientCategory.VIDEO,
-    });
-
-    await expect(
-      service.createFromIngredient(user, ingredientDto),
     ).rejects.toMatchObject({
-      response: {
-        detail: 'Only images can be set as logo or banner',
-        title: 'Validation Error',
-      },
+      response: { detail: 'Category must be logo or banner' },
     });
-    expect(metadataService.findOne).not.toHaveBeenCalled();
+
+    expect(world.assets()).toEqual([]);
   });
 
   it.each([
     [
-      'missing metadata id',
-      { ...ingredient, metadataId: undefined },
-      undefined,
+      'something other than an image',
+      { category: IngredientCategory.VIDEO },
+      'Only images can be set as logo or banner',
     ],
-    ['missing metadata record', ingredient, null],
-  ] as const)('rejects %s', async (_name, foundIngredient, foundMetadata) => {
-    ingredientsService.findOne.mockResolvedValueOnce(foundIngredient);
-    if (foundMetadata !== undefined) {
-      metadataService.findOne.mockResolvedValueOnce(foundMetadata);
-    }
+    [
+      'an image without a metadata id',
+      { metadataId: null },
+      'Ingredient metadata not found',
+    ],
+    [
+      'an image whose metadata is gone',
+      { metadataId: testId('metadata', 2) },
+      'Ingredient metadata not found',
+    ],
+  ])('refuses %s', async (_name, values, detail) => {
+    const world = createWorld();
+    world.addIngredient(values);
 
     await expect(
-      service.createFromIngredient(user, ingredientDto),
-    ).rejects.toMatchObject({
-      response: {
-        detail: 'Ingredient metadata not found',
-        title: 'Validation Error',
-      },
-    });
-    expect(filesClientService.copyInS3).not.toHaveBeenCalled();
+      world.service.createFromIngredient(user, fromIngredient),
+    ).rejects.toMatchObject({ response: { detail } });
+
+    expect(world.assets()).toEqual([]);
+    expect(world.files.copies).toEqual([]);
   });
 
-  it('rolls back the created asset when the ingredient copy fails', async () => {
-    filesClientService.copyInS3.mockRejectedValueOnce(new Error('S3 failure'));
+  it('keeps the previous image and drops the new row when the copy fails', async () => {
+    const world = createWorld();
+    world.addIngredient();
+    const previous = world.addAsset();
+    world.files.onStore = () => {
+      throw new Error('S3 failure');
+    };
 
     await expect(
-      service.createFromIngredient(user, ingredientDto),
+      world.service.createFromIngredient(user, fromIngredient),
     ).rejects.toMatchObject({
       response: {
         detail:
           'Failed to copy ingredient file. The source file may not exist or there was an S3 error.',
-        title: 'Validation Error',
       },
     });
 
-    expect(assetsService.remove).toHaveBeenCalledWith(assetId);
-    expect(cacheService.invalidateByTags).not.toHaveBeenCalled();
-    expect(websocketService.publishAssetStatus).not.toHaveBeenCalled();
+    expect(world.visible()).toEqual([previous.id]);
+    expect(world.added().isDeleted).toBe(true);
+    expect(world.cache.invalidations).toEqual([]);
+    expect(world.events.assets).toEqual([]);
   });
 });

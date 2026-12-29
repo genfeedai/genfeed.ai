@@ -198,14 +198,32 @@ describe('toMetaPublishError', () => {
     });
   });
 
-  it('keeps what Meta answered to a permanent refusal', () => {
-    expect(
-      toMetaPublishError(graphError(400, -1, 2207085, { is_transient: false })),
-    ).toMatchObject({
+  it('says what to check when Instagram refuses a post without a reason', () => {
+    const original = graphError(400, -1, 2207085, { is_transient: false });
+
+    expect(toMetaPublishError(original)).toMatchObject({
+      cause: original,
       httpStatus: 400,
       message:
-        'Request failed with status code 400 - Graph said -1 (code -1, subcode 2207085)',
+        'Request failed with status code 400 - Instagram refused this post and gave no reason. If a Facebook Page is linked to this account, check in Meta Business Suite that the Page is not deactivated, then publish the post again. (code -1, subcode 2207085)',
       providerCode: '-1',
+    });
+  });
+
+  it.each([
+    [
+      'another permanent refusal',
+      graphError(400, -1, 2207999, { is_transient: false }),
+      'subcode 2207999',
+    ],
+    [
+      'the same subcode with an open outcome',
+      graphError(500, -1, 2207085, { is_transient: false }),
+      'subcode 2207085',
+    ],
+  ])('keeps what Meta answered to %s', (_name, error, codes) => {
+    expect(toMetaPublishError(error)).toMatchObject({
+      message: expect.stringContaining(`Graph said -1 (code -1, ${codes})`),
     });
   });
 

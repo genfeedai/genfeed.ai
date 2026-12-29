@@ -33,7 +33,8 @@ export function buildUserSearchWhere(
  * is not banned, the same rule the identity resolver and the badge apply.
  * Banned wins over churned: a banned user who also unsubscribed shows as
  * banned. Churned is an unsubscribed user who is not banned; active is
- * everyone else. No standing adds no constraint.
+ * everyone else. Deletion requested cuts across all three, so no request is
+ * hidden by a ban. No standing adds no constraint.
  */
 export function buildUserStandingWhere(
   standing: UserStanding | undefined,
@@ -58,6 +59,8 @@ export function buildUserStandingWhere(
       return { AND: [isNotBanned, isUnsubscribed] };
     case 'active':
       return { AND: [isNotBanned, { NOT: isUnsubscribed }] };
+    case 'deletionRequested':
+      return { deletionRequestedAt: { not: null } };
     default:
       return {};
   }

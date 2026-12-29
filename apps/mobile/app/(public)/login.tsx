@@ -7,9 +7,9 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActionButton } from '@/components/ActionButton';
+import { LegalLinks } from '@/components/LegalLinks';
 import { borderRadius } from '@/constants';
 import { useMobileAuth } from '@/contexts/auth-context';
 import { useMobileTheme } from '@/contexts/theme-context';
@@ -62,10 +63,16 @@ export default function Login() {
     try {
       await signIn();
     } catch (error) {
-      Alert.alert(
-        'Sign in failed',
-        error instanceof Error ? error.message : 'Please try again.',
-      );
+      if (method === 'apple')
+        Alert.alert(
+          'Apple sign-in failed',
+          'Try again or use another sign-in method.',
+        );
+      else
+        Alert.alert(
+          'Sign in failed',
+          error instanceof Error ? error.message : 'Please try again.',
+        );
     } finally {
       setBusy(null);
     }
@@ -90,9 +97,10 @@ export default function Login() {
           tintColor={colors.textPrimary}
         />
       </Pressable>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.content}
+      <ScrollView
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
       >
         <Text accessibilityRole="header" style={styles.title}>
           Sign in or create an account
@@ -188,7 +196,8 @@ export default function Login() {
             <Text style={styles.emailLabel}>Sign in with email</Text>
           </Pressable>
         )}
-      </KeyboardAvoidingView>
+        <LegalLinks />
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -197,7 +206,7 @@ const createStyles = (colors: NativeThemeColors) =>
   StyleSheet.create({
     back: { alignSelf: 'flex-start', padding: 12 },
     container: { backgroundColor: colors.bgPrimary, flex: 1 },
-    content: { flex: 1, gap: 12, justifyContent: 'center', padding: 24 },
+    content: { flexGrow: 1, gap: 12, justifyContent: 'center', padding: 24 },
     emailLabel: { color: colors.textMuted, fontSize: 16, fontWeight: '500' },
     emailLink: {
       alignItems: 'center',

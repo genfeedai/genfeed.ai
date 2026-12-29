@@ -1,7 +1,8 @@
+import { EventEmitter } from 'node:events';
+import { createReadableTerminal } from '@genfeedai/agent/components/agent-cli-terminal.testing';
 import type { TerminalSessionDto } from '@genfeedai/agent/stores/agent-chat.store';
-import type { Terminal as XtermTerminal } from '@xterm/xterm';
 import type { Socket } from 'socket.io-client';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   attachTerminalSocketHandlers,
   persistTerminalCwd,
@@ -43,46 +44,6 @@ describe('terminal cwd persistence', () => {
   });
 });
 
-type SocketHandler = (...args: never[]) => void;
-
-function makeFakeSocket(): {
-  socket: Socket;
-  emit: (event: string, ...args: unknown[]) => void;
-  handlers: Map<string, SocketHandler[]>;
-} {
-  const handlers = new Map<string, SocketHandler[]>();
-  const socket = {
-    off: vi.fn((event: string, handler: SocketHandler) => {
-      handlers.set(
-        event,
-        (handlers.get(event) ?? []).filter((item) => item !== handler),
-      );
-    }),
-    on: vi.fn((event: string, handler: SocketHandler) => {
-      handlers.set(event, [...(handlers.get(event) ?? []), handler]);
-    }),
-  } as unknown as Socket;
-
-  return {
-    emit: (event, ...args) => {
-      for (const handler of handlers.get(event) ?? []) {
-        (handler as (...eventArgs: unknown[]) => void)(...args);
-      }
-    },
-    handlers,
-    socket,
-  };
-}
-
-function makeFakeTerminal() {
-  return {
-    clear: vi.fn(),
-    focus: vi.fn(),
-    write: vi.fn(),
-    writeln: vi.fn(),
-  } as unknown as XtermTerminal;
-}
-
 function makeSession(id: string): TerminalSessionDto {
   return {
     createdAt: '2026-03-26T10:00:00.000Z',
@@ -94,133 +55,155 @@ function makeSession(id: string): TerminalSessionDto {
 
 describe('attachTerminalSocketHandlers', () => {
   function setup() {
-    const { emit, handlers, socket } = makeFakeSocket();
-    const terminal = makeFakeTerminal();
-    const fitAndSyncSize = vi.fn();
-    const onSessionCreated = vi.fn();
-    const onSessionsListed = vi.fn();
-    const onSessionAttached = vi.fn();
-    const setStatus = vi.fn();
+    /** What the terminal gateway sends arrives as events on the socket. */
+    const gateway = new EventEmitter();
+    const { isFocused, readScreen, terminal } = createReadableTerminal();
     const sessionIdRef: { current: string | null } = { current: null };
+    const view = {
+      attached: [] as string[],
+      created: [] as string[],
+      isFitted: false,
+      listed: [] as string[],
+      status: '',
+    };
 
     const detach = attachTerminalSocketHandlers({
-      fitAndSyncSize,
-      onSessionAttached,
-      onSessionCreated,
-      onSessionsListed,
+      fitAndSyncSize: () => {
+        view.isFitted = true;
+      },
+      onSessionAttached: ({ id }) => {
+        view.attached.push(id);
+      },
+      onSessionCreated: ({ id }) => {
+        view.created.push(id);
+      },
+      onSessionsListed: (sessions) => {
+        view.listed = sessions.map(({ id }) => id);
+      },
       sessionIdRef,
-      setStatus,
-      socket,
+      setStatus: (status) => {
+        view.status = status;
+      },
+      socket: gateway as unknown as Socket,
       terminal,
     });
 
     return {
       detach,
-      emit,
-      fitAndSyncSize,
-      handlers,
-      onSessionAttached,
-      onSessionCreated,
-      onSessionsListed,
+      gateway,
+      isFocused,
+      readScreen,
       sessionIdRef,
-      setStatus,
-      socket,
       terminal,
+      view,
     };
   }
 
-  it('reports connect errors on the terminal', () => {
-    const ctx = setup();
+  it('says that the gateway cannot be reached, and why', async () => {
+    const { gateway, readScreen, view } = setup();
 
-    ctx.emit('connect_error', new Error('gateway down'));
+    gateway.emit('connect_error', new Error('gateway down'));
 
-    expect(ctx.setStatus).toHaveBeenCalledWith('local terminal unavailable');
-    expect(ctx.terminal.writeln).toHaveBeenCalledWith(
-      expect.stringContaining('gateway down'),
-    );
+    expect(view.status).toBe('local terminal unavailable');
+    expect(await readScreen()).toEqual([
+      'Could not connect to the local terminal gateway: gateway down',
+    ]);
   });
 
-  it('tracks created sessions and focuses the terminal', () => {
-    const ctx = setup();
-    const session = makeSession('sess-1');
+  it('opens a created session, sized and ready to type in', () => {
+    const { gateway, isFocused, sessionIdRef, view } = setup();
 
-    ctx.emit('terminal:created', session);
+    gateway.emit('terminal:created', makeSession('sess-1'));
 
-    expect(ctx.sessionIdRef.current).toBe('sess-1');
-    expect(ctx.setStatus).toHaveBeenCalledWith('shell - /workspace');
-    expect(ctx.onSessionCreated).toHaveBeenCalledWith(session);
-    expect(ctx.fitAndSyncSize).toHaveBeenCalled();
-    expect(ctx.terminal.focus).toHaveBeenCalled();
+    expect(sessionIdRef.current).toBe('sess-1');
+    expect(view).toMatchObject({
+      created: ['sess-1'],
+      isFitted: true,
+      status: 'shell - /workspace',
+    });
+    expect(isFocused()).toBe(true);
   });
 
-  it('forwards listed sessions', () => {
-    const ctx = setup();
-    const sessions = [makeSession('sess-1'), makeSession('sess-2')];
+  it('lists the sessions the gateway still runs', () => {
+    const { gateway, view } = setup();
 
-    ctx.emit('terminal:sessions', sessions);
+    gateway.emit('terminal:sessions', [
+      makeSession('sess-1'),
+      makeSession('sess-2'),
+    ]);
 
-    expect(ctx.onSessionsListed).toHaveBeenCalledWith(sessions);
+    expect(view.listed).toEqual(['sess-1', 'sess-2']);
   });
 
-  it('clears the terminal when attaching to an existing session', () => {
-    const ctx = setup();
-    const session = makeSession('sess-2');
+  it('clears the screen when attaching to an existing session', async () => {
+    const { gateway, isFocused, readScreen, sessionIdRef, terminal, view } =
+      setup();
+    terminal.write('output of the previous session\r\n');
+    await readScreen();
 
-    ctx.emit('terminal:attached', session);
+    gateway.emit('terminal:attached', makeSession('sess-2'));
 
-    expect(ctx.sessionIdRef.current).toBe('sess-2');
-    expect(ctx.terminal.clear).toHaveBeenCalled();
-    expect(ctx.onSessionAttached).toHaveBeenCalledWith(session);
+    expect(sessionIdRef.current).toBe('sess-2');
+    expect(view).toMatchObject({
+      attached: ['sess-2'],
+      isFitted: true,
+      status: 'shell - /workspace',
+    });
+    expect(isFocused()).toBe(true);
+    expect(await readScreen()).toEqual([]);
   });
 
-  it('writes data only for the active session', () => {
-    const ctx = setup();
-    ctx.emit('terminal:created', makeSession('sess-1'));
+  it('shows the output of the active session only', async () => {
+    const { gateway, readScreen } = setup();
+    gateway.emit('terminal:created', makeSession('sess-1'));
 
-    ctx.emit('terminal:data', { data: 'other', sessionId: 'sess-9' });
-    ctx.emit('terminal:data', { data: 'hello', sessionId: 'sess-1' });
+    gateway.emit('terminal:data', { data: 'other', sessionId: 'sess-9' });
+    gateway.emit('terminal:data', { data: 'hello', sessionId: 'sess-1' });
 
-    expect(ctx.terminal.write).toHaveBeenCalledTimes(1);
-    expect(ctx.terminal.write).toHaveBeenCalledWith('hello');
+    expect(await readScreen()).toEqual(['hello']);
   });
 
-  it('renders terminal errors with a fallback message', () => {
-    const ctx = setup();
+  it.each([
+    [{ message: 'No shell found.' }, 'No shell found.'],
+    [{}, 'Local terminal error.'],
+  ])('shows the terminal error %o', async (payload, message) => {
+    const { gateway, readScreen, view } = setup();
 
-    ctx.emit('terminal:error', {});
+    gateway.emit('terminal:error', payload);
 
-    expect(ctx.setStatus).toHaveBeenCalledWith('Local terminal error.');
-    expect(ctx.terminal.writeln).toHaveBeenCalledWith('Local terminal error.');
+    expect(view.status).toBe(message);
+    expect(await readScreen()).toEqual([message]);
   });
 
-  it('handles exit events for the active session only', () => {
-    const ctx = setup();
-    ctx.emit('terminal:created', makeSession('sess-1'));
+  it('closes the active session when it exits, and no other', async () => {
+    const { gateway, readScreen, sessionIdRef, view } = setup();
+    gateway.emit('terminal:created', makeSession('sess-1'));
 
-    ctx.emit('terminal:exit', { sessionId: 'sess-9' });
-    expect(ctx.sessionIdRef.current).toBe('sess-1');
+    gateway.emit('terminal:exit', { exitCode: 1, sessionId: 'sess-9' });
+    expect(sessionIdRef.current).toBe('sess-1');
+    expect(view.status).toBe('shell - /workspace');
 
-    ctx.emit('terminal:exit', { exitCode: 130, sessionId: 'sess-1' });
-    expect(ctx.setStatus).toHaveBeenCalledWith('exited with code 130');
-    expect(ctx.sessionIdRef.current).toBeNull();
+    gateway.emit('terminal:exit', { exitCode: 130, sessionId: 'sess-1' });
+    expect(sessionIdRef.current).toBeNull();
+    expect(view.status).toBe('exited with code 130');
+    expect(await readScreen()).toEqual(['[process exited: 130]']);
   });
 
-  it('defaults the exit code to zero', () => {
-    const ctx = setup();
-    ctx.emit('terminal:created', makeSession('sess-1'));
+  it('reads an exit without a code as a normal one', () => {
+    const { gateway, view } = setup();
+    gateway.emit('terminal:created', makeSession('sess-1'));
 
-    ctx.emit('terminal:exit', { sessionId: 'sess-1' });
+    gateway.emit('terminal:exit', { sessionId: 'sess-1' });
 
-    expect(ctx.setStatus).toHaveBeenCalledWith('exited with code 0');
+    expect(view.status).toBe('exited with code 0');
   });
 
-  it('detach removes every handler', () => {
-    const ctx = setup();
+  it('ignores the gateway once detached', () => {
+    const { detach, gateway } = setup();
+    expect(gateway.eventNames()).toHaveLength(7);
 
-    ctx.detach();
+    detach();
 
-    for (const eventHandlers of ctx.handlers.values()) {
-      expect(eventHandlers).toHaveLength(0);
-    }
+    expect(gateway.eventNames()).toEqual([]);
   });
 });

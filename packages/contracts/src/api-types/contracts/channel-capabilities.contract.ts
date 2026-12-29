@@ -22,6 +22,7 @@ import {
   channelDocumentCapabilitySchema,
   LINKEDIN_DOCUMENT_CAPABILITY,
 } from './channel-document-capability.contract';
+import { validateMedia } from './channel-media.contract';
 import { validateProviderConstraints } from './channel-provider-constraints.contract';
 import {
   type ChannelSettingDefinition,
@@ -303,7 +304,7 @@ export type ProductizedSchedulerPlatform =
 const channelCapabilities = [
   {
     caption: { maxLength: 5_000, required: false },
-    description: 'Videos, Shorts, and Community image/carousel posts.',
+    description: 'Videos and Shorts with explicit visibility settings.',
     helpers: [
       {
         key: 'youtube.credential',
@@ -325,8 +326,7 @@ const channelCapabilities = [
           'Animated images are not accepted; upload the animation as a video.',
         supported: false,
       },
-      images: { maxItems: 10, minItems: 1 },
-      kinds: ['video', 'short_video', 'image', 'carousel'],
+      kinds: ['video', 'short_video'],
       maxItems: 1,
       minItems: 1,
     },
@@ -1046,7 +1046,7 @@ export function validateChannelTargetSettings(
   );
   errors.push(...validateCaption(parsedInput.data, captionCapability));
   warnings.push(...collectCaptionWarnings(parsedInput.data, captionCapability));
-  errors.push(...validateMedia(parsedInput.data, capability));
+  errors.push(...validateMedia(parsedInput.data.media ?? [], capability));
   errors.push(...validatePublishMode(parsedInput.data, capability));
   errors.push(...validateSettings(parsedInput.data, capability));
   errors.push(...validateVisibility(parsedInput.data, capability));
@@ -1304,53 +1304,6 @@ function invalidResult(
     validationState: TargetValidationState.INVALID,
     warnings: [],
   };
-}
-
-function validateMedia(
-  input: ValidateChannelTargetSettingsInput,
-  capability: ChannelCapability,
-): ChannelValidationIssue[] {
-  const media = input.media ?? [];
-  const errors: ChannelValidationIssue[] = [];
-  // A post of only images follows the channel's photo limits when it has any.
-  const limits =
-    capability.media.images &&
-    media.length > 0 &&
-    media.every((item) => item.kind === 'image' || item.kind === 'carousel')
-      ? capability.media.images
-      : capability.media;
-
-  if (typeof limits.minItems === 'number' && media.length < limits.minItems) {
-    errors.push({
-      code: 'channel_target.media_required',
-      field: 'media',
-      message: `${capability.label} requires at least ${limits.minItems} media item(s).`,
-      severity: 'error',
-    });
-  }
-
-  if (typeof limits.maxItems === 'number' && media.length > limits.maxItems) {
-    errors.push({
-      code: 'channel_target.too_many_media_items',
-      field: 'media',
-      message: `${capability.label} allows at most ${limits.maxItems} media item(s).`,
-      severity: 'error',
-    });
-  }
-
-  const supportedKinds = new Set(capability.media.kinds);
-  for (const [index, item] of media.entries()) {
-    if (!supportedKinds.has(item.kind)) {
-      errors.push({
-        code: 'channel_target.unsupported_media_kind',
-        field: `media.${index}.kind`,
-        message: `${capability.label} does not support ${item.kind} media.`,
-        severity: 'error',
-      });
-    }
-  }
-
-  return errors;
 }
 
 /**

@@ -1,1174 +1,792 @@
-// This spec constructs ClipperProjectsService directly with a hand-built
-// delegate fake (see createPrisma() below) rather than
-// going through BaseService's getModelMeta() normalization path, so the
-// real, schema-derived getModelMeta/PRISMA_MODEL_METADATA.ClipperProject this
-// swap provides is never read by these assertions — only PrismaClient is.
-vi.mock('@genfeedai/prisma', async () => {
-  const { canonicalPrismaMock } = await import(
-    '@api/shared/testing/prisma-mock'
-  );
-  return canonicalPrismaMock();
-});
-
-import { ClipperProjectsService } from '@api/collections/clipper-projects/clipper-projects.service';
 import type { CreateClipperProjectDto } from '@api/collections/clipper-projects/dto/create-clipper-project.dto';
-import type { ClipperContinuityWorkflowService } from '@api/collections/clipper-projects/services/clipper-continuity-workflow.service';
-import type { ClipperResultsService } from '@api/collections/clipper-results/clipper-results.service';
+import {
+  createClipperWorld,
+  ORG,
+  OTHER_ORG,
+  USER,
+} from '@api/collections/clipper-projects/services/clipper.world.testing';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
-import { createMockLogger } from '@libs/logger/logger.mock';
-import { asPrismaService } from '@libs/prisma/prisma.mock';
-import { ConflictException } from '@nestjs/common';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Row } from '@api/shared/testing/in-memory-tables';
+import type { ClipperSourceContract } from '@genfeedai/contracts/interfaces';
 
-function createPrisma() {
-  return {
-    clipperProject: {
-      create: vi.fn(),
-      findFirst: vi.fn(),
-      update: vi.fn(),
-      updateMany: vi.fn(),
-    },
-    workflowExecution: {
-      findFirst: vi.fn(),
-    },
-  };
+vi.unmock('@genfeedai/prisma');
+
+const SAVED_AT = new Date('2026-09-01T00:00:00.000Z');
+const LATER = new Date('2026-09-01T00:00:05.000Z');
+
+const source = (values: Partial<ClipperSourceContract> = {}) => ({
+  fingerprint: 'sha256:source',
+  flow: 'review' as const,
+  kind: 'youtube' as const,
+  maxRetries: 3,
+  retryCount: 1,
+  schemaVersion: 1 as const,
+  status: 'extracting' as const,
+  updatedAt: SAVED_AT.toISOString(),
+  ...values,
+});
+
+const frame = (values: Row = {}) => ({
+  diagnostics: [],
+  id: 'frame-1',
+  status: 'available',
+  storageKey: 'organizations/org-1/clips/frame-1.jpg',
+  timestampSeconds: 12,
+  ...values,
+});
+
+const frameSet = (values: Row = {}) => ({
+  candidates: [frame()],
+  diagnostics: [],
+  schemaVersion: 1,
+  selectedCandidateId: null,
+  status: 'ready',
+  ...values,
+});
+
+function setup(project: Row = {}) {
+  const world = createClipperWorld();
+  world.addProject('project-1', { updatedAt: SAVED_AT, ...project });
+  return world;
 }
 
+const storedConfig = (world: ReturnType<typeof createClipperWorld>) =>
+  world.project().config as Row;
+
 describe('ClipperProjectsService', () => {
-  let prisma: ReturnType<typeof createPrisma>;
-  let service: ClipperProjectsService;
-  let clipperResultsService: { findByProject: ReturnType<typeof vi.fn> };
-  let continuityWorkflow: { queueIfReady: ReturnType<typeof vi.fn> };
+  describe('claiming a source retry', () => {
+    const failed = () =>
+      setup({
+        config: {
+          source: source({ status: 'failed' }),
+          transcriptText: 'Already transcribed.',
+        },
+        error: 'Download failed',
+        status: 'failed',
+        terminalAt: SAVED_AT,
+      });
+    const next = source({ retryCount: 2, status: 'queued' });
 
-  beforeEach(() => {
-    prisma = createPrisma();
-    clipperResultsService = {
-      findByProject: vi.fn(),
+    const claim = async (
+      world: ReturnType<typeof createClipperWorld>,
+      organizationId = ORG,
+    ) => {
+      const project = await world.projects.findOne({ id: 'project-1' });
+      if (!project) throw new Error('No project');
+      return () =>
+        world.projects.claimSourceRetry(project, organizationId, next);
     };
-    continuityWorkflow = {
-      queueIfReady: vi.fn().mockResolvedValue(false),
-    };
-    service = new ClipperProjectsService(
-      asPrismaService(prisma),
-      createMockLogger(),
-      clipperResultsService as unknown as ClipperResultsService,
-      continuityWorkflow as unknown as ClipperContinuityWorkflowService,
-    );
-  });
 
-  it('claims source retries against the tenant and exact project version while preserving transcript config', async () => {
-    const source = { retryCount: 1, status: 'queued' };
-    prisma.clipperProject.updateMany.mockResolvedValue({ count: 1 });
-    const updatedAt = new Date('2026-10-09T10:00:00Z');
-    await expect(
-      service.claimSourceRetry(
-        {
-          id: 'project-1',
-          status: 'failed',
-          updatedAt,
-          source: { status: 'failed' },
-          config: {
-            transcriptText: 'Already transcribed.',
-            source: { status: 'failed' },
-          },
-        } as never,
-        'org-1',
-        source as never,
-      ),
-    ).resolves.toBe(true);
-    expect(prisma.clipperProject.updateMany).toHaveBeenCalledWith({
-      data: {
-        config: { transcriptText: 'Already transcribed.', source },
+    it('puts the project back to pending once and keeps the transcript', async () => {
+      const world = failed();
+      const retry = await claim(world);
+
+      await expect(retry()).resolves.toBe(true);
+      await expect(retry()).resolves.toBe(false);
+
+      expect(world.project()).toMatchObject({
+        config: { source: next, transcriptText: 'Already transcribed.' },
         error: null,
-        readiness: expect.anything(),
+        readiness: { state: 'pending' },
         status: 'pending',
         terminalAt: null,
-      },
-      where: {
-        id: 'project-1',
-        isDeleted: false,
-        organizationId: 'org-1',
-        status: 'failed',
-        updatedAt,
-      },
+      });
+    });
+
+    it.each([
+      ['another organization', {}, OTHER_ORG],
+      ['a project saved again since it was read', { updatedAt: LATER }, ORG],
+      ['a project that moved on', { status: 'analyzing' }, ORG],
+      ['a deleted project', { isDeleted: true }, ORG],
+    ])('refuses %s', async (_label, change, organizationId) => {
+      const world = failed();
+      const retry = await claim(world, organizationId);
+      Object.assign(world.project(), change);
+
+      await expect(retry()).resolves.toBe(false);
+
+      expect(storedConfig(world).source).toMatchObject({ retryCount: 1 });
+    });
+
+    it('refuses a source that did not fail', async () => {
+      const world = setup({
+        config: { source: source() },
+        status: 'analyzing',
+      });
+      const retry = await claim(world);
+
+      await expect(retry()).resolves.toBe(false);
+
+      expect(world.project().status).toBe('analyzing');
     });
   });
 
-  describe('settleInFlightFailure', () => {
-    const updatedAt = new Date('2026-10-10T10:00:00Z');
-    const source = {
-      fingerprint: 'sha256:source',
-      retryCount: 1,
-      status: 'extracting',
+  describe('a source job that could not be queued', () => {
+    const queued = source({
+      jobId: 'job-1',
+      retryCount: 0,
+      status: 'queued',
+    });
+    const pending = (values: Row = {}) =>
+      setup({ config: { source: queued }, status: 'pending', ...values });
+
+    it('leaves a failed project the creator can retry', async () => {
+      const world = pending();
+
+      await world.projects.markSourceDispatchFailed('project-1', ORG, queued);
+
+      expect(world.project()).toMatchObject({
+        config: {
+          source: {
+            failure: { code: 'clip_source_dispatch_failed', retryable: true },
+            jobId: 'job-1',
+            status: 'failed',
+          },
+        },
+        error: 'The source could not be queued. Retry source processing.',
+        readiness: { state: 'failed' },
+        status: 'failed',
+      });
+    });
+
+    it.each([
+      ['a project already being processed', { status: 'analyzing' }, queued],
+      [
+        'a source the worker picked up',
+        { config: { source: { ...queued, status: 'extracting' } } },
+        queued,
+      ],
+      ['a different source', {}, { ...queued, fingerprint: 'sha256:other' }],
+      ['a newer attempt', {}, { ...queued, retryCount: 1 }],
+      ['another organization', { organizationId: OTHER_ORG }, queued],
+    ])('leaves %s alone', async (_label, values, attempted) => {
+      const world = pending(values);
+      const before = structuredClone(world.project());
+
+      await world.projects.markSourceDispatchFailed(
+        'project-1',
+        ORG,
+        attempted,
+      );
+
+      expect(world.project()).toEqual(before);
+    });
+  });
+
+  describe('releasing a retry that could not be dispatched', () => {
+    const previous = async (world: ReturnType<typeof createClipperWorld>) => {
+      const project = await world.projects.findOne({ id: 'project-1' });
+      if (!project) throw new Error('No project');
+      return project;
     };
-    const stuck = {
-      config: { source, transcriptText: 'Saved transcript.' },
-      id: 'project-1',
-      status: 'analyzing',
-      updatedAt,
+    const failed = () =>
+      setup({
+        config: { source: source({ retryCount: 0, status: 'failed' }) },
+        error: 'Download failed',
+        readiness: { state: 'failed' },
+        status: 'failed',
+        terminalAt: SAVED_AT,
+      });
+    const queuedRetry = {
+      config: { source: source({ status: 'queued' }) },
+      error: null,
+      status: 'pending',
+      terminalAt: null,
     };
+
+    it('restores the failed state', async () => {
+      const world = failed();
+      const before = await previous(world);
+      Object.assign(world.project(), queuedRetry);
+
+      await world.projects.releaseSourceRetry(before, ORG, 1);
+
+      expect(world.project()).toMatchObject({
+        config: { source: { retryCount: 0, status: 'failed' } },
+        error: 'Download failed',
+        readiness: { state: 'failed' },
+        status: 'failed',
+        terminalAt: SAVED_AT,
+      });
+    });
+
+    it.each([
+      ['a worker already started', { status: 'analyzing' }, ORG, 1],
+      [
+        'the source is being extracted',
+        { config: { source: source() } },
+        ORG,
+        1,
+      ],
+      ['a newer retry took over', {}, ORG, 2],
+      ['another organization asks', {}, OTHER_ORG, 1],
+    ])('changes nothing when %s', async (_label, change, org, retryCount) => {
+      const world = failed();
+      const before = await previous(world);
+      Object.assign(world.project(), queuedRetry, change);
+      const current = structuredClone(world.project());
+
+      await world.projects.releaseSourceRetry(before, org, retryCount);
+
+      expect(world.project()).toEqual(current);
+    });
+  });
+
+  describe('a workflow and its failure workflow both failing', () => {
+    const attempt = { fingerprint: 'sha256:source', retryCount: 1 };
+    const stuck = (values: Row = {}) =>
+      setup({
+        config: { source: source(), transcriptText: 'Saved transcript.' },
+        status: 'analyzing',
+        ...values,
+      });
 
     it('fails a stuck project with a retryable source', async () => {
-      prisma.clipperProject.findFirst.mockResolvedValue(stuck);
-      prisma.clipperProject.updateMany.mockResolvedValue({ count: 1 });
+      const world = stuck();
 
       await expect(
-        service.settleInFlightFailure('project-1', 'org-1', {
-          fingerprint: 'sha256:source',
-          retryCount: 1,
-        }),
+        world.projects.settleInFlightFailure('project-1', ORG, attempt),
       ).resolves.toBe(true);
 
-      expect(prisma.clipperProject.updateMany).toHaveBeenCalledWith({
-        data: {
-          config: {
-            source: expect.objectContaining({
-              failure: {
-                code: 'clip_workflow_failed',
-                message: expect.stringContaining('internal error'),
-                retryable: true,
-              },
-              retryCount: 1,
-              status: 'failed',
-            }),
-            transcriptText: 'Saved transcript.',
+      expect(world.project()).toMatchObject({
+        config: {
+          source: {
+            failure: { code: 'clip_workflow_failed', retryable: true },
+            retryCount: 1,
+            status: 'failed',
           },
-          error: expect.stringContaining('internal error'),
-          readiness: expect.objectContaining({ state: 'failed' }),
-          status: 'failed',
-          terminalAt: expect.any(Date),
+          transcriptText: 'Saved transcript.',
         },
-        where: {
-          id: 'project-1',
-          isDeleted: false,
-          organizationId: 'org-1',
-          status: 'analyzing',
-          updatedAt,
-        },
+        error: expect.stringContaining('internal error'),
+        readiness: { state: 'failed' },
+        status: 'failed',
+        terminalAt: expect.any(Date),
       });
     });
 
     it.each([
       [
-        'a newer attempt',
-        stuck,
+        'a newer retry',
+        {},
         { fingerprint: 'sha256:source', retryCount: 0 },
+        ORG,
       ],
-      ['a retried source from a job without an attempt', stuck, undefined],
-      ['a finished project', { ...stuck, status: 'analyzed' }, undefined],
-      ['an already failed project', { ...stuck, status: 'failed' }, undefined],
-    ])('leaves %s untouched', async (_label, project, attempt) => {
-      prisma.clipperProject.findFirst.mockResolvedValue(project);
+      [
+        'a different source',
+        {},
+        { fingerprint: 'sha256:other', retryCount: 1 },
+        ORG,
+      ],
+      ['a retried source, for a job without an attempt', {}, undefined, ORG],
+      ['a finished project', { status: 'analyzed' }, attempt, ORG],
+      ['an already failed project', { status: 'failed' }, attempt, ORG],
+      ['a project of another organization', {}, attempt, OTHER_ORG],
+    ])('leaves %s untouched', async (_label, values, job, org) => {
+      const world = stuck(values);
+      const before = structuredClone(world.project());
 
       await expect(
-        service.settleInFlightFailure('project-1', 'org-1', attempt),
+        world.projects.settleInFlightFailure('project-1', org, job),
       ).resolves.toBe(false);
-      expect(prisma.clipperProject.updateMany).not.toHaveBeenCalled();
+
+      expect(world.project()).toEqual(before);
     });
 
-    it('settles a never-retried source from a job without an attempt', async () => {
-      prisma.clipperProject.findFirst.mockResolvedValue({
-        ...stuck,
-        config: { source: { ...source, retryCount: 0 } },
-      });
-      prisma.clipperProject.updateMany.mockResolvedValue({ count: 1 });
+    it('settles a never retried source for a job without an attempt', async () => {
+      const world = stuck({ config: { source: source({ retryCount: 0 }) } });
 
       await expect(
-        service.settleInFlightFailure('project-1', 'org-1', undefined),
+        world.projects.settleInFlightFailure('project-1', ORG, undefined),
       ).resolves.toBe(true);
+
+      expect(world.project().status).toBe('failed');
     });
 
     it('keeps a completed source once clips exist', async () => {
-      prisma.clipperProject.findFirst.mockResolvedValue({
-        ...stuck,
-        config: { source: { ...source, status: 'completed' } },
+      const completed = source({ status: 'completed' });
+      const world = stuck({
+        config: { source: completed },
         status: 'generating',
       });
-      clipperResultsService.findByProject.mockResolvedValue([{ id: 'clip-1' }]);
-      prisma.clipperProject.updateMany.mockResolvedValue({ count: 1 });
+      world.addClip('clip-1');
 
-      await service.settleInFlightFailure('project-1', 'org-1', {
-        fingerprint: 'sha256:source',
-        retryCount: 1,
+      await world.projects.settleInFlightFailure('project-1', ORG, attempt);
+
+      expect(world.project().status).toBe('failed');
+      expect(storedConfig(world).source).toEqual(completed);
+    });
+
+    it('makes a completed source retryable when it produced no clip', async () => {
+      const world = stuck({
+        config: { source: source({ status: 'completed' }) },
       });
 
-      expect(prisma.clipperProject.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            config: { source: { ...source, status: 'completed' } },
-            status: 'failed',
-          }),
-        }),
-      );
+      await world.projects.settleInFlightFailure('project-1', ORG, attempt);
+
+      expect(storedConfig(world).source).toMatchObject({ status: 'failed' });
+    });
+
+    it('does not fail a project that was saved again meanwhile', async () => {
+      const world = stuck();
+      world.hooks.onQuery = (statement) => {
+        if (statement === 'clipperProject.updateMany') {
+          world.project().updatedAt = LATER;
+        }
+      };
+
+      await expect(
+        world.projects.settleInFlightFailure('project-1', ORG, attempt),
+      ).resolves.toBe(false);
+
+      expect(world.project().status).toBe('analyzing');
     });
   });
 
-  it('does not restore failed state once a retry worker has started', async () => {
-    prisma.clipperProject.findFirst.mockResolvedValue({
-      id: 'project-1',
-      status: 'analyzing',
-      config: { source: { retryCount: 1, status: 'extracting' } },
-    });
-    await service.releaseSourceRetry(
-      { id: 'project-1', status: 'failed' } as never,
-      'org-1',
-      1,
-    );
-    expect(prisma.clipperProject.updateMany).not.toHaveBeenCalled();
-  });
+  describe('creating and updating a project', () => {
+    it('stores ownership in columns and the rest in config', async () => {
+      const world = createClipperWorld();
 
-  it('maps create DTO fields to durable columns and config JSON', async () => {
-    prisma.clipperProject.create.mockResolvedValue({
-      brandId: 'brand-1',
-      config: {
+      const project = await world.projects.create({
+        brandId: 'brand-1',
         language: 'en',
         name: 'Launch clip',
-      },
-      id: 'project-1',
-      organizationId: 'org-1',
-      progress: 0,
-      readiness: {},
-      status: 'pending',
-      userId: 'user-1',
-    });
+        organizationId: ORG,
+        settings: { maxClips: 3 },
+        sourceVideoUrl: 'https://example.com/source.mp4',
+        userId: USER,
+      } as CreateClipperProjectDto);
 
-    const project = await service.create({
-      brandId: 'brand-1',
-      language: 'en',
-      name: 'Launch clip',
-      organizationId: 'org-1',
-      settings: { maxClips: 3 },
-      sourceVideoUrl: 'https://example.com/source.mp4',
-      status: 'pending',
-      userId: 'user-1',
-    } as CreateClipperProjectDto);
-
-    expect(prisma.clipperProject.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        config: expect.objectContaining({
+      expect(world.project(project.id)).toMatchObject({
+        brandId: 'brand-1',
+        config: {
           language: 'en',
           name: 'Launch clip',
           settings: { maxClips: 3 },
           sourceVideoUrl: 'https://example.com/source.mp4',
-        }),
-        brandId: 'brand-1',
-        organizationId: 'org-1',
-        readiness: expect.objectContaining({
-          state: 'pending',
-          terminal: false,
-        }),
+        },
+        organizationId: ORG,
+        readiness: { state: 'pending', terminal: false },
         status: 'pending',
-        userId: 'user-1',
-      }),
-    });
-    expect(project.brandId).toBe('brand-1');
-    expect(project.name).toBe('Launch clip');
-  });
-
-  it('normalizes reference-frame state into clipper-project config', async () => {
-    prisma.clipperProject.create.mockResolvedValue({
-      config: {},
-      id: 'project-1',
-      organizationId: 'org-1',
-      progress: 0,
-      readiness: {},
-      status: 'pending',
-    });
-
-    await service.create({
-      organizationId: 'org-1',
-      referenceFrames: {
-        candidates: [
-          {
-            diagnostics: [],
-            id: ' frame-1 ',
-            status: 'available',
-            storageKey: 'organizations/org-1/clips/project-1/frame-1.jpg',
-            timestampSeconds: 12.5,
-          },
-        ],
-        diagnostics: [],
-        schemaVersion: 1,
-        selectedCandidateId: null,
-        status: 'ready',
-      },
-      sourceVideoUrl: 'https://youtube.com/watch?v=source',
-    } as CreateClipperProjectDto);
-
-    expect(prisma.clipperProject.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        config: expect.objectContaining({
-          referenceFrames: expect.objectContaining({
-            candidates: [
-              expect.objectContaining({
-                id: 'frame-1',
-                timestampSeconds: 12.5,
-              }),
-            ],
-            schemaVersion: 1,
-            selectedCandidateId: null,
-            status: 'ready',
-          }),
-        }),
-      }),
-    });
-  });
-
-  it('normalizes reference-frame state supplied through config updates', async () => {
-    prisma.clipperProject.findFirst.mockResolvedValue({
-      config: { name: 'Existing' },
-      id: 'project-1',
-      organizationId: 'org-1',
-      progress: 45,
-      readiness: {},
-      status: 'analyzing',
-    });
-    prisma.clipperProject.update.mockResolvedValue({
-      config: {},
-      id: 'project-1',
-      organizationId: 'org-1',
-      progress: 45,
-      readiness: {},
-      status: 'analyzing',
-    });
-
-    await service.patch('project-1', {
-      config: {
-        referenceFrames: {
-          candidates: [],
-          diagnostics: [
-            {
-              code: 'clip_reference_unavailable',
-              message: 'No source frames were available.',
-              severity: 'warning',
-            },
-          ],
-          schemaVersion: 1,
-          selectedCandidateId: null,
-          status: 'unavailable',
-        },
-      },
-    });
-
-    expect(prisma.clipperProject.update).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        config: expect.objectContaining({
-          name: 'Existing',
-          referenceFrames: expect.objectContaining({
-            candidates: [],
-            status: 'unavailable',
-          }),
-        }),
-      }),
-      where: { id: 'project-1' },
-    });
-  });
-
-  it('rejects invalid reference-frame state before persistence', async () => {
-    prisma.clipperProject.create.mockResolvedValue({});
-
-    await expect(
-      service.create({
-        organizationId: 'org-1',
-        referenceFrames: {
-          candidates: [
-            {
-              diagnostics: [],
-              id: 'frame-1',
-              status: 'available',
-              storageKey: '../frame-1.jpg',
-              timestampSeconds: 1,
-            },
-          ],
-          diagnostics: [],
-          schemaVersion: 1,
-          selectedCandidateId: 'missing-frame',
-          status: 'selected',
-        },
-        sourceVideoUrl: 'https://youtube.com/watch?v=source',
-      } as CreateClipperProjectDto),
-    ).rejects.toThrow(ValidationException);
-
-    expect(prisma.clipperProject.create).not.toHaveBeenCalled();
-  });
-
-  it('persists selection of an available project reference frame', async () => {
-    prisma.clipperProject.findFirst.mockResolvedValue({
-      config: {
-        referenceFrames: {
-          candidates: [
-            {
-              diagnostics: [],
-              id: 'frame-1',
-              status: 'available',
-              storageKey: 'organizations/org-1/clips/frame-1.jpg',
-              timestampSeconds: 12,
-            },
-          ],
-          diagnostics: [],
-          schemaVersion: 1,
-          selectedCandidateId: null,
-          status: 'ready',
-        },
-      },
-      id: 'project-1',
-      organizationId: 'org-1',
-      progress: 100,
-      readiness: {},
-      status: 'analyzed',
-    });
-    prisma.clipperProject.update.mockResolvedValue({
-      config: {},
-      id: 'project-1',
-      organizationId: 'org-1',
-      progress: 100,
-      readiness: {},
-      status: 'analyzed',
-    });
-
-    await service.selectReferenceFrame('project-1', 'org-1', 'frame-1');
-
-    expect(prisma.clipperProject.findFirst).toHaveBeenNthCalledWith(1, {
-      where: {
-        id: 'project-1',
-        isDeleted: false,
-        organizationId: 'org-1',
-      },
-    });
-    expect(prisma.clipperProject.findFirst).toHaveBeenNthCalledWith(2, {
-      where: {
-        id: 'project-1',
-        isDeleted: false,
-        organizationId: 'org-1',
-      },
-    });
-    expect(prisma.clipperProject.update).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        config: expect.objectContaining({
-          referenceFrames: expect.objectContaining({
-            selectedCandidateId: 'frame-1',
-            status: 'selected',
-          }),
-        }),
-      }),
-      where: { id: 'project-1' },
-    });
-  });
-
-  it('does not mutate when the selected reference frame is already persisted', async () => {
-    prisma.clipperProject.findFirst.mockResolvedValue({
-      config: {
-        referenceFrames: {
-          candidates: [
-            {
-              diagnostics: [],
-              id: 'frame-1',
-              status: 'available',
-              storageKey: 'organizations/org-1/clips/frame-1.jpg',
-              timestampSeconds: 12,
-            },
-          ],
-          diagnostics: [],
-          schemaVersion: 1,
-          selectedCandidateId: 'frame-1',
-          status: 'selected',
-        },
-      },
-      id: 'project-1',
-      organizationId: 'org-1',
-      progress: 100,
-      readiness: {},
-      status: 'analyzed',
-    });
-
-    await service.selectReferenceFrame('project-1', 'org-1', 'frame-1');
-
-    expect(prisma.clipperProject.update).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    {
-      candidateId: 'missing-frame',
-      candidateStatus: 'available',
-      expectedMessage: 'does not belong to this project',
-      referenceFrameStatus: 'ready',
-    },
-    {
-      candidateId: 'frame-1',
-      candidateStatus: 'failed',
-      expectedMessage: 'is not available',
-      referenceFrameStatus: 'unavailable',
-    },
-  ])(
-    'rejects $candidateId without mutation when the candidate is invalid',
-    async ({
-      candidateId,
-      candidateStatus,
-      expectedMessage,
-      referenceFrameStatus,
-    }) => {
-      prisma.clipperProject.findFirst.mockResolvedValue({
-        config: {
-          referenceFrames: {
-            candidates: [
-              {
-                diagnostics: [],
-                id: 'frame-1',
-                status: candidateStatus,
-                storageKey: 'organizations/org-1/clips/frame-1.jpg',
-                timestampSeconds: 12,
-              },
-            ],
-            diagnostics: [],
-            schemaVersion: 1,
-            selectedCandidateId: null,
-            status: referenceFrameStatus,
-          },
-        },
-        id: 'project-1',
-        organizationId: 'org-1',
-        progress: 100,
-        readiness: {},
-        status: 'analyzed',
+        userId: USER,
       });
+      expect(project).toMatchObject({
+        brandId: 'brand-1',
+        name: 'Launch clip',
+      });
+    });
+
+    it('trims reference frame ids before storing them', async () => {
+      const world = createClipperWorld();
+
+      const project = await world.projects.create({
+        organizationId: ORG,
+        referenceFrames: frameSet({
+          candidates: [frame({ id: ' frame-1 ' })],
+        }),
+        sourceVideoUrl: 'https://youtube.com/watch?v=source',
+      } as unknown as CreateClipperProjectDto);
+
+      expect(world.project(project.id).config).toMatchObject({
+        referenceFrames: { candidates: [{ id: 'frame-1' }] },
+      });
+    });
+
+    it('stores nothing when the reference frames are invalid', async () => {
+      const world = createClipperWorld();
 
       await expect(
-        service.selectReferenceFrame('project-1', 'org-1', candidateId),
-      ).rejects.toThrow(expectedMessage);
+        world.projects.create({
+          organizationId: ORG,
+          referenceFrames: frameSet({
+            candidates: [frame({ storageKey: '../frame-1.jpg' })],
+            selectedCandidateId: 'missing-frame',
+            status: 'selected',
+          }),
+          sourceVideoUrl: 'https://youtube.com/watch?v=source',
+        } as unknown as CreateClipperProjectDto),
+      ).rejects.toThrow(ValidationException);
 
-      expect(prisma.clipperProject.update).not.toHaveBeenCalled();
-    },
-  );
-
-  it('rejects projects outside the organization scope without mutation', async () => {
-    prisma.clipperProject.findFirst.mockResolvedValue(null);
-
-    await expect(
-      service.selectReferenceFrame('project-1', 'other-org', 'frame-1'),
-    ).rejects.toThrow('ClipperProject');
-
-    expect(prisma.clipperProject.findFirst).toHaveBeenCalledWith({
-      where: {
-        id: 'project-1',
-        isDeleted: false,
-        organizationId: 'other-org',
-      },
+      expect(world.tables.table('clipperProject')).toEqual([]);
     });
-    expect(prisma.clipperProject.update).not.toHaveBeenCalled();
-  });
 
-  it('rejects a scoped patch when the project is outside the organization', async () => {
-    prisma.clipperProject.findFirst.mockResolvedValue(null);
+    it('validates reference frames sent inside config and keeps other config', async () => {
+      const world = setup({ config: { name: 'Existing' } });
 
-    await expect(
-      service.patch('project-1', { status: 'completed' }, [], 'other-org'),
-    ).rejects.toThrow('ClipperProject');
+      await world.projects.patch('project-1', {
+        config: {
+          referenceFrames: frameSet({ candidates: [], status: 'unavailable' }),
+        },
+      });
 
-    expect(prisma.clipperProject.findFirst).toHaveBeenCalledWith({
-      where: {
-        id: 'project-1',
-        isDeleted: false,
-        organizationId: 'other-org',
-      },
+      expect(world.project().config).toMatchObject({
+        name: 'Existing',
+        referenceFrames: { candidates: [], status: 'unavailable' },
+      });
+      await expect(
+        world.projects.patch('project-1', {
+          config: { referenceFrames: { status: 'nonsense' } },
+        }),
+      ).rejects.toThrow(ValidationException);
     });
-    expect(prisma.clipperProject.update).not.toHaveBeenCalled();
-  });
 
-  it('rejects a missing project for an unscoped patch without writing', async () => {
-    prisma.clipperProject.findFirst.mockResolvedValue(null);
+    it('clears a stored source key when the new media has none', async () => {
+      const world = setup({
+        config: {
+          sourceVideoS3Key: 'ingredients/videos/previous',
+          sourceVideoUrl: 'https://cdn.example.com/previous',
+        },
+      });
 
-    await expect(
-      service.patch('project-1', { status: 'completed' }),
-    ).rejects.toThrow('ClipperProject');
+      await world.projects.patch(
+        'project-1',
+        {
+          sourceVideoS3Key: null,
+          sourceVideoUrl: 'https://provider.example.com/owned.mp4',
+        },
+        [],
+        ORG,
+      );
 
-    expect(prisma.clipperProject.findFirst).toHaveBeenCalledWith({
-      where: {
-        id: 'project-1',
-        isDeleted: false,
-      },
-    });
-    expect(prisma.clipperProject.update).not.toHaveBeenCalled();
-  });
-
-  it('does not treat an empty organization scope as an unscoped patch', async () => {
-    prisma.clipperProject.findFirst.mockResolvedValue(null);
-
-    await expect(
-      service.patch('project-1', { status: 'completed' }, [], ''),
-    ).rejects.toThrow('ClipperProject');
-
-    expect(prisma.clipperProject.findFirst).toHaveBeenCalledWith({
-      where: {
-        id: 'project-1',
-        isDeleted: false,
-        organizationId: '',
-      },
-    });
-    expect(prisma.clipperProject.update).not.toHaveBeenCalled();
-  });
-
-  it('persists an explicit key clear when replacing stored source media with keyless media', async () => {
-    prisma.clipperProject.findFirst.mockResolvedValue({
-      config: {
-        sourceVideoS3Key: 'ingredients/videos/previous',
-        sourceVideoUrl: 'https://cdn.example.com/previous',
-      },
-      id: 'project-1',
-      organizationId: 'org-1',
-      progress: 0,
-      status: 'analyzed',
-    });
-    prisma.clipperProject.update.mockResolvedValue({
-      config: {},
-      id: 'project-1',
-      organizationId: 'org-1',
-    });
-    await service.patch(
-      'project-1',
-      {
+      expect(world.project().config).toEqual({
         sourceVideoS3Key: null,
         sourceVideoUrl: 'https://provider.example.com/owned.mp4',
-      },
-      [],
-      'org-1',
-    );
-    expect(prisma.clipperProject.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          config: expect.objectContaining({
-            sourceVideoS3Key: null,
-            sourceVideoUrl: 'https://provider.example.com/owned.mp4',
-          }),
-        }),
-      }),
-    );
-  });
-
-  it('merges patch config and adds terminal readiness for completed projects', async () => {
-    prisma.clipperProject.findFirst.mockResolvedValue({
-      config: {
-        highlights: [{ id: 'h-1' }],
-        name: 'Existing',
-      },
-      id: 'project-1',
-      organizationId: 'org-1',
-      progress: 40,
-      readiness: {},
-      status: 'generating',
-    });
-    prisma.clipperProject.update.mockResolvedValue({
-      config: {},
-      id: 'project-1',
-      organizationId: 'org-1',
-      progress: 100,
-      readiness: {},
-      status: 'completed',
+      });
     });
 
-    await service.patch('requested-project-id', {
-      error: null,
-      progress: 100,
-      readyClipCount: 2,
-      status: 'completed',
-    });
+    it('marks a completed project ready to use and keeps earlier config', async () => {
+      const world = setup({
+        config: { highlights: [{ id: 'h-1' }], name: 'Existing' },
+        status: 'generating',
+      });
 
-    expect(prisma.clipperProject.findFirst).toHaveBeenCalledWith({
-      where: {
-        id: 'requested-project-id',
-        isDeleted: false,
-      },
-    });
-    expect(prisma.clipperProject.update).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        config: expect.objectContaining({
-          highlights: [{ id: 'h-1' }],
-          name: 'Existing',
-        }),
-        error: null,
+      await world.projects.patch('project-1', {
         progress: 100,
-        readiness: expect.objectContaining({
+        readyClipCount: 2,
+        status: 'completed',
+      });
+
+      expect(world.project()).toMatchObject({
+        config: { highlights: [{ id: 'h-1' }], name: 'Existing' },
+        progress: 100,
+        readiness: {
           readyActions: ['download', 'edit', 'publish'],
           state: 'ready',
           terminal: true,
-        }),
+        },
         readyClipCount: 2,
         status: 'completed',
         terminalAt: expect.any(Date),
-      }),
-      where: { id: 'project-1' },
+      });
+    });
+
+    it.each([
+      ['another organization', OTHER_ORG],
+      ['an empty organization', ''],
+    ])('refuses a patch scoped to %s', async (_label, organizationId) => {
+      const world = setup();
+
+      await expect(
+        world.projects.patch(
+          'project-1',
+          { status: 'completed' },
+          [],
+          organizationId,
+        ),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(world.project().status).toBe('pending');
+    });
+
+    it('refuses a patch of a deleted project', async () => {
+      const world = setup({ isDeleted: true });
+
+      await expect(
+        world.projects.patch('project-1', { status: 'completed' }),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(world.project().status).toBe('pending');
     });
   });
 
-  it('counts a media-degraded clip as a settled retryable failure', async () => {
-    prisma.clipperProject.findFirst.mockResolvedValue({
-      config: {},
-      failedClipCount: 0,
-      id: 'project-1',
-      organizationId: 'org-1',
-      pendingClipCount: 1,
-      progress: 80,
-      readyClipCount: 1,
-      readiness: {},
-      status: 'generating',
+  describe('selecting a reference frame', () => {
+    const analyzed = (values: Row = {}) =>
+      setup({
+        config: { referenceFrames: frameSet(values) },
+        status: 'analyzed',
+      });
+
+    it('stores the selection', async () => {
+      const world = analyzed();
+
+      await world.projects.selectReferenceFrame('project-1', ORG, 'frame-1');
+
+      expect(storedConfig(world).referenceFrames).toMatchObject({
+        selectedCandidateId: 'frame-1',
+        status: 'selected',
+      });
     });
-    prisma.clipperProject.update.mockImplementation(async ({ data }) => ({
-      config: {},
-      id: 'project-1',
-      organizationId: 'org-1',
-      ...data,
-    }));
-    clipperResultsService.findByProject.mockResolvedValue([
-      { status: 'completed' },
-      { status: 'degraded' },
-    ]);
 
-    await service.reconcileTerminalState('project-1', 'org-1');
+    it('writes nothing when that frame is already selected', async () => {
+      const world = analyzed({
+        selectedCandidateId: 'frame-1',
+        status: 'selected',
+      });
 
-    expect(prisma.clipperProject.update).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        failedClipCount: 1,
-        pendingClipCount: 0,
-        readyClipCount: 1,
-        status: 'partially-completed',
-      }),
-      where: { id: 'project-1' },
+      await world.projects.selectReferenceFrame('project-1', ORG, 'frame-1');
+
+      expect(world.project().updatedAt).toEqual(SAVED_AT);
+    });
+
+    it.each([
+      ['missing-frame', 'available', 'does not belong to this project'],
+      ['frame-1', 'failed', 'is not available'],
+    ])('refuses %s when it cannot be used', async (id, status, message) => {
+      const world = analyzed({
+        candidates: [frame({ status })],
+        status: 'unavailable',
+      });
+
+      await expect(
+        world.projects.selectReferenceFrame('project-1', ORG, id),
+      ).rejects.toThrow(message);
+
+      expect(storedConfig(world).referenceFrames).toMatchObject({
+        selectedCandidateId: null,
+      });
+    });
+
+    it('does not let another organization select one', async () => {
+      const world = analyzed();
+
+      await expect(
+        world.projects.selectReferenceFrame('project-1', OTHER_ORG, 'frame-1'),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(storedConfig(world).referenceFrames).toMatchObject({
+        selectedCandidateId: null,
+      });
     });
   });
 
-  it('reconciles project terminal state from completed and failed clip results', async () => {
-    prisma.clipperProject.findFirst.mockResolvedValue({
-      config: {},
-      failedClipCount: 0,
-      id: 'project-1',
-      organizationId: 'org-1',
-      pendingClipCount: 2,
-      progress: 50,
-      readyClipCount: 0,
-      readiness: {},
-      status: 'generating',
-    });
-    prisma.clipperProject.update.mockResolvedValue({
-      config: {},
-      failedClipCount: 1,
-      id: 'project-1',
-      organizationId: 'org-1',
-      pendingClipCount: 0,
-      progress: 100,
-      readyClipCount: 1,
-      readiness: {},
-      status: 'partially-completed',
-    });
-    clipperResultsService.findByProject.mockResolvedValue([
-      { status: 'completed' },
-      { status: 'failed' },
-    ]);
-
-    await service.reconcileTerminalState('project-1', 'org-1');
-
-    expect(clipperResultsService.findByProject).toHaveBeenCalledWith(
-      'project-1',
-      'org-1',
-    );
-    expect(prisma.clipperProject.findFirst).toHaveBeenNthCalledWith(2, {
-      where: {
-        id: 'project-1',
-        isDeleted: false,
-        organizationId: 'org-1',
-      },
-    });
-    expect(prisma.clipperProject.update).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        error: '1 clip requires retry or review.',
-        failedClipCount: 1,
-        pendingClipCount: 0,
-        progress: 100,
-        readyClipCount: 1,
-        readiness: expect.objectContaining({
-          readyActions: ['download', 'edit', 'publish', 'retry'],
-          state: 'blocked',
-        }),
-        status: 'partially-completed',
-      }),
-      where: { id: 'project-1' },
-    });
-    expect(continuityWorkflow.queueIfReady).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'partially-completed' }),
-    );
-  });
-
-  it('keeps a clip project active while its workflow review gate is pending', async () => {
-    prisma.clipperProject.findFirst.mockResolvedValue({
-      config: {},
-      failedClipCount: 0,
-      id: 'project-1',
-      organizationId: 'org-1',
-      pendingClipCount: 1,
-      progress: 60,
-      readyClipCount: 0,
-      readiness: {},
-      status: 'generating',
-      workflowExecutionId: 'execution-1',
-    });
-    prisma.workflowExecution.findFirst.mockResolvedValue({
-      result: {
-        metadata: { pendingApproval: { nodeId: 'review-hook' } },
-      },
-      status: 'RUNNING',
-    });
-    prisma.clipperProject.update.mockImplementation(async ({ data }) => ({
-      config: {},
-      id: 'project-1',
-      organizationId: 'org-1',
-      ...data,
-    }));
-    clipperResultsService.findByProject.mockResolvedValue([
-      { status: 'completed' },
-    ]);
-
-    await service.reconcileTerminalState('project-1', 'org-1');
-
-    expect(prisma.workflowExecution.findFirst).toHaveBeenCalledWith({
-      select: { result: true, status: true },
-      where: {
-        id: 'execution-1',
-        isDeleted: false,
-        organizationId: 'org-1',
-      },
-    });
-    expect(prisma.clipperProject.update).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        pendingClipCount: 0,
-        progress: 60,
-        readyClipCount: 1,
+  describe('reconciling a project with its clips', () => {
+    const generating = (statuses: string[], values: Row = {}) => {
+      const world = setup({
+        pendingClipCount: statuses.length,
+        progress: 50,
         status: 'generating',
-        terminalAt: null,
-      }),
-      where: { id: 'project-1' },
+        ...values,
+      });
+      for (const [index, status] of statuses.entries()) {
+        world.addClip(`clip-${index}`, { status });
+      }
+      return world;
+    };
+
+    it.each([
+      ['failed', 'degraded'],
+      ['degraded', 'failed'],
+    ])(
+      'reports a partly usable project when a clip is %s',
+      async (status, _other) => {
+        const world = generating(['completed', status]);
+
+        await world.projects.reconcileTerminalState('project-1', ORG);
+
+        expect(world.project()).toMatchObject({
+          error: '1 clip requires retry or review.',
+          failedClipCount: 1,
+          pendingClipCount: 0,
+          progress: 100,
+          readiness: {
+            readyActions: ['download', 'edit', 'publish', 'retry'],
+            state: 'blocked',
+          },
+          readyClipCount: 1,
+          status: 'partially-completed',
+        });
+      },
+    );
+
+    it('counts several failed clips', async () => {
+      const world = generating(['completed', 'failed', 'failed']);
+
+      await world.projects.reconcileTerminalState('project-1', ORG);
+
+      expect(world.project().error).toBe('2 clips require retry or review.');
     });
-  });
 
-  it('keeps project non-terminal while child clips are still pending', async () => {
-    prisma.clipperProject.findFirst.mockResolvedValue({
-      config: {},
-      failedClipCount: 0,
-      id: 'project-1',
-      organizationId: 'org-1',
-      pendingClipCount: 2,
-      progress: 25,
-      readyClipCount: 0,
-      readiness: {},
-      status: 'generating',
+    it('completes a project whose clips all succeeded and clears the error', async () => {
+      const world = generating(['completed', 'completed'], { error: 'Old' });
+
+      await world.projects.reconcileTerminalState('project-1', ORG);
+
+      expect(world.project()).toMatchObject({
+        error: null,
+        readyClipCount: 2,
+        status: 'completed',
+      });
     });
-    clipperResultsService.findByProject.mockResolvedValue([
-      { status: 'completed' },
-      { status: 'extracting' },
-    ]);
-    prisma.clipperProject.update.mockImplementation(async ({ data }) => ({
-      config: {},
-      id: 'project-1',
-      organizationId: 'org-1',
-      ...data,
-    }));
 
-    await service.reconcileTerminalState('project-1', 'org-1');
+    it('fails a project whose clips all failed', async () => {
+      const world = generating(['failed', 'failed']);
 
-    expect(prisma.clipperProject.update).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+      await world.projects.reconcileTerminalState('project-1', ORG);
+
+      expect(world.project()).toMatchObject({
+        error: 'All clip generations failed.',
+        status: 'failed',
+      });
+    });
+
+    it('stays in progress while clips are still being made', async () => {
+      const world = generating(['completed', 'extracting'], { progress: 25 });
+
+      await world.projects.reconcileTerminalState('project-1', ORG);
+
+      expect(world.project()).toMatchObject({
         failedClipCount: 0,
         pendingClipCount: 1,
         progress: 80,
         readyClipCount: 1,
-      }),
-      where: { id: 'project-1' },
+        status: 'generating',
+      });
     });
-  });
 
-  it('atomically claims a failed-result retry inside the tenant boundary', async () => {
-    prisma.clipperProject.updateMany.mockResolvedValue({ count: 1 });
+    it('stays in progress while its hook review is pending', async () => {
+      const world = generating(['completed'], {
+        progress: 60,
+        workflowExecutionId: 'execution-1',
+      });
+      world.tables.insert('workflowExecution', {
+        id: 'execution-1',
+        organizationId: ORG,
+        result: { metadata: { pendingApproval: { nodeId: 'review-hook' } } },
+        status: 'RUNNING',
+      });
 
-    await expect(
-      service.claimFailedResultRetry('project-1', 'org-1', 2),
-    ).resolves.toBe(true);
+      await world.projects.reconcileTerminalState('project-1', ORG);
 
-    expect(prisma.clipperProject.updateMany).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        failedClipCount: 0,
-        pendingClipCount: 2,
+      expect(world.project()).toMatchObject({
+        progress: 60,
+        readyClipCount: 1,
         status: 'generating',
         terminalAt: null,
-      }),
-      where: {
-        id: 'project-1',
-        isDeleted: false,
-        organizationId: 'org-1',
-        status: { in: ['failed', 'partially-completed'] },
-      },
-    });
-  });
-
-  it('claims a draft project exactly once', async () => {
-    prisma.clipperProject.updateMany.mockResolvedValueOnce({ count: 1 });
-    prisma.clipperProject.updateMany.mockResolvedValueOnce({ count: 0 });
-
-    await expect(service.claimDraft('project-1', 'org-1')).resolves.toBe(true);
-    await expect(service.claimDraft('project-1', 'org-1')).resolves.toBe(false);
-
-    expect(prisma.clipperProject.updateMany).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        error: null,
-        status: 'pending',
-        terminalAt: null,
-      }),
-      where: {
-        id: 'project-1',
-        isDeleted: false,
-        organizationId: 'org-1',
-        status: 'draft',
-      },
-    });
-  });
-
-  describe('saveDraft', () => {
-    const draftRow = {
-      config: {
-        draft: {
-          sourceKind: 'youtube',
-          updatedAt: '2026-09-01T00:00:00.000Z',
-          youtubeUrl: 'https://youtu.be/old',
-        },
-        name: 'Clip draft',
-        settings: { maxClips: 10, minViralityScore: 50, mode: 'avatar' },
-      },
-      id: 'project-1',
-      isDeleted: false,
-      organizationId: 'org-1',
-      progress: 0,
-      readiness: {},
-      status: 'draft',
-      updatedAt: new Date('2026-09-01T00:00:00.000Z'),
-    };
-
-    it('merges form fields into the draft and settings while it is a draft', async () => {
-      prisma.clipperProject.findFirst.mockResolvedValue(draftRow);
-      prisma.clipperProject.updateMany.mockResolvedValue({ count: 1 });
-
-      const saved = await service.saveDraft('project-1', 'org-1', {
-        maxClips: 12,
-        mode: 'raw-cut',
-        youtubeUrl: 'https://youtu.be/new',
-      });
-
-      expect(prisma.clipperProject.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            id: 'project-1',
-            isDeleted: false,
-            organizationId: 'org-1',
-          }),
-        }),
-      );
-      expect(prisma.clipperProject.updateMany).toHaveBeenCalledWith({
-        data: {
-          config: expect.objectContaining({
-            draft: expect.objectContaining({
-              sourceKind: 'youtube',
-              youtubeUrl: 'https://youtu.be/new',
-            }),
-            name: 'Clip draft',
-            settings: { maxClips: 12, minViralityScore: 50, mode: 'raw-cut' },
-          }),
-        },
-        where: {
-          id: 'project-1',
-          isDeleted: false,
-          organizationId: 'org-1',
-          status: 'draft',
-          updatedAt: draftRow.updatedAt,
-        },
-      });
-      expect(saved.id).toBe('project-1');
-    });
-
-    it('rebuilds an autosave from a fresh read when an upload was attached first', async () => {
-      const withUpload = {
-        ...draftRow,
-        config: {
-          ...draftRow.config,
-          source: { kind: 'upload', status: 'uploading' },
-          sourceVideoS3Key: 'videos/ingredient-1',
-        },
-        updatedAt: new Date('2026-09-01T00:00:05.000Z'),
-      };
-      prisma.clipperProject.findFirst
-        .mockResolvedValueOnce(draftRow)
-        .mockResolvedValue(withUpload);
-      prisma.clipperProject.updateMany
-        .mockResolvedValueOnce({ count: 0 })
-        .mockResolvedValueOnce({ count: 1 });
-
-      await service.saveDraft('project-1', 'org-1', { maxClips: 12 });
-
-      expect(prisma.clipperProject.updateMany).toHaveBeenCalledTimes(2);
-      const retried = prisma.clipperProject.updateMany.mock.calls[1]?.[0];
-      expect(retried.where.updatedAt).toEqual(withUpload.updatedAt);
-      expect(retried.data.config).toMatchObject({
-        settings: expect.objectContaining({ maxClips: 12 }),
-        source: { kind: 'upload', status: 'uploading' },
-        sourceVideoS3Key: 'videos/ingredient-1',
       });
     });
 
-    it('refuses to edit a project that has already started', async () => {
-      prisma.clipperProject.findFirst.mockResolvedValue({
-        ...draftRow,
-        status: 'analyzing',
+    it.each([
+      [
+        'a finished review run',
+        { organizationId: ORG, status: 'COMPLETED' as const },
+      ],
+      [
+        "another organization's run",
+        { organizationId: OTHER_ORG, status: 'RUNNING' as const },
+      ],
+    ])('is not held open by %s', async (_label, execution) => {
+      const world = generating(['completed'], {
+        workflowExecutionId: 'execution-1',
       });
+      world.tables.insert('workflowExecution', {
+        id: 'execution-1',
+        result: { metadata: { pendingApproval: { nodeId: 'review-hook' } } },
+        ...execution,
+      });
+
+      await world.projects.reconcileTerminalState('project-1', ORG);
+
+      expect(world.project().status).toBe('completed');
+    });
+
+    it('queues the continuity check once the clips are settled', async () => {
+      const world = generating(['completed', 'failed'], {
+        continuityQaStatus: 'pending',
+        workflowExecutionId: 'execution-1',
+      });
+      world.tables.insert('workflowExecution', {
+        id: 'execution-1',
+        organizationId: ORG,
+        result: {},
+        status: 'COMPLETED',
+      });
+
+      await world.projects.reconcileTerminalState('project-1', ORG);
+
+      expect(world.queue.jobs.map(({ canonicalId }) => canonicalId)).toEqual([
+        'clipper.continuity',
+      ]);
+      expect(world.project().continuityQaStatus).toBe('queued');
+    });
+
+    it('leaves a project without clips as it is', async () => {
+      const world = generating([]);
+
+      await world.projects.reconcileTerminalState('project-1', ORG);
+
+      expect(world.project()).toMatchObject({
+        status: 'generating',
+        updatedAt: SAVED_AT,
+      });
+    });
+
+    it('does not write again when nothing changed', async () => {
+      const world = generating(['completed', 'extracting']);
+      await world.projects.reconcileTerminalState('project-1', ORG);
+      world.project().updatedAt = SAVED_AT;
+
+      await world.projects.reconcileTerminalState('project-1', ORG);
+
+      expect(world.project().updatedAt).toEqual(SAVED_AT);
+    });
+
+    it('returns nothing for another organization', async () => {
+      const world = generating(['completed']);
 
       await expect(
-        service.saveDraft('project-1', 'org-1', { maxClips: 3 }),
-      ).rejects.toBeInstanceOf(ConflictException);
-      expect(prisma.clipperProject.updateMany).not.toHaveBeenCalled();
-    });
+        world.projects.reconcileTerminalState('project-1', OTHER_ORG),
+      ).resolves.toBeNull();
 
-    it('refuses a save that loses the race with a start', async () => {
-      prisma.clipperProject.findFirst.mockResolvedValue(draftRow);
-      prisma.clipperProject.updateMany.mockResolvedValue({ count: 0 });
-
-      await expect(
-        service.saveDraft('project-1', 'org-1', { maxClips: 3 }),
-      ).rejects.toBeInstanceOf(ConflictException);
-    });
-
-    it('does not reveal another organization draft', async () => {
-      prisma.clipperProject.findFirst.mockResolvedValue(null);
-
-      await expect(
-        service.saveDraft('project-1', 'org-2', { maxClips: 3 }),
-      ).rejects.toBeInstanceOf(NotFoundException);
-      expect(prisma.clipperProject.updateMany).not.toHaveBeenCalled();
+      expect(world.project().status).toBe('generating');
     });
   });
 
-  describe('patchDraft', () => {
-    const draftRow = {
-      config: {
-        draft: { filename: 'podcast.mp4', sourceKind: 'upload' },
-        settings: { maxClips: 10 },
+  describe('claiming failed clips for a retry', () => {
+    it.each(['failed', 'partially-completed'])(
+      'moves a %s project back to generating once',
+      async (status) => {
+        const world = setup({
+          error: 'x',
+          failedClipCount: 2,
+          status,
+          terminalAt: SAVED_AT,
+        });
+
+        await expect(
+          world.projects.claimFailedResultRetry('project-1', ORG, 2),
+        ).resolves.toBe(true);
+        await expect(
+          world.projects.claimFailedResultRetry('project-1', ORG, 2),
+        ).resolves.toBe(false);
+
+        expect(world.project()).toMatchObject({
+          error: null,
+          failedClipCount: 0,
+          pendingClipCount: 2,
+          status: 'generating',
+          terminalAt: null,
+        });
       },
-      id: 'draft-1',
-      isDeleted: false,
-      organizationId: 'org-1',
-      progress: 0,
-      readiness: {},
-      status: 'draft',
-      updatedAt: new Date('2026-09-01T00:00:00.000Z'),
-    };
+    );
 
-    it('attaches source fields while the project stays a draft', async () => {
-      prisma.clipperProject.findFirst.mockResolvedValue(draftRow);
-      prisma.clipperProject.updateMany.mockResolvedValue({ count: 1 });
-
-      await service.patchDraft('draft-1', 'org-1', {
-        source: { kind: 'upload', status: 'uploading' },
-        sourceVideoS3Key: 'videos/ingredient-1',
-        status: 'pending',
-      });
-
-      const call = prisma.clipperProject.updateMany.mock.calls[0]?.[0];
-      expect(call.where).toEqual({
-        id: 'draft-1',
-        isDeleted: false,
-        organizationId: 'org-1',
-        status: 'draft',
-        updatedAt: draftRow.updatedAt,
-      });
-      expect(call.data).not.toHaveProperty('status');
-      expect(call.data.config).toMatchObject({
-        draft: { filename: 'podcast.mp4', sourceKind: 'upload' },
-        source: { kind: 'upload', status: 'uploading' },
-        sourceVideoS3Key: 'videos/ingredient-1',
-      });
-    });
-
-    it('keeps the saved brand when the caller omits it', async () => {
-      prisma.clipperProject.findFirst.mockResolvedValue({
-        ...draftRow,
-        brandId: 'brand-1',
-      });
-      prisma.clipperProject.updateMany.mockResolvedValue({ count: 1 });
-
-      await service.patchDraft('draft-1', 'org-1', {
-        brandId: undefined,
-        name: 'Uploaded source',
-      });
-
-      const call = prisma.clipperProject.updateMany.mock.calls[0]?.[0];
-      expect(call.data).not.toHaveProperty('brandId');
-    });
-
-    it('refuses a project that already started', async () => {
-      prisma.clipperProject.findFirst.mockResolvedValue({
-        ...draftRow,
-        status: 'analyzing',
-      });
+    it('does not claim across organizations', async () => {
+      const world = setup({ status: 'failed' });
 
       await expect(
-        service.patchDraft('draft-1', 'org-1', { name: 'x' }),
-      ).rejects.toBeInstanceOf(ConflictException);
-      expect(prisma.clipperProject.updateMany).not.toHaveBeenCalled();
-    });
-  });
+        world.projects.claimFailedResultRetry('project-1', OTHER_ORG, 1),
+      ).resolves.toBe(false);
 
-  it('returns a failed start to draft with a retryable source', async () => {
-    prisma.clipperProject.findFirst.mockResolvedValue({
-      config: {
-        draft: { sourceKind: 'upload' },
-        source: {
-          jobId: 'clipper-analysis-draft-1',
-          kind: 'upload',
-          status: 'queued',
-        },
-      },
-      id: 'draft-1',
-      isDeleted: false,
-      organizationId: 'org-1',
-      progress: 0,
-      readiness: {},
-      status: 'pending',
-    });
-    prisma.clipperProject.updateMany.mockResolvedValue({ count: 1 });
-
-    await expect(service.releaseDraft('draft-1', 'org-1')).resolves.toBe(true);
-
-    const call = prisma.clipperProject.updateMany.mock.calls[0]?.[0];
-    expect(call.where).toEqual({
-      id: 'draft-1',
-      isDeleted: false,
-      organizationId: 'org-1',
-      status: 'pending',
-    });
-    expect(call.data.status).toBe('draft');
-    expect(call.data.config.source).toEqual({
-      kind: 'upload',
-      status: 'uploading',
-    });
-    expect(call.data.config.draft).toEqual({ sourceKind: 'upload' });
-  });
-
-  it('claims a draft only at the version the caller validated', async () => {
-    const validatedAt = new Date('2026-09-28T10:00:00.000Z');
-    prisma.clipperProject.updateMany.mockResolvedValue({ count: 0 });
-
-    await expect(
-      service.claimDraft('draft-1', 'org-1', validatedAt),
-    ).resolves.toBe(false);
-    expect(prisma.clipperProject.updateMany.mock.calls[0]?.[0].where).toEqual({
-      id: 'draft-1',
-      isDeleted: false,
-      organizationId: 'org-1',
-      status: 'draft',
-      updatedAt: validatedAt,
+      expect(world.project().status).toBe('failed');
     });
   });
 });

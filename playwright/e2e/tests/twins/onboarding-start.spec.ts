@@ -72,6 +72,11 @@ test.describe('Provider twins — a new person starts for $5', () => {
     expect(await isOnboarded(user)).toBe(false);
 
     await page.getByRole('button', { exact: true, name: 'Continue' }).click();
+    await page.getByRole('button', { exact: true, name: 'Skip' }).click();
+    await expect(
+      page.getByTestId(/^onboarding-publish-/u).first(),
+    ).toBeVisible();
+    expect(await isOnboarded(user)).toBe(false);
     await page.getByRole('button', { exact: true, name: 'Finish' }).click();
     await expect
       .poll(async () => await isOnboarded(user), { timeout: 30000 })

@@ -275,6 +275,7 @@ export interface ServerPrisma {
     findFirst(
       args: unknown,
     ): Promise<{ createdAt: Date; data: unknown } | null>;
+    groupBy: PrismaClient['contentPerformance']['groupBy'];
     upsert(args: {
       where: Prisma.ContentPerformanceWhereUniqueInput;
       create: Prisma.ContentPerformanceUncheckedCreateInput;

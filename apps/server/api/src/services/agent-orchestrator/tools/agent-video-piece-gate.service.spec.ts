@@ -109,6 +109,23 @@ describe('AgentVideoPieceGateService', () => {
     expect(VIDEO_PIECE_REFUSAL).toContain('generate_media(action=plan_video)');
   });
 
+  it('lets a separate video through, and counts it', async () => {
+    const { cache, gate } = build({ clips: 1 });
+    const separate = { isSeparateVideo: true, prompt: 'another brand film' };
+
+    expect(await gate.refusal(separate, ctx)).toBeNull();
+    await gate.record(separate, ctx);
+
+    expect(cache.incrWithExpire).toHaveBeenCalledWith(
+      'agent-video-piece:org-1:brand-1:thread-1',
+      VIDEO_PIECE_WINDOW_SECONDS,
+    );
+    expect((await gate.refusal({ prompt: 'its next clip' }, ctx))?.error).toBe(
+      VIDEO_PIECE_REFUSAL,
+    );
+    expect(VIDEO_PIECE_REFUSAL).toContain('isSeparateVideo');
+  });
+
   it('lets a further clip through once a plan is approved', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);

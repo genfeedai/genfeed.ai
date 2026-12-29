@@ -42,6 +42,7 @@ import PlatformSettingsGroup from './platform-settings-group';
 
 const EVENTS = [
   'user.created',
+  'user.deletion_requested',
   'subscription.created',
   'subscription.updated',
   'subscription.canceled',
@@ -63,7 +64,7 @@ const EMPTY: ISystemNotificationDestinationInput = {
   provider: 'discord',
   address: '',
   isEnabled: true,
-  eventTypes: ['user.created'],
+  eventTypes: ['user.created', 'user.deletion_requested'],
 };
 
 export default function SystemNotificationsPanel() {

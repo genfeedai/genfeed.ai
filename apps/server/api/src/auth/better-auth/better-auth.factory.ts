@@ -558,6 +558,14 @@ export function buildBetterAuthUserDatabaseHooks(
           });
         },
       },
+      update: {
+        // Apple sends the name on the first authorization only, and Better Auth
+        // reads a missing name as ''. Linking Apple to an account must not
+        // erase the name it already has.
+        before: async (user) => ({
+          data: { ...user, name: user.name || undefined },
+        }),
+      },
     },
   };
 }
@@ -767,6 +775,14 @@ export function createBetterAuthInstance(options: ICreateBetterAuthOptions) {
     turnstileSecretKey,
   } = options;
   const socialProviders = {
+    ...(new URL(baseURL).origin === 'https://api.genfeed.ai'
+      ? {
+          apple: {
+            clientId: 'ai.genfeed.mobile',
+            appBundleIdentifier: 'ai.genfeed.mobile',
+          },
+        }
+      : {}),
     ...(google
       ? {
           google: {
