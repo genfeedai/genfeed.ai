@@ -4,312 +4,373 @@ import {
   OUTSIDE_CALLERS,
 } from '@api/action-origin/youtube-app-only.testing';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { TurboRunCreationService } from '@api/services/turbo-run/turbo-run-creation.service';
-import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
-import { ContentFormat } from '@genfeedai/contracts';
-import { BadRequestException } from '@nestjs/common';
+import type { CreateManualReviewTurboRunDto } from '@api/services/turbo-run/dto/create-manual-review-turbo-run.dto';
+import {
+  BRAND,
+  createTurboRunWorld,
+  MEMBER,
+  ORG,
+  OTHER_ORG,
+  type TurboRunWorld,
+} from '@api/services/turbo-run/turbo-run.world.testing';
+import {
+  ContentFormat,
+  ReviewDecision,
+  TargetExecutionState,
+  TurboRunItemStatus,
+  TurboRunStatus,
+} from '@genfeedai/contracts';
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-describe('TurboRunCreationService manual review Post linking', () => {
-  const prisma = {
-    turboRun: {
-      create: vi.fn(),
-      updateMany: vi.fn(),
-    },
-    turboRunItem: { upsert: vi.fn().mockResolvedValue({}) },
-    ingredient: { findMany: vi.fn() },
-    post: {
-      findFirst: vi.fn(),
-      findMany: vi.fn(),
-      updateMany: vi.fn(),
-    },
+vi.unmock('@genfeedai/prisma');
+
+type ReviewItem = CreateManualReviewTurboRunDto['items'][number];
+
+let world: TurboRunWorld;
+beforeEach(() => {
+  world = createTurboRunWorld();
+});
+
+const draft = (overrides: Partial<ReviewItem> = {}): ReviewItem => ({
+  caption: 'Review this generated post',
+  format: ContentFormat.IMAGE,
+  ...overrides,
+});
+const review = (items: ReviewItem[], brandId = BRAND) =>
+  world.runs.createManualReviewTurboRun({ brandId, items }, MEMBER, ORG);
+const append = (runId: string, items: ReviewItem[], brandId = BRAND) =>
+  world.runs.appendManualReviewItems(runId, { brandId, items }, MEMBER, ORG);
+const liveRuns = () => world.rows('turboRun').filter((row) => !row.isDeleted);
+const livePosts = () => world.rows('post').filter((row) => !row.isDeleted);
+const failOn = (statement: string) => {
+  world.world.onQuery = (actual) => {
+    if (actual === statement) throw new Error(`${statement} failed`);
   };
-  const logger = { error: vi.fn(), log: vi.fn() };
-  const brandsService = {
-    findOne: vi.fn(),
-    findOneSelect: delegateFindOneSelect(),
-  };
-  const postsService = { create: vi.fn() };
-  const cacheService = {};
-  const summaryService = { toTurboRunSummary: vi.fn() };
-  const draftsReadyNotifications = { notifyDraftsReady: vi.fn() };
-  const service = new TurboRunCreationService(
-    prisma as never,
-    logger as never,
-    brandsService as never,
-    postsService as never,
-    cacheService as never,
-    summaryService as never,
-    draftsReadyNotifications as never,
-  );
-  const dto = {
-    brandId: 'brand-1',
-    items: [
+};
+
+describe('opening a review run for finished drafts', () => {
+  it('links an existing post instead of making another and says drafts are ready', async () => {
+    world.seedPost('post-1');
+
+    const run = await review([draft({ postId: 'post-1' })]);
+
+    expect(world.rows('post')).toHaveLength(1);
+    expect(run.status).toBe(TurboRunStatus.COMPLETED);
+    expect(world.row('post', 'post-1')).toMatchObject({
+      reviewItemId: run.items[0]?.id,
+      reviewTurboRunId: run.id,
+    });
+    expect(world.draftsReady).toEqual([
       {
-        caption: 'Review this generated post',
-        format: 'post' as const,
-        postId: 'post-1',
+        brandId: BRAND,
+        draftCount: 1,
+        organizationId: ORG,
+        turboRunId: run.id,
+        userId: MEMBER,
       },
-    ],
-  };
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    brandsService.findOne.mockResolvedValue({ id: 'brand-1' });
-    prisma.post.findMany.mockResolvedValue([{ id: 'post-1' }]);
-    prisma.post.updateMany.mockResolvedValue({ count: 1 });
-    prisma.turboRun.create.mockImplementation(({ data }) => ({
-      ...data,
-      id: 'run-1',
-    }));
-    summaryService.toTurboRunSummary.mockImplementation((turboRun) => turboRun);
+    ]);
   });
 
-  it('links an owned canonical Post without creating a duplicate', async () => {
-    const result = await service.createManualReviewTurboRun(
-      dto,
-      'user-1',
-      'org-1',
-    );
+  it('writes a draft post for an output that has none', async () => {
+    world.seed('ingredient', { id: 'video-1', organizationId: ORG });
 
-    expect(postsService.create).not.toHaveBeenCalled();
-    expect(prisma.post.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          brandId: 'brand-1',
-          organizationId: 'org-1',
-        }),
+    const run = await review([
+      draft({
+        ingredientId: 'video-1',
+        opportunitySourceUrl: 'https://example.com/coffee',
+        platform: 'twitter',
       }),
-    );
-    expect(prisma.post.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ reviewTurboRunId: 'run-1' }),
-        where: expect.objectContaining({
-          brandId: 'brand-1',
-          id: 'post-1',
-          organizationId: 'org-1',
-        }),
-      }),
-    );
-    expect(result).toMatchObject({ id: 'run-1' });
-    expect(draftsReadyNotifications.notifyDraftsReady).toHaveBeenCalledWith({
-      brandId: 'brand-1',
-      draftCount: 1,
-      organizationId: 'org-1',
-      turboRunId: 'run-1',
-      userId: 'user-1',
+    ]);
+
+    const [post] = livePosts();
+    expect(post).toMatchObject({
+      brandId: BRAND,
+      description: 'Review this generated post',
+      organizationId: ORG,
+      platform: 'twitter',
+      reviewTurboRunId: run.id,
+      targetExecutionState: TargetExecutionState.DRAFT,
+      userId: MEMBER,
+    });
+    expect(world.rows('postIngredient')).toEqual([
+      expect.objectContaining({ ingredientId: 'video-1', postId: post?.id }),
+    ]);
+    expect(run.items[0]).toMatchObject({
+      opportunitySourceUrl: 'https://example.com/coffee',
+      postId: post?.id,
+      reviewDecision: ReviewDecision.UNSET,
+      status: TurboRunItemStatus.COMPLETED,
     });
   });
 
-  it('restores a tombstoned Post that owns the tenant idempotency key', async () => {
-    prisma.post.findFirst.mockResolvedValue({
-      id: 'post-tombstone-1',
+  it('restores the deleted post that already owns the hand-off key', async () => {
+    world.seedPost('post-old', {
       isDeleted: true,
+      targetIdempotencyKey: 'run-1:variant-1',
     });
 
-    await service.createManualReviewTurboRun(
-      {
-        brandId: 'brand-1',
-        items: [
-          {
-            caption: 'Review this generated post',
-            format: 'post',
-            targetIdempotencyKey: 'run-1:variant-1',
-          },
-        ],
-      },
-      'user-1',
-      'org-1',
-    );
+    const run = await review([
+      draft({ targetIdempotencyKey: 'run-1:variant-1' }),
+    ]);
 
-    expect(prisma.post.findFirst).toHaveBeenCalledWith({
-      select: { id: true, isDeleted: true },
-      where: {
-        brandId: 'brand-1',
-        organizationId: 'org-1',
-        targetIdempotencyKey: 'run-1:variant-1',
-      },
-    });
-    expect(prisma.post.updateMany).toHaveBeenCalledWith({
-      data: { isDeleted: false },
-      where: {
-        brandId: 'brand-1',
-        id: 'post-tombstone-1',
-        isDeleted: true,
-        organizationId: 'org-1',
-      },
-    });
-    expect(postsService.create).not.toHaveBeenCalled();
+    expect(world.rows('post')).toHaveLength(1);
+    expect(world.row('post', 'post-old').isDeleted).toBe(false);
+    expect(run.items[0]?.postId).toBe('post-old');
   });
 
-  it('stores the source story link on the review item', async () => {
-    const result = await service.createManualReviewTurboRun(
-      {
-        ...dto,
-        items: [
-          {
-            ...dto.items[0],
-            opportunitySourceUrl: 'https://example.com/coffee',
-          },
-        ],
-      },
-      'user-1',
-      'org-1',
-    );
+  it.each([
+    ['another organization', { organizationId: OTHER_ORG }],
+    ['another brand', { brandId: 'brand-2' }],
+  ])('refuses a post of %s', async (_label, overrides) => {
+    world.seedPost('post-1', overrides);
 
-    expect(result).toMatchObject({
-      items: [{ opportunitySourceUrl: 'https://example.com/coffee' }],
-    });
+    await expect(review([draft({ postId: 'post-1' })])).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(world.rows('turboRun')).toEqual([]);
+    expect(world.row('post', 'post-1').reviewTurboRunId).toBeUndefined();
   });
 
-  it('rejects a Post outside the requested organization or brand', async () => {
-    prisma.post.findMany.mockResolvedValue([]);
+  it('refuses the same post twice', async () => {
+    world.seedPost('post-1');
 
     await expect(
-      service.createManualReviewTurboRun(dto, 'user-1', 'org-1'),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    expect(prisma.turboRun.create).not.toHaveBeenCalled();
+      review([draft({ postId: 'post-1' }), draft({ postId: 'post-1' })]),
+    ).rejects.toThrow('only once');
+    expect(world.rows('turboRun')).toEqual([]);
   });
 
-  it('never compensates by deleting an existing linked Post', async () => {
-    prisma.turboRun.create.mockRejectedValue(new Error('run write failed'));
+  it('refuses media of another organization', async () => {
+    world.seed('ingredient', { id: 'foreign', organizationId: OTHER_ORG });
 
-    await expect(
-      service.createManualReviewTurboRun(dto, 'user-1', 'org-1'),
-    ).rejects.toThrow('run write failed');
-    expect(prisma.post.updateMany).not.toHaveBeenCalledWith(
-      expect.objectContaining({ data: { isDeleted: true } }),
+    await expect(review([draft({ ingredientId: 'foreign' })])).rejects.toThrow(
+      'do not belong to this organization',
     );
+    expect(world.rows('post')).toEqual([]);
   });
 
-  it('clears partial review links when run linking fails', async () => {
-    prisma.post.updateMany
-      .mockResolvedValueOnce({ count: 0 })
-      .mockResolvedValueOnce({ count: 1 });
+  it("refuses another organization's brand and another brand's strategy", async () => {
+    world.seed('brand', { id: 'brand-x', organizationId: OTHER_ORG });
+    world.seed('agentStrategy', {
+      brandId: 'brand-2',
+      id: 'strategy-2',
+      organizationId: ORG,
+    });
+
+    await expect(review([draft()], 'brand-x')).rejects.toThrow(
+      NotFoundException,
+    );
+    await expect(
+      world.runs.createManualReviewTurboRun(
+        { agentStrategyId: 'strategy-2', brandId: BRAND, items: [draft()] },
+        MEMBER,
+        ORG,
+      ),
+    ).rejects.toThrow('does not belong to this brand');
+    expect(world.rows('turboRun')).toEqual([]);
+  });
+
+  it('removes the drafts it wrote, and no other, when the run cannot be saved', async () => {
+    world.seedPost('post-1');
+    failOn('turboRun.create');
 
     await expect(
-      service.createManualReviewTurboRun(dto, 'user-1', 'org-1'),
-    ).rejects.toBeInstanceOf(NotFoundException);
+      review([draft({ postId: 'post-1' }), draft()]),
+    ).rejects.toThrow('turboRun.create failed');
 
-    expect(prisma.post.updateMany).toHaveBeenCalledWith({
-      data: { reviewTurboRunId: null, reviewItemId: null },
-      where: expect.objectContaining({
-        organizationId: 'org-1',
-        reviewTurboRunId: 'run-1',
-      }),
+    expect(livePosts().map(({ id }) => id)).toEqual(['post-1']);
+    expect(world.rows('post')).toHaveLength(2);
+    expect(world.draftsReady).toEqual([]);
+  });
+
+  it('removes the drafts already written when a later one fails', async () => {
+    let creations = 0;
+    world.world.onQuery = (statement) => {
+      if (statement === 'post.create' && ++creations === 2)
+        throw new Error('second draft failed');
+    };
+
+    await expect(review([draft(), draft()])).rejects.toThrow(
+      'second draft failed',
+    );
+
+    expect(livePosts()).toEqual([]);
+  });
+
+  it('unwinds the run and its links when a post disappears while linking', async () => {
+    world.seedPost('post-1');
+    world.seedPost('post-2');
+    world.world.onQuery = (statement, args) => {
+      const data = args.data as { reviewTurboRunId?: string } | undefined;
+      if (statement === 'post.updateMany' && data?.reviewTurboRunId)
+        world.row('post', 'post-2').isDeleted = true;
+    };
+
+    await expect(
+      review([draft({ postId: 'post-1' }), draft({ postId: 'post-2' })]),
+    ).rejects.toThrow(NotFoundException);
+
+    expect(liveRuns()).toEqual([]);
+    expect(world.row('post', 'post-1')).toMatchObject({
+      isDeleted: false,
+      reviewItemId: null,
+      reviewTurboRunId: null,
     });
   });
 
   it.each(OUTSIDE_CALLERS)(
-    'refuses %s a review run over a YouTube post',
+    'refuses %s a review run over a YouTube post or a new YouTube draft',
     async (_name, caller) => {
-      prisma.post.findMany.mockResolvedValue([
-        { id: 'post-1', platform: 'youtube' },
-      ]);
-      await expect(
-        runWithActionOrigin(caller, () =>
-          service.createManualReviewTurboRun(dto, 'user-1', 'org-1'),
-        ),
-      ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
-      expect(prisma.turboRun.create).not.toHaveBeenCalled();
-    },
-  );
+      world.seedPost('post-yt', { platform: 'youtube' });
 
-  it.each(OUTSIDE_CALLERS)(
-    'refuses %s a review run with a new YouTube item',
-    async (_name, caller) => {
-      const youtubeItems = {
-        ...dto,
-        items: dto.items.map((item) => ({ ...item, platform: 'youtube' })),
-      } as typeof dto;
-      await expect(
-        runWithActionOrigin(caller, () =>
-          service.createManualReviewTurboRun(youtubeItems, 'user-1', 'org-1'),
-        ),
-      ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
-      expect(prisma.turboRun.create).not.toHaveBeenCalled();
+      for (const item of [
+        draft({ postId: 'post-yt' }),
+        draft({ platform: 'youtube' }),
+      ])
+        await expect(
+          runWithActionOrigin(caller, () => review([item])),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      expect(world.rows('turboRun')).toEqual([]);
+      expect(world.rows('post')).toHaveLength(1);
     },
   );
 });
 
-describe('TurboRunCreationService platform normalize (#2696)', () => {
-  const prisma = {
-    turboRun: {
-      create: vi.fn(),
-      updateMany: vi.fn(),
-    },
-    turboRunItem: { upsert: vi.fn().mockResolvedValue({}) },
-    ingredient: { findMany: vi.fn() },
-    post: {
-      findMany: vi.fn(),
-      updateMany: vi.fn(),
-    },
+describe('adding later outputs to a review run', () => {
+  const source = 'turbo-project-item:project-item-2';
+  const open = async () => {
+    const run = await review([draft()]);
+    world.draftsReady.length = 0;
+    return run.id;
   };
-  const logger = { error: vi.fn(), log: vi.fn() };
-  const brandsService = {
-    findOne: vi.fn(),
-    findOneSelect: delegateFindOneSelect(),
-  };
-  const postsService = { create: vi.fn() };
-  const cacheService = {};
-  const summaryService = { toTurboRunSummary: vi.fn() };
-  const draftsReadyNotifications = { notifyDraftsReady: vi.fn() };
-  const service = new TurboRunCreationService(
-    prisma as never,
-    logger as never,
-    brandsService as never,
-    postsService as never,
-    cacheService as never,
-    summaryService as never,
-    draftsReadyNotifications as never,
-  );
 
-  const baseDto = {
-    brandId: 'brand-1',
-    count: 2,
+  it('adds the draft to the same run and links its post', async () => {
+    const runId = await open();
+
+    const run = await append(runId, [draft({ platform: 'twitter' })]);
+
+    expect(run).toMatchObject({
+      completedCount: 2,
+      platforms: ['twitter'],
+      totalCount: 2,
+    });
+    expect(world.rows('turboRunItem')).toHaveLength(2);
+    expect(livePosts().map((post) => post.reviewTurboRunId)).toEqual([
+      runId,
+      runId,
+    ]);
+    expect(world.draftsReady).toEqual([
+      expect.objectContaining({ draftCount: 1, turboRunId: runId }),
+    ]);
+  });
+
+  it('keeps the first review item when the same source arrives again', async () => {
+    const runId = await open();
+    const first = await append(runId, [draft({ sourceActionId: source })]);
+    world.draftsReady.length = 0;
+
+    const second = await append(runId, [draft({ sourceActionId: source })]);
+
+    expect(second.items.map(({ id }) => id)).toEqual(
+      first.items.map(({ id }) => id),
+    );
+    expect(livePosts()).toHaveLength(2);
+    expect(world.rows('post')).toHaveLength(3);
+    expect(world.draftsReady).toEqual([]);
+  });
+
+  it.each([
+    ['a run that is gone', 'missing', BRAND],
+    ["another brand's run", 'own', 'brand-2'],
+  ])(
+    'removes the draft it wrote when asked to add to %s',
+    async (_label, target, brandId) => {
+      world.seed('brand', { id: 'brand-2', organizationId: ORG });
+      world.seed('memberBrand', {
+        id: 'brand-2',
+        memberId: 'member-1',
+        organizationId: ORG,
+      });
+      const runId = await open();
+
+      await expect(
+        append(target === 'own' ? runId : target, [draft()], brandId),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(livePosts()).toHaveLength(1);
+      expect(world.rows('turboRunItem')).toHaveLength(1);
+    },
+  );
+});
+
+describe('planning a bulk run', () => {
+  const dto = {
+    brandId: BRAND,
+    count: 4,
     dateRange: {
-      end: '2026-08-20T00:00:00.000Z',
+      end: '2026-08-15T00:00:00.000Z',
       start: '2026-08-12T00:00:00.000Z',
     },
     platforms: ['instagram'],
   };
+  const create = (overrides: Partial<typeof dto> = {}) =>
+    world.runs.createTurboRun({ ...dto, ...overrides }, MEMBER, ORG);
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    brandsService.findOne.mockResolvedValue({ id: 'brand-1' });
-    prisma.turboRun.create.mockImplementation(({ data }) => ({
-      ...data,
-      id: 'run-1',
-    }));
-    summaryService.toTurboRunSummary.mockImplementation((turboRun) => turboRun);
+  it('spreads pending items over the dates and platforms in the default mix', async () => {
+    const run = await create({
+      count: 10,
+      platforms: ['Instagram', 'x', 'INSTAGRAM', 'twitter'],
+    });
+
+    expect(run.status).toBe(TurboRunStatus.PENDING);
+    expect(run.platforms).toEqual(['instagram', 'twitter']);
+    expect(run.pendingCount).toBe(10);
+    expect(run.items.map(({ format }) => format)).toEqual([
+      ...Array(6).fill(ContentFormat.IMAGE),
+      ...Array(3).fill(ContentFormat.VIDEO),
+      ContentFormat.CAROUSEL,
+    ]);
+    expect(run.items.slice(0, 3).map(({ platform }) => platform)).toEqual([
+      'instagram',
+      'twitter',
+      'instagram',
+    ]);
+    expect(run.items[0]?.scheduledDate).toBe(dto.dateRange.start);
+    expect(run.items[9]?.scheduledDate).toBe(dto.dateRange.end);
+    expect(world.rows('turboRunItem')).toHaveLength(10);
   });
 
-  it('persists deduped domain platforms after free-text normalize', async () => {
-    await service.createTurboRun(
+  it('follows the requested content mix', async () => {
+    const run = await world.runs.createTurboRun(
       {
-        ...baseDto,
-        platforms: ['Instagram', 'x', 'INSTAGRAM', 'twitter'],
+        ...dto,
+        contentMix: {
+          carouselPercent: 0,
+          imagePercent: 0,
+          reelPercent: 50,
+          storyPercent: 50,
+          videoPercent: 0,
+        },
       },
-      'user-1',
-      'org-1',
+      MEMBER,
+      ORG,
     );
 
-    expect(prisma.turboRun.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          config: expect.objectContaining({
-            platforms: ['instagram', 'twitter'],
-          }),
-        }),
-      }),
-    );
+    expect(run.items.map(({ format }) => format)).toEqual([
+      ContentFormat.REEL,
+      ContentFormat.REEL,
+      ContentFormat.STORY,
+      ContentFormat.STORY,
+    ]);
   });
 
-  it('rejects an empty platforms list before creating a run', async () => {
-    await expect(
-      service.createTurboRun({ ...baseDto, platforms: [] }, 'user-1', 'org-1'),
-    ).rejects.toBeInstanceOf(BadRequestException);
-
-    expect(prisma.turboRun.create).not.toHaveBeenCalled();
+  it.each([
+    ['no platform', [], 'At least one platform'],
+    ['an unknown platform', ['instagram', 'myspace'], 'Invalid Turbo run'],
+  ])('refuses %s', async (_label, platforms, message) => {
+    await expect(create({ platforms })).rejects.toThrow(message);
+    expect(world.rows('turboRun')).toEqual([]);
   });
 
   it.each(OUTSIDE_CALLERS)(
@@ -317,256 +378,108 @@ describe('TurboRunCreationService platform normalize (#2696)', () => {
     async (_name, caller) => {
       await expect(
         runWithActionOrigin(caller, () =>
-          service.createTurboRun(
-            { ...baseDto, platforms: ['instagram', 'YouTube'] },
-            'user-1',
-            'org-1',
-          ),
+          create({ platforms: ['instagram', 'YouTube'] }),
         ),
       ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      expect(world.rows('turboRun')).toEqual([]);
     },
   );
 
   it('still generates for YouTube in the app', async () => {
-    await expect(
-      runWithActionOrigin(IN_APP_CALLERS[0][1], () =>
-        service.createTurboRun(
-          { ...baseDto, platforms: ['youtube'] },
-          'user-1',
-          'org-1',
-        ),
-      ),
-    ).resolves.toBeDefined();
-  });
-
-  it('rejects unmappable platform ids so malformed strings never land', async () => {
-    await expect(
-      service.createTurboRun(
-        { ...baseDto, platforms: ['instagram', 'myspace'] },
-        'user-1',
-        'org-1',
-      ),
-    ).rejects.toThrow(/Invalid Turbo run platform/);
-
-    expect(prisma.turboRun.create).not.toHaveBeenCalled();
-  });
-});
-
-describe('TurboRunCreationService strategy attribution', () => {
-  const dto = {
-    brandId: 'brand',
-    count: 1,
-    dateRange: { start: '2026-09-24', end: '2026-09-25' },
-    platforms: ['instagram'],
-  };
-  function setup(valid: boolean) {
-    const prisma = {
-      agentStrategy: {
-        findFirst: vi.fn().mockResolvedValue(valid ? { id: 'strategy' } : null),
-      },
-      turboRun: {
-        create: vi.fn().mockImplementation(async ({ data }) => ({
-          ...data,
-          id: 'turboRun',
-        })),
-      },
-      turboRunItem: { upsert: vi.fn().mockResolvedValue({}) },
-    };
-    const service = new TurboRunCreationService(
-      prisma as never,
-      { log: vi.fn() } as never,
-      {
-        findOne: vi.fn().mockResolvedValue({ id: 'brand' }),
-        findOneSelect: delegateFindOneSelect(),
-      } as never,
-      {} as never,
-      {} as never,
-      { toTurboRunSummary: (turboRun: unknown) => turboRun } as never,
+    await runWithActionOrigin(IN_APP_CALLERS[0][1], () =>
+      create({ platforms: ['youtube'] }),
     );
-    return { prisma, service };
-  }
-  it('persists validated same-tenant and same-brand attribution', async () => {
-    const { prisma, service } = setup(true);
-    await service.createTurboRun(dto, 'owner', 'org', undefined, 'strategy');
-    expect(prisma.agentStrategy.findFirst).toHaveBeenCalledWith({
-      where: {
-        id: 'strategy',
-        organizationId: 'org',
-        brandId: 'brand',
-        isDeleted: false,
-      },
-      select: { id: true },
+
+    expect(world.rows('turboRun')).toHaveLength(1);
+  });
+
+  it("refuses another organization's brand", async () => {
+    world.seed('brand', { id: 'brand-x', organizationId: OTHER_ORG });
+
+    await expect(create({ brandId: 'brand-x' })).rejects.toThrow(
+      NotFoundException,
+    );
+    expect(world.rows('turboRun')).toEqual([]);
+  });
+
+  it.each([
+    ['another organization', { organizationId: OTHER_ORG }],
+    ['another brand', { brandId: 'brand-2' }],
+    ['a deleted strategy', { isDeleted: true }],
+  ])('refuses a strategy of %s', async (_label, overrides) => {
+    world.seed('agentStrategy', {
+      brandId: BRAND,
+      id: 'strategy-1',
+      organizationId: ORG,
+      ...overrides,
     });
-    expect(prisma.turboRun.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ agentStrategyId: 'strategy' }),
-      }),
-    );
-  });
-  it('rejects foreign/deleted/wrong-brand strategy before creating a run', async () => {
-    const { prisma, service } = setup(false);
-    await expect(
-      service.createTurboRun(dto, 'owner', 'org', undefined, 'strategy'),
-    ).rejects.toThrow();
-    expect(prisma.turboRun.create).not.toHaveBeenCalled();
-  });
-  it('keeps ordinary runs unattributed', async () => {
-    const { prisma, service } = setup(false);
-    await service.createTurboRun(dto, 'owner', 'org');
-    expect(prisma.agentStrategy.findFirst).not.toHaveBeenCalled();
-    expect(prisma.turboRun.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ agentStrategyId: null }),
-      }),
-    );
-  });
-});
-
-describe('TurboRunCreationService.appendManualReviewItems', () => {
-  const tx = {
-    $queryRaw: vi.fn().mockResolvedValue([]),
-    turboRun: { findFirst: vi.fn(), updateMany: vi.fn() },
-    turboRunItem: { upsert: vi.fn().mockResolvedValue({}) },
-    post: { updateMany: vi.fn() },
-  };
-  const prisma = {
-    $transaction: vi.fn(
-      async (operation: (client: typeof tx) => Promise<unknown>) =>
-        operation(tx),
-    ),
-    ingredient: { findMany: vi.fn() },
-    post: { findMany: vi.fn(), updateMany: vi.fn() },
-  };
-  const logger = { error: vi.fn(), log: vi.fn() };
-  const postsService = { create: vi.fn() };
-  const summaryService = { toTurboRunSummary: vi.fn() };
-  const service = new TurboRunCreationService(
-    prisma as never,
-    logger as never,
-    { findOne: vi.fn(), findOneSelect: delegateFindOneSelect() } as never,
-    postsService as never,
-    {} as never,
-    summaryService as never,
-  );
-  const existingItem = {
-    format: 'image',
-    id: 'item-existing',
-    postId: 'post-existing',
-    reviewDecision: 'unset',
-    status: 'COMPLETED',
-  };
-  const turboRunRow = {
-    brandId: 'brand-1',
-    config: { completedCount: 1, source: 'manual', totalCount: 1 },
-    id: 'run-1',
-    items: [existingItem],
-    organizationId: 'org-1',
-  };
-  const dto = {
-    brandId: 'brand-1',
-    items: [
-      {
-        caption: 'Second output',
-        format: ContentFormat.VIDEO,
-        ingredientId: 'ingredient-2',
-      },
-    ],
-  };
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    prisma.ingredient.findMany.mockResolvedValue([{ id: 'ingredient-2' }]);
-    postsService.create.mockResolvedValue({ id: 'post-2' });
-    tx.turboRun.findFirst.mockResolvedValue(turboRunRow);
-    tx.turboRun.updateMany.mockResolvedValue({ count: 1 });
-    tx.post.updateMany.mockResolvedValue({ count: 1 });
-    summaryService.toTurboRunSummary.mockImplementation((turboRun) => turboRun);
-  });
-
-  it('appends a new draft to the same review run and links its Post', async () => {
-    await service.appendManualReviewItems('run-1', dto, 'user-1', 'org-1');
-
-    expect(postsService.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        brandId: 'brand-1',
-        ingredients: ['ingredient-2'],
-        organizationId: 'org-1',
-      }),
-    );
-    const written = tx.turboRun.updateMany.mock.calls[0][0];
-    expect(written.where).toMatchObject({
-      id: 'run-1',
-      isDeleted: false,
-      organizationId: 'org-1',
-    });
-    expect(written.data.items).toHaveLength(2);
-    expect(written.data.config).toMatchObject({
-      completedCount: 2,
-      totalCount: 2,
-    });
-    expect(tx.post.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ reviewTurboRunId: 'run-1' }),
-        where: expect.objectContaining({ id: 'post-2' }),
-      }),
-    );
-  });
-
-  it('soft-deletes the created draft when the run is gone', async () => {
-    tx.turboRun.findFirst.mockResolvedValue(null);
 
     await expect(
-      service.appendManualReviewItems('run-1', dto, 'user-1', 'org-1'),
+      world.runs.createTurboRun(dto, MEMBER, ORG, undefined, 'strategy-1'),
     ).rejects.toThrow(NotFoundException);
-    expect(prisma.post.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: { isDeleted: true },
-        where: expect.objectContaining({ id: { in: ['post-2'] } }),
-      }),
-    );
+    expect(world.rows('turboRun')).toEqual([]);
   });
 
-  it('returns the existing review item when the same source is appended again', async () => {
-    tx.turboRun.findFirst.mockResolvedValue({
-      ...turboRunRow,
-      items: [
-        existingItem,
-        {
-          format: 'video',
-          id: 'item-already-appended',
-          postId: 'post-2',
-          reviewDecision: 'unset',
-          sourceActionId: 'turbo-project-item:project-item-2',
-          status: 'COMPLETED',
-        },
-      ],
+  it('refuses more posts than the agent has left to make', async () => {
+    world.seed('agentStrategy', {
+      brandId: BRAND,
+      config: { postsPerWeek: 1 },
+      id: 'strategy-1',
+      organizationId: ORG,
     });
 
-    await service.appendManualReviewItems(
-      'run-1',
-      {
-        brandId: 'brand-1',
-        items: [
-          {
-            caption: 'Second output',
-            format: ContentFormat.VIDEO,
-            ingredientId: 'ingredient-2',
-            sourceActionId: 'turbo-project-item:project-item-2',
-          },
-        ],
-      },
-      'user-1',
-      'org-1',
-    );
-
-    const written = tx.turboRun.updateMany.mock.calls[0][0];
-    expect(written.data.items).toHaveLength(2);
-    expect(
-      written.data.items.filter(
-        (item: { sourceActionId?: string }) =>
-          item.sourceActionId === 'turbo-project-item:project-item-2',
+    await expect(
+      world.runs.createTurboRun(
+        { ...dto, count: 2 },
+        MEMBER,
+        ORG,
+        undefined,
+        'strategy-1',
       ),
-    ).toEqual([expect.objectContaining({ id: 'item-already-appended' })]);
-    expect(tx.post.updateMany).not.toHaveBeenCalled();
+    ).rejects.toThrow('This agent may make');
+    expect(world.rows('turboRun')).toEqual([]);
+  });
+
+  it('leaves an ordinary run without a strategy', async () => {
+    await create();
+
+    expect(world.rows('turboRun')[0]?.agentStrategyId).toBeNull();
+  });
+
+  it.each(['bulk', 'review'] as const)(
+    'answers a repeated %s request once and lets a failed one be retried',
+    async (kind) => {
+      const send = () =>
+        kind === 'bulk'
+          ? world.runs.createTurboRun(dto, MEMBER, ORG, 'key-1')
+          : world.runs.createManualReviewTurboRun(
+              { brandId: BRAND, items: [draft()] },
+              MEMBER,
+              ORG,
+              'key-1',
+            );
+      failOn('turboRun.create');
+      await expect(send()).rejects.toThrow('turboRun.create failed');
+      world.world.onQuery = () => {};
+
+      const first = await send();
+      const second = await send();
+
+      expect(second.id).toBe(first.id);
+      expect(liveRuns()).toHaveLength(1);
+    },
+  );
+
+  it('refuses a duplicate while the first request is still running', async () => {
+    const send = () => world.runs.createTurboRun(dto, MEMBER, ORG, 'key-1');
+
+    const [first, second] = await Promise.allSettled([send(), send()]);
+
+    expect(first.status).toBe('fulfilled');
+    expect(second).toMatchObject({
+      reason: expect.any(ConflictException),
+      status: 'rejected',
+    });
+    expect(liveRuns()).toHaveLength(1);
   });
 });

@@ -1,6 +1,11 @@
-import { TurboIdeasBriefService } from '@api/collections/turbo-projects/services/turbo-ideas-brief.service';
-import { TurboProjectsService } from '@api/collections/turbo-projects/services/turbo-projects.service';
+import {
+  createTurboProjectsWorld,
+  SCOPE,
+  type TurboProjectsWorld,
+} from '@api/collections/turbo-projects/services/turbo-projects.world.testing';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import type { SearchBaseQueryDto } from '@api/helpers/dto/search-base-query.dto';
+import { OTHER_ORG } from '@api/services/turbo-run/turbo-run.world.testing';
 import {
   IngredientCategory,
   TargetExecutionState,
@@ -14,1174 +19,820 @@ import {
   ConflictException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-type Row = Record<string, unknown>;
+vi.unmock('@genfeedai/prisma');
 
-const scope = { organizationId: 'org-1', userId: 'user-1' };
-const now = new Date('2026-09-28T12:00:00Z');
+let world: TurboProjectsWorld;
+beforeEach(() => {
+  world = createTurboProjectsWorld();
+});
 
-function makeProject(overrides: Row = {}): Row {
-  return {
-    brandId: 'brand-1',
-    createdAt: now,
-    id: 'project-1',
-    isDeleted: false,
-    kind: TurboProjectKind.WORKFLOW,
-    name: 'Product shots',
-    organizationId: 'org-1',
-    reviewTurboRunId: null,
-    settings: {},
-    status: TurboProjectStatus.DRAFT,
-    step: TurboProjectStep.INPUTS,
-    updatedAt: now,
-    userId: 'user-1',
-    workflowId: 'workflow-1',
+const stored = (id = 'project-1') => world.row('turboProject', id);
+const storedItem = (id: string) => world.row('turboProjectItem', id);
+const liveItems = () =>
+  world.rows('turboProjectItem').filter((item) => !item.isDeleted);
+const failed = (overrides: Record<string, unknown> = {}) => {
+  world.project({ status: TurboProjectStatus.PARTIAL_FAILURE });
+  world.projectItem('item-1', {
+    status: TurboProjectItemStatus.FAILED,
     ...overrides,
-  };
-}
+  });
+};
+const idea = (id: string) => ({
+  caption: `Caption ${id}`,
+  format: 'image' as const,
+  hook: 'Hook',
+  id,
+  platformHints: [],
+  visualPrompt: 'A product on a table',
+});
+const ideaProject = (status = TurboProjectStatus.DRAFT) => {
+  world.project({
+    kind: TurboProjectKind.IDEAS,
+    status,
+    step: TurboProjectStep.IDEAS,
+    workflowId: null,
+  });
+};
 
-function makeItem(overrides: Row = {}): Row {
-  return {
-    caption: null,
-    createdAt: now,
-    dispatchedAt: null,
-    error: null,
-    id: 'item-1',
-    idea: null,
-    inputCategory: IngredientCategory.IMAGE,
-    inputIngredientId: 'input-1',
-    isDeleted: false,
-    organizationId: 'org-1',
-    outputCategory: null,
-    outputIngredientId: null,
-    position: 0,
-    postId: null,
-    projectId: 'project-1',
-    reviewTurboRunId: null,
-    retryCount: 0,
-    reviewItemId: null,
-    scheduledAt: null,
-    scheduledTargets: [],
-    status: TurboProjectItemStatus.PENDING,
-    updatedAt: now,
-    workflowExecutionId: null,
-    workflowItemIndex: null,
-    ...overrides,
-  };
-}
+const query = (filters: Partial<SearchBaseQueryDto>) =>
+  filters as SearchBaseQueryDto;
 
-describe('TurboProjectsService', () => {
-  const prisma = {
-    $transaction: vi.fn(async (operations: unknown) =>
-      typeof operations === 'function'
-        ? operations(prisma)
-        : Promise.all(operations as unknown[]),
-    ),
-    turboProject: {
-      count: vi.fn(),
-      create: vi.fn(),
-      findFirst: vi.fn(),
-      findMany: vi.fn(),
-      updateMany: vi.fn(),
-    },
-    turboProjectItem: {
-      count: vi.fn(),
-      createMany: vi.fn(),
-      findFirst: vi.fn(),
-      findMany: vi.fn(),
-      updateMany: vi.fn(),
-    },
-    brand: { findFirst: vi.fn() },
-    credential: { findMany: vi.fn() },
-    ingredient: { findFirst: vi.fn(), findMany: vi.fn() },
-    post: { findFirst: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
-  };
-  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
-  const reconcileService = {
-    reconcileProject: vi.fn(),
-    runExclusive: vi.fn(
-      async (_projectId: string, operation: () => Promise<unknown>) =>
-        await operation(),
-    ),
-    refreshProjectStatus: vi.fn(),
-    syncReviewDecisions: vi.fn(),
-    syncReviewState: vi.fn(),
-  };
-  const batchWorkflowExecutionService = { startBatchExecution: vi.fn() };
-  const workflowsService = { findOwnedOrThrow: vi.fn() };
-  const turboRunService = {
-    approveItems: vi.fn(),
-    rejectItems: vi.fn(),
-  };
-  const ideaGeneration = { quote: vi.fn(), retry: vi.fn(), start: vi.fn() };
-  const platformSettingsService = { getFeatureSettings: vi.fn() };
-  const brandsService = { generateTurboIdeas: vi.fn() };
-  const harness = {
-    formatBriefWithinBudget: vi.fn(),
-    resolveTextBrief: vi.fn(),
-  };
-  const service = new TurboProjectsService(
-    prisma as never,
-    logger as never,
-    reconcileService as never,
-    batchWorkflowExecutionService as never,
-    workflowsService as never,
-    turboRunService as never,
-    ideaGeneration as never,
-    brandsService as never,
-    platformSettingsService as never,
-    new TurboIdeasBriefService(harness as never, logger as never),
-  );
+describe('creating a project', () => {
+  const create = (kind: TurboProjectKind, scope = SCOPE) =>
+    world.projects.create({ brandId: 'brand-1', kind }, scope);
 
-  function useProject(project: Row, items: Row[] = []) {
-    prisma.turboProject.findFirst.mockResolvedValue({ ...project, items });
-  }
+  it('keeps idea projects behind the platform flag, except for superadmins', async () => {
+    world.settings.areIdeasEnabled = false;
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    reconcileService.syncReviewDecisions.mockReset();
-    reconcileService.runExclusive.mockImplementation(
-      async (_projectId: string, operation: () => Promise<unknown>) =>
-        await operation(),
+    await expect(create(TurboProjectKind.IDEAS)).rejects.toThrow(
+      NotFoundException,
     );
-    prisma.turboProject.updateMany.mockResolvedValue({ count: 1 });
-    prisma.turboProjectItem.updateMany.mockResolvedValue({ count: 1 });
-    prisma.turboProjectItem.createMany.mockResolvedValue({ count: 1 });
-    prisma.turboProjectItem.findMany.mockResolvedValue([]);
-    prisma.brand.findFirst.mockResolvedValue({ id: 'brand-1' });
-    prisma.post.findFirst.mockResolvedValue(null);
-    prisma.post.findMany.mockResolvedValue([]);
-    prisma.post.updateMany.mockResolvedValue({ count: 1 });
-    platformSettingsService.getFeatureSettings.mockResolvedValue({
-      flags: { turbo_ideas: true },
+    expect(world.rows('turboProject')).toEqual([]);
+
+    await create(TurboProjectKind.IDEAS, { ...SCOPE, isSuperAdmin: true });
+    await create(TurboProjectKind.WORKFLOW);
+    expect(world.rows('turboProject')).toHaveLength(2);
+  });
+
+  it('opens an idea project on the ideas step with default idea choices', async () => {
+    const project = await create(TurboProjectKind.IDEAS);
+
+    expect(project).toMatchObject({
+      name: 'Idea project',
+      settings: { ideas: { count: 6, formats: ['image', 'video'] } },
+      status: TurboProjectStatus.DRAFT,
+      step: TurboProjectStep.IDEAS,
+    });
+    expect(stored(project.id)).toMatchObject({
+      organizationId: 'org-1',
+      userId: 'user-1',
     });
   });
 
-  describe('create', () => {
-    it('keeps idea projects behind the turbo_ideas platform flag', async () => {
-      platformSettingsService.getFeatureSettings.mockResolvedValue({
-        flags: { turbo_ideas: false },
-      });
+  it('refuses a brand or a workflow of another organization', async () => {
+    world.seed('brand', { id: 'brand-x', organizationId: OTHER_ORG });
+    world.seed('workflow', { id: 'workflow-x', organizationId: OTHER_ORG });
 
-      await expect(
-        service.create(
-          { brandId: 'brand-1', kind: TurboProjectKind.IDEAS },
-          scope,
-        ),
-      ).rejects.toThrow(NotFoundException);
-      expect(prisma.turboProject.create).not.toHaveBeenCalled();
-    });
-
-    it('lets a superadmin open an idea project while turbo_ideas is off', async () => {
-      platformSettingsService.getFeatureSettings.mockResolvedValue({
-        flags: { turbo_ideas: false },
-      });
-      prisma.turboProject.create.mockImplementation(async ({ data }) => ({
-        ...makeProject(),
-        ...data,
-      }));
-
-      await service.create(
-        { brandId: 'brand-1', kind: TurboProjectKind.IDEAS },
-        { ...scope, isSuperAdmin: true },
-      );
-
-      expect(prisma.turboProject.create).toHaveBeenCalled();
-    });
-
-    it('opens an idea project on the ideas step with default idea choices', async () => {
-      prisma.turboProject.create.mockImplementation(async ({ data }) => ({
-        ...makeProject(),
-        ...data,
-      }));
-
-      const project = await service.create(
-        { brandId: 'brand-1', kind: TurboProjectKind.IDEAS },
-        scope,
-      );
-
-      expect(prisma.turboProject.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          organizationId: 'org-1',
-          status: TurboProjectStatus.DRAFT,
-          step: TurboProjectStep.IDEAS,
-          userId: 'user-1',
-        }),
-      });
-      expect(project.settings.ideas).toEqual({
-        count: 6,
-        formats: ['image', 'video'],
-      });
-    });
-
-    it('rejects a brand outside the organization', async () => {
-      prisma.brand.findFirst.mockResolvedValue(null);
-
-      await expect(
-        service.create(
-          { brandId: 'brand-other', kind: TurboProjectKind.WORKFLOW },
-          scope,
-        ),
-      ).rejects.toThrow('Brand');
-      expect(prisma.brand.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            isDeleted: false,
-            organizationId: 'org-1',
-          }),
-        }),
-      );
-    });
-  });
-
-  describe('addItems', () => {
-    it('persists image and video inputs once each, after existing ones', async () => {
-      useProject(makeProject());
-      prisma.ingredient.findMany.mockResolvedValue([
-        { category: IngredientCategory.IMAGE, id: 'input-1' },
-        { category: IngredientCategory.VIDEO, id: 'input-2' },
-      ]);
-      prisma.turboProjectItem.findMany.mockResolvedValue([
-        { inputIngredientId: 'input-1', position: 0 },
-      ]);
-
-      await service.addItems(
-        'project-1',
+    await expect(
+      world.projects.create(
+        { brandId: 'brand-x', kind: TurboProjectKind.WORKFLOW },
+        SCOPE,
+      ),
+    ).rejects.toThrow('Brand');
+    await expect(
+      world.projects.create(
         {
-          inputs: [
-            { ingredientId: 'input-1' },
-            { ingredientId: 'input-2' },
-            { ingredientId: 'input-2' },
-          ],
+          brandId: 'brand-1',
+          kind: TurboProjectKind.WORKFLOW,
+          workflowId: 'workflow-x',
         },
-        scope,
-      );
+        SCOPE,
+      ),
+    ).rejects.toThrow(NotFoundException);
+    expect(world.rows('turboProject')).toEqual([]);
+  });
+});
 
-      expect(prisma.turboProjectItem.createMany).toHaveBeenCalledWith({
-        data: [
-          expect.objectContaining({
-            inputCategory: IngredientCategory.VIDEO,
-            inputIngredientId: 'input-2',
-            organizationId: 'org-1',
-            position: 1,
-            status: TurboProjectItemStatus.PENDING,
-          }),
-        ],
-      });
+describe('listing and opening projects', () => {
+  it('pages the organization projects with the totals the list shows', async () => {
+    for (let index = 0; index < 5; index++) world.project({ id: `p-${index}` });
+    world.project({ id: 'foreign', organizationId: OTHER_ORG });
+
+    const result = await world.projects.list(
+      SCOPE,
+      query({ limit: 2, page: 2 }),
+    );
+
+    expect(result).toMatchObject({
+      hasNextPage: true,
+      hasPrevPage: true,
+      limit: 2,
+      page: 2,
+      totalDocs: 5,
+      totalPages: 3,
     });
-
-    it('rejects inputs that are not images or videos', async () => {
-      useProject(makeProject());
-      prisma.ingredient.findMany.mockResolvedValue([
-        { category: IngredientCategory.MUSIC, id: 'input-1' },
-      ]);
-
-      await expect(
-        service.addItems(
-          'project-1',
-          { inputs: [{ ingredientId: 'input-1' }] },
-          scope,
-        ),
-      ).rejects.toThrow('Workflow projects accept images and videos');
-    });
-
-    it('changes inputs under the project lock and rechecks the draft inside it', async () => {
-      useProject(makeProject());
-      reconcileService.runExclusive.mockImplementationOnce(
-        async (_projectId: string, operation: () => Promise<unknown>) => {
-          // A start wins the lock first.
-          useProject(makeProject({ status: TurboProjectStatus.GENERATING }));
-          return await operation();
-        },
-      );
-
-      await expect(
-        service.addItems(
-          'project-1',
-          { inputs: [{ ingredientId: 'input-1' }] },
-          scope,
-        ),
-      ).rejects.toThrow('Inputs can only change before the project starts');
-      expect(reconcileService.runExclusive).toHaveBeenCalledWith(
-        'project-1',
-        expect.any(Function),
-      );
-      expect(prisma.turboProjectItem.createMany).not.toHaveBeenCalled();
-    });
-
-    it('removes an input under the project lock', async () => {
-      useProject(makeProject());
-      prisma.turboProjectItem.findFirst.mockResolvedValue(makeItem());
-
-      await service.removeItem('project-1', 'item-1', scope);
-
-      expect(reconcileService.runExclusive).toHaveBeenCalledWith(
-        'project-1',
-        expect.any(Function),
-      );
-    });
-
-    it('refuses to change inputs once the project started', async () => {
-      useProject(makeProject({ status: TurboProjectStatus.GENERATING }));
-
-      await expect(
-        service.addItems(
-          'project-1',
-          { inputs: [{ ingredientId: 'input-1' }] },
-          scope,
-        ),
-      ).rejects.toThrow(BadRequestException);
-    });
+    expect(result.docs).toHaveLength(2);
   });
 
-  describe('updateItem', () => {
-    it('writes a caption edit to the review draft so both surfaces agree', async () => {
-      useProject(makeProject({ status: TurboProjectStatus.REVIEWING }));
-      prisma.turboProjectItem.findFirst.mockResolvedValue(
-        makeItem({
-          postId: 'review-post-1',
-          status: TurboProjectItemStatus.READY,
-        }),
-      );
+  it('narrows the page and the total by name and brand', async () => {
+    world.project({ id: 'spring', name: 'Spring launch' });
+    world.project({ id: 'other', name: 'Autumn' });
+    world.project({ brandId: 'brand-2', id: 'else', name: 'spring too' });
 
-      await service.updateItem(
-        'project-1',
-        'item-1',
-        { caption: 'Edited in Turbo' },
-        scope,
-      );
+    const result = await world.projects.list(
+      SCOPE,
+      query({
+        brandId: 'brand-1',
+        search: ' Spring ',
+      }),
+    );
 
-      expect(prisma.post.updateMany).toHaveBeenCalledWith({
-        data: { description: 'Edited in Turbo' },
-        where: expect.objectContaining({
-          id: 'review-post-1',
-          isDeleted: false,
-          organizationId: 'org-1',
-          targetExecutionState: TargetExecutionState.DRAFT,
-        }),
-      });
+    expect(result.docs.map(({ id }) => id)).toEqual(['spring']);
+    expect(result.totalDocs).toBe(1);
+  });
+
+  it('counts review inbox decisions before listing', async () => {
+    world.project({ status: TurboProjectStatus.REVIEWING });
+    world.reviewedItem('item-1');
+    world.row('turboRunItem', 'review-item-1').reviewDecision = 'APPROVED';
+
+    const [project] = (await world.projects.list(SCOPE, query({}))).docs;
+
+    expect(project?.itemCounts).toMatchObject({ approved: 1, ready: 0 });
+  });
+
+  it('hides a project from another organization', async () => {
+    world.project({ organizationId: OTHER_ORG });
+
+    await expect(world.projects.findOne('project-1', SCOPE)).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+});
+
+describe('collecting inputs', () => {
+  beforeEach(() => {
+    world.project();
+    for (const [id, category] of [
+      ['input-item-1', IngredientCategory.IMAGE],
+      ['clip', IngredientCategory.VIDEO],
+      ['song', IngredientCategory.MUSIC],
+    ])
+      world.seed('ingredient', { category, id, organizationId: 'org-1' });
+    world.seed('ingredient', {
+      category: IngredientCategory.IMAGE,
+      id: 'foreign',
+      organizationId: OTHER_ORG,
     });
+  });
+  const add = (...ids: string[]) =>
+    world.projects.addItems(
+      'project-1',
+      { inputs: ids.map((ingredientId) => ({ ingredientId })) },
+      SCOPE,
+    );
 
-    it('waits for a scheduling run holding the project lock before editing', async () => {
-      // A real per-project mutex in place of the Redis lock.
-      let held: Promise<unknown> = Promise.resolve();
-      reconcileService.runExclusive.mockImplementation(
-        (_projectId: string, operation: () => Promise<unknown>) => {
-          const run = held.then(operation);
-          held = run.catch(() => undefined);
-          return run;
-        },
-      );
-      useProject(makeProject({ status: TurboProjectStatus.REVIEWING }));
-      prisma.turboProjectItem.findFirst.mockResolvedValue(
-        makeItem({
-          postId: 'review-post-1',
-          status: TurboProjectItemStatus.APPROVED,
-        }),
-      );
-      let finishSchedule: () => void = () => undefined;
-      const events: string[] = [];
-      const scheduling = reconcileService.runExclusive(
+  it('adds each image or video once, after the inputs already there', async () => {
+    world.projectItem('item-1', { position: 0 });
+
+    const project = await add('input-item-1', 'clip', 'clip');
+
+    expect(project.items).toEqual([
+      expect.objectContaining({ inputIngredientId: 'input-item-1' }),
+      expect.objectContaining({
+        inputCategory: IngredientCategory.VIDEO,
+        inputIngredientId: 'clip',
+        position: 1,
+        status: TurboProjectItemStatus.PENDING,
+      }),
+    ]);
+    expect(stored().revision).toBe(1);
+  });
+
+  it.each([
+    ['song', 'accept images and videos'],
+    ['foreign', 'do not belong to this organization'],
+  ])('refuses the input %s', async (id, message) => {
+    await expect(add(id)).rejects.toThrow(message);
+    expect(liveItems()).toEqual([]);
+  });
+
+  it('refuses more inputs than a project holds', async () => {
+    for (let index = 0; index < 100; index++)
+      world.projectItem(`item-${index}`);
+
+    await expect(add('clip')).rejects.toThrow('accepts at most');
+    expect(liveItems()).toHaveLength(100);
+  });
+
+  it('cannot land an input after a start that got the project first', async () => {
+    world.projectItem('item-1');
+
+    const [started, added] = await Promise.allSettled([
+      world.projects.start('project-1', SCOPE),
+      add('clip'),
+    ]);
+
+    expect(started.status).toBe('fulfilled');
+    expect(added).toMatchObject({
+      reason: expect.any(BadRequestException),
+      status: 'rejected',
+    });
+    expect(liveItems()).toHaveLength(1);
+  });
+
+  it.each([
+    ['deleted', () => world.projects.remove('project-1', SCOPE)],
+    [
+      'stripped of an input',
+      () => world.projects.removeItem('project-1', 'item-1', SCOPE),
+    ],
+    [
+      'pointed at another workflow',
+      () =>
+        world.projects.update('project-1', { workflowId: 'workflow-1' }, SCOPE),
+    ],
+  ])('cannot be %s while a start has it', async (_label, change) => {
+    world.projectItem('item-1');
+
+    const [started, changed] = await Promise.allSettled([
+      world.projects.start('project-1', SCOPE),
+      change(),
+    ]);
+
+    expect(started.status).toBe('fulfilled');
+    expect(changed.status).toBe('rejected');
+    expect(liveItems()).toHaveLength(1);
+  });
+
+  it('removes an input of a draft only', async () => {
+    world.projectItem('item-1');
+    world.projectItem('item-2');
+
+    const project = await world.projects.removeItem(
+      'project-1',
+      'item-1',
+      SCOPE,
+    );
+
+    expect(project.items?.map(({ id }) => id)).toEqual(['item-2']);
+    expect(stored().revision).toBe(1);
+    stored().status = TurboProjectStatus.GENERATING;
+    await expect(
+      world.projects.removeItem('project-1', 'item-2', SCOPE),
+    ).rejects.toThrow('before the project starts');
+    expect(storedItem('item-2').isDeleted).toBe(false);
+  });
+
+  it('replaces the ideas of an idea project', async () => {
+    stored().kind = TurboProjectKind.IDEAS;
+    world.projectItem('old');
+
+    const project = await world.projects.addItems(
+      'project-1',
+      { ideas: [idea('a'), idea('b')] },
+      SCOPE,
+    );
+
+    expect(project.items?.map(({ caption }) => caption)).toEqual([
+      'Caption a',
+      'Caption b',
+    ]);
+    expect(storedItem('old').isDeleted).toBe(true);
+    expect(stored().revision).toBe(1);
+  });
+});
+
+describe('editing a project', () => {
+  beforeEach(() => {
+    world.seed('workflow', { id: 'workflow-2', organizationId: 'org-1' });
+    world.seed('workflow', { id: 'workflow-x', organizationId: OTHER_ORG });
+  });
+  const change = (workflowId: string) =>
+    world.projects.update('project-1', { workflowId }, SCOPE);
+
+  it('changes the workflow of a draft and moves its revision', async () => {
+    world.project();
+
+    await change('workflow-2');
+
+    expect(stored()).toMatchObject({ revision: 1, workflowId: 'workflow-2' });
+  });
+
+  it.each([
+    ['once the project started', TurboProjectStatus.GENERATING, 'workflow-2'],
+    ['to a foreign workflow', TurboProjectStatus.DRAFT, 'workflow-x'],
+  ])('refuses a new workflow %s', async (_label, status, workflowId) => {
+    world.project({ status });
+
+    await expect(change(workflowId)).rejects.toThrow();
+    expect(stored().workflowId).toBe('workflow-1');
+  });
+
+  it('writes a caption edit to the review draft too', async () => {
+    world.project({ status: TurboProjectStatus.REVIEWING });
+    world.reviewedItem('item-1');
+
+    await world.projects.updateItem(
+      'project-1',
+      'item-1',
+      { caption: 'Edited in Turbo' },
+      SCOPE,
+    );
+
+    expect(storedItem('item-1').caption).toBe('Edited in Turbo');
+    expect(world.row('post', 'post-item-1').description).toBe(
+      'Edited in Turbo',
+    );
+  });
+
+  it('leaves a post that is no longer a draft as it is', async () => {
+    world.project({ status: TurboProjectStatus.REVIEWING });
+    world.reviewedItem('item-1');
+    world.row('post', 'post-item-1').targetExecutionState =
+      TargetExecutionState.SCHEDULED;
+
+    await world.projects.updateItem(
+      'project-1',
+      'item-1',
+      { caption: 'Too late' },
+      SCOPE,
+    );
+
+    expect(world.row('post', 'post-item-1').description).toBe('Stored caption');
+  });
+
+  it('waits for a scheduling run before editing, and then refuses', async () => {
+    world.project({ status: TurboProjectStatus.REVIEWING });
+    world.reviewedItem('item-1', 'approved');
+
+    const [scheduled, edited] = await Promise.allSettled([
+      world.scheduling.schedule(
         'project-1',
-        () =>
-          new Promise<void>((resolve) => {
-            events.push('schedule-read-caption');
-            finishSchedule = () => {
-              events.push('schedule-published');
-              resolve();
-            };
-          }),
-      );
-      prisma.turboProjectItem.updateMany.mockImplementation(async () => {
-        events.push('caption-write');
-        return { count: 1 };
-      });
-
-      const editing = service.updateItem(
+        { targets: [{ credentialId: 'credential-1', platform: 'twitter' }] },
+        SCOPE,
+      ),
+      world.projects.updateItem(
         'project-1',
         'item-1',
         { caption: 'Edited mid-schedule' },
-        scope,
-      );
-      await new Promise((resolve) => setImmediate(resolve));
-      expect(events).toEqual(['schedule-read-caption']);
+        SCOPE,
+      ),
+    ]);
 
-      finishSchedule();
-      await Promise.all([scheduling, editing]);
-      expect(events).toEqual([
-        'schedule-read-caption',
-        'schedule-published',
-        'caption-write',
-      ]);
-    });
+    expect(scheduled.status).toBe('fulfilled');
+    expect(edited).toMatchObject({ status: 'rejected' });
+    expect(world.row('post', 'post-item-1').description).toBe('Stored caption');
   });
 
-  describe('update', () => {
-    it('changes the workflow under the project lock, only while a draft', async () => {
-      useProject(makeProject());
-      workflowsService.findOwnedOrThrow.mockResolvedValue({ id: 'workflow-2' });
+  it('deletes a project with its items, unless something is generating', async () => {
+    world.project();
+    world.projectItem('item-1', { status: TurboProjectItemStatus.GENERATING });
 
-      await service.update('project-1', { workflowId: 'workflow-2' }, scope);
+    await expect(world.projects.remove('project-1', SCOPE)).rejects.toThrow(
+      'Wait for generation to finish',
+    );
+    expect(stored().isDeleted).toBe(false);
 
-      expect(reconcileService.runExclusive).toHaveBeenCalledWith(
-        'project-1',
-        expect.any(Function),
-      );
-      expect(prisma.turboProject.updateMany).toHaveBeenCalledWith({
-        data: expect.objectContaining({ workflowId: 'workflow-2' }),
-        where: expect.objectContaining({
-          id: 'project-1',
-          status: TurboProjectStatus.DRAFT,
-        }),
+    storedItem('item-1').status = TurboProjectItemStatus.FAILED;
+    await world.projects.remove('project-1', SCOPE);
+
+    expect(stored().isDeleted).toBe(true);
+    expect(liveItems()).toEqual([]);
+  });
+});
+
+describe('starting a workflow project', () => {
+  beforeEach(() => {
+    world.project();
+    world.projectItem('item-1');
+    world.projectItem('item-2');
+  });
+  const start = () => world.projects.start('project-1', SCOPE);
+
+  it('claims the project and every input before one workflow run starts', async () => {
+    let claimed: unknown;
+    world.engine.onStart = () => {
+      claimed = structuredClone({
+        items: world.rows('turboProjectItem').map((item) => ({
+          index: item.workflowItemIndex,
+          status: item.status,
+        })),
+        status: stored().status,
       });
+    };
+
+    await start();
+
+    expect(claimed).toEqual({
+      items: [
+        { index: 0, status: TurboProjectItemStatus.GENERATING },
+        { index: 1, status: TurboProjectItemStatus.GENERATING },
+      ],
+      status: TurboProjectStatus.GENERATING,
     });
-  });
-
-  describe('list', () => {
-    it('returns the pagination fields the collection serializer reads', async () => {
-      prisma.turboProject.findMany.mockResolvedValue([
-        { ...makeProject(), items: [] },
-      ]);
-      prisma.turboProject.count.mockResolvedValue(45);
-
-      const result = await service.list(scope, { limit: 20, page: 2 } as never);
-
-      expect(result).toEqual(
-        expect.objectContaining({
-          hasNextPage: true,
-          hasPrevPage: true,
-          limit: 20,
-          page: 2,
-          totalDocs: 45,
-          totalPages: 3,
-        }),
-      );
-    });
-
-    it('narrows the page and the total to projects whose name matches the search', async () => {
-      prisma.turboProject.findMany.mockResolvedValue([]);
-      prisma.turboProject.count.mockResolvedValue(0);
-
-      await service.list(scope, {
-        limit: 20,
-        page: 1,
-        search: ' Spring ',
-      } as never);
-
-      const where = {
-        AND: [{ OR: [{ name: { contains: 'Spring', mode: 'insensitive' } }] }],
-        isDeleted: false,
-        organizationId: 'org-1',
-      };
-      expect(prisma.turboProject.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where }),
-      );
-      expect(prisma.turboProject.count).toHaveBeenCalledWith({ where });
-    });
-
-    it('refreshes review decisions of projects in review before counting', async () => {
-      prisma.turboProject.findMany.mockResolvedValue([
-        { ...makeProject({ status: TurboProjectStatus.REVIEWING }), items: [] },
-      ]);
-      prisma.turboProject.count.mockResolvedValue(1);
-
-      await service.list(scope, { limit: 20, page: 1 } as never);
-
-      // Synced under the project's lock, never alongside scheduling.
-      expect(reconcileService.syncReviewState).toHaveBeenCalledWith(
-        'project-1',
-        'org-1',
-      );
-      expect(prisma.turboProject.findMany).toHaveBeenCalledTimes(2);
-    });
-  });
-
-  describe('start', () => {
-    it('claims the draft and runs the workflow once for every input', async () => {
-      useProject(makeProject(), [
-        makeItem(),
-        makeItem({ id: 'item-2', inputIngredientId: 'input-2', position: 1 }),
-      ]);
-      batchWorkflowExecutionService.startBatchExecution.mockResolvedValue(
-        'parent-1',
-      );
-
-      await service.start('project-1', scope);
-
-      expect(prisma.turboProject.updateMany).toHaveBeenCalledWith({
-        data: {
-          status: TurboProjectStatus.GENERATING,
-          step: TurboProjectStep.REVIEW,
-        },
-        where: expect.objectContaining({
-          id: 'project-1',
-          isDeleted: false,
-          organizationId: 'org-1',
-          status: TurboProjectStatus.DRAFT,
-        }),
-      });
-      expect(
-        batchWorkflowExecutionService.startBatchExecution,
-      ).toHaveBeenCalledWith({
+    expect(world.batches).toEqual([
+      {
         idempotencyKey: expect.stringMatching(
           /^turbo-project:project-1:start:/,
         ),
-        ingredientIds: ['input-1', 'input-2'],
+        ingredientIds: ['input-item-1', 'input-item-2'],
         organizationId: 'org-1',
         userId: 'user-1',
         workflowId: 'workflow-1',
-      });
-      expect(prisma.turboProjectItem.updateMany).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          status: TurboProjectItemStatus.GENERATING,
-          workflowExecutionId: 'parent-1',
-          workflowItemIndex: 1,
-        }),
-        where: expect.objectContaining({ id: 'item-2' }),
-      });
-    });
-
-    it('starts under the project lock and claims project and items together', async () => {
-      useProject(makeProject(), [makeItem()]);
-      batchWorkflowExecutionService.startBatchExecution.mockResolvedValue(
-        'parent-1',
-      );
-
-      await service.start('project-1', scope);
-
-      expect(reconcileService.runExclusive).toHaveBeenCalledWith(
-        'project-1',
-        expect.any(Function),
-      );
-      expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function));
-      const claimOrder =
-        prisma.turboProject.updateMany.mock.invocationCallOrder[0];
-      const itemsClaimOrder =
-        prisma.turboProjectItem.updateMany.mock.invocationCallOrder[0];
-      const enqueueOrder =
-        batchWorkflowExecutionService.startBatchExecution.mock
-          .invocationCallOrder[0];
-      // Each item's index is claimed with it, so a lost execution link can
-      // be recovered from the run's deterministic key.
-      expect(prisma.turboProjectItem.updateMany).toHaveBeenNthCalledWith(1, {
-        data: expect.objectContaining({
-          status: TurboProjectItemStatus.GENERATING,
-          workflowExecutionId: null,
-          workflowItemIndex: 0,
-        }),
-        where: expect.objectContaining({
-          id: 'item-1',
-          status: TurboProjectItemStatus.PENDING,
-        }),
-      });
-      expect(claimOrder).toBeLessThan(enqueueOrder);
-      expect(itemsClaimOrder).toBeLessThan(enqueueOrder);
-    });
-
-    it('refuses a second start of the same project', async () => {
-      useProject(makeProject(), [makeItem()]);
-      prisma.turboProject.updateMany.mockResolvedValueOnce({ count: 0 });
-
-      await expect(service.start('project-1', scope)).rejects.toThrow(
-        ConflictException,
-      );
-      expect(
-        batchWorkflowExecutionService.startBatchExecution,
-      ).not.toHaveBeenCalled();
-    });
-
-    it('returns the project to draft when the run cannot start', async () => {
-      useProject(makeProject(), [makeItem()]);
-      batchWorkflowExecutionService.startBatchExecution.mockRejectedValue(
-        new BadRequestException('Workflow must have an immutable version'),
-      );
-
-      await expect(service.start('project-1', scope)).rejects.toThrow(
-        'immutable version',
-      );
-      expect(prisma.turboProject.updateMany).toHaveBeenLastCalledWith({
-        data: {
-          status: TurboProjectStatus.DRAFT,
-          step: TurboProjectStep.INPUTS,
-        },
-        where: expect.objectContaining({ id: 'project-1' }),
-      });
-    });
-  });
-
-  describe('retryItem', () => {
-    it('commits the item claim and generating project before dispatch', async () => {
-      useProject(makeProject({ status: TurboProjectStatus.PARTIAL_FAILURE }));
-      prisma.turboProjectItem.findFirst.mockResolvedValue(
-        makeItem({ status: TurboProjectItemStatus.FAILED }),
-      );
-      const events: string[] = [];
-      prisma.$transaction.mockImplementationOnce(async (operation: unknown) => {
-        if (typeof operation !== 'function')
-          throw new Error('Expected a transaction');
-        events.push('begin');
-        const result = await operation(prisma);
-        expect(prisma.turboProject.updateMany).toHaveBeenCalledWith(
-          expect.objectContaining({
-            data: expect.objectContaining({
-              status: TurboProjectStatus.GENERATING,
-            }),
-          }),
-        );
-        events.push('commit');
-        return result;
-      });
-      batchWorkflowExecutionService.startBatchExecution.mockImplementationOnce(
-        async () => {
-          events.push('dispatch');
-          return 'retry-parent';
-        },
-      );
-      await service.retryItem('project-1', 'item-1', scope);
-      expect(events).toEqual(['begin', 'commit', 'dispatch']);
-    });
-    it('does not dispatch when the atomic project transition fails', async () => {
-      useProject(makeProject({ status: TurboProjectStatus.PARTIAL_FAILURE }));
-      prisma.turboProjectItem.findFirst.mockResolvedValue(
-        makeItem({ status: TurboProjectItemStatus.FAILED }),
-      );
-      prisma.turboProject.updateMany.mockRejectedValueOnce(
-        new Error('write failed'),
-      );
-      await expect(
-        service.retryItem('project-1', 'item-1', scope),
-      ).rejects.toThrow('write failed');
-      expect(
-        batchWorkflowExecutionService.startBatchExecution,
-      ).not.toHaveBeenCalled();
-    });
-
-    it('keeps a started retry generating when saving its run link fails', async () => {
-      useProject(makeProject({ status: TurboProjectStatus.PARTIAL_FAILURE }));
-      prisma.turboProjectItem.findFirst.mockResolvedValue(
-        makeItem({ status: TurboProjectItemStatus.FAILED }),
-      );
-      batchWorkflowExecutionService.startBatchExecution.mockResolvedValue(
-        'retry-parent',
-      );
-      prisma.turboProjectItem.updateMany
-        .mockResolvedValueOnce({ count: 1 })
-        .mockRejectedValueOnce(new Error('connection reset'));
-
-      await service.retryItem('project-1', 'item-1', scope);
-
-      expect(prisma.turboProjectItem.updateMany).not.toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            status: TurboProjectItemStatus.FAILED,
-          }),
-        }),
-      );
-      expect(logger.warn).toHaveBeenCalled();
-    });
-
-    it('reruns only the failed workflow input', async () => {
-      useProject(makeProject({ status: TurboProjectStatus.PARTIAL_FAILURE }));
-      prisma.turboProjectItem.findFirst.mockResolvedValue(
-        makeItem({
-          error: 'Upscaler timed out',
-          status: TurboProjectItemStatus.FAILED,
-          workflowExecutionId: 'parent-1',
-          workflowItemIndex: 3,
-        }),
-      );
-      batchWorkflowExecutionService.startBatchExecution.mockResolvedValue(
-        'retry-parent',
-      );
-
-      await service.retryItem('project-1', 'item-1', scope);
-
-      expect(
-        batchWorkflowExecutionService.startBatchExecution,
-      ).toHaveBeenCalledWith(
-        expect.objectContaining({ ingredientIds: ['input-1'] }),
-      );
-      expect(prisma.turboProjectItem.updateMany).toHaveBeenNthCalledWith(1, {
-        data: expect.objectContaining({
-          error: null,
-          outputIngredientId: null,
-          retryCount: 1,
-          status: TurboProjectItemStatus.GENERATING,
-          workflowExecutionId: null,
-          workflowItemIndex: 0,
-        }),
-        where: expect.objectContaining({
-          id: 'item-1',
-          retryCount: 0,
-          status: TurboProjectItemStatus.FAILED,
-        }),
-      });
-      expect(prisma.turboProjectItem.updateMany).toHaveBeenNthCalledWith(2, {
-        data: { workflowExecutionId: 'retry-parent', workflowItemIndex: 0 },
-        where: expect.objectContaining({ id: 'item-1', retryCount: 1 }),
-      });
-      expect(reconcileService.refreshProjectStatus).toHaveBeenCalledWith(
-        'project-1',
-        'org-1',
-      );
-    });
-
-    it('claims the failed item before running the workflow again', async () => {
-      useProject(makeProject({ status: TurboProjectStatus.PARTIAL_FAILURE }));
-      prisma.turboProjectItem.findFirst.mockResolvedValue(
-        makeItem({ retryCount: 2, status: TurboProjectItemStatus.FAILED }),
-      );
-      prisma.turboProjectItem.updateMany.mockResolvedValueOnce({ count: 0 });
-
-      await expect(
-        service.retryItem('project-1', 'item-1', scope),
-      ).rejects.toThrow(ConflictException);
-      expect(
-        batchWorkflowExecutionService.startBatchExecution,
-      ).not.toHaveBeenCalled();
-    });
-
-    it('runs each retry attempt under its own idempotency key and the project lock', async () => {
-      useProject(makeProject({ status: TurboProjectStatus.PARTIAL_FAILURE }));
-      prisma.turboProjectItem.findFirst.mockResolvedValue(
-        makeItem({ retryCount: 2, status: TurboProjectItemStatus.FAILED }),
-      );
-      batchWorkflowExecutionService.startBatchExecution.mockResolvedValue(
-        'retry-parent',
-      );
-
-      await service.retryItem('project-1', 'item-1', scope);
-
-      expect(reconcileService.runExclusive).toHaveBeenCalledWith(
-        'project-1',
-        expect.any(Function),
-      );
-      expect(
-        batchWorkflowExecutionService.startBatchExecution,
-      ).toHaveBeenCalledWith(
-        expect.objectContaining({
-          idempotencyKey: 'turbo-project-item:item-1:retry:3',
-        }),
-      );
-      expect(
-        prisma.turboProjectItem.updateMany.mock.invocationCallOrder[0],
-      ).toBeLessThan(
-        batchWorkflowExecutionService.startBatchExecution.mock
-          .invocationCallOrder[0],
-      );
-    });
-
-    it('returns the item to failed when the retry cannot start', async () => {
-      useProject(makeProject({ status: TurboProjectStatus.PARTIAL_FAILURE }));
-      prisma.turboProjectItem.findFirst.mockResolvedValue(
-        makeItem({ status: TurboProjectItemStatus.FAILED }),
-      );
-      batchWorkflowExecutionService.startBatchExecution.mockRejectedValue(
-        new Error('Queue unavailable'),
-      );
-
-      await expect(
-        service.retryItem('project-1', 'item-1', scope),
-      ).rejects.toThrow('Queue unavailable');
-      expect(prisma.turboProjectItem.updateMany).toHaveBeenLastCalledWith({
-        data: {
-          error: 'Queue unavailable',
-          status: TurboProjectItemStatus.FAILED,
-        },
-        where: expect.objectContaining({
-          id: 'item-1',
-          retryCount: 1,
-          status: TurboProjectItemStatus.GENERATING,
-        }),
-      });
-    });
-
-    it('only retries failed items', async () => {
-      useProject(makeProject({ status: TurboProjectStatus.REVIEWING }));
-      prisma.turboProjectItem.findFirst.mockResolvedValue(
-        makeItem({ status: TurboProjectItemStatus.READY }),
-      );
-
-      await expect(
-        service.retryItem('project-1', 'item-1', scope),
-      ).rejects.toThrow('Only a failed item can be retried');
-    });
-  });
-
-  describe('ideas', () => {
-    it.each(['quote', 'start', 'retry'] as const)(
-      'rejects disabled existing-project idea %s before delegating',
-      async (operation) => {
-        platformSettingsService.getFeatureSettings.mockResolvedValue({
-          flags: { turbo_ideas: false },
-        });
-        useProject(makeProject({ kind: TurboProjectKind.IDEAS }), [makeItem()]);
-        prisma.turboProjectItem.findFirst.mockResolvedValue(
-          makeItem({ status: TurboProjectItemStatus.FAILED }),
-        );
-        const result =
-          operation === 'quote'
-            ? service.quote('project-1', {}, scope)
-            : operation === 'start'
-              ? service.start('project-1', scope, 'quote-1')
-              : service.retryItem('project-1', 'item-1', scope, 'quote-1');
-        await expect(result).rejects.toThrow('Idea projects are not enabled');
-        expect(ideaGeneration[operation]).not.toHaveBeenCalled();
-        expect(prisma.turboProject.updateMany).not.toHaveBeenCalled();
       },
+    ]);
+    expect(storedItem('item-2').workflowExecutionId).toBe('execution-1');
+    expect(stored().step).toBe(TurboProjectStep.REVIEW);
+  });
+
+  it('starts one run for a double submit', async () => {
+    const results = await Promise.allSettled([start(), start()]);
+
+    expect(results.map(({ status }) => status)).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
+    expect(world.batches).toHaveLength(1);
+  });
+
+  it('refuses a start whose draft was taken between reading and claiming', async () => {
+    world.world.onQuery = (statement) => {
+      if (statement === 'turboProject.updateMany')
+        stored().status = TurboProjectStatus.GENERATING;
+    };
+
+    await expect(start()).rejects.toThrow(ConflictException);
+    expect(world.batches).toEqual([]);
+  });
+
+  it('returns to a draft when the run cannot start', async () => {
+    world.engine.startError = new Error('no immutable version');
+
+    await expect(start()).rejects.toThrow('no immutable version');
+
+    expect(stored()).toMatchObject({
+      status: TurboProjectStatus.DRAFT,
+      step: TurboProjectStep.INPUTS,
+    });
+    expect(storedItem('item-1')).toMatchObject({
+      dispatchedAt: null,
+      status: TurboProjectItemStatus.PENDING,
+    });
+  });
+
+  it.each([
+    [
+      'without inputs',
+      () => {
+        for (const item of liveItems()) item.isDeleted = true;
+      },
+    ],
+    ['without a workflow', () => (stored().workflowId = null)],
+  ])('refuses to start %s', async (_label, arrange) => {
+    arrange();
+
+    await expect(start()).rejects.toThrow(BadRequestException);
+    expect(world.batches).toEqual([]);
+  });
+});
+
+describe('retrying a failed item', () => {
+  const retry = () => world.projects.retryItem('project-1', 'item-1', SCOPE);
+
+  it('claims the next attempt, then reruns only that input under its own key', async () => {
+    failed({
+      error: 'Upscaler timed out',
+      retryCount: 2,
+      workflowExecutionId: 'old',
+      workflowItemIndex: 3,
+    });
+    world.projectItem('item-2', { status: TurboProjectItemStatus.READY });
+    let claimed: unknown;
+    world.engine.onStart = () => {
+      claimed = structuredClone([stored(), storedItem('item-1')]);
+    };
+
+    await retry();
+
+    expect(claimed).toEqual([
+      expect.objectContaining({ status: TurboProjectStatus.GENERATING }),
+      expect.objectContaining({
+        error: null,
+        retryCount: 3,
+        status: TurboProjectItemStatus.GENERATING,
+        workflowExecutionId: null,
+        workflowItemIndex: 0,
+      }),
+    ]);
+    expect(world.batches).toEqual([
+      expect.objectContaining({
+        idempotencyKey: 'turbo-project-item:item-1:retry:3',
+        ingredientIds: ['input-item-1'],
+      }),
+    ]);
+    expect(storedItem('item-1').workflowExecutionId).toBe('execution-1');
+    expect(storedItem('item-2').status).toBe(TurboProjectItemStatus.READY);
+  });
+
+  it('starts and bills one run for two retries at once', async () => {
+    failed();
+
+    const results = await Promise.allSettled([retry(), retry()]);
+
+    expect(results.map(({ status }) => status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
+    expect(world.batches).toHaveLength(1);
+    expect(storedItem('item-1').retryCount).toBe(1);
+  });
+
+  it('does not run an item another request claimed in between', async () => {
+    failed();
+    world.world.onQuery = (statement) => {
+      if (statement === 'turboProjectItem.updateMany')
+        storedItem('item-1').retryCount = 9;
+    };
+
+    await expect(retry()).rejects.toThrow(ConflictException);
+    expect(world.batches).toEqual([]);
+  });
+
+  it('starts nothing when the project cannot be marked generating', async () => {
+    failed();
+    world.world.onQuery = (statement) => {
+      if (statement === 'turboProject.updateMany')
+        throw new Error('write failed');
+    };
+
+    await expect(retry()).rejects.toThrow('write failed');
+    expect(world.batches).toEqual([]);
+    expect(storedItem('item-1')).toMatchObject({
+      retryCount: 0,
+      status: TurboProjectItemStatus.FAILED,
+    });
+  });
+
+  it('returns the item to failed when the run cannot start', async () => {
+    failed();
+    world.engine.startError = new Error('Queue unavailable');
+
+    await expect(retry()).rejects.toThrow('Queue unavailable');
+    expect(storedItem('item-1')).toMatchObject({
+      error: 'Queue unavailable',
+      status: TurboProjectItemStatus.FAILED,
+    });
+  });
+
+  it('keeps a started, paid run generating when its link cannot be saved', async () => {
+    failed();
+    world.world.onQuery = (statement, args) => {
+      const data = args.data as { workflowExecutionId?: string } | undefined;
+      if (
+        statement === 'turboProjectItem.updateMany' &&
+        data?.workflowExecutionId
+      )
+        throw new Error('connection reset');
+    };
+
+    await retry();
+
+    expect(world.batches).toHaveLength(1);
+    expect(storedItem('item-1').status).toBe(TurboProjectItemStatus.GENERATING);
+  });
+
+  it('only retries failed items of this project', async () => {
+    failed({ status: TurboProjectItemStatus.READY });
+
+    await expect(retry()).rejects.toThrow('Only a failed item');
+    await expect(
+      world.projects.retryItem('project-1', 'missing', SCOPE),
+    ).rejects.toThrow(NotFoundException);
+    expect(world.batches).toEqual([]);
+  });
+});
+
+describe('idea projects', () => {
+  const seedIdeas = (status = TurboProjectStatus.DRAFT) => {
+    ideaProject(status);
+    world.projectItem('item-1', {
+      idea: idea('a'),
+      inputIngredientId: null,
+      status:
+        status === TurboProjectStatus.DRAFT
+          ? TurboProjectItemStatus.PENDING
+          : TurboProjectItemStatus.FAILED,
+    });
+  };
+
+  it('generates against the accepted quote, without a workflow run', async () => {
+    seedIdeas();
+    const quote = await world.projects.quote('project-1', {}, SCOPE);
+
+    const project = await world.projects.start('project-1', SCOPE, quote.id);
+
+    expect(project.status).toBe(TurboProjectStatus.GENERATING);
+    expect(world.jobs).toEqual([
+      expect.objectContaining({ itemId: 'item-1', projectId: 'project-1' }),
+    ]);
+    expect(world.batches).toEqual([]);
+  });
+
+  it('retries a failed idea against a fresh quote', async () => {
+    seedIdeas(TurboProjectStatus.PARTIAL_FAILURE);
+    const quote = await world.projects.quote(
+      'project-1',
+      { itemIds: ['item-1'] },
+      SCOPE,
     );
 
-    it.each(['quote', 'start', 'retry'] as const)(
-      'lets a superadmin %s an idea project while turbo_ideas is off',
-      async (operation) => {
-        platformSettingsService.getFeatureSettings.mockResolvedValue({
-          flags: { turbo_ideas: false },
-        });
-        useProject(makeProject({ kind: TurboProjectKind.IDEAS }), [makeItem()]);
-        prisma.turboProjectItem.findFirst.mockResolvedValue(
-          makeItem({ status: TurboProjectItemStatus.FAILED }),
-        );
-        const admin = { ...scope, isSuperAdmin: true };
-        if (operation === 'quote') {
-          await service.quote('project-1', {}, admin);
-        } else if (operation === 'start') {
-          await service.start('project-1', admin, 'quote-1');
-        } else {
-          await service.retryItem('project-1', 'item-1', admin, 'quote-1');
-        }
-        expect(ideaGeneration[operation]).toHaveBeenCalled();
-        expect(
-          platformSettingsService.getFeatureSettings,
-        ).not.toHaveBeenCalled();
-      },
+    const project = await world.projects.retryItem(
+      'project-1',
+      'item-1',
+      SCOPE,
+      quote.id,
     );
 
-    it('starts an idea project through its accepted quote', async () => {
-      useProject(makeProject({ kind: TurboProjectKind.IDEAS }), [makeItem()]);
-
-      await service.start('project-1', scope, 'quote-1');
-
-      expect(ideaGeneration.start).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 'project-1' }),
-        [expect.objectContaining({ id: 'item-1' })],
-        'quote-1',
-        scope,
-      );
-      expect(
-        batchWorkflowExecutionService.startBatchExecution,
-      ).not.toHaveBeenCalled();
-      expect(reconcileService.runExclusive).toHaveBeenCalledWith(
-        'project-1',
-        expect.any(Function),
-      );
-    });
-
-    it('retries a failed idea through a fresh quote', async () => {
-      useProject(
-        makeProject({
-          kind: TurboProjectKind.IDEAS,
-          status: TurboProjectStatus.PARTIAL_FAILURE,
-        }),
-      );
-      prisma.turboProjectItem.findFirst.mockResolvedValue(
-        makeItem({ status: TurboProjectItemStatus.FAILED }),
-      );
-
-      await service.retryItem('project-1', 'item-1', scope, 'quote-2');
-
-      expect(ideaGeneration.retry).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 'project-1' }),
-        expect.objectContaining({ id: 'item-1' }),
-        'quote-2',
-        scope,
-      );
-      expect(
-        batchWorkflowExecutionService.startBatchExecution,
-      ).not.toHaveBeenCalled();
-    });
-
-    it('quotes only idea projects', async () => {
-      useProject(makeProject());
-
-      await expect(service.quote('project-1', {}, scope)).rejects.toThrow(
-        'Only idea projects are quoted',
-      );
-    });
-
-    it('keeps a project with generation in flight from being deleted', async () => {
-      useProject(makeProject({ status: TurboProjectStatus.GENERATING }));
-      prisma.turboProjectItem.count.mockResolvedValue(2);
-
-      await expect(service.remove('project-1', scope)).rejects.toThrow(
-        'Wait for generation to finish',
-      );
-      expect(prisma.turboProject.updateMany).not.toHaveBeenCalled();
-    });
-
-    it('deletes under the project lock start and retry take', async () => {
-      useProject(makeProject());
-      prisma.turboProjectItem.count.mockResolvedValue(0);
-
-      await service.remove('project-1', scope);
-
-      expect(reconcileService.runExclusive).toHaveBeenCalledWith(
-        'project-1',
-        expect.any(Function),
-      );
-      const [lockOrder] =
-        reconcileService.runExclusive.mock.invocationCallOrder;
-      const [countOrder] =
-        prisma.turboProjectItem.count.mock.invocationCallOrder;
-      expect(lockOrder).toBeLessThan(countOrder);
-      expect(prisma.turboProject.updateMany).toHaveBeenCalled();
-    });
-
-    it('moves the project revision when its inputs change', async () => {
-      useProject(makeProject());
-      prisma.ingredient.findMany.mockResolvedValue([
-        { category: IngredientCategory.IMAGE, id: 'input-9' },
-      ]);
-
-      await service.addItems(
-        'project-1',
-        { inputs: [{ ingredientId: 'input-9' }] },
-        scope,
-      );
-
-      expect(prisma.turboProject.updateMany).toHaveBeenCalledWith({
-        data: { revision: { increment: 1 }, updatedAt: expect.any(Date) },
-        where: expect.objectContaining({ id: 'project-1' }),
-      });
-    });
-
-    it('blocks idea generation when the turbo_ideas platform flag is off', async () => {
-      useProject(makeProject({ kind: TurboProjectKind.IDEAS }));
-      platformSettingsService.getFeatureSettings.mockResolvedValue({
-        flags: { turbo_ideas: false },
-      });
-
-      await expect(
-        service.generateIdeas(
-          'project-1',
-          { count: 3, formats: ['image'] } as never,
-          scope,
-        ),
-      ).rejects.toThrow(NotFoundException);
-      expect(prisma.turboProject.updateMany).not.toHaveBeenCalled();
-    });
-
-    it('writes ideas, and the avatar speech in them, against the harness brief', async () => {
-      useProject(makeProject({ kind: TurboProjectKind.IDEAS }));
-      platformSettingsService.getFeatureSettings.mockResolvedValue({
-        flags: { turbo_ideas: true },
-      });
-      const brief = { appliedPacks: [] };
-      harness.resolveTextBrief.mockResolvedValue(brief);
-      harness.formatBriefWithinBudget.mockReturnValue(
-        'Guardrails: never promise cures.',
-      );
-      brandsService.generateTurboIdeas.mockResolvedValue([]);
-
-      await service.generateIdeas(
-        'project-1',
-        { angle: 'Launch week', count: 3, formats: ['avatar'] } as never,
-        scope,
-      );
-
-      expect(harness.resolveTextBrief).toHaveBeenCalledWith(
-        expect.objectContaining({
-          brandId: 'brand-1',
-          contentType: 'ugc',
-          organizationId: scope.organizationId,
-          topic: 'Launch week',
-          userId: scope.userId,
-        }),
-      );
-      expect(brandsService.generateTurboIdeas).toHaveBeenCalledWith(
-        'brand-1',
-        expect.objectContaining({ formats: ['avatar'] }),
-        scope.organizationId,
-        'Guardrails: never promise cures.',
-      );
-    });
-
-    it('says so when the ideas were written from the default packs', async () => {
-      useProject(makeProject({ kind: TurboProjectKind.IDEAS }));
-      platformSettingsService.getFeatureSettings.mockResolvedValue({
-        flags: { turbo_ideas: true },
-      });
-      harness.resolveTextBrief.mockResolvedValue({
-        receipts: { brandOs: 'none', fallback: 'default_packs' },
-      });
-      harness.formatBriefWithinBudget.mockReturnValue('Default style');
-      brandsService.generateTurboIdeas.mockResolvedValue([]);
-
-      const result = await service.generateIdeas(
-        'project-1',
-        { count: 3, formats: ['avatar'] } as never,
-        scope,
-      );
-
-      expect(result.notice).toContain("Genfeed's default style");
-      expect(brandsService.generateTurboIdeas).toHaveBeenCalledWith(
-        'brand-1',
-        expect.anything(),
-        scope.organizationId,
-        'Default style',
-      );
-    });
-
-    it('refuses to write ideas without brand context, before touching the project', async () => {
-      useProject(makeProject({ kind: TurboProjectKind.IDEAS }));
-      platformSettingsService.getFeatureSettings.mockResolvedValue({
-        flags: { turbo_ideas: true },
-      });
-      harness.resolveTextBrief.mockResolvedValue(null);
-      harness.formatBriefWithinBudget.mockReturnValue('');
-
-      await expect(
-        service.generateIdeas(
-          'project-1',
-          { count: 3, formats: ['avatar'] } as never,
-          scope,
-        ),
-      ).rejects.toThrow(ServiceUnavailableException);
-      expect(brandsService.generateTurboIdeas).not.toHaveBeenCalled();
-      expect(prisma.turboProject.updateMany).not.toHaveBeenCalled();
-    });
+    expect(project.status).toBe(TurboProjectStatus.GENERATING);
+    expect(world.jobs).toHaveLength(1);
   });
 
-  describe('review', () => {
-    it('records the decision in the review inbox and mirrors it back', async () => {
-      useProject(makeProject({ status: TurboProjectStatus.REVIEWING }));
-      prisma.turboProjectItem.findMany.mockResolvedValue([
-        makeItem({
-          reviewTurboRunId: 'review-run-1',
-          reviewItemId: 'review-item-1',
-          status: TurboProjectItemStatus.READY,
-        }),
-      ]);
+  it('quotes only idea projects', async () => {
+    world.project();
 
-      await service.review(
+    await expect(world.projects.quote('project-1', {}, SCOPE)).rejects.toThrow(
+      'Only idea projects are quoted',
+    );
+  });
+
+  it.each(['quote', 'start', 'retry'] as const)(
+    'refuses to %s when idea projects are switched off, except for superadmins',
+    async (operation) => {
+      seedIdeas(
+        operation === 'retry'
+          ? TurboProjectStatus.PARTIAL_FAILURE
+          : TurboProjectStatus.DRAFT,
+      );
+      const itemIds = operation === 'retry' ? ['item-1'] : undefined;
+      const accepted = await world.projects.quote(
         'project-1',
-        { decision: 'approved', itemIds: ['item-1'] },
-        scope,
+        { itemIds },
+        SCOPE,
       );
+      world.settings.areIdeasEnabled = false;
+      const send = (scope: typeof SCOPE) =>
+        operation === 'quote'
+          ? world.projects.quote('project-1', {}, scope)
+          : operation === 'start'
+            ? world.projects.start('project-1', scope, accepted.id)
+            : world.projects.retryItem(
+                'project-1',
+                'item-1',
+                scope,
+                accepted.id,
+              );
 
-      expect(turboRunService.approveItems).toHaveBeenCalledWith(
-        'review-run-1',
-        ['review-item-1'],
-        'org-1',
-        'user-1',
+      await expect(send(SCOPE)).rejects.toThrow(
+        'Idea projects are not enabled',
       );
-      expect(reconcileService.syncReviewDecisions).toHaveBeenCalledWith(
-        'project-1',
-        'org-1',
-      );
+      expect(world.jobs).toEqual([]);
+
+      await send({ ...SCOPE, isSuperAdmin: true });
+      expect(world.jobs).toHaveLength(operation === 'quote' ? 0 : 1);
+    },
+  );
+});
+
+describe('writing ideas', () => {
+  const generate = () =>
+    world.projects.generateIdeas(
+      'project-1',
+      { angle: 'Launch week', count: 3, formats: ['image'] },
+      SCOPE,
+    );
+  beforeEach(() => {
+    ideaProject();
+    world.writer.ideas = [idea('a')];
+  });
+
+  it("writes them against the brand's brief and keeps the choices", async () => {
+    const { notice, project } = await generate();
+
+    expect(notice).toBeUndefined();
+    expect(project.items?.map(({ caption }) => caption)).toEqual(['Caption a']);
+    expect(project.settings.ideas).toMatchObject({
+      angle: 'Launch week',
+      count: 3,
     });
+    expect(world.writer.briefs).toEqual([
+      expect.objectContaining({
+        brandId: 'brand-1',
+        brief: 'Guardrails: never promise cures.',
+        organizationId: 'org-1',
+      }),
+    ]);
+  });
 
-    it('refuses to approve an item the inbox already rejected', async () => {
-      useProject(makeProject({ status: TurboProjectStatus.REVIEWING }));
-      prisma.turboProjectItem.findMany.mockResolvedValue([
-        makeItem({
-          reviewTurboRunId: 'review-run-1',
-          reviewItemId: 'review-item-1',
-          status: TurboProjectItemStatus.REJECTED,
-        }),
-      ]);
+  it('says so when they were written from the default style', async () => {
+    world.writer.isDefaultStyle = true;
 
-      await expect(
-        service.review(
-          'project-1',
-          { decision: 'approved', itemIds: ['item-1'] },
-          scope,
-        ),
-      ).rejects.toThrow(ConflictException);
-      expect(turboRunService.approveItems).not.toHaveBeenCalled();
+    const { notice } = await generate();
+
+    expect(notice).toContain("Genfeed's default style");
+  });
+
+  it('writes nothing without brand context', async () => {
+    world.writer.briefText = '';
+
+    await expect(generate()).rejects.toThrow(ServiceUnavailableException);
+    expect(world.writer.briefs).toEqual([]);
+    expect(stored().settings).toEqual({});
+  });
+
+  it('refuses when the platform flag is off', async () => {
+    world.settings.areIdeasEnabled = false;
+
+    await expect(generate()).rejects.toThrow(NotFoundException);
+    expect(world.writer.briefs).toEqual([]);
+  });
+
+  it('drops the ideas when the project changed while they were written', async () => {
+    world.writer.onWrite = async () => {
+      stored().revision = 7;
+    };
+
+    await expect(generate()).rejects.toThrow(ConflictException);
+    expect(liveItems()).toEqual([]);
+  });
+});
+
+describe('reviewing from the project', () => {
+  beforeEach(() => {
+    world.project({ status: TurboProjectStatus.REVIEWING });
+  });
+  const decide = (decision: 'approved' | 'rejected', reason?: string) =>
+    world.projects.review(
+      'project-1',
+      { decision, itemIds: ['item-1'], reason },
+      SCOPE,
+    );
+
+  it('records an approval in the review inbox and mirrors it', async () => {
+    world.reviewedItem('item-1');
+
+    const project = await decide('approved');
+
+    expect(world.reviewItem('review-item-1').reviewDecision).toBe('approved');
+    expect(world.row('post', 'post-item-1').reviewDecision).toBe('APPROVED');
+    expect(project.items?.[0]?.status).toBe(TurboProjectItemStatus.APPROVED);
+  });
+
+  it.each([
+    ['  Too salesy for our voice  ', 'Too salesy for our voice'],
+    ['   ', undefined],
+  ])('records a rejection with the reason %j', async (reason, feedback) => {
+    world.reviewedItem('item-1', 'approved');
+
+    const project = await decide('rejected', reason);
+
+    expect(world.reviewItem('review-item-1')).toMatchObject({
+      reviewDecision: 'rejected',
     });
+    expect(world.reviewItem('review-item-1').reviewFeedback).toBe(feedback);
+    expect(project.items?.[0]?.status).toBe(TurboProjectItemStatus.REJECTED);
+    expect(project.status).toBe(TurboProjectStatus.COMPLETED);
+  });
 
-    it('reads the inbox decision before approving, under the project lock', async () => {
-      useProject(makeProject({ status: TurboProjectStatus.REVIEWING }));
-      const reviewed = {
-        reviewTurboRunId: 'review-run-1',
-        reviewItemId: 'review-item-1',
-      };
-      // Turbo still shows the item READY; the inbox has already rejected it.
-      prisma.turboProjectItem.findMany.mockResolvedValue([
-        makeItem({ ...reviewed, status: TurboProjectItemStatus.READY }),
-      ]);
-      reconcileService.syncReviewDecisions.mockImplementation(async () => {
-        prisma.turboProjectItem.findMany.mockResolvedValue([
-          makeItem({ ...reviewed, status: TurboProjectItemStatus.REJECTED }),
-        ]);
-      });
+  it('refuses to approve what the inbox already rejected', async () => {
+    // Turbo still shows the item ready; the inbox has rejected it.
+    world.reviewedItem('item-1');
+    world.row('turboRunItem', 'review-item-1').reviewDecision = 'REJECTED';
 
-      await expect(
-        service.review(
-          'project-1',
-          { decision: 'approved', itemIds: ['item-1'] },
-          scope,
-        ),
-      ).rejects.toThrow(ConflictException);
-      expect(reconcileService.runExclusive).toHaveBeenCalledWith(
-        'project-1',
-        expect.any(Function),
-      );
-      expect(turboRunService.approveItems).not.toHaveBeenCalled();
-    });
+    await expect(decide('approved')).rejects.toThrow(ConflictException);
+    expect(world.row('post', 'post-item-1').reviewDecision).toBeNull();
+  });
 
-    it('rejects through the review inbox', async () => {
-      useProject(makeProject({ status: TurboProjectStatus.REVIEWING }));
-      prisma.turboProjectItem.findMany.mockResolvedValue([
-        makeItem({
-          reviewTurboRunId: 'review-run-1',
-          reviewItemId: 'review-item-1',
-          status: TurboProjectItemStatus.APPROVED,
-        }),
-      ]);
+  it('refuses to reject an item that is already scheduled', async () => {
+    world.reviewedItem('item-1', 'approved', { scheduledAt: new Date() });
 
-      await service.review(
-        'project-1',
-        { decision: 'rejected', itemIds: ['item-1'] },
-        scope,
-      );
+    await expect(decide('rejected')).rejects.toThrow(BadRequestException);
+    expect(world.reviewItem('review-item-1').reviewDecision).toBe('approved');
+  });
 
-      expect(turboRunService.rejectItems).toHaveBeenCalledWith(
-        'review-run-1',
-        ['review-item-1'],
-        'org-1',
-        undefined,
-        'user-1',
-      );
-    });
+  it.each([
+    ['is still generating', { status: TurboProjectItemStatus.GENERATING }],
+    ['has no review item', { reviewItemId: null }],
+  ])('refuses an item that %s', async (_label, overrides) => {
+    world.reviewedItem('item-1', undefined, overrides);
 
-    it('passes the reviewer reason to the rejection so it is saved with the review feedback', async () => {
-      useProject(makeProject({ status: TurboProjectStatus.REVIEWING }));
-      prisma.turboProjectItem.findMany.mockResolvedValue([
-        makeItem({
-          reviewTurboRunId: 'review-run-1',
-          reviewItemId: 'review-item-1',
-          status: TurboProjectItemStatus.APPROVED,
-        }),
-      ]);
+    await expect(decide('approved')).rejects.toThrow(BadRequestException);
+    expect(world.reviewItem('review-item-1').reviewDecision).toBeUndefined();
+  });
 
-      await service.review(
-        'project-1',
-        {
-          decision: 'rejected',
-          itemIds: ['item-1'],
-          reason: '  Too salesy for our voice  ',
-        },
-        scope,
-      );
-
-      expect(turboRunService.rejectItems).toHaveBeenCalledWith(
-        'review-run-1',
-        ['review-item-1'],
-        'org-1',
-        'Too salesy for our voice',
-        'user-1',
-      );
-    });
+  it('refuses an item that is not in the project', async () => {
+    await expect(decide('approved')).rejects.toThrow(NotFoundException);
   });
 });
