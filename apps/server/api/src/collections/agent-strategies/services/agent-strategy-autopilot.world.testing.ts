@@ -477,14 +477,13 @@ export function createAutopilotWorld({
 
   const posts = () => tables.table('post');
 
-  /** A published post of the strategy and one reading of its results. */
+  /** A post of the strategy, in the state the spec gives it, and one reading of its results. */
   const measure = (id: string, result: Row = {}, post: Row = {}) => {
     if (!posts().some((row) => row.id === id))
       insertPost({
         id,
         platform: 'TWITTER',
         publishedAt: new Date(),
-        targetExecutionState: TargetExecutionState.PUBLISHED,
         ...post,
       });
     return tables.insert('contentPerformance', {
@@ -538,7 +537,10 @@ export function createAutopilotWorld({
     opportunities: () =>
       tables
         .table('agentStrategyOpportunity')
-        .map((row) => ({ id: String(row.id), ...(row.data as Row) })),
+        .map((row): Row & { id: string } => ({
+          ...(row.data as Row),
+          id: String(row.id),
+        })),
     reports: () =>
       tables.table('agentStrategyReport').map((row) => row.data as Row),
     queue: (data: Row = {}, columns: Row = {}) =>

@@ -25,6 +25,7 @@ import {
   ActivitySource,
   BillingAccountOrganizationStatus,
   MemberRole,
+  ModelCategory,
   PlatformRole,
 } from '@genfeedai/contracts';
 import type { QueuedCreditChargeData } from '@genfeedai/contracts/queue';
@@ -594,10 +595,15 @@ describe('AgentEndpointInvoker', () => {
 
       await expect(
         reasonOf(
-          world.invoker.invoke(world.endpoint({ modelValidation: {} }), {
-            ...invocation,
-            body: { ...invocation.body, model: 'old/model' },
-          }),
+          world.invoker.invoke(
+            world.endpoint({
+              modelValidation: { category: ModelCategory.IMAGE },
+            }),
+            {
+              ...invocation,
+              body: { ...invocation.body, model: 'old/model' },
+            },
+          ),
         ),
       ).resolves.toMatch('old/model is retired');
 

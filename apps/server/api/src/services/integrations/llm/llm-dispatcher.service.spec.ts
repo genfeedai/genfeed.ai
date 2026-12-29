@@ -162,7 +162,7 @@ describe('LlmDispatcherService', () => {
     await world.service.streamChatCompletionAggregated(
       ask('anthropic/claude-sonnet-5'),
       undefined,
-      (delta) => {
+      async (delta) => {
         tokens.push(delta);
       },
     );
@@ -556,9 +556,15 @@ describe('LlmDispatcherService', () => {
 
         await world.service.completeMediaStructured(
           {
-            media: { type } as unknown as Parameters<
-              typeof world.service.completeMediaStructured
-            >[0]['media'],
+            instructions: 'Judge the plan',
+            maxOutputTokens: 500,
+            media:
+              type === 'input_video'
+                ? { type, video_url: 'https://cdn.example/clip.mp4' }
+                : {
+                    input_audio: { data: 'UklGRg==', format: 'wav' },
+                    type: 'input_audio',
+                  },
             model,
             prompt: 'Review it',
             schema: planSchema,
@@ -711,7 +717,7 @@ describe('LlmDispatcherService', () => {
       await world.service.streamChatCompletionAggregated(
         ask(model),
         ORG,
-        (delta) => {
+        async (delta) => {
           tokens.push(delta);
         },
       );

@@ -12,7 +12,6 @@ import { BrandedTextGenerationService } from '@api/services/branded-text-generat
 import type { BrandedTextGenerationRequestV1 } from '@api/services/branded-text-generation/branded-text-generation.types';
 import type { ContentHarnessService } from '@api/services/harness/harness.service';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
-import type { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import type { SkillRuntimeService } from '@api/services/skill-runtime/skill-runtime.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
@@ -252,7 +251,9 @@ export function createBrandedTextWorld() {
           id: reply.id === null ? undefined : (reply.id ?? 'gen-1'),
         };
       },
-    } as unknown as OpenRouterService,
+    } as unknown as ConstructorParameters<
+      typeof BrandedTextGenerationService
+    >[7],
     brandAccess,
   );
 

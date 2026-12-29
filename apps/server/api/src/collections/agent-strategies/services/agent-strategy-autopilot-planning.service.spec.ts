@@ -9,10 +9,19 @@ import {
   ORG,
   STRATEGY,
 } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.world.testing';
+import type { Row } from '@api/shared/testing/in-memory-tables';
+import { TargetExecutionState } from '@genfeedai/contracts';
 
 vi.unmock('@genfeedai/prisma');
 
 type World = ReturnType<typeof createAutopilotWorld>;
+
+/** One reading of a published post. */
+const measure = (world: World, id: string, result: Row = {}, post: Row = {}) =>
+  world.measure(id, result, {
+    targetExecutionState: TargetExecutionState.PUBLISHED,
+    ...post,
+  });
 
 const evergreen = {
   evergreenCadenceEnabled: true,
@@ -365,7 +374,7 @@ describe('planning from winning hooks', () => {
       },
     });
     hooks.forEach(([hookUsed, performanceScore], index) => {
-      world.measure(`p${index}`, { hookUsed, performanceScore });
+      measure(world, `p${index}`, { hookUsed, performanceScore });
     });
     return world;
   }
@@ -403,12 +412,12 @@ describe('planning from winning hooks', () => {
     const world = hooked([['First', 90]], { timezone: 'UTC' });
     const [november] = await plan(world);
     vi.setSystemTime(new Date('2026-11-28T12:00:00Z'));
-    world.measure('late', { hookUsed: 'First', performanceScore: 90 });
+    measure(world, 'late', { hookUsed: 'First', performanceScore: 90 });
     await plan(world);
     expect(world.opportunities()).toHaveLength(1);
 
     vi.setSystemTime(new Date('2026-12-02T12:00:00Z'));
-    world.measure('later', { hookUsed: 'First', performanceScore: 90 });
+    measure(world, 'later', { hookUsed: 'First', performanceScore: 90 });
     const [, december] = await plan(world);
 
     expect(new Date(String(november.expiresAt))).toEqual(

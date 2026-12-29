@@ -119,7 +119,7 @@ describe('what an autopilot run publishes', () => {
     ['a brand requiring approval', { enabled: true, isApprovalRequired: true }],
     ['a brand without auto-publish', { enabled: false }],
   ])('sends the draft of %s to review', async (_label, brandAutoPublish) => {
-    const world = queued({ brandAutoPublish });
+    const world = queued({ brandAutoPublish: { ...brandAutoPublish } });
 
     await world.run();
 

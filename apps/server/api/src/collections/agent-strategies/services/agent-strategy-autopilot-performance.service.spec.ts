@@ -4,10 +4,19 @@ import {
   ORG,
   STRATEGY,
 } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.world.testing';
+import type { Row } from '@api/shared/testing/in-memory-tables';
+import { TargetExecutionState } from '@genfeedai/contracts';
 
 vi.unmock('@genfeedai/prisma');
 
 type World = ReturnType<typeof createAutopilotWorld>;
+
+/** One reading of a published post. */
+const measure = (world: World, id: string, result: Row = {}, post: Row = {}) =>
+  world.measure(id, result, {
+    targetExecutionState: TargetExecutionState.PUBLISHED,
+    ...post,
+  });
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -99,23 +108,23 @@ describe('the strategy report', () => {
 
   it('covers its period and takes the latest reading of each post', async () => {
     const world = createAutopilotWorld();
-    world.measure('p1', {
+    measure(world, 'p1', {
       clicks: 10,
       hookUsed: 'Winner',
       performanceScore: 80,
       views: 100,
     });
-    world.measure('p1', {
+    measure(world, 'p1', {
       clicks: 5,
       measuredAt: new Date(Date.now() - 1000),
       performanceScore: 70,
       views: 50,
     });
-    world.measure('old', {
+    measure(world, 'old', {
       measuredAt: new Date(Date.now() - 3 * DAY),
       views: 999,
     });
-    world.measure('foreign', { organizationId: 'org-2', views: 999 });
+    measure(world, 'foreign', { organizationId: 'org-2', views: 999 });
 
     await report(world);
 
@@ -134,7 +143,7 @@ describe('the strategy report', () => {
   it('marks totals as sampled when there is more than it reads', async () => {
     const world = createAutopilotWorld();
     for (let index = 0; index < 251; index++)
-      world.measure(`p${index}`, { views: 1 });
+      measure(world, `p${index}`, { views: 1 });
 
     await report(world);
 
@@ -256,7 +265,8 @@ describe('best posting windows', () => {
   ) {
     for (let week = 0; week < weeks; week++) {
       const publishedAt = new Date(firstMs + week * 7 * DAY);
-      world.measure(
+      measure(
+        world,
         `${prefix}-${week}`,
         {
           engagementRate,
