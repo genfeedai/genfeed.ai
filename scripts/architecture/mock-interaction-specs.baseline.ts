@@ -89,7 +89,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/outreach-campaigns/services/outreach-campaign-target-operations.service.spec.ts',
   'apps/server/api/src/collections/prompts/services/prompt-transformation.service.spec.ts',
   'apps/server/api/src/collections/social-sources/services/social-sources.service.spec.ts',
-  'apps/server/api/src/collections/social-warmup-enrollments/services/social-warmup-enrollments.service.spec.ts',
   'apps/server/api/src/collections/source-posts/services/source-posts.service.spec.ts',
   'apps/server/api/src/collections/trends/services/modules/trend-fetch.service.spec.ts',
   'apps/server/api/src/collections/trends/services/modules/trend-video.service.spec.ts',
