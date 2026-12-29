@@ -1,463 +1,282 @@
+import { Writable } from 'node:stream';
 import { LoggerService } from '@libs/logger/logger.service';
-import { Test, type TestingModule } from '@nestjs/testing';
-import * as Sentry from '@sentry/nestjs';
-import type { Mock } from 'vitest';
-import type { Logger as winstonLogger } from 'winston';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createLogger, format, transports } from 'winston';
 
-vi.mock('@sentry/nestjs', () => ({ captureException: vi.fn() }));
+const sentry = vi.hoisted(() => ({
+  isDown: false,
+  reports: [] as { error: unknown; hint: Record<string, unknown> }[],
+}));
 
-/** Exposes the protected message formatter the log methods share. */
-class MessageFormatter extends LoggerService {
-  format(message: string, context?: Record<string, unknown>): string {
-    return this.formatMessage(message, context);
-  }
+vi.mock('@sentry/nestjs', () => ({
+  captureException: (error: unknown, hint: Record<string, unknown>) => {
+    if (sentry.isDown) throw new Error('Sentry is down');
+    sentry.reports.push({ error, hint });
+  },
+}));
+
+/** The lines a real winston logger writes, parsed back from its output. */
+let lines: Record<string, unknown>[];
+let service: LoggerService;
+
+function buildService(level = 'debug') {
+  const stream = new Writable({
+    write(chunk, _encoding, done) {
+      lines.push(JSON.parse(String(chunk)));
+      done();
+    },
+  });
+  return new LoggerService(
+    createLogger({
+      format: format.json(),
+      level,
+      transports: [new transports.Stream({ stream })],
+    }),
+  );
 }
 
-describe('LoggerService', () => {
-  let service: LoggerService;
-  let mockWinston: Record<
-    'debug' | 'error' | 'info' | 'isLevelEnabled' | 'warn',
-    Mock
-  >;
+beforeEach(() => {
+  lines = [];
+  sentry.isDown = false;
+  sentry.reports = [];
+  service = buildService();
+});
 
-  beforeEach(async () => {
-    mockWinston = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      info: vi.fn(),
-      isLevelEnabled: vi.fn(() => true),
-      warn: vi.fn(),
+describe('LoggerService lines', () => {
+  it.each([
+    ['log', 'info'],
+    ['warn', 'warn'],
+  ] as const)('%s writes the message and its context', (method, level) => {
+    service[method]('With context', { postId: 'post-1', service: 'posts' });
+    service[method]('Without context');
+    service[method]('Named by text', 'PostsService');
+    service[method]('Ignored context', 42);
+
+    expect(lines).toEqual([
+      { level, message: 'With context', postId: 'post-1', service: 'posts' },
+      { level, message: 'Without context' },
+      { level, message: 'Named by text', service: 'PostsService' },
+      { level, message: 'Ignored context' },
+    ]);
+  });
+
+  it.each(['debug', 'error'] as const)(
+    '%s puts the service and operation in front of the message',
+    (level) => {
+      const write = (message: string, context?: object) =>
+        level === 'debug'
+          ? service.debug(message, context)
+          : service.error(message, undefined, context);
+      write('Both', { operation: 'create', service: 'posts' });
+      write('Service', { service: 'posts' });
+      write('Operation', { operation: 'create' });
+      write('Other', { other: 'data' });
+      write('None');
+
+      expect(lines.map((line) => line.message)).toEqual([
+        '[posts.create] Both',
+        '[posts] Service',
+        '[create] Operation',
+        'Other',
+        'None',
+      ]);
+      expect(lines[3]).toEqual({ level, message: 'Other', other: 'data' });
+    },
+  );
+
+  it('spends nothing on a debug line no transport prints', () => {
+    let reads = 0;
+    const context = {
+      get service() {
+        reads += 1;
+        return 'posts';
+      },
     };
 
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        LoggerService,
-        {
-          provide: 'winston',
-          useValue: mockWinston,
-        },
-      ],
-    }).compile();
+    buildService('info').debug('Hidden', context);
 
-    service = module.get<LoggerService>(LoggerService);
+    expect(lines).toEqual([]);
+    expect(reads).toBe(0);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
+  it('keeps secrets out of the message and the context', () => {
+    service.log('Connected with access_token=raw-token', {
+      body: { credential: 'opaque', installKey: 'installation' },
+      nested: { oauthTokenSecret: 'raw-secret' },
+      platform: 'twitter',
+    });
+
+    expect(lines[0]).toMatchObject({
+      message: 'Connected with access_token=[REDACTED]',
+      nested: { oauthTokenSecret: '[REDACTED]' },
+      platform: 'twitter',
+    });
+    expect(JSON.stringify(lines)).not.toMatch(
+      /opaque|installation|raw-secret|raw-token/,
+    );
+  });
+});
+
+describe('LoggerService wide events', () => {
+  const event = {
+    duration_ms: 12,
+    kind: 'http',
+    method: 'GET',
+    outcome: 'success',
+    request_id: 'req-1',
+    route: '/v1/posts/:id',
+    service: 'api',
+    span_id: 'span-1',
+    status_code: 200,
+    timestamp: '2026-11-05T00:00:00.000Z',
+    trace_id: 'trace-1',
+  } as const;
+
+  it('writes the whole event as one line, without its secrets', () => {
+    service.wideEvent({ ...event, upstream: { apiKey: 'sk-live-123456' } });
+
+    expect(lines).toEqual([
+      {
+        ...event,
+        level: 'info',
+        message: 'GET /v1/posts/:id 200 12ms',
+        type: 'wide_event',
+        upstream: { apiKey: '[REDACTED]' },
+      },
+    ]);
   });
 
-  it('should have constructorName set', () => {
-    expect(service.constructorName).toBe('LoggerService');
+  it('writes a failure as an error', () => {
+    service.wideEvent({ ...event, outcome: 'error', status_code: 500 });
+
+    expect(lines.map((line) => line.level)).toEqual(['error']);
   });
+});
 
-  describe('log', () => {
-    it('keeps Desktop sync secrets out of the transport', () => {
-      service.log('check-in', {
-        body: { credential: 'opaque', installKey: 'installation' },
-      });
-      expect(JSON.stringify(mockWinston.info.mock.calls)).not.toMatch(
-        /opaque|installation/,
-      );
+describe('LoggerService errors', () => {
+  /** The `error` part of the one line written. */
+  const loggedError = () => {
+    expect(lines).toHaveLength(1);
+    return lines[0]?.error as Record<string, unknown>;
+  };
+
+  it('writes the name, message and stack of an error', () => {
+    service.error('Saving failed', new TypeError('No title'), { postId: '1' });
+
+    expect(lines[0]).toMatchObject({
+      level: 'error',
+      message: 'Saving failed',
+      postId: '1',
     });
-
-    it('should call winston.info with message and context', () => {
-      const message = 'Test log message';
-      const context = { service: 'test' };
-
-      service.log(message, context);
-
-      expect(mockWinston.info).toHaveBeenCalledWith(message, context);
-    });
-
-    it('should call winston.info with message only when no context', () => {
-      const message = 'Test log message';
-
-      service.log(message);
-
-      expect(mockWinston.info).toHaveBeenCalledWith(message, undefined);
-    });
-  });
-
-  describe('wideEvent', () => {
-    const event = {
-      duration_ms: 12,
-      kind: 'http',
-      method: 'GET',
-      outcome: 'success',
-      request_id: 'req-1',
-      route: '/v1/posts/:id',
-      service: 'api',
-      span_id: 'span-1',
-      status_code: 200,
-      timestamp: '2026-11-05T00:00:00.000Z',
-      trace_id: 'trace-1',
-    } as const;
-
-    it('emits the whole event as one record tagged as a wide event', () => {
-      service.wideEvent(event);
-
-      expect(mockWinston.info).toHaveBeenCalledOnce();
-      expect(mockWinston.info).toHaveBeenCalledWith(
-        'GET /v1/posts/:id 200 12ms',
-        { ...event, type: 'wide_event' },
-      );
-    });
-
-    it('emits failures at error level', () => {
-      service.wideEvent({ ...event, outcome: 'error', status_code: 500 });
-
-      expect(mockWinston.error).toHaveBeenCalledOnce();
-      expect(mockWinston.info).not.toHaveBeenCalled();
-    });
-
-    it('redacts secrets inside the event', () => {
-      service.wideEvent({ ...event, upstream: { apiKey: 'sk-live-123456' } });
-
-      expect(mockWinston.info).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({ upstream: { apiKey: '[REDACTED]' } }),
-      );
+    expect(loggedError()).toEqual({
+      message: 'No title',
+      name: 'TypeError',
+      stack: expect.stringContaining('TypeError: No title'),
     });
   });
 
-  describe('warn', () => {
-    it('should call winston.warn with message and context', () => {
-      const message = 'Test warning message';
-      const context = { service: 'test' };
+  it('accepts an error as the message, as Nest passes it on shutdown', () => {
+    service.error(new TypeError('Shutdown failed'));
 
-      service.warn(message, context);
+    expect(lines[0]?.message).toBe('Shutdown failed');
+    expect(loggedError()).toMatchObject({ name: 'TypeError' });
+  });
 
-      expect(mockWinston.warn).toHaveBeenCalledWith(message, context);
-    });
+  it('accepts an object as the message, without its secrets', () => {
+    service.error({ apiKey: 'raw-secret', message: 'Provider failed' });
 
-    it('should call winston.warn with message only when no context', () => {
-      const message = 'Test warning message';
-
-      service.warn(message);
-
-      expect(mockWinston.warn).toHaveBeenCalledWith(message, undefined);
+    expect(lines[0]?.message).toBe('Provider failed');
+    expect(loggedError()).toEqual({
+      apiKey: '[REDACTED]',
+      message: 'Provider failed',
     });
   });
 
-  describe('debug', () => {
-    it('does not redact or print a line no transport prints', () => {
-      mockWinston.isLevelEnabled.mockReturnValue(false);
+  it('writes a text trace as it is, and nothing when there is none', () => {
+    service.error('With trace', 'string trace');
+    service.error('Without trace');
 
-      service.debug('Hidden', { password: 'secret', service: 'x' });
+    expect(lines).toEqual([
+      { error: 'string trace', level: 'error', message: 'With trace' },
+      { level: 'error', message: 'Without trace' },
+    ]);
+  });
 
-      expect(mockWinston.isLevelEnabled).toHaveBeenCalledWith('debug');
-      expect(mockWinston.debug).not.toHaveBeenCalled();
+  it('writes what the provider answered', () => {
+    const refused = Object.assign(new Error('Request failed'), {
+      code: 401,
+      data: { title: 'Unauthorized' },
+      status: 401,
     });
 
-    it('should call winston.debug with formatted message and context', () => {
-      const message = 'Test debug message';
-      const context = { operation: 'test-op', service: 'test' };
+    service.error('Provider refused', refused);
 
-      service.debug(message, context);
-
-      expect(mockWinston.debug).toHaveBeenCalledWith(
-        '[test.test-op] Test debug message',
-        context,
-      );
-    });
-
-    it('should call winston.debug with original message when no service/operation', () => {
-      const message = 'Test debug message';
-      const context = { other: 'data' };
-
-      service.debug(message, context);
-
-      expect(mockWinston.debug).toHaveBeenCalledWith(message, context);
-    });
-
-    it('should call winston.debug with original message when no context', () => {
-      const message = 'Test debug message';
-
-      service.debug(message);
-
-      expect(mockWinston.debug).toHaveBeenCalledWith(message, undefined);
+    expect(loggedError()).toMatchObject({
+      code: 401,
+      data: { title: 'Unauthorized' },
+      status: 401,
     });
   });
 
-  describe('error', () => {
-    it('sends a logged server error to Sentry with X response details', () => {
-      const failure = Object.assign(new Error('Request failed with code 401'), {
-        code: 401,
-        data: { title: 'Unauthorized' },
-      });
+  it('writes the request and response of an HTTP client error, without secrets', () => {
+    const failed = Object.assign(new Error('Rejected api_key=raw-key'), {
+      code: 'ERR_BAD_REQUEST',
+      config: { headers: {}, method: 'get', url: 'https://api.example/things' },
+      isAxiosError: true,
+      response: {
+        data: { accessToken: 'raw-token' },
+        headers: {},
+        status: 404,
+      },
+      status: 404,
+    });
 
-      service.error('TwitterService getTrends failed', failure, {
-        service: 'TwitterService',
-      });
+    service.error('Failed with Bearer raw-bearer-token', failed);
 
-      expect(mockWinston.error).toHaveBeenCalledWith(
-        '[TwitterService] TwitterService getTrends failed',
-        expect.objectContaining({
-          error: expect.objectContaining({
-            code: 401,
-            data: { title: 'Unauthorized' },
-          }),
+    expect(lines[0]?.message).toBe('Failed with Bearer [REDACTED]');
+    expect(loggedError()).toEqual({
+      code: 'ERR_BAD_REQUEST',
+      message: 'Rejected api_key=[REDACTED]',
+      name: 'Error',
+      request: { method: 'get', url: 'https://api.example/things' },
+      response: { data: { accessToken: '[REDACTED]' }, status: 404 },
+      stack: expect.any(String),
+      status: 404,
+    });
+  });
+
+  it('writes an HTTP client error that never got an answer', () => {
+    const failed = Object.assign(new Error('Network down'), {
+      isAxiosError: true,
+    });
+
+    service.error('No answer', failed);
+
+    expect(loggedError()).toMatchObject({ message: 'Network down' });
+  });
+
+  it('reports an error to Sentry once, and still writes every line', () => {
+    const failure = new Error('Request failed with code 401');
+
+    service.error('getTrends failed', failure, { service: 'TwitterService' });
+    service.error('getTrends failed', failure, { service: 'TwitterService' });
+
+    expect(lines).toHaveLength(2);
+    expect(sentry.reports).toEqual([
+      {
+        error: failure,
+        hint: expect.objectContaining({
+          fingerprint: ['logger.error', 'getTrends failed'],
+          level: 'error',
         }),
-      );
-      expect(Sentry.captureException).toHaveBeenCalledWith(
-        failure,
-        expect.objectContaining({
-          fingerprint: ['logger.error', 'TwitterService getTrends failed'],
-        }),
-      );
-    });
-
-    it('should call winston.error with formatted message', () => {
-      const message = 'Test error message';
-      const trace = new Error('Test error');
-      const context = { operation: 'test-op', service: 'test' };
-
-      service.error(message, trace, context);
-
-      expect(mockWinston.error).toHaveBeenCalledWith(
-        '[test.test-op] Test error message',
-        expect.objectContaining({
-          error: expect.objectContaining({
-            stack: expect.stringContaining('Test error'),
-          }),
-          operation: 'test-op',
-          service: 'test',
-        }),
-      );
-    });
-
-    it('should call winston.error with original message when no service/operation', () => {
-      const message = 'Test error message';
-      const trace = new Error('Test error');
-      const context = { other: 'data' };
-
-      service.error(message, trace, context);
-
-      expect(mockWinston.error).toHaveBeenCalledWith(
-        message,
-        expect.objectContaining({
-          error: expect.objectContaining({
-            stack: expect.stringContaining('Test error'),
-          }),
-          other: 'data',
-        }),
-      );
-    });
-
-    it('should call winston.error with original message when no context', () => {
-      const message = 'Test error message';
-      const trace = new Error('Test error');
-
-      service.error(message, trace);
-
-      expect(mockWinston.error).toHaveBeenCalledWith(
-        message,
-        expect.objectContaining({
-          error: expect.objectContaining({
-            stack: expect.stringContaining('Test error'),
-          }),
-        }),
-      );
-    });
-
-    it('serializes an Error passed as the message by Nest lifecycle hooks', () => {
-      const lifecycleError = new TypeError('Shutdown failed');
-
-      service.error(lifecycleError);
-
-      expect(mockWinston.error).toHaveBeenCalledWith(
-        'Shutdown failed',
-        expect.objectContaining({
-          error: expect.objectContaining({
-            message: 'Shutdown failed',
-            name: 'TypeError',
-            stack: expect.stringContaining('Shutdown failed'),
-          }),
-        }),
-      );
-    });
-
-    it('redacts a structured message instead of throwing', () => {
-      service.error({ apiKey: 'raw-secret', message: 'Provider failed' });
-
-      expect(mockWinston.error).toHaveBeenCalledWith('Provider failed', {
-        error: { apiKey: '[REDACTED]', message: 'Provider failed' },
-      });
-    });
+      },
+    ]);
   });
 
-  describe('context normalization', () => {
-    it('wraps a string context into a service object', () => {
-      service.log('String context message', 'MyService');
+  it('writes the line when Sentry is down', () => {
+    sentry.isDown = true;
 
-      expect(mockWinston.info).toHaveBeenCalledWith('String context message', {
-        service: 'MyService',
-      });
-    });
-
-    it('drops non-object non-string contexts', () => {
-      service.warn('Numeric context message', 42);
-
-      expect(mockWinston.warn).toHaveBeenCalledWith(
-        'Numeric context message',
-        undefined,
-      );
-    });
-
-    it('redacts secrets from messages and nested context values', () => {
-      service.log('Connected with access_token=raw-token', {
-        nested: { oauthTokenSecret: 'raw-secret' },
-        platform: 'twitter',
-      });
-
-      expect(mockWinston.info).toHaveBeenCalledWith(
-        'Connected with access_token=[REDACTED]',
-        {
-          nested: { oauthTokenSecret: '[REDACTED]' },
-          platform: 'twitter',
-        },
-      );
-    });
-  });
-
-  describe('error serialization', () => {
-    it('passes non-Error traces through unchanged', () => {
-      service.error('Raw trace message', 'string trace');
-
-      expect(mockWinston.error).toHaveBeenCalledWith(
-        'Raw trace message',
-        expect.objectContaining({ error: 'string trace' }),
-      );
-    });
-
-    it('omits error data when no trace is provided', () => {
-      service.error('No trace message');
-
-      expect(mockWinston.error).toHaveBeenCalledWith('No trace message', {});
-    });
-
-    it('extracts non-enumerable axios error properties', () => {
-      const axiosError = new Error('Request failed') as Error & {
-        code?: string;
-        config?: { method?: string; url?: string };
-        isAxiosError?: boolean;
-        response?: { data?: unknown; status?: number };
-        status?: number;
-      };
-      axiosError.isAxiosError = true;
-      axiosError.status = 404;
-      axiosError.code = 'ERR_BAD_REQUEST';
-      axiosError.response = { data: { error: 'missing' }, status: 404 };
-      axiosError.config = { method: 'get', url: 'https://api.example/things' };
-
-      service.error('Axios failure', axiosError);
-
-      expect(mockWinston.error).toHaveBeenCalledWith(
-        'Axios failure',
-        expect.objectContaining({
-          error: expect.objectContaining({
-            code: 'ERR_BAD_REQUEST',
-            message: 'Request failed',
-            request: { method: 'get', url: 'https://api.example/things' },
-            response: { data: { error: 'missing' }, status: 404 },
-            status: 404,
-          }),
-        }),
-      );
-    });
-
-    it('serializes axios errors without response or config payloads', () => {
-      const axiosError = new Error('Network down') as Error & {
-        isAxiosError?: boolean;
-      };
-      axiosError.isAxiosError = true;
-
-      service.error('Axios network failure', axiosError);
-
-      expect(mockWinston.error).toHaveBeenCalledWith(
-        'Axios network failure',
-        expect.objectContaining({
-          error: expect.objectContaining({ message: 'Network down' }),
-        }),
-      );
-    });
-
-    it('redacts secrets from serialized errors and provider responses', () => {
-      const axiosError = new Error(
-        'Provider rejected api_key=raw-provider-key',
-      ) as Error & {
-        isAxiosError?: boolean;
-        response?: { data?: unknown; status?: number };
-      };
-      axiosError.isAxiosError = true;
-      axiosError.response = {
-        data: { accessToken: 'raw-access-token' },
-        status: 401,
-      };
-
-      service.error('OAuth failed with Bearer raw-bearer-token', axiosError);
-
-      expect(mockWinston.error).toHaveBeenCalledWith(
-        'OAuth failed with Bearer [REDACTED]',
-        expect.objectContaining({
-          error: expect.objectContaining({
-            message: 'Provider rejected api_key=[REDACTED]',
-            response: {
-              data: { accessToken: '[REDACTED]' },
-              status: 401,
-            },
-          }),
-        }),
-      );
-    });
-  });
-
-  describe('formatMessage', () => {
-    // formatMessage never writes, so no winston transport is needed.
-    const formatter = new MessageFormatter({} as winstonLogger);
-
-    it('should format message with service and operation', () => {
-      const message = 'Test message';
-      const context = { operation: 'test-op', service: 'test' };
-
-      const result = formatter.format(message, context);
-
-      expect(result).toBe('[test.test-op] Test message');
-    });
-
-    it('should format message with service only', () => {
-      const message = 'Test message';
-      const context = { service: 'test' };
-
-      const result = formatter.format(message, context);
-
-      expect(result).toBe('[test] Test message');
-    });
-
-    it('should format message with operation only', () => {
-      const message = 'Test message';
-      const context = { operation: 'test-op' };
-
-      const result = formatter.format(message, context);
-
-      expect(result).toBe('[test-op] Test message');
-    });
-
-    it('should return original message when no service or operation', () => {
-      const message = 'Test message';
-      const context = { other: 'data' };
-
-      const result = formatter.format(message, context);
-
-      expect(result).toBe('Test message');
-    });
-
-    it('should return original message when no context', () => {
-      const message = 'Test message';
-
-      const result = formatter.format(message);
-
-      expect(result).toBe('Test message');
-    });
+    expect(() => service.error('Failed', new Error('x'))).not.toThrow();
+    expect(lines).toHaveLength(1);
   });
 });

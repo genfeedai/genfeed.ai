@@ -1,225 +1,154 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { performanceCommand } from '../../src/commands/performance';
-import { NoBrandError } from '../../src/utils/errors';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type ApiRequest, reply, resource, serveApi } from '../support/fake-api';
+import { runGf, saveProfile } from '../support/run-gf';
 
-const {
-  mockGetActiveBrand,
-  mockGetPromptPerformance,
-  mockGetTopPerformers,
-  mockGetWeeklySummary,
-  mockHandleError,
-  mockPrintJson,
-  mockRequireAuth,
-} = vi.hoisted(() => ({
-  mockGetActiveBrand: vi.fn(),
-  mockGetPromptPerformance: vi.fn(),
-  mockGetTopPerformers: vi.fn(),
-  mockGetWeeklySummary: vi.fn(),
-  mockHandleError: vi.fn((error: unknown) => {
-    throw error;
-  }),
-  mockPrintJson: vi.fn(),
-  mockRequireAuth: vi.fn(),
-}));
-
-vi.mock('ora', () => {
-  const spinner = {
-    fail: vi.fn(),
-    start: () => spinner,
-    stop: vi.fn(),
-  };
-  return { default: () => spinner };
-});
-
-vi.mock('../../src/api/performance', () => ({
-  getPromptPerformance: (params: unknown) => mockGetPromptPerformance(params),
-  getTopPerformers: (params: unknown) => mockGetTopPerformers(params),
-  getWeeklySummary: (params: unknown) => mockGetWeeklySummary(params),
-}));
-
-vi.mock('../../src/api/client', () => ({
-  requireAuth: () => mockRequireAuth(),
-}));
-
-vi.mock('../../src/config/store', () => ({
-  getActiveBrand: () => mockGetActiveBrand(),
-}));
-
-vi.mock('../../src/ui/theme', () => ({
-  formatHeader: (value: string) => value,
-  formatLabel: (label: string, value: string) => `${label}: ${value}`,
-  print: vi.fn(),
-  printJson: (value: unknown) => mockPrintJson(value),
-}));
-
-vi.mock('../../src/utils/errors', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/utils/errors')>();
-  return {
-    ...actual,
-    handleError: (error: unknown) => mockHandleError(error),
-  };
-});
-
-const weeklySummary = {
+const post = {
+  comments: 0,
+  description: '',
+  engagementRate: 4.2,
+  likes: 34,
+  platform: 'twitter',
+  postId: 'post-1',
+  saves: 0,
+  shares: 5,
+  title: 'Post one',
+  views: 1200,
+};
+const weekly = {
   avgEngagementByContentType: [],
-  avgEngagementByPlatform: [],
-  bestPostingTimes: [],
-  topHooks: [],
-  topPerformers: [],
+  avgEngagementByPlatform: [{ avgEngagementRate: 3.1, platform: 'linkedin', totalPosts: 7 }],
+  bestPostingTimes: [{ avgEngagementRate: 6, hour: 9, postCount: 3 }],
+  topHooks: ['Nobody tells you this'],
+  topPerformers: [post],
   weekOverWeekTrend: {
     currentEngagement: 3.6,
-    direction: 'up' as const,
+    direction: 'up',
     percentageChange: 12.5,
     previousEngagement: 3.2,
   },
-  worstPerformers: [],
+  worstPerformers: [{ ...post, engagementRate: 0.1, postId: 'post-2', title: '' }],
+};
+const prompt = {
+  avgEngagementRate: 5.5,
+  promptSnippet: `Behind the scenes of ${'x'.repeat(60)}`,
+  totalPosts: 4,
+  totalViews: 900,
 };
 
-describe('performance command', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockRequireAuth.mockResolvedValue('api-key');
-    mockGetActiveBrand.mockResolvedValue('brand-active');
-    mockGetWeeklySummary.mockResolvedValue(weeklySummary);
-    mockGetTopPerformers.mockResolvedValue([]);
-    mockGetPromptPerformance.mockResolvedValue([]);
+describe('gf performance', () => {
+  let requests: ApiRequest[];
+  let posts: unknown[];
+  let prompts: unknown[];
+
+  beforeEach(async () => {
+    posts = [post];
+    prompts = [prompt];
+    await saveProfile({ activeBrand: 'brand-active' });
+    // Like the real endpoints, a request without a brand is refused.
+    ({ requests } = serveApi(({ path, query }) => {
+      if (!query.brandId) return reply({ message: 'brandId is required' }, { status: 400 });
+      if (path === '/content-performance/summary/weekly') {
+        return reply({ data: resource('weekly-summary', { id: query.brandId, ...weekly }) });
+      }
+      if (path === '/content-performance/summary/top-performers') return reply(posts);
+      if (path === '/content-performance/summary/prompt-performance') return reply(prompts);
+      return undefined;
+    }));
   });
 
-  describe('weekly', () => {
-    it('sends the active brand as brandId with renamed range and count params', async () => {
-      await performanceCommand.parseAsync(
-        [
-          'weekly',
-          '--top',
-          '12',
-          '--worst',
-          '8',
-          '--start',
-          '2026-01-01',
-          '--end',
-          '2026-01-07',
-          '--json',
-        ],
-        { from: 'user' }
-      );
-
-      expect(mockGetWeeklySummary).toHaveBeenCalledWith({
-        brandId: 'brand-active',
-        endDate: '2026-01-07',
-        startDate: '2026-01-01',
-        topN: 12,
-        worstN: 8,
-      });
-    });
-
-    it('prefers the --brand flag over the active brand', async () => {
-      await performanceCommand.parseAsync(['weekly', '--brand', 'brand-flag', '--json'], {
-        from: 'user',
-      });
-
-      expect(mockGetWeeklySummary).toHaveBeenCalledWith(
-        expect.objectContaining({ brandId: 'brand-flag' })
-      );
-    });
-
-    it('fails with NoBrandError before requesting when no brand is resolvable', async () => {
-      mockGetActiveBrand.mockResolvedValue(undefined);
-
-      await expect(
-        performanceCommand.parseAsync(['weekly', '--json'], { from: 'user' })
-      ).rejects.toBeInstanceOf(NoBrandError);
-
-      expect(mockGetWeeklySummary).not.toHaveBeenCalled();
-      expect(mockHandleError).toHaveBeenCalled();
-    });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
-  describe('top', () => {
-    it('sends brandId and limit', async () => {
-      await performanceCommand.parseAsync(
-        ['top', '--limit', '3', '--start', '2026-01-01', '--json'],
-        { from: 'user' }
-      );
+  it.each(['weekly', 'top', 'prompts'])(
+    '%s stops before asking the API when no brand is chosen',
+    async (command) => {
+      await saveProfile({});
 
-      expect(mockGetTopPerformers).toHaveBeenCalledWith({
-        brandId: 'brand-active',
-        endDate: undefined,
-        limit: 3,
-        startDate: '2026-01-01',
-      });
-    });
+      const run = await runGf('performance', command, '--json');
 
-    it('prints the array payload as JSON', async () => {
-      const items = [
-        {
-          comments: 0,
-          description: '',
-          engagementRate: 4.2,
-          likes: 34,
-          platform: 'twitter',
-          postId: 'post-1',
-          saves: 0,
-          shares: 5,
-          title: 'Post one',
-          views: 1200,
-        },
-      ];
-      mockGetTopPerformers.mockResolvedValue(items);
+      expect(run).toMatchObject({ exitCode: 1, stdout: '' });
+      expect(run.stderr).toContain('No brand selected');
+      expect(run.stderr).toContain('gf brand use');
+      expect(requests).toEqual([]);
+    }
+  );
 
-      await performanceCommand.parseAsync(['top', '--json'], { from: 'user' });
+  it.each(['weekly', 'top', 'prompts'])(
+    '%s prefers --brand over the chosen one',
+    async (command) => {
+      await runGf('performance', command, '--json');
+      await runGf('performance', command, '--brand', 'brand-flag', '--json');
 
-      expect(mockPrintJson).toHaveBeenCalledWith(items);
-    });
+      expect(requests.map(({ query }) => query.brandId)).toEqual(['brand-active', 'brand-flag']);
+    }
+  );
 
-    it('fails with NoBrandError before requesting when no brand is resolvable', async () => {
-      mockGetActiveBrand.mockResolvedValue(undefined);
+  it('weekly asks for the period and the number of posts typed', async () => {
+    const period = ['--start', '2026-01-01', '--end', '2026-01-07'];
+    await runGf('performance', 'weekly', '--top', '12', '--worst', '8', ...period);
 
-      await expect(
-        performanceCommand.parseAsync(['top', '--json'], { from: 'user' })
-      ).rejects.toBeInstanceOf(NoBrandError);
-
-      expect(mockGetTopPerformers).not.toHaveBeenCalled();
+    expect(requests[0].query).toEqual({
+      brandId: 'brand-active',
+      endDate: '2026-01-07',
+      startDate: '2026-01-01',
+      topN: '12',
+      worstN: '8',
     });
   });
 
-  describe('prompts', () => {
-    it('sends brandId and the renamed date range', async () => {
-      await performanceCommand.parseAsync(
-        ['prompts', '--start', '2026-01-01', '--end', '2026-01-07', '--json'],
-        { from: 'user' }
-      );
+  it('weekly prints the trend, the posts, the platforms, the hours and the hooks', async () => {
+    const { stdout } = await runGf('performance', 'weekly');
 
-      expect(mockGetPromptPerformance).toHaveBeenCalledWith({
-        brandId: 'brand-active',
-        endDate: '2026-01-07',
-        startDate: '2026-01-01',
-      });
+    expect(stdout).toMatch(/Trend.*up 12\.50%/);
+    expect(stdout).toMatch(/Avg Engagement Rate.*3\.60%/);
+    expect(stdout).toMatch(/Previous Week.*3\.20%/);
+    expect(stdout).toMatch(/Top Performers:\s+Post one 4\.20%/);
+    expect(stdout).toContain('twitter | 1200 views | 34 likes | 5 shares');
+    expect(stdout).toMatch(/Needs Improvement:\s+post-2 0\.10%/);
+    expect(stdout).toContain('linkedin 3.10% (7 posts)');
+    expect(stdout).toContain('09:00 6.00% (3 posts)');
+    expect(stdout).toContain('Nobody tells you this');
+  });
+
+  it('top asks for the limit and prints a ranking', async () => {
+    const { stdout } = await runGf('performance', 'top', '--limit', '3', '--start', '2026-01-01');
+
+    expect(requests[0].query).toEqual({
+      brandId: 'brand-active',
+      limit: '3',
+      startDate: '2026-01-01',
     });
+    expect(stdout).toContain('1. Post one 4.20%');
+  });
 
-    it('prints the array payload as JSON', async () => {
-      const prompts = [
-        {
-          avgEngagementRate: 5.5,
-          promptSnippet: 'Behind the scenes of',
-          totalPosts: 4,
-          totalViews: 900,
-        },
-      ];
-      mockGetPromptPerformance.mockResolvedValue(prompts);
+  it('prompts asks for the period and shortens long prompts', async () => {
+    const period = ['--start', '2026-01-01', '--end', '2026-01-07'];
+    const { stdout } = await runGf('performance', 'prompts', ...period);
 
-      await performanceCommand.parseAsync(['prompts', '--json'], { from: 'user' });
-
-      expect(mockPrintJson).toHaveBeenCalledWith(prompts);
+    expect(requests[0].query).toEqual({
+      brandId: 'brand-active',
+      endDate: '2026-01-07',
+      startDate: '2026-01-01',
     });
+    expect(stdout).toContain(`${prompt.promptSnippet.slice(0, 60)}...\n`);
+    expect(stdout).toContain('4 posts | 900 views | avg engagement: 5.50%');
+  });
 
-    it('fails with NoBrandError before requesting when no brand is resolvable', async () => {
-      mockGetActiveBrand.mockResolvedValue(undefined);
+  it('prints what the API returned as JSON', async () => {
+    expect(JSON.parse((await runGf('performance', 'weekly', '--json')).stdout)).toMatchObject(
+      weekly
+    );
+    expect(JSON.parse((await runGf('performance', 'top', '--json')).stdout)).toEqual(posts);
+    expect(JSON.parse((await runGf('performance', 'prompts', '--json')).stdout)).toEqual(prompts);
+  });
 
-      await expect(
-        performanceCommand.parseAsync(['prompts', '--json'], { from: 'user' })
-      ).rejects.toBeInstanceOf(NoBrandError);
+  it('says so when there is nothing to show', async () => {
+    posts = [];
+    prompts = [];
 
-      expect(mockGetPromptPerformance).not.toHaveBeenCalled();
-    });
+    expect((await runGf('performance', 'top')).stdout).toContain('No performance data');
+    expect((await runGf('performance', 'prompts')).stdout).toContain('No prompt performance data');
   });
 });

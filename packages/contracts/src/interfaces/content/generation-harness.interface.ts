@@ -121,7 +121,9 @@ export interface GenerationHarnessReceipt {
   /**
    * The free checks run on a finished video (#12701): decode, black frames,
    * freezes, bars or gutters, and the last frame against the requested end
-   * frame. Advisory: nothing is rendered again on its own.
+   * frame. Written when a post with the video is scheduled or sent for
+   * approval; absent on a video that was never in such a post. Advisory:
+   * nothing is rendered again on its own.
    */
   judge?: GenerationJudgeVerdict;
   /**
