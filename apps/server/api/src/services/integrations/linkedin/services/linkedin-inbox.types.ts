@@ -13,6 +13,12 @@ export type LinkedInInboxComment = {
   authorName?: string;
 };
 
+export type LinkedInInboxCommentPage = {
+  comments: LinkedInInboxComment[];
+  /** Where the next page starts; absent once LinkedIn has no more comments. */
+  nextStart?: number;
+};
+
 type LinkedInInboxDmThread = {
   conversationId: string;
   participantExternalId?: string;

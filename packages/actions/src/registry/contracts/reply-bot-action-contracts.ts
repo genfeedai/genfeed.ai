@@ -78,6 +78,7 @@ const CONTENT_STATE_PROPERTIES = {
   organizationId: STRING_SCHEMA,
   replyContentId: STRING_SCHEMA,
   replyContentUrl: STRING_SCHEMA,
+  socialMessageId: STRING_SCHEMA,
   replySent: BOOLEAN_SCHEMA,
   replyText: STRING_SCHEMA,
   reviewNote: STRING_SCHEMA,

@@ -1,6 +1,7 @@
 import type {
   LinkedInCommentsResponse,
   LinkedInInboxComment,
+  LinkedInInboxCommentPage,
 } from '@api/services/integrations/linkedin/services/linkedin-inbox.types';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -45,7 +46,7 @@ export class LinkedInCommentsService {
   ) {}
 
   /**
-   * List comments on one published LinkedIn share/UGC post.
+   * List one page of comments on a published LinkedIn share/UGC post.
    * Replies keep the top-level comment id as their thread id.
    * @param credentialId - which connected LinkedIn account this runs as. A brand
    *   may hold several; without an id this falls back to its oldest one.
@@ -56,7 +57,7 @@ export class LinkedInCommentsService {
     postUrn: string,
     options: { limit?: number; start?: number } = {},
     credentialId?: string,
-  ): Promise<LinkedInInboxComment[]> {
+  ): Promise<LinkedInInboxCommentPage> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
@@ -82,7 +83,8 @@ export class LinkedInCommentsService {
         ),
       );
 
-      const comments = (response.data.elements ?? []).flatMap((element) => {
+      const elements = response.data.elements ?? [];
+      const comments = elements.flatMap((element) => {
         const commentId = element.id ?? element.$URN;
         const text = element.message?.text;
         if (!commentId || !text) {
@@ -115,7 +117,14 @@ export class LinkedInCommentsService {
         start,
       });
 
-      return comments;
+      // Comments without text are dropped above but still take up a position. A
+      // page with fewer elements than requested is the last one.
+      return {
+        comments,
+        ...(elements.length < count
+          ? {}
+          : { nextStart: start + elements.length }),
+      };
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
       throw error;
