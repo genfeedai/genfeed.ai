@@ -1239,7 +1239,7 @@ export const adminCommand = new Command('admin')
   .addCommand(
     new Command('output-quality')
       .description(
-        'Show how often results are approved without edits, made again, or failed by the automatic check'
+        'Show how often results are approved without edits, made again, or failed by the quality check'
       )
       .option('--days <days>', 'How many days back to include (1-90)', '28')
       .option('--json', 'Output as JSON')
