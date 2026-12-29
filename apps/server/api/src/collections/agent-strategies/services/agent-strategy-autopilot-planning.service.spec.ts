@@ -37,8 +37,7 @@ async function plan(world: World, isRefresh = false) {
   return world.opportunities();
 }
 
-const refs = (rows: { sourceRef?: unknown }[]) =>
-  rows.map((row) => row.sourceRef);
+const refs = (rows: Row[]) => rows.map((row) => row.sourceRef);
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
