@@ -23,20 +23,6 @@ import { useMobileAuth } from '@/contexts/auth-context';
 import { useMobileTheme } from '@/contexts/theme-context';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
 
-/** Google's own button colours. Its branding rules do not allow ours. */
-const GOOGLE_BUTTON = {
-  dark: {
-    backgroundColor: '#131314',
-    borderColor: '#8E918F',
-    color: '#E3E3E3',
-  },
-  light: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#747775',
-    color: '#1F1F1F',
-  },
-} as const;
-
 type Method = 'apple' | 'email' | 'google';
 
 export default function Login() {
@@ -77,8 +63,6 @@ export default function Login() {
       setBusy(null);
     }
   }
-
-  const google = GOOGLE_BUTTON[resolvedTheme];
 
   return (
     <SafeAreaView style={styles.container}>
@@ -125,27 +109,20 @@ export default function Login() {
           accessibilityRole="button"
           disabled={busy !== null || !isLoaded}
           onPress={() => void run('google', signInWithGoogle)}
-          style={[
-            styles.googleButton,
-            {
-              backgroundColor: google.backgroundColor,
-              borderColor: google.borderColor,
-            },
-          ]}
+          style={styles.googleButton}
         >
           {busy === 'google' ? (
-            <ActivityIndicator color={google.color} size="small" />
+            <ActivityIndicator
+              color={colors.googleButtonForeground}
+              size="small"
+            />
           ) : (
             <>
               <Image
                 source={require('../../assets/images/google-g.svg')}
                 style={{ height: 18, width: 18 }}
               />
-              <Text
-                style={{ color: google.color, fontSize: 19, fontWeight: '500' }}
-              >
-                Continue with Google
-              </Text>
+              <Text style={styles.googleLabel}>Continue with Google</Text>
             </>
           )}
         </Pressable>
@@ -215,12 +192,19 @@ const createStyles = (colors: NativeThemeColors) =>
     },
     googleButton: {
       alignItems: 'center',
+      backgroundColor: colors.googleButton,
+      borderColor: colors.googleButtonBorder,
       borderRadius: borderRadius.xxl,
       borderWidth: 1,
       flexDirection: 'row',
       gap: 12,
       height: 50,
       justifyContent: 'center',
+    },
+    googleLabel: {
+      color: colors.googleButtonForeground,
+      fontSize: 19,
+      fontWeight: '500',
     },
     input: {
       backgroundColor: colors.bgTertiary,
