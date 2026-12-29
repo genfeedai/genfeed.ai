@@ -758,8 +758,8 @@
     "useAsReference": "Als Referenz nutzen",
     "reference": "Referenz",
     "analyze": "Analysieren",
-    "ownPost": "Dein Beitrag",
-    "outlierPost": "Ausreißer-Beitrag",
+    "ownPosts": "Deine besten Beiträge",
+    "outlierPosts": "Andere Creator, weit über ihren üblichen Aufrufen",
     "emptyTitle": "Noch nichts, woraus sich lernen lässt",
     "emptyBody": "Keiner deiner Beiträge der letzten {days} Tage passt, und die Ausreißer-Bibliothek hat dazu nichts.",
     "continueWithout": "Ohne Referenz fortfahren"

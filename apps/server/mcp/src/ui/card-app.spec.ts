@@ -2770,6 +2770,127 @@ describe('follow-up feedback on a summary card', () => {
   });
 });
 
+describe('a list of posts opened after its links expired', () => {
+  const signed = (path: string, expires: number) =>
+    `https://cdn.genfeed.ai/ingredients/${path}?Expires=${expires}`;
+  const show = (expires: number): AgentUiAction => ({
+    id: `what-worked-${expires}`,
+    items: [
+      {
+        author: {
+          avatarUrl: signed('social-avatars/own', expires),
+          handle: 'glow',
+        },
+        id: 'post-1',
+        media: {
+          ingredientId: 'ing-1',
+          kind: 'video',
+          url: signed('videos/reel', expires),
+        },
+        platform: 'instagram',
+        source: 'own',
+        title: 'Padel reel',
+        views: 1552,
+      },
+      {
+        author: { handle: 'creator' },
+        id: 'out-7',
+        multiple: 8.4,
+        platform: 'tiktok',
+        source: 'outlier',
+        title: 'Morning routine',
+      },
+    ],
+    periodDays: 30,
+    title: 'What worked',
+    type: 'what_worked_card',
+  });
+  const now = () => Math.floor(Date.now() / 1000);
+  const toolResult = (action: AgentUiAction, isSeparate = false) => {
+    const view = buildCardView('get_what_worked', {}, [action], {
+      brandId: 'brand-1',
+    });
+    return {
+      ...(isSeparate ? { _meta: { [SEPARATE_TOOLS_META_KEY]: true } } : {}),
+      structuredContent: {
+        genfeedCards: {
+          ...view,
+          cards: view?.cards.map((card) => ({
+            ...card,
+            organization: 'org-b',
+          })),
+        },
+      },
+    };
+  };
+  const video = () =>
+    document.querySelector('[data-testid="listed-post"] video');
+
+  it('reads the posts again once and shows the freshly signed video', async () => {
+    message('ui/notifications/tool-result', toolResult(show(now() - 60)));
+    await vi.advanceTimersByTimeAsync(0);
+    const [call, ...more] = hostCalls('tools/call');
+    expect(more).toHaveLength(0);
+    expect(call?.params).toEqual({
+      arguments: {
+        action: 'worked',
+        input: { brandId: 'brand-1' },
+        organization: 'org-b',
+      },
+      name: 'get_insights',
+    });
+
+    const later = now() + 900;
+    reply(call?.id, toolResult(show(later)));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(video()?.getAttribute('src')).toBe(signed('videos/reel', later));
+    video()?.dispatchEvent(new Event('error'));
+    await vi.advanceTimersByTimeAsync(10);
+    expect(video()).toBeNull();
+    expect(hostCalls('tools/call')).toHaveLength(1);
+  });
+
+  it('reads nothing again while the links still work', async () => {
+    message('ui/notifications/tool-result', toolResult(show(now() + 900)));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(video()).not.toBeNull();
+    expect(hostCalls('tools/call')).toHaveLength(0);
+  });
+
+  it('keeps the posts readable when they cannot be read again', async () => {
+    message('ui/notifications/tool-result', toolResult(show(now() - 60)));
+    await vi.advanceTimersByTimeAsync(0);
+    reply(hostCalls('tools/call')[0]?.id, { message: 'Refused' }, true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.body.textContent).toContain('Padel reel');
+    expect(hostCalls('tools/call')).toHaveLength(1);
+  });
+
+  it('calls the separate tool where operations have their own names', async () => {
+    message('ui/notifications/tool-result', toolResult(show(now() - 60), true));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(hostCalls('tools/call')[0]?.params).toEqual({
+      arguments: { brandId: 'brand-1', organization: 'org-b' },
+      name: 'get_what_worked',
+    });
+  });
+
+  it('puts the posts of others under their own heading', () => {
+    message('ui/notifications/tool-result', toolResult(show(now() + 900)));
+    const sections = [...document.querySelectorAll('section')].filter(
+      (section) => section.querySelector('[data-testid="listed-post"]'),
+    );
+    expect(
+      sections.map((section) => section.querySelector('h3')?.textContent),
+    ).toEqual([
+      'Your best posts, last 30 days',
+      'Other creators, far above their usual views',
+    ]);
+    expect(sections[0].textContent).toContain('Padel reel');
+    expect(sections[1].textContent).toContain('Morning routine');
+  });
+});
+
 describe('an outlier shown as a post', () => {
   const coverUrl = 'https://p16-sign.tiktokcdn.com/cover.jpeg';
   const cover = () =>

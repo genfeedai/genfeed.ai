@@ -758,8 +758,8 @@
     "useAsReference": "Usar como referencia",
     "reference": "Referencia",
     "analyze": "Analizar",
-    "ownPost": "Tu publicación",
-    "outlierPost": "Publicación atípica",
+    "ownPosts": "Tus mejores publicaciones",
+    "outlierPosts": "Otros creadores, muy por encima de sus vistas habituales",
     "emptyTitle": "Aún no hay nada de lo que aprender",
     "emptyBody": "Ninguna de tus publicaciones de los últimos {days} días coincide y la biblioteca de atípicas no tiene nada al respecto.",
     "continueWithout": "Continuar sin referencia"

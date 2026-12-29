@@ -129,8 +129,8 @@ function figures(card: McpCard): string[] {
 
 /** A listed post, story or review item: who, what, its numbers and its link. */
 function postLines(card: McpCard, restore: (value: string) => string) {
-  return (card.posts ?? []).map((post) => {
-    const { account } = post;
+  return (card.posts ?? []).map((post, index, posts) => {
+    const { account, group } = post;
     const head = [
       account?.name || account?.handle,
       account ? channelLabel(account.platform) : '',
@@ -142,6 +142,7 @@ function postLines(card: McpCard, restore: (value: string) => string) {
       ...post.stats.map(({ label, value }) => `${value} ${label}`),
     ].filter(Boolean);
     return [
+      ...(group && group !== posts[index - 1]?.group ? [`${group}:`] : []),
       `- ${indent(restore(post.text))}`,
       ...[
         head.join(' · '),

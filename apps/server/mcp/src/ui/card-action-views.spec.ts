@@ -467,7 +467,7 @@ describe('cards the app already builds, shown over MCP', () => {
           platform: 'instagram',
         },
         cover: { kind: 'video', url: 'https://cdn.genfeed.ai/reel.mp4' },
-        details: ['Your post'],
+        group: 'Your best posts, last 30 days',
         linkLabel: 'Open the post by Glow Studio on Instagram',
         text: 'Three-step skincare reel',
         url: 'https://www.instagram.com/reel/abc',
@@ -487,7 +487,7 @@ describe('cards the app already builds, shown over MCP', () => {
         },
       ]);
       expect(own.multiple).toBeUndefined();
-      expect(outlier.details).toBeUndefined();
+      expect(outlier.group).toBe('Other creators, far above their usual views');
       expect(outlier.multiple).toEqual({ tone: 'info', value: '8.4x' });
       // An outlier shows the platform's cover picture, linked and not copied.
       expect(outlier.cover).toEqual({
@@ -497,6 +497,16 @@ describe('cards the app already builds, shown over MCP', () => {
       expect(outlier.actions?.[0]).toMatchObject({
         prompt: expect.stringContaining('the outlier post out-7'),
       });
+    });
+
+    it('keeps the read behind the list, so its links can be signed again', () => {
+      const input = { brandId: 'brand-1', format: 'video', periodDays: 30 };
+      const view = buildCardView('get_what_worked', {}, [whatWorked], {
+        ...input,
+        organization: 'org-b',
+      });
+
+      expect(view?.cards[0].reread).toEqual({ action: 'worked', input });
     });
 
     it('shows a real zero and leaves out a count the platform did not report', () => {

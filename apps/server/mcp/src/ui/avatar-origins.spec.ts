@@ -6,6 +6,7 @@ describe('account avatar origins', () => {
     'https://media.licdn.com/profile.jpg',
     'https://scontent.fmla1.fbcdn.net/avatar.jpg',
     'https://p16.tiktokcdn.com/avatar.jpg',
+    'https://p16-common-sign.tiktokcdn-eu.com/cover.image',
   ])('allows public social profile images: %s', (url) => {
     expect(isAccountAvatarOrigin(new URL(url))).toBe(true);
   });

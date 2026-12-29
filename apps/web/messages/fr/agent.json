@@ -758,8 +758,8 @@
     "useAsReference": "Utiliser comme référence",
     "reference": "Référence",
     "analyze": "Analyser",
-    "ownPost": "Votre publication",
-    "outlierPost": "Publication hors norme",
+    "ownPosts": "Vos meilleures publications",
+    "outlierPosts": "Autres créateurs, bien au-dessus de leurs vues habituelles",
     "emptyTitle": "Rien à en tirer pour l'instant",
     "emptyBody": "Aucune de vos publications des {days} derniers jours ne correspond, et la bibliothèque des publications hors norme n'a rien à ce sujet.",
     "continueWithout": "Continuer sans référence"

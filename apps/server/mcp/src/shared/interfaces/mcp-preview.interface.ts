@@ -116,6 +116,8 @@ export interface PostListProps {
   onResize(): void;
   origins: readonly string[];
   posts: McpCardPost[];
+  /** Reads the posts again for fresh picture links; absent when they cannot be. */
+  onReread?(): Promise<McpCardPost[]>;
   /** The control that opens a post, drawn by the card so it goes through the host. */
   renderLink(url: string, label: string): ReactNode;
 }
