@@ -200,6 +200,27 @@ describe('FFmpegTransformService', () => {
     });
   });
 
+  describe('trimVideoToDuration', () => {
+    it('reports encoding progress to the caller', async () => {
+      const progress = { percent: 50 };
+      mockCore.executeFFmpeg.mockImplementation(
+        async (_args: string[], report?: (value: unknown) => void) =>
+          report?.(progress),
+      );
+      const received: unknown[] = [];
+
+      await service.trimVideoToDuration(
+        '/in/video.mp4',
+        '/out/clip.mp4',
+        15,
+        59,
+        (value) => received.push(value),
+      );
+
+      expect(received).toEqual([progress]);
+    });
+  });
+
   describe('compressVideo', () => {
     it('should return output path on success', async () => {
       const result = await service.compressVideo(

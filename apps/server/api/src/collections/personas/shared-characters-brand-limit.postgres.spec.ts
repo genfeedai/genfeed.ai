@@ -561,8 +561,9 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
     }).compile();
     app = module.createNestApplication();
     await app.init();
-    personas = new PersonasService(db, logger, new PersonaGrantReadService(db));
-    elements = new LibraryElementsService(db, personas);
+    const grants = new PersonaGrantReadService(db);
+    personas = new PersonasService(db, logger, grants);
+    elements = new LibraryElementsService(db, personas, grants);
   });
 
   beforeEach(() => {

@@ -2,7 +2,13 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { VideoProcessor } from '@files/processors/video.processor';
+import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import { FFmpegTransformService } from '@files/services/ffmpeg/services/ffmpeg-transform.service';
+import type { FFmpegProgress } from '@files/shared/interfaces/ffmpeg.interfaces';
+import { FILE_JOB_TYPES } from '@genfeedai/contracts/queue';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import type { Job } from 'bullmq';
 
 /** The real encoder, skipped where neither ffmpeg nor ffprobe is on the PATH. */
 function isOnPath(binary: string): boolean {
@@ -126,4 +132,66 @@ describeRealFFmpeg('FFmpegTransformService trim with real FFmpeg', () => {
     expect(firstFrameColor(output)[0]).toBeGreaterThan(190);
     expect(durationSeconds(output)).toBeLessThan(1.1);
   });
+
+  it.each([FILE_JOB_TYPES.TRIM_VIDEO, FILE_JOB_TYPES.CLIP_TRIM])(
+    'delivers exactly the seconds a %s job asks for',
+    async (name) => {
+      const uploaded = path.join(dir, `${name}.mp4`);
+      const emitProgress = vi.fn(async () => undefined);
+      const core = {
+        cleanupTempFiles: async () => undefined,
+        executeFFmpeg: async (
+          args: string[],
+          onProgress?: (progress: FFmpegProgress) => void,
+        ) => {
+          encode(args);
+          onProgress?.({ percent: 50 } as FFmpegProgress);
+        },
+        getTempPath: () => dir,
+        removeTempDir: async () => undefined,
+      };
+      const processor = new VideoProcessor(
+        new FFmpegService(
+          core as never,
+          new FFmpegTransformService(core as never),
+          {} as never,
+          {} as never,
+        ),
+        {} as never,
+        {} as never,
+        {
+          downloadFile: async (_key: string, target: string) =>
+            fs.copyFile(source, target),
+          generateS3Key: () => 'videos/cut',
+          getPublicUrl: () => 'https://cdn.example/videos/cut',
+          uploadFile: async (_key: string, file: string) =>
+            fs.copyFile(file, uploaded),
+        } as never,
+        { emitError: async () => undefined, emitProgress } as never,
+        { publishOutcome: async () => undefined } as never,
+        createMockLogger(),
+        {} as never,
+        {} as never,
+        {} as never,
+      );
+
+      await processor.process({
+        data: {
+          ingredientId: 'cut',
+          metadata: { websocketUrl: '/ws' },
+          organizationId: 'org-1',
+          params: { endTime: 3, s3Key: 'videos/source', startTime: 1 },
+          userId: 'user-1',
+        },
+        id: 'job-1',
+        name,
+      } as unknown as Job<never>);
+
+      const [red = 255, , blue = 0] = firstFrameColor(uploaded);
+      expect(red).toBeLessThan(60);
+      expect(blue).toBeGreaterThan(190);
+      expect(Math.abs(durationSeconds(uploaded) - 2)).toBeLessThan(0.1);
+      expect(emitProgress).toHaveBeenCalled();
+    },
+  );
 });

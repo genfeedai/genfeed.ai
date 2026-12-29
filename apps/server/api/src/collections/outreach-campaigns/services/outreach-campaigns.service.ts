@@ -746,28 +746,16 @@ export class OutreachCampaignsService {
   }
 
   /**
-   * Increment DM sent counter
+   * Increment DM sent counter. The rate limit counted the DM already, when
+   * `reserveReplySlot` gave it a slot.
    */
   async incrementDmCounter(
     id: string,
     organizationId: string,
   ): Promise<boolean> {
-    return this.updateCampaignConfig(id, organizationId, (doc) => {
-      const rateLimits = this.normalizeRateLimits(doc.rateLimits);
-      const now = new Date();
-      const nextHour = new Date(now.getTime() + 3600 * 1000);
-      const nextDay = new Date(now.getTime() + 86400 * 1000);
-
-      return {
-        rateLimits: {
-          ...rateLimits,
-          currentDayCount: rateLimits.currentDayCount + 1,
-          currentHourCount: rateLimits.currentHourCount + 1,
-          dayResetAt: rateLimits.dayResetAt ?? nextDay,
-          hourResetAt: rateLimits.hourResetAt ?? nextHour,
-        },
-      };
-    });
+    return this.updateCampaignConfig(id, organizationId, (doc) => ({
+      totalDmsSent: (doc.totalDmsSent ?? 0) + 1,
+    }));
   }
 
   /**

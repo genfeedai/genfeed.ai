@@ -41,6 +41,7 @@ describe('FFmpegService', () => {
       reverseVideo: vi.fn().mockResolvedValue(undefined),
       scaleVideo: vi.fn().mockResolvedValue(undefined),
       trimVideo: vi.fn().mockResolvedValue(undefined),
+      trimVideoToDuration: vi.fn().mockResolvedValue(undefined),
       videoToGif: vi.fn().mockResolvedValue(undefined),
     };
 
@@ -149,6 +150,24 @@ describe('FFmpegService', () => {
         '/out.mp4',
         0,
         5,
+        onProgress,
+      );
+    });
+
+    it('trimVideoToDuration delegates to transform', async () => {
+      const onProgress = vi.fn();
+      await service.trimVideoToDuration(
+        '/in.mp4',
+        '/out.mp4',
+        15,
+        59,
+        onProgress,
+      );
+      expect(transform.trimVideoToDuration).toHaveBeenCalledWith(
+        '/in.mp4',
+        '/out.mp4',
+        15,
+        59,
         onProgress,
       );
     });

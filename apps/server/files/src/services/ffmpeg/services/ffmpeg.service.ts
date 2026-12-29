@@ -249,12 +249,14 @@ export class FFmpegService {
     outputPath: string,
     duration: number,
     startTime?: number,
+    onProgress?: (progress: FFmpegProgress) => void,
   ): Promise<void> {
     return this.transform.trimVideoToDuration(
       inputPath,
       outputPath,
       duration,
       startTime,
+      onProgress,
     );
   }
 

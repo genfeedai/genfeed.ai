@@ -381,13 +381,9 @@
     "elements": {
       "actions": {
         "edit": "Editar",
-        "editFor": "Editar {name}",
-        "remove": "Quitar",
-        "removeFor": "Quitar {name}"
+        "remove": "Quitar"
       },
       "columns": {
-        "files": "Archivos de referencia",
-        "name": "Nombre",
         "type": "Tipo"
       },
       "create": {
@@ -399,13 +395,9 @@
         "save": "Guardar cambios",
         "title": "Editar elemento"
       },
-      "empty": "Guarda aquí las ubicaciones, los estilos y los accesorios que esta marca reutiliza, cada uno con su descripción y sus archivos de referencia.",
-      "emptyTitle": "Aún no hay elementos",
-      "noMatches": "Ningún elemento coincide",
       "errors": {
         "createFailed": "No se pudo crear el elemento. Comprueba que el identificador sea único en esta marca e inténtalo de nuevo.",
         "invalidHandle": "El identificador debe tener de 2 a 32 caracteres: letras minúsculas, números, guiones o guiones bajos.",
-        "loadFailed": "No se pudieron cargar los elementos",
         "missingName": "El nombre es obligatorio.",
         "removeFailed": "No se pudo quitar el elemento. Inténtalo de nuevo.",
         "updateFailed": "No se pudo guardar el elemento. Comprueba que el identificador sea único en esta marca e inténtalo de nuevo."
@@ -424,13 +416,11 @@
         "add": "Añadir desde la Biblioteca",
         "cover": "Portada",
         "count": "{count} de {max} imágenes. Vinculadas, nunca copiadas. La primera es la portada.",
-        "empty": "Aún no hay archivos.",
         "galleryTitle": "Añadir archivos de referencia",
         "imageAlt": "Archivo de referencia {position} de {name}",
         "limit": "Un elemento puede tener hasta {max} archivos. Quita uno para añadir otro.",
         "moveDown": "Bajar el archivo {position}",
         "moveUp": "Subir el archivo {position}",
-        "more": "+{count}",
         "remove": "Quitar el archivo {position}",
         "title": "Archivos de referencia"
       },
@@ -447,8 +437,13 @@
         "PROP": "Accesorio",
         "STYLE": "Estilo"
       },
-      "removed": "{name} quitado.",
-      "title": "Elementos"
+      "removed": "{name} quitado."
+    },
+    "list": {
+      "empty": "Crea un personaje o guarda las ubicaciones, los estilos y los accesorios que esta marca reutiliza. Usa cada uno con su @identificador.",
+      "emptyTitle": "Aún no hay referencias",
+      "loadFailed": "No se pudieron cargar las referencias",
+      "noMatches": "Ninguna referencia coincide"
     }
   },
   "overview": {

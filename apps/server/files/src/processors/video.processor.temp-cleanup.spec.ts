@@ -55,7 +55,7 @@ function createFfmpeg(operation: typeof writeOutput | typeof fail) {
     repostVariantVideo: operation,
     resizeVideo: operation,
     reverseVideo: operation,
-    trimVideo: operation,
+    trimVideoToDuration: operation,
   };
 }
 

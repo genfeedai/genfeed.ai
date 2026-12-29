@@ -48,7 +48,7 @@ class MockFFmpegService {
   mergeVideosWithMusic = vi.fn().mockResolvedValue(undefined);
   mergeVideosWithTransitions = vi.fn().mockResolvedValue(undefined);
   addWatermark = vi.fn();
-  trimVideo = vi.fn().mockResolvedValue(undefined);
+  trimVideoToDuration = vi.fn().mockResolvedValue(undefined);
   compressVideo = vi.fn();
   convertForChannel = vi.fn().mockResolvedValue('output.mp4');
   adjustVolume = vi.fn();
@@ -351,7 +351,7 @@ describe('VideoProcessor', () => {
 
       await processor.process(job);
 
-      expect(ffmpegService.trimVideo).toHaveBeenCalled();
+      expect(ffmpegService.trimVideoToDuration).toHaveBeenCalled();
     });
 
     it('should route ADD_TEXT_OVERLAY job correctly', async () => {
@@ -1190,11 +1190,11 @@ describe('VideoProcessor', () => {
       const result = await processor.handleTrim(job);
 
       expect(result.success).toBe(true);
-      expect(ffmpegService.trimVideo).toHaveBeenCalledWith(
+      expect(ffmpegService.trimVideoToDuration).toHaveBeenCalledWith(
         expect.any(String),
         expect.any(String),
-        5,
         10, // duration = endTime - startTime
+        5,
         expect.any(Function),
       );
       expect(completionPublisher.publish).toHaveBeenCalledWith(
@@ -1239,11 +1239,11 @@ describe('VideoProcessor', () => {
 
       await processor.handleTrim(job);
 
-      expect(ffmpegService.trimVideo).toHaveBeenCalledWith(
+      expect(ffmpegService.trimVideoToDuration).toHaveBeenCalledWith(
         expect.any(String),
         expect.any(String),
-        0,
         10,
+        0,
         expect.any(Function),
       );
     });
@@ -1277,11 +1277,11 @@ describe('VideoProcessor', () => {
           status: 'completed',
         }),
       );
-      expect(ffmpegService.trimVideo).toHaveBeenCalledWith(
+      expect(ffmpegService.trimVideoToDuration).toHaveBeenCalledWith(
         expect.any(String),
         expect.any(String),
-        10,
         30, // duration = endTime - startTime
+        10,
         expect.any(Function),
       );
     });
@@ -1295,7 +1295,7 @@ describe('VideoProcessor', () => {
         data,
         'raw-cut-trim-clip-1',
       );
-      ffmpegService.trimVideo.mockRejectedValueOnce(
+      ffmpegService.trimVideoToDuration.mockRejectedValueOnce(
         new Error('Clip trim failed'),
       );
 
@@ -1371,7 +1371,7 @@ describe('VideoProcessor', () => {
         { attemptsMade: 2 },
       );
       const error = new Error('Clip trim failed');
-      ffmpegService.trimVideo.mockRejectedValueOnce(error);
+      ffmpegService.trimVideoToDuration.mockRejectedValueOnce(error);
 
       await expect(processor.handleClipTrim(job)).rejects.toThrow(
         'Clip trim failed',
