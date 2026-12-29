@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import RunHistoryList from './RunHistoryList';
 
 interface MockTableProps {
+  density?: string;
   hideHeader?: boolean;
   renderRowActions?: (item: IWorkflowExecution) => React.ReactNode;
   columns: Array<{
