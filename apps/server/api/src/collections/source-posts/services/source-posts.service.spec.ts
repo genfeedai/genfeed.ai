@@ -97,9 +97,12 @@ describe('SourcePostsService', () => {
     sourcePost.findMany.mockResolvedValue([]);
     service = new SourcePostsService(
       asPrismaService({
+        // No reply is stored as a comment.
+        $queryRaw: vi.fn().mockResolvedValue([]),
         ingredient,
         listeningTheme,
         post,
+        socialMessage: { findFirst: vi.fn().mockResolvedValue(null) },
         sourcePost,
         socialSource: {
           findFirst: vi.fn().mockResolvedValue({ sourceType: 'account' }),
@@ -627,12 +630,12 @@ describe('SourcePostsService', () => {
 
     expect(sourcePost.findMany).toHaveBeenCalledWith({
       orderBy: [{ publishedAt: 'desc' }, { collectedAt: 'desc' }],
-      skip: 0,
       take: 100,
       where: {
         brandId: 'brand-1',
         isDeleted: false,
         organizationId: 'org-1',
+        replacedByMessageId: null,
         source: {
           brandId: 'brand-1',
           isDeleted: false,
@@ -682,12 +685,12 @@ describe('SourcePostsService', () => {
 
     expect(sourcePost.findMany).toHaveBeenCalledWith({
       orderBy: [{ publishedAt: 'desc' }, { collectedAt: 'desc' }],
-      skip: 0,
       take: 25,
       where: {
         brandId: 'brand-1',
         isDeleted: false,
         organizationId: 'org-1',
+        replacedByMessageId: null,
         sourceId: 'source-1',
       },
     });

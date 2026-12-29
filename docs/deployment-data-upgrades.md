@@ -107,6 +107,40 @@ are safe to run again, but Prisma records the migration as failed and refuses ev
    `cd packages/prisma && bun x prisma migrate resolve --rolled-back 20261228090000_organization_telegram_on_by_default`
 3. Run `prisma migrate deploy` again, or start the container again.
 
+## Replies stored as posts (v0.3.43)
+
+A reply is a comment (#13112). Replies collected or captured before v0.3.43 are copied from
+`source_posts` and `posts` into `social_messages`, and each original points at its comment
+through `replacedByMessageId`. A replaced original is no longer read, so a reply is shown and
+counted once at every moment. Nothing is deleted, and nothing is announced: no unread count,
+notification, workflow or credit charge.
+
+1. **Release.** The deploy runs the migrations. Replies that are not copied yet are still
+   read from where they are.
+2. **Copy.** Hosted: run the workflow "Seed hosted SaaS" with `legacy-replies-copy`, first
+   without and then with `live`. Each reply commits its comment and its pointer together, so
+   an interrupted run is finished by running it again. Repeat it until a dry run reports
+   `copied=0` and `failed=0`. Self-hosted: every start does this.
+3. **Hide.** `legacy-replies-hide`, first without and then with `live`. It soft-deletes only
+   originals whose comment exists, and refuses while a reply is left to copy.
+
+**Going back to v0.3.42.** That release reads replies only from the originals, so run
+`legacy-replies-undo` with `live` first. It brings back every hidden original except one whose
+comment a person has deleted since. What v0.3.42 does not show afterwards is anything only a
+comment holds.
+
+By hand, against the database in `DATABASE_URL`, from the root of the server image:
+
+```sh
+node -r tsconfig-paths/register apps/server/dist/apps/api-legacy-replies/main copy --live
+```
+
+Replace `copy` with `hide` or `undo`; leave out `--live` for a dry run.
+
+The copy leaves three things where they are: an X reply to the brand's own post, which is
+part of a thread and stays a post; a reply without a platform id; and a reply in a thread a
+person deleted.
+
 ## Credential encryption v1
 
 Keep credential encryption **after all services reach steady state** with

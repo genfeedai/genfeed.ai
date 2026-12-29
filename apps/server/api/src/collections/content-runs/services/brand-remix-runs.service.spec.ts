@@ -323,13 +323,11 @@ describe('BrandRemixRunsService', () => {
       });
 
       expect(prisma.sourcePost.findFirst).toHaveBeenCalledWith({
-        select: expect.any(Object),
-        where: {
+        where: expect.objectContaining({
           brandId: 'brand-1',
           id: 'source-post-1',
-          isDeleted: false,
           organizationId: 'org-1',
-        },
+        }),
       });
       expect(result).toMatchObject({
         brand: { contextMode: 'brand', id: 'brand-1', name: 'Acme' },

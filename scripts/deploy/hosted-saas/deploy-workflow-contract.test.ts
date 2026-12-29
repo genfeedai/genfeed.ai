@@ -401,11 +401,33 @@ describe('hosted SaaS on-demand seed contract', () => {
     );
   });
 
+  test('legacy replies are a dry run unless live is ticked, and print counts only', async () => {
+    const seed = await workflow('seed-hosted-saas.yml');
+    const label =
+      'legacy-replies-copy | legacy-replies-hide | legacy-replies-undo)';
+    const start = seed.indexOf(`\n            ${label}`);
+    const block = seed.slice(start, seed.indexOf('\n              ;;', start));
+
+    expect(start).toBeGreaterThan(-1);
+    for (const command of ['copy', 'hide', 'undo'])
+      expect(seed).toContain(`          - legacy-replies-${command}\n`);
+    expect(block).toContain(
+      'replies_args=(apps/server/dist/apps/api-legacy-replies/main "${SEED#legacy-replies-}")',
+    );
+    expect(block).toMatch(
+      /if \[ "\$\{LIVE\}" = "true" \]; then\n\s+replies_args\+=\(--live\)/,
+    );
+    expect(seed).toMatch(
+      /== legacy-replies-\* \]\]; then\n\s+aws logs tail [^\n]+\n\s+grep -E ' legacy-replies \(dry-run\|live\) count '/,
+    );
+  });
+
   test.each([
     'articles',
     'reference-data-sync',
     'model-registry-retirement',
     'instagram-recheck',
+    'legacy-replies-copy | legacy-replies-hide | legacy-replies-undo',
   ])(
     'the %s override loop hands every argument to the task runner in equals form',
     async (seedName) => {

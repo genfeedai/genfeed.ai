@@ -1,3 +1,7 @@
+import {
+  mergeCommentMetadata,
+  readCollectedDetails,
+} from '@api/collections/social-inbox/services/comments/comment-metadata.util';
 import type {
   CommentIdentity,
   CommentLinks,
@@ -22,6 +26,7 @@ import {
   SourcePostKind,
 } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
+import { readRecord } from '@genfeedai/utils/data/extract.util';
 import { isCapturedReply } from '@helpers/content/source-post-publication.helper';
 import { traced } from '@libs/tracing/traced';
 
@@ -38,6 +43,7 @@ const EXISTING_COMMENT_SELECT = {
   direction: true,
   externalParentMessageId: true,
   id: true,
+  metadata: true,
   origin: true,
   parentMessageId: true,
   postId: true,
@@ -98,6 +104,7 @@ export const upsertComment = traced(
     if (!conversationId) return null;
 
     const isOutbound = input.direction === SocialMessageDirection.OUTBOUND;
+    const writtenAt = input.publishedAt ?? input.seenAt;
     const created = await db.socialMessage.createMany({
       data: {
         body: input.body.trim().slice(0, MAX_COMMENT_LENGTH),
@@ -105,7 +112,7 @@ export const upsertComment = traced(
         conversationId,
         // The inbox orders a thread by `createdAt`, so a synced comment keeps the
         // time it was published, like an ingested one.
-        ...(input.publishedAt ? { createdAt: input.publishedAt } : {}),
+        ...(writtenAt ? { createdAt: writtenAt } : {}),
         credentialId: input.credentialId,
         direction: input.direction,
         externalMessageId: input.externalMessageId,
@@ -114,6 +121,7 @@ export const upsertComment = traced(
         messageType: isOutbound
           ? SocialMessageType.REPLY
           : SocialMessageType.COMMENT,
+        metadata: mergeCommentMetadata(null, input) ?? {},
         organizationId: input.organizationId,
         origin: input.origin,
         parentMessageId: links.parentMessageId,
@@ -153,7 +161,12 @@ export const releaseSyncedCopy = traced(
     keepId: string,
   ): Promise<void> => {
     const copy = await db.socialMessage.findFirst({
-      select: { conversationId: true, id: true, ...COPIED_DETAILS_SELECT },
+      select: {
+        conversationId: true,
+        id: true,
+        metadata: true,
+        ...COPIED_DETAILS_SELECT,
+      },
       where: scopedWhere(identity.organizationId, {
         brandId: identity.brandId,
         externalMessageId: identity.externalMessageId,
@@ -176,7 +189,11 @@ export const releaseSyncedCopy = traced(
       where: scopedWhere(identity.organizationId, { parentMessageId: copy.id }),
     });
     const kept = await db.socialMessage.findFirst({
-      select: { conversationId: true, ...COPIED_DETAILS_SELECT },
+      select: {
+        conversationId: true,
+        metadata: true,
+        ...COPIED_DETAILS_SELECT,
+      },
       where: scopedWhere(identity.organizationId, { id: keepId }),
     });
     if (kept) {
@@ -186,14 +203,24 @@ export const releaseSyncedCopy = traced(
         copy.conversationId,
         kept.conversationId,
       );
-      const { conversationId: _thread, id: _copyId, ...details } = copy;
+      const {
+        conversationId: _thread,
+        id: _copyId,
+        metadata: copied,
+        ...details
+      } = copy;
+      const capture = readRecord(copied).extensionCapture;
+      const metadata = mergeCommentMetadata(kept.metadata, {
+        collected: readCollectedDetails(copied),
+        extensionCapture: capture ? (capture as Prisma.JsonObject) : null,
+      });
       const missing = Object.fromEntries(
         Object.entries(details).filter(
           ([field, value]) => value && !kept[field as keyof typeof kept],
         ),
       );
       await db.socialMessage.updateMany({
-        data: missing,
+        data: { ...missing, ...(metadata ? { metadata } : {}) },
         where: scopedWhere(identity.organizationId, { id: keepId }),
       });
     }
@@ -253,6 +280,8 @@ async function mergeComment(
       : {}),
     ...missingContent(existing, input),
   };
+  const metadata = mergeCommentMetadata(existing.metadata, input);
+  if (metadata) data.metadata = metadata;
 
   const known = {
     ...input,
@@ -496,7 +525,7 @@ async function findOrCreateThread(
       externalParentId: input.externalParentMessageId,
       externalThreadId: externalConversationId,
       isInboxVisible: false,
-      latestMessageAt: input.publishedAt,
+      latestMessageAt: input.publishedAt ?? input.seenAt,
       latestMessageText: clamp(input.body.trim(), 500),
       organizationId: input.organizationId,
       platform: input.platform,
@@ -515,7 +544,7 @@ async function advanceThreadPreview(
   conversationId: string,
   input: UpsertCommentInput,
 ): Promise<void> {
-  const at = input.publishedAt ?? new Date();
+  const at = input.publishedAt ?? input.seenAt ?? new Date();
   await db.socialConversation.updateMany({
     data: {
       lastOutboundAt: at,

@@ -142,12 +142,14 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
       post: {
         authorHandle: 'author',
         authorId: 'author',
+        contentType: 'tweet',
         externalId,
         platform: 'twitter',
         publishedAt: new Date('2026-12-01T10:00:00Z'),
         raw: { authorId: 'author', ...raw },
         text: 'collected reply',
       },
+      sourceId: 'source',
     });
 
   beforeAll(async () => {

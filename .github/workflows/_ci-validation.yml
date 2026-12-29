@@ -1115,6 +1115,7 @@ jobs:
       # name and builds temp tables. Without these the suites self-skip.
       BRAND_DELETE_SAFETY_TEST_DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/brand_delete_safety_test
       AGENT_MASTER_THREAD_TEST_DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/agent_master_thread_test
+      LEGACY_REPLIES_TEST_DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/legacy_replies_test
       POST_LINK_TEST_DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/genfeed_7823_disposable
       PUBLIC_POSTS_ORDER_TEST_DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/public_posts_order_test
       REDIS_URL: redis://localhost:6379
@@ -1159,6 +1160,7 @@ jobs:
           psql -h localhost -U genfeed -d test -c "CREATE DATABASE credit_balance_test TEMPLATE billing_scope_test;"
           psql -h localhost -U genfeed -d test -c "CREATE DATABASE brand_delete_safety_test TEMPLATE billing_scope_test;"
           psql -h localhost -U genfeed -d test -c "CREATE DATABASE agent_master_thread_test TEMPLATE billing_scope_test;"
+          psql -h localhost -U genfeed -d test -c "CREATE DATABASE legacy_replies_test TEMPLATE billing_scope_test;"
           psql -h localhost -U genfeed -d test -c "CREATE DATABASE public_posts_order_test TEMPLATE billing_scope_test;"
           psql -h localhost -U genfeed -d test -c "CREATE DATABASE genfeed_7823_disposable;"
       - name: Build API dependencies

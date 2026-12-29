@@ -130,6 +130,15 @@ if ! PORT=${API_PORT} node --max-old-space-size=8192 --expose-gc -r tsconfig-pat
 fi
 echo "[entrypoint] Reference-data sync completed"
 
+# Replies stored as posts become comments (#13112). Repeatable: it takes only what
+# is left, and every reply is shown whether or not it is copied, so a failure does
+# not stop the start and the next start tries again.
+echo "[entrypoint] Copying replies into comments..."
+if ! node --max-old-space-size=8192 --expose-gc -r tsconfig-paths/register \
+  apps/server/dist/apps/api-legacy-replies/main copy --live; then
+  echo "[entrypoint] WARNING: some replies were not copied into comments; the next start tries again" >&2
+fi
+
 # Derive the remaining service ports from their env URLs
 FILES_PORT=$(echo "$GENFEEDAI_MICROSERVICES_FILES_URL" | sed 's|.*:||')
 NOTIFICATIONS_PORT=$(echo "$GENFEEDAI_MICROSERVICES_NOTIFICATIONS_URL" | sed 's|.*:||')

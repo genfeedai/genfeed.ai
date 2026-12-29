@@ -42,6 +42,8 @@ describe('BrandVoiceCorpusService', () => {
   const brandId = 'brand-1';
   let prisma: {
     post: { findMany: ReturnType<typeof vi.fn> };
+    $queryRaw: ReturnType<typeof vi.fn>;
+    socialSource: { findMany: ReturnType<typeof vi.fn> };
     sourcePost: { findMany: ReturnType<typeof vi.fn> };
   };
   let service: BrandVoiceCorpusService;
@@ -49,6 +51,9 @@ describe('BrandVoiceCorpusService', () => {
   beforeEach(() => {
     prisma = {
       post: { findMany: vi.fn().mockResolvedValue([]) },
+      // No reply is stored as a comment.
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      socialSource: { findMany: vi.fn().mockResolvedValue([]) },
       sourcePost: { findMany: vi.fn().mockResolvedValue([]) },
     };
     service = new BrandVoiceCorpusService(
@@ -66,6 +71,7 @@ describe('BrandVoiceCorpusService', () => {
           brandId,
           isDeleted: false,
           organizationId,
+          replacedByMessageId: null,
           source: {
             is: {
               brandId,
