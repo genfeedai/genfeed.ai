@@ -16,9 +16,6 @@ export class OrganizationSetting
   declare public isNotificationsEmailEnabled: boolean;
 
   declare public isWatermarkEnabled: boolean;
-  declare public isVerifyScriptEnabled: boolean;
-  declare public isVerifyIngredientEnabled: boolean;
-  declare public isVerifyVideoEnabled: boolean;
 
   declare public isGenerateVideosEnabled: boolean;
   declare public isGenerateArticlesEnabled: boolean;
