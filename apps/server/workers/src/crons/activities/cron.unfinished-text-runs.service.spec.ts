@@ -27,7 +27,11 @@ describe('CronUnfinishedTextRunsService', () => {
 
   beforeEach(() => {
     refused = new Set();
-    tables = createInMemoryTables();
+    tables = createInMemoryTables({
+      relations: {
+        member: { user: { from: 'userId', table: 'user', to: 'id' } },
+      },
+    });
     const prisma = createInMemoryPrisma(tables, {
       methods: { $executeRaw: async () => 0 },
       onQuery: (statement, args) => {
@@ -48,6 +52,7 @@ describe('CronUnfinishedTextRunsService', () => {
       logger,
     );
     service = new CronUnfinishedTextRunsService(recorder, logger, prisma);
+    tables.insert('user', { id: 'user-1', isDeleted: false });
     tables.insert('member', {
       id: 'member-1',
       isActive: true,
