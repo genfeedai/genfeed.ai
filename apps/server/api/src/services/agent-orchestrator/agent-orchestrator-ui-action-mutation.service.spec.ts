@@ -126,6 +126,42 @@ describe('persisted mutation approvals', () => {
       },
     );
 
+    it.each([
+      [
+        'a finished run',
+        { success: true, creditsUsed: 4 },
+        'Approved and completed',
+      ],
+      [
+        'a failed run',
+        { success: false, creditsUsed: 0, error: 'Provider unavailable' },
+        'Provider unavailable',
+      ],
+    ])(
+      'replaces "Approved, running" with the outcome of %s',
+      async (_name, outcome, summary) => {
+        Object.assign(world.proposal, {
+          metadata: {
+            uiActions: [{ ...proposalCard(), title: 'Generate turbo content' }],
+          },
+          toolCalls: [
+            {
+              status: 'completed',
+              toolName: 'generate_turbo_content',
+              result: { summary: 'Waiting for your approval' },
+            },
+          ],
+        });
+        world.executor.run = async () => outcome;
+
+        await confirm(world);
+
+        expect(world.proposal.toolCalls).toMatchObject([
+          { result: { summary } },
+        ]);
+      },
+    );
+
     it('settles every stored copy of the card and runs once', async () => {
       world.addMessage('message-2', [proposalCard()]);
 
