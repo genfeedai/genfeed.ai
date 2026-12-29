@@ -395,7 +395,6 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
   ],
   'outreach-campaign:OutreachCampaign': [
     'lastActivityAt',
-    'totalDmsSent',
     'totalFailed',
     'totalSkipped',
     'totalTargets',
