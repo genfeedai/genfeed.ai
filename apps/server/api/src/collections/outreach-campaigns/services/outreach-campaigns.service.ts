@@ -19,10 +19,16 @@ import {
   requireScheduledBlastSchedule,
   toOutreachScheduleException,
 } from '@api/collections/outreach-campaigns/services/outreach-campaign-schedule.util';
+import { OutreachDispatcherService } from '@api/collections/outreach-campaigns/services/outreach-dispatcher.service';
 import {
+  type AccountUsage,
+  countFreeReplySlots,
   evaluateReplySlotReservation,
   mergeReservedRateLimits,
+  sumReplySlotUsage,
 } from '@api/collections/outreach-campaigns/services/outreach-reply-slot.util';
+import { runSerializableWithRetry } from '@api/collections/workflows/utils/serializable-retry.util';
+import type { WorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import {
@@ -41,6 +47,7 @@ import {
 } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runAcrossBrands } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -69,6 +76,7 @@ export class OutreachCampaignsService {
   constructor(
     public readonly prisma: PrismaService,
     public readonly logger: LoggerService,
+    private readonly dispatcher: OutreachDispatcherService,
   ) {}
 
   private normalizeRateLimits(
@@ -96,40 +104,47 @@ export class OutreachCampaignsService {
     return typeof value === 'number' ? value : 0;
   }
 
-  private async updateCampaignConfig(
+  /**
+   * Every write to `config` reads it in the same transaction and is retried
+   * when another one gets in between: the counters and the used slots live in
+   * it, and a lost one lets the account send too much.
+   */
+  private updateCampaignConfig(
     id: string,
     organizationId: string,
     updater: (doc: OutreachCampaignDocument) => Record<string, unknown>,
+    options: {
+      brandId?: string;
+      data?: Prisma.OutreachCampaignUpdateManyMutationInput;
+    } = {},
   ): Promise<boolean> {
-    return this.prisma.$transaction(
-      async (tx) => {
-        const row = await tx.outreachCampaign.findFirst({
-          where: scopedWhere(organizationId, { id }),
-        });
+    const { brandId, data } = options;
+    const where = scopedWhere(organizationId, {
+      id,
+      ...(brandId ? { brandId } : {}),
+    });
+    return runSerializableWithRetry(this.prisma, async (tx) => {
+      const row = await tx.outreachCampaign.findFirst({ where });
 
-        if (!row) {
-          return false;
-        }
+      if (!row) {
+        return false;
+      }
 
-        const doc = normalizeDoc(row as unknown as Record<string, unknown>);
-        const cfg = parseConfig(
-          (row as unknown as Record<string, unknown>).config,
-        );
-        const updated = await tx.outreachCampaign.updateMany({
-          data: {
-            config: {
-              ...cfg,
-              ...updater(doc),
-            } as Prisma.InputJsonValue,
-            updatedAt: new Date(),
-          },
-          where: scopedWhere(organizationId, { id }),
-        });
+      const doc = normalizeDoc(row as unknown as Record<string, unknown>);
+      const updated = await tx.outreachCampaign.updateMany({
+        data: {
+          ...data,
+          config: {
+            ...parseConfig(row.config),
+            ...updater(doc),
+          } as Prisma.InputJsonValue,
+          updatedAt: new Date(),
+        },
+        where,
+      });
 
-        return updated.count === 1;
-      },
-      { isolationLevel: 'Serializable' },
-    );
+      return updated.count === 1;
+    });
   }
 
   private async applyScopedCampaignUpdate(
@@ -137,16 +152,18 @@ export class OutreachCampaignsService {
     organizationId: string,
     brandId: string | undefined,
     data: Prisma.OutreachCampaignUpdateManyMutationInput,
+    updater: (
+      doc: OutreachCampaignDocument,
+    ) => Record<string, unknown> = () => ({}),
   ): Promise<OutreachCampaignDocument> {
-    const updated = await this.prisma.outreachCampaign.updateMany({
-      data,
-      where: scopedWhere(organizationId, {
-        id,
-        ...(brandId ? { brandId } : {}),
-      }),
-    });
+    const isUpdated = await this.updateCampaignConfig(
+      id,
+      organizationId,
+      updater,
+      { brandId, data },
+    );
 
-    if (updated.count !== 1) {
+    if (!isUpdated) {
       throw new NotFoundException('Campaign', id);
     }
 
@@ -156,6 +173,52 @@ export class OutreachCampaignsService {
     }
 
     return campaign;
+  }
+
+  /**
+   * What the other campaigns on the same connected account sent in their
+   * current windows, also those that are paused or deleted since. One account
+   * connected to two brands has two credentials with the same `externalId`.
+   */
+  private readOtherUsage(
+    client: Prisma.TransactionClient,
+    campaign: OutreachCampaignDocument,
+    now: Date,
+  ): Promise<AccountUsage> {
+    const { credentialId, id, organizationId } = campaign;
+    if (!credentialId) {
+      return Promise.resolve(sumReplySlotUsage([], now));
+    }
+    return runAcrossBrands(async () => {
+      // tenant-scope-ignore: a disconnected account still used its slots; the organization filter remains mandatory
+      const account = await client.credential.findFirst({
+        select: { externalId: true, platform: true },
+        where: { id: credentialId, organizationId },
+      });
+      // tenant-scope-ignore: a deleted campaign still used slots of the account; the organization filter remains mandatory
+      const others = await client.outreachCampaign.findMany({
+        select: { config: true },
+        where: {
+          id: { not: id },
+          organizationId,
+          ...(account?.externalId
+            ? {
+                credential: {
+                  externalId: account.externalId,
+                  platform: account.platform,
+                },
+              }
+            : { credentialId }),
+        },
+      });
+      return sumReplySlotUsage(
+        others.map(
+          ({ config }) =>
+            parseConfig(config).rateLimits as CampaignRateLimits | undefined,
+        ),
+        now,
+      );
+    });
   }
 
   private resolvePatchedSchedule(
@@ -371,12 +434,12 @@ export class OutreachCampaignsService {
       throw new NotFoundException('Campaign', id);
     }
 
-    const existingConfig = parseConfig(existing.config);
     const {
       campaignType,
       credentialId: requestedCredentialId,
       isActive,
       platform,
+      rateLimits,
       schedule,
       status,
       ...configUpdates
@@ -417,12 +480,6 @@ export class OutreachCampaignsService {
       nextCampaignType,
       schedule,
     );
-    const updatedConfig = {
-      ...existingConfig,
-      ...configUpdates,
-      ...(nextSchedule !== undefined ? { schedule: nextSchedule } : {}),
-    };
-
     const updated = await this.applyScopedCampaignUpdate(
       id,
       organizationId,
@@ -433,8 +490,15 @@ export class OutreachCampaignsService {
         ...(isActive !== undefined ? { isActive } : {}),
         ...(platform !== undefined ? { platform } : {}),
         ...(status ? { status } : {}),
-        config: updatedConfig as Prisma.InputJsonValue,
       },
+      (doc) => ({
+        ...configUpdates,
+        // New limits keep the slots that are used already.
+        ...(rateLimits
+          ? { rateLimits: { ...doc.rateLimits, ...rateLimits } }
+          : {}),
+        ...(nextSchedule !== undefined ? { schedule: nextSchedule } : {}),
+      }),
     );
 
     if (
@@ -517,12 +581,13 @@ export class OutreachCampaignsService {
   // -------------------------------------------------------------------------
 
   /**
-   * Start a campaign
+   * Start a campaign. Refuses when nothing would send it.
    */
   async start(
     id: string,
     organizationId: string,
     brandId?: string,
+    principal?: WorkflowSchedulePrincipal,
   ): Promise<OutreachCampaignDocument> {
     const campaign = await this.findOneById(id, organizationId, brandId);
 
@@ -535,12 +600,21 @@ export class OutreachCampaignsService {
       platform: campaign.platform,
     });
 
-    if (campaign.campaignType === CampaignType.SCHEDULED_BLAST) {
-      const dueAt = readCampaignScheduleDueAt(campaign.schedule);
-      if (!dueAt) {
-        throw toOutreachScheduleException('missing_schedule');
-      }
+    const isScheduled = campaign.campaignType === CampaignType.SCHEDULED_BLAST;
+    const dueAt = isScheduled
+      ? readCampaignScheduleDueAt(campaign.schedule)
+      : null;
+    if (isScheduled && !dueAt) {
+      throw toOutreachScheduleException('missing_schedule');
+    }
 
+    await this.dispatcher.ensureSending({
+      brandId: campaign.brandId,
+      organizationId,
+      principal,
+    });
+
+    if (dueAt) {
       await this.applyOpenTargetSchedule(id, organizationId, {
         scheduledAt: dueAt,
         scheduleVersion: readCampaignScheduleVersion(campaign.schedule),
@@ -551,15 +625,13 @@ export class OutreachCampaignsService {
       return campaign;
     }
 
-    const cfg = parseConfig(campaign.config);
-
-    return this.applyScopedCampaignUpdate(id, organizationId, brandId, {
-      config: {
-        ...cfg,
-        startedAt: new Date().toISOString(),
-      } as Prisma.InputJsonValue,
-      status: CampaignStatus.ACTIVE,
-    });
+    return this.applyScopedCampaignUpdate(
+      id,
+      organizationId,
+      brandId,
+      { status: CampaignStatus.ACTIVE },
+      () => ({ startedAt: new Date().toISOString() }),
+    );
   }
 
   /**
@@ -599,15 +671,13 @@ export class OutreachCampaignsService {
       throw new NotFoundException(`Campaign ${id} not found`);
     }
 
-    const cfg = parseConfig(campaign.config);
-
-    return this.applyScopedCampaignUpdate(id, organizationId, brandId, {
-      config: {
-        ...cfg,
-        completedAt: new Date().toISOString(),
-      } as Prisma.InputJsonValue,
-      status: CampaignStatus.COMPLETED,
-    });
+    return this.applyScopedCampaignUpdate(
+      id,
+      organizationId,
+      brandId,
+      { status: CampaignStatus.COMPLETED },
+      () => ({ completedAt: new Date().toISOString() }),
+    );
   }
 
   /**
@@ -619,18 +689,31 @@ export class OutreachCampaignsService {
     organizationId: string,
     now: Date = new Date(),
   ): Promise<boolean> {
+    return (await this.countFreeSlots(id, organizationId, now)) > 0;
+  }
+
+  /** How many targets the campaign may still send to in this hour and day. */
+  async countFreeSlots(
+    id: string,
+    organizationId: string,
+    now: Date = new Date(),
+  ): Promise<number> {
     const campaign = await this.findOneById(id, organizationId);
 
     if (!campaign || campaign.status !== CampaignStatus.ACTIVE) {
-      return false;
+      return 0;
     }
 
-    return evaluateReplySlotReservation(campaign.rateLimits, now).allowed;
+    return countFreeReplySlots(
+      campaign.rateLimits,
+      now,
+      await this.readOtherUsage(this.prisma, campaign, now),
+    );
   }
 
   /**
-   * Atomically reserve one reply slot under campaign, organization, active, and
-   * non-deleted constraints. This is the final permission to call the provider.
+   * Atomically reserve one reply slot of the connected account under campaign,
+   * organization, active, and non-deleted constraints. This is the final permission to call the provider.
    * Consume-on-reserve: a granted slot is not released if the provider later fails.
    */
   async reserveReplySlot(
@@ -654,7 +737,11 @@ export class OutreachCampaignsService {
             }
 
             const doc = normalizeDoc(row as unknown as Record<string, unknown>);
-            const decision = evaluateReplySlotReservation(doc.rateLimits, now);
+            const decision = evaluateReplySlotReservation(
+              doc.rateLimits,
+              now,
+              await this.readOtherUsage(tx, doc, now),
+            );
 
             if (!decision.allowed) {
               return false;
@@ -739,9 +826,10 @@ export class OutreachCampaignsService {
   async incrementFailedCounter(
     id: string,
     organizationId: string,
+    count: number = 1,
   ): Promise<boolean> {
     return this.updateCampaignConfig(id, organizationId, (doc) => ({
-      totalFailed: Number(doc.totalFailed ?? 0) + 1,
+      totalFailed: Number(doc.totalFailed ?? 0) + count,
     }));
   }
 
@@ -764,9 +852,10 @@ export class OutreachCampaignsService {
   async incrementSkippedCounter(
     id: string,
     organizationId: string,
+    count: number = 1,
   ): Promise<boolean> {
     return this.updateCampaignConfig(id, organizationId, (doc) => ({
-      totalSkipped: ((doc.totalSkipped as number) ?? 0) + 1,
+      totalSkipped: ((doc.totalSkipped as number) ?? 0) + count,
     }));
   }
 

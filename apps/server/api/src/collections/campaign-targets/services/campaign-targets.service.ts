@@ -9,6 +9,7 @@ import {
   splitCampaignTargetPatch,
   toCampaignTargetDataPayload,
 } from '@api/collections/campaign-targets/services/campaign-target-json.util';
+import { runSerializableWithRetry } from '@api/collections/workflows/utils/serializable-retry.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
   buildPaginatedResult,
@@ -28,6 +29,7 @@ import {
   CampaignTargetStatus,
   CampaignType,
 } from '@genfeedai/contracts';
+import { OUTREACH_MAX_POST_AGE_DAYS } from '@genfeedai/contracts/constants';
 import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -37,6 +39,31 @@ const SCOPED_METHOD_ERROR =
   'Campaign targets require organization-scoped methods';
 
 const DEFAULT_SCHEDULE_VERSION = 1;
+
+const MAX_POST_AGE_MS = OUTREACH_MAX_POST_AGE_DAYS * 24 * 60 * 60 * 1000;
+
+/** A person to message has no post, so no date, and is never too old. */
+export function isPostTooOld(
+  postedAt: Date | string | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  return (
+    postedAt != null &&
+    new Date(postedAt).getTime() < now.getTime() - MAX_POST_AGE_MS
+  );
+}
+
+/** A target claimed this long ago has no run left that will finish it. */
+export const STALE_CLAIM_MS = 60 * 60 * 1000;
+
+/** For a target whose run stopped at a point where it may have been sent. */
+export const INTERRUPTED_MESSAGE =
+  'Sending was interrupted. Check on the platform whether this was sent.';
+
+const OPEN_STATUSES = [
+  CampaignTargetStatus.PENDING,
+  CampaignTargetStatus.SCHEDULED,
+] as const;
 
 type CampaignTargetRow = {
   data?: unknown;
@@ -56,11 +83,7 @@ type DueTargetClaimOptions = {
 function dueTargetWhere(now: Date): Prisma.CampaignTargetWhereInput {
   return {
     AND: [
-      {
-        status: {
-          in: [CampaignTargetStatus.PENDING, CampaignTargetStatus.SCHEDULED],
-        },
-      },
+      { status: { in: [...OPEN_STATUSES] } },
       {
         OR: [
           {
@@ -240,7 +263,7 @@ export class CampaignTargetsService extends BaseService<
       return 0;
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    return runSerializableWithRetry(this.prisma, async (tx) => {
       const campaign = await tx.outreachCampaign.findFirst({
         where: scopedWhere(organizationId, { id: campaignId }),
       });
@@ -520,7 +543,9 @@ export class CampaignTargetsService extends BaseService<
     id: string,
     organizationId: string,
     skipReason: CampaignSkipReason,
-    expectedStatus: CampaignTargetStatus = CampaignTargetStatus.PENDING,
+    expectedStatus:
+      | CampaignTargetStatus
+      | readonly CampaignTargetStatus[] = OPEN_STATUSES,
   ): Promise<CampaignTargetDocument | null> {
     return this.transitionTarget(
       id,
@@ -533,6 +558,66 @@ export class CampaignTargetsService extends BaseService<
       },
       { requireActiveParent: false },
     );
+  }
+
+  /** Gives a claimed target back, to be sent when there is a free slot. */
+  async releaseClaim(id: string, organizationId: string): Promise<void> {
+    const target = await this.findById(id, organizationId);
+    await this.transitionClaimedTarget(id, organizationId, {
+      status: target?.scheduledAt
+        ? CampaignTargetStatus.SCHEDULED
+        : CampaignTargetStatus.PENDING,
+    });
+  }
+
+  /** Skips the open targets whose post is too old by now; says how many. */
+  async skipOldPosts(
+    campaignId: string,
+    organizationId: string,
+    now: Date = new Date(),
+  ): Promise<number> {
+    const oldest = new Date(now.getTime() - MAX_POST_AGE_MS);
+    const { count } = await this.prisma.campaignTarget.updateMany({
+      data: {
+        processedAt: now,
+        skipReason: CampaignSkipReason.CONTENT_TOO_OLD,
+        status: CampaignTargetStatus.SKIPPED,
+      },
+      where: scopedWhere(organizationId, {
+        campaignId,
+        campaign: this.parentWhere(organizationId, true),
+        // Stored as an ISO text, which sorts by time.
+        data: { lt: oldest.toISOString(), path: ['contentCreatedAt'] },
+        status: { in: [...OPEN_STATUSES] },
+      }),
+    });
+    return count;
+  }
+
+  /**
+   * Fails the targets a crashed run left claimed; says how many. They are not
+   * sent again: the run may have stopped after sending.
+   */
+  async failStaleClaims(
+    campaignId: string,
+    organizationId: string,
+    now: Date = new Date(),
+  ): Promise<number> {
+    const { count } = await this.prisma.campaignTarget.updateMany({
+      data: {
+        errorMessage: INTERRUPTED_MESSAGE,
+        processedAt: now,
+        retryCount: { increment: 1 },
+        status: CampaignTargetStatus.FAILED,
+      },
+      where: scopedWhere(organizationId, {
+        campaignId,
+        campaign: this.parentWhere(organizationId, true),
+        status: CampaignTargetStatus.PROCESSING,
+        updatedAt: { lt: new Date(now.getTime() - STALE_CLAIM_MS) },
+      }),
+    });
+    return count;
   }
 
   markAsSent(
@@ -847,13 +932,17 @@ export class CampaignTargetsService extends BaseService<
   private async transitionTarget(
     id: string,
     organizationId: string,
-    expectedStatus: CampaignTargetStatus,
+    expectedStatus: CampaignTargetStatus | readonly CampaignTargetStatus[],
     data: Prisma.CampaignTargetUpdateManyMutationInput,
     options: {
       json?: CampaignTargetPatch;
       requireActiveParent: boolean;
     },
   ): Promise<CampaignTargetDocument | null> {
+    const status =
+      typeof expectedStatus === 'string'
+        ? expectedStatus
+        : { in: [...expectedStatus] };
     let nextData = data;
 
     if (options.json && Object.keys(options.json).length > 0) {
@@ -864,7 +953,7 @@ export class CampaignTargetsService extends BaseService<
             options.requireActiveParent,
           ),
           id,
-          status: expectedStatus,
+          status,
         }),
         select: { data: true },
       });
@@ -885,7 +974,7 @@ export class CampaignTargetsService extends BaseService<
       where: scopedWhere(organizationId, {
         campaign: this.parentWhere(organizationId, options.requireActiveParent),
         id,
-        status: expectedStatus,
+        status,
       }),
     });
 

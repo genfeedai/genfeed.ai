@@ -17,6 +17,8 @@ export const AUTONOMOUS_PRODUCER_TEMPLATES = {
     'agent-campaign-trigger-evaluation',
   ],
   contentEngine: ['content-engine-production'],
+  // Sends only the campaigns a member started.
+  outreach: ['outreach-campaign-dispatch'],
   // The first successful on-demand competitor poll is the opt-in: the daily
   // check starts only for an organization that has already polled once.
   paidCreativeResearch: ['paid-creative-research-ingestion'],

@@ -5,6 +5,7 @@ import type { OutreachCampaignsQueryDto } from '@api/collections/outreach-campai
 import { UpdateOutreachCampaignDto } from '@api/collections/outreach-campaigns/dto/update-outreach-campaign.dto';
 import type { OutreachCampaignDocument } from '@api/collections/outreach-campaigns/schemas/outreach-campaign.schema';
 import { OutreachCampaignsService } from '@api/collections/outreach-campaigns/services/outreach-campaigns.service';
+import { toWorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
@@ -193,6 +194,7 @@ export class OutreachCampaignsController extends BaseCRUDController<
         id,
         user.organizationId,
         user.brandId,
+        toWorkflowSchedulePrincipal(user),
       );
       return serializeSingle(request, OutreachCampaignSerializer, data);
     }

@@ -214,6 +214,7 @@ export class OutreachCampaignTargetOperationsService {
     const parsedByExternalId = new Map<
       string,
       {
+        contentCreatedAt?: Date;
         platform: CampaignPlatform;
         targetType: CampaignTargetType;
         url: string;
@@ -254,6 +255,7 @@ export class OutreachCampaignTargetOperationsService {
 
       targets.push({
         campaignId: id,
+        contentCreatedAt: parsed.contentCreatedAt,
         contentUrl: parsed.url,
         discoverySource: CampaignDiscoverySource.MANUAL,
         externalId,

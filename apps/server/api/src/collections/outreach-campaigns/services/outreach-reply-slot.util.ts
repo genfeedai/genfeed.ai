@@ -14,6 +14,11 @@ export type NormalizedReplyRateLimits = {
   maxPerHour: number;
 };
 
+/** Slots the other campaigns on the same connected account used. */
+export type AccountUsage = { day: number; hour: number };
+
+const NO_USAGE: AccountUsage = { day: 0, hour: 0 };
+
 export type ReplySlotEvaluation =
   | { allowed: false }
   | { allowed: true; next: NormalizedReplyRateLimits };
@@ -71,20 +76,48 @@ export function normalizeReplyRateLimitWindows(
   };
 }
 
+/** The slots used in the current windows of these campaigns together. */
+export function sumReplySlotUsage(
+  rateLimits: ReadonlyArray<CampaignRateLimits | undefined>,
+  now: Date,
+): AccountUsage {
+  return rateLimits
+    .map((limits) => normalizeReplyRateLimitWindows(limits, now))
+    .reduce<AccountUsage>(
+      (sum, { currentDayCount, currentHourCount }) => ({
+        day: sum.day + currentDayCount,
+        hour: sum.hour + currentHourCount,
+      }),
+      NO_USAGE,
+    );
+}
+
+/** How many targets a campaign may still send to now. */
+export function countFreeReplySlots(
+  rateLimits: CampaignRateLimits | undefined,
+  now: Date,
+  others: AccountUsage = NO_USAGE,
+): number {
+  const limits = normalizeReplyRateLimitWindows(rateLimits, now);
+  return Math.max(
+    0,
+    Math.min(
+      limits.maxPerHour - limits.currentHourCount - others.hour,
+      limits.maxPerDay - limits.currentDayCount - others.day,
+    ),
+  );
+}
+
 export function evaluateReplySlotReservation(
   rateLimits: CampaignRateLimits | undefined,
   now: Date,
+  others: AccountUsage = NO_USAGE,
 ): ReplySlotEvaluation {
-  const normalized = normalizeReplyRateLimitWindows(rateLimits, now);
-
-  if (
-    normalized.maxPerHour <= 0 ||
-    normalized.maxPerDay <= 0 ||
-    normalized.currentHourCount >= normalized.maxPerHour ||
-    normalized.currentDayCount >= normalized.maxPerDay
-  ) {
+  if (countFreeReplySlots(rateLimits, now, others) <= 0) {
     return { allowed: false };
   }
+
+  const normalized = normalizeReplyRateLimitWindows(rateLimits, now);
 
   return {
     allowed: true,

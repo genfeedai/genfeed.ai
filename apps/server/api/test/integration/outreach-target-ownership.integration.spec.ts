@@ -213,4 +213,33 @@ describe('Outreach target ownership (real Postgres, #3405)', () => {
       service.getPendingTargets(campaignId, organizationId),
     ).resolves.toEqual([]);
   });
+
+  it('skips only the open targets whose post is older than 7 days', async () => {
+    const { campaignId, organizationId } = await seedCampaign();
+    const now = new Date('2026-09-08T12:00:00.000Z');
+    const oldest = new Date('2026-09-01T12:00:00.000Z').getTime();
+    const target = (externalId: string, contentCreatedAt?: Date) => ({
+      campaignId,
+      contentCreatedAt,
+      contentUrl: `https://x.com/u/status/${externalId}`,
+      discoverySource: CampaignDiscoverySource.MANUAL,
+      externalId,
+      platform: CampaignPlatform.TWITTER,
+      targetType: CampaignTargetType.TWEET,
+    });
+    await service.createManyForCampaign(campaignId, organizationId, [
+      target('old', new Date(oldest - 1)),
+      target('young', new Date(oldest)),
+      target('undated'),
+    ]);
+
+    await expect(
+      service.skipOldPosts(campaignId, organizationId, now),
+    ).resolves.toBe(1);
+    const open = await service.getPendingTargets(campaignId, organizationId);
+    expect(open.map(({ externalId }) => externalId).sort()).toEqual([
+      'undated',
+      'young',
+    ]);
+  });
 });
