@@ -31,7 +31,6 @@ const CHILDREN = new Set([
   'story-film-illustration',
   'story-film-motion',
   'story-film-speech',
-  'story-film-widescreen',
 ]);
 const ACTIONS = [
   'llm',

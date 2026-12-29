@@ -3,6 +3,11 @@
 import type { useStudioCharacterMentions } from '@genfeedai/agent/hooks/use-studio-character-mentions';
 import type { AgentStudioHandoffPayload } from '@genfeedai/contracts/interfaces';
 import type { StudioSubmitOptions } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
+import {
+  type CharacterMentionModelLimit,
+  dedupeCharacterReferenceIds,
+} from '@genfeedai/helpers/content/character-mention.util';
+import { MAX_GENERATION_REFERENCES } from '@genfeedai/helpers/content/character-picture-allocation.util';
 import { validateReferenceMentions } from '@genfeedai/helpers/content/reference-mention.util';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -42,6 +47,7 @@ export interface UseStudioSubmitParams
   /** What the brand's default reference chips add to an image request. */
   brandReferences: StudioBrandDefaultReferencesRequest;
   cancelJob: UseStudioGenerationReturn['cancelJob'];
+  characterModelLimit: CharacterMentionModelLimit | undefined;
   crunModel: ReturnType<typeof useStudioCrunQuote>['crunModel'];
   crunQuote: ReturnType<typeof useStudioCrunQuote>['crunQuote'];
   crunRequest: ReturnType<typeof useStudioCrunQuote>['crunRequest'];
@@ -82,6 +88,7 @@ export function useStudioSubmit({
   attachedReferenceSources,
   brandReferences,
   cancelJob,
+  characterModelLimit,
   clearAttachments,
   crunModel,
   crunQuote,
@@ -177,10 +184,8 @@ export function useStudioSubmit({
       // enhancement pass, never the generator, so they come off first.
       const prepared = prepareCrunGenerationIntent({
         document: promptDocumentRef.current,
-        existingReferenceIds: [
-          ...resolvedReferences.imageReferenceIds,
-          ...brandReferences.referenceIds,
-        ],
+        existingReferenceIds: resolvedReferences.imageReferenceIds,
+        modelLimit: characterModelLimit,
         prompt,
         resolvePromptCommands,
         resolveCharacterMentions,
@@ -202,7 +207,17 @@ export function useStudioSubmit({
         prepared.text,
         {
           ...resolvedReferences,
-          imageReferenceIds: prepared.referenceIds,
+          // A character the prompt names comes before the brand's defaults.
+          imageReferenceIds: dedupeCharacterReferenceIds(
+            prepared.referenceIds,
+            brandReferences.referenceIds,
+          ).slice(
+            0,
+            Math.max(
+              prepared.referenceIds.length,
+              characterModelLimit?.maxReferences ?? MAX_GENERATION_REFERENCES,
+            ),
+          ),
         },
         {
           ...(previewOption ?? {}),
@@ -276,6 +291,7 @@ export function useStudioSubmit({
       referenceMentions,
       attachedReferenceSources,
       brandReferences,
+      characterModelLimit,
       resolveCharacterMentions,
       rejectUnsupportedSkillSelection,
       resolvePromptCommands,

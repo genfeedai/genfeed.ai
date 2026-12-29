@@ -141,6 +141,8 @@ export interface IngredientOriginBadgeProps {
 }
 
 export interface IngredientLineageStripProps {
+  /** How far this strip is from the asset on screen; 0 is the asset itself. */
+  chainDepth?: number;
   ingredientId: string;
   direction: IngredientLineageDirection;
   className?: string;

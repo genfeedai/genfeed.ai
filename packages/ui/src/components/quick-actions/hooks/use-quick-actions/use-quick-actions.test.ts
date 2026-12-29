@@ -33,6 +33,7 @@ const mockHandlers = {
   onShare: vi.fn(),
   onSquare: vi.fn(),
   onToggleFavorite: vi.fn(),
+  onMultiply: vi.fn(),
   onTranslate: vi.fn(),
   onTrim: vi.fn(),
   onUpscale: vi.fn(),
@@ -66,6 +67,7 @@ const mockLoadingStates = {
 };
 
 const quickActionCopy = {
+  multiply: { label: 'Multiply', tooltip: 'Make versions' },
   openInEditor: { label: 'Open Editor', tooltip: 'Open in the editor' },
   rename: 'Rename',
   repostVariant: {
@@ -393,7 +395,7 @@ describe('useQuickActions', () => {
     ).toBe(true);
   });
 
-  it.each(['repost-variant', 'translate'])(
+  it.each(['repost-variant', 'translate', 'multiply'])(
     'offers %s on videos only, inside the Transform menu',
     (id) => {
       const image = renderHook(() =>

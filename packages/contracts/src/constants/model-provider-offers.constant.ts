@@ -21,6 +21,38 @@ export const HEYGEN_VIDEO_OFFER = {
   endpoint: MODEL_KEYS.HEYGEN_VIDEO,
 } as const;
 
+/**
+ * Offers that only take work the model's own provider refused. They never win
+ * on price, so adding one does not change what a customer pays.
+ */
+export const STANDBY_OFFERS = [
+  // Same OpenAI model and text input on both. Replicate bills more per picture
+  // than fal, so it only runs when fal refuses (pages read 2026-12-28).
+  {
+    modelKey: MODEL_KEYS.FAL_GPT_IMAGE_2_6_FLARE,
+    executionModelKey: 'openai/gpt-image-2.6-flare',
+    provider: 'replicate',
+    endpoint: 'openai/gpt-image-2.6-flare',
+  },
+  {
+    modelKey: MODEL_KEYS.FAL_GPT_IMAGE_2_6_SUNBURST,
+    executionModelKey: 'openai/gpt-image-2.6-sunburst',
+    provider: 'replicate',
+    endpoint: 'openai/gpt-image-2.6-sunburst',
+  },
+] as const;
+
+export function isStandbyOffer(
+  modelKey: string,
+  executionModelKey: string,
+): boolean {
+  return STANDBY_OFFERS.some(
+    (offer) =>
+      offer.modelKey === modelKey &&
+      offer.executionModelKey === executionModelKey,
+  );
+}
+
 export const MEDIA_OFFERS = {
   KLING_V4_TEXT: {
     modelKey: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
@@ -64,6 +96,14 @@ export const MEDIA_OFFERS = {
     provider: 'replicate',
     endpoint: 'google/gemini-omni-1.2-flash',
   },
+  // Same ByteDance model on both (Replicate page and schema read 2026-12-28).
+  // Replicate bills per second and is cheaper at 720p and 4K, but has no 1080p.
+  SEEDANCE_2_6: {
+    modelKey: MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_6,
+    executionModelKey: 'bytedance/seedance-2.6',
+    provider: 'replicate',
+    endpoint: 'bytedance/seedance-2.6',
+  },
 } as const;
 
 export const REVIEWED_MEDIA_OFFERS = Object.values(MEDIA_OFFERS);
@@ -74,6 +114,7 @@ export const MODEL_PROVIDER_ASSOCIATIONS = [
   HEYGEN_VIDEO_OFFER,
   LYRIA_PRO_OFFER,
   ...REVIEWED_MEDIA_OFFERS,
+  ...STANDBY_OFFERS,
   {
     modelKey: 'bytedance/seedance-2.0',
     executionModelKey: 'beatapi/seedance-2',

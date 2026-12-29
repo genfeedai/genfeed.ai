@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
   BETTER_AUTH_SECRET_PLACEHOLDER_MESSAGE,
   BETTER_AUTH_SECRET_REQUIRED_MESSAGE,
@@ -268,6 +268,10 @@ describe('Better Auth config', () => {
       const development = resolveBetterAuthRuntimeConfig({
         BETTER_AUTH_SECRET: 'runtime-config-secret',
         NODE_ENV: 'development',
+      });
+      vi.stubEnv('GENFEED_CLOUD', '');
+      onTestFinished(() => {
+        vi.unstubAllEnvs();
       });
       const production = resolveBetterAuthRuntimeConfig({
         BETTER_AUTH_SECRET: 'runtime-config-secret',

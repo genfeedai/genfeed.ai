@@ -1,3 +1,6 @@
+import type { LoggerService } from '@libs/logger/logger.service';
+import type { HttpService } from '@nestjs/axios';
+
 export interface HeyGenSpeechInput {
   /** Instant voices only; HeyGen rejects it for a professional clone. */
   expressivenessBoost?: number;
@@ -24,4 +27,14 @@ export interface HeyGenSpeechResult {
   characters: number;
   /** Seconds, when HeyGen reports one. */
   duration?: number;
+}
+
+export interface HeyGenAudioRequest {
+  body: unknown;
+  caller: string;
+  http: HttpService;
+  logger: LoggerService;
+  onStatus: (status: number) => void;
+  options: { headers: Record<string, string>; timeout: number };
+  url: string;
 }

@@ -265,6 +265,7 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/locales/:locale/faq',
     '/locales/:locale/features',
     '/locales/:locale/pricing',
+    '/mcp',
     '/mcp/:channel',
     '/mcp/schedule-social-posts',
     '/models',
@@ -325,7 +326,6 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/newsletter',
     '/newsletter/:id',
     '/posts',
-    '/posts/:id',
   ] as const),
   ...classifyPublicRoutes('website', 'legal', ['/privacy', '/terms'] as const),
   ...classifyPublicRoutes('website', 'transactional', [

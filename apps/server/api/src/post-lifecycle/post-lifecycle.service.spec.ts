@@ -4,6 +4,7 @@ import {
   POST_LIFECYCLE_TRANSITIONS,
   PostLifecycleService,
 } from '@api/post-lifecycle/post-lifecycle.service';
+import { paidOrganization } from '@api/shared/testing/paid-organization.fixture';
 import {
   CredentialPlatform,
   IngredientCategory,
@@ -45,11 +46,16 @@ function createTransaction(overrides?: {
     : vi.fn().mockResolvedValue(null);
   return {
     activity: { create: vi.fn().mockResolvedValue({ id: 'audit-1' }) },
+    organization: paidOrganization,
     post: {
       findFirst,
       updateMany: vi
         .fn()
         .mockResolvedValue({ count: overrides?.updateCount ?? 1 }),
+    },
+    postGroup: {
+      findFirst: vi.fn().mockResolvedValue({ statusTransitions: [] }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
 }
@@ -680,7 +686,11 @@ describe('PostLifecycleService', () => {
           targetExecutionState: TargetExecutionState.CANCELLED,
         },
       });
-      expect(transaction.post.updateMany).toHaveBeenCalledTimes(1);
+      expect(
+        transaction.post.updateMany.mock.calls.filter(
+          ([{ where }]) => where?.id === 'post-1',
+        ),
+      ).toHaveLength(1);
       expect(transaction.activity.create).toHaveBeenCalledTimes(
         kind === 'transitioned' ? 1 : 0,
       );
@@ -773,6 +783,7 @@ describe('PostLifecycleService', () => {
         });
       return {
         activity: { create: vi.fn().mockResolvedValue({ id: 'audit-1' }) },
+        organization: paidOrganization,
         post: {
           findFirst,
           updateMany: vi.fn().mockResolvedValue({ count: 1 }),

@@ -759,12 +759,8 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       });
       const clips = rows.filter((row) => row.kind === 'clip');
       expect(clips).toHaveLength(count);
-      const wideClips = rows.filter((row) => row.kind === 'wideClip');
-      expect(wideClips).toHaveLength(count);
-      // Scenes copy the poster's characters; TV frames redraw the approved scene.
-      const keyOf = (kind: string, position = 0) =>
-        rows.find((row) => row.kind === kind && row.position === position)
-          ?.storageKey;
+      // Scenes copy the poster's characters.
+      const cover = rows.find((row) => row.kind === 'cover')?.storageKey;
       const drawings = replicate.state.submissions
         .filter(
           ({ model }) => model === MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO,
@@ -772,33 +768,20 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
         .map(({ input }) => input as Record<string, unknown>);
       const drawn = (ratio: string) =>
         drawings.filter((input) => input.aspect_ratio === ratio);
-      expect(drawn('9:16')).toHaveLength(count + 1);
+      expect(drawn('9:16')).toHaveLength(1);
+      expect(drawn('1:1')).toHaveLength(count);
+      expect(drawings).toHaveLength(count + 1);
       expect(
-        drawn('9:16')
-          .slice(1)
-          .every((input) =>
-            String((input.image_input as string[])[0]).endsWith(
-              String(keyOf('cover')),
-            ),
-          ),
+        drawn('1:1').every((input) =>
+          String((input.image_input as string[])[0]).endsWith(String(cover)),
+        ),
       ).toBe(true);
-      expect(
-        drawn('16:9')
-          .map((input) => (input.image_input as string[]).join())
-          .sort(),
-      ).toEqual(
-        Array.from(
-          { length: count },
-          (_, i) =>
-            `https://test.invalid/${keyOf('still', i)},https://test.invalid/${keyOf('cover')}`,
-        ).sort(),
-      );
       // Every still and clip came from the shared service; stills one at a time.
       expect(
         replicate.state.submissions.filter(
           ({ model }) => model === MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
         ),
-      ).toHaveLength(clips.length + wideClips.length);
+      ).toHaveLength(clips.length);
       expect(
         replicate.state.peakInFlight[
           MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO

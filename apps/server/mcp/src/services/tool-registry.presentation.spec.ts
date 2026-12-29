@@ -62,10 +62,29 @@ function build() {
     characterId: 'input-private',
     pictureAssetIds: ['result-private'],
   };
+  const usage = {
+    connectedAccountCount: 0,
+    grantedOrganizationNames: [],
+    hasVoice: false,
+    isAutopilotEnabled: false,
+    isUsedInOtherBrands: false,
+    mediaCount: 1,
+    pictureCount: 1,
+    postCount: 1,
+    scheduledPostCount: 0,
+    trainingCount: 0,
+  };
   const content = {
     addCharacterPictures: vi.fn().mockResolvedValue(pictures),
     reorderCharacterPictures: vi.fn().mockResolvedValue(pictures),
     removeCharacterPicture: vi.fn().mockResolvedValue(pictures),
+    checkCharacter: vi
+      .fn()
+      .mockResolvedValue({ characterId: 'input-private', usage }),
+    mergeCharacters: vi.fn().mockResolvedValue(pictures),
+    deleteCharacter: vi.fn().mockResolvedValue({
+      characterId: 'input-private',
+    }),
     editPost: vi.fn().mockResolvedValue({
       description: 'Example content',
       draftUrl: null,
@@ -287,6 +306,16 @@ function argsFor(tool: CanonicalToolDefinition): Record<string, unknown> {
   }
   if (tool.name === 'start_storyboard_slideshow') {
     args.inputHash = 'a'.repeat(64);
+  }
+  if (tool.name === 'ad_versions') {
+    args.action = 'get';
+    args.runId = 'input-private';
+  }
+  if (tool.name === 'start_ad_versions') {
+    args.action = 'retry';
+    args.runId = 'input-private';
+    args.versionId = 'input-private';
+    args.credits = 1;
   }
   if (tool.name === 'storyboard_video') {
     args.action = 'get';

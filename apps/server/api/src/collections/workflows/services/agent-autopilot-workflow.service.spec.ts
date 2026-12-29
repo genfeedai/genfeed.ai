@@ -14,7 +14,15 @@ import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { compileActionContract } from '@genfeedai/workflows/engine';
 import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { ForbiddenException } from '@nestjs/common';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 
 vi.unmock('@genfeedai/prisma');
 
@@ -378,7 +386,12 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
       expect(brief.weeklyPerformance.impressions).toBe(5);
     });
 
+    // The hosted product does not start this run at all, see below.
     it('carries no results for a brand the owner is not assigned to', async () => {
+      vi.stubEnv('GENFEED_CLOUD', '');
+      onTestFinished(() => {
+        vi.unstubAllEnvs();
+      });
       const { brief, metadata } = await dispatchedBrief(['another-brand']);
 
       expect(brief.weeklyPerformance).toBeUndefined();

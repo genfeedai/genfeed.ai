@@ -146,6 +146,7 @@ export class DashboardLayoutsService extends BaseService<
 
     await this.invalidateLayoutCaches(organizationId, id);
 
-    return this.findOne({ id, organizationId });
+    // `findOne` leaves deleted rows out unless asked for them.
+    return this.findOne({ id, isDeleted: true, organizationId });
   }
 }

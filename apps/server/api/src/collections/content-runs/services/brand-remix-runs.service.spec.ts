@@ -898,7 +898,8 @@ describe('BrandRemixRunsService', () => {
       } catch (error) {
         expect(error).toBeInstanceOf(BadRequestException);
         expect((error as BadRequestException).getResponse()).toMatchObject({
-          detail: 'The selected voice must be a usable saved brand voice.',
+          detail:
+            'The selected voice must be a usable saved voice of this brand or shared with every brand.',
           title: 'Invalid remix voice',
         });
         expect(
@@ -945,7 +946,8 @@ describe('BrandRemixRunsService', () => {
         }),
       ).rejects.toMatchObject({
         response: {
-          detail: 'The selected voice must be a usable saved brand voice.',
+          detail:
+            'The selected voice must be a usable saved voice of this brand or shared with every brand.',
           title: 'Invalid remix voice',
         },
       });
@@ -976,7 +978,8 @@ describe('BrandRemixRunsService', () => {
       } catch (error) {
         expect(error).toBeInstanceOf(BadRequestException);
         expect((error as BadRequestException).getResponse()).toMatchObject({
-          detail: 'The selected voice must be a usable saved brand voice.',
+          detail:
+            'The selected voice must be a usable saved voice of this brand or shared with every brand.',
           title: 'Invalid remix voice',
         });
         expect(

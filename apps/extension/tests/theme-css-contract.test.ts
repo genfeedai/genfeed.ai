@@ -5,6 +5,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
+/** Every compiled rule that applies to the page itself. */
+const PAGE_RULE_PATTERN =
+  /(?<=^|[{},])(?:html|body|:root)(?:,[^{}]*)?\{([^{}]*)\}/g;
+const PAGE_SIZE_LOCK_PATTERN =
+  /(?:^|;)(?:(?:max-)?(?:height|width|block-size|inline-size)|overflow(?:-[xy])?|contain|position):/;
+
 const appRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '..',
@@ -46,6 +52,16 @@ describe('browser extension theme CSS contract', () => {
         expect(compiledStyles).toContain(selector);
       }
       expect(compiledStyles).not.toContain('@theme');
+
+      // Chrome sizes the popup window from the page content. A page-level
+      // height or overflow lock leaves that window at 25 by 25 pixels.
+      const pageRules = [...compiledStyles.matchAll(PAGE_RULE_PATTERN)].map(
+        ([, declarations]) => declarations,
+      );
+      expect(pageRules.length).toBeGreaterThan(0);
+      for (const declarations of pageRules) {
+        expect(declarations).not.toMatch(PAGE_SIZE_LOCK_PATTERN);
+      }
       expect(compiledStyles).not.toContain('@source');
       // The `@shipshitdev/ui` vendor `@source` scan (the only place that ever
       // referenced a literal `dark:` utility) was removed in #3490. Every
@@ -84,14 +100,28 @@ describe('browser extension theme CSS contract', () => {
     );
   });
 
-  it.each(['popup.html', 'sidepanel.html'])(
-    'conceals %s until the stored preference bootstrap resolves',
+  it.each(['src/popup.html', 'src/sidepanel.html'])(
+    'shows a readable message from %s while the app root is empty',
     (documentPath) => {
-      const documentSource = readSource(documentPath);
+      const page = new DOMParser().parseFromString(
+        // Plasmo adds the root and the entry script in front of </body>.
+        readSource(documentPath).replace(
+          '</body>',
+          '<div id="__plasmo"></div></body>',
+        ),
+        'text/html',
+      );
+      const visibleMessage = 'body:has(> #__plasmo:empty) > #startup-failure';
 
-      expect(documentSource).toContain('html:not([data-theme])');
-      expect(documentSource).toContain('visibility: hidden');
-      expect(documentSource).toContain('src/theme/theme-prepaint.ts');
+      expect(page.querySelector('style')?.textContent).toContain(
+        visibleMessage,
+      );
+      expect(page.querySelector(visibleMessage)?.textContent).toContain(
+        'Genfeed did not open',
+      );
+
+      page.getElementById('__plasmo')?.append(page.createElement('main'));
+      expect(page.querySelector(visibleMessage)).toBeNull();
     },
   );
 

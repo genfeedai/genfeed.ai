@@ -4,8 +4,10 @@ import {
   ButtonVariant,
   IngredientLineageDirection,
 } from '@genfeedai/contracts';
+import { createLibraryAssetRoute } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useAuthorizedMediaPreview } from '@genfeedai/hooks/media/use-authorized-media-preview';
+import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import { canOptimizeImageSource } from '@genfeedai/utils/media/image-optimization.util';
 import {
   getIngredientPreviewUrl,
@@ -18,6 +20,7 @@ import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { Text } from '@ui/typography/text';
 import { Film, ImageOff } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import IngredientOriginBadge from '@/components/ingredients/ingredient-origin-badge';
 import LibraryAssetTypeBadge from '@/components/ingredients/library-asset-type-badge';
@@ -35,10 +38,14 @@ const SECTION_LABEL_KEYS: Record<
   [IngredientLineageDirection.USED_IN]: 'usedIn',
 };
 
+/** How many earlier videos a version's origin leads back through. */
+const MAX_CHAIN_DEPTH = 3;
+
 export function IngredientLineageItem({
   ingredient,
 }: IngredientLineageItemProps) {
   const translate = useTranslations('pages.library.inspector');
+  const { href } = useOrgUrl();
   const isTrashed = ingredient.isDeleted === true;
   const grant = useAuthorizedMediaPreview(isTrashed ? null : ingredient);
   const isVideo = !isTrashed && isVideoIngredient(ingredient);
@@ -59,8 +66,8 @@ export function IngredientLineageItem({
     ? translate('deletedReference')
     : ingredient.metadataLabel || translate('untitled');
 
-  return (
-    <li className="flex w-24 shrink-0 flex-col gap-1.5">
+  const content = (
+    <>
       <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-md bg-foreground/5">
         {videoUrl ? (
           <VideoPlayer
@@ -111,6 +118,23 @@ export function IngredientLineageItem({
         )}
         <IngredientOriginBadge origin={ingredient.origin} />
       </div>
+    </>
+  );
+
+  return (
+    <li className="w-24 shrink-0">
+      {isTrashed ? (
+        <div className="flex flex-col gap-1.5">{content}</div>
+      ) : (
+        <Link
+          className="flex flex-col gap-1.5 rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          href={href(
+            createLibraryAssetRoute(ingredient.category, ingredient.id),
+          )}
+        >
+          {content}
+        </Link>
+      )}
     </li>
   );
 }
@@ -119,8 +143,12 @@ export function IngredientLineageItem({
  * One strip of an asset's lineage: the references it was made from, or the
  * outputs that used it. It renders nothing when there is nothing to show, so an
  * upload with no outputs yet does not carry two empty headings.
+ *
+ * A video made from another video shows that one's origin below, so a version
+ * of a version still leads back to the original.
  */
 export default function IngredientLineageStrip({
+  chainDepth = 0,
   className,
   direction,
   ingredientId,
@@ -128,6 +156,15 @@ export default function IngredientLineageStrip({
   const translate = useTranslations('pages.library.inspector');
   const { hasError, hasNext, hiddenCount, isLoading, items, loadMore } =
     useIngredientLineage(ingredientId, direction);
+
+  const parentVideo =
+    direction === IngredientLineageDirection.MADE_FROM &&
+    chainDepth < MAX_CHAIN_DEPTH
+      ? items.find((item) => !item.isDeleted && isVideoIngredient(item))
+      : undefined;
+  const title = translate(
+    chainDepth > 0 ? 'originallyFrom' : SECTION_LABEL_KEYS[direction],
+  );
 
   if (!hasError && !isLoading && items.length === 0 && hiddenCount === 0) {
     return null;
@@ -139,11 +176,11 @@ export default function IngredientLineageStrip({
 
   return (
     <section
-      aria-label={translate(SECTION_LABEL_KEYS[direction])}
+      aria-label={title}
       className={cn('flex min-w-0 flex-col gap-2', className)}
     >
       <Text as="h4" variant="eyebrow">
-        {translate(SECTION_LABEL_KEYS[direction])}
+        {title}
       </Text>
 
       {hasError && items.length === 0 ? (
@@ -174,6 +211,14 @@ export default function IngredientLineageStrip({
         >
           {translate('showMore')}
         </Button>
+      ) : null}
+
+      {parentVideo ? (
+        <IngredientLineageStrip
+          chainDepth={chainDepth + 1}
+          direction={direction}
+          ingredientId={parentVideo.id}
+        />
       ) : null}
     </section>
   );

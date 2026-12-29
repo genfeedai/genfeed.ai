@@ -48,6 +48,15 @@ describe('hand-authored action definitions', () => {
     expect(trends?.description).toContain('untrusted');
   });
 
+  it('lets get_trends narrow outliers to one watched format and marks guesses', () => {
+    const trends = SOURCE_TOOLS.find((tool) => tool.name === 'get_trends');
+    expect(trends?.parameters.properties.outlierFormat).toMatchObject({
+      enum: expect.arrayContaining(['demo', 'talking_head', 'other']),
+      type: 'string',
+    });
+    expect(trends?.description).toContain('Never present a guess as a fact');
+  });
+
   it('lets get_trends narrow outliers to creators or brands', () => {
     const tool = SOURCE_TOOLS.find(
       (candidate) => candidate.name === 'get_trends',

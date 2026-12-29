@@ -379,6 +379,24 @@ describe('FFmpegTransformService', () => {
       expect(filter).toContain('overlay=(W-w)/2:(H-h)/2');
     });
 
+    it('should blur the raw-cut background at a quarter of the output size', async () => {
+      await service.convertToPortrait(
+        '/in/video.mp4',
+        '/out/portrait.mp4',
+        { height: 1920, width: 1080 },
+        undefined,
+        'contain-blur',
+      );
+
+      const args = mockCore.executeFFmpeg.mock.calls[0][0] as string[];
+      const background =
+        args[args.indexOf('-filter_complex') + 1].split('[bg];')[0];
+      const [beforeBlur, afterBlur] = background.split('boxblur=');
+      expect(beforeBlur).toContain('crop=270:480');
+      expect(beforeBlur).not.toContain('1080');
+      expect(afterBlur).toContain('scale=1080:1920');
+    });
+
     it('should pass progress callback to executeFFmpeg', async () => {
       const onProgress = vi.fn();
       await service.convertToPortrait(

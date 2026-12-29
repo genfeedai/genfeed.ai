@@ -2,6 +2,7 @@ import { imageDispatchClaimsFixture } from '@api/collections/images/services/ima
 import { ImageGenerationFailureEventsService } from '@api/collections/images/services/image-generation-failure-events.service';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 
 /**
  * Real-backend proof of the "generate -> credit decrement" money path
@@ -308,6 +309,7 @@ const createImageGenerationService = () => {
     promptBuilderService as never,
   );
   const admissionService = new ImageGenerationAdmissionService(
+    generationKindsWithOff(),
     assetsService as never,
     configService as never,
     creditsService,

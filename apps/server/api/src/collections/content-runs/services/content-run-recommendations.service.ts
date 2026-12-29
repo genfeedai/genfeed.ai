@@ -4,7 +4,7 @@ import {
   rankByScoreDesc,
 } from '@api/collections/content-performance/utils/variant-performance-scoring.util';
 import {
-  assertNotStoryboardRun,
+  assertNotJournaledRun,
   hydrateContentRun,
   isContentRunRecord,
   toContentRunJsonValue,
@@ -332,7 +332,7 @@ export class ContentRunRecommendationsService {
     if (!run) {
       throw new NotFoundException('ContentRun', runId);
     }
-    assertNotStoryboardRun(run);
+    assertNotJournaledRun(run);
 
     const config = this.readConfig(run);
     const variants = this.readVariants(config);

@@ -99,6 +99,7 @@ vi.mock(
   '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
   () => ({
     useGalleryModal: () => ({ closeGallery: vi.fn(), openGallery: vi.fn() }),
+    useUploadModal: () => ({ closeUpload: vi.fn(), openUpload: vi.fn() }),
   }),
 );
 

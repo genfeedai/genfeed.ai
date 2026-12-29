@@ -5,6 +5,7 @@ import Loading from '@ui/loading/default/Loading';
 import { useCallback, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 import SettingSwitch from '@/components/ui/setting-switch';
 import { PERSONAL_SETTINGS_ANCHOR } from '@/config/personal-settings-anchor';
 import { useAuthUser } from '@hooks/auth/use-auth-user/use-auth-user';
@@ -27,6 +28,7 @@ export default function SettingsNotificationsPage() {
   const translate = useTranslations('pages.settings.profile');
   const translateCommon = useTranslations('common');
   const { isLoaded } = useAuthUser();
+  const { settings } = useOrganization();
   const notifications = NotificationsService.getInstance();
   const getUsersService = useAuthedService((token: string) =>
     UsersService.getInstance(token),
@@ -149,6 +151,9 @@ export default function SettingsNotificationsPage() {
       title={translate('workflowEmail.cardTitle')}
     >
       <div className="flex flex-col gap-5">
+        {settings?.isNotificationsEmailEnabled === false ? (
+          <Alert variant="warning">{translate('organizationEmailOff')}</Alert>
+        ) : null}
         <SettingSwitch
           label={translate('workflowEmail.label')}
           description={translate('workflowEmail.description')}

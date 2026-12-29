@@ -9,6 +9,8 @@ import { ReplicateService } from '@api/services/integrations/replicate/services/
 import { ImageGenerationHandler } from '@api/services/skill-executor/handlers/image-generation.handler';
 import { createSkillChargeLedger } from '@api/services/skill-executor/skill-charge.fixture';
 import { SkillChargeService } from '@api/services/skill-executor/skill-charge.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { ImageTaskModel } from '@genfeedai/contracts';
 import { Test, TestingModule } from '@nestjs/testing';
 import { describe, expect, it, vi } from 'vitest';
@@ -64,6 +66,10 @@ describe('ImageGenerationHandler', () => {
     ledger = createSkillChargeLedger(options);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        {
+          provide: GenerationKindAccessService,
+          useValue: generationKindsWithOff(),
+        },
         ImageGenerationHandler,
         {
           provide: ByokProviderFactoryService,

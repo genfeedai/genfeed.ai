@@ -45,6 +45,7 @@ import {
 import { resolvePublishValidationMedia } from '@api/services/agent-orchestrator/tools/agent-publish-target.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { brandReadScope } from '@api/services/agent-orchestrator/utils/agent-brand-read-scope.util';
+import { readToolError } from '@api/services/agent-orchestrator/utils/read-tool-error.util';
 import { PresignedUploadService } from '@api/services/uploads/presigned-upload.service';
 import { isCloudDeployment } from '@genfeedai/config';
 import {
@@ -60,7 +61,7 @@ import {
   serializeAgentBrands,
 } from '@genfeedai/serializers';
 import { Traced } from '@libs/tracing/traced';
-import { HttpException, Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 
 type AgentBrandsServiceLike = {
   attachBrandKitAssetRelations?: (
@@ -674,7 +675,7 @@ export class AgentWorkspaceToolHandler {
         success: true,
       };
     } catch (error: unknown) {
-      return toolFailure(readToolError(error));
+      return toolFailure(readToolError(error, 'Media upload failed'));
     }
   }
 
@@ -722,7 +723,7 @@ export class AgentWorkspaceToolHandler {
         success: true,
       };
     } catch (error: unknown) {
-      return toolFailure(readToolError(error));
+      return toolFailure(readToolError(error, 'Media upload failed'));
     }
   }
 
@@ -926,28 +927,6 @@ function toUploadUser(ctx: ToolExecutionContext): AuthenticatedUser {
 
 function toolFailure(error: string): AgentToolResult {
   return { creditsUsed: 0, error, success: false };
-}
-
-function readToolError(error: unknown): string {
-  if (error instanceof HttpException) {
-    const body = error.getResponse();
-    if (typeof body === 'string' && body.length > 0) {
-      return body;
-    }
-    if (body && typeof body === 'object') {
-      const record = body as Record<string, unknown>;
-      if (typeof record.detail === 'string' && record.detail.length > 0) {
-        return record.detail;
-      }
-      if (typeof record.message === 'string' && record.message.length > 0) {
-        return record.message;
-      }
-    }
-  }
-  if (error instanceof Error && error.message.length > 0) {
-    return error.message;
-  }
-  return 'Media upload failed';
 }
 
 function readHostedUrl(ingredient: IngredientDocument): string | null {

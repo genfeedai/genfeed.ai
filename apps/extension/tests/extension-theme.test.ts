@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   applyExtensionTheme,
-  hydrateExtensionThemeBeforePaint,
   watchExtensionTheme,
 } from '~theme/extension-theme';
 
@@ -32,33 +31,6 @@ describe('extension theme adapter', () => {
     document.body.className = '';
     document.body.removeAttribute('data-theme');
     document.body.style.colorScheme = '';
-  });
-
-  it('hydrates an explicit stored preference before revealing extension chrome', async () => {
-    let resolveStorage: (value: Record<string, { theme: 'dark' }>) => void =
-      () => undefined;
-    const storage = {
-      get: vi.fn(
-        () =>
-          new Promise<Record<string, { theme: 'dark' }>>((resolve) => {
-            resolveStorage = resolve;
-          }),
-      ),
-    };
-
-    const hydration = hydrateExtensionThemeBeforePaint(
-      document,
-      storage as Pick<chrome.storage.StorageArea, 'get'>,
-    );
-
-    expect(document.documentElement.style.visibility).toBe('hidden');
-    expect(document.documentElement.dataset.theme).toBeUndefined();
-
-    resolveStorage({ 'genfeed-settings': { theme: 'dark' } });
-
-    await expect(hydration).resolves.toBe('dark');
-    expect(document.documentElement.dataset.theme).toBe('dark');
-    expect(document.documentElement.style.visibility).toBe('');
   });
 
   it('resolves system preference and applies it only to the extension document', () => {

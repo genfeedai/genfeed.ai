@@ -172,7 +172,7 @@ export function createPostGenerationWorld() {
       },
     } as unknown as ActivityRecorderService,
     {
-      formatBrief: (brief: string) => brief,
+      formatBriefWithinBudget: (brief: string) => brief,
       resolveTextBrief: async ({ brandId }: { brandId: string }) =>
         `Brief of ${brandId}`,
     } as unknown as HarnessGenerationService,

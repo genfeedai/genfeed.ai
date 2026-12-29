@@ -56,6 +56,8 @@ export type SchedulerPublishTargetUpdate = {
 
 export type SchedulerPublishTransitionGuard = {
   expectedExternalId?: string;
+  /** The version of the post the writer read; any later edit rejects it. */
+  expectedUpdatedAt?: Date;
   expectedWorkflowExecutionId?: string;
   priorExecutionStates?: readonly TargetExecutionState[];
   /**

@@ -29,6 +29,9 @@ describe('MCP permissions', () => {
     ['add_character_pictures', 'images:create'],
     ['reorder_character_pictures', 'images:create'],
     ['remove_character_picture', 'images:create'],
+    ['check_character', 'images:create'],
+    ['merge_characters', 'images:create'],
+    ['delete_character', 'images:create'],
   ])(
     'denies %s through its merged tool without the module grant',
     (name, scope) => {

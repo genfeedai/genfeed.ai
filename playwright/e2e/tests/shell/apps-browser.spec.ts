@@ -81,9 +81,9 @@ test('organization Apps browser keeps scope, search and previews usable on deskt
   await expect(detail).toContainText(
     'Write and save issues, manage your brand',
   );
-  // On mobile the detail opens in the Context sheet, a modal that hides the
+  // On mobile the detail opens in the side panel's drawer, a modal that hides the
   // page behind it until it is closed.
-  await expect(page.getByRole('dialog', { name: 'Agent' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Side Panel' })).toBeVisible();
   await expect
     .poll(() =>
       page.evaluate(

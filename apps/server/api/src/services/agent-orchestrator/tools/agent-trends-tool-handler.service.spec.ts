@@ -23,7 +23,10 @@ function trendRow(
   };
 }
 
+const NO_FORMATS = { analysedCount: 0, groups: [] };
+
 const OUTLIER_ROW = {
+  breakdown: null,
   captionExcerpt: 'One-take demo',
   countsReadAt: new Date('2026-11-27T06:00:00.000Z'),
   creator: { handle: 'buildlog', nicheTags: ['business'], postedBy: 'creator' },
@@ -58,6 +61,7 @@ function handlerWith(
     .mockImplementation(async ({ page }: { page: number }) => ({
       captionOpenings: null,
       docs: outliers,
+      formats: NO_FORMATS,
       limit: 10,
       page,
       totalDocs: 23,
@@ -119,6 +123,7 @@ describe('AgentTrendsToolHandler', () => {
 
     expect((result.data as { outliers: unknown[] }).outliers).toEqual([
       {
+        breakdown: null,
         caption: 'One-take demo',
         countsReadAt: '2026-11-27T06:00:00.000Z',
         creator: 'buildlog',
@@ -191,6 +196,7 @@ describe('AgentTrendsToolHandler', () => {
     listOutlierPage.mockResolvedValueOnce({
       captionOpenings: { groups: [], niche: 'ai' },
       docs: [{ ...OUTLIER_ROW, matchedNiche: 'ai', nicheMatch: 'creator' }],
+      formats: NO_FORMATS,
       limit: 10,
       page: 1,
       totalDocs: 1,
@@ -215,6 +221,43 @@ describe('AgentTrendsToolHandler', () => {
     });
   });
 
+  it('passes formats and breakdowns on, with the guess marked as one', async () => {
+    const { getTrends, listOutlierPage } = handlerWith({});
+    const breakdown = {
+      analysedAt: '2026-11-28T00:00:00.000Z',
+      format: 'demo',
+      guess: { whyItWorks: 'The result comes first.' },
+      seen: { opening: 'The result', pacing: 'Fast', structure: [] },
+      status: 'analysed',
+    };
+    const formats = {
+      analysedCount: 3,
+      groups: [
+        { creatorCount: 3, examples: [], format: 'demo', medianMultiple: 6 },
+      ],
+    };
+    listOutlierPage.mockResolvedValueOnce({
+      captionOpenings: null,
+      docs: [{ ...OUTLIER_ROW, breakdown }],
+      formats,
+      limit: 10,
+      page: 1,
+      totalDocs: 1,
+    });
+
+    const result = await getTrends({ outlierFormat: 'demo' }, ctx);
+
+    expect(listOutlierPage).toHaveBeenCalledWith(
+      expect.objectContaining({ videoFormat: ['demo'] }),
+    );
+    expect(result.data).toMatchObject({
+      formats,
+      formatsNote: expect.stringContaining('never a measured cause'),
+      outliers: [{ breakdown }],
+    });
+    expect(JSON.stringify(result.nextActions)).toContain('videoFormat=demo');
+  });
+
   it('includes openings without live topics and keeps caption text out of the card', async () => {
     const { getTrends, listOutlierPage } = handlerWith({}, [], {
       nicheRead: { brand: ACME, terms: ['ai'], trends: [] },
@@ -235,6 +278,7 @@ describe('AgentTrendsToolHandler', () => {
     };
     listOutlierPage.mockResolvedValueOnce({
       captionOpenings,
+      formats: NO_FORMATS,
       docs: [],
       limit: 10,
       page: 2,

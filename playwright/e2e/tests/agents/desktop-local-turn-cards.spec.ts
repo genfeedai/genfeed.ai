@@ -364,7 +364,7 @@ test.describe('Cards on a local runtime turn', () => {
     await expect(card).toBeVisible();
     await expect(card.getByText('What worked · last 30 days')).toBeVisible();
     await expect(card.getByText('Three-step skincare reel')).toBeVisible();
-    await expect(card.getByText('48K')).toBeVisible();
+    await expect(card.getByText('48.2k')).toBeVisible();
 
     await card
       .getByTestId('what-worked-item')

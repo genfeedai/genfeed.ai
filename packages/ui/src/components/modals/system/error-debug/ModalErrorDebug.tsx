@@ -39,6 +39,7 @@ import {
   DefinitionRow,
   DefinitionTerm,
 } from '@ui/primitives/definition-list';
+import { DialogWindowBridge } from '@ui/primitives/dialog';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { Check, Copy } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -144,155 +145,157 @@ export default function ModalErrorDebug() {
   const summary = errorInfo ? resolveErrorDebugSummary(errorInfo) : null;
 
   return (
-    <Modal
-      id={ModalEnum.ERROR_DEBUG}
-      title="Request failed"
-      error={summary}
-      onClose={handleModalClosed}
-    >
-      {errorInfo && (
-        <>
-          <div className="space-y-3 text-foreground">
-            <ErrorSection
-              title="Request"
-              copyText={requestCopy}
-              copyLabel="Copy request"
-            >
-              <DefinitionList variant="properties" className="mt-3">
-                {errorInfo.url && (
-                  <DefinitionRow>
-                    <DefinitionTerm>URL</DefinitionTerm>
-                    <SimpleTooltip label={errorInfo.url}>
-                      <DefinitionDetail className="truncate font-mono">
-                        {errorInfo.url}
+    <DialogWindowBridge>
+      <Modal
+        id={ModalEnum.ERROR_DEBUG}
+        title="Request failed"
+        error={summary}
+        onClose={handleModalClosed}
+      >
+        {errorInfo && (
+          <>
+            <div className="space-y-3 text-foreground">
+              <ErrorSection
+                title="Request"
+                copyText={requestCopy}
+                copyLabel="Copy request"
+              >
+                <DefinitionList variant="properties" className="mt-3">
+                  {errorInfo.url && (
+                    <DefinitionRow>
+                      <DefinitionTerm>URL</DefinitionTerm>
+                      <SimpleTooltip label={errorInfo.url}>
+                        <DefinitionDetail className="truncate font-mono">
+                          {errorInfo.url}
+                        </DefinitionDetail>
+                      </SimpleTooltip>
+                    </DefinitionRow>
+                  )}
+
+                  {errorInfo.method && (
+                    <DefinitionRow>
+                      <DefinitionTerm>Method</DefinitionTerm>
+                      <DefinitionDetail className="font-mono uppercase">
+                        {errorInfo.method}
                       </DefinitionDetail>
-                    </SimpleTooltip>
-                  </DefinitionRow>
-                )}
+                    </DefinitionRow>
+                  )}
 
-                {errorInfo.method && (
-                  <DefinitionRow>
-                    <DefinitionTerm>Method</DefinitionTerm>
-                    <DefinitionDetail className="font-mono uppercase">
-                      {errorInfo.method}
-                    </DefinitionDetail>
-                  </DefinitionRow>
-                )}
+                  {errorInfo.status && (
+                    <DefinitionRow>
+                      <DefinitionTerm>Status</DefinitionTerm>
+                      <DefinitionDetail className="font-mono">
+                        {errorInfo.status} {errorInfo.statusText || ''}
+                      </DefinitionDetail>
+                    </DefinitionRow>
+                  )}
 
-                {errorInfo.status && (
+                  {errorInfo.errorCode && (
+                    <DefinitionRow>
+                      <DefinitionTerm>Code</DefinitionTerm>
+                      <DefinitionDetail className="font-mono">
+                        {errorInfo.errorCode}
+                      </DefinitionDetail>
+                    </DefinitionRow>
+                  )}
+
                   <DefinitionRow>
-                    <DefinitionTerm>Status</DefinitionTerm>
+                    <DefinitionTerm>Time</DefinitionTerm>
                     <DefinitionDetail className="font-mono">
-                      {errorInfo.status} {errorInfo.statusText || ''}
+                      {errorInfo.timestamp}
                     </DefinitionDetail>
                   </DefinitionRow>
-                )}
-
-                {errorInfo.errorCode && (
-                  <DefinitionRow>
-                    <DefinitionTerm>Code</DefinitionTerm>
-                    <DefinitionDetail className="font-mono">
-                      {errorInfo.errorCode}
-                    </DefinitionDetail>
-                  </DefinitionRow>
-                )}
-
-                <DefinitionRow>
-                  <DefinitionTerm>Time</DefinitionTerm>
-                  <DefinitionDetail className="font-mono">
-                    {errorInfo.timestamp}
-                  </DefinitionDetail>
-                </DefinitionRow>
-              </DefinitionList>
-            </ErrorSection>
-
-            {responseCopy ? (
-              <ErrorSection
-                title="Response"
-                isExpanded={isResponseExpanded}
-                onExpandedChange={setIsResponseExpanded}
-                copyText={responseCopy}
-                copyLabel="Copy response"
-              >
-                <Pre variant="debug" size="xs" className="mt-2">
-                  {responseCopy}
-                </Pre>
+                </DefinitionList>
               </ErrorSection>
-            ) : null}
 
-            {errorInfo.stack ? (
-              <ErrorSection
-                title="Stack"
-                isExpanded={isStackExpanded}
-                onExpandedChange={setIsStackExpanded}
-                copyText={errorInfo.stack}
-                copyLabel="Copy stack"
-              >
-                <Pre variant="debug" size="xs" className="mt-2">
-                  {errorInfo.stack}
-                </Pre>
-              </ErrorSection>
-            ) : null}
+              {responseCopy ? (
+                <ErrorSection
+                  title="Response"
+                  isExpanded={isResponseExpanded}
+                  onExpandedChange={setIsResponseExpanded}
+                  copyText={responseCopy}
+                  copyLabel="Copy response"
+                >
+                  <Pre variant="debug" size="xs" className="mt-2">
+                    {responseCopy}
+                  </Pre>
+                </ErrorSection>
+              ) : null}
 
-            {contextCopy ? (
-              <ErrorSection
-                title="Context"
-                isExpanded={isContextExpanded}
-                onExpandedChange={setIsContextExpanded}
-                copyText={contextCopy}
-                copyLabel="Copy context"
-              >
-                <Pre variant="debug" size="xs" className="mt-2">
-                  {contextCopy}
-                </Pre>
-              </ErrorSection>
-            ) : null}
-          </div>
+              {errorInfo.stack ? (
+                <ErrorSection
+                  title="Stack"
+                  isExpanded={isStackExpanded}
+                  onExpandedChange={setIsStackExpanded}
+                  copyText={errorInfo.stack}
+                  copyLabel="Copy stack"
+                >
+                  <Pre variant="debug" size="xs" className="mt-2">
+                    {errorInfo.stack}
+                  </Pre>
+                </ErrorSection>
+              ) : null}
 
-          <ModalActions>
-            <Button
-              label="Reload"
-              variant={ButtonVariant.GHOST}
-              size={ButtonSize.LG}
-              className="md:h-9 md:px-4 md:py-2"
-              onClick={() => {
-                handleCancel();
-                refresh();
-              }}
-            />
+              {contextCopy ? (
+                <ErrorSection
+                  title="Context"
+                  isExpanded={isContextExpanded}
+                  onExpandedChange={setIsContextExpanded}
+                  copyText={contextCopy}
+                  copyLabel="Copy context"
+                >
+                  <Pre variant="debug" size="xs" className="mt-2">
+                    {contextCopy}
+                  </Pre>
+                </ErrorSection>
+              ) : null}
+            </div>
 
-            {errorInfo.errorCode === 'ERROR_BOUNDARY' && errorInfo.onRetry ? (
+            <ModalActions>
               <Button
-                label="Try Again"
-                variant={ButtonVariant.SECONDARY}
+                label="Reload"
+                variant={ButtonVariant.GHOST}
                 size={ButtonSize.LG}
                 className="md:h-9 md:px-4 md:py-2"
                 onClick={() => {
-                  errorInfo.onRetry?.();
                   handleCancel();
+                  refresh();
                 }}
               />
-            ) : null}
 
-            <Button
-              label={didCopyAgent ? 'Copied for agent' : 'Copy for agent'}
-              variant={ButtonVariant.DEFAULT}
-              size={ButtonSize.LG}
-              className="md:h-9 md:gap-2 md:px-4 md:py-2"
-              icon={
-                didCopyAgent ? (
-                  <Check className="size-4" />
-                ) : (
-                  <Copy className="size-4" />
-                )
-              }
-              onClick={() => {
-                void handleCopyForAgent();
-              }}
-            />
-          </ModalActions>
-        </>
-      )}
-    </Modal>
+              {errorInfo.errorCode === 'ERROR_BOUNDARY' && errorInfo.onRetry ? (
+                <Button
+                  label="Try Again"
+                  variant={ButtonVariant.SECONDARY}
+                  size={ButtonSize.LG}
+                  className="md:h-9 md:px-4 md:py-2"
+                  onClick={() => {
+                    errorInfo.onRetry?.();
+                    handleCancel();
+                  }}
+                />
+              ) : null}
+
+              <Button
+                label={didCopyAgent ? 'Copied for agent' : 'Copy for agent'}
+                variant={ButtonVariant.DEFAULT}
+                size={ButtonSize.LG}
+                className="md:h-9 md:gap-2 md:px-4 md:py-2"
+                icon={
+                  didCopyAgent ? (
+                    <Check className="size-4" />
+                  ) : (
+                    <Copy className="size-4" />
+                  )
+                }
+                onClick={() => {
+                  void handleCopyForAgent();
+                }}
+              />
+            </ModalActions>
+          </>
+        )}
+      </Modal>
+    </DialogWindowBridge>
   );
 }

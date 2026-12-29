@@ -6,6 +6,11 @@ import {
 import type { SystemWorkflowTerminalFailureHandler } from '@api/collections/workflows/system-workflow-runner.service';
 import { PUBLISH_DESTINATION_DISCONNECTED_MESSAGE } from '@api/publish-approvals/publish-destination-disconnected.constants';
 import {
+  BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE,
+  BRAND_POLICY_TEXT_TOO_LONG_DETAIL,
+} from '@api/services/brand-publish-policy/brand-policy-check.constants';
+import { BrandedPublishHoldException } from '@api/services/branded-text-generation/branded-publish-hold.service';
+import {
   PublishApprovalStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
@@ -64,6 +69,7 @@ function createHarness() {
     completeExecution: vi.fn().mockResolvedValue(undefined),
   };
   const postFailureService = {
+    keepScheduled: vi.fn().mockResolvedValue(true),
     notifyPublishUnverified: vi.fn().mockResolvedValue(undefined),
   };
   const prisma = {
@@ -135,6 +141,7 @@ function createHarness() {
     discoveryService,
     emailMediaUrls,
     logger,
+    postFailureService,
     prisma,
     publishApprovalsService,
     registeredActions,
@@ -696,6 +703,69 @@ describe('failure compensation', () => {
 
     const [, error] = h.deliveryService.failTerminalValidation.mock.calls[0];
     expect(error.message).toBe(stored);
+  });
+
+  it.each([
+    {
+      detail: 'The Policy judge could not check this.',
+      isKept: true,
+      name: 'keeps a post scheduled when its Policy check could not run',
+    },
+    {
+      detail: BRAND_POLICY_TEXT_TOO_LONG_DETAIL,
+      isKept: false,
+      name: 'fails a draft the Policy check can never read',
+    },
+  ])('$name', async ({ detail, isKept }) => {
+    const h = createHarness();
+    h.discoveryService.findEligiblePost.mockResolvedValue({
+      ...eligiblePost({
+        id: 'approval-1',
+        status: PublishApprovalStatus.QUEUED,
+      }),
+      scheduledDate: new Date(Date.now() - 60_000),
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+    });
+    const { message } = new BrandedPublishHoldException({
+      brandId: 'brand-1',
+      reason: 'policy_violation',
+      violations: [{ detail, rule: 'policy_judge_unavailable' }],
+    });
+
+    const result = await fail(
+      h.registeredActions,
+      `Nodes failed: claim-publish: ${message}`,
+    );
+
+    expect(h.postFailureService.keepScheduled).toHaveBeenCalledTimes(
+      isKept ? 1 : 0,
+    );
+    expect(h.deliveryService.failTerminalValidation).toHaveBeenCalledTimes(
+      isKept ? 0 : 1,
+    );
+    if (isKept)
+      expect(result).toMatchObject({
+        executionState: TargetExecutionState.SCHEDULED,
+        success: false,
+      });
+  });
+
+  it('leaves a held post alone when another approval owns it', async () => {
+    const h = createHarness();
+    h.discoveryService.findEligiblePost.mockResolvedValue(
+      eligiblePost({
+        id: 'approval-2',
+        status: PublishApprovalStatus.APPROVED,
+      }),
+    );
+
+    await fail(
+      h.registeredActions,
+      `Nodes failed: claim-publish: ${BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE}`,
+    );
+
+    expect(h.postFailureService.keepScheduled).not.toHaveBeenCalled();
+    expect(h.deliveryService.failTerminalValidation).not.toHaveBeenCalled();
   });
 
   it('fails the owned post from the last resort when the failure graph also failed (#6655)', async () => {

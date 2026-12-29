@@ -8,6 +8,7 @@ import { StoryboardStillsService } from '@api/collections/content-runs/services/
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { AgentStoryboardVideoTool } from '@api/services/agent-orchestrator/tools/agent-storyboard-video-tool.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { readToolError } from '@api/services/agent-orchestrator/utils/read-tool-error.util';
 import { storyboardRunCard } from '@api/services/agent-orchestrator/utils/storyboard-run-card.util';
 import type { StoryboardPresenterTrack } from '@genfeedai/contracts/api-types/contracts/storyboard-a-roll.contract';
 import {
@@ -33,7 +34,7 @@ import {
 } from '@genfeedai/contracts/api-types/contracts/storyboard-video-tool.contract';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
-import { HttpException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { z } from 'zod';
 
 export function isAgentStoryboardTool(toolName: string): boolean {
@@ -92,7 +93,11 @@ export class AgentStoryboardToolHandler {
         success: true,
       };
     } catch (error: unknown) {
-      return { creditsUsed: 0, error: readToolError(error), success: false };
+      return {
+        creditsUsed: 0,
+        error: readToolError(error, 'The storyboard step failed.'),
+        success: false,
+      };
     }
   }
 
@@ -448,22 +453,6 @@ function parseOrThrow<T>(schema: z.ZodType<T>, value: unknown): T {
   throw new Error(
     `Invalid storyboard input: ${parsed.error.issues.map((issue) => issue.message).join('; ')}`,
   );
-}
-
-function readToolError(error: unknown): string {
-  if (error instanceof HttpException) {
-    const body = error.getResponse();
-    if (typeof body === 'string' && body.length > 0) return body;
-    if (body && typeof body === 'object') {
-      const record = body as Record<string, unknown>;
-      if (typeof record.detail === 'string' && record.detail.length > 0)
-        return record.detail;
-      if (typeof record.message === 'string' && record.message.length > 0)
-        return record.message;
-    }
-  }
-  if (error instanceof Error && error.message.length > 0) return error.message;
-  return 'The storyboard step failed.';
 }
 
 /** Style references and cast become the plan settings every slide is drawn from. */

@@ -16,6 +16,8 @@ export interface LibraryGridProps {
   items: readonly LibraryGridItem[];
   /** Largest number of columns; the grid also adapts to the width it has. */
   maxColumns?: number;
+  /** Smaller tiles without their caption, for a short sample of assets. */
+  isCompact?: boolean;
   /** A selected tile ignores clicks, for a picker that attaches each asset once. */
   isSelectedLocked?: boolean;
   selectedIds?: ReadonlySet<string>;

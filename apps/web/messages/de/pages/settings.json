@@ -142,7 +142,8 @@
       "confirmDescription": "Was er gerade ausführt, wird gestoppt, und er kann nichts mehr ausführen, bis Sie sich dort wieder bei Genfeed Desktop anmelden. Ihre Unterhaltungen bleiben erhalten.",
       "cancel": "Abbrechen",
       "error": "Das hat nicht funktioniert. Versuchen Sie es erneut."
-    }
+    },
+    "organizationEmailOff": "E-Mail ist für diese Organisation ausgeschaltet. Ihre Auswahl unten gilt wieder, sobald ein Inhaber oder Admin sie einschaltet. Anmeldung, Einladungen, Belege und Credit-Warnungen kommen weiterhin an."
   },
   "members": {
     "allBrands": "Alle Marken",
@@ -687,10 +688,6 @@
   "organizationAutomation": {
     "title": "Breakouts und Markenprüfungen",
     "adminOnly": "Nur Inhaber und Admins können diese Einstellungen ändern.",
-    "loading": "Einstellungen werden geladen…",
-    "saving": "Wird gespeichert…",
-    "saved": "Einstellung gespeichert.",
-    "saveFailed": "Die Einstellung konnte nicht gespeichert werden. Versuchen Sie es erneut.",
     "breakoutResponses": {
       "label": "Breakout-Antworten",
       "description": "Wenn einer Ihrer Beiträge durchstartet, entwerfen Sie Antworten, solange er noch heiß ist. Verbraucht Credits im Rahmen Ihrer Strategiebudgets. Entwürfe warten auf Prüfung.",
@@ -720,11 +717,7 @@
     "switchDescription": "An: MCP-Anfragen für Bild, Video und andere Credit-verbrauchende Aktionen warten auf Freigabe. Aus: Mitglieder, die es auch für sich selbst ausschalten, führen sie sofort aus. Credit-Prüfungen und Kostenvoranschläge gelten weiterhin. Veröffentlichen und Planen warten hier nie: Ihr Agent bittet Sie im Gespräch um Bestätigung. Das Senden von Nachrichten und Antworten wartet immer.",
     "risk": "Mitglieder, die dies auch für sich selbst ausschalten, können die Credits Ihrer Organisation aus einem MCP-Client ausgeben, ohne dass zuvor jemand freigibt.",
     "confirm": "Ändert, ob die Credit-verbrauchenden MCP-Anfragen der Mitglieder auf Freigabe warten",
-    "adminOnly": "Nur Inhaber und Admins können diese Einstellung ändern.",
-    "loading": "Einstellungen werden geladen…",
-    "saving": "Wird gespeichert…",
-    "saved": "Einstellung gespeichert.",
-    "saveFailed": "Die Einstellung konnte nicht gespeichert werden. Versuchen Sie es erneut."
+    "adminOnly": "Nur Inhaber und Admins können diese Einstellung ändern."
   },
   "organizationCustomModels": {
     "title": "Eigene Modelle",
@@ -750,5 +743,51 @@
     "title": "Sprache",
     "label": "Standardsprache",
     "placeholder": "Sprache auswählen"
+  },
+  "organizationSwitches": {
+    "loading": "Einstellungen werden geladen…",
+    "saving": "Wird gespeichert…",
+    "saved": "Einstellung gespeichert.",
+    "saveFailed": "Die Einstellung konnte nicht gespeichert werden. Versuchen Sie es erneut."
+  },
+  "organizationGeneration": {
+    "title": "Inhalte generieren",
+    "description": "Was Mitglieder, Agenten und Workflows generieren können. Eine ausgeschaltete Art stoppt neue Aufträge überall; fertige Dateien bleiben in der Bibliothek.",
+    "adminOnly": "Nur Inhaber und Admins können diese Einstellungen ändern.",
+    "video": {
+      "label": "Videos generieren",
+      "description": "Umfasst Avatar-Videos, Lippensynchronisation, Übersetzung und Hochskalierung.",
+      "confirm": "Ändert, ob in der Organisation Videos generiert werden können"
+    },
+    "image": {
+      "label": "Bilder generieren",
+      "description": "Umfasst Bearbeitung, neue Bildausschnitte und Hochskalierung.",
+      "confirm": "Ändert, ob in der Organisation Bilder generiert werden können"
+    },
+    "music": {
+      "label": "Musik generieren",
+      "description": "Umfasst Songs für Videos.",
+      "confirm": "Ändert, ob in der Organisation Musik generiert werden kann"
+    },
+    "article": {
+      "label": "Artikel generieren",
+      "description": "Umfasst von Agenten geschriebene Artikel.",
+      "confirm": "Ändert, ob in der Organisation Artikel generiert werden können"
+    }
+  },
+  "organizationNotifications": {
+    "title": "Team-Benachrichtigungen",
+    "description": "Für alle in der Organisation. Persönliche Einstellungen gelten weiter, solange ein Kanal eingeschaltet ist; die Glocke und Push-Benachrichtigungen sind nicht betroffen.",
+    "adminOnly": "Nur Inhaber und Admins können diese Einstellungen ändern.",
+    "email": {
+      "label": "E-Mail-Benachrichtigungen",
+      "description": "Aus stoppt Rückblicke, Erinnerungen sowie E-Mails zu Veröffentlichungen, Prüfungen und Erwähnungen. Anmeldung, Einladungen, Belege und Credit-Warnungen kommen immer an.",
+      "confirm": "Ändert, ob das ganze Team Benachrichtigungen per E-Mail erhält"
+    },
+    "telegram": {
+      "label": "Telegram-Benachrichtigungen",
+      "description": "Aus stoppt Trend-Zusammenfassungen und Agentenberichte. Veröffentlichen auf Telegram, Workflow-Schritte und der Chat mit dem Bot funktionieren weiter.",
+      "confirm": "Ändert, ob das ganze Team Benachrichtigungen über Telegram erhält"
+    }
   }
 }

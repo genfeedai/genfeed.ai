@@ -3,6 +3,8 @@ import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Dialog, DialogContent, DialogTitle } from '@ui/primitives/dialog';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CustomerSettingsWindow from './CustomerSettingsWindow';
 
@@ -41,9 +43,28 @@ vi.mock('@services/core/notifications.service', () => ({
 }));
 vi.mock('./CustomerModelsPage', () => ({
   default: ({ organizationId }: { organizationId: string }) => (
-    <p>Models of {organizationId}</p>
+    <>
+      <p>Models of {organizationId}</p>
+      <ModelLimitsDialog />
+    </>
   ),
 }));
+
+function ModelLimitsDialog() {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <button onClick={() => setIsOpen(true)} type="button">
+        Edit model
+      </button>
+      <Dialog onOpenChange={setIsOpen} open={isOpen}>
+        <DialogContent>
+          <DialogTitle>Model limits</DialogTitle>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
 
 let stored: Record<string, unknown>;
 
@@ -92,7 +113,7 @@ describe('CustomerSettingsWindow', () => {
     }
     fireEvent.click(screen.getByRole('button', { name: 'Webhooks' }));
     expect(modal.select).toHaveBeenCalledWith('customer/webhooks');
-    expect(await screen.findAllByRole('switch')).toHaveLength(6);
+    expect(await screen.findAllByRole('switch')).toHaveLength(11);
   });
 
   it('saves a switch in place for that customer', async () => {
@@ -111,6 +132,25 @@ describe('CustomerSettingsWindow', () => {
     await waitFor(() => expect(api.getSettings).toHaveBeenCalledTimes(2));
     expect(screen.getByRole('switch', { name: 'Watermark' })).toBeChecked();
     expect(api.notifyError).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Video Generation', 'isGenerateVideosEnabled'],
+    ['Image Generation', 'isGenerateImagesEnabled'],
+    ['Music Generation', 'isGenerateMusicEnabled'],
+    ['Email Notifications', 'isNotificationsEmailEnabled'],
+    ['Telegram Notifications', 'isNotificationsTelegramEnabled'],
+  ])('turns %s off for that customer', async (name, key) => {
+    stored = { ...stored, [key]: true };
+    renderWindow('customer/features');
+
+    await userEvent.click(await screen.findByRole('switch', { name }));
+
+    await waitFor(() =>
+      expect(api.patchSettings).toHaveBeenCalledWith('customer-1', {
+        [key]: false,
+      }),
+    );
   });
 
   it('shows an error and the stored value when a save fails', async () => {
@@ -159,6 +199,24 @@ describe('CustomerSettingsWindow', () => {
     expect(seats).toHaveValue('12');
   });
 
+  it('shows a plan-following brand limit as 0 and saves a limit for this customer', async () => {
+    renderWindow('customer/features');
+    const limit = await screen.findByLabelText('Brand Limit');
+    expect(limit).toHaveValue('0');
+
+    await userEvent.clear(limit);
+    await userEvent.type(limit, '2.5{Enter}');
+    expect(api.patchSettings).not.toHaveBeenCalled();
+
+    await userEvent.clear(limit);
+    await userEvent.type(limit, '3{Enter}');
+    await waitFor(() =>
+      expect(api.patchSettings).toHaveBeenCalledWith('customer-1', {
+        brandsLimit: 3,
+      }),
+    );
+  });
+
   it('says whether the webhook secret is set and never shows it', async () => {
     renderWindow('customer/webhooks');
 
@@ -181,6 +239,21 @@ describe('CustomerSettingsWindow', () => {
     renderWindow('customer/models');
 
     expect(screen.getByText('Models of customer-1')).toBeInTheDocument();
+  });
+
+  it('shows a dialog of a page in place of the page, with Back', () => {
+    renderWindow('customer/models');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit model' }));
+
+    const title = screen.getByRole('heading', { name: 'Model limits' });
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByTestId('settings-modal-page')).not.toContainElement(
+      title,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.queryByText('Model limits')).not.toBeInTheDocument();
+    expect(modal.close).not.toHaveBeenCalled();
   });
 
   it('offers a retry when the settings cannot be loaded', async () => {

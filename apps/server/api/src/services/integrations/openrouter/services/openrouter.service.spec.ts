@@ -44,6 +44,7 @@ describe('OpenRouterService', () => {
       get: vi.fn().mockReturnValue('test-api-key'),
     } as unknown as Mocked<ConfigService>;
 
+    outage.clear();
     loggerService = {
       debug: vi.fn(),
       error: vi.fn(),
@@ -99,6 +100,43 @@ describe('OpenRouterService', () => {
     expect(outage.size).toBe(0);
   });
 
+  it.each([
+    'Workspace monthly budget of $5.00 exceeded. $5.05 of $5.00 used.',
+    'Key limit exceeded (monthly limit).',
+  ])('reports a used-up spending limit on our own key: %s', async (message) => {
+    const failure = {
+      response: { data: { error: { code: 403, message } }, status: 403 },
+    };
+    httpService.post.mockReturnValue(throwError(() => failure));
+
+    await expect(
+      service.chatCompletion(defaultParams, 'customer'),
+    ).rejects.toBe(failure);
+    expect(outage.size).toBe(0);
+    expect(loggerService.error).not.toHaveBeenCalled();
+
+    await expect(service.chatCompletion(defaultParams)).rejects.toBe(failure);
+    expect(outage.has('openrouter')).toBe(true);
+    expect(loggerService.error).toHaveBeenCalledWith(
+      expect.stringContaining('chatCompletion failed'),
+      expect.objectContaining({ status: 403 }),
+    );
+  });
+
+  it('keeps any other 403 a handled answer', async () => {
+    const failure = {
+      response: {
+        data: { error: { code: 403, message: 'Model requires moderation.' } },
+        status: 403,
+      },
+    };
+    httpService.post.mockReturnValue(throwError(() => failure));
+
+    await expect(service.chatCompletion(defaultParams)).rejects.toBe(failure);
+    expect(outage.size).toBe(0);
+    expect(loggerService.error).not.toHaveBeenCalled();
+  });
+
   it('should be defined', () => {
     expect(service).toBeDefined();
   });
@@ -152,6 +190,7 @@ describe('OpenRouterService', () => {
         prompt: 'brief',
         media,
         maxOutputTokens: 200,
+        maxPrice: { completion: 2, prompt: 1 },
         format: { name: 'quality', strict: true, schema: { type: 'object' } },
       });
       expect(response.usage.total_tokens).toBe(60);
@@ -169,7 +208,9 @@ describe('OpenRouterService', () => {
             data_collection: 'deny',
             zdr: true,
             require_parameters: true,
+            max_price: { completion: 2, prompt: 1 },
           },
+          max_output_tokens: 200,
           text: {
             format: {
               type: 'json_schema',

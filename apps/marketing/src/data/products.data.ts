@@ -1,5 +1,3 @@
-import { getIntegrationBySlug } from '@data/integrations.data';
-import { MCP_CHANNEL_SLUGS } from '@data/mcp-channels.data';
 import type { PlanTier } from '@genfeedai/pricing';
 
 export interface Product {
@@ -412,19 +410,6 @@ export const products: Product[] = [
       recommended: 'pro',
       why: 'MCP access comes with every plan. Tool calls have no usage cap, only a standard per-minute rate limit; agents spend credits on what they generate.',
     },
-    relatedLinks: [
-      {
-        description:
-          'Call Genfeed from your own code: REST, CLI and MCP, with a quick start and the API reference.',
-        href: '/developers',
-        label: 'Developer hub',
-      },
-      ...MCP_CHANNEL_SLUGS.map((channel) => ({
-        description: `What an agent can do on ${getIntegrationBySlug(channel)?.name ?? channel} through Genfeed, and its limits.`,
-        href: `/mcp/${channel}`,
-        label: `${getIntegrationBySlug(channel)?.name ?? channel} MCP server`,
-      })),
-    ],
     relatedProducts: ['chatgpt', 'hire-agents'],
     seoTitle: 'MCP Server: Connect Any AI Agent to Genfeed',
     slug: 'mcp',

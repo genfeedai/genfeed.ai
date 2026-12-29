@@ -1,16 +1,13 @@
+import { getAppSignUpUrl } from '@data/app-links';
+import { EnvironmentService } from '@services/core/environment.service';
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import FAQContent from './faq-content';
 
 vi.mock('@web-hooks/ui/use-marketing-entrance', () => ({
   useMarketingEntrance: () => ({ current: null }),
 }));
-
-vi.mock(
-  '@web-components/buttons/request-access/button-request-access/ButtonRequestAccess',
-  () => ({ default: () => <span>Request access</span> }),
-);
 
 vi.mock('@web-components/PageLayout', () => ({
   default: ({ children, title }: { children: ReactNode; title: ReactNode }) => (
@@ -48,6 +45,10 @@ describe('FAQContent jump links', () => {
 });
 
 describe('FAQContent in another language', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(EnvironmentService, 'isPreLaunch');
+  });
+
   it('words the page in French and keeps the anchors', () => {
     render(<FAQContent locale="fr" />);
 
@@ -76,4 +77,27 @@ describe('FAQContent in another language', () => {
         .map((link) => link.getAttribute('href')),
     ).toContain('/pricing');
   });
+
+  it.each([
+    ['fr', 'Commencer'],
+    ['de', 'Loslegen'],
+    ['es', 'Empezar'],
+  ] as const)(
+    'offers sign-up in %s, even with the old pre-launch flag on',
+    (locale, label) => {
+      // The flag used to swap this button's words for "Book a call".
+      Object.defineProperty(EnvironmentService, 'isPreLaunch', {
+        configurable: true,
+        value: true,
+      });
+
+      render(<FAQContent locale={locale} />);
+
+      const links = screen.getAllByRole('link', { name: label });
+      expect(links).toHaveLength(2);
+      for (const link of links) {
+        expect(link).toHaveAttribute('href', getAppSignUpUrl());
+      }
+    },
+  );
 });

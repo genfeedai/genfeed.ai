@@ -1,3 +1,4 @@
+import { AdMultiplierSweepService } from '@api/collections/content-runs/services/ad-multiplier-sweep.service';
 import { StoryboardJournalSweepService } from '@api/collections/content-runs/services/storyboard-journal-sweep.service';
 import { TurboProjectReconcileService } from '@api/collections/turbo-projects/services/turbo-project-reconcile.service';
 import { TurboRunReconcileService } from '@api/services/turbo-run/turbo-run-reconcile.service';
@@ -29,6 +30,7 @@ export class CronTurboRunReconcileService {
     private readonly workflowService: TurboRunWorkflowService,
     private readonly turboProjectReconcileService: TurboProjectReconcileService,
     private readonly storyboardJournalSweep: StoryboardJournalSweepService,
+    private readonly adMultiplierSweep: AdMultiplierSweepService,
   ) {}
 
   /**
@@ -47,15 +49,22 @@ export class CronTurboRunReconcileService {
   }
 
   /**
-   * Settles or releases the paid storyboard journals first, so a render that
+   * Settles or releases the paid storyboard and ad version journals first, so a render that
    * finished while its creator was away is charged before the generic sweep
-   * below expires the hold (#9651). A failed storyboard sweep must not skip it.
+   * below expires the hold (#9651). A failed journal sweep must not skip it.
    */
   async reconcileSettlementShortfalls(): Promise<void> {
     try {
       await this.storyboardJournalSweep.sweep();
     } catch (error: unknown) {
       this.logger.error('Storyboard journal sweep failed', error, {
+        context: this.context,
+      });
+    }
+    try {
+      await this.adMultiplierSweep.sweep();
+    } catch (error: unknown) {
+      this.logger.error('Ad multiplier sweep failed', error, {
         context: this.context,
       });
     }

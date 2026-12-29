@@ -13,11 +13,12 @@ import {
   generateMockOrganizationSettings,
 } from '../../utils/api-interceptor';
 import { expectNoErrorOverlay } from '../../utils/route-assertions';
+import { openSidePanelTab, sidePanelToggle } from '../../utils/side-panel';
 
 /**
- * The shell's context sidebar is selection-driven: selecting an asset opens
- * it with the asset's detail, closing it deselects, and nothing selected
- * means no sidebar. Studio's asset panel is the reference registration.
+ * The Details tab of the side panel is selection-driven: selecting an asset
+ * opens it with the asset's detail, and closing it deselects. The other tabs
+ * stay open behind it. Studio's asset panel is the reference registration.
  *
  * @module context-sidebar.spec
  */
@@ -114,7 +115,7 @@ test.describe('Context sidebar — selection driven', () => {
     await mockStudioGallery(authenticatedPage);
   });
 
-  test('shows no right column while nothing is selected, with Context in the topbar', async ({
+  test('shows no right column until its toggle opens the list of tabs', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.setViewportSize({ height: 900, width: 1440 });
@@ -122,26 +123,23 @@ test.describe('Context sidebar — selection driven', () => {
       waitUntil: 'domcontentloaded',
     });
 
+    const panel = authenticatedPage.getByRole('complementary', {
+      name: 'Side Panel',
+    });
+    await expect(panel).toHaveCount(0);
+
+    const toggle = sidePanelToggle(authenticatedPage);
+    await expect(toggle).toBeEnabled();
+    await toggle.click();
+    await expect(panel.getByTestId('side-panel-list')).toBeFocused();
+    await expect(panel.getByRole('tab')).toHaveCount(0);
+
+    // A letter opens its entry while the list has focus.
+    await authenticatedPage.keyboard.press('n');
     await expect(
-      authenticatedPage.getByRole('complementary', {
-        name: 'Side panel',
-      }),
-    ).toHaveCount(0);
-    const contextToggle = authenticatedPage.getByTestId(
-      'topbar-context-toggle',
-    );
-    await expect(contextToggle).toBeVisible();
-    await expect(contextToggle).toBeDisabled();
-    await contextToggle.hover({ force: true });
-    await expect(authenticatedPage.getByRole('tooltip')).toHaveText(
-      'No sidebar available on this page.',
-    );
-    // The legacy agent inspector and its tabs are gone.
-    await expect(
-      authenticatedPage.getByRole('complementary', {
-        name: 'Workspace inspector',
-      }),
-    ).toHaveCount(0);
+      panel.getByRole('tab', { name: 'Notifications' }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await expectNoErrorOverlay(authenticatedPage);
   });
 
   test('opens on asset selection and closes on deselect', async ({
@@ -151,7 +149,7 @@ test.describe('Context sidebar — selection driven', () => {
     await openStudioList(authenticatedPage);
 
     const contextSidebar = authenticatedPage.getByRole('complementary', {
-      name: 'Side panel',
+      name: 'Side Panel',
     });
     await expect(contextSidebar).toHaveCount(0);
 
@@ -178,15 +176,11 @@ test.describe('Context sidebar — selection driven', () => {
       authenticatedPage.getByTestId('studio-playground-inspector'),
     ).toHaveCount(1);
 
-    // The panel has no header or close control of its own: the topbar's
-    // Context toggle (the panel icon) closes it.
+    // Its tab carries the selection's name; the top bar's toggle closes it.
     await expect(
-      contextSidebar.getByTestId('workspace-panel-header'),
-    ).toHaveCount(0);
-    await expect(
-      contextSidebar.getByTestId('workspace-panel-close'),
-    ).toHaveCount(0);
-    await authenticatedPage.getByTestId('topbar-context-toggle').click();
+      contextSidebar.getByRole('tab', { name: 'Image' }),
+    ).toBeVisible();
+    await sidePanelToggle(authenticatedPage).click();
 
     await expect(contextSidebar).toHaveCount(0);
     await expect(
@@ -209,7 +203,7 @@ test.describe('Context sidebar — selection driven', () => {
       .getByRole('button', { name: 'Ask Agent about this' })
       .click();
 
-    const dock = authenticatedPage.getByRole('region', { name: 'Agent' });
+    const dock = authenticatedPage.getByRole('tabpanel', { name: 'Chat' });
     await expect(dock).toBeVisible();
     await expect(
       dock.getByLabel(`Referenced content: ${ASSET_PROMPT}`),
@@ -225,70 +219,56 @@ test.describe('Context sidebar — selection driven', () => {
     const card = authenticatedPage.getByTestId(`studio-asset-${ASSET_ID}`);
     await card.click();
     const contextSidebar = authenticatedPage.getByRole('complementary', {
-      name: 'Side panel',
+      name: 'Side Panel',
     });
     await expect(
       contextSidebar.getByTestId('studio-playground-inspector'),
     ).toBeVisible();
-    const contextToggle = authenticatedPage.getByTestId(
-      'topbar-context-toggle',
-    );
-    await expect(contextToggle).toHaveAttribute('aria-expanded', 'true');
-    await contextToggle.click();
+    const toggle = sidePanelToggle(authenticatedPage);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await toggle.click();
     await expect(card).toHaveAttribute('data-selected', 'false');
-    await expect(contextToggle).toBeDisabled();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await card.click();
     await expect(
       contextSidebar.getByTestId('studio-playground-inspector'),
     ).toBeVisible();
   });
 
-  test('switches Chat, Context and History from the topbar toggles', async ({
-    authenticatedPage,
+  test('keeps tabs open behind the selection and across pages', async ({
+    authenticatedPage: page,
   }) => {
-    await authenticatedPage.setViewportSize({ height: 900, width: 1440 });
-    await openStudioList(authenticatedPage);
-    await authenticatedPage.getByTestId(`studio-asset-${ASSET_ID}`).click();
+    await page.setViewportSize({ height: 900, width: 1440 });
+    await openStudioList(page);
+    await openSidePanelTab(page, 'Notifications');
+    await openSidePanelTab(page, 'Chat');
+    await page.getByTestId(`studio-asset-${ASSET_ID}`).click();
 
-    const contextSidebar = authenticatedPage.getByRole('complementary', {
-      name: 'Side panel',
-    });
-    const title = contextSidebar.getByTestId('workspace-panel-title');
-    const chatToggle = authenticatedPage.getByTestId(
-      'topbar-agent-dock-toggle',
-    );
-    const contextToggle = authenticatedPage.getByTestId(
-      'topbar-context-toggle',
-    );
-    const contextView = contextSidebar.getByTestId('workspace-agent-context');
-    // Context has no header: the topbar toggle names the view.
-    await expect(contextView).toBeVisible();
-    await expect(title).toHaveCount(0);
-    await expect(contextToggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(chatToggle).toHaveAttribute('aria-expanded', 'false');
+    const panel = page.getByRole('complementary', { name: 'Side Panel' });
+    const tab = (name: string) => panel.getByRole('tab', { exact: true, name });
+    await expect(panel.getByRole('tab')).toHaveCount(3);
+    await expect(tab('Image')).toHaveAttribute('aria-selected', 'true');
+    await expect(panel.getByTestId('side-panel-details')).toBeVisible();
+    // Only the tab in front shows its name.
+    await expect(tab('Image')).toHaveText('Image');
+    await expect(tab('Chat')).toHaveText('');
 
-    await chatToggle.click();
-    await expect(title).toHaveText('Chat');
-    await expect(chatToggle).toHaveAttribute('aria-expanded', 'true');
-    await expect(contextToggle).toHaveAttribute('aria-expanded', 'false');
+    await tab('Chat').click();
+    await expect(panel.getByTestId('agent-dock')).toBeVisible();
+    await panel.getByTestId('side-panel-chat-history').click();
+    await expect(panel.getByTestId('agent-dock-history')).toBeVisible();
+    await panel.getByTestId('side-panel-chat-back').click();
 
-    // History is part of Chat: it opens from the Chat header and keeps the
-    // Chat toggle pressed.
-    await contextSidebar.getByTestId('workspace-panel-history').click();
-    await expect(title).toHaveText('History');
-    await expect(chatToggle).toHaveAttribute('aria-expanded', 'true');
-    await contextSidebar.getByTestId('workspace-panel-back').click();
-    await expect(title).toHaveText('Chat');
-
-    await contextToggle.click();
-    await expect(contextView).toBeVisible();
-    await expect(title).toHaveCount(0);
-    await contextToggle.click();
-    await expect(contextSidebar).toHaveCount(0);
-    await expectNoErrorOverlay(authenticatedPage);
+    // Closing the last tabs leaves the list.
+    await panel.getByRole('button', { name: 'Close Chat' }).click();
+    await expect(tab('Notifications')).toHaveAttribute('aria-selected', 'true');
+    await panel.getByRole('button', { name: 'Close Notifications' }).click();
+    await panel.getByRole('button', { name: 'Close Image' }).click();
+    await expect(panel.getByTestId('side-panel-list')).toBeVisible();
+    await expectNoErrorOverlay(page);
   });
 
-  test('opens the shared mobile Context panel on a tap and deselects when dismissed', async ({
+  test('opens the phone drawer on a tap and deselects when dismissed', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.setViewportSize({ height: 844, width: 390 });
@@ -297,9 +277,11 @@ test.describe('Context sidebar — selection driven', () => {
     const card = authenticatedPage.getByTestId(`studio-asset-${ASSET_ID}`);
     await card.click();
 
-    const drawer = authenticatedPage.getByRole('dialog', { name: 'Agent' });
+    const drawer = authenticatedPage.getByRole('dialog', {
+      name: 'Side Panel',
+    });
     await expect(drawer).toBeVisible();
-    await expect(drawer.getByTestId('workspace-panel-header')).toHaveCount(0);
+    await expect(drawer.getByRole('tab')).toHaveCount(1);
     await expect(
       drawer.getByTestId('studio-playground-inspector'),
     ).toBeVisible();
@@ -328,7 +310,7 @@ test.describe('Context sidebar — selection driven', () => {
       'masonry-ingredient-ingredient-image-1',
     );
     const contextSidebar = authenticatedPage.getByRole('complementary', {
-      name: 'Side panel',
+      name: 'Side Panel',
     });
     await expect(selectToggle).toHaveAttribute('aria-pressed', 'false');
     await expect(contextSidebar).toHaveCount(0);
@@ -350,7 +332,7 @@ test.describe('Context sidebar — selection driven', () => {
     ).toHaveText('Product Photo');
     await expect(selectToggle).toHaveAttribute('aria-pressed', 'true');
 
-    await authenticatedPage.getByTestId('topbar-context-toggle').click();
+    await sidePanelToggle(authenticatedPage).click();
 
     await expect(contextSidebar).toHaveCount(0);
     await expect(selectToggle).toHaveAttribute('aria-pressed', 'true');

@@ -15,7 +15,10 @@ import {
 import { lockActiveAgentRun } from '@api/services/agent-orchestrator/utils/agent-model-request.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
-import { authorizeAgentArtifactWrite } from '@api/shared/utils/agent-artifact-reference-write.util';
+import {
+  type AuthorizedAgentArtifactWrite,
+  authorizeAgentArtifactWrite,
+} from '@api/shared/utils/agent-artifact-reference-write.util';
 import type { AgentMessageRole } from '@genfeedai/contracts';
 import type {
   AgentArtifactReference,
@@ -25,7 +28,7 @@ import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import type { BrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, HttpException, Injectable } from '@nestjs/common';
 
 type BranchCutoff = Pick<AgentMessageDocument, 'createdAt' | 'id'>;
 
@@ -544,54 +547,26 @@ export class AgentMessagesService extends BaseService<
         return;
       }
 
-      await Promise.all(
-        docs.map(async (doc) => {
-          const persisted = doc as AgentMessageDocument & {
-            artifactReferences?: Prisma.JsonValue;
-            artifactVersionPinIds?: string[];
-          };
-          const readContext = {
-            ...(doc.brandId ? { brandId: doc.brandId } : {}),
-            organizationId: doc.organizationId,
-          };
-          const [artifactWrite, metadataReferences] = await Promise.all([
-            authorizeAgentArtifactWrite({
-              authorizer: this.agentArtifactReferenceService,
-              inputs: [
-                {
-                  artifactReferences: persisted.artifactReferences ?? [],
-                  artifactVersionPinIds: persisted.artifactVersionPinIds ?? [],
-                },
-              ],
-              readContext,
-            }),
-            this.agentArtifactReferenceService.resolveReferencesFromMetadata(
-              doc.metadata,
-              readContext,
-            ),
-          ]);
-
-          return this.delegate.create({
-            data: {
-              artifactReferences: dedupeArtifactReferences([
-                ...artifactWrite.artifactReferences,
-                ...metadataReferences,
-              ]),
-              artifactVersionPinIds: artifactWrite.artifactVersionPinIds,
-              brandId: doc.brandId,
-              content: doc.content,
-              isDeleted: doc.isDeleted,
-              isLegacyArtifactReferenceEligible: false,
-              metadata: doc.metadata,
-              organizationId: doc.organizationId,
-              role: doc.role,
-              threadId: targetRoomId,
-              toolCalls: doc.toolCalls,
-              userId: doc.userId,
-            },
-          });
-        }),
+      const links = await Promise.all(
+        docs.map((doc) => this.findWorkingLinks(doc)),
       );
+      // One insert keeps the ids in the order of the messages.
+      await this.prisma.agentMessage.createMany({
+        data: docs.map((doc, index) => ({
+          ...links[index],
+          brandId: doc.brandId,
+          content: doc.content,
+          createdAt: doc.createdAt,
+          isDeleted: doc.isDeleted,
+          isLegacyArtifactReferenceEligible: false,
+          metadata: doc.metadata ?? undefined,
+          organizationId: doc.organizationId,
+          role: doc.role,
+          threadId: targetRoomId,
+          toolCalls: doc.toolCalls ?? undefined,
+          userId: doc.userId,
+        })) as Prisma.AgentMessageCreateManyInput[],
+      });
 
       if (docs.length < DEFAULT_AGENT_MESSAGE_BACKLOG_LIMIT) {
         return;
@@ -599,6 +574,60 @@ export class AgentMessagesService extends BaseService<
 
       cursor = { id: docs[docs.length - 1].id };
     }
+  }
+
+  /**
+   * What a stored message links to and still can. A record that was deleted or
+   * whose render failed is left out, so it does not stop the copy.
+   */
+  private async findWorkingLinks(
+    doc: AgentMessageDocument,
+  ): Promise<AuthorizedAgentArtifactWrite> {
+    const persisted = doc as AgentMessageDocument & {
+      artifactReferences?: Prisma.JsonValue;
+      artifactVersionPinIds?: string[];
+    };
+    const readContext = {
+      ...(doc.brandId ? { brandId: doc.brandId } : {}),
+      organizationId: doc.organizationId,
+    };
+    const { artifactReferences: references } = persisted;
+    const inputs = [
+      ...(Array.isArray(references) ? references : []).map((reference) => ({
+        artifactReferences: [reference],
+      })),
+      ...(persisted.artifactVersionPinIds ?? []).map((pinId) => ({
+        artifactVersionPinIds: [pinId],
+      })),
+    ];
+    const [found, metadataReferences] = await Promise.all([
+      Promise.all(
+        inputs.map((input) =>
+          authorizeAgentArtifactWrite({
+            authorizer: this.agentArtifactReferenceService,
+            inputs: [input],
+            readContext,
+          }).catch((error: unknown) => {
+            if (error instanceof HttpException) return undefined;
+            throw error;
+          }),
+        ),
+      ),
+      this.agentArtifactReferenceService.resolveReferencesFromMetadata(
+        doc.metadata,
+        readContext,
+      ),
+    ]);
+    const working = found.filter((link) => link !== undefined);
+    return {
+      artifactReferences: dedupeArtifactReferences([
+        ...working.flatMap((link) => link.artifactReferences),
+        ...metadataReferences,
+      ]),
+      artifactVersionPinIds: working.flatMap(
+        (link) => link.artifactVersionPinIds,
+      ),
+    };
   }
 
   private normalizeLimit(

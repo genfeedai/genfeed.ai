@@ -77,6 +77,7 @@
     "modelUnavailable": "Dieses 3D-Modell konnte nicht geladen werden.",
     "openPreview": "Vorschau in voller Größe öffnen",
     "origin": "Herkunft",
+    "originallyFrom": "Das wiederum erstellt aus",
     "prompt": "Prompt",
     "provider": "Anbieter",
     "renameFailed": "Dieses Asset konnte nicht umbenannt werden. Versuchen Sie es erneut.",
@@ -850,5 +851,11 @@
     "thumbnails": "Vorschaubilder",
     "showAsset": "{name} ansehen",
     "navigation": "Medienvorschau. Mit den Pfeiltasten links und rechts blättern."
+  },
+  "shareVoice": {
+    "action": "Für alle Marken freigeben",
+    "badge": "Alle Marken",
+    "success": "{name} ist jetzt für alle Marken verfügbar.",
+    "error": "Diese Stimme konnte nicht freigegeben werden."
   }
 }

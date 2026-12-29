@@ -150,6 +150,8 @@ describe('ToolRegistryService.classify', () => {
     ['start_storyboard_long_form', 'agent-executor'],
     ['storyboard_slideshow', 'agent-executor'],
     ['start_storyboard_slideshow', 'agent-executor'],
+    ['ad_versions', 'agent-executor'],
+    ['start_ad_versions', 'agent-executor'],
     ['storyboard_video', 'agent-executor'],
     ['start_storyboard_video', 'agent-executor'],
     ['update_remix_concept', 'remix'],

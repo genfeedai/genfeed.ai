@@ -1,6 +1,9 @@
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { CreateImageDto } from '@api/collections/images/dto/create-image.dto';
-import { buildImageQuoteProviderInput } from '@api/collections/images/services/image-generation-prompt-settings.util';
+import {
+  buildFalImageQuoteProviderInput,
+  buildImageQuoteProviderInput,
+} from '@api/collections/images/services/image-generation-prompt-settings.util';
 import {
   isNativeImageBatch,
   resolveImageBillableOutputs,
@@ -274,7 +277,9 @@ export class ImageGenerationCreditsService {
               },
               resolvedModelDoc?.providerInputSchema,
             )
-          : undefined),
+          : provider === 'fal' && !isImageEditModel(model)
+            ? buildFalImageQuoteProviderInput(model, createImageDto.quality)
+            : undefined),
       height: createImageDto.height || 1080,
       width: createImageDto.width || 1920,
       outputs,

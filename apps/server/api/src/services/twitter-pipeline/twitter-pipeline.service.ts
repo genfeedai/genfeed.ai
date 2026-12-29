@@ -471,7 +471,10 @@ export class TwitterPipelineService implements OnModuleInit {
           topic: searchResults[0]?.text.slice(0, 200),
         })
       : null;
-    const formatted = harness?.formatBrief(brief).trim() ?? '';
+    const formatted =
+      harness
+        ?.formatBriefWithinBudget(brief, BRAND_CONTEXT_CHARACTER_BUDGET)
+        .trim() ?? '';
     if (
       !brief ||
       !formatted ||

@@ -1,6 +1,7 @@
 import about from './pages/about.json';
 import accountHistoryImport from './pages/accountHistoryImport.json';
 import activities from './pages/activities.json';
+import adMultiplier from './pages/adMultiplier.json';
 import adminAgents from './pages/adminAgents.json';
 import adminBots from './pages/adminBots.json';
 import adminContent from './pages/adminContent.json';
@@ -100,6 +101,7 @@ const pages = {
   about,
   accountHistoryImport,
   activities,
+  adMultiplier,
   adminAgents,
   adminBots,
   adminContent,

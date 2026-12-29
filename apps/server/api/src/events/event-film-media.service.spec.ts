@@ -1,4 +1,3 @@
-import { ProviderGenerationFailedError } from '@api/collections/ingredients/errors/provider-generation-failed.error';
 import { EventFilmCastService } from '@api/events/event-film-cast.service';
 import type { EventFilmCheckpointService } from '@api/events/event-film-checkpoint.service';
 import {
@@ -137,11 +136,11 @@ describe('the pictures of a story film', () => {
     });
   });
 
-  it('draws every scene from the poster first, with or without a photo', async () => {
+  it('draws every scene as a square from the poster first, with or without a photo', async () => {
     const described = await draw('scenes', 'story-film-scenes', 1, []);
     expect(described.kinds).toEqual(['still']);
     expect(described.input).toMatchObject({
-      aspect_ratio: '9:16',
+      aspect_ratio: '1:1',
       image_input: [`https://signed.test/${POSTER}`],
     });
 
@@ -150,45 +149,6 @@ describe('the pictures of a story film', () => {
       `https://signed.test/${POSTER}`,
       `https://signed.test/${PHOTO}`,
     ]);
-  });
-
-  it('redraws an approved scene wide from that same scene and the cast of the poster', async () => {
-    const { input, kinds } = await draw('render', 'story-film-widescreen', 2, [
-      PHOTO,
-    ]);
-    expect(kinds).toEqual(['wide']);
-    expect(input).toMatchObject({
-      aspect_ratio: '16:9',
-      image_input: [
-        'https://signed.test/ingredients/images/still-2.jpg',
-        `https://signed.test/${POSTER}`,
-      ],
-    });
-  });
-
-  it('refuses a wide picture of a scene that was never drawn', async () => {
-    await expect(
-      draw('render', 'story-film-widescreen', 2, [], {
-        items: stills.slice(0, 2),
-      }),
-    ).rejects.toThrow('Missing approved scene');
-  });
-
-  it('never puts the upright scene in the TV film, however long an outage lasts', async () => {
-    for (const attempts of [0, 5])
-      await expect(
-        draw('render', 'story-film-widescreen', 2, [], {
-          attempts,
-          failure: 'insufficient credit',
-        }),
-      ).rejects.toThrow('insufficient credit');
-    // A refusal must not read as one: that would end the paid film for good.
-    const refused = draw('render', 'story-film-widescreen', 2, [], {
-      failure: 'flagged as sensitive',
-    });
-    // Nor may the refused job be resumed: the next try has to be a new one.
-    await expect(refused).rejects.toThrow(ProviderGenerationFailedError);
-    await expect(refused).rejects.toThrow('Widescreen frame was not drawn');
   });
 
   it('never replaces a scene of the film itself after a refusal', async () => {
@@ -258,19 +218,6 @@ describe('the pictures of a story film', () => {
       });
     });
 
-    it('compares a wide picture with the poster, not with its own scene', async () => {
-      const wide = await draw('render', 'story-film-widescreen', 2, [], {
-        judge: matchesAfter(1),
-      });
-      expect(wide.compared).toEqual([
-        pictures(POSTER, 'ingredients/images/new-1.jpg'),
-        pictures(POSTER, 'ingredients/images/new-2.jpg'),
-      ]);
-      expect(wide.stored).toMatchObject({
-        storageKey: 'ingredients/images/new-2.jpg',
-      });
-    });
-
     it('never holds up the film when the redraw or the check fails', async () => {
       const first = { storageKey: 'ingredients/images/new-1.jpg' };
       const refused = await draw('scenes', 'story-film-scenes', 1, [], {
@@ -333,14 +280,7 @@ describe('the shots of a story film', () => {
           answers: {},
           phase: 'render',
           tier: 'classic',
-          items: [
-            ...stills,
-            {
-              kind: 'wide',
-              position: 2,
-              storageKey: 'ingredients/images/w.jpg',
-            },
-          ],
+          items: stills,
         },
       } as unknown as FilmOrder,
       {
@@ -360,20 +300,15 @@ describe('the shots of a story film', () => {
     return { job: generateVideo.mock.calls[0][0], kinds };
   }
 
-  it('films each format from its own storyboard picture', async () => {
-    const phone = await shoot('story-film-motion', 100);
-    expect(phone.kinds).toEqual(['clip']);
-    expect(phone.job).toMatchObject({
+  it('films a scene from its own storyboard picture', async () => {
+    const { job, kinds } = await shoot('story-film-motion', 100);
+    expect(kinds).toEqual(['clip']);
+    expect(job).toMatchObject({
       input: {
         duration: 7,
         start_image: 'https://signed.test/ingredients/images/still-2.jpg',
       },
       model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
-    });
-    const tv = await shoot('story-film-widescreen', 100);
-    expect(tv.kinds).toEqual(['wideClip']);
-    expect(tv.job).toMatchObject({
-      input: { start_image: 'https://signed.test/ingredients/images/w.jpg' },
     });
   });
 

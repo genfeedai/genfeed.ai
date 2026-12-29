@@ -89,6 +89,27 @@ describe('useIngredientsById', () => {
     expect(result.current.get('a')).toEqual({ id: 'a' });
   });
 
+  it('starts from the images another surface already read, for this viewer only', async () => {
+    mocks.findByIds.mockResolvedValue([{ id: 'a' }, { id: 'b' }]);
+    const client = createTestQueryClient();
+    const table = renderHook(() => useIngredientsById(['a', 'b']), {
+      wrapper: queryClientWrapper(client),
+    });
+    await waitFor(() => expect(table.result.current.size).toBe(2));
+
+    mocks.findByIds.mockReturnValue(new Promise(() => {}));
+    const dialog = renderHook(() => useIngredientsById(['b', 'c']), {
+      wrapper: queryClientWrapper(client),
+    });
+    expect([...dialog.result.current.keys()]).toEqual(['b']);
+
+    mocks.viewer = { orgId: 'org-2', userId: 'user-1' };
+    const otherViewer = renderHook(() => useIngredientsById(['b', 'c']), {
+      wrapper: queryClientWrapper(client),
+    });
+    expect(otherViewer.result.current.size).toBe(0);
+  });
+
   it('never shows one organization’s images to another', async () => {
     mocks.findByIds.mockResolvedValue([{ id: 'a' }]);
     const { rerender, result } = renderHook(

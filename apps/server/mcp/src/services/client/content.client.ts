@@ -5,7 +5,9 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import type {
+  CharacterMergePreview,
   CharacterReferenceItem,
+  CharacterUsage,
   IArticleDeliveryRequest,
   ILibraryAssetMoveResult,
   IReleaseGroup,
@@ -29,6 +31,7 @@ import type {
   ArticleSearchResult,
 } from '@mcp/shared/interfaces/article.interface';
 import type {
+  CharacterCheckResponse,
   CharacterPictureScope,
   CharacterPicturesResponse,
   SaveCharacterParams,
@@ -383,6 +386,76 @@ export class ContentClient {
           ),
         ),
       this.base.failWithDetail('Failed to remove the picture'),
+    );
+  }
+
+  /** What uses a character; with a duplicate, what merging it would do. */
+  checkCharacter({
+    brandId,
+    characterId,
+    duplicateId,
+  }: CharacterPictureScope & {
+    duplicateId?: string;
+  }): Promise<CharacterCheckResponse> {
+    const path = `/personas/${encodeURIComponent(characterId)}`;
+    return this.base.request(
+      'checking a character',
+      async (http) => {
+        const [usage, merge] = await Promise.all([
+          http.get<{ data: CharacterUsage }>(`${path}/usage`, {
+            params: { brandId },
+          }),
+          duplicateId
+            ? http.get<{ data: CharacterMergePreview }>(`${path}/merge`, {
+                params: { brandId, duplicateId },
+              })
+            : undefined,
+        ]);
+        return {
+          characterId,
+          ...(merge ? { merge: merge.data.data } : {}),
+          usage: usage.data.data,
+        };
+      },
+      this.base.failWithDetail('Failed to check the character'),
+    );
+  }
+
+  mergeCharacters({
+    brandId,
+    characterId,
+    duplicateId,
+  }: CharacterPictureScope & {
+    duplicateId: string;
+  }): Promise<CharacterPicturesResponse> {
+    return this.base.request(
+      'merging a character',
+      async (http) =>
+        toCharacterPictures(
+          characterId,
+          await http.post<ApiResponse<CharacterReferenceItem[]>>(
+            `/personas/${encodeURIComponent(characterId)}/merge`,
+            { brandId, duplicateId },
+          ),
+        ),
+      this.base.failWithDetail('Failed to merge the characters'),
+    );
+  }
+
+  /** Deletes a character; its pictures stay in the Library. */
+  deleteCharacter({
+    brandId,
+    characterId,
+  }: CharacterPictureScope): Promise<{ characterId: string }> {
+    return this.base.request(
+      'deleting a character',
+      async (http) => {
+        await http.delete(`/personas/${encodeURIComponent(characterId)}`, {
+          params: brandId ? { brandId } : undefined,
+        });
+        return { characterId };
+      },
+      this.base.failWithDetail('Failed to delete the character'),
     );
   }
 

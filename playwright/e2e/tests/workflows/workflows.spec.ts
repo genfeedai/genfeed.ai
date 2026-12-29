@@ -63,16 +63,16 @@ test.describe('Workflows', () => {
     ).toBeVisible();
     const pageHeader = authenticatedPage.getByTestId('page-header');
     await expect(pageHeader.getByTestId('workflow-editor-run')).toBeVisible();
-    // The workflow's context opens in the right panel from the topbar icon,
+    // The workflow's context opens in the side panel from the topbar icon,
     // beside the canvas, and the same icon closes it.
-    const contextToggle = authenticatedPage.getByTestId(
-      'topbar-context-toggle',
+    const panelToggle = authenticatedPage.getByTestId(
+      'topbar-side-panel-toggle',
     );
-    await expect(contextToggle).toBeVisible();
-    const contextPanel = authenticatedPage.getByTestId('context-sidebar');
-    await expect(contextToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(panelToggle).toBeVisible();
+    const contextPanel = authenticatedPage.getByTestId('side-panel-details');
+    await expect(panelToggle).toHaveAttribute('aria-expanded', 'false');
     await expect(contextPanel).not.toBeInViewport();
-    await contextToggle.click();
+    await panelToggle.click();
     await expect(contextPanel).toBeInViewport();
     await expect(
       contextPanel.getByText(workflow.name, { exact: true }),
@@ -80,7 +80,7 @@ test.describe('Workflows', () => {
     await expect(
       authenticatedPage.locator('.react-flow').first(),
     ).toBeVisible();
-    await contextToggle.click();
+    await panelToggle.click();
     await expect(contextPanel).not.toBeInViewport();
     await expect(
       pageHeader.getByRole('button', { name: 'Publish' }),

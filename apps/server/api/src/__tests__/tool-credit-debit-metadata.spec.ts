@@ -48,8 +48,8 @@ const ALLOWED_FILES = new Set([
   'reservation-duration-settlement.ts',
   // Storyboard sketch stills: a quoted Studio route, not an agent tool; its spec verifies settle-on-render and release-on-failure.
   'storyboard-stills.service.ts',
-  // Storyboard shot draft and final renders (#9618): a quoted Studio route, not an agent tool; its spec verifies settle-on-render and release-on-failure.
-  'storyboard-shot-renders.service.ts',
+  // Storyboard shot draft and final renders (#9618), settled for the quoted Studio route that owns the journal; not an agent tool, and the storyboard-shot-renders spec verifies settle-on-render and release-on-failure.
+  'held-video-render.service.ts',
   // Storyboard asset bible images (#9616): a quoted Studio route, not an agent tool; its spec verifies settle-on-render and release-on-failure.
   'storyboard-asset-bible.service.ts',
   'voice-credits.service.ts',

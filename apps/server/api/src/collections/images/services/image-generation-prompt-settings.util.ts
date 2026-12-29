@@ -86,6 +86,21 @@ const QUOTE_STAND_IN_REFERENCES: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
+/**
+ * The quality a fal request is sent with. fal tariffs with quality tiers read it
+ * from the provider input, so an estimate without it has no price.
+ */
+export function buildFalImageQuoteProviderInput(
+  model: string,
+  quality: string | undefined,
+): Record<string, unknown> | undefined {
+  const dispatched = resolveImageDispatchQuality(model, quality);
+  const capability = MODEL_OUTPUT_CAPABILITIES[model];
+  return dispatched && capability && 'qualityOptions' in capability
+    ? { quality: dispatched }
+    : undefined;
+}
+
 /** Build locally, without templates or provider calls; missing inputs stay unquotable. */
 export async function buildImageQuoteProviderInput(
   builder: PromptBuilderService,

@@ -116,6 +116,12 @@ const passThroughScheduleAuthority = {
   withScheduleAuthority: async (ctx: ToolExecutionContext) => ctx,
 };
 
+/** The brand a tool asked for; the hosted product adds the caller's brands. */
+const askedBrand = (findOne: ReturnType<typeof vi.fn>): unknown => {
+  const [where] = findOne.mock.calls[0];
+  return where.AND?.[0] ?? where;
+};
+
 describe('AgentToolExecutorService', () => {
   const createWorkflowRunner = () => {
     const executors = new Map<string, SystemWorkflowActionExecutor>();
@@ -519,7 +525,17 @@ describe('AgentToolExecutorService', () => {
     const postAnalyticsService = {
       getPostAnalyticsSummary: vi.fn().mockResolvedValue({
         avgEngagementRate: 6.4,
-        platforms: { twitter: { totalViews: 1200 } },
+        platforms: {
+          INSTAGRAM: {
+            engagementRate: 6.4,
+            totalComments: 18,
+            totalImpressions: null,
+            totalLikes: 92,
+            totalSaves: 0,
+            totalShares: 7,
+            totalViews: 1200,
+          },
+        },
         totalComments: 18,
         totalLikes: 92,
         totalSaves: 0,
@@ -1021,6 +1037,9 @@ describe('AgentToolExecutorService', () => {
       { getUsageMetrics: vi.fn() } as never,
       { listLibraryAssets: vi.fn().mockResolvedValue([]) } as never,
     );
+    Object.assign(workspaceHandler, {
+      brandAccessService: brandAccessFixture(),
+    });
     const reviewHandler = new AgentReviewToolHandler(turboRunService as never);
     const adsResearchHandler = new AgentAdsResearchToolHandler(
       adsResearchService as never,
@@ -1037,6 +1056,7 @@ describe('AgentToolExecutorService', () => {
         listOutlierPage: vi.fn().mockResolvedValue({
           captionOpenings: null,
           docs: [],
+          formats: { analysedCount: 0, groups: [] },
           limit: 10,
           page: 1,
           totalDocs: 0,
@@ -1066,6 +1086,10 @@ describe('AgentToolExecutorService', () => {
       postsService as never,
       twitterService as never,
       turboRunService as never,
+      undefined,
+      undefined,
+      undefined,
+      brandAccessFixture(),
     );
     const xActionsHandler = new AgentXActionsToolHandler(
       loggerService,
@@ -2320,12 +2344,12 @@ describe('AgentToolExecutorService', () => {
       {
         include: agentPostPreviewInclude(testId('org')),
         orderBy: { createdAt: -1 },
-        where: {
+        where: expect.objectContaining({
           AND: [postRollupExecutionStateFilter(TargetExecutionState.DRAFT)],
           isDeleted: false,
           organizationId: testId('org'),
           parentId: null,
-        },
+        }),
       },
       { limit: 10 },
     );
@@ -2362,11 +2386,11 @@ describe('AgentToolExecutorService', () => {
 
     expect(result.success).toBe(true);
     expect(postsService.findOne).toHaveBeenCalledWith(
-      {
+      expect.objectContaining({
         id: 'post-1',
         isDeleted: false,
         organizationId: testId('org'),
-      },
+      }),
       agentPostPreviewPopulate(testId('org')),
     );
     expect(result.data).toEqual({
@@ -2550,8 +2574,10 @@ describe('AgentToolExecutorService', () => {
   it('reserves a media upload in the brand the caller names', async () => {
     const { brandsService, presignedUploadService, service } = createService();
     brandsService.findOne.mockImplementation(
-      async (query: { id?: string }) => ({
-        id: query.id ?? testId('default-brand'),
+      async (query: { AND?: { id?: string }[]; id?: string }) => ({
+        id:
+          [query, ...(query.AND ?? [])].find(({ id }) => id)?.id ??
+          testId('default-brand'),
       }),
     );
     presignedUploadService.getPresignedUploadUrl.mockResolvedValue({
@@ -3421,10 +3447,91 @@ describe('AgentToolExecutorService', () => {
     expect(result.data).toMatchObject({
       message: expect.stringContaining('unavailable'),
       metricsAvailable: false,
-      summary: null,
+      total: null,
     });
-    expect(result.nextActions).toBeUndefined();
+    expect(result.nextActions).toEqual([]);
   });
+
+  it.each(['video', 'image', 'article'])(
+    'reports every channel an %s was posted to, and their total',
+    async (kind) => {
+      const {
+        articlesService,
+        ingredientsService,
+        postAnalyticsService,
+        postsService,
+        service,
+      } = createService();
+      const content = {
+        brandId: testId('brandchannels'),
+        category: kind,
+        id: testId('contentchannels'),
+      };
+      if (kind === 'article') {
+        articlesService.findOne.mockResolvedValue(content);
+      } else {
+        ingredientsService.findOne.mockResolvedValue(content);
+      }
+      const posts = [
+        { id: testId('postx'), platform: 'twitter', views: 100 },
+        { id: testId('postinstagram'), platform: 'instagram', views: 900 },
+      ];
+      // Answers like the database: a page of one holds only the newest post.
+      postsService.findAll.mockImplementation(
+        async (_query: unknown, { limit }: { limit: number }) => ({
+          docs: posts.slice(0, limit),
+          totalDocs: posts.length,
+        }),
+      );
+      postAnalyticsService.getPostAnalyticsSummary.mockImplementation(
+        async (postId: string) => {
+          const post = posts.find(({ id }) => id === postId);
+          const counts = {
+            totalComments: 1,
+            totalImpressions: null,
+            totalLikes: 2,
+            totalSaves: 0,
+            totalShares: 0,
+            totalViews: post?.views ?? 0,
+          };
+          return {
+            ...counts,
+            avgEngagementRate: 1,
+            platforms: {
+              [String(post?.platform).toUpperCase()]: {
+                ...counts,
+                engagementRate: 1,
+              },
+            },
+          };
+        },
+      );
+
+      const result = await service.executeTool(
+        'get_analytics',
+        { contentId: content.id },
+        { organizationId: testId('org'), userId: testId('user') },
+      );
+
+      expect(result.data).toMatchObject({
+        channels: [
+          { platform: 'twitter', views: 100 },
+          { platform: 'instagram', views: 900 },
+        ],
+        total: { likes: 4, views: 1000 },
+      });
+      // Only posts of the brand the caller was checked against are read.
+      expect(postsService.findAll).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            brandId: content.brandId,
+            organizationId: testId('org'),
+          }),
+        }),
+        expect.anything(),
+      );
+    },
+  );
 
   it('rejects direct post analytics outside the validated brand scope', async () => {
     const {
@@ -3512,7 +3619,7 @@ describe('AgentToolExecutorService', () => {
           organizationId: testId('org'),
         }),
       }),
-      { limit: 1, page: 1 },
+      expect.anything(),
     );
     expect(postAnalyticsService.getPostAnalyticsSummary).toHaveBeenCalledWith(
       testId('postarticle1'),
@@ -3520,7 +3627,7 @@ describe('AgentToolExecutorService', () => {
     );
     expect(result.data).toMatchObject({
       articleId: testId('article1'),
-      postId: testId('postarticle1'),
+      channels: [{ postId: testId('postarticle1') }],
     });
     expect(result.nextActions).toEqual([
       expect.objectContaining({
@@ -4210,6 +4317,11 @@ describe('AgentToolExecutorService', () => {
   });
 
   it('should return onboarding status for required setup milestones', async () => {
+    // Provider keys are part of the setup of a self-hosted install only.
+    vi.stubEnv('GENFEED_CLOUD', '');
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
     const { postsService, service } = createService();
 
     const result = await service.executeTool(
@@ -4856,7 +4968,7 @@ describe('AgentToolExecutorService', () => {
     );
     // #5219: no isSelected filter — resolved via the acting member's
     // currentBrandId (membersService.findOne, mocked to 'brand-1' by default).
-    expect(brandsService.findOne).toHaveBeenCalledWith({
+    expect(askedBrand(brandsService.findOne)).toEqual({
       id: 'brand-1',
       organizationId: testId('org'),
     });
@@ -4885,7 +4997,7 @@ describe('AgentToolExecutorService', () => {
     );
 
     expect(result.success).toBe(true);
-    expect(brandsService.findOne).toHaveBeenCalledWith({
+    expect(askedBrand(brandsService.findOne)).toEqual({
       id: testId('entitybb'),
       organizationId: testId('org'),
     });
@@ -5547,6 +5659,8 @@ describe('AgentToolExecutorService', () => {
       note: 'The organization has no brand, so this is the shared market feed, not a niche.',
       captionOpeningsNote:
         'Select one outlierNiche to compare caption openings.',
+      formats: { analysedCount: 0, groups: [] },
+      formatsNote: expect.stringContaining('no format appears across 3'),
       outlierPaging: { niche: null, page: 1, pageSize: 10, total: 0 },
       outliers: [],
       relevance: 'market',
@@ -5625,6 +5739,7 @@ describe('AgentToolExecutorService', () => {
         'Cached market topics refreshed within the window, including last-good results.',
       note: 'The organization has no brand, so this is the shared market feed, not a niche.',
       captionOpeningsNote: 'The outlier library does not cover this platform.',
+      formats: null,
       outliers: [],
       relevance: 'market',
       timeframe: '24h',
@@ -5674,6 +5789,8 @@ describe('AgentToolExecutorService', () => {
       note: 'The organization has no brand, so this is the shared market feed, not a niche.',
       captionOpeningsNote:
         'Select one outlierNiche to compare caption openings.',
+      formats: { analysedCount: 0, groups: [] },
+      formatsNote: expect.stringContaining('no format appears across 3'),
       outlierPaging: { niche: null, page: 1, pageSize: 10, total: 0 },
       outliers: [],
       relevance: 'market',
@@ -6966,6 +7083,7 @@ describe('AgentToolExecutorService', () => {
           listOutlierPage: vi.fn().mockResolvedValue({
             captionOpenings: null,
             docs: [],
+            formats: { analysedCount: 0, groups: [] },
             limit: 10,
             page: 1,
             totalDocs: 0,

@@ -15,6 +15,7 @@ import {
   orderedReferenceIdsFromRow,
   PERSONA_REFERENCES_SELECT,
   personaReferencesAnyWhere,
+  planMergedReferenceIds,
 } from '@api/collections/personas/utils/persona-references.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
@@ -401,13 +402,65 @@ export class PersonaReferencesService {
   }
 
   /**
+   * Puts a duplicate's pictures after the kept character's own, in their
+   * order, inside the caller's merge transaction. Pictures both have are not
+   * repeated; what passes the cap is left out. The duplicate keeps its rows:
+   * it is deleted by the same transaction and nothing reads them. Returns the
+   * kept character's new list, as this transaction leaves it.
+   */
+  async appendFromDuplicate(
+    tx: PersonaReferencesClient,
+    params: { duplicateId: string; keptId: string; organizationId: string },
+  ): Promise<CharacterReferenceItem[]> {
+    const { organizationId } = params;
+    // Sorted, so two merges of the same pair cannot deadlock.
+    for (const id of [params.keptId, params.duplicateId].sort()) {
+      await this.lockPersona(tx, id);
+    }
+    const kept = await this.materialize(
+      tx,
+      organizationId,
+      await this.readPersona(tx, organizationId, params.keptId),
+    );
+    const duplicate = await this.materialize(
+      tx,
+      organizationId,
+      await this.readPersona(tx, organizationId, params.duplicateId),
+    );
+    if (!kept || !duplicate) {
+      throw new NotFoundException('Persona');
+    }
+    const { leftOutIds } = planMergedReferenceIds(kept, duplicate);
+    const own = new Set(storedIds(kept.references));
+    // Pictures in the trash move too, so restoring one still brings it back.
+    const moving = [
+      ...new Set([
+        ...orderedReferenceIdsFromRow(duplicate),
+        ...storedIds(duplicate.references),
+      ]),
+    ].filter((id) => !own.has(id) && !leftOutIds.includes(id));
+    if (moving.length > 0) {
+      const nextPosition =
+        Math.max(-1, ...kept.references.map(({ position }) => position)) + 1;
+      await tx.personaReference.createMany({
+        data: moving.map((ingredientId, index) => ({
+          ingredientId,
+          organizationId,
+          personaId: kept.id,
+          position: nextPosition + index,
+        })),
+        skipDuplicates: true,
+      });
+    }
+    return this.finishWrite(tx, organizationId, kept.id);
+  }
+
+  /**
    * Not-found unless the character is in the organization and available to
    * the active brand; editing a shared character's references is an identity
    * edit, limited to organization owners and admins (as the generic PATCH).
    */
-  private async assertManageable(
-    params: PersonaReferenceScope,
-  ): Promise<string> {
+  async assertManageable(params: PersonaReferenceScope): Promise<string> {
     const persona = await this.readPersona(
       this.prisma,
       params.organizationId,

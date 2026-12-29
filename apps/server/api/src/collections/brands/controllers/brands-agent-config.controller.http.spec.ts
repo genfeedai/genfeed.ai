@@ -10,6 +10,8 @@ import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
+import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
+import { findStoredBrand } from '@api/shared/testing/brand-store.fixture';
 import { echoSerialize } from '@api-test/helpers/json-api-resource';
 import { BrandVoiceFailureCode } from '@genfeedai/contracts/interfaces';
 import { BrandSerializer } from '@genfeedai/serializers';
@@ -38,6 +40,7 @@ describe('PATCH /brands/:id/agent-config (HTTP pipeline)', () => {
     id: brandId,
     isDeleted: false,
     label: 'Test Brand',
+    organizationId: orgId,
     slug: 'test-brand',
   };
 
@@ -60,7 +63,12 @@ describe('PATCH /brands/:id/agent-config (HTTP pipeline)', () => {
       providers: [
         {
           provide: BrandsService,
-          useValue: { findOne, generateBrandVoice, updateAgentConfig },
+          useValue: {
+            brandAccessService: brandAccessFixture(),
+            findOne,
+            generateBrandVoice,
+            updateAgentConfig,
+          },
         },
         {
           provide: IngredientsService,
@@ -119,7 +127,9 @@ describe('PATCH /brands/:id/agent-config (HTTP pipeline)', () => {
   beforeEach(() => {
     assertAccessibleSkillSlugs.mockClear();
     findOne.mockReset();
-    findOne.mockResolvedValue(mockBrand);
+    findOne.mockImplementation((where: object) =>
+      findStoredBrand([mockBrand], where),
+    );
     generateBrandVoice.mockReset();
     updateAgentConfig.mockClear();
     updateAgentConfig.mockResolvedValue(mockBrand);
@@ -426,18 +436,18 @@ describe('PATCH /brands/:id/agent-config (HTTP pipeline)', () => {
     });
 
     it('404s a path brand outside the session organization without generating', async () => {
-      findOne.mockResolvedValue(null);
+      findOne.mockImplementation((where: object) =>
+        findStoredBrand(
+          [{ ...mockBrand, organizationId: testId('org', 2) }],
+          where,
+        ),
+      );
 
       await request(app.getHttpServer())
         .post(`/brands/${brandId}/agent-config/generate-voice`)
         .send({ url: 'https://acme.example' })
         .expect(404);
 
-      expect(findOne).toHaveBeenCalledWith({
-        id: brandId,
-        isDeleted: false,
-        organizationId: orgId,
-      });
       expect(generateBrandVoice).not.toHaveBeenCalled();
     });
 

@@ -1,3 +1,4 @@
+import { prepareFalVideoDispatch } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
 import {
   FAL_HAPPY_WAN_IMAGE_INPUT_SCHEMA,
   FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
@@ -8,8 +9,13 @@ import {
   FLIQ_SEEDANCE_MINI_INPUT_SCHEMA,
   FLIQ_SEEDREAM_INPUT_SCHEMA,
   MEDIA_OFFER_REGISTRATIONS,
+  REPLICATE_GPT_IMAGE_2_6_INPUT_SCHEMA,
 } from '@api/seeds/model-provider-offers.seed';
+import { compileRemainingImageGenerationBrief } from '@api/services/generation-brief/compile-remaining-image-generation-brief';
+import { REMAINING_IMAGE_GENERATION_BRIEF_FAMILIES } from '@api/services/generation-brief/remaining-image-generation-brief-families';
 import { buildFliqVideoBody } from '@api/services/integrations/fliq/fliq.service';
+import { imageGenerationBriefSchema } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
 import falKlingSchemas from './fixtures/fal-kling-v3-input-schemas.json';
 import { mapMediaOfferInput } from './media-offer-input.util';
@@ -669,5 +675,155 @@ describe('additional media offers', () => {
     expect(map(key, input)).toEqual(input);
     expect(map(key, { ...input, image_url: frame })).toBeNull();
     expect(map(key, { ...input, duration: undefined })).toBeNull();
+  });
+
+  describe('Seedance 2.6 on Replicate', () => {
+    const key = 'bytedance/seedance-2.6';
+    /** Mapped from the request Genfeed really prepares for fal. */
+    const fromFal = (
+      promptParams: Record<string, unknown>,
+      prompt = 'Make waves',
+    ) =>
+      map(
+        key,
+        prepareFalVideoDispatch({
+          duration: 8,
+          height: 1280,
+          model: MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_6,
+          modelEndpoint: 'bytedance/seedance-2.6/text-to-video',
+          prompt,
+          promptParams: { resolution: '720p', ...promptParams },
+          width: 720,
+        } as Parameters<typeof prepareFalVideoDispatch>[0]).input,
+      );
+
+    it('keeps the length, shape, resolution and sound of a text request', () => {
+      expect(
+        fromFal({ aspect_ratio: '9:16', audio: false, resolution: '4k' }),
+      ).toEqual({
+        aspect_ratio: '9:16',
+        duration: 8,
+        generate_audio: false,
+        prompt: 'Make waves',
+        resolution: '4k',
+      });
+    });
+
+    it('starts and ends on the same frames', () => {
+      const end = 'https://example.org/end.jpg';
+      expect(fromFal({ end_image_url: end, image_url: frame })).toMatchObject({
+        aspect_ratio: 'adaptive',
+        image: frame,
+        last_frame_image: end,
+      });
+    });
+
+    it('sends reference pictures and names them the way Replicate reads', () => {
+      const other = 'https://example.org/other.jpg';
+      expect(
+        fromFal(
+          { reference_images: [frame, other] },
+          '@Image2 walks behind @Image1',
+        ),
+      ).toMatchObject({
+        prompt: '[Image2] walks behind [Image1]',
+        reference_images: [frame, other],
+      });
+    });
+
+    it('leaves 1080p and unknown controls on fal', () => {
+      expect(fromFal({ resolution: '1080p' })).toBeNull();
+      expect(
+        map(key, {
+          aspect_ratio: '9:16',
+          duration: '8',
+          generate_audio: true,
+          prompt: 'x',
+          resolution: '720p',
+          video_urls: [frame],
+        }),
+      ).toBeNull();
+    });
+  });
+});
+
+describe('GPT Image 2.6 on Replicate', () => {
+  const offer = {
+    endpoint: 'openai/gpt-image-2.6-flare',
+    provider: 'replicate',
+  };
+  const map = (request: Parameters<typeof mapProviderOfferInput>[1]) =>
+    mapProviderOfferInput(REPLICATE_GPT_IMAGE_2_6_INPUT_SCHEMA, request, offer);
+
+  it('asks for the same prompt, shape and quality', () => {
+    expect(
+      map({
+        height: 1920,
+        width: 1080,
+        providerInput: {
+          aspect_ratio: '9:16',
+          prompt: 'a lighthouse',
+          quality: 'medium',
+        },
+      }),
+    ).toEqual({
+      aspect_ratio: '9:16',
+      number_of_images: 1,
+      output_format: 'png',
+      prompt: 'a lighthouse',
+      quality: 'medium',
+    });
+  });
+
+  it('accepts the request Genfeed really compiles for the fal model', () => {
+    const modelKey = MODEL_KEYS.FAL_GPT_IMAGE_2_6_FLARE;
+    const family = REMAINING_IMAGE_GENERATION_BRIEF_FAMILIES.find((entry) =>
+      entry.profiles.some((profile) => profile.modelKey === modelKey),
+    );
+    if (!family) throw new Error(`No image family for ${modelKey}`);
+    const { dispatch } = compileRemainingImageGenerationBrief({
+      brief: imageGenerationBriefSchema.parse({
+        constraints: [],
+        fidelityMode: 'off',
+        intent: { objective: 'a lighthouse' },
+        mediaKind: 'image',
+        output: { aspectRatio: '16:9' },
+        version: 1,
+      }),
+      family,
+      modelKey,
+    });
+
+    expect(map({ providerInput: dispatch })).toMatchObject({
+      aspect_ratio: '16:9',
+      prompt: 'a lighthouse',
+      quality: 'high',
+    });
+  });
+
+  it('reads the shape and quality from a price request without a prompt', () => {
+    expect(
+      map({ height: 1080, width: 1920, selectors: { quality: 'low' } }),
+    ).toMatchObject({ aspect_ratio: '16:9', quality: 'low' });
+  });
+
+  it.each([undefined, 'auto'])(
+    'sends quality %s as the high tier the customer pays for',
+    (quality) => {
+      expect(
+        map({ providerInput: { aspect_ratio: '1:1', prompt: 'x', quality } }),
+      ).toMatchObject({ quality: 'high' });
+    },
+  );
+
+  it.each([
+    ['an unlisted shape', { aspect_ratio: '4:5', prompt: 'x' }],
+    ['a source image', { aspect_ratio: '1:1', input_images: ['a'] }],
+    [
+      'a quality without a reviewed price',
+      { aspect_ratio: '1:1', quality: 'max' },
+    ],
+  ])('declines %s', (_label, providerInput) => {
+    expect(map({ providerInput })).toBeNull();
   });
 });

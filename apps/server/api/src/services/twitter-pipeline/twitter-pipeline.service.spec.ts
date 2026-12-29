@@ -10,7 +10,10 @@ describe('TwitterPipelineService workflow boundary', () => {
     registerAction: vi.fn(),
     runWorkflow: vi.fn(),
   };
-  const harness = { formatBrief: vi.fn(), resolveTextBrief: vi.fn() };
+  const harness = {
+    formatBriefWithinBudget: vi.fn(),
+    resolveTextBrief: vi.fn(),
+  };
   const caller = {
     apiKeyId: 'key-1',
     isApiKey: true,
@@ -81,7 +84,9 @@ describe('TwitterPipelineService workflow boundary', () => {
 
   it('resolves the brand brief for the caller, not the workflow owner', async () => {
     harness.resolveTextBrief.mockResolvedValueOnce({ id: 'brief' });
-    harness.formatBrief.mockReturnValueOnce('BRAND BRIEF: dry, concrete.');
+    harness.formatBriefWithinBudget.mockReturnValueOnce(
+      'BRAND BRIEF: dry, concrete.',
+    );
     runner.runWorkflow.mockResolvedValueOnce({ result: [] });
 
     await service.draft('org-1', [], voiceConfig, 'brand-1', caller);
@@ -113,7 +118,7 @@ describe('TwitterPipelineService workflow boundary', () => {
     harness.resolveTextBrief.mockResolvedValueOnce({
       receipts: { brandOs: 'none', fallback: 'default_packs' },
     });
-    harness.formatBrief.mockReturnValueOnce('DEFAULT BRIEF');
+    harness.formatBriefWithinBudget.mockReturnValueOnce('DEFAULT BRIEF');
     runner.runWorkflow.mockResolvedValueOnce({
       result: [{ reason: 'fits', suggestedText: 'Hi', type: 'original' }],
     });
@@ -143,7 +148,7 @@ describe('TwitterPipelineService workflow boundary', () => {
 
   it('fails with a retryable 503 before the workflow when the brief is unavailable', async () => {
     harness.resolveTextBrief.mockResolvedValueOnce({ id: 'brief' });
-    harness.formatBrief.mockReturnValueOnce('  ');
+    harness.formatBriefWithinBudget.mockReturnValueOnce('  ');
 
     await expect(
       service.draft('org-1', [], voiceConfig, 'brand-1', caller),
@@ -233,7 +238,10 @@ describe('TwitterPipelineService draft actions', () => {
 
   let actions: Map<string, ActionHandler>;
   let llmDispatcherService: { completeStructured: ReturnType<typeof vi.fn> };
-  const harness = { formatBrief: vi.fn(), resolveTextBrief: vi.fn() };
+  const harness = {
+    formatBriefWithinBudget: vi.fn(),
+    resolveTextBrief: vi.fn(),
+  };
 
   const searchResults = [
     {
@@ -263,7 +271,9 @@ describe('TwitterPipelineService draft actions', () => {
       harness as never,
     );
     harness.resolveTextBrief.mockResolvedValue({ id: 'brief' });
-    harness.formatBrief.mockReturnValue('BRAND BRIEF: dry, concrete.');
+    harness.formatBriefWithinBudget.mockReturnValue(
+      'BRAND BRIEF: dry, concrete.',
+    );
     service.onModuleInit();
   });
 

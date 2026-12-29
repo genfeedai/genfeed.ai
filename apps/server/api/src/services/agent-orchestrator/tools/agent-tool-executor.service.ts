@@ -18,6 +18,10 @@ import type {
   AgentGenerationSettings,
   AgentRunBriefTargets,
 } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
+import {
+  AgentAdVersionsToolHandler,
+  isAgentAdVersionsTool,
+} from '@api/services/agent-orchestrator/tools/agent-ad-versions-tool-handler.service';
 import { AgentAdsResearchToolHandler } from '@api/services/agent-orchestrator/tools/agent-ads-research-tool-handler.service';
 import { AgentAnalyticsToolHandler } from '@api/services/agent-orchestrator/tools/agent-analytics-tool-handler.service';
 import { AgentAvatarTwinToolHandler } from '@api/services/agent-orchestrator/tools/agent-avatar-twin-tool-handler.service';
@@ -308,6 +312,9 @@ export class AgentToolExecutorService implements OnModuleInit {
 
   @Inject(BrandAccessService)
   private readonly brandAccessService!: BrandAccessService;
+
+  @Inject(AgentAdVersionsToolHandler)
+  private readonly adVersionsHandler!: AgentAdVersionsToolHandler;
 
   @Inject(AgentStoryboardToolHandler)
   private readonly storyboardHandler!: AgentStoryboardToolHandler;
@@ -853,6 +860,10 @@ export class AgentToolExecutorService implements OnModuleInit {
     }
     if (isAgentStoryboardTool(toolName)) {
       return this.storyboardHandler.execute(toolName, params, ctx);
+    }
+
+    if (isAgentAdVersionsTool(toolName)) {
+      return this.adVersionsHandler.execute(toolName, params, ctx);
     }
 
     if (isAgentLibraryTool(toolName)) {

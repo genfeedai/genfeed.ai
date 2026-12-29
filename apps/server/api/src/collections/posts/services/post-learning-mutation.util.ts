@@ -24,6 +24,11 @@ import { preparePostPatchWrite } from '@api/collections/posts/services/post-patc
 import { withPublishedAtFromPublicationDate } from '@api/collections/posts/services/post-published-at.util';
 import { assertPublishingPaymentAdmission } from '@api/collections/posts/services/post-publishing-payment-admission.util';
 import {
+  holdScheduledParents,
+  reapprovalHold,
+  recordEditPause,
+} from '@api/collections/posts/services/post-reapproval-hold.util';
+import {
   needsScheduledPublishApproval,
   prepareScheduledPublishApproval,
 } from '@api/collections/posts/services/post-schedule-approval.util';
@@ -33,6 +38,7 @@ import type { ScheduledPostWorkflowInput } from '@api/collections/posts/services
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
+import { moveChildPosts } from '@api/post-lifecycle/child-posts.util';
 import type { PopulateInput } from '@api/shared/services/base/base.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import { TargetExecutionState } from '@genfeedai/contracts';
@@ -593,51 +599,6 @@ async function preparePostMutation(
   return plan;
 }
 
-const reapprovalHold = {
-  targetExecutionState: TargetExecutionState.PAUSED,
-  targetError: {
-    code: 'publish_reapproval_required',
-    isRetryable: false,
-    message: 'Scheduling paused. Approve your changes to resume this post.',
-  },
-};
-
-// The approved version includes each reply's content and position. Both
-// parents are part of the locked plan when a reply moves between threads.
-async function holdScheduledParents(
-  tx: Prisma.TransactionClient,
-  context: PostLearningMutationContext,
-  plan: PostPlan,
-  parentIds: (string | null | undefined)[],
-  afterCommit: (() => void)[],
-) {
-  for (const parent of plan.rows) {
-    if (
-      !parentIds.includes(parent.id) ||
-      parent.targetExecutionState !== TargetExecutionState.SCHEDULED
-    )
-      continue;
-    if (!context.publishApprovalsService)
-      throw new ConflictException(
-        'Publish approval authority is required for this parent post.',
-      );
-    await context.publishApprovalsService.invalidatePost(
-      plan.organizationId,
-      parent.id,
-      'Post thread content or membership changed.',
-      undefined,
-      tx,
-      (emit) => afterCommit.push(emit),
-    );
-    await context.writePost(
-      tx,
-      { id: parent.id, organizationId: plan.organizationId, isDeleted: false },
-      reapprovalHold,
-      [],
-    );
-  }
-}
-
 function approvalScope({ material, row }: PostSnapshot) {
   return {
     material,
@@ -822,6 +783,23 @@ export async function patchPostWithLearning(
   }
   if (needsReview) {
     updatedPost = await context.writePost(tx, where, reapprovalHold, populate);
+  }
+  // A schedule moves the replies in `preparePostPatchWrite`, before its approval.
+  if (
+    currentSource?.targetExecutionState === TargetExecutionState.SCHEDULED &&
+    updatedPost.targetExecutionState !== TargetExecutionState.SCHEDULED
+  ) {
+    const stopped = { ...updatedPost, organizationId: plan.organizationId };
+    await moveChildPosts(tx, stopped);
+    if (stopped.targetExecutionState === TargetExecutionState.PAUSED)
+      await recordEditPause(
+        tx,
+        stopped,
+        needsReview
+          ? 'The scheduled post was edited, so it needs approval again'
+          : 'The post was paused',
+        patch.actorUserId,
+      );
   }
   if (changed) {
     await holdScheduledParents(

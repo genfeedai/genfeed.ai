@@ -52,7 +52,7 @@ describe('drafting thread replies', () => {
     service = new PostThreadGenerationService(
       { record: refuse, update: refuse } as never,
       {
-        formatBrief: () => briefText,
+        formatBriefWithinBudget: () => briefText,
         resolveTextBrief: async (request: Record<string, unknown>) => {
           briefRequests.push(request);
           return brief;
@@ -157,7 +157,7 @@ describe('expanding a thread', () => {
         update: async () => null,
       } as never,
       {
-        formatBrief: () => BRIEF,
+        formatBriefWithinBudget: () => BRIEF,
         resolveTextBrief: async () => ({ id: 'brief' }),
       } as never,
       { error: () => undefined, warn: () => undefined } as never,

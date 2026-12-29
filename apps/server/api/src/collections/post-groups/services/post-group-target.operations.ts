@@ -7,6 +7,7 @@ import type {
 import {
   assertRecoverySchedule,
   changesApprovedVersion,
+  reapproveEditedTarget,
   resolveManualRetry,
   startsSchedule,
 } from '@api/collections/post-groups/services/post-group-approvals.util';
@@ -21,7 +22,6 @@ import {
 } from '@api/collections/post-groups/services/post-group-mark-published.util';
 import type { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
 import type { PostGroupReadinessService } from '@api/collections/post-groups/services/post-group-readiness.service';
-import { reapproveAndRecordPause } from '@api/collections/post-groups/services/post-group-release-transition.util';
 import {
   assertFailedRescheduleSafe,
   assertTargetAttachmentsEditable,
@@ -599,7 +599,7 @@ export async function updatePostGroupTarget(
   );
   const isEdit = changesApprovedVersion(input);
   if (isEdit || startsSchedule(input, result.previousState)) {
-    await reapproveAndRecordPause(
+    await reapproveEditedTarget(
       {
         postLifecycleService: dependencies.postLifecycleService,
         publishApprovalsService: dependencies.publishApprovalsService,
@@ -613,7 +613,6 @@ export async function updatePostGroupTarget(
         targetId: params.targetId,
         userId: params.userId,
       },
-      dependencies,
     );
   }
   if (result.manualRetryApproval) {
@@ -724,17 +723,15 @@ async function updateTargetInTransaction(
     });
   }
 
-  if (rescheduling || alignedInput.attachments !== undefined) {
-    await syncAttachmentPostsAfterUpdate(tx, {
-      editableStates: GROUP_ACTION_STATES,
-      groupId: group.id,
-      input: alignedInput,
-      organizationId: params.organizationId,
-      persistenceService: dependencies.persistenceService,
-      targetId: existing.id,
-      userId: params.userId,
-    });
-  }
+  await syncAttachmentPostsAfterUpdate(tx, {
+    editableStates: GROUP_ACTION_STATES,
+    groupId: group.id,
+    input: alignedInput,
+    organizationId: params.organizationId,
+    persistenceService: dependencies.persistenceService,
+    targetId: existing.id,
+    userId: params.userId,
+  });
 
   return {
     manualRetryApproval,

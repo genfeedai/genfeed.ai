@@ -27,5 +27,4 @@ export const workflowAttributes = createEntityAttributes([
   'thumbnailNodeId',
   'lifecycle',
   'lockedNodeIds',
-  'cloudSync',
 ]);

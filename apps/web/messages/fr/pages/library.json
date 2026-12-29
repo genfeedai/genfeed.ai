@@ -77,6 +77,7 @@
     "modelUnavailable": "Impossible de charger ce modèle 3D.",
     "openPreview": "Ouvrir l’aperçu en taille réelle",
     "origin": "Origine",
+    "originallyFrom": "Elle-même créée à partir de",
     "prompt": "Prompt",
     "provider": "Fournisseur",
     "renameFailed": "Impossible de renommer cet élément. Réessayez.",
@@ -850,5 +851,11 @@
     "thumbnails": "Miniatures",
     "showAsset": "Voir {name}",
     "navigation": "Aperçu du média. Utilisez les flèches gauche et droite pour naviguer."
+  },
+  "shareVoice": {
+    "action": "Partager avec toutes les marques",
+    "badge": "Toutes les marques",
+    "success": "{name} est maintenant disponible pour toutes les marques.",
+    "error": "Impossible de partager cette voix."
   }
 }

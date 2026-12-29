@@ -97,7 +97,6 @@ export const createOrganizationSetting = (
   isVoiceControlEnabled: false,
   isWatermarkEnabled: false,
   isWebhookEnabled: false,
-  isWhitelabelEnabled: false,
   seatsLimit: 1,
   ...partial,
 });

@@ -1,4 +1,9 @@
 import type { IPublishApprovalHold } from '@api/publish-approvals/publish-approval-hold';
+import {
+  BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE,
+  BRAND_POLICY_TEXT_TOO_LONG_DETAIL,
+  BRAND_POLICY_TEXT_TOO_LONG_MESSAGE,
+} from '@api/services/brand-publish-policy/brand-policy-check.constants';
 import type {
   BrandPolicyDraftFacts,
   BrandPolicyEvaluationOptions,
@@ -95,8 +100,15 @@ export class BrandedPublishHoldException extends ConflictException {
         blockingViolations(hold.violations),
         true,
       ).length === 0;
+    const isTextTooLong =
+      isCheckUnavailable &&
+      hold.violations.some(
+        ({ detail }) => detail === BRAND_POLICY_TEXT_TOO_LONG_DETAIL,
+      );
     const detail = isCheckUnavailable
-      ? 'This post is held because the brand Policy check is unavailable. Resume the existing release to check again, or retry the post if it already failed; do not create another release. A member can also review it in the app.'
+      ? isTextTooLong
+        ? BRAND_POLICY_TEXT_TOO_LONG_MESSAGE
+        : BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE
       : isMemberApprovalMissing
         ? MEMBER_APPROVAL_VIOLATION.detail
         : HOLD_MESSAGES[hold.reason];
@@ -204,18 +216,31 @@ async function evaluatePolicyHold(
   // the review hold, so they stay recorded on the post.
   if (
     (confirmation.isConversationConfirmed || confirmation.isMemberApproved) &&
-    blocking.length > 0 &&
-    withoutConversationClearedViolations(
+    blocking.length > 0
+  ) {
+    const outstanding = withoutConversationClearedViolations(
       blocking,
       confirmation.isMemberApproved,
-    ).length === 0
-  )
-    return {
-      hold: null,
-      recorded: violations.filter(
-        (violation) => violation.rule === 'guardrail',
-      ),
-    };
+    );
+    if (outstanding.length === 0)
+      return {
+        hold: null,
+        recorded: violations.filter(
+          (violation) => violation.rule === 'guardrail',
+        ),
+      };
+    // Only the check that could not run still blocks. With the rules the person
+    // already cleared in the hold, it read as a broken Policy.
+    if (outstanding.every(({ rule }) => rule === 'policy_judge_unavailable'))
+      return {
+        hold: {
+          brandId: facts.brandId,
+          reason: 'policy_violation',
+          violations: outstanding,
+        },
+        recorded: violations,
+      };
+  }
   return {
     hold: { brandId: facts.brandId, reason: 'policy_violation', violations },
     recorded: violations,
