@@ -133,6 +133,34 @@ describe('estimateWorkflowTemplateCredits', () => {
     });
   });
 
+  it('is not free when only a step outside the media list spends credits', () => {
+    const none = { mediaNodes: [], variations: 1 };
+
+    expect(
+      estimateWorkflowTemplateCredits(none, () => null, [
+        { credits: null, nodeId: 'lip-sync' },
+      ]),
+    ).toEqual({
+      credits: null,
+      status: 'unavailable',
+      unpricedNodeIds: ['lip-sync'],
+    });
+    expect(
+      estimateWorkflowTemplateCredits(none, () => null, [
+        { credits: 3, nodeId: 'write' },
+      ]),
+    ).toMatchObject({ credits: 3, status: 'quoted' });
+  });
+
+  it('adds the other paid steps to the media steps, per variation too', () => {
+    expect(
+      estimateWorkflowTemplateCredits(summary, () => 4, [
+        { credits: 2, nodeId: 'write' },
+        { credits: 1, nodeId: 'edit-two', variationIndex: 2 },
+      ]),
+    ).toMatchObject({ credits: 15, oneVariationCredits: 6, status: 'quoted' });
+  });
+
   it('is free when no step spends credits', () => {
     expect(
       estimateWorkflowTemplateCredits(
