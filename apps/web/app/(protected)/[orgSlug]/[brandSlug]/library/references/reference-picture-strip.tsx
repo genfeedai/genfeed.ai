@@ -22,7 +22,7 @@ export default function ReferencePictureStrip({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {pictureIds
           .slice(0, VISIBLE_REFERENCE_PICTURES)
           .map((ingredientId, index) => (
@@ -48,7 +48,7 @@ export default function ReferencePictureStrip({
             ariaLabel={translate('references.addFor', {
               name: reference.label,
             })}
-            className="size-12"
+            className="size-12 shrink-0"
             icon={<Plus className="size-4" />}
             onClick={() => onAdd(reference)}
             size={ButtonSize.ICON}

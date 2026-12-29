@@ -142,7 +142,7 @@ export default function ReferencesTable({
                   <CardIcon
                     as="span"
                     tone="neutral"
-                    size="lg"
+                    size="xl"
                     icon={<Icon className="size-4 text-muted-foreground" />}
                   />
                 )}
