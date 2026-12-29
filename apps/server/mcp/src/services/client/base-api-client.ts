@@ -223,9 +223,7 @@ export class BaseApiClient {
     operation: string,
     call: (http: AxiosInstance) => Promise<T>,
     onError: (error: ApiError) => T,
-    {
-      debugArguments,
-    }: { debugArguments?: object; hasSensitiveErrorDetails?: boolean } = {},
+    { debugArguments }: { debugArguments?: object } = {},
   ): Promise<T> {
     if (debugArguments) {
       this.logger.debug(operation, describeToolArguments(debugArguments));
