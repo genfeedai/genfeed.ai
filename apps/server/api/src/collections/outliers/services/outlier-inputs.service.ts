@@ -224,7 +224,7 @@ export class OutlierInputsService {
       this.prisma,
       scope.organizationId,
       { brandId: scope.brandId, platform: scope.platform, sourceIds },
-      10_000,
+      { take: 10_000 },
     );
     return replies.map((reply) => `${scope.platform}:${reply.externalId}`);
   }

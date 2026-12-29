@@ -1,8 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { listPublicationInsights } from '@api/collections/posts/services/post-publication-insights.read';
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
+import {
+  findPublicationInsight,
+  listPublicationInsights,
+} from '@api/collections/posts/services/post-publication-insights.read';
+import { findCollectedReplies } from '@api/collections/source-posts/services/collected-replies/collected-reply.read';
 import { SourcePostsService } from '@api/collections/source-posts/services/source-posts.service';
 import { XGrowthReportService } from '@api/endpoints/analytics/x-growth-report/x-growth-report.service';
 import { SocialTimelineService } from '@api/services/social-timeline/social-timeline.service';
+import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { type Prisma, PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -17,6 +24,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { copyLegacyReplies } from './copy-legacy-replies';
 import type { LegacyReplyCommand } from './legacy-replies.types';
 import { runLegacyReplies } from './run-legacy-replies';
 
@@ -73,28 +81,30 @@ describe.skipIf(!connectionString)('replies stored as posts', () => {
   );
   let nativeAction: (request: unknown) => Promise<{ status: string }>;
   const sentToX: string[] = [];
-  const timeline = new SocialTimelineService(
-    asPrismaService(prisma),
-    {
-      collect: async () => timelinePosts,
-      execute: async (
-        _scope: unknown,
-        _credentialId: string,
-        _platform: string,
-        action: { externalId: string },
-      ) => {
-        sentToX.push(action.externalId);
-        return 'sent';
-      },
-    } as never,
-    {
-      registerAction: (_id: string, handler: typeof nativeAction) => {
-        nativeAction = handler;
-      },
-      registerWorkflow: () => undefined,
-    } as never,
-    createMockLogger(),
-  );
+  const timelineOn = (client: PrismaService) =>
+    new SocialTimelineService(
+      client,
+      {
+        collect: async () => timelinePosts,
+        execute: async (
+          _scope: unknown,
+          _credentialId: string,
+          _platform: string,
+          action: { externalId: string },
+        ) => {
+          sentToX.push(action.externalId);
+          return 'sent';
+        },
+      } as never,
+      {
+        registerAction: (_id: string, handler: typeof nativeAction) => {
+          nativeAction = handler;
+        },
+        registerWorkflow: () => undefined,
+      } as never,
+      createMockLogger(),
+    );
+  const timeline = timelineOn(asPrismaService(prisma));
   timeline.onModuleInit();
 
   const growthReport = new XGrowthReportService(
@@ -335,7 +345,11 @@ describe.skipIf(!connectionString)('replies stored as posts', () => {
       CAPTURED,
       'https://x.com/someone/status/77',
     );
-    await capturedReply(LINKED, null);
+    const { id: longId } = await capturedReply(LINKED, null);
+    await prisma.post.update({
+      data: { description: 'a long reply '.repeat(1_000).trim() },
+      where: { id: longId, organizationId },
+    });
     await capturedReply(SEGMENT, 'https://x.com/brand/status/78');
     await prisma.postAnalytics.createMany({
       data: [2, 1].map((day) => ({
@@ -648,6 +662,214 @@ describe.skipIf(!connectionString)('replies stored as posts', () => {
       [null, shown.id],
       [null, shown.id],
     ]);
+  });
+
+  it('shows every item once, page by page, in the order of the whole list', async () => {
+    await seedEverything();
+    await collectedReply('older-undated', {
+      collectedAt: daysAgo(9),
+      publishedAt: null,
+    });
+    await collectedReply('undated-post', {
+      collectedAt: daysAgo(6),
+      kind: 'POST',
+      publishedAt: null,
+    });
+    await run('copy');
+    const feed = (limit: number, page = 1) =>
+      collector.listByBrand(scope, { limit, page });
+    const insights = (limit: number, page = 1) =>
+      listPublicationInsights(
+        asPrismaService(prisma),
+        { brandId, limit, page, source: 'extension' },
+        scope,
+      );
+    const paged = async (
+      read: (
+        limit: number,
+        page: number,
+      ) => Promise<{ docs: { id: string }[] }>,
+      limit: number,
+    ) => {
+      const found: string[] = [];
+      for (let page = 1; ; page += 1) {
+        const { docs } = await read(limit, page);
+        if (docs.length === 0) return found;
+        found.push(...docs.map((doc) => doc.id));
+      }
+    };
+
+    const all = await feed(100);
+    expect(all.docs).toHaveLength(all.total);
+    expect(all.docs.slice(0, 3).map((doc) => doc.externalId)).toEqual([
+      'undated',
+      'undated-post',
+      'older-undated',
+    ]);
+    const allInsights = await insights(100);
+    for (const limit of [1, 2, 3]) {
+      expect(await paged(feed, limit)).toEqual(all.docs.map((doc) => doc.id));
+      expect(await paged(insights, limit)).toEqual(
+        allInsights.docs.map((doc) => doc.id),
+      );
+    }
+  });
+
+  it('dates and orders a copied reply like the original', async () => {
+    await collectedReply('dated', { publishedAt: daysAgo(6) });
+    await collectedReply('dated-later', {
+      collectedAt: daysAgo(1),
+      publishedAt: null,
+    });
+    await collectedReply('undated', { publishedAt: null });
+    await run('copy');
+    // A later collection learns that it is an old one.
+    await prisma.socialMessage.updateMany({
+      data: { publishedAt: daysAgo(20) },
+      where: { externalMessageId: 'dated-later', organizationId },
+    });
+
+    const week = await collector.getWeeklyCorpus(organizationId, brandId, 7);
+    expect(week.posts.map((post) => post.externalId)).toEqual([
+      'undated',
+      'dated',
+    ]);
+    const first = async (isUndatedLast: boolean) =>
+      (
+        await findCollectedReplies(
+          prisma,
+          organizationId,
+          { brandId },
+          { isUndatedLast, take: 1 },
+        )
+      ).map((reply) => reply.externalId);
+    expect(await first(false)).toEqual(['undated']);
+    expect(await first(true)).toEqual(['dated']);
+  });
+
+  it.each(OUTSIDE_CALLERS)(
+    'keeps YouTube replies from %s, and fills the page with others',
+    async (_name, caller) => {
+      await collectedReply('on-youtube', {
+        platform: 'youtube',
+        publishedAt: daysAgo(1),
+      });
+      await collectedReply('on-x');
+      await run('copy');
+      const newest = () =>
+        findCollectedReplies(prisma, organizationId, { brandId }, { take: 1 });
+
+      const [outside] = await runWithActionOrigin(caller, newest);
+      expect(outside.externalId).toBe('on-x');
+      expect((await newest())[0].externalId).toBe('on-youtube');
+    },
+  );
+
+  it('opens a captured reply by the id it had before the copy', async () => {
+    const captured = await capturedReply(LINKED, null);
+    await run('copy');
+    await run('hide');
+
+    const open = (brand = brandId) =>
+      findPublicationInsight(asPrismaService(prisma), captured.id, {
+        ...scope,
+        brandId: brand,
+      });
+    expect(await open()).toMatchObject({
+      externalId: LINKED,
+      id: (await comment(LINKED))?.id,
+    });
+  });
+
+  it('copies nothing of a reply a person deletes while the copy runs', async () => {
+    const collected = await collectedReply('deleted-meanwhile');
+    const captured = await capturedReply(LINKED, null);
+    const racing = prisma.$extends({
+      query: {
+        socialMessage: {
+          async createMany({ args, query }) {
+            await client.query(
+              'UPDATE "source_posts" SET "isDeleted" = true WHERE "id" = $1',
+              [collected.id],
+            );
+            await client.query(
+              'UPDATE "posts" SET "isDeleted" = true WHERE "id" = $1',
+              [captured.id],
+            );
+            return query(args);
+          },
+        },
+      },
+    });
+
+    const report = await copyLegacyReplies(asPrismaService(racing), true);
+
+    expect(report.counts.map(({ counts }) => counts)).toEqual([
+      expect.objectContaining({ copied: 0, originalDeleted: 1 }),
+    ]);
+    expect(await comment('deleted-meanwhile')).toBeNull();
+  });
+
+  it('refreshes a copied reply that no longer says it is one', async () => {
+    await collectedReply('back', { sourceId: timelineSourceId });
+    await run('copy');
+    timelinePosts = [];
+    await timeline.refresh(scope, credentialId);
+    const shown = async () =>
+      (await timeline.read(scope)).accounts.flatMap((account) =>
+        account.posts.map((post) => post.metrics),
+      );
+    expect(await shown()).toEqual([]);
+
+    timelinePosts = [
+      {
+        contentType: 'tweet',
+        externalId: 'back',
+        metrics: { likes: 30 },
+        platform: 'twitter',
+        publishedAt: daysAgo(4).toISOString(),
+        raw: {},
+        text: 'text of back',
+      },
+    ];
+    await timeline.refresh(scope, credentialId);
+
+    expect(await shown()).toEqual([{ likes: 30 }]);
+  });
+
+  it('lets no other refresh start before the replies are stored', async () => {
+    timelinePosts = [
+      {
+        contentType: 'tweet',
+        externalId: 'new-reply',
+        platform: 'twitter',
+        publishedAt: daysAgo(4).toISOString(),
+        raw: { inReplyToId: 'someone', inReplyToPostId: 'elsewhere' },
+        text: 'text',
+      },
+    ];
+    const status = async () =>
+      (
+        await prisma.socialSource.findUniqueOrThrow({
+          where: { id: timelineSourceId },
+        })
+      ).lastSyncStatus;
+    const during: unknown[] = [];
+    const watched = prisma.$extends({
+      query: {
+        socialMessage: {
+          async createMany({ args, query }) {
+            during.push(await status());
+            return query(args);
+          },
+        },
+      },
+    });
+
+    await timelineOn(asPrismaService(watched)).refresh(scope, credentialId);
+
+    expect(during).toEqual(['refreshing']);
+    expect(await status()).toBe('ready');
   });
 
   it('runs one command at a time', async () => {

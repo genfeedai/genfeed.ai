@@ -221,12 +221,13 @@ export class BrandVoiceCorpusService {
         text: { not: null },
       }),
     });
+    const newest = { isUndatedLast: true, take: OWN_ACCOUNT_FETCH_LIMIT };
     // The account's replies are comments, and its own writing all the same.
     const replies = await findCollectedReplies(
       this.prisma,
       organizationId,
       { brandId, sourceIds: [...sourceOf.keys()] },
-      OWN_ACCOUNT_FETCH_LIMIT,
+      newest,
     );
     const rows = mergeNewest(
       posts,
@@ -234,7 +235,7 @@ export class BrandVoiceCorpusService {
         ...reply,
         source: { handle: sourceOf.get(reply.sourceId)?.handle ?? '' },
       })),
-      { isUndatedLast: true, skip: 0, take: OWN_ACCOUNT_FETCH_LIMIT },
+      newest,
     );
 
     return rows.flatMap((row) => {

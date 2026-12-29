@@ -119,8 +119,9 @@ notification, workflow or credit charge.
    read from where they are.
 2. **Copy.** Hosted: run the workflow "Seed hosted SaaS" with `legacy-replies-copy`, first
    without and then with `live`. Each reply commits its comment and its pointer together, so
-   an interrupted run is finished by running it again. Repeat it until a dry run reports
-   `copied=0` and `failed=0`. Self-hosted: every start does this.
+   an interrupted run is finished by running it again. Repeat it until a dry run prints
+   `count copy nothing left`, or reports `copied=0`, `commentDeleted=0` and `failed=0` on
+   every line. Self-hosted: every start does this.
 3. **Hide.** `legacy-replies-hide`, first without and then with `live`. It soft-deletes only
    originals whose comment exists, and refuses while a reply is left to copy.
 
@@ -128,6 +129,14 @@ notification, workflow or credit charge.
 `legacy-replies-undo` with `live` first. It brings back every hidden original except one whose
 comment a person has deleted since. What v0.3.42 does not show afterwards is anything only a
 comment holds.
+
+v0.3.42 also cannot read the receipt of a like, repost or answer sent from the following feed
+to a reply that is a comment, because such a receipt names no post. Repeating that same request
+fails there instead of returning its saved result; nothing is sent twice. Count them first:
+
+```sql
+SELECT count(*) FROM "source_post_native_actions" WHERE "postId" IS NULL;
+```
 
 By hand, against the database in `DATABASE_URL`, from the root of the server image:
 

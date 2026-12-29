@@ -24,6 +24,7 @@ import {
   type PublicationRecord,
   type PublicationSample,
 } from '@api/collections/posts/services/post-publication-insights.comments';
+import { mergedPageReads } from '@api/helpers/utils/merged-page/merged-page.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
@@ -504,28 +505,36 @@ export async function listPublicationInsights(
     brandId: scope.brandId,
     isDeleted: false,
   });
-  // A page holds the newest posts and captured replies together, so each side is
-  // read from the start up to the end of the page.
-  const end = page * limit;
-  const [postTotal, posts, replyTotal, replies] = await Promise.all([
+  // A page holds the newest posts and captured replies together.
+  const [postTotal, replyTotal] = await Promise.all([
     prisma.post.count({ where: pageWhere }),
+    countCapturedReplies(prisma, scope, filters.comments),
+  ]);
+  const reads = mergedPageReads(
+    { skip: (page - 1) * limit, take: limit },
+    postTotal,
+    replyTotal,
+  );
+  const [posts, replies] = await Promise.all([
     prisma.post.findMany({
       where: pageWhere,
       select: PUBLICATION_SELECT,
-      take: end,
+      ...reads.first,
       orderBy: [
         { publicationDate: { sort: 'desc', nulls: 'last' } },
         { createdAt: 'desc' },
         { id: 'asc' },
       ],
     }),
-    countCapturedReplies(prisma, scope, filters.comments),
-    findCapturedReplies(prisma, scope, filters.comments, end),
+    findCapturedReplies(prisma, scope, filters.comments, reads.second),
   ]);
   const totalDocs = postTotal + replyTotal;
   const docs = await projectPage(
     prisma,
-    newestFirst([...posts, ...replies]).slice(end - limit, end),
+    newestFirst([...posts, ...replies]).slice(
+      reads.merged.skip,
+      reads.merged.skip + limit,
+    ),
     scope,
   );
   const totalPages = Math.ceil(totalDocs / limit);
@@ -559,13 +568,25 @@ export async function findPublicationInsight(
       isDeleted: false,
     }),
   });
+  // An open panel can still hold the id of the post a comment has replaced.
+  const replaced = post
+    ? null
+    : await prisma.post.findFirst({
+        select: { replacedByMessageId: true },
+        where: scopedWhere(scope.organizationId, {
+          brandId: scope.brandId,
+          id: postId,
+          isDeleted: undefined,
+          replacedByMessageId: { not: null },
+        }),
+      });
   const [publication] = post
     ? [post]
     : await findCapturedReplies(
         prisma,
         scope,
-        { ...filters.comments, id: postId },
-        1,
+        { ...filters.comments, id: replaced?.replacedByMessageId ?? postId },
+        { take: 1 },
       );
   if (!publication) return null;
   const docs = await projectPage(prisma, [publication], scope);

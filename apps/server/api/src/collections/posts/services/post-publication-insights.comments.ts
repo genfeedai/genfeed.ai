@@ -144,7 +144,7 @@ export const findCapturedReplies = traced(
     prisma: PrismaService,
     scope: PublicationInsightsScope,
     where: Prisma.SocialMessageWhereInput | null,
-    take: number,
+    window: { skip?: number; take: number },
   ): Promise<PublicationRecord[]> => {
     if (!where) return [];
     const rows = await prisma.socialMessage.findMany({
@@ -154,7 +154,7 @@ export const findCapturedReplies = traced(
         { id: 'asc' },
       ],
       select: REPLY_SELECT,
-      take: take,
+      ...window,
       where: scopedWhere(scope.organizationId, { ...where }),
     });
     return rows.map((row) => {

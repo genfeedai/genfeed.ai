@@ -6,6 +6,8 @@ export interface CollectedCommentInput {
   credentialId?: string | null;
   /** The item comes from the brand's own connected account. */
   isOwnAccount: boolean;
+  /** Its stored row already points at a comment. */
+  isReplaced?: boolean;
   organizationId: string;
   post: SourcePostPublicationInput & {
     authorAvatarUrl?: string | null;

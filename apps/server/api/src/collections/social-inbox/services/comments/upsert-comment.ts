@@ -30,7 +30,10 @@ import { readRecord } from '@genfeedai/utils/data/extract.util';
 import { isCapturedReply } from '@helpers/content/source-post-publication.helper';
 import { traced } from '@libs/tracing/traced';
 
-const MAX_COMMENT_LENGTH = 10_000;
+/** Where an inbox sync cuts a text off. */
+const SYNCED_TEXT_LENGTH = 10_000;
+/** Reads again this often when others keep changing the same comment. */
+const MAX_MERGES = 10;
 
 const EXISTING_COMMENT_SELECT = {
   body: true,
@@ -54,6 +57,7 @@ const EXISTING_COMMENT_SELECT = {
   senderName: true,
   sourcePostId: true,
   sourceUrl: true,
+  updatedAt: true,
 } satisfies Prisma.SocialMessageSelect;
 
 /** What a sync or the extension can know about a reply and its send does not. */
@@ -107,7 +111,7 @@ export const upsertComment = traced(
     const writtenAt = input.publishedAt ?? input.seenAt;
     const created = await db.socialMessage.createMany({
       data: {
-        body: input.body.trim().slice(0, MAX_COMMENT_LENGTH),
+        body: input.body.trim(),
         brandId: input.brandId,
         conversationId,
         // The inbox orders a thread by `createdAt`, so a synced comment keeps the
@@ -160,33 +164,64 @@ export const releaseSyncedCopy = traced(
     identity: CommentIdentity,
     keepId: string,
   ): Promise<void> => {
-    const copy = await db.socialMessage.findFirst({
-      select: {
-        conversationId: true,
-        id: true,
-        metadata: true,
-        ...COPIED_DETAILS_SELECT,
-      },
-      where: scopedWhere(identity.organizationId, {
-        brandId: identity.brandId,
-        externalMessageId: identity.externalMessageId,
-        id: { not: keepId },
-        idempotencyKey: null,
-        // What a sync or the extension saw; every other origin is a send.
-        origin: {
-          in: [
-            SocialMessageOrigin.EXTENSION,
-            SocialMessageOrigin.NATIVE,
-            SocialMessageOrigin.SYNC,
-          ],
+    const findCopy = () =>
+      db.socialMessage.findFirst({
+        select: {
+          conversationId: true,
+          id: true,
+          metadata: true,
+          updatedAt: true,
+          ...COPIED_DETAILS_SELECT,
         },
-        platform: normalizePlatform(identity.platform),
-      }),
-    });
+        where: scopedWhere(identity.organizationId, {
+          brandId: identity.brandId,
+          externalMessageId: identity.externalMessageId,
+          id: { not: keepId },
+          idempotencyKey: null,
+          // What a sync or the extension saw; every other origin is a send.
+          origin: {
+            in: [
+              SocialMessageOrigin.EXTENSION,
+              SocialMessageOrigin.NATIVE,
+              SocialMessageOrigin.SYNC,
+            ],
+          },
+          platform: normalizePlatform(identity.platform),
+        }),
+      });
+    // Retired first, as it was read: whoever adds to it meanwhile is read too.
+    let copy = await findCopy();
+    for (let attempt = 1; copy; attempt += 1) {
+      const retired = await db.socialMessage.updateMany({
+        data: { externalMessageId: null, isDeleted: true },
+        where: scopedWhere(identity.organizationId, {
+          id: copy.id,
+          updatedAt: copy.updatedAt,
+        }),
+      });
+      if (retired.count > 0) break;
+      if (attempt === MAX_MERGES)
+        throw new Error('The synced copy of a sent reply keeps changing');
+      copy = await findCopy();
+    }
     if (!copy) return;
     await db.socialMessage.updateMany({
       data: { parentMessageId: keepId },
       where: scopedWhere(identity.organizationId, { parentMessageId: copy.id }),
+    });
+    // What the copy replaced, hidden or not, leads to the row that stays.
+    const replaced = scopedWhere(identity.organizationId, {
+      brandId: identity.brandId,
+      isDeleted: undefined,
+      replacedByMessageId: copy.id,
+    });
+    await db.sourcePost.updateMany({
+      data: { replacedByMessageId: keepId },
+      where: replaced,
+    });
+    await db.post.updateMany({
+      data: { replacedByMessageId: keepId },
+      where: replaced,
     });
     const kept = await db.socialMessage.findFirst({
       select: {
@@ -207,6 +242,7 @@ export const releaseSyncedCopy = traced(
         conversationId: _thread,
         id: _copyId,
         metadata: copied,
+        updatedAt: _updatedAt,
         ...details
       } = copy;
       const capture = readRecord(copied).extensionCapture;
@@ -224,10 +260,6 @@ export const releaseSyncedCopy = traced(
         where: scopedWhere(identity.organizationId, { id: keepId }),
       });
     }
-    await db.socialMessage.updateMany({
-      data: { externalMessageId: null, isDeleted: true },
-      where: scopedWhere(identity.organizationId, { id: copy.id }),
-    });
   },
 );
 
@@ -249,6 +281,7 @@ async function mergeComment(
   db: CommentStore,
   existing: ExistingComment,
   input: UpsertCommentInput,
+  attempt = 1,
 ): Promise<UpsertCommentResult | null> {
   const isPromoted =
     existing.direction === SocialMessageDirection.OBSERVED &&
@@ -305,12 +338,6 @@ async function mergeComment(
         links.parentConversationId ??
         (await findOrCreateThread(db, known, links, threadKey(known)));
       if (threadId && threadId !== conversationId) {
-        await moveOutsideThread(
-          db,
-          input.organizationId,
-          conversationId,
-          threadId,
-        );
         conversationId = threadId;
         data.conversationId = threadId;
       }
@@ -320,19 +347,27 @@ async function mergeComment(
   if (Object.keys(data).length > 0) {
     const merged = await db.socialMessage.updateMany({
       data,
-      where: scopedWhere(input.organizationId, { id: existing.id }),
+      where: scopedWhere(input.organizationId, {
+        id: existing.id,
+        updatedAt: existing.updatedAt,
+      }),
     });
     if (merged.count === 0) {
-      // A confirmed send retired this copy in between; its row is the comment.
-      const winner = await findComment(db, input);
-      return winner
-        ? {
-            conversationId: winner.conversationId,
-            id: winner.id,
-            isCreated: false,
-          }
-        : null;
+      // Someone else wrote first, or a confirmed send took the comment over:
+      // what is known here is added to what is stored now.
+      const current = await findComment(db, input);
+      if (!current) return null;
+      if (attempt === MAX_MERGES)
+        throw new Error('A comment keeps changing while it is stored');
+      return mergeComment(db, current, input, attempt + 1);
     }
+    if (conversationId !== existing.conversationId)
+      await moveOutsideThread(
+        db,
+        input.organizationId,
+        existing.conversationId,
+        conversationId,
+      );
   }
   const isOutbound =
     isPromoted || existing.direction === SocialMessageDirection.OUTBOUND;
@@ -367,15 +402,19 @@ async function moveOutsideThread(
   });
 }
 
-/** What the first writer left out; never replaces what is stored. */
+/** What the first writer left out or cut off; replaces nothing else. */
 function missingContent(
   existing: ExistingComment,
   input: UpsertCommentInput,
 ): Prisma.SocialMessageUncheckedUpdateManyInput {
   const { sender } = input;
-  const body = input.body.trim().slice(0, MAX_COMMENT_LENGTH);
+  const body = input.body.trim();
+  const isCutOff =
+    existing.body.length === SYNCED_TEXT_LENGTH &&
+    body.length > existing.body.length &&
+    body.startsWith(existing.body);
   return {
-    ...(!existing.body && body ? { body } : {}),
+    ...((!existing.body && body) || isCutOff ? { body } : {}),
     ...(!existing.senderAvatarUrl && sender?.avatarUrl
       ? { senderAvatarUrl: clamp(sender.avatarUrl, 2048) }
       : {}),

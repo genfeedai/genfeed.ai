@@ -265,8 +265,13 @@ describe('SourcePostsService', () => {
       world.addSource('source-1');
       world.addPost('post-1', { externalId: 'tweet-1', isDeleted: true });
 
-      await world.service.upsertCollectedPosts(world.collected(), [
-        world.item('tweet-1', { metrics: { likes: 9 }, text: 'Edited' }),
+      const { posts } = await world.service.upsertCollectedPosts(
+        world.collected(),
+        [world.item('tweet-1', { metrics: { likes: 9 }, text: 'Edited' })],
+      );
+
+      expect(posts).toEqual([
+        expect.objectContaining({ id: 'post-1', isDeleted: false }),
       ]);
 
       expect(world.posts()).toEqual([

@@ -112,8 +112,9 @@ describe('publication insights scoped read model', () => {
     expect(where.source).toBeUndefined();
     expect(where.AND[0].OR).toContainEqual({ externalId: '123' });
     expect(f.post.findMany.mock.calls[0][0]).toMatchObject({
-      // Up to the end of page 2: captured replies share the page.
-      take: 20,
+      // No captured reply shares the list, so page 1 is not read again.
+      skip: 10,
+      take: 10,
       orderBy: [
         { publicationDate: { sort: 'desc', nulls: 'last' } },
         { createdAt: 'desc' },

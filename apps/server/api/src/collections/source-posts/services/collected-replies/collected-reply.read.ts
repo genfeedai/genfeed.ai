@@ -1,3 +1,4 @@
+import { hiddenYoutubeSql } from '@api/action-origin/youtube-app-only.policy';
 import { readCollectedDetails } from '@api/collections/social-inbox/services/comments/comment-metadata.util';
 import type {
   CollectedReplyFilter,
@@ -17,7 +18,8 @@ import { traced } from '@libs/tracing/traced';
  * same source. These reads give it the shape of a collected post.
  *
  * A reply row a comment has replaced is not read from `source_posts` any more,
- * hidden or not, so each reply is counted once at any moment of the copy.
+ * hidden or not, so each reply is counted once before, during and after the copy.
+ * Two reads of one request can stand on either side of a commit; the next is right.
  */
 export const NOT_REPLACED = {
   replacedByMessageId: null,
@@ -48,6 +50,10 @@ type CollectedReplyRow = Prisma.SocialMessageGetPayload<{
   select: typeof REPLY_SELECT;
 }>;
 
+/** The two dates a collected post is ordered and filtered by. */
+const COLLECTED_AT = Prisma.sql`coalesce((m."metadata"->'collected'->>'collectedAt')::timestamptz AT TIME ZONE 'UTC', m."createdAt")`;
+const FEED_DATE = Prisma.sql`coalesce(m."publishedAt", ${COLLECTED_AT})`;
+
 /** The comments in a feed: a collected reply of one of the sources asked for. */
 function inFeed(organizationId: string, filter: CollectedReplyFilter) {
   const search = filter.search?.trim();
@@ -57,15 +63,15 @@ function inFeed(organizationId: string, filter: CollectedReplyFilter) {
     JOIN "social_sources" s
       ON s."id" = feed."sourceId" AND s."organizationId" = m."organizationId" AND s."brandId" = m."brandId"
     WHERE m."organizationId" = ${organizationId} AND m."brandId" = ${filter.brandId}
-      AND NOT m."isDeleted" ${brandLimitSql('m."brandId"')}
+      AND NOT m."isDeleted" ${brandLimitSql('m."brandId"')} ${hiddenYoutubeSql('m."platform"')}
       ${filter.sourceIds ? Prisma.sql`AND s."id" = ANY(${filter.sourceIds}::text[])` : Prisma.empty}
       ${filter.sourceTypes ? Prisma.sql`AND s."sourceType" = ANY(${filter.sourceTypes}::text[])` : Prisma.empty}
       ${filter.excludeSourceTypes?.length ? Prisma.sql`AND s."sourceType" <> ALL(${filter.excludeSourceTypes}::text[])` : Prisma.empty}
       ${filter.isLiveSourceOnly ? Prisma.sql`AND NOT s."isDeleted"` : Prisma.empty}
       ${filter.externalId ? Prisma.sql`AND m."externalMessageId" = ${filter.externalId}` : Prisma.empty}
       ${filter.platform ? Prisma.sql`AND m."platform" = ${filter.platform}` : Prisma.empty}
-      ${filter.since ? Prisma.sql`AND m."createdAt" >= ${filter.since}` : Prisma.empty}
-      ${filter.until ? Prisma.sql`AND m."createdAt" <= ${filter.until}` : Prisma.empty}
+      ${filter.since ? Prisma.sql`AND ${FEED_DATE} >= ${filter.since}` : Prisma.empty}
+      ${filter.until ? Prisma.sql`AND ${FEED_DATE} <= ${filter.until}` : Prisma.empty}
       ${pattern ? Prisma.sql`AND (m."body" ILIKE ${pattern} OR m."senderHandle" ILIKE ${pattern} OR m."senderName" ILIKE ${pattern})` : Prisma.empty}`;
 }
 
@@ -106,19 +112,22 @@ function toSourcePost(row: CollectedReplyRow, sourceId?: string): SourcePost {
   };
 }
 
-/** Collected replies in the shape of a collected post, newest first. */
+/** Collected replies in the shape of a collected post, in the order of `mergeNewest`. */
 export const findCollectedReplies = traced(
   'findCollectedReplies',
   async (
     db: CollectedReplyReader,
     organizationId: string,
     filter: CollectedReplyFilter,
-    take: number,
+    window: FeedWindow,
   ): Promise<SourcePost[]> => {
     const found = await runHandledRawSql('brand-filtered', () =>
       db.$queryRaw<Array<{ id: string; sourceId: string }>>(Prisma.sql`
       SELECT m."id", min(s."id") AS "sourceId" ${inFeed(organizationId, filter)}
-      GROUP BY m."id" ORDER BY m."createdAt" DESC, m."id" LIMIT ${take}`),
+      GROUP BY m."id"
+      ORDER BY m."publishedAt" DESC ${window.isUndatedLast ? Prisma.sql`NULLS LAST` : Prisma.sql`NULLS FIRST`},
+        ${COLLECTED_AT} DESC, m."id"
+      LIMIT ${window.take} OFFSET ${window.skip ?? 0}`),
     );
     if (found.length === 0) return [];
     const rows = await db.socialMessage.findMany({
@@ -174,6 +183,7 @@ export const countCollectedReplies = traced(
 export function mergeNewest<
   Item extends {
     collectedAt?: Date | string | null;
+    id: string;
     publishedAt?: Date | string | null;
   },
 >(posts: Item[], replies: Item[], window: FeedWindow): Item[] {
@@ -187,10 +197,10 @@ export function mergeNewest<
     .sort((a, b) =>
       at(a) === at(b)
         ? new Date(b.collectedAt ?? 0).getTime() -
-          new Date(a.collectedAt ?? 0).getTime()
+            new Date(a.collectedAt ?? 0).getTime() || (a.id < b.id ? -1 : 1)
         : at(b) - at(a),
     )
-    .slice(window.skip, window.skip + window.take);
+    .slice(window.skip ?? 0, (window.skip ?? 0) + window.take);
 }
 
 /**

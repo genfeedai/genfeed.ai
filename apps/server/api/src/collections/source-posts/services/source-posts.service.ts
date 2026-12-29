@@ -32,6 +32,7 @@ import {
   type TrendPlaybackFields,
 } from '@api/collections/trends/services/modules/trend-playback.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { mergedPageReads } from '@api/helpers/utils/merged-page/merged-page.util';
 import { scopedWhere } from '@api/index';
 import type { SourceCollectResult } from '@api/services/source-collector/source-collector.types';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -57,7 +58,11 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 
-const FEED_ORDER = [{ publishedAt: 'desc' }, { collectedAt: 'desc' }];
+const FEED_ORDER = [
+  { publishedAt: 'desc' },
+  { collectedAt: 'desc' },
+  { id: 'asc' },
+];
 
 type SourceRecord = {
   id: string;
@@ -216,20 +221,30 @@ export class SourcePostsService {
       sourceIds: query.sourceId ? [query.sourceId] : undefined,
       sourceTypes: query.sourceType ? [query.sourceType] : undefined,
     };
-    // Replies are comments: a page holds the newest of both, so each side is
-    // read from the start up to the end of the page.
-    const end = window.skip + window.take;
-    const [posts, postTotal, replies, replyTotal] = await Promise.all([
-      this.db.sourcePost.findMany({
-        orderBy: FEED_ORDER,
-        take: end,
-        where: scopedWhere(organizationId, where),
-      }),
+    const [postTotal, replyTotal] = await Promise.all([
       this.db.sourcePost.count({ where: scopedWhere(organizationId, where) }),
-      findCollectedReplies(this.prisma, organizationId, replyFilter, end),
       countCollectedReplies(this.prisma, organizationId, replyFilter),
     ]);
-    const docs = mergeNewest(posts, replies as SourcePostDocument[], window);
+    // Replies are comments: a page holds the newest of both.
+    const reads = mergedPageReads(window, postTotal, replyTotal);
+    const [posts, replies] = await Promise.all([
+      this.db.sourcePost.findMany({
+        orderBy: FEED_ORDER,
+        ...reads.first,
+        where: scopedWhere(organizationId, where),
+      }),
+      findCollectedReplies(
+        this.prisma,
+        organizationId,
+        replyFilter,
+        reads.second,
+      ),
+    ]);
+    const docs = mergeNewest(
+      posts,
+      replies as SourcePostDocument[],
+      reads.merged,
+    );
     const total = postTotal + replyTotal;
 
     return {
@@ -277,7 +292,7 @@ export class SourcePostsService {
         isLiveSourceOnly: excludedSourceTypes.length > 0,
         platform,
       },
-      1,
+      { take: 1 },
     );
     return (reply as SourcePostDocument) ?? null;
   }
@@ -347,7 +362,7 @@ export class SourcePostsService {
         postData.raw = { ...postData.raw, ...savedCopy };
       }
       // tenant-scope-ignore: sourceId is tenant-owned and globally unique; isDeleted is omitted so recollection finds a tombstoned post, which is reactivated below.
-      const saved = await this.db.sourcePost.upsert({
+      const stored = await this.db.sourcePost.upsert({
         create: {
           ...postData,
           brandId: source.brandId,
@@ -363,7 +378,7 @@ export class SourcePostsService {
           },
         },
       });
-      await reactivateCollectedRow(this.prisma, saved);
+      const saved = await reactivateCollectedRow(this.prisma, stored);
       if (
         accountSource.sourceType === SocialSourceType.OWN_ACCOUNT &&
         accountSource.credentialId &&
@@ -415,6 +430,7 @@ export class SourcePostsService {
         brandId: source.brandId,
         credentialId: accountSource.credentialId,
         isOwnAccount: accountSource.sourceType === SocialSourceType.OWN_ACCOUNT,
+        isReplaced: Boolean(saved.replacedByMessageId),
         organizationId: source.organizationId,
         post: { ...postData, externalId },
         sourceId: source.id,
@@ -579,11 +595,10 @@ export class SourcePostsService {
           sourceIds: sourceIds.length > 0 ? sourceIds : undefined,
           sourceTypes: sourceTypes.length > 0 ? sourceTypes : undefined,
         },
-        take,
+        { take },
       ),
     ]);
     const posts = mergeNewest(collected, replies as SourcePostDocument[], {
-      skip: 0,
       take,
     });
 

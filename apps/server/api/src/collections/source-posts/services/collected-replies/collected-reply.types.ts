@@ -26,6 +26,6 @@ export interface CollectedReplyFilter {
 export interface FeedWindow {
   /** The feeds list an item without a publish time first. */
   isUndatedLast?: boolean;
-  skip: number;
+  skip?: number;
   take: number;
 }
