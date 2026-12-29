@@ -7,7 +7,7 @@ import { type BotApi, createBotApi } from '@libs/utils/http/bot-api.mock';
 
 export const BOT_TOKEN = 'discord-secret';
 export const USER_ID = 'ada';
-export const CHANNEL_ID = 'studio';
+const CHANNEL_ID = 'studio';
 
 export function storedIntegration(
   overrides: Partial<BotApi['integrations'][number]> = {},
