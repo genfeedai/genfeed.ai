@@ -1922,6 +1922,10 @@
     "noPreview": "Aucun aperçu",
     "videoBadge": "Vidéo"
   },
+  "videoDeleted": {
+    "title": "Supprimé de la bibliothèque",
+    "description": "Restaurez-le depuis la corbeille dans les {days} jours pour le lire à nouveau ici."
+  },
   "videoRetention": {
     "title": "Vidéo expirée",
     "description": "Les vidéos jamais publiées sont supprimées après {payg} jours avec le paiement à l'usage et {subscriber} jours avec un abonnement."

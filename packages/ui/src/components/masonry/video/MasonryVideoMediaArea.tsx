@@ -6,9 +6,9 @@ import { resolveIngredientAspectRatio } from '@genfeedai/utils/media/ingredient-
 import { getIngredientDisplayLabel } from '@genfeedai/utils/media/ingredient-type.util';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import DropdownStatus from '@ui/dropdowns/status/DropdownStatus';
-import ExpiredVideoNotice from '@ui/masonry/shared/ExpiredVideoNotice';
 import MasonryFailureNotice from '@ui/masonry/shared/MasonryFailureNotice';
 import { MASONRY_MEDIA_HOVER_CLASS } from '@ui/masonry/shared/masonry-hover-motion';
+import UnavailableVideoNotice from '@ui/masonry/shared/UnavailableVideoNotice';
 import Image from 'next/image';
 import type { DragEvent, RefObject } from 'react';
 
@@ -132,7 +132,7 @@ export default function MasonryVideoMediaArea({
           )}
 
           {isExpired && (
-            <ExpiredVideoNotice className="z-10" ingredientId={video.id} />
+            <UnavailableVideoNotice className="z-10" ingredientId={video.id} />
           )}
 
           {posterImageUrl ? (

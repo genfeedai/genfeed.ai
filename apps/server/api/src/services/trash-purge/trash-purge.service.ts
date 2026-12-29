@@ -3,6 +3,7 @@ import { scopedWhere } from '@api/tenancy/scoped-where';
 import { hasOrganizationBilling } from '@genfeedai/config';
 import { categoryToPlural } from '@genfeedai/contracts';
 import { INSTAGRAM_COVER_IMAGE_SETTING_KEY } from '@genfeedai/contracts/api-types/contracts/instagram-publishing.contract';
+import { TRASH_RETENTION_DAYS } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { PrismaService } from '@libs/prisma/prisma.service';
 import { Traced } from '@libs/tracing/traced';
@@ -11,8 +12,6 @@ import { Injectable } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-/** How long an item stays in the Trash before its files are deleted. */
-const TRASH_RETENTION_DAYS = 30;
 const BATCH_SIZE = 100;
 const DELETE_CONCURRENCY = 5;
 const MAX_PURGES_PER_RUN = 5_000;

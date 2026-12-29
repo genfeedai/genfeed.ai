@@ -13,7 +13,7 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { isAvatarVideoIngredient } from '@genfeedai/helpers/media/ingredient-type.helper';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
-import ExpiredVideoNotice from '@ui/masonry/shared/ExpiredVideoNotice';
+import UnavailableVideoNotice from '@ui/masonry/shared/UnavailableVideoNotice';
 import { Button } from '@ui/primitives/button';
 import LoadingOverlay from '@ui/primitives/loading-overlay';
 import IngredientQuickActions from '@ui/quick-actions/actions/IngredientQuickActions';
@@ -114,7 +114,7 @@ export default function VideoDetailFirstColumn({
       >
         {currentVideo.storageExpiredAt ? (
           <div className="relative flex min-h-48 min-w-64 items-center justify-center bg-tertiary p-6">
-            <ExpiredVideoNotice
+            <UnavailableVideoNotice
               className="static"
               ingredientId={currentVideo.id}
             />

@@ -1922,6 +1922,10 @@
     "noPreview": "Keine Vorschau",
     "videoBadge": "Video"
   },
+  "videoDeleted": {
+    "title": "Aus der Bibliothek gelöscht",
+    "description": "Stelle es innerhalb von {days} Tagen aus dem Papierkorb wieder her, um es hier erneut abzuspielen."
+  },
   "videoRetention": {
     "title": "Video abgelaufen",
     "description": "Nie gepostete Videos werden bei Pay-as-you-go nach {payg} Tagen und bei einem Abonnement nach {subscriber} Tagen entfernt."
