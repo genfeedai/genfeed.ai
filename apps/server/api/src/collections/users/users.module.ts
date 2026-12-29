@@ -10,7 +10,6 @@ import { OrganizationsCoreModule } from '@api/collections/organizations/organiza
 import { SettingsModule } from '@api/collections/settings/settings.module';
 import { SubscriptionsModule } from '@api/collections/subscriptions/subscriptions.module';
 import { UsersController } from '@api/collections/users/controllers/users.controller';
-import { UsersAccountDeletionController } from '@api/collections/users/controllers/users-account-deletion.controller';
 import { UsersNotificationInboxController } from '@api/collections/users/controllers/users-notification-inbox.controller';
 import { UsersNotificationPreferencesController } from '@api/collections/users/controllers/users-notification-preferences.controller';
 import { UsersRelationshipsController } from '@api/collections/users/controllers/users-relationships.controller';
@@ -28,7 +27,6 @@ import { Module } from '@nestjs/common';
 
 @Module({
   controllers: [
-    UsersAccountDeletionController,
     UsersNotificationInboxController,
     UsersNotificationPreferencesController,
     UsersRelationshipsController,

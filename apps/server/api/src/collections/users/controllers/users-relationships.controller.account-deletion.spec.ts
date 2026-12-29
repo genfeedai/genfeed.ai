@@ -1,16 +1,27 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
-import { UsersAccountDeletionController } from '@api/collections/users/controllers/users-account-deletion.controller';
+import { UsersRelationshipsController } from '@api/collections/users/controllers/users-relationships.controller';
 import type { UsersService } from '@api/collections/users/services/users.service';
 import { ForbiddenException } from '@nestjs/common';
 
-describe('UsersAccountDeletionController', () => {
+describe('UsersRelationshipsController account deletion', () => {
+  const unused = {} as never;
   const requested: string[] = [];
-  const controller = new UsersAccountDeletionController({
-    requestAccountDeletion: async (userId: string) => {
-      requested.push(userId);
-      return { requested: true };
-    },
-  } as unknown as UsersService);
+  const controller = new UsersRelationshipsController(
+    unused,
+    {
+      requestAccountDeletion: async (userId: string) => {
+        requested.push(userId);
+        return { requested: true };
+      },
+    } as unknown as UsersService,
+    unused,
+    unused,
+    unused,
+    unused,
+    unused,
+    unused,
+    unused,
+  );
   const person = { id: 'person', userId: 'person' } as AuthenticatedUser;
 
   beforeEach(() => {
