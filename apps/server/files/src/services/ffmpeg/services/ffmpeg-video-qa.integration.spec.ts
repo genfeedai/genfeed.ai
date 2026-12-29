@@ -152,6 +152,30 @@ describeRealFFmpeg('real FFmpeg video QA for the judge pass', () => {
       path.join(directory, 'other.jpg'),
       path.join(directory, 'other.frame'),
     );
+    const still = (source: string, name: string) =>
+      encode([
+        '-f',
+        'lavfi',
+        '-i',
+        source,
+        '-frames:v',
+        '1',
+        '-y',
+        path.join(directory, name),
+      ]);
+    still('color=c=black:size=64x64', 'blank.png');
+    still('testsrc=size=64x64', 'picture.png');
+    encode([
+      '-f',
+      'lavfi',
+      '-i',
+      'anullsrc=r=44100:cl=mono',
+      '-t',
+      '2',
+      '-y',
+      path.join(directory, 'silent.mp3'),
+    ]);
+    await fs.writeFile(path.join(directory, 'broken.png'), 'not a picture');
     service = new FFmpegService(
       realCore(),
       {} as never,
@@ -229,5 +253,130 @@ describeRealFFmpeg('real FFmpeg video QA for the judge pass', () => {
     expect(boxed.detectLog).toMatch(/crop=180:240:0:40/);
     expect(plain.detectLog).not.toMatch(/crop=/);
     expect(plain.endFrameSsim).toBeNull();
+  });
+
+  const inspect = (name: string, isStill = false, isAudio = false) =>
+    service.inspectVideoQa(path.join(directory, name), {
+      blackDurationSeconds: 0.5,
+      freezeDurationSeconds: 2,
+      isAudio,
+      isStill,
+    });
+
+  it('tells a blank picture from a real one', async () => {
+    const [blank, picture] = await Promise.all([
+      inspect('blank.png', true),
+      inspect('picture.png', true),
+    ]);
+    const range = (log: string) =>
+      Number(log.match(/signalstats\.YMAX=(\d+)/)?.[1]) -
+      Number(log.match(/signalstats\.YMIN=(\d+)/)?.[1]);
+
+    expect(blank.decodeOk).toBe(true);
+    expect(range(blank.detectLog)).toBe(0);
+    expect(range(picture.detectLog)).toBeGreaterThan(100);
+  });
+
+  it('measures a voice, which has no picture to look at', async () => {
+    const silent = await inspect('silent.mp3', false, true);
+
+    expect(silent.decodeOk).toBe(true);
+    expect(silent.detectLog).toBe('');
+    expect(silent.loudnessLog).toContain('silence_start');
+  });
+
+  it('reports a file that does not open instead of failing', async () => {
+    const broken = await inspect('broken.png', true);
+    expect(broken.decodeOk).toBe(false);
+    expect(
+      buildVideoQaReport({
+        contract: { loudnessTargetLufs: -16, loudnessToleranceLufs: 20 },
+        inspection: { ...broken, contactSheetUrl: null },
+      }).width,
+    ).toBeFalsy();
+  });
+
+  it('finds each shot at its place and notices a swapped and a missing one', async () => {
+    const at = (name: string) => path.join(directory, name);
+    const clip = (source: string, name: string, sound: string[] = []) =>
+      encode([
+        '-f',
+        'lavfi',
+        '-i',
+        `${source}=size=180x320:rate=24:duration=2`,
+        ...sound,
+        '-pix_fmt',
+        'yuv420p',
+        '-y',
+        at(name),
+      ]);
+    clip('testsrc', 'one.mp4');
+    clip('smptebars', 'two.mp4', [
+      '-f',
+      'lavfi',
+      '-t',
+      '2',
+      '-i',
+      'sine=frequency=440',
+    ]);
+    clip('rgbtestsrc', 'three.mp4');
+    const join = (names: string[], name: string) =>
+      encode([
+        ...names.flatMap((clipName) => ['-i', at(clipName)]),
+        '-filter_complex',
+        `${names.map((_, index) => `[${index}:v]`).join('')}concat=n=${names.length}:v=1:a=0`,
+        '-pix_fmt',
+        'yuv420p',
+        '-y',
+        at(name),
+      ]);
+    const planned = ['one.mp4', 'two.mp4', 'three.mp4'];
+    join(planned, 'whole.mp4');
+    join(['two.mp4', 'one.mp4', 'three.mp4'], 'swapped.mp4');
+    join(['one.mp4', 'two.mp4'], 'short.mp4');
+    const compare = (name: string) =>
+      service.compareShots(at(name), planned.map(at), 0);
+
+    const whole = await compare('whole.mp4');
+    expect(whole.hasSourceSound).toBe(true);
+    for (const similarity of whole.similarities)
+      expect(similarity).toBeGreaterThan(0.8);
+    const swapped = await compare('swapped.mp4');
+    expect(swapped.similarities[0]).toBeLessThan(0.5);
+    expect(swapped.similarities[1]).toBeLessThan(0.5);
+    expect(swapped.similarities[2]).toBeGreaterThan(0.8);
+    expect((await compare('short.mp4')).similarities[2]).toBe(0);
+  });
+
+  it('counts the overlap of a transition when it looks for a shot', async () => {
+    const at = (name: string) => path.join(directory, name);
+    encode([
+      '-i',
+      at('one.mp4'),
+      '-i',
+      at('three.mp4'),
+      '-filter_complex',
+      '[0:v][1:v]xfade=transition=fade:duration=1:offset=1',
+      '-pix_fmt',
+      'yuv420p',
+      '-y',
+      at('faded.mp4'),
+    ]);
+    const { hasSourceSound, similarities } = await service.compareShots(
+      at('faded.mp4'),
+      [at('one.mp4'), at('three.mp4')],
+      1,
+    );
+    expect(hasSourceSound).toBe(false);
+    expect(similarities[1]).toBeGreaterThan(0.8);
+  });
+
+  it('does not compare a shot that was cropped to another shape', async () => {
+    const { similarities } = await service.compareShots(
+      path.join(directory, 'clip.mp4'),
+      [path.join(directory, 'signals.mp4')],
+      0,
+    );
+    expect(similarities).toEqual([null]);
   });
 });

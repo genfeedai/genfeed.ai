@@ -75,6 +75,13 @@ export const useSession: GenfeedAuthClient['useSession'] =
 
 const TOKEN_CACHE_TTL_MS = 30_000;
 const TOKEN_EXPIRY_SKEW_MS = 5_000;
+/**
+ * How long one token request may go unanswered. Every caller shares the
+ * exchange, so one the browser never answers would hold the whole app, and
+ * each Retry would join it. Two attempts end before the organization check
+ * gives up (`ROUTE_CONFIRMATION_TIMEOUT_MS`).
+ */
+export const TOKEN_REQUEST_TIMEOUT_MS = 8_000;
 const DEFAULT_TOKEN_CONTEXT_KEY = '__default__';
 const DEFAULT_TOKEN_TEMPLATE_KEY = '__default__';
 const TOKEN_CACHE_KEY_SEPARATOR = '\u0001';
@@ -295,13 +302,45 @@ function clearInFlightTokenPromise(
   }
 }
 
+/** Reported by name, so a stalled organization check says it was the token. */
+class TokenRequestTimeoutError extends Error {
+  constructor() {
+    super('Token request timed out');
+    this.name = 'TokenRequestTimeoutError';
+  }
+}
+
+function requestToken(): Promise<unknown> {
+  const controller = new AbortController();
+  return new Promise<unknown>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new TokenRequestTimeoutError());
+      controller.abort();
+    }, TOKEN_REQUEST_TIMEOUT_MS);
+    authClient
+      .$fetch<{ token: string }>('/token', {
+        method: 'GET',
+        signal: controller.signal,
+      })
+      .then(resolve, reject)
+      .finally(() => clearTimeout(timer));
+  });
+}
+
+/** Asks once more when the first request was never answered. */
+function requestTokenWithRetry(): Promise<unknown> {
+  return requestToken().catch((error: unknown) => {
+    if (error instanceof TokenRequestTimeoutError) return requestToken();
+    throw error;
+  });
+}
+
 function createBetterAuthTokenExchange(
   cacheKey: string,
   isForced = false,
 ): Promise<string | null> {
   const cacheEntry: BetterAuthTokenCacheEntry = { expiresAt: 0, isForced };
-  const exchange = authClient
-    .$fetch<{ token: string }>('/token', { method: 'GET' })
+  const exchange = requestTokenWithRetry()
     .then(extractBetterAuthToken)
     .then((token) => cacheResolvedToken(cacheKey, cacheEntry, token))
     .catch((error: unknown) => {

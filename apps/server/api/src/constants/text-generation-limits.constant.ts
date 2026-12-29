@@ -26,6 +26,7 @@ export const TEXT_GENERATION_LIMITS = {
   postTweetGeneration: withReasoningAllowance(700),
   promptEnhancement: withReasoningAllowance(600),
   promptRemix: withReasoningAllowance(600),
+  scriptCheck: withReasoningAllowance(800),
   scriptDraft: 3000,
   tweetReply: withReasoningAllowance(300),
 } as const;

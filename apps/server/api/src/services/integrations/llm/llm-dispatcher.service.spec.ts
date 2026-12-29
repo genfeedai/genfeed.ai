@@ -395,6 +395,21 @@ describe('LlmDispatcherService', () => {
       );
     });
 
+    it('uses the platform key for a call Genfeed pays for, even with an own key', async () => {
+      byokService.resolveApiKey.mockResolvedValue({ apiKey: 'byok-key' });
+
+      await service.chatCompletion(
+        makeParams('anthropic/claude-sonnet-5'),
+        orgId,
+        { isPlatformPaid: true },
+      );
+
+      expect(anthropicService.chatCompletion).toHaveBeenCalledWith(
+        expect.any(Object),
+        undefined,
+      );
+    });
+
     it('should resolve OpenAI BYOK provider for openai/ models', async () => {
       byokService.resolveApiKey.mockResolvedValue({ apiKey: 'oai-key' });
 
