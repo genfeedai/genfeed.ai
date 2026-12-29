@@ -7,6 +7,8 @@ export type TwitterConversationReply = {
   authorName?: string;
   authorFollowersCount?: number;
   inReplyToId: string | null;
+  /** Account the reply answers; the author itself on a thread segment. */
+  inReplyToUserId?: string;
   metrics?: {
     likes: number;
     comments: number;
