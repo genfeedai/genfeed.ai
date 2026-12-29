@@ -112,6 +112,7 @@ describe('WarmupPreparationService', () => {
 
     it('writes a failed step down and keeps what was done', async () => {
       const world = createPreparationWorld();
+      Object.assign(world.account.diagnostics as Row, { source: 'referral' });
       const before = structuredClone(world.preparation());
 
       await expect(world.prepare({ action: 'fund' })).rejects.toThrow(
@@ -133,7 +134,9 @@ describe('WarmupPreparationService', () => {
 
       await world.prepare({ action: 'repair' });
       expect(world.account.diagnostics).not.toHaveProperty('error');
-      expect(world.account.auditEvents).toHaveLength(2);
+      expect(world.account.diagnostics).toHaveProperty('source', 'referral');
+      await expect(world.prepare({ action: 'fund' })).rejects.toThrow();
+      expect(world.account.auditEvents).toHaveLength(3);
     });
   });
 
@@ -496,7 +499,7 @@ describe('WarmupPreparationService', () => {
 
     it.each([
       [3, 1],
-      [1, 0],
+      [2, 0],
     ])(
       'queues a start lost %i minutes ago %i times',
       async (minutes, times) => {
@@ -597,7 +600,11 @@ describe('WarmupPreparationService', () => {
       });
       expect(world.preparation()).toMatchObject({
         articleId: 'article-1',
-        generation: { status: 'completed', workflowExecutionId: 'run-1' },
+        generation: {
+          key: STARTER_KEY,
+          status: 'completed',
+          workflowExecutionId: 'run-1',
+        },
       });
       expect(world.preparation().generation).not.toHaveProperty('error');
       expect(view.readiness?.ready).toBe(true);
@@ -659,16 +666,27 @@ describe('WarmupPreparationService', () => {
 
       await world.prepare({ action: 'repair' });
 
-      expect(world.preparation().generation).toMatchObject({
-        error: reason,
-        status: 'failed',
-        workflowExecutionId: 'run-1',
+      expect(world.preparation()).toMatchObject({
+        articleId: 'article-1',
+        generation: {
+          error: reason,
+          key: STARTER_KEY,
+          status: 'failed',
+          workflowExecutionId: 'run-1',
+        },
       });
       expect(steps(world)).toEqual([
         ['failed', `Starter article generation failed: ${reason}`],
         ['done', 'Warm-up repair completed.'],
       ]);
       expect(world.queued).toEqual([]);
+
+      await world.prepare({ action: 'repair' });
+      expect(steps(world).map(([status]) => status)).toEqual([
+        'failed',
+        'done',
+        'done',
+      ]);
     });
 
     it('resumes a run at its failed step, and only its own', async () => {
