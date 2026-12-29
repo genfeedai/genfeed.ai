@@ -1,4 +1,4 @@
-import { IngredientCategory } from '@genfeedai/contracts';
+import { AssetScope, IngredientCategory } from '@genfeedai/contracts';
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
@@ -45,4 +45,15 @@ export class PresignedUploadDto {
     minimum: 1,
   })
   readonly sizeBytes!: number;
+
+  @IsEnum(AssetScope)
+  @IsOptional()
+  @ApiProperty({
+    description:
+      'Who can see the upload: `USER` keeps it to the uploader. Everyone with access to the brand when left out.',
+    enum: AssetScope,
+    enumName: 'AssetScope',
+    required: false,
+  })
+  readonly scope?: AssetScope;
 }

@@ -44,7 +44,6 @@ import type { SharedService } from '@api/shared/services/shared/shared.service';
 import { ingredientRowWorld } from '@api-test/fixtures/ingredient-row.world';
 import { metadataTableWorld } from '@api-test/fixtures/metadata-row.world';
 import {
-  AssetScope,
   IngredientCategory,
   IngredientStatus,
   MetadataExtension,
@@ -230,7 +229,6 @@ describe('VideosGifController', () => {
       label: expect.any(String),
       origin: expect.anything(),
       parentId: 'video-1',
-      scope: AssetScope.USER,
       status: IngredientStatus.PROCESSING,
     });
   });

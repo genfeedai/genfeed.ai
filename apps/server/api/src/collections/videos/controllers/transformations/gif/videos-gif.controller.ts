@@ -24,7 +24,6 @@ import { generateLabel } from '@api/shared/utils/label/label.util';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   ApiKeyScope,
-  AssetScope,
   FileInputType,
   IngredientCategory,
   IngredientOrigin,
@@ -107,7 +106,6 @@ export class VideosGifController {
         externalProvider: 'video-to-gif',
         label: generateLabel(),
         parentId: videoId,
-        scope: AssetScope.USER,
         status: IngredientStatus.PROCESSING,
       });
 

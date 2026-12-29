@@ -1,5 +1,6 @@
 import type { FoldersService } from '@api/collections/folders/services/folders.service';
 import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { toAssetManager } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import { UpdateMusicDto } from '@api/collections/musics/dto/update-music.dto';
 import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { ForbiddenException } from '@nestjs/common';
@@ -53,7 +54,10 @@ describe('MusicsController', () => {
   let musicsService: ReturnType<typeof createMockMusicsService>;
   let logger: MockLogger;
   const foldersService = { findOneSelect: vi.fn() };
-  const ingredientsService = { assertClientTags: vi.fn() };
+  const ingredientsService = {
+    assertClientTags: vi.fn(),
+    softDeleteOneScoped: vi.fn(),
+  };
   const request = {} as Request;
   const musicId = testId('music');
   const organizationId = testId('org');
@@ -417,9 +421,12 @@ describe('MusicsController', () => {
       expect(musicsService.patch).not.toHaveBeenCalled();
     });
 
-    it('soft-deletes only music owned by the canonical caller', async () => {
+    it('soft-deletes music the caller may manage', async () => {
       musicsService.findOne.mockResolvedValue(music);
-      musicsService.remove.mockResolvedValue({ ...music, isDeleted: true });
+      ingredientsService.softDeleteOneScoped.mockResolvedValue({
+        ...music,
+        isDeleted: true,
+      });
 
       await controller.remove(request, user, musicId);
 
@@ -429,7 +436,11 @@ describe('MusicsController', () => {
         category: 'MUSIC',
         isDeleted: false,
       });
-      expect(musicsService.remove).toHaveBeenCalledWith(music.id);
+      expect(ingredientsService.softDeleteOneScoped).toHaveBeenCalledWith({
+        editor: toAssetManager(user),
+        id: music.id,
+        organizationId,
+      });
       expect(serializeSingle).toHaveBeenCalledWith(
         request,
         MusicSerializer,
@@ -437,15 +448,14 @@ describe('MusicsController', () => {
       );
     });
 
-    it('rejects another tenant record before deletion', async () => {
+    it('answers not found when the caller may not manage the track', async () => {
       musicsService.findOne.mockResolvedValue({
         ...music,
-        organizationId: testId('org', 2),
         userId: testId('user', 2),
       });
+      ingredientsService.softDeleteOneScoped.mockResolvedValue(null);
 
       await expect(controller.remove(request, user, musicId)).rejects.toThrow();
-      expect(musicsService.remove).not.toHaveBeenCalled();
       expect(serializeSingle).not.toHaveBeenCalled();
     });
   });

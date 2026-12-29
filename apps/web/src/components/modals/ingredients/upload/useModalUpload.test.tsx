@@ -1,6 +1,7 @@
 import {
   AssetCategory,
   AssetParent,
+  AssetScope,
   IngredientCategory,
   UploadStatus,
 } from '@genfeedai/contracts';
@@ -520,6 +521,7 @@ describe('actual upload service transport delegation and completion', () => {
           'image/heic',
           IngredientCategory.IMAGE,
           expect.any(Number),
+          AssetScope.BRAND,
         );
         expect(boundary.servicePost).toHaveBeenCalledWith(
           'upload/confirm/ingress-id',
@@ -585,6 +587,7 @@ describe('actual upload service transport delegation and completion', () => {
       'image/png',
       IngredientCategory.IMAGE,
       expect.any(Number),
+      AssetScope.BRAND,
     );
     expect(boundary.put).toHaveBeenCalledWith(
       'https://bucket.s3.amazonaws.com/ingress',
@@ -649,6 +652,7 @@ describe('actual upload service transport delegation and completion', () => {
       'image/heif',
       IngredientCategory.IMAGE,
       expect.any(Number),
+      AssetScope.BRAND,
     );
     expect(boundary.put.mock.calls[0][1]).toMatchObject({
       name: 'Phone.heif',

@@ -2130,5 +2130,15 @@
     "voices": "{count, plural, one {voix} other {voix}}",
     "winners": "{count, plural, one {gagnant} other {gagnants}}",
     "workflows": "{count, plural, one {workflow} other {workflows}}"
+  },
+  "mediaAccess": {
+    "failed": "Impossible de modifier l’accès. Réessayez.",
+    "label": "Qui peut voir ceci",
+    "options": {
+      "BRAND": "Toute l’équipe de cette marque",
+      "ORGANIZATION": "Toute l’organisation",
+      "PUBLIC": "Tout le monde",
+      "USER": "Moi uniquement"
+    }
   }
 }

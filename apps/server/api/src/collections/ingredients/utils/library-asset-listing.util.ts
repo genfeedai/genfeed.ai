@@ -1,9 +1,8 @@
 import { HIDDEN_LIBRARY_ASSET_STATUSES } from '@api/collections/ingredients/constants/library-asset-listing.constants';
-import {
-  canEditAssetTags,
-  type TagEditableAsset,
-} from '@api/collections/ingredients/utils/ingredient-tag-edit-access.util';
+import type { AssetManager } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
+import { buildVisibleMediaFilter } from '@api/collections/ingredients/utils/media-sharing.util';
 import { LibraryShelfUtil } from '@api/helpers/utils/library-shelf/library-shelf.util';
+import { handleQuerySort } from '@api/helpers/utils/sort/sort.util';
 import type {
   IngredientCategory,
   IngredientOrigin,
@@ -11,6 +10,9 @@ import type {
   LibraryShelf,
 } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
+import { BadRequestException } from '@nestjs/common';
+
+const MAX_BATCH_IDS = 50;
 
 export interface LibraryAssetListParams {
   brandId?: string;
@@ -25,15 +27,12 @@ export interface LibraryAssetListParams {
   shelf?: LibraryShelf;
   sort?: LibraryAssetSort;
   tagFilter?: Record<string, unknown>;
-}
-
-export interface LibraryAssetEditor {
-  brandId?: string;
-  userId: string;
+  /** The member reading the list: colleagues' private media is left out. */
+  viewerId: string;
 }
 
 export interface ScopedLibraryAssetIds {
-  editor: LibraryAssetEditor;
+  editor: AssetManager;
   ids: string[];
   organizationId: string;
 }
@@ -48,6 +47,10 @@ export interface ScopedLibraryAssetIds {
 export function buildLibraryAssetWhere(
   params: Omit<LibraryAssetListParams, 'limit' | 'offset' | 'organizationId'>,
 ): Prisma.IngredientWhereInput {
+  const visible = buildVisibleMediaFilter({
+    id: params.viewerId,
+    userId: params.viewerId,
+  });
   return {
     ...(params.brandId ? { brandId: params.brandId } : {}),
     category: params.category,
@@ -65,11 +68,13 @@ export function buildLibraryAssetWhere(
     ...(params.shelf
       ? {
           AND: [
+            visible,
             LibraryShelfUtil.buildShelfFilter(params.shelf),
             ...(params.tagFilter ? [params.tagFilter] : []),
           ],
         }
       : {
+          AND: [visible],
           status: { notIn: [...HIDDEN_LIBRARY_ASSET_STATUSES] },
           ...(params.tagFilter ?? {}),
         }),
@@ -79,29 +84,46 @@ export function buildLibraryAssetWhere(
   };
 }
 
-/**
- * Split requested ids into those the editor may change and those reported as
- * failed. `rows` are the in-organization rows the caller read; an id with no
- * row, or one the editor may not edit, fails. Requested order is kept.
- */
-export function partitionEditableAssetIds(
-  ids: readonly string[],
-  rows: ReadonlyArray<TagEditableAsset & { id: string }>,
-  editor: LibraryAssetEditor,
-): { changed: string[]; failed: string[]; permittedIds: Set<string> } {
-  const permittedIds = new Set(
-    rows
-      .filter((row) =>
-        canEditAssetTags(row, {
-          brandId: editor.brandId,
-          userIds: [editor.userId],
-        }),
-      )
-      .map((row) => row.id),
+/** The comma-separated ids of a batch read; anything past the limit is left out. */
+export function parseBatchIds(idsParam: string | undefined): string[] {
+  if (!idsParam || idsParam.trim().length === 0) {
+    throw new BadRequestException('ids query parameter is required');
+  }
+  const ids = idsParam
+    .split(',')
+    .map((id) => id.trim())
+    .filter((id) => id.length > 0)
+    .slice(0, MAX_BATCH_IDS);
+  if (ids.length === 0) {
+    throw new BadRequestException('At least one valid ID is required');
+  }
+  return ids;
+}
+
+/** The Library's sort fields as Prisma order; the label lives on the metadata. */
+export function buildLibraryOrderBy(
+  sort: Parameters<typeof handleQuerySort>[0],
+) {
+  return Object.entries(handleQuerySort(sort)).map(([field, direction]) =>
+    field === 'label'
+      ? { metadata: { label: direction } }
+      : { [field]: direction },
   );
-  const changed = ids.filter((id) => permittedIds.has(id));
-  const failed = ids.filter((id) => !permittedIds.has(id));
-  return { changed, failed, permittedIds };
+}
+
+/**
+ * Split requested ids into those the member may change and those reported as
+ * failed: an id with no row in the organization, or one the member may not
+ * manage. Requested order is kept.
+ */
+export function partitionAssetIds(
+  ids: readonly string[],
+  permittedIds: ReadonlySet<string>,
+): { changed: string[]; failed: string[] } {
+  return {
+    changed: ids.filter((id) => permittedIds.has(id)),
+    failed: ids.filter((id) => !permittedIds.has(id)),
+  };
 }
 
 /**

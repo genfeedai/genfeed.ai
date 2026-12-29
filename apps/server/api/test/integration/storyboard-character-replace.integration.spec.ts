@@ -915,7 +915,7 @@ describe('durable character replacement with real PostgreSQL, BullMQ and isolate
           organizationId,
           brandId,
           isDeleted: false,
-          scope: AssetScope.USER,
+          scope: { in: [AssetScope.USER, AssetScope.BRAND] },
           id: { in: [videoId, imageId] },
         }),
         select: { id: true, category: true, updatedAt: true },

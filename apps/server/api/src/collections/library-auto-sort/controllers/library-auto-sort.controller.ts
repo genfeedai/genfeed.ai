@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
+import { toAssetManager } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import {
   LibraryAutoSortApplyDto,
   LibraryAutoSortUndoDto,
@@ -138,7 +139,7 @@ function toActor(user: User): LibraryAutoSortActor {
   }
   return {
     brandId: user.brandId,
-    editor: { brandId: user.brandId, userIds: [user.userId, user.id] },
+    editor: toAssetManager(user),
     organizationId: user.organizationId,
     userId: user.userId,
   };

@@ -1,6 +1,8 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { GifsQueryDto } from '@api/collections/gifs/dto/gifs-query.dto';
 import { GifsService } from '@api/collections/gifs/services/gifs.service';
+import { toAssetManager } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
+import { buildVisibleMediaFilter } from '@api/collections/ingredients/utils/media-sharing.util';
 import { VotesService } from '@api/collections/votes/services/votes.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { LibraryReadScopes } from '@api/helpers/decorators/scopes/library-read-scopes.decorator';
@@ -149,6 +151,7 @@ export class GifsController {
               },
             ],
           },
+          tenant.isOrganizationOverride ? {} : buildVisibleMediaFilter(user),
         ],
       },
       orderBy: handleQuerySort(query.sort),
@@ -227,7 +230,11 @@ export class GifsController {
     }
 
     const canonicalGifId = EntityIdUtil.resolveCanonicalId(gif, gifId);
-    const data = await this.gifsService.remove(canonicalGifId);
+    const data = await this.gifsService.softDeleteOneScoped({
+      editor: toAssetManager(user),
+      id: canonicalGifId,
+      organizationId: user.organizationId,
+    });
     return data
       ? serializeSingle(request, IngredientSerializer, data)
       : returnNotFound(this.constructorName, gifId);

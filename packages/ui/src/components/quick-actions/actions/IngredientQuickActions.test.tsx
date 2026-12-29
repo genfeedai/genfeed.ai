@@ -7,6 +7,7 @@ import IngredientQuickActions from '@ui/quick-actions/actions/IngredientQuickAct
 import { describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  canManage: true,
   push: vi.fn(),
   useQuickActions: vi.fn(),
 }));
@@ -30,6 +31,10 @@ vi.mock('@hooks/ui/use-storyboard-entry/use-storyboard-entry', () => ({
   }),
 }));
 
+vi.mock(
+  '@genfeedai/hooks/ui/ingredient/use-can-manage-asset/use-can-manage-asset',
+  () => ({ useCanManageAsset: () => mocks.canManage }),
+);
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: (path: string) => `/org/brand${path}` }),
@@ -394,6 +399,36 @@ describe('IngredientQuickActions', () => {
     fireEvent.click(openButton);
     expect(onOpenFullSize).toHaveBeenCalledWith(ingredient);
   });
+
+  it.each([
+    { canManage: true, offered: ['delete', 'restore'] },
+    { canManage: false, offered: [] },
+  ])(
+    'offers Delete and Restore only to who may manage the asset: $canManage',
+    ({ canManage, offered }) => {
+      mocks.canManage = canManage;
+      let handlers: Record<string, unknown> = {};
+      mocks.useQuickActions.mockImplementationOnce((params) => {
+        handlers = params.handlers;
+        return undefined;
+      });
+      render(
+        <IngredientQuickActions
+          selectedIngredient={ingredient}
+          onDelete={vi.fn()}
+          onDownload={vi.fn()}
+          onRestore={vi.fn()}
+        />,
+      );
+      mocks.canManage = true;
+
+      expect([
+        ...(handlers.onDelete ? ['delete'] : []),
+        ...(handlers.onRestore ? ['restore'] : []),
+      ]).toEqual(offered);
+      expect(handlers.onDownload).toBeDefined();
+    },
+  );
 
   it('places Publish at the trailing edge of header-embedded actions, after secondary controls', () => {
     mocks.useQuickActions.mockReturnValueOnce({

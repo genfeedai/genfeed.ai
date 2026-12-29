@@ -61,7 +61,10 @@ describe('PostsRemovalController', () => {
         brandId: 'brand-1',
         deleteOnPlatform: true,
         distributionBrandIds: ['brand-1'],
-        editor: { brandId: 'brand-1', userId: 'user-1' },
+        editor: expect.objectContaining({
+          brandId: 'brand-1',
+          userIds: expect.arrayContaining(['user-1']),
+        }),
         includeMedia: true,
         organizationId: 'org-1',
         postId: 'post-1',
