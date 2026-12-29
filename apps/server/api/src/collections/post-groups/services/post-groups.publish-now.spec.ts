@@ -218,6 +218,40 @@ describe('PostGroupsService publishing now', () => {
       },
     );
 
+    it.each(['release', 'post'])(
+      'counts the replies and comments of a %s, but not one already sent',
+      async (what) => {
+        const { id, posts } = await create(draft());
+        for (const [reply, state] of [
+          ['reply', DRAFT],
+          ['delayed', SCHEDULED],
+          ['sent', PUBLISHED],
+        ]) {
+          world.seed('post', {
+            description: reply,
+            groupId: null,
+            id: reply,
+            organizationId: ORG,
+            parentId: posts[0].id,
+            targetExecutionState: state,
+          });
+        }
+        world.world.balance = 8;
+
+        await expect(publish(what, id)).rejects.toMatchObject({
+          message: expect.stringContaining(
+            'This needs 9 credits and you have 8.',
+          ),
+          status: 402,
+        });
+        expect(world.jobs).toEqual([]);
+
+        world.world.balance = 9;
+        await publish(what, id);
+        expect(queued()).toEqual([posts[0].id]);
+      },
+    );
+
     it('counts only the X posts it sends', async () => {
       world.connect('cred-linkedin', { platform: CredentialPlatform.LINKEDIN });
       const { id, posts } = await create(

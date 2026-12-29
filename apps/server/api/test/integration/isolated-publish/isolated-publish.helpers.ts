@@ -346,7 +346,7 @@ export async function createIsolatedPublishHarness(): Promise<IsolatedPublishHar
       {
         // The lane under test is the scheduler, not X billing: every post may go.
         provide: XPostingBillingGate,
-        useValue: { check: async () => null, checkRelease: async () => null },
+        useValue: { check: async () => null },
       },
       AgentArtifactReferenceService,
       CronPostsService,

@@ -38,6 +38,7 @@ function createWorld(parent: Row = {}) {
   const sent: Sent[] = [];
   const charges: Row[] = [];
   const world = {
+    balance: 1000,
     canPublishComments: true,
     onPublish: (_child: Row): void => {},
     onQuery: (_statement: string): void => {},
@@ -106,7 +107,7 @@ function createWorld(parent: Row = {}) {
   };
   const logger = createMockLogger();
   const wallet = {
-    checkOrganizationCreditsAvailable: async () => true,
+    getOrganizationCreditsBalance: async () => world.balance,
     deductCreditsFromOrganization: async (
       organizationId: string,
       userId: string,
@@ -298,6 +299,26 @@ describe('ThreadCommentDeliveryService', () => {
       });
     },
   );
+
+  it('fails an X comment the wallet can no longer pay for, without sending it', async () => {
+    const world = createWorld();
+    world.balance = 2;
+    const comment = world.addComment('reply-1');
+
+    await world.sweep();
+
+    expect(world.sent).toEqual([]);
+    expect(world.charges).toEqual([]);
+    expect(comment).toMatchObject({
+      targetError: {
+        code: 'x_posting_insufficient_credits',
+        message: expect.stringMatching(
+          /This needs 3 credits and you have 2\..*https:\/\/app\.genfeed\.ai/s,
+        ),
+      },
+      targetExecutionState: FAILED,
+    });
+  });
 
   it('tries a comment three times, then fails it', async () => {
     const world = createWorld();
