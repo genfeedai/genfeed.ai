@@ -133,14 +133,15 @@ export class FFmpegTransformService {
 
   /**
    * Keep `duration` seconds from `startTime`, frame-accurately. `trimVideo` copies
-   * streams and so cuts on keyframes; a cut that must land on a beat is
-   * re-encoded instead.
+   * streams and so can start seconds early, on the keyframe before; a cut that
+   * must land where it was asked to is re-encoded instead.
    */
   async trimVideoToDuration(
     inputPath: string,
     outputPath: string,
     duration: number,
     startTime = 0,
+    onProgress?: (progress: FFmpegProgress) => void,
   ): Promise<void> {
     const validatedInputPath = SecurityUtil.validateFilePath(inputPath);
     const validatedOutputPath = SecurityUtil.validateFilePath(outputPath);
@@ -179,6 +180,7 @@ export class FFmpegTransformService {
         '-y',
         validatedOutputPath,
       ]),
+      onProgress,
     );
   }
 
