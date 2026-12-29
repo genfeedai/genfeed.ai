@@ -99,6 +99,8 @@ export const POST_FIELD_RULES = {
   publishApprovalId: { material: false, writable: true },
   publishIntent: { material: true, writable: true },
   publishedAt: { material: false, writable: true },
+  qualityCheck: { material: false, writable: false },
+  qualityCheckedAt: { material: false, writable: false },
   quoteTweetId: { material: true, writable: true },
   removedFromPlatformAt: { material: false, writable: false },
   repeatCount: { material: false, writable: true },

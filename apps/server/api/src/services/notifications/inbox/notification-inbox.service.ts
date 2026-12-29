@@ -21,6 +21,7 @@ import {
   marketplaceInboxItem,
   visibleInboxEvent,
 } from '@api/services/notifications/inbox/inbox-marketplace.util';
+import { readPostCheckPayload } from '@api/services/notifications/inbox/inbox-post-check.util';
 import { readAlertEmailPayload } from '@api/services/notifications/workflow-notifications/alert-email.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -203,7 +204,10 @@ async function loadVisibleBrandSlugs(input: {
 async function loadInboxBrandSlugs(input: {
   member: { brands: Array<{ id: string }>; role: { key: string } };
   organizationId: string;
-  page: Array<{ event: { payload: Prisma.JsonValue }; topic: string }>;
+  page: Array<{
+    event: { eventKey: string; payload: Prisma.JsonValue };
+    topic: string;
+  }>;
   prisma: PrismaService;
 }): Promise<Map<string, string>> {
   const { member, organizationId, page, prisma } = input;
@@ -213,6 +217,7 @@ async function loadInboxBrandSlugs(input: {
       readBreakoutRemixPayload(row.topic, row.event.payload) ??
       readAvatarTwinPayload(row.topic, row.event.payload) ??
       readDraftsReadyPayload(row.topic, row.event.payload) ??
+      readPostCheckPayload(row.event.eventKey, row.event.payload) ??
       readCollaborationPayload(row.topic, row.event.payload) ??
       readAlertEmailPayload(row.event.payload);
     return payload?.brandId ? [payload.brandId] : [];
@@ -451,6 +456,17 @@ function payloadInboxItem<
       path: createPublishingApprovalsRoute(
         draftsReady.turboRunId ? { run: draftsReady.turboRunId } : undefined,
       ),
+      row,
+    });
+  }
+  const postCheck = readPostCheckPayload(row.event.eventKey, row.event.payload);
+  if (postCheck) {
+    return brandLinkInboxItem({
+      activity,
+      brandSlug: brandSlugs.get(postCheck.brandId),
+      orgSlug,
+      outcome: 'failed',
+      path: `${APP_ROUTES.PUBLISHING.POSTS}/${encodeURIComponent(postCheck.postId)}`,
       row,
     });
   }

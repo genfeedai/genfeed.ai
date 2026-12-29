@@ -49,7 +49,7 @@ function toFileVerdict(
   };
 }
 
-function isWholeLength(
+export function isWholeLength(
   segments: readonly VideoQaSegment[],
   durationSeconds: number | null,
 ): boolean {
@@ -98,7 +98,7 @@ function durationCheck(
 }
 
 /** True when one flat colour fills the picture; null when it was not measured. */
-function isBlankPicture(detectLog: string): boolean | null {
+export function isBlankPicture(detectLog: string): boolean | null {
   const ranges = ['Y', 'U', 'V'].map((channel) => {
     const [low, high] = ['MIN', 'MAX'].map((edge) =>
       Number(
@@ -190,11 +190,11 @@ export function hasAudibleSound(report: VideoQaReport): boolean {
   return hasSoundTrack(report) && !isSilentReport(report);
 }
 
-function hasSoundTrack(report: VideoQaReport): boolean {
+export function hasSoundTrack(report: VideoQaReport): boolean {
   return report.streams.some((stream) => stream.codecType === 'audio');
 }
 
-function isSilentReport(report: VideoQaReport): boolean {
+export function isSilentReport(report: VideoQaReport): boolean {
   return isWholeLength(
     report.signalAnalysis?.silenceSegments ?? [],
     report.durationSeconds,

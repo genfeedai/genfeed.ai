@@ -348,6 +348,13 @@ export const PLATFORM_SCHEDULE_HANDLER_ALLOWLIST: CronBoundaryEntry[] = [
       'Platform schedule handler; reminds the owner about posts they must publish by hand because X refused the quote, until they post or skip them.',
   },
   {
+    file: 'apps/server/workers/src/crons/posts/cron.post-quality-check.service.ts',
+    id: 'posts-quality-check',
+    methodName: 'checkDuePosts',
+    reason:
+      'Platform schedule handler; looks once, for free, at posts that are scheduled or waiting for approval and tells their owner what it found.',
+  },
+  {
     file: 'apps/server/workers/src/crons/x-replies/cron.x-reply-watch.service.ts',
     id: 'x-reply-watch',
     methodName: 'watchRecentPostReplies',

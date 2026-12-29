@@ -94,6 +94,8 @@ export interface IPost extends IBaseEntity {
   }>;
   /** Brand Policy rules this draft broke at the publish gate (#7339). */
   policyViolations?: IBrandPolicyViolation[];
+  /** What the free check found before this post goes out. */
+  qualityCheck?: PostCheckResult | null;
   reviewFeedback?: string | null;
   reviewedAt?: string | null;
   reviewItemId?: string | null;

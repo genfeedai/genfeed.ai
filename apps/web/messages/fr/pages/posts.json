@@ -148,6 +148,7 @@
       "overdueDescription": "L’heure planifiée est passée.",
       "pendingReviewAction": "Relire",
       "pendingReviewDescription": "En attente de relecture avant de pouvoir être publié.",
+      "qualityCheckDescription": "Vérifiez cette publication avant sa mise en ligne",
       "title": "Votre action est requise"
     },
     "notFound": "Publication introuvable",

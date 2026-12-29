@@ -1036,6 +1036,7 @@
       "skipped": "{operation, select, import {Importación de las publicaciones existentes desde {articleSubject} omitida} other {{articleSubject} omitido}}"
     },
     "post": {
+      "check_found": "Revisa esta publicación antes de que salga",
       "manual": "Publica esto a mano",
       "ready": "El contenido está listo para revisar",
       "transition": "{fromState, select, none {Estado de la publicación cambiado} other {Publicación movida de {fromState} a {toState}}}",

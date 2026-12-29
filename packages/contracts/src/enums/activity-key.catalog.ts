@@ -99,6 +99,7 @@ export type ActivityMessageId =
   | 'activity.post.ready'
   | 'activity.post.manual'
   | 'activity.post.unverified'
+  | 'activity.post.check_found'
   | 'activity.agent.review_changed'
   | 'activity.agent.review_expired'
   | 'activity.agent.paused_low_credits'
@@ -179,6 +180,7 @@ export const ACTIVITY_MESSAGE_ID_BY_KEY = {
   [ActivityKey.MUSIC_FAILED]: 'activity.lifecycle.failed',
   [ActivityKey.MUSIC_GENERATED]: 'activity.lifecycle.completed',
   [ActivityKey.MUSIC_PROCESSING]: 'activity.lifecycle.processing',
+  [ActivityKey.POST_CHECK_FOUND]: 'activity.post.check_found',
   [ActivityKey.POST_CREATED]: 'activity.lifecycle.created',
   [ActivityKey.POST_FAILED]: 'activity.lifecycle.failed',
   [ActivityKey.POST_GENERATED]: 'activity.post.ready',
@@ -374,6 +376,14 @@ const SPECIAL_PARSERS: Array<(key: string) => ActivityKeyParts | null> = [
     return null;
   },
   (key) => {
+    if (key === 'post-check-found') {
+      return {
+        key,
+        lifecycle: 'flagged',
+        operation: 'publish',
+        subject: 'post',
+      };
+    }
     if (key === 'content-publish-manual') {
       return {
         key,
@@ -971,6 +981,9 @@ export function formatActivityMessage(
 
     case 'activity.post.unverified':
       return 'Could not confirm this post';
+
+    case 'activity.post.check_found':
+      return 'Check this post before it goes out';
 
     case 'activity.post.ready':
       return 'Content is ready for review';

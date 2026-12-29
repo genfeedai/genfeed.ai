@@ -3491,6 +3491,11 @@ learningCheckpoints ContentLearningCheckpoint[]
   // Brand Policy rules (#7339) this draft broke at its last unattended
   // evaluation, shown on its review item. Empty when it broke none.
   policyViolations               Json               @default("[]")
+  // What the free look at this post's media and text found (PostCheckResult),
+  // and the `updatedAt` it covers. The sweep reads posts that changed since on
+  // the partial index posts_quality_check_due_idx, which is SQL-only.
+  qualityCheck                   Json?
+  qualityCheckedAt               DateTime?
   publishApprovalId              String?            @unique(map: "posts_publishApprovalId_key")
   publishApproval                PublishApproval?   @relation("active_publish_approval", fields: [publishApprovalId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   publishApprovals               PublishApproval[]  @relation("post_publish_approvals")

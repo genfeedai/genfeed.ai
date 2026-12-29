@@ -57,6 +57,7 @@ describe('PlatformSchedulesProcessor', () => {
   const oauthClientCleanup = { deleteAbandonedClients: handler() };
   const patterns = { computeDailyPatterns: handler() };
   const posts = { publishScheduledPosts: handler() };
+  const postQualityCheck = { checkDuePosts: handler() };
   const manualPostReminders = { sendDueReminders: handler() };
   const editorRenderBacklog = { publishBacklog: handler() };
   const queueMetrics = { publishQueueMetrics: handler() };
@@ -257,6 +258,10 @@ describe('PlatformSchedulesProcessor', () => {
         manualPostReminders.sendDueReminders,
       ],
       [
+        PLATFORM_SCHEDULED_TASKS.POSTS_QUALITY_CHECK,
+        postQualityCheck.checkDuePosts,
+      ],
+      [
         PLATFORM_SCHEDULED_TASKS.EDITOR_RENDER_BACKLOG_PUBLISH,
         editorRenderBacklog.publishBacklog,
       ],
@@ -429,6 +434,7 @@ describe('PlatformSchedulesProcessor', () => {
         streaks as never,
         reviewGate as never,
         brandedDispatchRecovery as never,
+        postQualityCheck as never,
       ),
       new PlatformAccountTaskHandlers(
         agentSignupCleanup as never,

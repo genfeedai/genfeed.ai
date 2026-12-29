@@ -3,6 +3,7 @@ import { CronBrandedDispatchRecoveryService } from '@workers/crons/branded-dispa
 import { CronEngagementTriggersService } from '@workers/crons/engagement/cron.engagement-triggers.service';
 import { CronPatternExtractionService } from '@workers/crons/pattern-extraction/cron.pattern-extraction.service';
 import { CronManualPostRemindersService } from '@workers/crons/posts/cron.manual-post-reminders.service';
+import { CronPostQualityCheckService } from '@workers/crons/posts/cron.post-quality-check.service';
 import { CronPostsService } from '@workers/crons/posts/cron.posts.service';
 import { CronReviewGateTimeoutService } from '@workers/crons/review-gate/cron.review-gate-timeout.service';
 import { CronRssAutopostService } from '@workers/crons/rss/cron.rss-autopost.service';
@@ -40,6 +41,7 @@ export class PlatformPublishingTaskHandlers {
     private readonly streaks: CronStreaksService,
     private readonly reviewGate: CronReviewGateTimeoutService,
     private readonly brandedDispatchRecovery: CronBrandedDispatchRecoveryService,
+    private readonly postQualityCheck: CronPostQualityCheckService,
   ) {}
 
   /** The per-minute publishing sweeps, run by `PublishSweepsProcessor`. */
@@ -72,6 +74,8 @@ export class PlatformPublishingTaskHandlers {
         this.patternExtraction.computeDailyPatterns(),
       [PLATFORM_SCHEDULED_TASKS.POSTS_MANUAL_POST_REMINDERS]: () =>
         this.manualPostReminders.sendDueReminders(),
+      [PLATFORM_SCHEDULED_TASKS.POSTS_QUALITY_CHECK]: () =>
+        this.postQualityCheck.checkDuePosts(),
       [PLATFORM_SCHEDULED_TASKS.REVIEW_GATE_TIMEOUT]: () =>
         this.reviewGate.resolveTimedOutReviewGates(),
       [PLATFORM_SCHEDULED_TASKS.RSS_AUTOPOST]: () =>

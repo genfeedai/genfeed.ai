@@ -24,7 +24,11 @@ export interface IOutputQualityMediaWeek {
   failedThenApprovedShare: number | null;
   /** `failed` of `checked`, 0 to 1. */
   failedShare: number | null;
-  /** Files the quality check reached a verdict on. */
+  /**
+   * Files the quality check reached a verdict on. Since v0.3.43 it looks at a
+   * generated video when a post with it is scheduled or sent for approval, so
+   * most videos are never checked; before, it looked at each finished video.
+   */
   checked: number;
   generated: number;
   /** Files the same person made again from the same brief within a day of seeing them. */
