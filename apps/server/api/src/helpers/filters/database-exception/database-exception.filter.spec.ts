@@ -83,6 +83,13 @@ describe('DatabaseExceptionFilter', () => {
     );
   });
 
+  const production = () => {
+    filter = new DatabaseExceptionFilterClass(
+      { error: () => {} },
+      { get: () => 'production' },
+    );
+  };
+
   const prismaError = (code: string, message = 'expected') => ({
     code,
     message,
@@ -149,11 +156,80 @@ describe('DatabaseExceptionFilter', () => {
     expect(sentry.captured).toEqual([]);
   });
 
-  it('keeps a foreign-key violation out of error tracking', () => {
+  it('answers a foreign-key violation as a bad request, out of error tracking', () => {
     filter.catch(prismaError('P2003'), host);
 
+    expect(written.status).toBe(HttpStatus.BAD_REQUEST);
     expect(sentry.captured).toEqual([]);
   });
+
+  it.each([
+    ['a write conflict', prismaError('P2034')],
+    ['an exhausted connection pool', prismaError('P2024')],
+    ['a lost connection', prismaError('P1017')],
+    [
+      'a conflict raised by the driver adapter',
+      { message: 'TransactionWriteConflict', name: 'DriverAdapterError' },
+    ],
+    [
+      'a database that cannot be reached',
+      {
+        message: 'connect ECONNREFUSED 10.0.0.1:5432',
+        name: 'PrismaClientInitializationError',
+      },
+    ],
+  ])(
+    'answers %s as temporarily unavailable, without its text',
+    (_name, exception) => {
+      production();
+
+      filter.catch(exception, host);
+
+      expect(written).toEqual({
+        body: {
+          errors: [
+            expect.objectContaining({
+              detail: 'Database operation failed',
+              status: String(HttpStatus.SERVICE_UNAVAILABLE),
+              title: 'Database Error',
+            }),
+          ],
+        },
+        status: HttpStatus.SERVICE_UNAVAILABLE,
+      });
+      expect(sentry.captured).toEqual([exception]);
+    },
+  );
+
+  it.each([
+    ['a missing column', prismaError('P2022')],
+    [
+      'a query the schema does not allow',
+      {
+        message: 'Unknown argument `label`',
+        name: 'PrismaClientValidationError',
+      },
+    ],
+  ])(
+    'answers %s as a fault on our side, without its text',
+    (_name, exception) => {
+      production();
+
+      filter.catch(exception, host);
+
+      expect(written).toEqual({
+        body: {
+          errors: [
+            expect.objectContaining({
+              detail: 'Database operation failed',
+              title: 'Database Error',
+            }),
+          ],
+        },
+        status: HttpStatus.INTERNAL_SERVER_ERROR,
+      });
+    },
+  );
 
   it('reports an unexpected Prisma error to error tracking', () => {
     const exception = {
