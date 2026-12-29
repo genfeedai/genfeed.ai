@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { ConfigService } from '@files/config/config.service';
+import { FILES_TMP_ROOT } from '@files/constants/path.constants';
 import { S3Service } from '@files/services/s3/s3.service';
 import type { YoutubeCredential } from '@files/shared/interfaces/job.interface';
 import { PostStatus } from '@genfeedai/contracts';
@@ -72,6 +73,7 @@ export class YoutubeService {
       status,
       scheduledDate,
     } = params;
+    let outputDir: string | undefined;
 
     try {
       this.logger.log(`Uploading video ${ingredientId} to YouTube`);
@@ -88,11 +90,10 @@ export class YoutubeService {
           300,
         );
       }
-      const outputDir = this.downloadDirectory(ingredientId);
-
-      if (!fs.existsSync(outputDir)) {
-        fs.mkdirSync(outputDir, { recursive: true });
-      }
+      // One directory per upload: the same video may go to two channels at once.
+      const downloads = path.join(FILES_TMP_ROOT, 'youtube');
+      fs.mkdirSync(downloads, { recursive: true });
+      outputDir = fs.mkdtempSync(path.join(downloads, `${ingredientId}-`));
 
       const filePath = path.join(outputDir, 'video.mp4');
 
@@ -149,22 +150,9 @@ export class YoutubeService {
       throw error;
     } finally {
       // Only this upload reads the download, so it goes however it ends.
-      this.removeDownload(ingredientId);
-    }
-  }
-
-  private downloadDirectory(ingredientId: string): string {
-    return path.join(process.cwd(), 'public', 'tmp', 'youtube', ingredientId);
-  }
-
-  private removeDownload(ingredientId: string): void {
-    const outputDir = this.downloadDirectory(ingredientId);
-    const filePath = path.join(outputDir, 'video.mp4');
-    if (fs.existsSync(filePath)) {
-      fs.unlinkSync(filePath);
-    }
-    if (fs.existsSync(outputDir) && fs.readdirSync(outputDir).length === 0) {
-      fs.rmdirSync(outputDir);
+      if (outputDir) {
+        fs.rmSync(outputDir, { force: true, recursive: true });
+      }
     }
   }
 
