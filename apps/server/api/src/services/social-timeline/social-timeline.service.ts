@@ -4,7 +4,18 @@ import {
   hiddenYoutubeWhere,
   isYoutubeHiddenFrom,
 } from '@api/action-origin/youtube-app-only.policy';
-import { recordCollectedComment } from '@api/collections/source-posts/services/collected-comment.util';
+import {
+  dropCollectedSource,
+  reactivateCollectedRow,
+  recordCollectedComment,
+} from '@api/collections/source-posts/services/collected-comment.util';
+import {
+  countCollectedReplies,
+  findCollectedReplies,
+  findFeedItem,
+  mergeNewest,
+  NOT_REPLACED,
+} from '@api/collections/source-posts/services/collected-replies/collected-reply.read';
 import { toSourcePostColumns } from '@api/collections/source-posts/services/source-post-columns.util';
 import {
   type SystemWorkflowActionRequest,
@@ -52,6 +63,9 @@ import {
   Injectable,
   type OnModuleInit,
 } from '@nestjs/common';
+
+/** How many items of one account the following feed shows. */
+const FEED_LENGTH = 100;
 
 @Traced()
 @Injectable()
@@ -125,14 +139,29 @@ export class SocialTimelineService implements OnModuleInit {
         include: {
           posts: {
             where: scopedWhere(scope.organizationId, {
+              ...NOT_REPLACED,
               brandId: scope.brandId,
             }),
             orderBy: { publishedAt: 'desc' },
-            take: 100,
+            take: FEED_LENGTH,
           },
         },
       }),
     ]);
+    const feeds = new Map(
+      await Promise.all(
+        sources.map(async ({ id, posts }) => {
+          const window = { take: FEED_LENGTH };
+          const replies = await findCollectedReplies(
+            this.prisma,
+            scope.organizationId,
+            { brandId: scope.brandId, sourceIds: [id] },
+            window,
+          );
+          return [id, mergeNewest(posts, replies, window)] as const;
+        }),
+      ),
+    );
     return {
       accounts: credentials.flatMap((credential) => {
         const platform = fromPrismaCredentialPlatform(credential.platform);
@@ -188,7 +217,7 @@ export class SocialTimelineService implements OnModuleInit {
               : source?.lastSyncError || capability.message,
             lastSyncedAt: source?.lastSyncedAt?.toISOString() ?? null,
             posts:
-              source?.posts.map(
+              (source ? feeds.get(source.id) : undefined)?.map(
                 (post): ISourcePost => ({
                   ...post,
                   metrics: post.metrics as ISourcePost['metrics'],
@@ -363,6 +392,7 @@ export class SocialTimelineService implements OnModuleInit {
     credentialId: string,
     posts: TimelineCollectedPost[],
   ): Promise<void> {
+    const replaced = new Set<string>();
     await this.prisma.$transaction(
       async (tx) => {
         for (const post of posts) {
@@ -380,7 +410,7 @@ export class SocialTimelineService implements OnModuleInit {
             },
           };
           // tenant-scope-ignore: source is resolved and reserved within the selected tenant; unique identity reactivates its own tombstone.
-          await tx.sourcePost.upsert({
+          const saved = await tx.sourcePost.upsert({
             where: {
               sourceId_externalId: {
                 sourceId: sourceId,
@@ -393,8 +423,10 @@ export class SocialTimelineService implements OnModuleInit {
               brandId: scope.brandId,
               sourceId: sourceId,
             },
-            update: { ...data, isDeleted: false },
+            update: data,
           });
+          await reactivateCollectedRow(tx, saved);
+          if (saved.replacedByMessageId) replaced.add(post.externalId);
         }
         await tx.sourcePost.updateMany({
           where: scopedWhere(scope.organizationId, {
@@ -404,34 +436,71 @@ export class SocialTimelineService implements OnModuleInit {
           }),
           data: { isDeleted: true },
         });
-        await tx.socialSource.updateMany({
-          where: scopedWhere(scope.organizationId, {
-            brandId: scope.brandId,
-            id: sourceId,
-          }),
-          data: {
-            lastSyncedAt: new Date(),
-            lastSyncStatus: posts.length
-              ? ConnectedTimelineSyncStatus.READY
-              : ConnectedTimelineSyncStatus.EMPTY,
-            lastSyncError: null,
-          },
-        });
       },
       { timeout: 30000 },
+    );
+    // The feed shows the latest snapshot: a reply no longer in it leaves the
+    // feed, and stays a comment.
+    await this.dropRepliesNotIn(
+      scope,
+      sourceId,
+      posts.map((post) => post.externalId),
     );
     for (const post of posts) {
       await recordCollectedComment(this.prisma, this.logger, {
         brandId: scope.brandId,
         isOwnAccount: false,
+        isReplaced: replaced.has(post.externalId),
         organizationId: scope.organizationId,
         post: {
           ...post,
+          collectedAt: new Date(),
           publishedAt: post.publishedAt ? new Date(post.publishedAt) : null,
           raw: post.raw,
         },
+        sourceId,
       });
     }
+    // Last, because it lets the next refresh start.
+    await this.prisma.socialSource.updateMany({
+      where: scopedWhere(scope.organizationId, {
+        brandId: scope.brandId,
+        id: sourceId,
+      }),
+      data: {
+        lastSyncedAt: new Date(),
+        lastSyncStatus: posts.length
+          ? ConnectedTimelineSyncStatus.READY
+          : ConnectedTimelineSyncStatus.EMPTY,
+        lastSyncError: null,
+      },
+    });
+  }
+
+  private async dropRepliesNotIn(
+    scope: TimelineScope,
+    sourceId: string,
+    externalIds: string[],
+  ): Promise<void> {
+    const inFeed = { brandId: scope.brandId, sourceIds: [sourceId] };
+    const shown = await findCollectedReplies(
+      this.prisma,
+      scope.organizationId,
+      inFeed,
+      {
+        take: await countCollectedReplies(
+          this.prisma,
+          scope.organizationId,
+          inFeed,
+        ),
+      },
+    );
+    const gone = shown.filter(
+      (reply) => !externalIds.includes(reply.externalId),
+    );
+    if (gone.length === 0) return;
+    for (const { id } of gone)
+      await dropCollectedSource(this.prisma, scope, id, sourceId);
   }
 
   async act(
@@ -439,14 +508,13 @@ export class SocialTimelineService implements OnModuleInit {
     postId: string,
     input: SourcePostNativeActionInput,
   ): Promise<SourcePostNativeActionResult> {
-    const target = await this.prisma.sourcePost.findFirst({
-      where: scopedWhere(scope.organizationId, {
-        id: postId,
-        brandId: scope.brandId,
-      }),
-      select: { platform: true },
-    });
-    if (target) assertPlatformAvailable(target.platform);
+    const target = await findFeedItem(
+      this.prisma,
+      scope.organizationId,
+      postId,
+      scope.brandId,
+    );
+    if (target) assertPlatformAvailable(target.item.platform);
     const { result } =
       await this.workflows.runWorkflow<SourcePostNativeActionResult>({
         canonicalId: SOCIAL_TIMELINE_WORKFLOW_ID,
@@ -516,14 +584,14 @@ export class SocialTimelineService implements OnModuleInit {
         );
       return this.actionReceipt(saved);
     }
-    const post = await this.prisma.sourcePost.findFirst({
-      where: scopedWhere(scope.organizationId, {
-        id: postId,
-        brandId: scope.brandId,
-      }),
-      select: { externalId: true, platform: true },
-    });
-    if (!post) throw new NotFoundException({ message: 'Post not found.' });
+    const target = await findFeedItem(
+      this.prisma,
+      scope.organizationId,
+      postId,
+      scope.brandId,
+    );
+    if (!target) throw new NotFoundException({ message: 'Post not found.' });
+    const post = target.item;
     assertPlatformAvailable(post.platform);
     if (!timelineCapability(post.platform).actions.includes(input.action))
       throw new BadRequestException(
@@ -562,7 +630,7 @@ export class SocialTimelineService implements OnModuleInit {
       receipt = await this.prisma.sourcePostNativeAction.create({
         data: {
           ...scope,
-          postId,
+          ...(target.isComment ? { messageId: post.id } : { postId: post.id }),
           credentialId: input.credentialId,
           action: input.action,
           requestHash,

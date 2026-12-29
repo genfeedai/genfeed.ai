@@ -98,6 +98,7 @@ function postRow(overrides: Row = {}): Row {
     platform: 'twitter',
     publishedAt: at,
     raw: {},
+    replacedByMessageId: null,
     sourceId: 'source-a',
     updatedAt: at,
     ...overrides,
@@ -136,6 +137,9 @@ function createPrisma(
     };
 
   const prisma = {
+    // No reply is stored as a comment.
+    $queryRaw: async () => [],
+    socialMessage: { findFirst: async () => null },
     credential: {
       findFirst: find(tables.credentials),
       findMany: async ({ where }: { where: Where }) =>
@@ -205,6 +209,7 @@ function createPrisma(
           createdAt: new Date(),
           id: nextId('post'),
           isDeleted: false,
+          replacedByMessageId: null,
           updatedAt: new Date(),
           ...create,
         };

@@ -9,6 +9,10 @@ import {
   resolveExtensionPublicationObservedVisibility,
 } from '@api/collections/posts/services/post-publication-capture.util';
 import { upsertComment } from '@api/collections/social-inbox/services/comments/upsert-comment';
+import type {
+  CommentStore,
+  UpsertCommentResult,
+} from '@api/collections/social-inbox/services/comments/upsert-comment.types';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
@@ -27,6 +31,7 @@ import type {
 } from '@genfeedai/contracts/interfaces/content/extension-publication.interface';
 import { PostCategory, Prisma } from '@genfeedai/prisma';
 import { isCapturedReply } from '@helpers/content/source-post-publication.helper';
+import { traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
   ConflictException,
@@ -145,8 +150,7 @@ export async function recordExternalPublicationWrite(
 }
 
 /**
- * Keeps a captured reply as the brand's comment, next to its post row. On X a
- * reply to the brand's own post is a thread segment and stays a post. A pasted
+ * Keeps a captured reply as the brand's comment, next to its post row. A pasted
  * link proves no authorship by itself, so it needs a matching account. An
  * extension report without one is kept as observed, outside the inbox.
  */
@@ -157,68 +161,118 @@ async function recordCapturedComment(
   normalized: NormalizedExtensionPublication,
   options?: PublicationCaptureOptions,
 ): Promise<void> {
-  const externalId = normalized.externalId;
-  const repliedToExternalId = options?.thread?.repliedToExternalId;
   if (
-    !externalId ||
-    (capture.publicationKind !== 'reply' && !repliedToExternalId)
+    !normalized.externalId ||
+    (capture.publicationKind !== 'reply' &&
+      !options?.thread?.repliedToExternalId)
   )
     return;
-  const parent = readCapturedReplyParent(capture);
-  const parentPost =
-    parent || repliedToExternalId
-      ? await tx.post.findFirst({
-          select: CAPTURE_PARENT_SELECT,
-          where: scopedWhere(scope.organizationId, {
-            brandId: scope.brandId,
-            OR: repliedToExternalId
-              ? [{ externalId: repliedToExternalId }]
-              : parent
-                ? publicationIdentities(capture.platform, parent)
-                : [],
-            platform: capture.platform,
-          }),
-        })
-      : null;
-  const ownPostId =
-    parentPost && !isCapturedReply(parentPost.targetSettings)
-      ? parentPost.id
-      : null;
-  if (
-    parentPost &&
-    capture.platform === 'twitter' &&
-    (await isInOwnThread(tx, scope, parentPost))
-  )
-    return;
-
   const credentialId = await findCaptureCredentialId(tx, capture, scope);
   if (options && !credentialId) return;
-  await upsertComment(tx, {
-    body: capture.description,
-    brandId: scope.brandId,
-    conversationExternalId: options?.thread?.conversationExternalId,
+  await storeCapturedReply(tx, capture, scope, normalized, {
     credentialId,
-    // Without a matching account nothing proves the brand wrote it, so a comment
-    // the platform delivers to the inbox must still arrive.
-    direction: credentialId
-      ? SocialMessageDirection.OUTBOUND
-      : SocialMessageDirection.OBSERVED,
-    externalMessageId: externalId,
-    externalParentMessageId: repliedToExternalId ?? parent?.externalId,
-    organizationId: scope.organizationId,
-    origin: options
-      ? SocialMessageOrigin.NATIVE
-      : SocialMessageOrigin.EXTENSION,
-    platform: capture.platform,
-    postId: ownPostId,
-    publishedAt: new Date(capture.publicationDate),
-    sender: {
-      externalId: capture.author?.externalId,
-      handle: capture.author?.handle,
-    },
-    sourceUrl: normalized.url,
-    userId: scope.userId,
+    options,
   });
+}
+
+/**
+ * Stores a captured reply as a comment. On X a reply to the brand's own post is
+ * a thread segment: it stays a post, and `isThreadSegment` says so.
+ */
+export const storeCapturedReply = traced(
+  'storeCapturedReply',
+  async (
+    tx: CommentStore,
+    capture: ExtensionPublicationCaptureInput,
+    scope: { brandId: string; organizationId: string; userId?: string | null },
+    normalized: NormalizedExtensionPublication,
+    known: {
+      credentialId: string | null;
+      /** Marks the comment as a captured publication for the insights. */
+      extensionCapture?: Prisma.JsonObject;
+      options?: PublicationCaptureOptions;
+    },
+  ): Promise<{
+    comment: UpsertCommentResult | null;
+    isThreadSegment: boolean;
+  }> => {
+    const { credentialId, options } = known;
+    const { externalId } = normalized;
+    if (!externalId) return { comment: null, isThreadSegment: false };
+    const repliedToExternalId = options?.thread?.repliedToExternalId;
+    const parent = readCapturedReplyParent(capture);
+    const parentPost =
+      parent || repliedToExternalId
+        ? await tx.post.findFirst({
+            select: CAPTURE_PARENT_SELECT,
+            where: scopedWhere(scope.organizationId, {
+              brandId: scope.brandId,
+              OR: repliedToExternalId
+                ? [{ externalId: repliedToExternalId }]
+                : parent
+                  ? publicationIdentities(capture.platform, parent)
+                  : [],
+              platform: capture.platform,
+            }),
+          })
+        : null;
+    const ownPostId =
+      parentPost && !isCapturedReply(parentPost.targetSettings)
+        ? parentPost.id
+        : null;
+    if (
+      capture.platform === 'twitter' &&
+      (parentPost
+        ? await isInOwnThread(tx, scope, parentPost)
+        : isUnderOwnPost(capture))
+    )
+      return { comment: null, isThreadSegment: true };
+
+    const comment = await upsertComment(tx, {
+      body: capture.description,
+      brandId: scope.brandId,
+      conversationExternalId: options?.thread?.conversationExternalId,
+      credentialId,
+      // Without a matching account nothing proves the brand wrote it, so a comment
+      // the platform delivers to the inbox must still arrive.
+      direction: credentialId
+        ? SocialMessageDirection.OUTBOUND
+        : SocialMessageDirection.OBSERVED,
+      extensionCapture: known.extensionCapture,
+      externalMessageId: externalId,
+      externalParentMessageId: repliedToExternalId ?? parent?.externalId,
+      organizationId: scope.organizationId,
+      origin: options
+        ? SocialMessageOrigin.NATIVE
+        : SocialMessageOrigin.EXTENSION,
+      platform: capture.platform,
+      postId: ownPostId,
+      publishedAt: new Date(capture.publicationDate),
+      sender: {
+        externalId: capture.author?.externalId,
+        handle: capture.author?.handle,
+      },
+      sourceUrl: normalized.url,
+      userId: scope.userId,
+    });
+    return { comment, isThreadSegment: false };
+  },
+);
+
+/**
+ * Whether an X reply answers a post of its own author that Genfeed never stored.
+ * The parent link names that author, which is all there is to go by.
+ */
+function isUnderOwnPost(
+  capture: Pick<ExtensionPublicationCaptureInput, 'author' | 'contextUrl'>,
+): boolean {
+  const handleOf = (value: string | undefined) =>
+    value?.trim().replace(LEADING_AT_SIGN_PATTERN, '').toLowerCase();
+  const author = handleOf(capture.author?.handle);
+  if (!author || !capture.contextUrl) return false;
+  return (
+    handleOf(new URL(capture.contextUrl).pathname.split('/')[1]) === author
+  );
 }
 
 /**
@@ -227,8 +281,8 @@ async function recordCapturedComment(
  * one. A post tracked by its link counts only when a connected account wrote it.
  */
 async function isInOwnThread(
-  tx: Prisma.TransactionClient,
-  scope: ExtensionPublicationCaptureScope,
+  tx: Pick<CommentStore, 'post'>,
+  scope: { brandId: string; organizationId: string },
   post: CaptureParent,
 ): Promise<boolean> {
   let current: CaptureParent | null = post;

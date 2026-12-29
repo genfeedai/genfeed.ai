@@ -137,6 +137,7 @@ describe('SourcePostLibraryService', () => {
   }) => Promise<{ ingredientId: string }>;
 
   const prisma = {
+    socialMessage: { findFirst: async () => null },
     sourcePost: {
       findFirst: async ({ where }: { where: Row }) =>
         sourcePosts.find((row) => matches(row, where)) ?? null,

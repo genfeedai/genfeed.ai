@@ -107,7 +107,11 @@ export function createSocialSourcesWorld() {
   });
   const prisma = asPrismaService(
     createInMemoryPrisma(tables, {
-      methods: { $executeRaw: async () => 0 },
+      methods: {
+        $executeRaw: async () => 0,
+        // Replies are comments, read with SQL; no source here has collected any.
+        $queryRaw: async () => [],
+      },
       onQuery: (statement) => world.onQuery(statement),
     }) as object,
   );

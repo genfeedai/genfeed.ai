@@ -30,6 +30,7 @@ import {
   SocialMessageWorkflowTriggerStatus,
 } from '@genfeedai/contracts';
 import { type Prisma, toPrismaJson } from '@genfeedai/prisma';
+import { readRecord } from '@genfeedai/utils/data/extract.util';
 
 type ConnectedCredentialAccount = {
   externalHandle?: string | null;
@@ -267,9 +268,20 @@ export async function ingestInboundSocialMessage(
     // This is the first time the observed comment reached the brand, so it
     // counts like a new one. One of two concurrent syncs gets to claim it.
     // Another brand's sync can claim its own copy first: then that one counts.
+    // It may also be in a followed source's feed, which its metadata says.
+    const seen = await ports.prisma.socialMessage.findFirst({
+      select: { metadata: true },
+      where: scopedWhere(input.organizationId, observed),
+    });
     const claimed = await unlessTaken(
       ports.prisma.socialMessage.updateMany({
-        data,
+        data: {
+          ...data,
+          metadata: {
+            ...readRecord(seen?.metadata),
+            ...input.metadata,
+          } as Prisma.InputJsonValue,
+        },
         where: scopedWhere(input.organizationId, observed),
       }),
     );

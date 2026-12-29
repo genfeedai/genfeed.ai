@@ -273,6 +273,7 @@ jobs:
       CREDIT_BALANCE_TEST_DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/credit_balance_test
       BRAND_DELETE_SAFETY_TEST_DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/brand_delete_safety_test
       AGENT_MASTER_THREAD_TEST_DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/agent_master_thread_test
+      LEGACY_REPLIES_TEST_DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/legacy_replies_test
       POST_LINK_TEST_DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/genfeed_7823_disposable
       REDIS_URL: redis://localhost:6379
     strategy:
