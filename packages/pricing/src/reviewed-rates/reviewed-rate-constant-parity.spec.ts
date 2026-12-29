@@ -88,6 +88,17 @@ describe('curated provider rates against the reviewed rate sheet (#7991)', () =>
     expect(outside).toEqual([]);
   });
 
+  it('shows Seedream 5.5 at the price of the size fal makes by default', () => {
+    const endpoint = 'bytedance/seedream/v5.5/text-to-image';
+    const row = rows.find((candidate) => candidate.endpoint === endpoint);
+    const rate = findReviewedRateSheetEntry('fal', endpoint)?.rates.find(
+      ({ when }) => when.resolution === '2K',
+    );
+
+    expect(rate?.unitPriceUsd).toBeGreaterThan(0);
+    expect(row?.providerCostUsd).toBe(rate?.unitPriceUsd);
+  });
+
   it('removes a known divergence from the list once the rate is back in range', () => {
     for (const endpoint of Object.keys(KNOWN_BELOW_REVIEWED_RATES)) {
       const row = rows.find(

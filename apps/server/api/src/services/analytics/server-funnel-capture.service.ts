@@ -3,6 +3,7 @@ import {
   sendPostHogCapture,
 } from '@api/services/analytics/posthog-capture.util';
 import {
+  ACCOUNT_CREATED_EVENT,
   EVENT_PAID_EVENT,
   FIRST_SUCCESSFUL_GENERATION_EVENT,
   FIRST_SUCCESSFUL_PUBLISH_EVENT,
@@ -26,6 +27,7 @@ import * as Sentry from '@sentry/nestjs';
  * user-derived text into a log or Sentry report.
  */
 type ServerFunnelEventName =
+  | typeof ACCOUNT_CREATED_EVENT
   | typeof EVENT_PAID_EVENT
   | typeof ONBOARDING_BRAND_SCANNED_EVENT
   | typeof ONBOARDING_COMPLETED_EVENT
@@ -41,8 +43,9 @@ export interface IServerFunnelCaptureInput {
   /** PostHog distinct id — the user or organization this funnel step belongs to. */
   distinctId: string;
   /**
-   * Owning organization. When it is listed in `POSTHOG_INTERNAL_ORGANIZATION_IDS` the
-   * capture also sets the person property `is_internal: true`, so the same
+   * Owning organization, sent as the event's `organization` group so it is
+   * found with the browser's events of that workspace. When it is listed in
+   * `POSTHOG_INTERNAL_ORGANIZATION_IDS` the capture also sets the person property `is_internal: true`, so the same
    * person-level filter that drops `@genfeed.ai` accounts drops internal orgs.
    */
   organizationId?: string;
@@ -82,7 +85,7 @@ export class ServerFunnelCaptureService {
     const result = await sendPostHogCapture(this.configService, {
       distinctId: input.distinctId,
       event: input.event,
-      properties: this.withInternalFlag(input),
+      properties: this.withOrganization(input),
     });
 
     if (result.status === 'failed') {
@@ -95,20 +98,22 @@ export class ServerFunnelCaptureService {
   }
 
   /**
-   * Adds `$set: { is_internal: true }` for internal organizations. The browser
-   * identify only knows the email domain and sends `is_internal: false` via
+   * Adds the `organization` group, and `$set: { is_internal: true }` for
+   * internal organizations. The browser identify only knows the email domain and sends `is_internal: false` via
    * `$set_once`, so a server-set `true` is never overwritten.
    */
-  private withInternalFlag(
+  private withOrganization(
     input: IServerFunnelCaptureInput,
   ): Record<string, unknown> {
-    const properties = input.properties ?? {};
-    if (
-      !(
-        input.organizationId &&
-        this.isInternalOrganization(input.organizationId)
-      )
-    ) {
+    if (!input.organizationId) {
+      return input.properties ?? {};
+    }
+
+    const properties: Record<string, unknown> = {
+      ...input.properties,
+      $groups: { organization: input.organizationId },
+    };
+    if (!this.isInternalOrganization(input.organizationId)) {
       return properties;
     }
 

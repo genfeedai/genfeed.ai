@@ -172,16 +172,8 @@
   },
   "firstDrafts": {
     "url": {
-      "title": "Ajoutez le lien de votre marque",
-      "description": "Votre site web ou profil social nous aide à comprendre ce que vous faites et votre façon de vous exprimer.",
       "label": "Site web ou profil social",
-      "placeholder": "votremarque.com ou un profil social",
       "submit": "Créer ma campagne",
-      "connect": {
-        "open": "Connecter vos comptes",
-        "another": "Connecter un autre compte",
-        "connected": "{count, plural, one {# compte connecté.} other {# comptes connectés.}} Genfeed lit vos publications récentes pour apprendre votre ton et construire votre kit de marque."
-      },
       "continue": "Continuer"
     },
     "working": {
@@ -265,10 +257,11 @@
       "feedback": "Nous n’avons pas pu enregistrer votre choix. Réessayez.",
       "mediaRetry": "Nous n’avons pas pu créer le média. Vos brouillons sont enregistrés. Réessayez.",
       "rewrite": "Nous n’avons pas pu écrire une autre publication. Vos autres publications sont enregistrées. Réessayez.",
-      "invalidUrl": "Cela ne ressemble pas à une adresse web. Essayez par exemple votremarque.com, ou passez le lien.",
+      "invalidUrl": "Cela ne ressemble pas à une adresse web. Essayez par exemple votremarque.com, ou revenez en arrière et choisissez une autre option.",
       "replay": "Vous avez déjà terminé l’onboarding : cette relecture affiche vos publications enregistrées et ne génère rien de nouveau.",
       "checkout": "Le paiement ne s'est pas ouvert. Veuillez réessayer.",
-      "payment": "Votre paiement est en cours et vos crédits ne sont pas encore arrivés. Réessayez dans un instant."
+      "payment": "Votre paiement est en cours et vos crédits ne sont pas encore arrivés. Réessayez dans un instant.",
+      "invalidHandle": "Ce n’est pas un identifiant X. Il ressemble à @votremarque."
     },
     "loading": "Configuration de votre espace de travail",
     "verdict": {
@@ -387,21 +380,6 @@
       "rewriteBusy": "Attendez la fin du brouillon en cours avant de demander une autre réécriture.",
       "rewriteUnavailable": "Il ne reste plus de réécriture pour ce canal.",
       "threadLabel": "Conversation d'onboarding",
-      "startTitle": "Créons votre Brand Kit",
-      "examples": {
-        "title": "Ce que vous pourrez créer une fois votre Brand Kit prêt",
-        "portraits": "Portraits",
-        "animations": "Animations",
-        "banners": "Bannières",
-        "thumbnails": "Miniatures"
-      },
-      "welcome": "Bienvenue sur Genfeed. Déposez l'URL de votre site et j'analyserai votre page pour créer votre Brand Kit — ou décrivez ce que vous construisez.",
-      "quickStartHeader": "Démarrage rapide",
-      "quickStartPrompt": "Choisissez comment commencer, ou collez un lien ci-dessous.",
-      "scanUrlOption": "Analyser {url}",
-      "scanUrlDescription": "Récupérer votre logo, votre palette et votre positionnement depuis ce lien",
-      "noWebsiteOption": "Je n'ai pas encore de site web",
-      "noWebsiteDescription": "Créez votre Brand Kit ici en quelques questions rapides",
       "discoveredBrand": "Voici ce que j'ai récupéré pour {brand}. Vérifiez les détails ci-dessous ou modifiez un champ directement.",
       "trialPrompt": "Ajoutez {pay} pour {value} de crédits ({credits} crédits) — ou choisissez un forfait — et je génère immédiatement vos premiers brouillons X, Instagram et LinkedIn avec images.",
       "composerPlaceholderUrl": "Collez l'URL de votre site ou votre @handle...",
@@ -479,6 +457,40 @@
             "2": "Chaque semaine"
           }
         }
+      }
+    },
+    "start": {
+      "question": {
+        "title": "Comment voulez-vous nous présenter votre marque ?"
+      },
+      "example": {
+        "title": "Un post créé avec Genfeed",
+        "caption": "Votre peau boit en premier. Huit heures d’hydratation en un seul geste. Dès vendredi.",
+        "imageAlt": "Un flacon de sérum en verre transparent sur fond pêche"
+      },
+      "website": {
+        "title": "J’ai un site web",
+        "description": "Nous le lisons et écrivons vos premiers posts à partir de lui.",
+        "found": "Nous avons trouvé {link}. Vous pouvez le modifier.",
+        "question": "Quel est votre site web ?",
+        "hint": "votremarque.com suffit. Nous lisons la page et créons votre Brand Kit à partir d’elle."
+      },
+      "account": {
+        "title": "Utiliser mon Instagram ou X",
+        "description": "Pour X, votre @identifiant suffit. Instagram vous demande de vous connecter.",
+        "question": "Quel compte devons-nous lire ?",
+        "xHint": "X : saisissez votre identifiant. Aucune connexion nécessaire.",
+        "xLabel": "Votre identifiant X",
+        "xPlaceholder": "@votremarque",
+        "instagramTitle": "Se connecter avec Instagram",
+        "instagramDescription": "Instagram ne nous montre vos posts qu’une fois connecté, et seulement pour les comptes professionnels ou créateurs. Viennent ensuite cinq questions courtes.",
+        "noAccess": "Je ne peux pas me connecter",
+        "connected": "Instagram est connecté. Vos posts nous montrent votre ton. Cinq questions courtes nous disent le reste.",
+        "questions": "Répondre aux questions"
+      },
+      "none": {
+        "title": "Je n’ai pas de site web",
+        "description": "Répondez plutôt à cinq questions courtes."
       }
     }
   },

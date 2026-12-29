@@ -27,6 +27,20 @@ function formatCheckStatus(status: PublishingSetupCheckStatus): string {
   return `${status.charAt(0).toUpperCase()}${status.slice(1)}`;
 }
 
+/**
+ * True for a working account on a platform Genfeed never schedules posts to,
+ * such as Google Ads: the platform blocks publishing, not the connection.
+ */
+export function isConnectedWithoutScheduling(
+  readiness: AccountPublishingContext['readiness'],
+): boolean {
+  return readiness.diagnostics.some(
+    ({ code, details }) =>
+      code === 'scheduler_channel_unavailable' &&
+      details?.credentialCanSchedule === true,
+  );
+}
+
 /** What the next step for an account is, redacted for display. */
 export function describeNextStep(context: AccountPublishingContext): string {
   const { readiness } = context;

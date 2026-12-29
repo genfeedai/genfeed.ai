@@ -74,9 +74,7 @@ describe('WhatWorkedCard', () => {
     expect(rows).toHaveLength(2);
     expect(within(rows[0]).getByText('Three-step skincare reel')).toBeTruthy();
     expect(
-      within(rows[0]).getByText(
-        metaLineText('Your post · Instagram · Posted Nov 20'),
-      ),
+      within(rows[0]).getByText(metaLineText('Instagram · Posted Nov 20')),
     ).toBeTruthy();
     expect(within(rows[0]).getByText('48.2k')).toBeTruthy();
     expect(within(rows[0]).getByText('11s')).toBeTruthy();
@@ -88,6 +86,27 @@ describe('WhatWorkedCard', () => {
         .closest('a')
         ?.getAttribute('href'),
     ).toBe('https://www.instagram.com/reel/abc');
+  });
+
+  it('lists the brand posts and the posts of others under separate headings', () => {
+    render(<WhatWorkedCard action={card()} />);
+
+    const own = screen.getByRole('region', { name: 'Your best posts' });
+    const others = screen.getByRole('region', { name: /^Other creators/ });
+    expect(within(own).getAllByTestId('what-worked-item')).toHaveLength(1);
+    expect(within(own).getByText('Three-step skincare reel')).toBeTruthy();
+    expect(within(others).getAllByTestId('what-worked-item')).toHaveLength(1);
+    expect(
+      within(others).getByText('Morning routine in 15 seconds'),
+    ).toBeTruthy();
+  });
+
+  it('shows no heading for a side with no posts', () => {
+    const [own] = card().items;
+    render(<WhatWorkedCard action={card({ items: [own] })} />);
+
+    expect(screen.getAllByRole('region')).toHaveLength(1);
+    expect(screen.queryByText(/^Other creators/)).toBeNull();
   });
 
   it('names the creator and leaves out counts the platform did not report', () => {

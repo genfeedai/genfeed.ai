@@ -13,6 +13,8 @@ const SEPARATE_CARD_TOOLS: Readonly<Record<string, string>> = {
   'check_job:job': 'get_job_status',
   'get_content:posts': 'get_posts',
   'get_context:organizations': 'get_organizations',
+  'get_insights:performance': 'analyze_performance',
+  'get_insights:worked': 'get_what_worked',
 };
 
 /** Replies that read better than their button's label. */

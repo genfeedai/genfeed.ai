@@ -16,7 +16,7 @@ export const CDN_BASE_URL = 'https://cdn.genfeed.ai';
  *   cards/articles/*         article card art (URLs are stored on article rows)
  *   articles/<org>/<id>.<ext>  images an author published into an article through `complete_media_upload` with `publicImage` (one folder per organization, named by the upload's ingredient id)
  *   placeholders/*           empty-state images
- *   starters/<app>/<name>.webp  starter-card thumbnails, one folder per app (playground/, turbo/, clipper/, motion/, editor/, storyboard/)
+ *   starters/<app>/<name>.webp  starter-card thumbnails, one folder per app (playground/, turbo/, clipper/, motion/, editor/, storyboard/, agent/)
  *   site/pages/<slug>.webp   landing page heroes (+ <slug>.jpg for social OG art)
  *   site/shared/<name>.webp  heroes shared by several pages
  *   site/home/**             homepage hero and output-carousel video + posters

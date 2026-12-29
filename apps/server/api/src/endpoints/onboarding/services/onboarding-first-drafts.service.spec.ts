@@ -737,6 +737,11 @@ describe('OnboardingFirstDraftsService', () => {
 
       expect(result.status).toBe('partial');
       expect(result.drafts).toHaveLength(2);
+      expect(logger.error).toHaveBeenCalledWith(
+        'Onboarding finished without all first posts',
+        expect.any(Error),
+        expect.objectContaining({ missingPosts: ['linkedin'] }),
+      );
     });
 
     it('keeps the other channels when only the X draft is refused', async () => {

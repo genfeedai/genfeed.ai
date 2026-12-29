@@ -7,6 +7,7 @@ import {
   type SuggestedAction,
   useAgentDraftContext,
 } from '@genfeedai/agent';
+import { starterThumbnail } from '@genfeedai/helpers/media/starter/starter-thumbnail.helper';
 import { getPostsPlatformLabel } from '@helpers/content/posts.helper';
 import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
 import { ClipboardCheck, Clock, Lightbulb } from 'lucide-react';
@@ -22,13 +23,13 @@ import type {
   UsePostAgentResult,
 } from '@/features/posts/props/post-agent.props';
 
-const SUGGESTION_ICONS = {
-  hooks: Lightbulb,
-  review: ClipboardCheck,
-  timing: Clock,
+const SUGGESTION_ART = {
+  hooks: { cover: 'ideas', icon: Lightbulb },
+  review: { cover: 'review', icon: ClipboardCheck },
+  timing: { cover: 'reschedule', icon: Clock },
 } as const;
 
-type SuggestionKey = keyof typeof SUGGESTION_ICONS;
+type SuggestionKey = keyof typeof SUGGESTION_ART;
 
 const SUGGESTION_KEYS: SuggestionKey[] = ['hooks', 'review', 'timing'];
 
@@ -90,13 +91,14 @@ export function usePostAgent({
   const suggestedActions = useMemo<SuggestedAction[]>(
     () =>
       SUGGESTION_KEYS.map((key) => ({
-        icon: createElement(SUGGESTION_ICONS[key], {
+        icon: createElement(SUGGESTION_ART[key].icon, {
           className: 'size-5 text-foreground/50',
         }),
         label: translate(`suggestions.${key}.label`),
         prompt: translate(`suggestions.${key}.prompt`, {
           platform: platformLabel || translate('anyPlatform'),
         }),
+        thumbnailUrl: starterThumbnail('agent', SUGGESTION_ART[key].cover),
       })),
     [platformLabel, translate],
   );

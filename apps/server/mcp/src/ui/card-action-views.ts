@@ -49,6 +49,7 @@ import type {
   McpCardFact,
   McpCardMetric,
   McpCardPost,
+  McpCardReread,
   McpCardStatTone,
   McpCardView,
 } from '@mcp/shared/interfaces/mcp-app.interface';
@@ -432,10 +433,10 @@ function postListCard(action: AgentPostListCardAction): McpCard {
 }
 
 /**
- * What worked: the brand's best posts and the strongest ones of other
- * creators in one list. "Use as reference" and "Analyze" on each row send the
- * same prompts the app's card sends. With nothing to show, the card says so
- * and offers to carry on without a reference.
+ * What worked: the brand's best posts, then the strongest ones of other
+ * creators under their own heading. "Use as reference" and "Analyze" on each
+ * row send the same prompts the app's card sends. With nothing to show, the
+ * card says so and offers to carry on without a reference.
  */
 function whatWorkedCard(action: AgentWhatWorkedCardAction): McpCard {
   if (action.items.length === 0) {
@@ -455,7 +456,7 @@ function whatWorkedCard(action: AgentWhatWorkedCardAction): McpCard {
     ? ` on ${channelLabel(action.platform)}`
     : '';
   return summaryCard(`What worked${platform}`, [], {
-    description: `Your best posts of the last ${action.periodDays} days, and posts by others that beat their usual views. Pick one as the reference for what comes next.`,
+    description: 'Pick one as the reference for what comes next.',
     id: action.id,
     posts: action.items.map((item): McpCardPost => {
       const pick = { id: item.id, source: item.source };
@@ -482,8 +483,11 @@ function whatWorkedCard(action: AgentWhatWorkedCardAction): McpCard {
               ]
             : [],
         ),
-        ...(item.source === 'own' ? { details: ['Your post'] } : {}),
-        id: `${action.id}-${item.source}-${item.id}`,
+        group:
+          item.source === 'own'
+            ? `Your best posts, last ${action.periodDays} days`
+            : 'Other creators, far above their usual views',
+        id: `${item.source}-${item.id}`,
       };
     }),
   });
@@ -785,6 +789,12 @@ const VIEW_TITLES: Readonly<Record<string, string>> = {
   show_versions: 'Versions',
 };
 
+/** List cards whose pictures are signed links, by the read that signs them. */
+const REREAD_ACTIONS: Readonly<Record<string, McpCardReread['action']>> = {
+  analyze_performance: 'performance',
+  get_what_worked: 'worked',
+};
+
 /** Runs of a workflow, read from the run the API returned. */
 export function buildWorkflowRunView(
   data: Record<string, unknown>,
@@ -860,9 +870,18 @@ export function buildActionCardView(
   name: string,
   data: Record<string, unknown>,
   actions: readonly AgentUiAction[],
+  { organization: _organization, ...input }: Record<string, unknown> = {},
 ): McpCardView | undefined {
   if (WORKFLOW_RUN_TOOLS.has(name)) return buildWorkflowRunView(data);
-  const cards = actions.flatMap(cardOf).slice(0, 24);
+  const action = REREAD_ACTIONS[name];
+  const cards = actions
+    .flatMap(cardOf)
+    .slice(0, 24)
+    .map((card) =>
+      action && card.posts?.length
+        ? { ...card, reread: { action, input } }
+        : card,
+    );
   if (cards.length === 0) return undefined;
   const hasProject = actions.some(
     (action) => action.type === 'studio_project_card',

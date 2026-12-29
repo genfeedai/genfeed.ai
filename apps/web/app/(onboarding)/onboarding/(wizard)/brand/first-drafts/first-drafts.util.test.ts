@@ -3,6 +3,7 @@ import {
   isBrandDescription,
   isValidOnboardingLink,
   toOnboardingLink,
+  toXHandle,
 } from './first-drafts.util';
 
 describe('isValidOnboardingLink', () => {
@@ -35,6 +36,27 @@ describe('isValidOnboardingLink', () => {
 describe('toOnboardingLink', () => {
   it('turns a bare handle into an X profile link', () => {
     expect(toOnboardingLink(' @acme ')).toBe('https://x.com/acme');
+  });
+});
+
+describe('toXHandle', () => {
+  it.each([
+    'acme',
+    ' @acme ',
+    'x.com/acme',
+    'https://twitter.com/acme/status/1',
+  ])('reads the handle from %j', (input) => {
+    expect(toXHandle(input)).toBe('@acme');
+  });
+
+  it.each([
+    '',
+    'my brand',
+    'acme.com',
+    'https://instagram.com/acme',
+    'abcdefghijklmnopq',
+  ])('rejects %j', (input) => {
+    expect(toXHandle(input)).toBeNull();
   });
 });
 

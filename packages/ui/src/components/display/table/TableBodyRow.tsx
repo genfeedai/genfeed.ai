@@ -231,7 +231,7 @@ export function TableBodyRow<T>({
       </tr>
       {expandedContent === undefined ? null : (
         <tr className="bg-card/50">
-          <td className="px-4 pb-4 align-top" colSpan={columnCount}>
+          <td className="p-4 align-top" colSpan={columnCount}>
             {expandedContent}
           </td>
         </tr>

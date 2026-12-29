@@ -41,7 +41,9 @@ import type {
 } from '@/features/onboarding/props/first-drafts.props';
 import { ONBOARDING_STORAGE_KEYS } from '@/lib/onboarding/onboarding-access.util';
 import {
+  captureOnboardingAnswer,
   captureOnboardingStepOnce,
+  closeOpenedCheckout,
   createOnboardingStepTracker,
 } from '@/lib/onboarding/onboarding-step-analytics';
 import {
@@ -188,6 +190,8 @@ export function useFirstDrafts(): FirstDraftsState {
       if (signal.aborted) return;
       setIsPaymentPending(false);
       setError('payment');
+      const late = 'Payment not credited after checkout';
+      logger.error(late, new Error(late));
     },
     [],
   );
@@ -286,6 +290,7 @@ export function useFirstDrafts(): FirstDraftsState {
         ]);
         if (controller.signal.aborted || liveScope.current !== epoch) return;
         setIsNeverPaid(neverPaid);
+        closeOpenedCheckout(epoch, neverPaid && returned !== 'success');
         if (run) {
           acceptRun(run, true);
           const resumed = resolveResumePhase(searchParams.get('step'), view);
@@ -829,8 +834,10 @@ export function useFirstDrafts(): FirstDraftsState {
     if (result) setPhase('review');
     else if (isGenerating) setPhase('working');
     else if (isBrandDescription(candidate)) startFromDescription(candidate);
-    else if (!isValidOnboardingLink(candidate)) setError('invalidUrl');
-    else {
+    else if (!isValidOnboardingLink(candidate)) {
+      if (!isReplay) captureOnboardingAnswer('website', 'rejected');
+      setError('invalidUrl');
+    } else {
       // The link replaces what the member typed before it.
       setSavedContext(null);
       if (!isFirstPaidRun)
@@ -879,7 +886,9 @@ export function useFirstDrafts(): FirstDraftsState {
     draftRewritesRemaining,
     isReady:
       isBrandScopeResolved && Boolean(brandId) && resolvedScope === scopeKey,
+    isReplay,
     isRestoring,
+    scope: scopeKey,
     isGenerating,
     rewritingPlatform,
     savingPostIds,
@@ -894,15 +903,6 @@ export function useFirstDrafts(): FirstDraftsState {
     },
     onContinue,
     onNotRight: () => setPhase('context'),
-    onNavigate: (step) => {
-      if (isRestoring || isContinuing || resolvedScope !== scopeKey) return;
-      const stepId = stepIds[step];
-      if (!stepId || !isStepOpen(stepId)) return;
-      const next = phaseOf(stepId);
-      if (searchParams.get('step') && next !== searchParams.get('step'))
-        replace(APP_ROUTES.ONBOARDING.BRAND);
-      setPhase(next);
-    },
     onBack: () => {
       if (searchParams.get('step')) replace(APP_ROUTES.ONBOARDING.BRAND);
       setPhase(
@@ -914,7 +914,6 @@ export function useFirstDrafts(): FirstDraftsState {
       stepTracker.skipNext();
       onAdvance();
     },
-    isStepOpen: (index) => isStepOpen(stepIds[index]),
     onRetryStart: () => {
       if (isGenerating || isPaymentPending) return;
       const controller = new AbortController();
@@ -979,7 +978,6 @@ export function useFirstDrafts(): FirstDraftsState {
     },
     phase,
     stepIds,
-    stepIndex,
     result,
     round,
     scan,

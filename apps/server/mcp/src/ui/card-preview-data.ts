@@ -5,6 +5,7 @@ import type {
   McpCardAction,
   McpCardFact,
   McpCardPost,
+  McpCardReread,
   McpCardScheduleReview,
   McpCardScheduleReviewChannel,
   McpCardStatTone,
@@ -180,6 +181,7 @@ function card(value: unknown): McpCard | undefined {
         })
       : undefined,
     posts: readPosts(row.posts),
+    reread: readReread(row.reread),
     scheduleReview: readScheduleReview(row.scheduleReview),
     isPending: row.isPending === true,
     progress:
@@ -223,6 +225,7 @@ function readPosts(value: unknown): McpCardPost[] | undefined {
         : undefined,
       date: text(item.date) || undefined,
       details: strings(item.details),
+      group: text(item.group) || undefined,
       id: text(item.id) || `post-${index}`,
       linkLabel: text(item.linkLabel) || undefined,
       multiple: text(multiple.value)
@@ -244,6 +247,13 @@ function readPosts(value: unknown): McpCardPost[] | undefined {
       url: safeUrl(item.url),
     };
   });
+}
+/** Only the two reads a list card may repeat; anything else is ignored. */
+function readReread(value: unknown): McpCardReread | undefined {
+  const { action, input } = record(value);
+  return action === 'performance' || action === 'worked'
+    ? { action, input: record(input) }
+    : undefined;
 }
 function readFacts(value: unknown, limit: number): McpCardFact[] | undefined {
   if (!Array.isArray(value)) return undefined;

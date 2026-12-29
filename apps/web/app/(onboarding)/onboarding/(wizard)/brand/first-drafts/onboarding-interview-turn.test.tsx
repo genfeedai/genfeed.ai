@@ -75,6 +75,7 @@ describe('OnboardingInterviewTurn', () => {
       <OnboardingInterviewTurn
         brandId="brand-1"
         initialAnswers={{}}
+        onAnswered={vi.fn()}
         onComplete={vi.fn()}
       />,
     );
@@ -86,6 +87,7 @@ describe('OnboardingInterviewTurn', () => {
   it('submits custom free-text answers from the docked composer and hands off completed answers', async () => {
     mocks.status = 'in_progress';
     let completedAnswers: Record<string, string | string[]> | null = null;
+    const answered: string[] = [];
     const submitted: Array<[string, string | undefined, boolean | undefined]> =
       [];
     mocks.submitAnswer.mockImplementation(
@@ -108,6 +110,7 @@ describe('OnboardingInterviewTurn', () => {
       <OnboardingInterviewTurn
         brandId="brand-1"
         initialAnswers={{}}
+        onAnswered={(field) => answered.push(field)}
         onComplete={(answers) => {
           completedAnswers = answers;
         }}
@@ -130,6 +133,7 @@ describe('OnboardingInterviewTurn', () => {
     expect(submitted).toEqual([
       ['Specialty coffee roaster', 'description', true],
     ]);
+    expect(answered).toEqual(['description']);
     expect(completedAnswers).toEqual({
       audience: 'Solo founders',
       description: 'Specialty coffee roaster',
@@ -158,6 +162,7 @@ describe('OnboardingInterviewTurn', () => {
       <OnboardingInterviewTurn
         brandId="brand-1"
         initialAnswers={saved}
+        onAnswered={vi.fn()}
         onComplete={(answers) => {
           completedAnswers = answers;
         }}
@@ -179,6 +184,7 @@ describe('OnboardingInterviewTurn', () => {
   it('keeps the typed answer in the composer when submission fails', async () => {
     mocks.status = 'in_progress';
     let attempted = false;
+    const answered: string[] = [];
     mocks.submitAnswer.mockImplementation(async () => {
       attempted = true;
       return undefined;
@@ -188,6 +194,7 @@ describe('OnboardingInterviewTurn', () => {
       <OnboardingInterviewTurn
         brandId="brand-1"
         initialAnswers={{}}
+        onAnswered={(field) => answered.push(field)}
         onComplete={vi.fn()}
       />,
     );
@@ -200,6 +207,7 @@ describe('OnboardingInterviewTurn', () => {
 
     await waitFor(() => expect(attempted).toBe(true));
     expect(composer).toHaveValue('Independent design studio');
+    expect(answered).toEqual([]);
     expect(screen.getByText('25/200')).toBeInTheDocument();
   });
 });

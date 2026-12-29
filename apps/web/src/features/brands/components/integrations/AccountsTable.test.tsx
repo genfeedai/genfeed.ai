@@ -6,6 +6,7 @@ import type {
 import type { BrandDetailSocialConnection } from '@genfeedai/props/pages/brand-detail.props';
 import type { AccountsTableProps } from '@props/pages/brand-integrations.props';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { PageHeaderSlotContext } from '@ui/primitives/page-header-slot.context';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AccountsTable from '@/features/brands/components/integrations/AccountsTable';
 
@@ -203,6 +204,79 @@ describe('AccountsTable', () => {
     expect(rowOf('Alpha').getByText('Ready')).toBeVisible();
     expect(rowOf('Zed').getByText('Check permissions')).toBeVisible();
     expect(screen.getByText('2 accounts, 1 needs attention')).toBeVisible();
+  });
+
+  it('shows a working account on a platform without scheduling as connected', () => {
+    renderTable({
+      connections: [
+        buildConnection({
+          credentialId: 'ads',
+          name: 'Ads',
+          platform: CredentialPlatform.GOOGLE_ADS,
+        }),
+      ],
+      readiness: {
+        contexts: {
+          ads: buildContext({
+            callbackUrlStatus: 'unknown',
+            canSchedule: false,
+            diagnostics: [
+              {
+                classification: 'unknown',
+                code: 'scheduler_channel_unavailable',
+                details: { credentialCanSchedule: true },
+                isRetryable: false,
+                message: 'google_ads scheduling is not supported.',
+                severity: 'error',
+              } as AccountPublishingContext['readiness']['diagnostics'][number],
+            ],
+            state: 'blocked',
+          }),
+        },
+        failedCredentialIds: [],
+      },
+    });
+
+    expect(rowOf('Ads').getByText('Connected')).toBeVisible();
+    expect(screen.getByText('1 account')).toBeVisible();
+    openRow('Ads');
+    expect(
+      screen.getByText(
+        'Connected. Genfeed does not schedule posts to this platform.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('puts the account count on the control row of the page header', () => {
+    const toolsElement = document.createElement('div');
+    document.body.append(toolsElement);
+    render(
+      <PageHeaderSlotContext.Provider
+        value={{
+          controlsElement: null,
+          iconActionsElement: null,
+          primaryElement: null,
+          secondaryElement: null,
+          titleElement: null,
+          toolsElement,
+        }}
+      >
+        <AccountsTable
+          accountHealth={[]}
+          connections={[buildConnection()]}
+          onConnectAccount={vi.fn()}
+          onGoLive={vi.fn()}
+          onOpenSettings={vi.fn()}
+          onReconnect={vi.fn()}
+          readiness={{ contexts: {}, failedCredentialIds: [] }}
+          reconnectingCredentialId={null}
+          unavailablePlatforms={new Set()}
+        />
+      </PageHeaderSlotContext.Provider>,
+    );
+
+    expect(within(toolsElement).getByText('1 account')).toBeVisible();
+    toolsElement.remove();
   });
 
   it('puts accounts that need something first, then sorts by platform and name', () => {

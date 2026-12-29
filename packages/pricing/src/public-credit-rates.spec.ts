@@ -2,6 +2,7 @@ import type { ModelBillablePricingProfile } from '@genfeedai/contracts/interface
 import { describe, expect, it } from 'vitest';
 import { quoteModelBillablePricing } from './model-billable-quote';
 import { creditsForUnits, listPublicCreditRates } from './public-credit-rates';
+import { findReviewedRateSheetEntry } from './reviewed-rates';
 
 type Rate = NonNullable<
   ModelBillablePricingProfile['reviewedPricing']
@@ -44,6 +45,25 @@ function output(unitPriceUsd: number, when = {}, more = {}): Rate {
 }
 
 describe('listPublicCreditRates', () => {
+  it('states one price per size for Seedream 5.5 on fal', () => {
+    const entry = findReviewedRateSheetEntry(
+      'fal',
+      'bytedance/seedream/v5.5/text-to-image',
+    );
+    const model = profile('fal', [...(entry?.rates ?? [])]);
+
+    expect(
+      listPublicCreditRates(model.key, [model], 1.5).map((rate) => [
+        rate.when.resolution,
+        creditsForUnits(rate.creditsPerUnit, 1),
+      ]),
+    ).toEqual([
+      ['1.5K', 5],
+      ['2K', 8],
+      ['4K', 18],
+    ]);
+  });
+
   it('states the credits a quote charges, for every variant', () => {
     const model = profile('fal', [
       output(0.07, { resolution: '720p' }),

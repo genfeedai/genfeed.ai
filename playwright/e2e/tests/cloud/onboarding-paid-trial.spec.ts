@@ -24,16 +24,13 @@ test.describe('Paid trial onboarding', () => {
     await expect(
       page.getByRole('button', { name: 'Skip onboarding' }),
     ).toHaveCount(0);
-    await expect(
-      page.getByRole('textbox', { name: 'Website or social profile' }),
-    ).toHaveValue('https://genfeed.ai');
-    const drawer = page.getByTestId('agent-input-request-drawer');
-    await expect(
-      drawer.getByRole('button', { name: 'Scan https://genfeed.ai' }),
-    ).toBeVisible();
-    await expect(
-      drawer.getByRole('button', { name: "I don't have a website yet" }),
-    ).toBeVisible();
+    await expect(page.getByTestId('onboarding-start-website')).toContainText(
+      'https://genfeed.ai',
+    );
+    for (const answer of ['account', 'none'])
+      await expect(
+        page.getByTestId(`onboarding-start-${answer}`),
+      ).toBeVisible();
     expect(draftRequests).toHaveLength(0);
   });
 
@@ -42,10 +39,8 @@ test.describe('Paid trial onboarding', () => {
   }) => {
     const { draftRequests } = await setupOnboardingFirstDraftsMocks(page);
     await page.reload();
-    await page
-      .getByTestId('agent-input-request-drawer')
-      .getByRole('button', { name: 'Scan https://genfeed.ai' })
-      .click();
+    await page.getByTestId('onboarding-start-website').click();
+    await page.getByTestId('onboarding-brand-submit').click();
 
     await expect(
       page.getByText('Start your trial', { exact: true }),
@@ -86,10 +81,8 @@ test.describe('Paid trial onboarding', () => {
   }) => {
     const { draftRequests } = await setupOnboardingFirstDraftsMocks(page);
     await page.reload();
-    await page
-      .getByTestId('agent-input-request-drawer')
-      .getByRole('button', { name: 'Scan https://genfeed.ai' })
-      .click();
+    await page.getByTestId('onboarding-start-website').click();
+    await page.getByTestId('onboarding-brand-submit').click();
     await page.getByRole('button', { name: 'Pay $5' }).click();
 
     await expect(page).toHaveURL(/\/onboarding\/brand\?checkout=success$/);
@@ -133,9 +126,7 @@ test.describe('Paid trial onboarding', () => {
     });
     await page.reload();
     const drawer = page.getByTestId('agent-input-request-drawer');
-    await drawer
-      .getByRole('button', { name: "I don't have a website yet" })
-      .click();
+    await page.getByTestId('onboarding-start-none').click();
     await drawer
       .getByRole('button', { name: 'A software product', exact: true })
       .click();
@@ -216,9 +207,7 @@ test.describe('Paid trial onboarding', () => {
     const { answerRequests } = await setupOnboardingInterviewMocks(page);
     await page.reload();
     const drawer = page.getByTestId('agent-input-request-drawer');
-    await drawer
-      .getByRole('button', { name: "I don't have a website yet" })
-      .click();
+    await page.getByTestId('onboarding-start-none').click();
     await drawer
       .getByRole('button', { name: 'A service business', exact: true })
       .click();
@@ -252,9 +241,7 @@ test.describe('Paid trial onboarding', () => {
       await setupOnboardingInterviewMocks(page, { isFinalResponseLost: true });
     await page.reload();
     const drawer = page.getByTestId('agent-input-request-drawer');
-    await drawer
-      .getByRole('button', { name: "I don't have a website yet" })
-      .click();
+    await page.getByTestId('onboarding-start-none').click();
     for (const name of [
       'A service business',
       'Solo founders',

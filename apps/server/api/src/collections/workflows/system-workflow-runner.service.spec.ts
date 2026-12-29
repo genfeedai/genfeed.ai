@@ -819,6 +819,33 @@ describe('SystemWorkflowRunnerService', () => {
       ]);
     });
 
+    it('refuses arguments the action does not take and stores no run', async () => {
+      const world = createWorld();
+      world.register(chain('tool', [step('execute-tool', 'parameters')]));
+
+      await expect(
+        world.run('tool', {
+          actionType: 'get_brand_context',
+          areParametersCheckedFirst: true,
+          inputValues: { parameters: { contentType: 'song' } },
+        }),
+      ).rejects.toMatchObject({
+        message:
+          'get_brand_context did not run because its arguments are invalid. $.contentType: must be equal to one of the allowed values',
+        status: 400,
+      });
+      expectNothingStarted(world);
+
+      await world.run('tool', {
+        actionType: 'get_brand_context',
+        areParametersCheckedFirst: true,
+        inputValues: {
+          parameters: { contentType: 'post', platform: undefined },
+        },
+      });
+      expect(world.runs()).toMatchObject([{ status: 'COMPLETED' }]);
+    });
+
     it('fails with the reason a step gave and does not go on', async () => {
       const world = createWorld();
       world.register(chain('report', [step('collect'), step('write')]));

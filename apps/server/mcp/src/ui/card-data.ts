@@ -738,7 +738,7 @@ export function buildOwnCardView(
   const data = record(payload);
   // The app's own card of the same call, else its data: never the release view.
   if (hasActionCardView(name)) {
-    return buildActionCardView(name, data, actions);
+    return buildActionCardView(name, data, actions, input);
   }
   if (name === 'get_account') return buildAccountView(data);
   if (name === 'get_brands') return buildBrandsView(data);

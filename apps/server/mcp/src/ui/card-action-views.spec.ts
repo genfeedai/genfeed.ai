@@ -1,6 +1,10 @@
-import type { AgentUiAction } from '@genfeedai/contracts/interfaces';
+import type {
+  AgentUiAction,
+  AgentUiActionOf,
+} from '@genfeedai/contracts/interfaces';
 import { takeCardActions, withCardActions } from '@mcp/ui/card-action-views';
 import { buildCardView } from '@mcp/ui/card-data';
+import { toolDataText } from '@mcp/ui/card-text';
 import { describe, expect, it } from 'vitest';
 
 const project: AgentUiAction = {
@@ -416,7 +420,7 @@ describe('cards the app already builds, shown over MCP', () => {
   });
 
   describe('what worked', () => {
-    const whatWorked: AgentUiAction = {
+    const whatWorked: AgentUiActionOf<'what_worked_card'> = {
       id: 'what-worked-1',
       items: [
         {
@@ -467,7 +471,7 @@ describe('cards the app already builds, shown over MCP', () => {
           platform: 'instagram',
         },
         cover: { kind: 'video', url: 'https://cdn.genfeed.ai/reel.mp4' },
-        details: ['Your post'],
+        group: 'Your best posts, last 30 days',
         linkLabel: 'Open the post by Glow Studio on Instagram',
         text: 'Three-step skincare reel',
         url: 'https://www.instagram.com/reel/abc',
@@ -487,7 +491,7 @@ describe('cards the app already builds, shown over MCP', () => {
         },
       ]);
       expect(own.multiple).toBeUndefined();
-      expect(outlier.details).toBeUndefined();
+      expect(outlier.group).toBe('Other creators, far above their usual views');
       expect(outlier.multiple).toEqual({ tone: 'info', value: '8.4x' });
       // An outlier shows the platform's cover picture, linked and not copied.
       expect(outlier.cover).toEqual({
@@ -497,6 +501,36 @@ describe('cards the app already builds, shown over MCP', () => {
       expect(outlier.actions?.[0]).toMatchObject({
         prompt: expect.stringContaining('the outlier post out-7'),
       });
+    });
+
+    it('names whose posts they are in the text version too', () => {
+      const [own, outlier] = whatWorked.items;
+      const lines = toolDataText({}, 'get_what_worked', {
+        actions: [
+          { ...whatWorked, items: [own, { ...own, id: 'post-2' }, outlier] },
+        ],
+      }).split('\n');
+
+      const ownHeading = lines.indexOf('Your best posts, last 30 days:');
+      const others = lines.indexOf(
+        'Other creators, far above their usual views:',
+      );
+      expect(lines[ownHeading + 1]).toContain(own.title);
+      expect(lines[others + 1]).toContain(outlier.title);
+      expect(ownHeading).toBeLessThan(others);
+      expect(
+        lines.filter((line) => line.startsWith('Your best posts')),
+      ).toHaveLength(1);
+    });
+
+    it('keeps the read behind the list, so its links can be signed again', () => {
+      const input = { brandId: 'brand-1', format: 'video', periodDays: 30 };
+      const view = buildCardView('get_what_worked', {}, [whatWorked], {
+        ...input,
+        organization: 'org-b',
+      });
+
+      expect(view?.cards[0].reread).toEqual({ action: 'worked', input });
     });
 
     it('shows a real zero and leaves out a count the platform did not report', () => {

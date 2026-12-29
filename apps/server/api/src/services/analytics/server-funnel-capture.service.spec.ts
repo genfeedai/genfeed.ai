@@ -96,12 +96,13 @@ describe('ServerFunnelCaptureService (genfeedai/genfeed.ai#4969)', () => {
       });
 
       expect(postedProperties()).toEqual({
+        $groups: { organization: 'org_b' },
         $set: { is_internal: true },
         generationType: 'image',
       });
     });
 
-    it('leaves the properties untouched for an organization that is not listed', async () => {
+    it('sends the workspace, and no flag, for an organization that is not listed', async () => {
       mockConfig({ POSTHOG_INTERNAL_ORGANIZATION_IDS: 'org_a' });
 
       await service.capture({
@@ -111,7 +112,10 @@ describe('ServerFunnelCaptureService (genfeedai/genfeed.ai#4969)', () => {
         properties: { platform: 'x' },
       });
 
-      expect(postedProperties()).toEqual({ platform: 'x' });
+      expect(postedProperties()).toEqual({
+        $groups: { organization: 'org_other' },
+        platform: 'x',
+      });
     });
 
     it('does not match a partial id or flag anything when the list is unset', async () => {
@@ -121,7 +125,9 @@ describe('ServerFunnelCaptureService (genfeedai/genfeed.ai#4969)', () => {
         event: 'post_published',
         organizationId: 'org_ab',
       });
-      expect(postedProperties()).toEqual({});
+      expect(postedProperties()).toEqual({
+        $groups: { organization: 'org_ab' },
+      });
 
       vi.mocked(safeFetch).mockClear();
       mockConfig({ POSTHOG_INTERNAL_ORGANIZATION_IDS: undefined });
@@ -130,7 +136,9 @@ describe('ServerFunnelCaptureService (genfeedai/genfeed.ai#4969)', () => {
         event: 'post_published',
         organizationId: 'org_abc',
       });
-      expect(postedProperties()).toEqual({});
+      expect(postedProperties()).toEqual({
+        $groups: { organization: 'org_abc' },
+      });
     });
 
     it('keeps an existing $set when flagging an internal organization', async () => {
@@ -144,6 +152,7 @@ describe('ServerFunnelCaptureService (genfeedai/genfeed.ai#4969)', () => {
       });
 
       expect(postedProperties()).toEqual({
+        $groups: { organization: 'org_a' },
         $set: { is_internal: true, plan: 'scale' },
       });
     });

@@ -2,6 +2,7 @@ import type { ConversationComposerShellContextValue } from '@genfeedai/agent/com
 import type { SuggestedAction } from '@genfeedai/agent/models/agent-suggested-action.model';
 import { filterActionsByRole } from '@genfeedai/agent/utils/filter-actions-by-role';
 import { MemberRole } from '@genfeedai/contracts';
+import { starterThumbnail } from '@genfeedai/helpers/media/starter/starter-thumbnail.helper';
 import { PostCard } from '@ui/primitives/animated-icons/custom-lucide';
 import {
   ClipboardCheck,
@@ -23,6 +24,7 @@ export function createLibraryDockSuggestions(): SuggestedAction[] {
       label: 'Find an asset',
       description: 'Search your library',
       prompt: 'Help me find an asset in this library for my next post.',
+      thumbnailUrl: starterThumbnail('agent', 'search'),
     },
     {
       id: 'library-organize',
@@ -32,6 +34,7 @@ export function createLibraryDockSuggestions(): SuggestedAction[] {
       description: 'Group related assets',
       prompt:
         'Review this library and suggest how to group related assets. Show me the proposed changes before applying them.',
+      thumbnailUrl: starterThumbnail('agent', 'organize'),
     },
     {
       id: 'library-post',
@@ -41,6 +44,7 @@ export function createLibraryDockSuggestions(): SuggestedAction[] {
       description: 'Start from your library',
       prompt:
         'Help me draft a post using a suitable asset from this library and the brand voice.',
+      thumbnailUrl: starterThumbnail('agent', 'write'),
     },
     {
       id: 'library-review',
@@ -49,6 +53,7 @@ export function createLibraryDockSuggestions(): SuggestedAction[] {
       description: 'Choose what to use next',
       prompt:
         'Review recent assets in this library and recommend what to use next.',
+      thumbnailUrl: starterThumbnail('agent', 'review'),
     },
   ];
 }
@@ -84,6 +89,7 @@ export function resolveAgentDockSuggestions(
           ? 'Use your selected records'
           : 'Start from your selection',
         prompt: `Draft ${isMultiple ? 'posts' : 'a post'} using ${subject} and the brand voice.`,
+        thumbnailUrl: starterThumbnail('agent', 'write'),
       },
       {
         id: 'selection-review',
@@ -91,6 +97,7 @@ export function resolveAgentDockSuggestions(
         label: 'Review selection',
         description: 'Get a second opinion',
         prompt: `Review ${subject} and recommend concrete improvements.`,
+        thumbnailUrl: starterThumbnail('agent', 'review'),
       },
       hasOnlyMedia && !isMultiple
         ? {
@@ -101,6 +108,7 @@ export function resolveAgentDockSuggestions(
             description: 'For your selected asset',
             prompt:
               'Write a caption for the selected asset using its content and the brand voice.',
+            thumbnailUrl: starterThumbnail('agent', 'write'),
           }
         : {
             id: 'selection-variations',
@@ -109,6 +117,7 @@ export function resolveAgentDockSuggestions(
             label: 'Create variations',
             description: 'Explore another direction',
             prompt: `Suggest variations of ${subject} that preserve the brand voice.`,
+            thumbnailUrl: starterThumbnail('agent', 'variations'),
           },
       {
         id: 'selection-organize',
@@ -117,6 +126,7 @@ export function resolveAgentDockSuggestions(
         label: 'Organize selection',
         description: 'Group related content',
         prompt: `Suggest how to organize ${subject}. Show me the proposed changes before applying them.`,
+        thumbnailUrl: starterThumbnail('agent', 'organize'),
       },
     ],
     role,

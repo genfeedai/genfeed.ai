@@ -161,6 +161,9 @@ function createSignupProvisioningHarness() {
     {
       findSignupNetwork: vi.fn().mockResolvedValue(null),
     } as unknown as import('@api/collections/users/services/users.service').UsersService,
+    {
+      capture: async () => undefined,
+    } as unknown as import('@api/services/analytics/server-funnel-capture.service').ServerFunnelCaptureService,
   );
 
   const sessionCreated = vi.fn(async (event: { userId: string }) => {

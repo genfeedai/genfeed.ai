@@ -59,6 +59,12 @@ export type SystemWorkflowGraphDefinition = SystemWorkflowGraphMetadata & {
 };
 
 export type RunSystemWorkflowInput = {
+  /**
+   * The workflow is the one action `actionType`, and `inputValues.parameters`
+   * are its arguments as a caller wrote them. Arguments its contract refuses
+   * are the caller's mistake: throw a 400 and store no failed run.
+   */
+  areParametersCheckedFirst?: true;
   actionType: string;
   canonicalId: string;
   idempotencyKey?: string;

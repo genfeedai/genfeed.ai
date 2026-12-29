@@ -19,6 +19,15 @@ export function toOnboardingLink(input: string): string {
   return handle ? `https://x.com/${handle[1]}` : value;
 }
 
+const X_ACCOUNT_PATTERN =
+  /^(?:(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter)\.com\/)?@?([a-z0-9_]{1,15})(?:[/?#].*)?$/i;
+
+/** The `@handle` in what a member typed for X: with or without `@`, or a profile link. */
+export function toXHandle(input: string): string | null {
+  const handle = X_ACCOUNT_PATTERN.exec(input.trim())?.[1];
+  return handle ? `@${handle}` : null;
+}
+
 const HOSTNAME_PATTERN =
   /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/i;
 

@@ -26,6 +26,7 @@ test.describe('Expert Path Onboarding', () => {
     const expert = new ExpertOnboardingPage(expertOnboardingPage);
 
     // A work-email domain prefills the link; generation waits for confirmation.
+    await expertOnboardingPage.getByTestId('onboarding-start-website').click();
     await expect(
       expertOnboardingPage.getByRole('textbox', {
         name: 'Website or social profile',

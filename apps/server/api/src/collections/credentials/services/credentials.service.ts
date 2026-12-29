@@ -31,6 +31,7 @@ import {
 import { patchCredentialIfUnchanged } from '@api/collections/credentials/utils/credential-conditional-patch.util';
 import {
   accountlessConnectionData,
+  canRestartSignIn,
   hashOAuthRequestToken,
   requireCredentialRelationId,
   retireStalePendingCredentials,
@@ -657,13 +658,14 @@ export class CredentialsService
         platform,
         userId: credentialUserId,
       });
-      if (existing && !existing.isConnected) {
+      if (existing && canRestartSignIn(existing)) {
         await this.patch(existing.id, {
           ...fields,
+          isConnected: false,
           oauthState: state,
         });
         return {
-          credential: { ...existing, oauthState: state },
+          credential: { ...existing, isConnected: false, oauthState: state },
           state,
         };
       }

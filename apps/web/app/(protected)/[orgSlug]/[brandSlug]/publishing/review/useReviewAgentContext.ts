@@ -1,5 +1,6 @@
 import { useAgentDraftContext } from '@genfeedai/agent';
 import type { ITurboRunItem } from '@genfeedai/contracts/interfaces';
+import { starterThumbnail } from '@genfeedai/helpers/media/starter/starter-thumbnail.helper';
 import { ClipboardCheck, Pencil, SquarePen, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { createElement, useMemo } from 'react';
@@ -25,16 +26,19 @@ export function useReviewAgentContext(item: ITurboRunItem | null): void {
               icon: createElement(ClipboardCheck, { className: ICON_CLASS }),
               label: translate('decision.approve'),
               prompt: translate('context.approvePrompt', decision),
+              thumbnailUrl: starterThumbnail('agent', 'ready-check'),
             },
             {
               icon: createElement(SquarePen, { className: ICON_CLASS }),
               label: translate('decision.requestChanges'),
               prompt: translate('context.changesPrompt', decision),
+              thumbnailUrl: starterThumbnail('agent', 'edit'),
             },
             {
               icon: createElement(X, { className: ICON_CLASS }),
               label: translate('decision.reject'),
               prompt: translate('context.rejectPrompt', decision),
+              thumbnailUrl: starterThumbnail('agent', 'compare'),
             },
           ]
         : []),
@@ -45,6 +49,7 @@ export function useReviewAgentContext(item: ITurboRunItem | null): void {
           caption: text || translate('context.emptyCaption'),
           id: item.id,
         }),
+        thumbnailUrl: starterThumbnail('agent', 'write'),
       },
     ];
   }, [item, text, title, translate]);

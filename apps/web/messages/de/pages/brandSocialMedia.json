@@ -134,6 +134,7 @@
     "accountSettings": "Kontoeinstellungen",
     "copyDiagnostics": "Diagnose kopieren",
     "couldNotBeLoaded": "Dieses Konto konnte nicht geprüft werden. Lade die Seite neu, um es erneut zu versuchen.",
+    "noScheduling": "Verbunden. Genfeed plant auf dieser Plattform keine Beiträge.",
     "readyToPublish": "Bereit zum Veröffentlichen.",
     "status": {
       "ready": "Bereit",

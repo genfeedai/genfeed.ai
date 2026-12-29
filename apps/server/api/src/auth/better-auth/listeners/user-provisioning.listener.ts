@@ -3,9 +3,11 @@ import { UserSetupService } from '@api/collections/users/services/user-setup.ser
 import { UsersService } from '@api/collections/users/services/users.service';
 import { formatSignupLocation } from '@api/collections/users/utils/signup-location-label.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import { ServerFunnelCaptureService } from '@api/services/analytics/server-funnel-capture.service';
 import { LifecycleEmailService } from '@api/services/lifecycle-emails/lifecycle-email.service';
 import { SignupPrefillWorkflowService } from '@api/services/signup-prefill/signup-prefill-workflow.service';
 import { isSelfHostedDeployment } from '@genfeedai/config';
+import { ACCOUNT_CREATED_EVENT } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -49,6 +51,7 @@ export class UserProvisioningListener {
     private readonly activityRecorder: ActivityRecorderService,
     private readonly logger: LoggerService,
     private readonly usersService: UsersService,
+    private readonly funnel: ServerFunnelCaptureService,
   ) {}
 
   @OnEvent(BETTER_AUTH_USER_CREATED_EVENT)
@@ -67,6 +70,7 @@ export class UserProvisioningListener {
       await this.scheduleLifecycleEmails(event.userId);
       this.scheduleBrandPrefill(event, setupResult);
       this.notifyOperatorOfNewUser(event, setupResult);
+      this.reportNewAccount(event.userId, setupResult);
     } catch (error: unknown) {
       // Never fail sign-in on a provisioning hiccup — initializeUserResources is
       // idempotent, so a later request can complete it. Log loudly for ops.
@@ -135,6 +139,16 @@ export class UserProvisioningListener {
           userId: event.userId,
         });
       });
+  }
+
+  /** Runs once per created account, see {@link notifyOperatorOfNewUser}. */
+  private reportNewAccount(userId: string, setupResult: UserSetupResult): void {
+    const organizationId = setupResult.organization?.id;
+    void this.funnel.capture({
+      distinctId: userId,
+      event: ACCOUNT_CREATED_EVENT,
+      ...(organizationId ? { organizationId: String(organizationId) } : {}),
+    });
   }
 
   private async scheduleLifecycleEmails(userId: string): Promise<void> {

@@ -1536,6 +1536,26 @@ describe('AgentToolExecutorService', () => {
     expect(systemWorkflowRunner.runWorkflow).toHaveBeenCalled();
   });
 
+  it('asks for the copy a media kind needs, and has the runner check arguments before storing a run', async () => {
+    const { service, systemWorkflowRunner } = createService();
+
+    await service.executeTool(
+      'get_brand_context',
+      { contentType: 'video' },
+      { organizationId: testId('org'), userId: testId('user') },
+    );
+
+    expect(systemWorkflowRunner.runWorkflow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actionType: 'get_brand_context',
+        areParametersCheckedFirst: true,
+        inputValues: expect.objectContaining({
+          parameters: expect.objectContaining({ contentType: 'video-script' }),
+        }),
+      }),
+    );
+  });
+
   it('enforces an explicit generation mode over the model tool arguments', async () => {
     const { service } = createService();
 

@@ -31,6 +31,7 @@ import { PostList } from '@mcp/ui/card-post-list';
 import { ReplyHint, useReplyMode } from '@mcp/ui/card-replies';
 import { replyFor } from '@mcp/ui/card-tool-calls';
 import { record, safeUrl, trustedImageUrl } from '@mcp/ui/card-urls';
+import { rereadPosts } from '@mcp/ui/use-card-media';
 import Card from '@ui/card/Card';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
@@ -384,6 +385,7 @@ export function SummaryCard({
             origins={bridge.origins}
             posts={item.posts}
             onResize={bridge.resize}
+            onReread={item.reread ? () => rereadPosts(bridge, item) : undefined}
             renderLink={(url, label) => (
               <IconAction
                 bridge={bridge}

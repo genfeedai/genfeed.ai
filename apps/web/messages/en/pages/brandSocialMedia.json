@@ -134,6 +134,7 @@
     "accountSettings": "Account settings",
     "copyDiagnostics": "Copy diagnostics",
     "couldNotBeLoaded": "This account could not be checked. Reload the page to try again.",
+    "noScheduling": "Connected. Genfeed does not schedule posts to this platform.",
     "readyToPublish": "Ready to publish.",
     "status": {
       "ready": "Ready",
