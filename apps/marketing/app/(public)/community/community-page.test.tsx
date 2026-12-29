@@ -164,6 +164,24 @@ describe('community page', () => {
     expect(sizes()).toEqual([wide, narrow, narrow]);
   });
 
+  it('keeps the upper part of a featured clip, where faces are, when it crops', async () => {
+    const clip = post('clip', 'shayla', 9);
+    clip.ingredients = [
+      {
+        ...clip.ingredients[0],
+        category: 'VIDEO',
+        ingredientUrl: 'https://cdn.example.com/clip.mp4',
+      },
+    ];
+    findPublicPostsPage.mockResolvedValue(page([clip]));
+
+    await renderPage();
+
+    expect(
+      screen.getByRole('region', { name: 'Highlights' }).querySelector('video'),
+    ).toHaveClass('object-cover', 'object-[50%_25%]');
+  });
+
   it('leads with the video an operator featured, linked to its creator', async () => {
     findPublicVideosPage.mockImplementation(
       async (query?: { isHighlighted?: string }) =>
