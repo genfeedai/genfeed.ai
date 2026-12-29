@@ -169,11 +169,11 @@ export function editStoryboardPlan(
 function assertStoryboardComplete(plan: StoryboardPlan): void {
   if (
     plan.runtimeBudgetSeconds === null ||
-    plan.shots.length < 2 ||
+    plan.shots.length < 1 ||
     plan.shots.some((shot) => !shot.action || shot.durationSeconds === null)
   )
     throw new ConflictException(
-      'Choose a runtime and complete 2–12 shots before approval or generation.',
+      'Choose a runtime and complete 1–12 shots before approval or generation.',
     );
 }
 
