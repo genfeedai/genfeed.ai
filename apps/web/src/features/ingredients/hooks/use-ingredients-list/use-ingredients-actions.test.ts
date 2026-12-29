@@ -442,6 +442,19 @@ describe('useIngredientsActions', () => {
       expect(sidebarUpdates).toEqual([COUNTS_ONLY]);
     });
 
+    it('mentions no failure when everything was deleted', async () => {
+      const page = renderLibrary();
+      page.select('ing-1');
+
+      await page.run((actions) => actions.handleBulkDelete());
+      await page.confirm();
+
+      expect(world.trash).toEqual(['ing-1']);
+      expect(page.messages).toEqual([
+        ['success', 'Successfully deleted 1 ingredient(s)'],
+      ]);
+    });
+
     it('restores it from Trash, keeping what could not be restored', async () => {
       world.protectedIds = ['older'];
       const page = renderLibrary();

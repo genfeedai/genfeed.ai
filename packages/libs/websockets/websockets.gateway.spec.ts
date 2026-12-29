@@ -343,6 +343,12 @@ describe('WebSocketGateway connection limits', () => {
 
     expect(await isAccepted('203.0.113.9')).toBe(false);
     expect(await isAccepted('203.0.113.10')).toBe(true);
+    // The refused socket is never recorded as a connected member.
+    expect(
+      linesAt('log').filter(({ args }) =>
+        String(args[0]).endsWith('connected for user user-a'),
+      ),
+    ).toHaveLength(MAX_CONNECTIONS_PER_ADDRESS + 1);
 
     atCap[0]?.socket.close();
     await vi.waitFor(async () =>
