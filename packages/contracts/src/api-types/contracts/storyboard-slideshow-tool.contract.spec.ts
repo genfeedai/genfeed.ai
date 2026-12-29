@@ -64,6 +64,19 @@ describe('storyboard slideshow plan', () => {
 });
 
 describe('storyboard slideshow tool schemas', () => {
+  it('drafts a plan without a shot count, which only a shot-by-shot video has', () => {
+    const draft = {
+      action: 'draft_plan',
+      brandId: 'brand-1',
+      expectedRevision: 1,
+      runId: 'run-1',
+    };
+    expect(storyboardSlideshowToolSchema.safeParse(draft).success).toBe(true);
+    expect(
+      storyboardSlideshowToolSchema.safeParse({ ...draft, shotCount: 1 }).success,
+    ).toBe(false);
+  });
+
   it('accepts a create with style references and cast', () => {
     expect(
       storyboardSlideshowToolSchema.safeParse({
