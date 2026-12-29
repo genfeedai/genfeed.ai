@@ -30,6 +30,7 @@ import {
   type OnboardingBrandInterviewField,
 } from '@genfeedai/contracts/constants';
 import type { SignupPrefillSummary } from '@genfeedai/contracts/interfaces';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { formatPrice } from '@genfeedai/pricing';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
@@ -57,7 +58,6 @@ import type { PlanChoice } from '@/features/onboarding/props/plan-choice.props';
 import { captureOnboardingStep } from '@/lib/onboarding/onboarding-step-analytics';
 import ConnectLink from './connect-link';
 import ContextForm from './context-form';
-import DesktopStep from './desktop-step';
 import {
   isBrandDescription,
   isValidOnboardingLink,
@@ -69,6 +69,7 @@ import OnboardingChannelsTurn from './onboarding-channels-turn';
 import OnboardingComposer from './onboarding-composer';
 import OnboardingDraftsTurn from './onboarding-drafts-turn';
 import OnboardingInterviewTurn from './onboarding-interview-turn';
+import OnboardingPublishTurn from './onboarding-publish-turn';
 import OnboardingStartExamples from './onboarding-start-examples';
 import OnboardingTopbar from './onboarding-topbar';
 import OnboardingTrialTurn from './onboarding-trial-turn';
@@ -116,7 +117,6 @@ export default function FirstDraftsOnboarding() {
   const phase = state.phase;
   const isPaid = state.isPaid;
   const hasTrial = state.stepIds.includes('trial');
-  const isLastStep = state.stepIndex === state.stepIds.length - 1;
   const isInterviewActive = phase === 'interview' && Boolean(brandId);
   const typedAnswer = state.url.trim();
   // Empty when the member described the brand instead of naming a page.
@@ -172,20 +172,14 @@ export default function FirstDraftsOnboarding() {
     phase === 'trial' ||
     phase === 'review' ||
     phase === 'channels' ||
-    phase === 'desktop';
-
-  const campaignImageUrls = [
-    ...(result?.imageUrl ? [result.imageUrl] : []),
-    ...(result?.campaignImages ?? []).flatMap((image) =>
-      image.url ? [image.url] : [],
-    ),
-  ];
+    phase === 'publish';
 
   const transcriptScrollKey = [
     phase,
     state.isScanning ? '1' : '0',
     state.workingStep,
-    result?.drafts.length ?? 0,
+    // A late post must not pull the member off the last step.
+    phase === 'publish' ? '' : (result?.drafts.length ?? 0),
     Object.keys(state.interviewAnswers).length,
     threadNotices.length,
   ].join(':');
@@ -207,17 +201,14 @@ export default function FirstDraftsOnboarding() {
         ? state.onCancelRedo
         : phase === 'trial' ||
             phase === 'channels' ||
-            phase === 'desktop' ||
+            phase === 'publish' ||
             (phase === 'review' && !hasTrial)
           ? () => state.onBack()
           : null;
 
-  const canSkipChannels =
-    phase === 'channels' && connectedCount === 0 && !isLastStep;
+  const canSkipChannels = phase === 'channels' && connectedCount === 0;
   const canContinueChannels =
-    Boolean(result) &&
-    phase === 'channels' &&
-    (connectedCount > 0 || isLastStep);
+    Boolean(result) && phase === 'channels' && connectedCount > 0;
 
   const startCheckout = async () => {
     setIsStartingCheckout(true);
@@ -449,7 +440,7 @@ export default function FirstDraftsOnboarding() {
       phase === 'trial' ||
       phase === 'review' ||
       phase === 'channels' ||
-      phase === 'desktop');
+      phase === 'publish');
 
   const showInterviewTurn = state.isInterview || phase === 'interview';
 
@@ -464,10 +455,10 @@ export default function FirstDraftsOnboarding() {
     phase === 'working' ||
     phase === 'review' ||
     phase === 'channels' ||
-    phase === 'desktop';
+    phase === 'publish';
 
-  const showChannelsTurn = phase === 'channels' || phase === 'desktop';
-  const showDesktopTurn = phase === 'desktop' && Boolean(result);
+  const showChannelsTurn = phase === 'channels' || phase === 'publish';
+  const showPublishTurn = phase === 'publish';
 
   // Nothing has been answered yet, so there is no conversation to show.
   const isStart =
@@ -490,7 +481,7 @@ export default function FirstDraftsOnboarding() {
       }
       isSubmitDisabled={
         phase === 'channels' ||
-        phase === 'desktop' ||
+        phase === 'publish' ||
         phase === 'working' ||
         (phase === 'review' && (state.isPaymentPending || !result))
       }
@@ -564,7 +555,12 @@ export default function FirstDraftsOnboarding() {
             <>
               <main
                 aria-label={t('conversation.threadLabel')}
-                className={`${AGENT_CONVERSATION_SCROLL_CLASS} pt-6`}
+                className={cn(
+                  AGENT_CONVERSATION_SCROLL_CLASS,
+                  'pt-6',
+                  // Pictures still loading above must not push the last step away.
+                  showPublishTurn && '[overflow-anchor:auto]',
+                )}
                 ref={syncTranscriptScroll}
               >
                 <div
@@ -881,7 +877,6 @@ export default function FirstDraftsOnboarding() {
                       hasTrial={hasTrial}
                       isContinuing={state.isContinuing}
                       isGenerating={state.isGenerating}
-                      isLastStep={isLastStep}
                       isPaymentPending={state.isPaymentPending}
                       maxRounds={state.maxRounds}
                       onAdvance={() => state.onAdvance()}
@@ -908,7 +903,6 @@ export default function FirstDraftsOnboarding() {
                       canSkip={canSkipChannels}
                       isActive={phase === 'channels'}
                       isContinuing={state.isContinuing}
-                      isLastStep={isLastStep}
                       isStartingCheckout={isStartingCheckout}
                       onAdvance={
                         connectedCount > 0 ? state.onAdvance : state.onSkipStep
@@ -917,28 +911,17 @@ export default function FirstDraftsOnboarding() {
                     />
                   ) : null}
 
-                  {/* Turn 5: Mac Desktop download handoff inline */}
-                  {showDesktopTurn ? (
-                    <div className="flex flex-col gap-4">
-                      <DesktopStep
-                        brandName={brandName}
-                        imageUrls={campaignImageUrls}
-                      />
-                      <div
-                        aria-label={t('actions.label')}
-                        className="flex items-center justify-end"
-                        role="toolbar"
-                      >
-                        <Button
-                          isLoading={state.isContinuing}
-                          onClick={() => state.onAdvance()}
-                          withWrapper={false}
-                        >
-                          {t('actions.finish')}
-                          <ArrowRight aria-hidden="true" className="size-4" />
-                        </Button>
-                      </div>
-                    </div>
+                  {/* Turn 5: publish or schedule the first posts */}
+                  {showPublishTurn && result && brandId ? (
+                    <OnboardingPublishTurn
+                      brandId={brandId}
+                      drafts={state.keptDrafts}
+                      isContinuing={state.isContinuing}
+                      onFinish={(hasSent) =>
+                        hasSent ? state.onAdvance() : state.onSkipStep()
+                      }
+                      result={result}
+                    />
                   ) : null}
 
                   {errorMessage}

@@ -16,7 +16,7 @@ const STEP_ORDER: readonly OnboardingAnalyticsStep[] = [
   'working',
   'review',
   'channels',
-  'desktop',
+  'publish',
 ];
 
 export function captureOnboardingStep(

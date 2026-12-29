@@ -261,7 +261,6 @@
       "continue": "No pudimos terminar la configuración. Comprueba tu conexión e inténtalo de nuevo.",
       "retry": "Reintentar",
       "connect": "No pudimos iniciar la conexión. Inténtalo de nuevo.",
-      "schedule": "No pudimos programar algunas publicaciones. Inténtalo de nuevo o termina en tu espacio de trabajo.",
       "recovery": "No pudimos recuperar la ejecución completa. Tu contenido guardado no se volverá a generar.",
       "feedback": "No pudimos guardar tu elección. Inténtalo de nuevo.",
       "mediaRetry": "No pudimos crear el medio. Tus borradores están guardados. Inténtalo de nuevo.",
@@ -279,27 +278,12 @@
       "kept": "Conservado",
       "undo": "Deshacer"
     },
-    "schedule": {
-      "title": "Conectar y programar",
-      "description": "Conecta las cuentas de las publicaciones que quieras usar. Las programamos para los próximos días. Puedes cambiarlo todo más tarde.",
-      "connect": "Conectar {platform}",
-      "when": "Se publica {date}",
-      "submit": "Programar {count, plural, one {# publicación} other {# publicaciones}}",
-      "skip": "Omitir",
-      "finish": "Ir a mi espacio de trabajo",
-      "state": {
-        "ready": "Cuenta conectada",
-        "scheduled": "Programada",
-        "failed": "No se pudo programar",
-        "unsupported": "Créala en tu espacio de trabajo"
-      }
-    },
     "steps": {
       "brand": "Tu marca",
       "trial": "Empieza tu prueba",
       "posts": "Tus primeras publicaciones",
       "channels": "Conectar tus canales",
-      "desktop": "Descarga la app de escritorio"
+      "publish": "Publica tus posts"
     },
     "actions": {
       "label": "Acciones de la introducción",
@@ -318,7 +302,8 @@
     "connections": {
       "connected": "Conectado",
       "connect": "Conectar",
-      "connectedLabel": "{platform} conectado"
+      "connectedLabel": "{platform} conectado",
+      "connectPlatform": "Conectar {platform}"
     },
     "progress": "Progreso de la introducción",
     "gettingStarted": "Primeros pasos",
@@ -345,36 +330,29 @@
       "kitRead": "Leído desde {link}",
       "kitManual": "Creado a partir de tus respuestas"
     },
-    "desktop": {
-      "title": "Descarga la app de escritorio",
-      "description": "En Genfeed Desktop tu agente crea el contenido. Tu marca y las publicaciones que acabas de revisar te esperan allí.",
-      "download": "Descargar para Mac",
-      "learnMore": "Más información",
-      "preview": {
-        "label": "Genfeed Desktop en la pantalla Agent, trabajando en una campaña para {brand}",
-        "app": "Genfeed",
-        "agent": "Agent",
-        "threads": "Hilos",
-        "working": "En curso · 1",
-        "runningThread": "Reel de tu primera publicación",
-        "earlier": "Antes · 1",
-        "doneThread": "Tu primera campaña",
-        "tools": "Herramientas",
-        "request": "Haz un Reel con la publicación de Instagram.",
-        "version": "Versión {number}",
-        "completed": "LISTO",
-        "chosen": "ELEGIDO",
-        "use": "Usar {version}",
-        "generateMore": "Generar 3 más",
-        "storyboard": "Abrir en el storyboard",
-        "onComputer": "En este ordenador · terminando la versión 2",
-        "captionsStep": "Incrustar subtítulos con la fuente de la marca",
-        "captionsTool": "ffmpeg",
-        "exportStep": "Exportar 1080 × 1920",
-        "processing": "EN CURSO",
-        "waiting": "EN ESPERA",
-        "composer": "Pide al agente que cree algo"
-      }
+    "publish": {
+      "title": "Tus primeras publicaciones están listas",
+      "description": "Publica una ahora, elige una hora o déjalas como borradores. Nada sale sin tu clic.",
+      "empty": "No conservaste ninguna de estas publicaciones. Vuelve para elegir una, o termina y escribe otras en tu espacio de trabajo.",
+      "channel": {
+        "missing": "No conectado",
+        "ready": "Conectado",
+        "reconnect": "Vuelve a conectar para publicar",
+        "several": "Hay varias cuentas. Elige una en la publicación, en tu espacio de trabajo."
+      },
+      "now": "Publicar ahora",
+      "nowOn": "Publicar ahora en {platform}",
+      "schedule": "Programar",
+      "scheduleOn": "Programar para {platform}",
+      "confirmSchedule": "Programar publicación",
+      "cancel": "Cancelar",
+      "publishing": "Publicando…",
+      "published": "Publicada",
+      "scheduledFor": "Sale el {date}",
+      "failed": "Esta publicación no salió. Inténtalo de nuevo.",
+      "requestFailed": "No pudimos conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.",
+      "loadFailed": "No pudimos cargar tus publicaciones. Están guardadas.",
+      "view": "Ver en {platform}"
     },
     "agents": {
       "title": "¿Dónde trabajas?",
