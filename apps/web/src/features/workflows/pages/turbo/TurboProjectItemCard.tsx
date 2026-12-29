@@ -1,5 +1,6 @@
 'use client';
 
+import { useCanApprovePosts } from '@genfeedai/contexts/user/use-can-approve-posts/use-can-approve-posts';
 import {
   ButtonVariant,
   formatEnumLabel,
@@ -34,6 +35,8 @@ export default function TurboProjectItemCard({
   onReview,
 }: TurboProjectItemCardProps) {
   const t = useTranslations('pages.turboProjects');
+  const translateApproval = useTranslations('common.postApproval');
+  const canApprove = useCanApprovePosts();
   const ingredientId = item.outputIngredientId ?? item.inputIngredientId;
   // The item's media reads through React Query, so reopening a project paints
   // each card's preview at once. A missing preview is optional: a failed read
@@ -59,6 +62,8 @@ export default function TurboProjectItemCard({
     !item.scheduledAt &&
     (item.status === TurboProjectItemStatus.READY ||
       item.status === TurboProjectItemStatus.APPROVED);
+  const isApprovable =
+    reviewable && item.status !== TurboProjectItemStatus.APPROVED;
   return (
     <Card data-testid={`turbo-project-item-${item.id}`}>
       {media?.ingredientUrl &&
@@ -101,14 +106,22 @@ export default function TurboProjectItemCard({
         onChange={(event) => onCaption(event.target.value)}
         maxLength={5000}
       />
+      {isApprovable && !canApprove ? (
+        <InlineMessage size="xs" tone="muted">
+          {translateApproval('approverOnly')}
+        </InlineMessage>
+      ) : null}
       <CollectionItemActions
         primary={
           item.status === TurboProjectItemStatus.FAILED ? (
             <Button isDisabled={disabled} onClick={onRetry}>
               {t('retryItem')}
             </Button>
-          ) : reviewable && item.status !== TurboProjectItemStatus.APPROVED ? (
-            <Button isDisabled={disabled} onClick={() => onReview('approved')}>
+          ) : isApprovable ? (
+            <Button
+              isDisabled={disabled || !canApprove}
+              onClick={() => onReview('approved')}
+            >
               {t('approve')}
             </Button>
           ) : undefined

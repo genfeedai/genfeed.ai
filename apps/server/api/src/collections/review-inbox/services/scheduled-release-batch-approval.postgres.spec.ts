@@ -110,6 +110,7 @@ describe.skipIf(!connectionString)(
         { id: userId, userId, organizationId, brandId: 'brand-1' },
         {
           brandIds: undefined,
+          canApprovePosts: true,
           canResolveMcpApprovals: true,
           canResolveWorkflowGates: true,
         },

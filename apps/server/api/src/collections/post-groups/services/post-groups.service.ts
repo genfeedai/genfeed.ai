@@ -36,6 +36,7 @@ import {
   assertNoOpenApproval,
   assertNotAwaitingReview,
   isFailedReschedule,
+  readApprovalState,
 } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
 import {
   applyReleaseTargetUpdates,
@@ -688,6 +689,20 @@ export class PostGroupsService {
         tx,
         organizationId,
         releaseId,
+      );
+      await this.publishApprovalsService.assertMayCloseOpenReview(
+        {
+          actorUserId: userId,
+          organizationId,
+          posts: await readApprovalState(
+            tx,
+            organizationId,
+            targets.filter((target) =>
+              GROUP_ACTION_STATES.has(target.targetExecutionState),
+            ),
+          ),
+        },
+        tx,
       );
 
       /**

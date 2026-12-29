@@ -1,10 +1,15 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { assertMayApprovePosts } from '@api/publish-approvals/publish-approval-permission';
 import { AutonomousPublishPolicyService } from '@api/services/autonomous-publishing/autonomous-publish-policy.service';
 import { buildAgentReviewActivity } from '@api/services/notifications/workflow-notifications/workflow-outcome-activity';
 import type { TurboRunItemFull } from '@api/services/turbo-run/turbo-run.types';
 import { TurboRunReviewService } from '@api/services/turbo-run/turbo-run-review.service';
 import {
+  ActionOrigin,
   AgentPublishDecision,
+  ApiKeyScope,
   ContentFormat,
+  MemberRole,
   PersistedReviewDecision,
   ReviewDecision,
   TargetExecutionState,
@@ -113,7 +118,33 @@ function fixture() {
       return result;
     },
   };
+  const people = {
+    keyScopes: [] as string[],
+    role: MemberRole.CREATOR as MemberRole,
+  };
   const approvals = {
+    // The real rule, on one member and one API key.
+    assertMayApprovePosts: (actor: {
+      actorUserId: string;
+      organizationId: string;
+    }) =>
+      assertMayApprovePosts(
+        {
+          apiKey: { findFirst: async () => ({ scopes: people.keyScopes }) },
+          member: {
+            findFirst: async ({
+              where,
+            }: {
+              where: { role: { key: { in: string[] } } };
+            }) =>
+              where.role.key.in.includes(people.role)
+                ? { id: 'member-1' }
+                : null,
+          },
+          organization: { findFirst: async () => null },
+        } as unknown as Parameters<typeof assertMayApprovePosts>[0],
+        actor,
+      ),
     createForCurrentPost: vi.fn(async () => ({
       id: 'grant-1',
       artifactVersionPinId: 'pin-1',
@@ -182,6 +213,7 @@ function fixture() {
       turboRunUpdatedAt = new Date('2026-09-27T00:00:00Z');
     },
     tx,
+    people,
     approvals,
     lifecycle,
     policy,
@@ -189,6 +221,51 @@ function fixture() {
     current: () => ({ item, post }),
   };
 }
+
+describe('who may approve in Approvals', () => {
+  const approve = (f: ReturnType<typeof fixture>) =>
+    f.service.approveItems('run-1', ['item-1'], 'org-1', 'user-1');
+  const throughKey = (f: ReturnType<typeof fixture>, scope: ApiKeyScope) => {
+    f.people.keyScopes = [scope];
+    return runWithActionOrigin(
+      { actorUserId: 'user-1', apiKeyId: 'key-1', origin: ActionOrigin.API },
+      () => approve(f),
+    );
+  };
+
+  it.each([MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR])(
+    'approves for role %s',
+    async (role) => {
+      const f = fixture();
+      f.people.role = role;
+      await approve(f);
+      expect(f.current().item.reviewDecision).toBe(ReviewDecision.APPROVED);
+    },
+  );
+
+  it.each([MemberRole.USER, MemberRole.ANALYTICS, MemberRole.SUPPORT])(
+    'refuses role %s and leaves the post waiting',
+    async (role) => {
+      const f = fixture();
+      f.people.role = role;
+      await expect(approve(f)).rejects.toThrow(
+        'Your role cannot approve posts',
+      );
+      expect(f.current().item.reviewDecision).toBe(ReviewDecision.UNSET);
+      expect(f.approvals.createForCurrentPost).not.toHaveBeenCalled();
+    },
+  );
+
+  it('takes an API key only when it may approve', async () => {
+    const f = fixture();
+    await expect(throughKey(f, ApiKeyScope.POSTS_PUBLISH)).rejects.toThrow(
+      'this API key may not approve posts',
+    );
+    expect(f.current().item.reviewDecision).toBe(ReviewDecision.UNSET);
+    await throughKey(f, ApiKeyScope.POSTS_APPROVE);
+    expect(f.current().item.reviewDecision).toBe(ReviewDecision.APPROVED);
+  });
+});
 
 describe('Autonomous review transaction boundary', () => {
   it('applies rewrites as edits, invalidates approval, and leaves publication in draft', async () => {
@@ -450,8 +527,16 @@ describe('Autonomous review transaction boundary', () => {
   });
   it('approval winning the lock prevents expiry and repeated approval cannot mint another grant', async () => {
     const f = fixture();
+    const approval = f.service.approveItems(
+      'run-1',
+      ['item-1'],
+      'org-1',
+      'user-1',
+    );
+    // The role is read first, so expiry may start only once approval has the lock.
+    await vi.waitFor(() => expect(f.calls).toContain('lock'));
     await Promise.all([
-      f.service.approveItems('run-1', ['item-1'], 'org-1', 'user-1'),
+      approval,
       f.service.expireAutonomousReviewTurboRun('run-1', 'org-1'),
     ]);
     await f.service.approveItems('run-1', ['item-1'], 'org-1', 'user-1');

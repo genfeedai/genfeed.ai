@@ -28,8 +28,12 @@ import {
   ActionOrigin,
   MCP_ACTION_ORIGIN_PROOF_HEADER,
   MemberRole,
+  PUBLISH_APPROVER_ROLES,
 } from '@genfeedai/contracts';
-import type { JsonApiSingleResponse } from '@genfeedai/contracts/interfaces';
+import {
+  type JsonApiSingleResponse,
+  SCHEDULED_RELEASE_TOOL_NAME,
+} from '@genfeedai/contracts/interfaces';
 import { type McpApproval, McpApprovalStatus } from '@genfeedai/prisma';
 import {
   McpApprovalPricingSerializer,
@@ -216,11 +220,12 @@ export class McpApprovalsController {
   @RequiredScopes(...API_KEY_MCP_ACTION_SCOPES)
   @HttpCode(HttpStatus.OK)
   @UseGuards(RolesGuard)
-  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
+  @RolesDecorator(...PUBLISH_APPROVER_ROLES)
   @ApiOperation({ summary: 'Resolve (approve or decline) an MCP approval' })
   @ApiResponse({ description: 'Approval resolved', status: HttpStatus.OK })
   async resolve(
     @CurrentUser() user: User,
+    @Req() request: Request,
     @Param('id') id: string,
     @Body() dto: ResolveMcpApprovalDto,
   ): Promise<{ data: McpApprovalResponse }> {
@@ -233,6 +238,17 @@ export class McpApprovalsController {
       );
     }
     const metadata = user;
+    const approval = await this.service.findOwned(id, user.organizationId);
+    // A creator may approve posts to schedule; every other agent action, such
+    // as one that spends credits, stays with owners and admins.
+    if (
+      approval.toolName !== SCHEDULED_RELEASE_TOOL_NAME &&
+      !(await this.isReviewer(request, user))
+    ) {
+      throw new ForbiddenException(
+        'Only an owner or admin can resolve this approval.',
+      );
+    }
     const result = await this.service.resolve(
       id,
       metadata.organizationId,

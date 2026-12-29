@@ -96,6 +96,21 @@ describe('Review messages through the real next-intl runtime', () => {
     });
   });
 
+  it('says why a plain member cannot approve and still lets them refuse', () => {
+    const props = renderBar({ approveBlockedReason: 'Only an owner.' });
+
+    const approve = screen.getByRole('button', {
+      name: translate('decision.approve'),
+    });
+    expect(approve).toBeDisabled();
+    expect(screen.getByText('Only an owner.')).toBeVisible();
+    fireEvent.keyDown(document.body, { key: 'a' });
+    expect(props.onApprove).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('button', { name: translate('decision.reject') }),
+    ).toBeEnabled();
+  });
+
   it('localizes resolved decisions while keeping them non-actionable', () => {
     renderBar({
       canDecide: false,

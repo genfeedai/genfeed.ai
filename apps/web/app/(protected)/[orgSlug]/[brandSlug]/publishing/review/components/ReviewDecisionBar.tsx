@@ -5,6 +5,7 @@ import {
   ReviewRejectionReason,
 } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Textarea } from '@ui/primitives/textarea';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import NextLink from 'next/link';
@@ -25,6 +26,7 @@ const TOUCH_CLASS = 'h-11 sm:h-9';
  * tap, because the reason is what the next drafts can learn from.
  */
 export default function ReviewDecisionBar({
+  approveBlockedReason,
   approveLink,
   canDecide,
   hasFeedback,
@@ -58,7 +60,10 @@ export default function ReviewDecisionBar({
   const keysRef = useReviewKeys(
     step === 'decide'
       ? {
-          a: canPress && !approveLink ? approve : undefined,
+          a:
+            canPress && !approveLink && !approveBlockedReason
+              ? approve
+              : undefined,
           j: onNext,
           k: onPrevious,
           r: canPress ? refuse : undefined,
@@ -152,7 +157,7 @@ export default function ReviewDecisionBar({
                     action="publishing.review-approve"
                     className={`${TOUCH_CLASS} flex-1 sm:flex-none`}
                     icon={<Check className="size-4" />}
-                    isDisabled={isDisabled}
+                    isDisabled={isDisabled || Boolean(approveBlockedReason)}
                     onClick={approve}
                     withWrapper={false}
                   >
@@ -166,6 +171,12 @@ export default function ReviewDecisionBar({
             <p className="ml-auto text-sm text-muted-foreground">{status}</p>
           ) : null}
         </div>
+      ) : null}
+
+      {step === 'decide' && canDecide && approveBlockedReason ? (
+        <InlineMessage className="mt-2 sm:text-right" size="xs" tone="muted">
+          {approveBlockedReason}
+        </InlineMessage>
       ) : null}
 
       {step === 'date' && plannedDate ? (

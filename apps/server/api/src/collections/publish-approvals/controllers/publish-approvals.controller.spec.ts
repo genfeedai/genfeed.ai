@@ -74,11 +74,11 @@ describe('PublishApprovalsController', () => {
     },
   );
 
-  it('stops an author approving their own post before any approval is made', async () => {
+  it('stops an actor who may not approve before any approval is made', async () => {
     const service = {
-      assertApproverIsNotAuthor: vi
+      assertMayApprovePosts: vi
         .fn()
-        .mockRejectedValue(new ForbiddenException('not the author')),
+        .mockRejectedValue(new ForbiddenException('may not approve')),
       createForPost: vi.fn(),
     };
     const controller = new PublishApprovalsController(
@@ -98,7 +98,7 @@ describe('PublishApprovalsController', () => {
 
   it('preserves organization-scoped approval creation', async () => {
     const service = {
-      assertApproverIsNotAuthor: vi.fn().mockResolvedValue(undefined),
+      assertMayApprovePosts: vi.fn().mockResolvedValue(undefined),
       createForPost: vi.fn().mockResolvedValue({ id: 'approval-1' }),
     };
     const controller = new PublishApprovalsController(

@@ -1,5 +1,6 @@
 'use client';
 
+import { useCanApprovePosts } from '@genfeedai/contexts/user/use-can-approve-posts/use-can-approve-posts';
 import {
   ButtonSize,
   ButtonVariant,
@@ -12,7 +13,10 @@ import {
   needsScheduleRecovery,
 } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type { IPost } from '@genfeedai/contracts/interfaces';
-import { isPostAwaitingReview } from '@helpers/content/post-review.helper';
+import {
+  isPostAwaitingReview,
+  needsPostApprover,
+} from '@helpers/content/post-review.helper';
 import { publishRecovery } from '@helpers/publisher/publish-recovery.helper';
 import CollectionList from '@ui/collection/CollectionList';
 import CollectionSection from '@ui/collection/CollectionSection';
@@ -96,6 +100,8 @@ export default function PostDetailNeedsYou({
   className,
 }: PostDetailNeedsYouProps) {
   const translate = useTranslations('pages.posts.detail.needsYou');
+  const translateApproval = useTranslations('common.postApproval');
+  const canApprove = useCanApprovePosts();
   const scheduledAt = post.scheduledDate
     ? new Date(post.scheduledDate).getTime()
     : Number.NaN;
@@ -184,10 +190,12 @@ export default function PostDetailNeedsYou({
     // post; the member's approval here is what clears it. So does a pending
     // review of a paused post: Approvals takes drafts only.
     const isAwaitingReview = isPostAwaitingReview(post);
+    const isApproverMissing = !canApprove && needsPostApprover(post);
     const isApprovedHere =
       post.targetExecutionState === TargetExecutionState.PAUSED &&
       (Boolean(reapprovalReason) || heldRules.length > 0 || isAwaitingReview) &&
-      onApproveHeld !== undefined;
+      onApproveHeld !== undefined &&
+      !isApproverMissing;
     if (isApprovedHere) {
       results.push({
         action: { label: translate('heldAction'), onClick: onApproveHeld },
@@ -233,7 +241,12 @@ export default function PostDetailNeedsYou({
       results.push({
         action: { href: onReviewHref, label: translate('pendingReviewAction') },
         id: 'pending-review',
-        message: translate('pendingReviewDescription'),
+        message: isApproverMissing
+          ? [
+              translate('pendingReviewDescription'),
+              translateApproval('approverOnly'),
+            ].join(' ')
+          : translate('pendingReviewDescription'),
       });
     }
 
@@ -251,6 +264,7 @@ export default function PostDetailNeedsYou({
 
     return results;
   }, [
+    canApprove,
     failedTargets,
     isRefused,
     showRecovery,
@@ -266,6 +280,7 @@ export default function PostDetailNeedsYou({
     post,
     retryingTargetId,
     translate,
+    translateApproval,
   ]);
 
   const failures = items.filter((item) => item.isFailure);

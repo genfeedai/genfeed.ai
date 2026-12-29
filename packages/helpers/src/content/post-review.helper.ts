@@ -31,3 +31,15 @@ export function isPostAwaitingReview(post: PostAwaitingReviewFields): boolean {
     normalizeReviewDecision(post.reviewDecision) === ReviewDecision.UNSET
   );
 }
+
+/**
+ * Only someone who may approve posts can publish or schedule this one: it went
+ * to review and is not approved, also when changes were asked for or it was
+ * refused.
+ */
+export function needsPostApprover(post: PostAwaitingReviewFields): boolean {
+  return (
+    hasPostReviewLineage(post) &&
+    normalizeReviewDecision(post.reviewDecision) !== ReviewDecision.APPROVED
+  );
+}

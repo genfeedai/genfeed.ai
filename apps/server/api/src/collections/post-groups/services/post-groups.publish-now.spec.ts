@@ -1,3 +1,4 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import {
   createPostGroupsWorld,
   draft,
@@ -8,9 +9,14 @@ import {
   scheduled,
   target,
 } from '@api/collections/post-groups/services/post-groups.world.testing';
+import { pinApprovedDrafts } from '@api/services/turbo-run/turbo-run-review-approval';
 import type { Row } from '@api/shared/testing/in-memory-tables';
 import {
+  ActionOrigin,
+  AgentPublishDecision,
+  ApiKeyScope,
   CredentialPlatform,
+  MemberRole,
   PublishApprovalStatus,
   ReleaseStatus,
   TargetExecutionState,
@@ -261,6 +267,197 @@ describe('PostGroupsService publishing now', () => {
       await create(scheduled());
 
       expect(states()).toEqual([SCHEDULED]);
+    });
+  });
+
+  describe('a post that waits for approval', () => {
+    const PLAIN_MEMBER = 'plain-member';
+
+    const createWaiting = async (role = MemberRole.USER) => {
+      world.seed('role', { id: 'role-other', key: role });
+      world.seed('member', {
+        id: 'member-2',
+        isActive: true,
+        organizationId: ORG,
+        roleId: 'role-other',
+        userId: PLAIN_MEMBER,
+      });
+      const { id, posts } = await create(draft());
+      Object.assign(posts[0], {
+        reviewDecision: null,
+        reviewItemId: 'review-1',
+      });
+      return { id, postId: String(posts[0].id) };
+    };
+    const throughKey = <T>(
+      scopes: ApiKeyScope[],
+      publish: () => Promise<T>,
+    ) => {
+      world.seed('apiKey', {
+        id: 'key-1',
+        isRevoked: false,
+        organizationId: ORG,
+        scopes,
+        userId: MEMBER,
+      });
+      return runWithActionOrigin(
+        { actorUserId: MEMBER, apiKeyId: 'key-1', origin: ActionOrigin.API },
+        publish,
+      );
+    };
+    const ways = [
+      [
+        'the whole release now',
+        (actor: string, id: string, _postId: string) =>
+          world.service.publishNow(ORG, actor, id),
+      ],
+      [
+        'the post now',
+        (actor: string, id: string, postId: string) =>
+          world.service.publishTargetNow(ORG, actor, id, postId),
+      ],
+      [
+        'the post later',
+        (actor: string, id: string, postId: string) =>
+          world.service.scheduleTarget(
+            ORG,
+            actor,
+            id,
+            postId,
+            '2031-01-01T09:00:00.000Z',
+          ),
+      ],
+    ] as const;
+    const expectUntouched = () => {
+      expect(world.rows('post')[0]).toMatchObject({
+        reviewDecision: null,
+        targetExecutionState: DRAFT,
+      });
+      expect(world.rows('publishApproval')).toEqual([]);
+      expect(queued()).toEqual([]);
+    };
+
+    const everyRole = (roles: MemberRole[]) =>
+      roles.flatMap((role) =>
+        ways.map(([what, publish]) => [role, what, publish] as const),
+      );
+
+    it.each(
+      everyRole([MemberRole.USER, MemberRole.ANALYTICS, MemberRole.SUPPORT]),
+    )(
+      'refuses a member with role %s to publish %s',
+      async (role, _what, publish) => {
+        const { id, postId } = await createWaiting(role);
+
+        await expect(publish(PLAIN_MEMBER, id, postId)).rejects.toThrow(
+          'Your role cannot approve posts',
+        );
+
+        expectUntouched();
+      },
+    );
+
+    it.each(
+      everyRole([MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR]),
+    )('lets a member with role %s publish %s', async (role, _what, publish) => {
+      const { id, postId } = await createWaiting(role);
+
+      await publish(PLAIN_MEMBER, id, postId);
+
+      expect(world.rows('post')[0].reviewDecision).toBe('APPROVED');
+    });
+
+    it.each(['REQUEST_CHANGES', 'REJECTED'])(
+      'refuses a plain member to publish a post reviewed as %s',
+      async (reviewDecision) => {
+        const { id } = await createWaiting();
+        Object.assign(world.rows('post')[0], { reviewDecision });
+
+        await expect(
+          world.service.publishNow(ORG, PLAIN_MEMBER, id),
+        ).rejects.toThrow('Your role cannot approve posts');
+
+        expect(queued()).toEqual([]);
+      },
+    );
+
+    it.each(ways)(
+      'refuses an API key that may not approve to publish %s',
+      async (_what, publish) => {
+        const { id, postId } = await createWaiting();
+
+        await expect(
+          throughKey(
+            [ApiKeyScope.POSTS_SCHEDULE, ApiKeyScope.POSTS_PUBLISH],
+            () => publish(MEMBER, id, postId),
+          ),
+        ).rejects.toThrow('this API key may not approve posts');
+
+        expectUntouched();
+      },
+    );
+
+    it.each(ways)(
+      'closes the approval when someone who may approve publishes %s',
+      async (_what, publish) => {
+        const { id, postId } = await createWaiting();
+
+        await throughKey(
+          [ApiKeyScope.POSTS_APPROVE, ApiKeyScope.POSTS_PUBLISH],
+          () => publish(MEMBER, id, postId),
+        );
+
+        expect(world.rows('post')[0]).toMatchObject({
+          reviewDecision: 'APPROVED',
+          reviewedAt: NOW,
+          targetExecutionState: SCHEDULED,
+        });
+        expect(world.rows('publishApproval')).toMatchObject([
+          {
+            actorUserId: MEMBER,
+            postId,
+            status: PublishApprovalStatus.APPROVED,
+          },
+        ]);
+      },
+    );
+
+    it('leaves an approval the publishing policy gave to that policy', async () => {
+      const { postId } = await createWaiting();
+      const scheduledDate = new Date('2031-01-01T09:00:00.000Z');
+      Object.assign(world.rows('post')[0], { scheduledDate });
+
+      const { publishApprovals } = await pinApprovedDrafts({
+        assertExpectedPostVersion: () => undefined,
+        autonomous: true,
+        autonomousPublishPolicy: {
+          resolveForPost: async () => ({
+            result: { decision: AgentPublishDecision.PERMITTED },
+          }),
+        },
+        createdByUserId: PLAIN_MEMBER,
+        orgId: ORG,
+        publishApprovalsService: world.publishApprovalsService,
+        selectedPostIds: [postId],
+        transaction: world.prisma,
+        turboRunId: 'run-1',
+        turboRunItems: [{ id: 'review-1', postId, scheduledDate }],
+        turboRunRecord: {},
+      } as unknown as Parameters<typeof pinApprovedDrafts>[0]);
+
+      expect(publishApprovals.get(postId)).toMatchObject({
+        actorUserId: PLAIN_MEMBER,
+      });
+      expect(world.rows('post')[0].reviewDecision).toBe('APPROVED');
+    });
+
+    it('still lets a member who may not approve publish an ordinary draft', async () => {
+      const { id } = await createWaiting();
+      Object.assign(world.rows('post')[0], { reviewItemId: null });
+
+      await world.service.publishNow(ORG, PLAIN_MEMBER, id);
+
+      expect(queued()).toHaveLength(1);
     });
   });
 });

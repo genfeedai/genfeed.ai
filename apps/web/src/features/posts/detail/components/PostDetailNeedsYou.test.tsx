@@ -73,8 +73,14 @@ vi.mock('next-intl', () => ({
         pendingReviewAction: 'Review',
         pendingReviewDescription: 'Awaiting review before it can publish.',
         title: 'Needs you',
+        approverOnly: 'Only an owner, admin or creator can approve posts.',
       })[key] ?? key
     ).replace(/\{(\w+)\}/g, (_match, name) => values?.[name] ?? ''),
+}));
+
+const viewer = vi.hoisted(() => ({ memberRole: 'creator' }));
+vi.mock('@genfeedai/contexts/user/user-context/user-context', () => ({
+  useOptionalUser: () => viewer,
 }));
 
 function buildPost(overrides: Partial<IPost> = {}): IPost {
@@ -90,6 +96,35 @@ function buildPost(overrides: Partial<IPost> = {}): IPost {
 }
 
 describe('PostDetailNeedsYou', () => {
+  it.each([
+    ['creator', true],
+    ['user', false],
+  ])(
+    'offers a %s to approve a paused post in review: %s',
+    (role, canApprove) => {
+      viewer.memberRole = role;
+      render(
+        <PostDetailNeedsYou
+          isPublished={false}
+          onApproveHeld={vi.fn()}
+          onReviewHref="/review"
+          post={buildPost({
+            reviewItemId: 'review-1',
+            targetExecutionState: TargetExecutionState.PAUSED,
+          })}
+        />,
+      );
+      viewer.memberRole = 'creator';
+
+      expect(
+        screen.queryAllByRole('button', { name: 'Approve and schedule' }),
+      ).toHaveLength(canApprove ? 1 : 0);
+      expect(
+        screen.queryAllByText(/Only an owner, admin or creator/),
+      ).toHaveLength(canApprove ? 0 : 1);
+    },
+  );
+
   it('explains a system pause and never retries it as a failed delivery', () => {
     render(
       <PostDetailNeedsYou

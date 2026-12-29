@@ -58,6 +58,9 @@ export type ApprovalPost = {
   organizationId: string;
   platform: string;
   publishApprovalId: string | null;
+  reviewDecision: unknown;
+  reviewItemId: string | null;
+  reviewTurboRunId: string | null;
   scheduledDate: Date | null;
   status: string;
   targetExecutionState: string;

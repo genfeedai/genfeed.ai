@@ -7,6 +7,7 @@ import {
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { usePostRepurposeModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
+import { useCanApprovePosts } from '@genfeedai/contexts/user/use-can-approve-posts/use-can-approve-posts';
 import {
   ButtonSize,
   ButtonVariant,
@@ -26,6 +27,7 @@ import {
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { toConnectedAccount } from '@genfeedai/helpers/publisher/connected-account.helper';
 import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
+import { needsPostApprover } from '@helpers/content/post-review.helper';
 import {
   getPostsPlatformLabel,
   getPublishingPostHref,
@@ -138,7 +140,7 @@ export default function PostDetail({
     childDescriptions,
     scheduleDraft,
     selectedIngredients,
-    isPublishBlocked,
+    isPublishBlocked: isPublishBusy,
     isSavingDescription,
     isSavingSchedule,
     isSavingIngredients,
@@ -260,6 +262,11 @@ export default function PostDetail({
   const platformEditCapability = post
     ? getPostEditCapability(post.platform)
     : null;
+
+  // Publishing a post from review approves it, so it takes an approver.
+  const canApprove = useCanApprovePosts();
+  const isPublishBlocked =
+    isPublishBusy || (post !== null && !canApprove && needsPostApprover(post));
 
   const publishNow = useMemo(
     () => guardTikTokPublish(handlePublishNow),

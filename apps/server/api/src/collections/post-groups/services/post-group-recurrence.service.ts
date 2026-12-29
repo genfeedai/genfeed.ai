@@ -1,5 +1,6 @@
 import type { SchedulerPostGroup } from '@api/collections/post-groups/services/post-group.types';
 import { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
+import { OpenApprovalConflictException } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -34,6 +35,36 @@ type StoredSeriesRow = Pick<
 >;
 
 type SeriesRow = StoredSeriesRow & { status: ReleaseStatus };
+
+const nameDates = (rows: readonly SeriesRow[]): string =>
+  rows
+    .map(({ scheduledAt, timezone }) =>
+      scheduledAt
+        ? new Intl.DateTimeFormat('en-US', {
+            day: 'numeric',
+            month: 'long',
+            timeZone: timezone,
+            year: 'numeric',
+          }).format(scheduledAt)
+        : 'no date',
+    )
+    .join('; ');
+
+/** Which dates of a series went back on schedule and which stayed paused. */
+function describeStoppedResume(
+  paused: readonly SeriesRow[],
+  stoppedAt: number,
+): string {
+  const resumed = paused.slice(0, stoppedAt);
+  return [
+    `The post for ${nameDates([paused[stoppedAt]])} is waiting for approval.`,
+    resumed.length > 0
+      ? `Resumed: ${nameDates(resumed)}.`
+      : 'Nothing was resumed.',
+    `Still paused: ${nameDates(paused.slice(stoppedAt))}.`,
+    'Open that post and approve it, then resume again.',
+  ].join(' ');
+}
 
 @Traced()
 @Injectable()
@@ -82,9 +113,15 @@ export class PostGroupRecurrenceService {
     await this.updateRecurrenceState(organizationId, series.rows, {
       isPaused: false,
     });
-    for (const row of future) {
-      if (row.status === ReleaseStatus.PAUSED) {
+    const paused = future.filter((row) => row.status === ReleaseStatus.PAUSED);
+    for (const [index, row] of paused.entries()) {
+      try {
         await this.postGroupsService.resume(organizationId, userId, row.id);
+      } catch (error: unknown) {
+        if (!(error instanceof OpenApprovalConflictException)) {
+          throw error;
+        }
+        throw new ConflictException(describeStoppedResume(paused, index));
       }
     }
 

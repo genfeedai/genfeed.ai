@@ -2272,6 +2272,9 @@
     "generate": "Générer le brouillon",
     "error": "Impossible de générer la newsletter"
   },
+  "postApproval": {
+    "approverOnly": "Seul un propriétaire, un administrateur ou un créateur peut approuver les publications."
+  },
   "turboRewrite": {
     "action": "Réécrire la sélection",
     "progress": "Réécriture…",

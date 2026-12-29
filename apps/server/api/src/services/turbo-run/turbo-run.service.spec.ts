@@ -53,6 +53,7 @@ describe('TurboRunService approval version pins', () => {
     postAnalytics: { findMany: ReturnType<typeof vi.fn> };
   };
   let publishApprovalsService: {
+    assertMayApprovePosts: ReturnType<typeof vi.fn>;
     createForCurrentPost: ReturnType<typeof vi.fn>;
     invalidatePost: ReturnType<typeof vi.fn>;
     toPublicInterface: ReturnType<typeof vi.fn>;
@@ -107,6 +108,7 @@ describe('TurboRunService approval version pins', () => {
       createOrReuseVersionPin: vi.fn().mockResolvedValue({ id: 'pin-1' }),
     };
     publishApprovalsService = {
+      assertMayApprovePosts: vi.fn(),
       createForCurrentPost: vi.fn().mockResolvedValue({
         artifactVersionPinId: 'pin-1',
         id: 'approval-1',
@@ -217,6 +219,7 @@ describe('TurboRunService approval version pins', () => {
 
     expect(publishApprovalsService.createForCurrentPost).toHaveBeenCalledWith({
       actorUserId: 'canonical-user-1',
+      isReviewDecision: true,
       mode: 'scheduled',
       organizationId: 'org-1',
       postId: 'post-1',

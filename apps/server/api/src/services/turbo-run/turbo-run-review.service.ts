@@ -259,6 +259,11 @@ export class TurboRunReviewService {
   ): Promise<ITurboRunSummary> {
     if (autonomous)
       await this.prejudgeAutonomousDrafts(turboRunId, itemIds, orgId);
+    else
+      await this.publishApprovalsService.assertMayApprovePosts({
+        actorUserId: createdByUserId,
+        organizationId: orgId,
+      });
     let uneditedApprovals: TurboRunItemFull[] = [];
     let approvedBrandId: string | undefined;
     const updatedTurboRun = await this.withLockedTurboRun(

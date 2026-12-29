@@ -21,6 +21,7 @@ const user: AuthenticatedUser = {
 
 const access = {
   brandIds: undefined,
+  canApprovePosts: false,
   canResolveMcpApprovals: false,
   canResolveWorkflowGates: true,
 };
@@ -185,6 +186,13 @@ describe('ReviewInboxController', () => {
     expect(response).toBe(result);
   });
 
+  it('does not open a batch for a plain member', async () => {
+    await expect(
+      controller.getBatch(buildRequest(), user, 'approval-1'),
+    ).rejects.toThrow('Only owners, admins and creators');
+    expect(scheduledBatches.getReview).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['as it stands', 'pending', false],
     ['again once a stalled run resumes', 'scheduling', true],
@@ -193,7 +201,7 @@ describe('ReviewInboxController', () => {
     async (_label, status, resumed) => {
       reviewInbox.resolveViewerAccess.mockResolvedValue({
         ...access,
-        canResolveMcpApprovals: true,
+        canApprovePosts: true,
       });
       scheduledBatches.resumeStalled.mockResolvedValue(resumed);
       scheduledBatches.getReview

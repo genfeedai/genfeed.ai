@@ -71,6 +71,8 @@ export interface CompletePublishExecutionParams {
 export interface CreateCurrentPostPublishApprovalParams<
   TTransaction = unknown,
 > {
+  /** The caller is Approvals itself, recording the decision on this post. */
+  isReviewDecision?: boolean;
   actorUserId: string;
   contextVersion?: number;
   mode: 'immediate' | 'scheduled';

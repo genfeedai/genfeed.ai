@@ -175,6 +175,7 @@ describe.skipIf(!connectionString)(
         {
           actor,
           brandIds: scope.brandIds,
+          canApprovePosts: false,
           canResolveMcpApprovals: false,
           canResolveWorkflowGates: false,
         },

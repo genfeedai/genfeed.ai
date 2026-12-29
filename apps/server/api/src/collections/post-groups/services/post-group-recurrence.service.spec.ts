@@ -1,5 +1,6 @@
 import type { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import { PostGroupRecurrenceService } from '@api/collections/post-groups/services/post-group-recurrence.service';
+import { OpenApprovalConflictException } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
 import type { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import { PostFrequency, TargetExecutionState } from '@genfeedai/contracts';
 import { deriveReleaseStatusProjectionFromTargets } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
@@ -66,6 +67,8 @@ describe('PostGroupRecurrenceService', () => {
   let groups: Group[];
   let targets: Target[];
   let service: PostGroupRecurrenceService;
+  /** The releases with a post that still waits for approval. */
+  let waiting: Set<string>;
 
   const group = (id: string, fields: Partial<Group> = {}): Group => ({
     createdAt: new Date('2026-08-01T00:00:00.000Z'),
@@ -92,6 +95,7 @@ describe('PostGroupRecurrenceService', () => {
     groups.find((row) => row.id === groupId)?.recurrence;
 
   beforeEach(() => {
+    waiting = new Set();
     // A published root release and its next scheduled occurrence.
     groups = [
       group(ROOT, {
@@ -183,8 +187,10 @@ describe('PostGroupRecurrenceService', () => {
       getOne: async (_org: string, id: string) => ({ id }),
       pause: async (_org: string, _user: string, id: string) =>
         move(id, [TargetExecutionState.SCHEDULED], TargetExecutionState.PAUSED),
-      resume: async (_org: string, _user: string, id: string) =>
-        move(id, [TargetExecutionState.PAUSED], TargetExecutionState.SCHEDULED),
+      resume: async (_org: string, _user: string, id: string) => {
+        if (waiting.has(id)) throw new OpenApprovalConflictException();
+        move(id, [TargetExecutionState.PAUSED], TargetExecutionState.SCHEDULED);
+      },
       update: async (
         _org: string,
         _user: string,
@@ -246,6 +252,33 @@ describe('PostGroupRecurrenceService', () => {
     expect(statesOf(ROOT)).toEqual([TargetExecutionState.PUBLISHED]);
     expect(statesOf(NEXT)).toEqual([TargetExecutionState.SCHEDULED]);
     expect(recurrenceOf(ROOT)).toMatchObject({ isPaused: false });
+  });
+
+  it('says which dates resumed and which stay paused when one waits for approval', async () => {
+    for (const [id, day] of [
+      ['release-17', '17'],
+      ['release-24', '24'],
+    ]) {
+      groups.push(
+        group(id, { scheduledAt: new Date(`2026-08-${day}T09:00:00.000Z`) }),
+      );
+      targets.push(target(id, TargetExecutionState.SCHEDULED));
+    }
+    await service.pauseFuture(ORG, USER, ROOT);
+    waiting.add('release-17');
+
+    await expect(service.resumeFuture(ORG, USER, ROOT)).rejects.toThrow(
+      'The post for August 17, 2026 is waiting for approval. ' +
+        'Resumed: August 10, 2026. ' +
+        'Still paused: August 17, 2026; August 24, 2026. ' +
+        'Open that post and approve it, then resume again.',
+    );
+
+    expect([NEXT, 'release-17', 'release-24'].flatMap(statesOf)).toEqual([
+      TargetExecutionState.SCHEDULED,
+      TargetExecutionState.PAUSED,
+      TargetExecutionState.PAUSED,
+    ]);
   });
 
   it('cancels the future occurrence and exhausts the whole lineage', async () => {

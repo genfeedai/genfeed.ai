@@ -12,7 +12,6 @@ import {
   readProvenanceConfirmed,
   readProvenanceOrigin,
 } from '@api/publish-approvals/publish-approval-action-origin';
-import { assertApproverIsNotAuthor } from '@api/publish-approvals/publish-approval-author-check';
 import {
   assertActorPublishesBrand,
   assertApproverStillAuthorized,
@@ -42,6 +41,10 @@ import {
   withMediaWarnings,
 } from '@api/publish-approvals/publish-approval-media-gate';
 import { prepareApprovalMedia } from '@api/publish-approvals/publish-approval-media-preparer';
+import {
+  assertMayApprovePosts,
+  assertMayCloseOpenReview,
+} from '@api/publish-approvals/publish-approval-permission';
 import {
   ACTIVE_APPROVAL_STATUSES,
   renewApproval,
@@ -78,6 +81,7 @@ import type {
   IPublishScheduleIntent,
   PublishExecutionClaim,
 } from '@genfeedai/contracts/interfaces';
+import type { PostAwaitingReviewFields } from '@genfeedai/helpers/content/post-review.helper';
 import type { Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
@@ -102,6 +106,7 @@ export class PublishApprovalsService {
     private readonly prisma: Pick<
       ServerPrisma,
       | '$transaction'
+      | 'apiKey'
       | 'credential'
       | 'member'
       | 'organization'
@@ -116,13 +121,24 @@ export class PublishApprovalsService {
     private readonly mediaPreparer?: IPublishApprovalMediaPreparer,
   ) {}
 
-  /** Refuses the post's author approving it when someone else could (#8602). */
-  assertApproverIsNotAuthor(params: {
+  /** Refuses an actor who may not approve posts. */
+  assertMayApprovePosts(params: {
     actorUserId: string;
-    body: unknown;
     organizationId: string;
   }): Promise<void> {
-    return assertApproverIsNotAuthor(this.prisma, this.contractCodec, params);
+    return assertMayApprovePosts(this.prisma, params);
+  }
+
+  /** Refuses an actor who would close a review by publishing and may not approve. */
+  assertMayCloseOpenReview(
+    params: {
+      actorUserId: string;
+      organizationId: string;
+      posts: readonly PostAwaitingReviewFields[];
+    },
+    transaction?: Prisma.TransactionClient,
+  ): Promise<void> {
+    return assertMayCloseOpenReview(transaction ?? this.prisma, params);
   }
 
   toPublicInterface(row: unknown): IPublishApproval {
@@ -167,6 +183,16 @@ export class PublishApprovalsService {
       params.postId,
       params.transaction,
     );
+    if (!params.isReviewDecision) {
+      await this.assertMayCloseOpenReview(
+        {
+          actorUserId: params.actorUserId,
+          organizationId: params.organizationId,
+          posts: [post],
+        },
+        params.transaction,
+      );
+    }
     const scheduleIntent: IPublishScheduleIntent =
       params.mode === 'scheduled'
         ? {

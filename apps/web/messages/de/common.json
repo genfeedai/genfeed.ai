@@ -2272,6 +2272,9 @@
     "generate": "Entwurf generieren",
     "error": "Der Newsletter konnte nicht generiert werden"
   },
+  "postApproval": {
+    "approverOnly": "Nur Inhaber, Admins oder Creator können Beiträge genehmigen."
+  },
   "turboRewrite": {
     "action": "Ausgewählte umschreiben",
     "progress": "Wird umgeschrieben…",

@@ -45,7 +45,7 @@ export function assertReleaseEditKeepsSchedule(
   }
 }
 
-const readApprovalState = traced(
+export const readApprovalState = traced(
   'readApprovalState',
   (
     tx: Pick<SchedulerTx, 'post'>,
@@ -81,6 +81,15 @@ function needsReapproval(post: {
   );
 }
 
+/** A resume met a post that still waits for approval. */
+export class OpenApprovalConflictException extends ConflictException {
+  constructor() {
+    super(
+      'A post here is waiting for approval. Open it and approve it before you resume.',
+    );
+  }
+}
+
 /**
  * Resuming a whole release or series approves every post it puts back on its
  * schedule, also the ones nobody looked at. It is refused while one of them has
@@ -104,9 +113,7 @@ export const assertNoOpenApproval = traced(
     if (
       posts.some((post) => isPostAwaitingReview(post) || needsReapproval(post))
     ) {
-      throw new ConflictException(
-        'A post here is waiting for approval. Open it and approve it before you resume.',
-      );
+      throw new OpenApprovalConflictException();
     }
   },
 );

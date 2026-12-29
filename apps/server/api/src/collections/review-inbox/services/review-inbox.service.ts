@@ -37,6 +37,7 @@ import {
   AgentThreadOwnerFilter,
   AgentThreadStatus,
   MemberRole,
+  PUBLISH_APPROVER_ROLES,
 } from '@genfeedai/contracts';
 import {
   buildReviewInboxItemId,
@@ -46,6 +47,7 @@ import {
   type IReviewInboxQuestionOption,
   readScheduledReleaseBatch,
   readScheduledReleases,
+  SCHEDULED_RELEASE_TOOL_NAME,
 } from '@genfeedai/contracts/interfaces';
 import {
   McpApprovalStatus,
@@ -172,23 +174,28 @@ export class ReviewInboxService {
     scope: ITenantReadScope,
   ): Promise<ReviewInboxViewerAccess> {
     const user = request.user;
-    const [canResolveWorkflowGates, canResolveMcpApprovals, brandScope] =
-      await Promise.all([
-        this.hasRoles(request, REVIEW_GATE_ROLES),
-        this.hasRoles(request, [MemberRole.OWNER, MemberRole.ADMIN]),
-        // A superadmin override reads another organization the caller is
-        // not a member of: it sees every brand there, and its own
-        // membership is never looked up inside that tenant.
-        scope.isOrganizationOverride
-          ? Promise.resolve({ brandIds: undefined })
-          : this.brandAccess.resolve({
-              apiKeyId: user.apiKeyId,
-              isApiKey: user.isApiKey,
-              organizationId: scope.organizationId,
-              scopes: user.scopes,
-              userId: user.userId ?? user.id,
-            }),
-      ]);
+    const [
+      canApprovePosts,
+      canResolveWorkflowGates,
+      canResolveMcpApprovals,
+      brandScope,
+    ] = await Promise.all([
+      this.hasRoles(request, [...PUBLISH_APPROVER_ROLES]),
+      this.hasRoles(request, REVIEW_GATE_ROLES),
+      this.hasRoles(request, [MemberRole.OWNER, MemberRole.ADMIN]),
+      // A superadmin override reads another organization the caller is
+      // not a member of: it sees every brand there, and its own
+      // membership is never looked up inside that tenant.
+      scope.isOrganizationOverride
+        ? Promise.resolve({ brandIds: undefined })
+        : this.brandAccess.resolve({
+            apiKeyId: user.apiKeyId,
+            isApiKey: user.isApiKey,
+            organizationId: scope.organizationId,
+            scopes: user.scopes,
+            userId: user.userId ?? user.id,
+          }),
+    ]);
     return {
       actor: scope.isOrganizationOverride
         ? undefined
@@ -200,6 +207,7 @@ export class ReviewInboxService {
             userId: user.userId ?? user.id,
           },
       brandIds: brandScope.brandIds,
+      canApprovePosts,
       canResolveMcpApprovals,
       canResolveWorkflowGates,
     };
@@ -224,6 +232,7 @@ export class ReviewInboxService {
       { brandId: input.brandId, organizationId: input.organizationId },
       {
         brandIds: scope.brandIds,
+        canApprovePosts: false,
         canResolveMcpApprovals: false,
         canResolveWorkflowGates,
       },
@@ -245,8 +254,8 @@ export class ReviewInboxService {
         allowedBrandIds,
         access,
       ),
-      access.canResolveMcpApprovals
-        ? this.listMcpApprovals(input.organizationId, allowedBrandIds)
+      access.canResolveMcpApprovals || access.canApprovePosts
+        ? this.listMcpApprovals(input.organizationId, allowedBrandIds, access)
         : Promise.resolve([]),
       this.listAgentQuestions(input.organizationId, allowedBrandIds, access),
     ]);
@@ -392,6 +401,7 @@ export class ReviewInboxService {
   private async listMcpApprovals(
     organizationId: string,
     allowedBrandIds: string[] | undefined,
+    access: ReviewInboxViewerAccess,
   ): Promise<IReviewInboxItem[]> {
     await expireStaleMcpApprovals(this.prisma.mcpApproval, organizationId);
     const pending = await this.prisma.mcpApproval.findMany({
@@ -407,6 +417,10 @@ export class ReviewInboxService {
       take: REVIEW_INBOX_SOURCE_LIMIT,
       where: scopedWhere(organizationId, {
         status: McpApprovalStatus.PENDING,
+        // Below admin a viewer decides only the posts an agent asks to schedule.
+        ...(access.canResolveMcpApprovals
+          ? {}
+          : { toolName: SCHEDULED_RELEASE_TOOL_NAME }),
       }),
     });
 

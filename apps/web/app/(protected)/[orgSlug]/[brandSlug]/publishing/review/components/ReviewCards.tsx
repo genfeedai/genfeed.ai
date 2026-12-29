@@ -1,3 +1,4 @@
+import { useCanApprovePosts } from '@genfeedai/contexts/user/use-can-approve-posts/use-can-approve-posts';
 import CollectionGrid from '@ui/collection/CollectionGrid';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { useTranslations } from 'next-intl';
@@ -12,6 +13,11 @@ const CARDS_PER_PAGE = 24;
 /** Everything waiting, side by side; a card opens its piece in full. */
 export default function ReviewCards({ queue }: ReviewCardsProps) {
   const translateTotal = useTranslations('ui.listTotals');
+  const translateApproval = useTranslations('common.postApproval');
+  const canApprove = useCanApprovePosts();
+  const approveBlockedReason = canApprove
+    ? undefined
+    : translateApproval('approverOnly');
   const { pieces, rewriteProgress, selectedKeys } = queue;
   const [requestedPage, setRequestedPage] = useState(1);
   const pageCount = Math.max(1, Math.ceil(pieces.length / CARDS_PER_PAGE));
@@ -22,6 +28,7 @@ export default function ReviewCards({ queue }: ReviewCardsProps) {
     <div className="flex flex-col gap-4">
       {selectedKeys.size > 0 ? (
         <ReviewBulkBar
+          approveBlockedReason={approveBlockedReason}
           canRewrite={queue.canRewriteSelection}
           isDisabled={queue.isActioning}
           isRewriteDisabled={rewriteProgress !== null}

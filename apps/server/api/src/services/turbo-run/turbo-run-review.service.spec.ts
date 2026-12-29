@@ -368,6 +368,7 @@ describe('TurboRunReviewService harness review feedback', () => {
   };
   const postLifecycleService = { transition: vi.fn().mockResolvedValue({}) };
   const publishApprovalsService = {
+    assertMayApprovePosts: vi.fn(),
     invalidatePost: vi.fn().mockResolvedValue(undefined),
   };
   const harnessReviewFeedbackService = {
