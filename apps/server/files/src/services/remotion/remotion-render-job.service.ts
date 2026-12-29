@@ -169,7 +169,8 @@ export class RemotionRenderJobService {
       });
       return result;
     } catch (error: unknown) {
-      return this.handleProcessFailure(error, job, params);
+      // Awaited, so the failure is handled while `finally` still cleans up.
+      return await this.handleProcessFailure(error, job, params);
     } finally {
       await rm(tempPath, { force: true, recursive: true }).catch(
         (error: unknown) => {
