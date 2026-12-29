@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { ConnectedAccountDraftsListener } from '@api/collections/posts/listeners/connected-account-drafts.listener';
 import { PostsCoreModule } from '@api/collections/posts/posts-core.module';
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import { PrismaPg } from '@prisma/adapter-pg';
 
@@ -31,7 +31,7 @@ describe.skipIf(!connectionString)('ConnectedAccountDraftsListener', () => {
     adapter: new PrismaPg({ connectionString: connectionString ?? '' }),
   });
   const listener = new ConnectedAccountDraftsListener(
-    db as unknown as PrismaService,
+    asPrismaService(db),
     {
       invalidateByTags: vi.fn().mockResolvedValue(undefined),
     } as unknown as CacheInvalidationService,

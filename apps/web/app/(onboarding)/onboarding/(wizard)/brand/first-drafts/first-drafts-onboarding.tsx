@@ -30,6 +30,7 @@ import {
   type OnboardingBrandInterviewField,
 } from '@genfeedai/contracts/constants';
 import type { SignupPrefillSummary } from '@genfeedai/contracts/interfaces';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { formatPrice } from '@genfeedai/pricing';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
@@ -177,7 +178,8 @@ export default function FirstDraftsOnboarding() {
     phase,
     state.isScanning ? '1' : '0',
     state.workingStep,
-    result?.drafts.length ?? 0,
+    // A late post must not pull the member off the last step.
+    phase === 'publish' ? '' : (result?.drafts.length ?? 0),
     Object.keys(state.interviewAnswers).length,
     threadNotices.length,
   ].join(':');
@@ -553,7 +555,12 @@ export default function FirstDraftsOnboarding() {
             <>
               <main
                 aria-label={t('conversation.threadLabel')}
-                className={`${AGENT_CONVERSATION_SCROLL_CLASS} pt-6`}
+                className={cn(
+                  AGENT_CONVERSATION_SCROLL_CLASS,
+                  'pt-6',
+                  // Pictures still loading above must not push the last step away.
+                  showPublishTurn && '[overflow-anchor:auto]',
+                )}
                 ref={syncTranscriptScroll}
               >
                 <div

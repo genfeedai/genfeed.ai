@@ -65,6 +65,14 @@ export function toStepId(
 }
 
 /**
+ * Where finished posts leave the member. The first ones can already be taken
+ * further while the rest are written, so nobody is called back to the drafts.
+ */
+export function toReview(current: FirstDraftsPhase): FirstDraftsPhase {
+  return current === 'channels' || current === 'publish' ? current : 'review';
+}
+
+/**
  * The steps this member sees, and the screen they are on. A saved step that
  * this member does not see falls back to the channels, which every member has.
  */

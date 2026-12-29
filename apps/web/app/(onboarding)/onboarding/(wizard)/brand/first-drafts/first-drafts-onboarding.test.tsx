@@ -1531,6 +1531,37 @@ describe('FirstDraftsOnboarding', () => {
       ).not.toBeInTheDocument();
     });
 
+    it('leaves the member on the last step when the remaining posts finish', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        mocks.search = new URLSearchParams('checkout=success');
+        let finish: (value: IOnboardingFirstDraftsResult) => void = () => {};
+        mocks.generateDrafts.mockReturnValue(
+          new Promise<IOnboardingFirstDraftsResult>((resolve) => {
+            finish = resolve;
+          }),
+        );
+        render(<FirstDraftsOnboarding />);
+        await waitFor(() => expect(mocks.generateDrafts).toHaveBeenCalled());
+        const all = drafts();
+        mocks.readDrafts.mockResolvedValue({
+          ...savedRun(),
+          result: { ...all, drafts: all.drafts.slice(0, 1) },
+          status: 'running',
+        });
+        await act(async () => vi.advanceTimersByTimeAsync(2_100));
+        await goToPublish();
+
+        await act(async () => finish(all));
+
+        expect(
+          screen.getByRole('heading', { name: 'Your first posts are ready' }),
+        ).toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('waits for the wallet to show the payment before writing', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       try {

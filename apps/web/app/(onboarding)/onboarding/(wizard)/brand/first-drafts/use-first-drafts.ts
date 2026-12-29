@@ -53,6 +53,7 @@ import {
   isValidOnboardingLink,
   resolveSteps,
   toOnboardingLink,
+  toReview,
   toStepId,
   waitFor,
 } from './first-drafts.util';
@@ -200,7 +201,7 @@ export function useFirstDrafts(): FirstDraftsState {
     if (run.result) {
       setRound((current) => Math.max(current, 1));
       setPhase((current) =>
-        initial || current === 'working' ? 'review' : current,
+        initial || current === 'working' ? toReview(current) : current,
       );
     }
     // The posts screen keeps its empty slots while the run is still being written.
@@ -492,7 +493,7 @@ export function useFirstDrafts(): FirstDraftsState {
         applyContext();
         setResult(next);
         setRound((current) => current + 1);
-        setPhase('review');
+        setPhase(toReview);
         setIsGenerating(
           Boolean(
             next.campaignImages?.some((image) => image.status === 'pending'),
@@ -517,7 +518,7 @@ export function useFirstDrafts(): FirstDraftsState {
         } catch {}
         setIsGenerating(false);
         setError('recovery');
-        setPhase(options.isPaidStart ? 'review' : 'url');
+        setPhase(options.isPaidStart ? toReview : 'url');
       }
     },
     [

@@ -361,7 +361,7 @@ export interface PublishDraftChannel {
   state: 'missing' | 'ready' | 'reconnect' | 'several';
 }
 
-export interface PublishDraftItem {
+interface PublishDraftItem {
   channel: PublishDraftChannel;
   draft: IOnboardingFirstDraft;
   /** Why the last publish or schedule of this post was refused. */

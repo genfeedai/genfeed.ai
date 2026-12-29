@@ -88,6 +88,8 @@ export function usePublishDrafts({
 
   const saved = useAuthedQuery({
     enabled: postIds.length > 0,
+    // A post finished while this step is open joins the ones already shown.
+    keepPreviousDataWithin: ['onboarding-publish-posts', brandId],
     queryFn: (service, signal) =>
       Promise.all(postIds.map((id) => service.findOne(id, {}, signal))),
     queryKey: ['onboarding-publish-posts', brandId, ...postIds],
