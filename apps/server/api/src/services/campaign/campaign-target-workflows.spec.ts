@@ -638,6 +638,70 @@ describe('sending to one target of a campaign', () => {
     await expect(sent.run()).resolves.toMatchObject({ success: true });
   });
 
+  describe('a waiting target without the date of its post', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const daysAgo = (days: number) => new Date(NOW.getTime() - days * DAY);
+    /** The id X gives a post of that time. */
+    const xPostId = (date: Date) =>
+      String(BigInt(date.getTime() - 1_288_834_974_657) << 22n);
+    const waiting = (platform: string, externalId: string, createdAt: Date) =>
+      createWorld('reply', {
+        target: {
+          createdAt,
+          data: { ...KINDS.reply.data, platform },
+          externalId,
+        },
+      });
+    const skipped = {
+      skipReason: CampaignSkipReason.CONTENT_TOO_OLD,
+      status: CampaignTargetStatus.SKIPPED,
+    };
+
+    it.each([
+      ['an X post', 'twitter', xPostId(daysAgo(1))],
+      ['a Reddit post', 'reddit', '1abc2d'],
+    ])(
+      'is skipped when %s was added over 7 days ago, at either check',
+      async (_name, platform, externalId) => {
+        const picked = waiting(platform, externalId, daysAgo(8));
+        await expect(picked.discover()).resolves.toEqual([]);
+        const queued = waiting(platform, externalId, daysAgo(8));
+        await expect(queued.run()).resolves.toEqual({
+          skipReason: CampaignSkipReason.CONTENT_TOO_OLD,
+          success: false,
+        });
+        for (const { campaign, provider, target } of [picked, queued]) {
+          expect(target).toMatchObject(skipped);
+          expect(campaign.config).toMatchObject({ totalSkipped: 1 });
+          expect(provider.sent).toEqual([]);
+        }
+      },
+    );
+
+    it('is skipped when the id of its X post is over 7 days old', async () => {
+      const { campaign, provider, run, target } = waiting(
+        'twitter',
+        xPostId(daysAgo(8)),
+        daysAgo(1),
+      );
+      await expect(run()).resolves.toMatchObject({ success: false });
+      expect(target).toMatchObject(skipped);
+      expect(campaign.config).toMatchObject({ totalSkipped: 1 });
+      expect(provider.sent).toEqual([]);
+    });
+
+    it.each([
+      ['an X post', 'twitter', xPostId(daysAgo(6))],
+      // Digits only, which as the id of an X post would be from 2010.
+      ['a Reddit post', 'reddit', '1234567'],
+    ])('is picked and passes when %s is fresh', async (_name, platform, id) => {
+      const { discover, provider, run } = waiting(platform, id, daysAgo(6));
+      await expect(discover()).resolves.toEqual(['target-1']);
+      await expect(run()).resolves.toMatchObject({ success: true });
+      expect(provider.sent).toHaveLength(1);
+    });
+  });
+
   it('messages a person who was added long ago', async () => {
     const { discover, run } = createWorld('message', {
       target: { createdAt: new Date('2026-01-01T00:00:00Z') },

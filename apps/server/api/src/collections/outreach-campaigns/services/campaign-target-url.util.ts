@@ -28,8 +28,11 @@ const REDDIT_COMMENT_PATTERN = /\/r\/[\w]+\/comments\/[\w]+\/[\w]+\/([\w]+)/;
 /** When X started to count, as every post id does. */
 const X_POST_ID_EPOCH_MS = 1_288_834_974_657;
 
+const X_POST_ID_PATTERN = /^\d+$/;
+
 /** The id of an X post holds the time it was posted, in its upper bits. */
-function readPostDate(postId: string): Date | undefined {
+export function readXPostDate(postId: string): Date | undefined {
+  if (!X_POST_ID_PATTERN.test(postId)) return undefined;
   const date = new Date(Number(BigInt(postId) >> 22n) + X_POST_ID_EPOCH_MS);
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
@@ -55,7 +58,7 @@ export function parseCampaignTargetUrl(
 
     if (match?.[1]) {
       return {
-        contentCreatedAt: readPostDate(match[1]),
+        contentCreatedAt: readXPostDate(match[1]),
         externalId: match[1],
         platform: CampaignPlatform.TWITTER,
         targetType: CampaignTargetType.TWEET,

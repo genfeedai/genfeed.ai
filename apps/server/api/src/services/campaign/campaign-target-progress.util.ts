@@ -5,9 +5,10 @@ import {
 import type { OutreachCampaignDocument } from '@api/collections/outreach-campaigns/schemas/outreach-campaign.schema';
 import type { OutreachCampaignsService } from '@api/collections/outreach-campaigns/services/outreach-campaigns.service';
 import type { SystemWorkflowActionRequest } from '@api/collections/workflows/system-workflow-runner.service';
-import type {
-  CampaignSkipReason,
-  CampaignTargetStatus,
+import {
+  type CampaignSkipReason,
+  type CampaignTargetStatus,
+  CampaignType,
 } from '@genfeedai/contracts';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 import type { LoggerService } from '@libs/logger/logger.service';
@@ -77,16 +78,23 @@ export const findSendableTargets = traced(
   'findSendableTargets',
   async (
     { campaigns, targets }: Services,
-    campaign: Pick<OutreachCampaignDocument, 'id' | 'organizationId'>,
+    campaign: Pick<
+      OutreachCampaignDocument,
+      'campaignType' | 'id' | 'organizationId'
+    >,
     limit: number,
     options: { scheduleVersion?: number } = {},
   ) => {
-    const { id, organizationId } = campaign;
+    const { campaignType, id, organizationId } = campaign;
     const failed = await targets.failStaleClaims(id, organizationId);
     if (failed > 0) {
       await campaigns.incrementFailedCounter(id, organizationId, failed);
     }
-    const skipped = await targets.skipOldPosts(id, organizationId);
+    // A person to message has no post that can be too old.
+    const skipped =
+      campaignType === CampaignType.DM_OUTREACH
+        ? 0
+        : await targets.skipOldPosts(id, organizationId);
     if (skipped > 0) {
       await campaigns.incrementSkippedCounter(id, organizationId, skipped);
     }

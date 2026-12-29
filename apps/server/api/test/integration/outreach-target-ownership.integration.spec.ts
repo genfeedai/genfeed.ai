@@ -231,11 +231,16 @@ describe('Outreach target ownership (real Postgres, #3405)', () => {
       target('old', new Date(oldest - 1)),
       target('young', new Date(oldest)),
       target('undated'),
+      target('added-long-ago'),
     ]);
+    await prisma.campaignTarget.updateMany({
+      data: { createdAt: new Date(oldest - 1) },
+      where: { campaignId, externalId: 'added-long-ago', organizationId },
+    });
 
     await expect(
       service.skipOldPosts(campaignId, organizationId, now),
-    ).resolves.toBe(1);
+    ).resolves.toBe(2);
     const open = await service.getPendingTargets(campaignId, organizationId);
     expect(open.map(({ externalId }) => externalId).sort()).toEqual([
       'undated',

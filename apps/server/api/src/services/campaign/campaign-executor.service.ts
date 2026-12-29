@@ -250,7 +250,7 @@ export class CampaignExecutorService implements OnModuleInit {
         },
       };
     }
-    if (isPostTooOld(target.contentCreatedAt)) {
+    if (isPostTooOld(target)) {
       await skipCampaignTarget(
         this.services,
         state,

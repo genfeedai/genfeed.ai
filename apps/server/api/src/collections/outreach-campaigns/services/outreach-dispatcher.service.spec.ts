@@ -1,9 +1,13 @@
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import type { CampaignTargetsService } from '@api/collections/campaign-targets/services/campaign-targets.service';
+import { OutreachCampaignsController } from '@api/collections/outreach-campaigns/controllers/outreach-campaigns.controller';
 import { OutreachCampaignsService } from '@api/collections/outreach-campaigns/services/outreach-campaigns.service';
 import { OutreachDispatcherService } from '@api/collections/outreach-campaigns/services/outreach-dispatcher.service';
 import { AutonomousProducerInstallService } from '@api/collections/workflows/autonomous-producers/autonomous-producer-install.service';
 import { SYSTEM_WORKFLOW_CATALOG } from '@api/collections/workflows/workflows.tokens';
 import type { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
+import { AgentCampaignToolHandler } from '@api/services/agent-orchestrator/tools/agent-campaign-tool-handler.service';
+import type { CacheService } from '@api/services/cache/cache.service';
 import {
   createInMemoryPrisma,
   createInMemoryTables,
@@ -56,6 +60,9 @@ function createWorld(role: MemberRole = MemberRole.OWNER) {
         },
         role: { from: 'roleId', table: 'role', to: 'id' },
       },
+      outreachCampaign: {
+        brand: { from: 'brandId', table: 'brand', to: 'id' },
+      },
       workflow: {
         currentVersion: {
           from: 'currentVersionId',
@@ -78,6 +85,7 @@ function createWorld(role: MemberRole = MemberRole.OWNER) {
     tables.insert('brand', {
       assignedTo: id === 'brand-1' ? 'member-1' : null,
       id,
+      label: id,
       organizationId: ORG,
     });
   const [campaign] = ['campaign-1', 'draft'].map((id) =>
@@ -240,6 +248,133 @@ describe('starting an outreach campaign', () => {
     await expect(start()).resolves.toMatchObject({
       status: CampaignStatus.ACTIVE,
     });
+  });
+});
+
+describe('the first start of an organization with other active campaigns', () => {
+  type World = ReturnType<typeof createWorld>;
+
+  const startInApp = ({ service }: World) =>
+    new OutreachCampaignsController(
+      service,
+      createMockLogger(),
+      {} as CampaignTargetsService,
+    ).patchCampaign(
+      {} as never,
+      'campaign-1',
+      { brandId: 'brand-1', organizationId: ORG, userId: 'user-1' } as never,
+      { status: CampaignStatus.ACTIVE },
+    );
+
+  const startByAgent = async ({ service }: World) => {
+    const stored = new Map<string, unknown>();
+    const handler = new AgentCampaignToolHandler(service, {
+      acquireLock: async () => true,
+      get: async (key: string) => stored.get(key) ?? null,
+      releaseLock: async () => {},
+      set: async (key: string, value: unknown) => {
+        stored.set(key, structuredClone(value));
+        return true;
+      },
+    } as unknown as CacheService);
+    const ctx = {
+      brandId: 'brand-1',
+      organizationId: ORG,
+      threadId: 'thread-1',
+      userId: 'user-1',
+    };
+    const { data } = await handler.startCampaign(
+      { campaignId: 'campaign-1' },
+      ctx,
+    );
+    const sourceActionId = String(data?.sourceActionId);
+    return handler.startCampaign(
+      { campaignId: 'campaign-1', confirmed: true, sourceActionId },
+      {
+        ...ctx,
+        confirmationOrigin: 'thread-ui-action',
+        initiatingPrincipal: principal,
+        sourceActionId,
+      },
+    );
+  };
+
+  const addCampaign = ({ tables }: World, id: string, row: Row = {}) =>
+    tables.insert('outreachCampaign', {
+      brandId: 'brand-1',
+      campaignType: 'dm_outreach',
+      config: { label: id },
+      id,
+      organizationId: ORG,
+      platform: 'twitter',
+      status: CampaignStatus.ACTIVE,
+      ...row,
+    });
+
+  it.each([
+    ['the app', startInApp],
+    ['the agent', startByAgent],
+  ])('is refused in %s, and names them', async (_name, start) => {
+    const world = createWorld();
+    addCampaign(world, 'Spring');
+    addCampaign(world, 'Autumn', { brandId: 'brand-2' });
+    const waiting = world.tables.insert('campaignTarget', {
+      campaignId: 'Spring',
+      organizationId: ORG,
+      status: 'PENDING',
+    });
+    await expect(start(world)).rejects.toMatchObject({
+      message:
+        'These would start sending too: Spring, Autumn (brand-2). Pause them first, or start them again afterwards.',
+      status: 409,
+    });
+    expect(world.workflows()).toEqual([]);
+    expect(world.campaign.status).toBe(CampaignStatus.DRAFT);
+
+    // What the message asks for: nothing that waits is lost.
+    await world.service.pause('Spring', ORG);
+    await world.service.pause('Autumn', ORG);
+    await start(world);
+    expect(world.campaign.status).toBe(CampaignStatus.ACTIVE);
+    expect(world.workflows()).toHaveLength(1);
+    expect(waiting.status).toBe('PENDING');
+
+    // With the sending set up, others that are active refuse nothing.
+    await world.service.start('Spring', ORG, undefined, principal);
+    await world.service.start('Autumn', ORG, undefined, principal);
+    expect(await world.service.findActiveForDispatch(ORG)).toHaveLength(3);
+  });
+
+  it.each([
+    ['is paused', { status: CampaignStatus.PAUSED }],
+    ['is deleted', { isDeleted: true }],
+    ['belongs to another organization', { organizationId: 'org-2' }],
+    ['is on a platform nothing is sent to', { platform: 'reddit' }],
+  ])('goes on when the other one %s', async (_name, row) => {
+    const world = createWorld();
+    addCampaign(world, 'Spring', row);
+    await expect(world.start()).resolves.toMatchObject({
+      status: CampaignStatus.ACTIVE,
+    });
+  });
+
+  it('gives the reason that cannot be solved by pausing first', async () => {
+    const member = createWorld(MemberRole.USER);
+    addCampaign(member, 'Spring');
+    await expect(member.start()).rejects.toMatchObject({ status: 403 });
+    const stopped = createWorld();
+    addCampaign(stopped, 'Spring');
+    stopped.tables.insert('workflow', { ...DISPATCHER, isDeleted: true });
+    await expect(stopped.start()).rejects.toThrow('Sending is turned off');
+  });
+
+  it('names 10 at most', async () => {
+    const world = createWorld();
+    for (let index = 0; index < 12; index += 1)
+      addCampaign(world, `Sequence ${index}`);
+    await expect(world.start()).rejects.toThrow(
+      'Sequence 9 and 2 more. Pause them first',
+    );
   });
 });
 

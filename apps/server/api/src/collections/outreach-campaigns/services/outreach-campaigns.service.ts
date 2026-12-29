@@ -561,6 +561,7 @@ export class OutreachCampaignsService {
 
     await this.dispatcher.ensureSending({
       brandId: campaign.brandId,
+      campaignId: campaign.id,
       organizationId,
       principal,
     });

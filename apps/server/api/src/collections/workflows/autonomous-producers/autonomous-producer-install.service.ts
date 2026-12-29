@@ -85,6 +85,37 @@ export class AutonomousProducerInstallService {
     return outcomes;
   }
 
+  /** Whether {@link installOnOptIn} would install something new. */
+  async wouldInstall(input: {
+    organizationId: string;
+    principal: WorkflowSchedulePrincipal;
+    producer: AutonomousProducer;
+  }): Promise<boolean> {
+    const { organizationId, principal, producer } = input;
+    if (!(await this.canInstallCatalogWorkflows(organizationId, principal))) {
+      return false;
+    }
+    const known = await Promise.all(
+      AUTONOMOUS_PRODUCER_TEMPLATES[producer].map((canonicalId) =>
+        this.hasWorkflow(canonicalId, organizationId),
+      ),
+    );
+    return known.includes(false);
+  }
+
+  /** Counts a paused or deleted one too: that is the tenant's own choice. */
+  private async hasWorkflow(
+    canonicalId: string,
+    organizationId: string,
+  ): Promise<boolean> {
+    // tenant-scope-ignore: paused and soft-deleted installs are tenant opt-out controls (#4961); the organization filter remains mandatory
+    const existing = await this.prisma.workflow.findFirst({
+      select: { id: true },
+      where: { organizationId, sourceTemplateId: canonicalId },
+    });
+    return existing !== null;
+  }
+
   private async canInstallCatalogWorkflows(
     organizationId: string,
     principal: WorkflowSchedulePrincipal,
@@ -111,15 +142,7 @@ export class AutonomousProducerInstallService {
     principal: WorkflowSchedulePrincipal,
   ): Promise<AutonomousProducerInstallOutcome> {
     try {
-      // tenant-scope-ignore: paused and soft-deleted installs are tenant opt-out controls (#4961); the organization filter remains mandatory
-      const existing = await this.prisma.workflow.findFirst({
-        select: { id: true },
-        where: {
-          organizationId,
-          sourceTemplateId: canonicalId,
-        },
-      });
-      if (existing) return 'kept';
+      if (await this.hasWorkflow(canonicalId, organizationId)) return 'kept';
 
       const catalog = resolveOptionalProvider<SystemWorkflowCatalogService>(
         this.moduleRef,
