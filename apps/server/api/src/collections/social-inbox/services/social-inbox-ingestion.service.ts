@@ -19,6 +19,7 @@ import {
   accountFieldsFromCredential,
   ingestInboundSocialMessage,
   type SyncedItem,
+  toXPostReplyItem,
 } from '@api/collections/social-inbox/services/ingestion/inbound-message-ingestion';
 import {
   ingestLinkedInInboxComments,
