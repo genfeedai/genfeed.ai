@@ -723,8 +723,10 @@ describe('AnalyticsSyncWorkflowService', () => {
       return service.resolveGenericWindow('org-1', node?.config ?? {});
     };
 
-    it('holds the brand and the date a manual sync asked for', () => {
-      expect(windowOf({ brandId: 'brand-a', since: '2026-12-01' })).toEqual({
+    it('holds the brand and the date a manual sync asked for', async () => {
+      await expect(
+        windowOf({ brandId: 'brand-a', since: '2026-12-01' }),
+      ).resolves.toEqual({
         brandId: 'brand-a',
         organizationId: 'org-1',
         since: '2026-12-01T00:00:00.000Z',
@@ -734,22 +736,25 @@ describe('AnalyticsSyncWorkflowService', () => {
     it('is handed to the next page with the place this page ended', async () => {
       const next = { date: '2026-12-02T00:00:00.000Z', id: 'analytics-500' };
       analyticsSync.discoverItems.mockResolvedValueOnce({ items: [], next });
-      const window = windowOf({ brandId: 'brand-a', isYoutubeExcluded: true });
+      const window = await windowOf({
+        brandId: 'brand-a',
+        isYoutubeExcluded: true,
+      });
 
       const { continuations } = await service.discoverGeneric('org-1', {
         window,
       });
 
       expect(continuations).toEqual([{ ...window, after: next }]);
-      expect(windowOf({ continuation: continuations[0] })).toEqual(
-        continuations[0],
-      );
+      await expect(
+        windowOf({ continuation: continuations[0] }),
+      ).resolves.toEqual(continuations[0]);
     });
 
-    it('never takes the organization from the page before', () => {
-      expect(
+    it('never takes the organization from the page before', async () => {
+      await expect(
         windowOf({ continuation: { organizationId: 'org-2' } }),
-      ).toMatchObject({ organizationId: 'org-1' });
+      ).resolves.toMatchObject({ organizationId: 'org-1' });
     });
   });
 
@@ -1133,7 +1138,7 @@ describe('AnalyticsSyncWorkflowService', () => {
 
     it('carries the exclusion from the window into generic discovery', async () => {
       analyticsSync.discoverItems.mockResolvedValue({ items: [] });
-      const window = service.resolveGenericWindow('org-1', {
+      const window = await service.resolveGenericWindow('org-1', {
         isYoutubeExcluded: true,
       });
       await service.discoverGeneric('org-1', { window });
@@ -1157,7 +1162,7 @@ describe('AnalyticsSyncWorkflowService', () => {
         it('leaves YouTube out of generic discovery', async () => {
           analyticsSync.discoverItems.mockResolvedValue({ items: [] });
           await runWithActionOrigin(origin, async () => {
-            const window = service.resolveGenericWindow('org-1', {});
+            const window = await service.resolveGenericWindow('org-1', {});
             expect(window).toMatchObject({ isYoutubeExcluded: true });
             await service.discoverGeneric('org-1', { window: {} });
           });

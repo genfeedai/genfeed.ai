@@ -549,10 +549,10 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
     };
   }
 
-  resolveGenericWindow(
+  async resolveGenericWindow(
     organizationId: string,
     input: Record<string, unknown>,
-  ): GenericAnalyticsWindow {
+  ): Promise<GenericAnalyticsWindow> {
     const request = input.continuation
       ? this.readRecord(input.continuation)
       : input;
@@ -579,7 +579,7 @@ export class AnalyticsSyncWorkflowService implements OnModuleInit {
     continuations: GenericAnalyticsWindow[];
     items: AnalyticsSyncItem[];
   }> {
-    const window = this.resolveGenericWindow(
+    const window = await this.resolveGenericWindow(
       organizationId,
       this.readRecord(input.window),
     );

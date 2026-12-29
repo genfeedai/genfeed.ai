@@ -246,7 +246,7 @@ export class WorkflowAutomationExecutorRegistrarService {
     );
     engine.registerExecutor(
       ANALYTICS_SYNC_ACTION_IDS.GENERIC_RESOLVE_WINDOW,
-      async (node, inputs, context) =>
+      (node, inputs, context) =>
         service.resolveGenericWindow(
           context.organizationId,
           actionInputs(node.config, inputs),
