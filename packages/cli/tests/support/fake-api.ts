@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 
-export const API_URL = 'https://api.example.test/v1';
+const API_URL = 'https://api.example.test/v1';
 export const API_KEY = 'gf_test_key';
 
 export interface ApiRequest {
