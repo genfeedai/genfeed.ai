@@ -28,7 +28,7 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { HttpService } from '@nestjs/axios';
 import { Test, TestingModule } from '@nestjs/testing';
-import type { TwitterApi } from 'twitter-api-v2';
+import { TwitterApi } from 'twitter-api-v2';
 
 function makeTwitterCredential(
   overrides: Partial<CredentialDocument> = {},
@@ -47,9 +47,11 @@ function makeTwitterCredential(
 describe('TwitterService', () => {
   let service: TwitterService;
   const outage = new Set<string>();
+  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
   let credentialsResolveMock: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
+    vi.clearAllMocks();
     const credentialsMock = {
       findBrandAccounts: vi.fn(async () => {
         const credential = await credentialsMock.findOne();
@@ -85,7 +87,7 @@ describe('TwitterService', () => {
         { provide: HttpService, useValue: { get: vi.fn(), post: vi.fn() } },
         {
           provide: LoggerService,
-          useValue: { error: vi.fn(), log: vi.fn() },
+          useValue: logger,
         },
       ],
     }).compile();
@@ -218,6 +220,45 @@ describe('TwitterService', () => {
 
       expect(error).toMatchObject({ code: 429 });
       expect(error).not.toHaveProperty('providerBalance');
+    });
+
+    it('names the refused account token without reporting an error the app token can still fix', async () => {
+      const refused = Object.assign(new Error('Request failed with code 401'), {
+        code: 401,
+      });
+      vi.mocked(TwitterApi).mockImplementationOnce(function AccountClient() {
+        return {
+          v2: { get: vi.fn().mockRejectedValue(refused) },
+        } as unknown as TwitterApi;
+      });
+
+      await expect(
+        service.getTweetReplies('tweet-1', { accessToken: 'account-secret' }),
+      ).rejects.toBe(refused);
+
+      const lines = logger.warn.mock.calls;
+      expect(lines.map(([, context]) => context)).toEqual([
+        {
+          error: 'Request failed with code 401',
+          source: 'brand-oauth',
+          statusCode: 401,
+          tweetId: 'tweet-1',
+        },
+      ]);
+      expect(JSON.stringify(lines)).not.toContain('account-secret');
+      expect(logger.error.mock.calls).toEqual([]);
+    });
+
+    it('names the app token when X refuses that one', async () => {
+      failWith(401);
+
+      await expect(service.getTweetReplies('tweet-1')).rejects.toMatchObject({
+        code: 401,
+      });
+
+      expect(logger.warn.mock.calls.map(([, context]) => context)).toEqual([
+        expect.objectContaining({ source: 'app-bearer', statusCode: 401 }),
+      ]);
     });
   });
 

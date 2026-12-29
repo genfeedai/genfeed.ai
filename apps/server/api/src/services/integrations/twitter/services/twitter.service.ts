@@ -15,6 +15,7 @@ import {
   isTwitterAuthorizationError,
   isTwitterRateLimitError,
   isTwitterScopeOrTierError,
+  readTwitterHttpStatus,
   toTwitterProviderError,
 } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
 import { observeXRequest } from '@api/services/integrations/twitter/utils/twitter-credit.util';
@@ -525,10 +526,18 @@ export class TwitterService {
       return replies;
     } catch (error: unknown) {
       const providerError = toTwitterProviderError(error);
-      this.loggerService.error(
-        `${caller} failed for conversation ${cleanId}`,
-        providerError,
-      );
+      // The caller may read the same replies with the app token next, so it
+      // reports the error once no token is left. This line says which one X
+      // refused.
+      this.loggerService.warn(`${caller} failed for conversation ${cleanId}`, {
+        error:
+          providerError instanceof Error
+            ? providerError.message
+            : String(providerError),
+        source: options.accessToken ? 'brand-oauth' : 'app-bearer',
+        statusCode: readTwitterHttpStatus(error),
+        tweetId: cleanId,
+      });
       throw providerError;
     }
   }
