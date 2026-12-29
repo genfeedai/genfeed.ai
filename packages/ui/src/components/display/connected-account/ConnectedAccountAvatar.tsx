@@ -24,6 +24,7 @@ export default function ConnectedAccountAvatar({
   className,
   hasBadge = true,
   isDecorative = false,
+  onImageError,
   size = 'md',
 }: ConnectedAccountAvatarProps) {
   const { name, primary } = getConnectedAccountText(account);
@@ -48,6 +49,9 @@ export default function ConnectedAccountAvatar({
         isLogoAvatar ? getPlatformIcon(account.platform, 'size-1/2') : undefined
       }
       name={name ?? primary}
+      onLoadingStatusChange={(status) => {
+        if (status === 'error') onImageError?.();
+      }}
       referrerPolicy="no-referrer"
       size={size}
       src={account.avatarUrl}

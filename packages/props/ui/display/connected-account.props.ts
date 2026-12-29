@@ -21,6 +21,8 @@ export interface ConnectedAccountAvatarProps {
   hasBadge?: boolean;
   /** Hides the avatar from assistive tech when the account's name is written beside it. */
   isDecorative?: boolean;
+  /** Called when the picture fails to load and the initials show instead. */
+  onImageError?: () => void;
 }
 
 /** Where a stacked account's name and handle lead, when the surface knows. */

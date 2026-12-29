@@ -2825,10 +2825,15 @@ describe('a list of posts opened after its links expired', () => {
   };
   const video = () =>
     document.querySelector('[data-testid="listed-post"] video');
+  const failVideo = async () => {
+    video()?.dispatchEvent(new Event('error'));
+    await vi.advanceTimersByTimeAsync(10);
+  };
 
   it('reads the posts again once and shows the freshly signed video', async () => {
     message('ui/notifications/tool-result', toolResult(show(now() - 60)));
     await vi.advanceTimersByTimeAsync(0);
+    await failVideo();
     const [call, ...more] = hostCalls('tools/call');
     expect(more).toHaveLength(0);
     expect(call?.params).toEqual({
@@ -2844,8 +2849,7 @@ describe('a list of posts opened after its links expired', () => {
     reply(call?.id, toolResult(show(later)));
     await vi.advanceTimersByTimeAsync(0);
     expect(video()?.getAttribute('src')).toBe(signed('videos/reel', later));
-    video()?.dispatchEvent(new Event('error'));
-    await vi.advanceTimersByTimeAsync(10);
+    await failVideo();
     expect(video()).toBeNull();
     expect(hostCalls('tools/call')).toHaveLength(1);
   });
@@ -2860,6 +2864,7 @@ describe('a list of posts opened after its links expired', () => {
   it('keeps the posts readable when they cannot be read again', async () => {
     message('ui/notifications/tool-result', toolResult(show(now() - 60)));
     await vi.advanceTimersByTimeAsync(0);
+    await failVideo();
     reply(hostCalls('tools/call')[0]?.id, { message: 'Refused' }, true);
     await vi.advanceTimersByTimeAsync(0);
     expect(document.body.textContent).toContain('Padel reel');
@@ -2869,6 +2874,7 @@ describe('a list of posts opened after its links expired', () => {
   it('calls the separate tool where operations have their own names', async () => {
     message('ui/notifications/tool-result', toolResult(show(now() - 60), true));
     await vi.advanceTimersByTimeAsync(0);
+    await failVideo();
     expect(hostCalls('tools/call')[0]?.params).toEqual({
       arguments: { brandId: 'brand-1', organization: 'org-b' },
       name: 'get_what_worked',

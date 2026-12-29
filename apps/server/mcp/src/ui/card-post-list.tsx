@@ -117,13 +117,13 @@ function PostRow({
   followUps,
   isActionPending,
   onAction,
-  onCoverFail,
+  onPictureFail,
   onResize,
   origins,
   post,
   renderLink,
 }: Omit<PostListProps, 'onReread' | 'posts'> & {
-  onCoverFail(): void;
+  onPictureFail(): void;
   post: McpCardPost;
 }) {
   const isReplyMode = useReplyMode();
@@ -175,7 +175,12 @@ function PostRow({
       data-testid="listed-post"
     >
       {account ? (
-        <ConnectedAccountAvatar account={account} isDecorative size="md" />
+        <ConnectedAccountAvatar
+          account={account}
+          isDecorative
+          onImageError={onPictureFail}
+          size="md"
+        />
       ) : null}
       <div
         className={`flex min-w-0 flex-col gap-1 ${account ? '' : 'col-span-2'}`}
@@ -194,7 +199,7 @@ function PostRow({
       <div className="flex items-start gap-1 min-[26rem]:row-span-2">
         <PostCover
           cover={post.cover}
-          onFail={onCoverFail}
+          onFail={onPictureFail}
           onResize={onResize}
           origins={origins}
         />
@@ -228,7 +233,11 @@ function PostRow({
  */
 export function PostList({ onReread, posts: listed, ...rest }: PostListProps) {
   const headingId = useId();
-  const { posts, reread } = useFreshPosts({ ...rest, onReread, posts: listed });
+  const { posts, reread } = useFreshPosts({
+    onReread,
+    onResize: rest.onResize,
+    posts: listed,
+  });
   const groups = [...new Set(posts.map(({ group }) => group))].map(
     (group) => [group, posts.filter((post) => post.group === group)] as const,
   );
@@ -260,7 +269,7 @@ export function PostList({ onReread, posts: listed, ...rest }: PostListProps) {
                 key={post.id}
                 post={post}
                 {...rest}
-                onCoverFail={reread}
+                onPictureFail={reread}
               />
             ))}
           </ul>

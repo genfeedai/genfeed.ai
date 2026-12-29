@@ -8,7 +8,7 @@ import type {
 } from '@mcp/shared/interfaces/mcp-preview.interface';
 import { readFirstCard } from '@mcp/ui/card-preview-data';
 import { mediaUrl } from '@mcp/ui/card-urls';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 /** A fresh status read, keeping the title and facts the card already shows. */
 export function mergeFresh(
@@ -131,24 +131,17 @@ export async function rereadPosts(
     return [];
   }
 }
-/** Whether a signed Genfeed media link is past its `Expires` time. */
-function isExpired(value: string | undefined, origins: readonly string[]) {
-  const url = mediaUrl(value, origins);
-  const expires = Number(url && new URL(url).searchParams.get('Expires'));
-  return expires > 0 && expires * 1000 <= Date.now();
-}
 /**
  * The posts of a list card with links that load. A signed link lasts minutes
- * and the card stays in the conversation, so a card opened with expired links,
- * or whose picture fails, reads its posts again once. Only the links change:
- * the rows, their order and their numbers stay what the person was shown.
+ * and the card stays in the conversation, so a card whose picture fails reads
+ * its posts again once. Only the links change: the rows, their order and their
+ * numbers stay what the person was shown.
  */
 export function useFreshPosts({
   onReread,
   onResize,
-  origins,
   posts,
-}: Pick<PostListProps, 'onReread' | 'onResize' | 'origins' | 'posts'>) {
+}: Pick<PostListProps, 'onReread' | 'onResize' | 'posts'>) {
   const [fresh, setFresh] = useState<ReadonlyMap<string, McpCardPost>>(
     new Map(),
   );
@@ -162,13 +155,6 @@ export function useFreshPosts({
     setFresh(new Map(next.map((post) => [post.id, post])));
     onResize();
   }, [onReread, onResize, posts]);
-  const hasExpired = posts.some(
-    ({ account, cover }) =>
-      isExpired(cover?.url, origins) || isExpired(account?.avatarUrl, origins),
-  );
-  useEffect(() => {
-    if (hasExpired) void reread();
-  }, [hasExpired, reread]);
   return {
     posts: posts.map((post): McpCardPost => {
       const next = fresh.get(post.id);
