@@ -25,10 +25,7 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/extension/tests/error-tracking.service.test.ts',
   // keep: The logger's output is the behaviour: what reaches the console and Sentry, with which tags and fingerprint.
   'apps/extension/tests/logger.util.test.ts',
-  'apps/server/api/src/analytics/services/analytics-social-collection.service.spec.ts',
-  'apps/server/api/src/analytics/services/analytics-twitter-collection.service.spec.ts',
   'apps/server/api/src/collections/ad-performance/services/ad-performance.service.tenant.spec.ts',
-  'apps/server/api/src/collections/ad-watched-advertisers/services/ad-watched-advertisers.service.spec.ts',
   'apps/server/api/src/collections/agent-strategies/services/agent-strategy-autopilot-execution.service.spec.ts',
   'apps/server/api/src/collections/agent-strategies/services/agent-strategy-autopilot.service.spec.ts',
   'apps/server/api/src/collections/articles/controllers/operations/articles-operations.controller.spec.ts',
@@ -46,16 +43,11 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/content-learning/services/learning-release.service.spec.ts',
   'apps/server/api/src/collections/content-runs/services/brand-remix-source-media.service.spec.ts',
   'apps/server/api/src/collections/editor-projects/services/editor-render.service.spec.ts',
-  'apps/server/api/src/collections/evaluations/services/evaluations-cache-invalidation.spec.ts',
   // keep: Funding and dispatch: what is charged, retained or sent to the provider for a generation is the behaviour.
   'apps/server/api/src/collections/images/services/image-reframe.service.spec.ts',
   'apps/server/api/src/collections/ingredients/controllers/ingredients-operations.controller.spec.ts',
   'apps/server/api/src/collections/long-form-deliveries/services/long-form-deliveries.service.spec.ts',
-  'apps/server/api/src/collections/outliers/services/breakout-text-output-generation.service.spec.ts',
   'apps/server/api/src/collections/prompts/services/prompt-transformation.service.spec.ts',
-  'apps/server/api/src/collections/source-posts/services/source-posts.service.spec.ts',
-  'apps/server/api/src/collections/trends/services/modules/trend-fetch.service.spec.ts',
-  'apps/server/api/src/collections/trends/services/modules/trend-video.service.spec.ts',
   // keep: Funding and dispatch: what is charged, retained or sent to the provider for a generation is the behaviour.
   'apps/server/api/src/collections/videos/services/video-generation-provider-dispatch.service.spec.ts',
   // keep: Billing and dispatch: what is held, charged and sent to the provider (platform key, BYOK key, own account) is the behaviour.
@@ -72,7 +64,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/services/integrations/llm/llm-dispatcher.service.spec.ts',
   'apps/server/api/src/services/media-localization/media-localization.service.spec.ts',
   'apps/server/api/src/services/notifications/workflow-notifications/workflow-notification-delivery.service.spec.ts',
-  'apps/server/api/src/services/research-access/research-collection-runner.service.spec.ts',
   'apps/server/api/src/services/uploads/presigned-upload.service.spec.ts',
   'apps/server/api/src/shared/services/base/base.service.spec.ts',
   // keep: A facade whose only behaviour is routing each method to the right sub-service.

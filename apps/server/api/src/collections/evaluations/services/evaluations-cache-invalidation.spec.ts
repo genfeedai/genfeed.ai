@@ -1,9 +1,19 @@
 import 'reflect-metadata';
+import type { ArticlesService } from '@api/collections/articles/services/articles.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
+import {
+  BRAND,
+  createCreditsWorld,
+  MEMBER,
+  NOW,
+  ORG,
+} from '@api/collections/credits/services/credits.world.testing';
 import { EvaluationsModule } from '@api/collections/evaluations/evaluations.module';
-import type { EvaluationDocument } from '@api/collections/evaluations/schemas/evaluation.schema';
 import { EvaluationsService } from '@api/collections/evaluations/services/evaluations.service';
 import { EvaluationsOperationsService } from '@api/collections/evaluations/services/evaluations-operations.service';
+import type { ImagesService } from '@api/collections/images/services/images.service';
+import type { PostsService } from '@api/collections/posts/services/posts.service';
+import type { VideosService } from '@api/collections/videos/services/videos.service';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TextGenerationCreditsService } from '@api/services/byok/text-generation-credits.service';
 import { CacheModule } from '@api/services/cache/cache.module';
@@ -11,519 +21,417 @@ import { CacheService } from '@api/services/cache/cache.service';
 import { CacheClientService } from '@api/services/cache/cache-client.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import type { Row } from '@api/shared/testing/in-memory-tables';
 import {
   EvaluationType,
   IngredientCategory,
   Status,
 } from '@genfeedai/contracts';
-import type { Prisma } from '@genfeedai/prisma';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Global, Module, type Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { describe, expect, it, vi } from 'vitest';
 
-function fixture(withCache = true) {
-  const order: string[] = [];
-  const evaluation: EvaluationDocument = {
-    id: 'evaluation',
-    organizationId: 'org',
-    userId: 'user',
-    contentType: IngredientCategory.VIDEO,
-    contentId: 'content',
-    data: {
-      status: Status.COMPLETED,
-      overallScore: 80,
-      scores: { engagement: { overall: 80 } },
-    },
-    isDeleted: false,
-    createdAt: new Date(0),
-    updatedAt: new Date(1),
-  };
-  let persisted = evaluation;
-  const create = vi.fn(async ({ data }: Prisma.EvaluationCreateArgs) => {
-    order.push('write');
-    persisted = { ...persisted, ...(data as Partial<EvaluationDocument>) };
-    return persisted;
-  });
-  const update = vi.fn(async ({ data }: Prisma.EvaluationUpdateArgs) => {
-    order.push(
-      `update:${(data.data as Record<string, unknown> | undefined)?.status ?? 'patch'}`,
-    );
-    persisted = { ...persisted, ...(data as Partial<EvaluationDocument>) };
-    return persisted;
-  });
-  const prisma = {
-    evaluation: {
-      create,
-      update,
-      findFirst: vi.fn(async () => persisted),
-      findMany: vi.fn().mockResolvedValue([]),
-    },
-  };
-  const logger = {
-    debug: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  };
+vi.unmock('@genfeedai/prisma');
+
+type Kind = 'article' | 'image' | 'video';
+
+/**
+ * A wallet of 100 credits and a judge that costs 2. The wallet, the ledger and
+ * the evaluations are stored; the judge, the cache and the websocket are fakes.
+ */
+function createWorld({ withCache = true } = {}) {
+  const credits = createCreditsWorld();
+  /** What happened, in order. */
+  const trace: string[] = [];
+  /** The cache tags dropped, oldest first. */
+  const dropped: string[][] = [];
+  const events: Row[] = [];
   const cache = {
-    invalidateByTags: vi.fn(async () => {
-      order.push('cache');
-    }),
-  };
-  const ai = { overallScore: 80, scores: { engagement: { overall: 80 } } };
-  const evaluate = vi.fn(
-    async (
-      _content: unknown,
-      _context: unknown,
-      _organization: string,
-      charge: (amount: number) => void,
-    ) => {
-      order.push('provider');
-      charge(2);
-      return ai;
+    answer: async (): Promise<void> => {},
+    invalidateByTags: async (tags: string[]) => {
+      dropped.push(tags);
+      trace.push('cache');
+      await cache.answer();
     },
-  );
-  const operations = {
-    evaluateVideo: evaluate,
-    evaluateImage: evaluate,
-    evaluateArticle: evaluate,
-    evaluatePost: evaluate,
   };
-  const credits = {
-    deductCreditsFromOrganization: vi.fn(async () => {
-      order.push('settle');
-    }),
-    refundOrganizationCredits: vi.fn(async () => {
-      order.push('refund');
-    }),
-    checkOrganizationCreditsAvailable: vi.fn().mockResolvedValue(true),
-    getOrganizationCreditsBalance: vi.fn().mockResolvedValue(100),
+  const judge = { failure: null as Error | null, runs: 0 };
+  const evaluate = async (
+    _content: unknown,
+    _context: unknown,
+    _organizationId: string,
+    charge: (amount: number) => void,
+  ) => {
+    judge.runs += 1;
+    trace.push('judge');
+    if (judge.failure) throw judge.failure;
+    charge(2);
+    return { overallScore: 80, scores: { engagement: { overall: 80 } } };
   };
-  const websocket = {
-    emit: vi.fn(async (_event: string, data: { status: Status }) => {
-      order.push(`event:${data.status}`);
-    }),
+  /** Set to make the next write of an evaluation fail. */
+  const storage = { createError: '', updateError: '' };
+  credits.world.onQuery = (statement, args) => {
+    const data = args.data as Row | undefined;
+    if (statement === 'evaluation.create') {
+      if (storage.createError) throw new Error(storage.createError);
+      trace.push('write');
+    }
+    if (statement === 'evaluation.update') {
+      const { updateError } = storage;
+      storage.updateError = '';
+      if (updateError) throw new Error(updateError);
+      trace.push(`update:${(data?.data as Row | undefined)?.status ?? 'row'}`);
+    }
+    if (statement === 'creditTransaction.create')
+      trace.push(`ledger:${data?.category}`);
   };
   const content = {
-    findOne: vi.fn().mockResolvedValue({
-      id: 'content',
-      s3Key: 'fixture',
-      content: 'Saved article',
-      label: 'Saved',
-      text: 'Saved post',
-      description: 'Saved post',
-      category: 'text',
-    }),
-    getChildren: vi.fn().mockResolvedValue([]),
+    brandId: BRAND,
+    category: 'text',
+    content: 'Saved article',
+    description: 'Saved post',
+    id: 'content-1',
+    label: 'Saved',
+    s3Key: 'fixture',
   };
-  const dispatch = { resolveDispatch: vi.fn().mockResolvedValue(undefined) };
+  const contents = {
+    findOne: async () => content,
+    findOneSelect: async () => content,
+    getChildren: async () => [],
+  };
   const service = new EvaluationsService(
-    prisma as never,
-    logger as never,
-    operations as never,
-    credits as never,
-    websocket as never,
-    dispatch as never,
-    content as never,
-    content as never,
-    content as never,
-    content as never,
+    credits.prisma,
+    credits.logger,
+    {
+      evaluateArticle: evaluate,
+      evaluateImage: evaluate,
+      evaluatePost: evaluate,
+      evaluateVideo: evaluate,
+    } as unknown as EvaluationsOperationsService,
+    credits.service,
+    {
+      emit: async (_path: string, event: Row) => {
+        events.push(event);
+        trace.push(`event:${event.status}`);
+      },
+    } as unknown as NotificationsPublisherService,
+    {
+      resolveDispatch: async () => undefined,
+    } as unknown as TextGenerationCreditsService,
+    contents as unknown as ImagesService,
+    contents as unknown as VideosService,
+    contents as unknown as ArticlesService,
+    contents as unknown as PostsService,
     undefined,
     undefined,
-    withCache ? (cache as never) : undefined,
+    withCache ? (cache as unknown as CacheService) : undefined,
   );
+  const evaluations = () => credits.rows('evaluation');
   return {
-    service,
-    evaluation,
-    prisma,
-    logger,
     cache,
-    operations,
     credits,
-    websocket,
-    content,
-    dispatch,
-    order,
+    dropped,
+    evaluate: (type: Kind | 'post') =>
+      service.evaluateContent(
+        type === 'image'
+          ? IngredientCategory.IMAGE
+          : type === 'video'
+            ? IngredientCategory.VIDEO
+            : type,
+        'content-1',
+        EvaluationType.PRE_PUBLICATION,
+        ORG,
+        MEMBER,
+        BRAND,
+      ),
+    evaluations,
+    events,
+    judge,
+    seedEvaluation: (values: Row = {}) =>
+      credits.seed('evaluation', {
+        contentId: 'content-1',
+        contentType: 'post',
+        data: {
+          scores: { engagement: { overall: 80 } },
+          status: Status.COMPLETED,
+        },
+        id: 'evaluation-1',
+        organizationId: ORG,
+        userId: MEMBER,
+        ...values,
+      }),
+    service,
+    storage,
+    trace,
   };
-}
-function rejectCache(f: ReturnType<typeof fixture>) {
-  f.cache.invalidateByTags.mockImplementation(async () => {
-    f.order.push('cache');
-    throw new Error('cache offline');
-  });
 }
 
-const run = (
-  service: EvaluationsService,
-  type: 'image' | 'video' | 'article',
-) => {
-  if (type === 'image')
-    return service.evaluateImage(
-      'content',
-      EvaluationType.PRE_PUBLICATION,
-      'org',
-      'user',
-      'brand',
-    );
-  if (type === 'article')
-    return service.evaluateArticle(
-      'content',
-      EvaluationType.PRE_PUBLICATION,
-      'org',
-      'user',
-      'brand',
-    );
-  return service.evaluateVideo(
-    'content',
-    EvaluationType.PRE_PUBLICATION,
-    'org',
-    'user',
-    'brand',
-  );
+const offline = async (): Promise<void> => {
+  throw new Error('cache offline');
 };
 
-describe('Evaluation committed-content cache invalidation (#4616)', () => {
-  it.each(['image', 'video', 'article'] as const)(
-    'invalidates %s after write and before unchanged settlement',
-    async (type) => {
-      const f = fixture();
-      const row = await run(f.service, type);
-      expect(f.cache.invalidateByTags).toHaveBeenCalledWith(
-        type === 'article' ? ['articles'] : [`${type}s`, 'ingredients'],
-      );
-      expect(f.order).toEqual(['provider', 'write', 'cache', 'settle']);
-      expect(row).toBe(await f.prisma.evaluation.create.mock.results[0]?.value);
-      expect(row.data).toMatchObject({ status: Status.COMPLETED });
-    },
-  );
-  it.each(['image', 'video', 'article'] as const)(
-    'contains cache rejection without repeating %s provider or charge',
-    async (type) => {
-      const f = fixture();
-      rejectCache(f);
-      const row = await run(f.service, type);
-      expect((row.data as Record<string, unknown>).status).toBe(
-        Status.COMPLETED,
-      );
-      expect(f.operations.evaluateVideo).toHaveBeenCalledTimes(1);
-      expect(f.credits.deductCreditsFromOrganization).toHaveBeenCalledTimes(1);
-      expect(f.credits.refundOrganizationCredits).not.toHaveBeenCalled();
-      expect(f.prisma.evaluation.update).not.toHaveBeenCalled();
-      expect(f.logger.error).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          evaluationId: row.id,
-          contentType:
-            type === 'article'
-              ? 'article'
-              : type === 'image'
-                ? IngredientCategory.IMAGE
-                : IngredientCategory.VIDEO,
-          contentId: 'content',
-        }),
-      );
-    },
-  );
-  it('does not invalidate when creation rejects', async () => {
-    const f = fixture();
-    f.prisma.evaluation.create.mockRejectedValue(new Error('write failed'));
-    await expect(run(f.service, 'video')).rejects.toThrow('write failed');
-    expect(f.cache.invalidateByTags).not.toHaveBeenCalled();
-    expect(f.credits.deductCreditsFromOrganization).not.toHaveBeenCalled();
-  });
-  it('publishes processing then completion, containing cache failure at both boundaries', async () => {
-    const f = fixture();
-    rejectCache(f);
-    const row = await f.service.evaluatePost(
-      'content',
-      EvaluationType.PRE_PUBLICATION,
-      'org',
-      'user',
-      'brand',
-    );
-    expect((row.data as Record<string, unknown>).status).toBe(
-      Status.PROCESSING,
-    );
-    await vi.waitFor(() =>
-      expect(f.websocket.emit).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({ status: Status.COMPLETED }),
-        { organizationId: 'org', startedBy: 'user' },
-      ),
-    );
-    expect(f.cache.invalidateByTags).toHaveBeenCalledTimes(2);
-    expect(f.cache.invalidateByTags).toHaveBeenCalledWith(['posts']);
-    expect(f.prisma.evaluation.update).toHaveBeenCalledTimes(1);
-    expect(f.credits.refundOrganizationCredits).not.toHaveBeenCalled();
-    expect(f.operations.evaluatePost).toHaveBeenCalledTimes(1);
-    expect(f.credits.deductCreditsFromOrganization).toHaveBeenCalledTimes(1);
-    expect(f.order).toEqual([
-      'write',
-      'cache',
-      'provider',
-      'settle',
-      'update:completed',
-      'cache',
-      'event:completed',
-    ]);
-  });
-  it('keeps genuine failure/refund behavior once when completion persistence and failed-cache invalidation reject', async () => {
-    const f = fixture();
-    rejectCache(f);
-    f.prisma.evaluation.update.mockRejectedValueOnce(
-      new Error('completion write failed'),
-    );
-    await f.service.evaluatePost(
-      'content',
-      EvaluationType.PRE_PUBLICATION,
-      'org',
-      'user',
-      'brand',
-    );
-    await vi.waitFor(() =>
-      expect(f.websocket.emit).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          status: Status.FAILED,
-          error: 'completion write failed',
-        }),
-        { organizationId: 'org', startedBy: 'user' },
-      ),
-    );
-    expect(f.prisma.evaluation.update).toHaveBeenCalledTimes(2);
-    expect(f.credits.refundOrganizationCredits).toHaveBeenCalledTimes(1);
-    expect(f.operations.evaluatePost).toHaveBeenCalledTimes(1);
-    expect(f.cache.invalidateByTags).toHaveBeenCalledTimes(2);
-    expect(f.order).toEqual([
-      'write',
-      'cache',
-      'provider',
-      'settle',
-      'update:failed',
-      'cache',
-      'refund',
-      'event:failed',
-    ]);
-  });
-  it.each([
-    ['post', ['posts']],
-    ['article', ['articles']],
-    [IngredientCategory.VIDEO, ['videos', 'ingredients']],
-    [IngredientCategory.IMAGE, ['images', 'ingredients']],
-  ] as const)(
-    'runs the actual inherited patch once and uses committed %s identity',
-    async (type, tags) => {
-      const f = fixture();
-      f.prisma.evaluation.update.mockResolvedValue({
-        ...f.evaluation,
-        contentType: type,
-        isDeleted: true,
-      });
-      const result = await f.service.patch('evaluation', { isDeleted: true }, [
-        'user',
-      ]);
-      expect(f.prisma.evaluation.update).toHaveBeenCalledTimes(1);
-      expect(f.prisma.evaluation.update).toHaveBeenCalledWith({
-        where: { id: 'evaluation' },
-        data: { isDeleted: true },
-        include: { user: true },
-      });
-      expect(f.cache.invalidateByTags).toHaveBeenCalledWith([...tags]);
-      expect(result).toBe(
-        await f.prisma.evaluation.update.mock.results[0]?.value,
-      );
-      expect(result.data).toEqual(f.evaluation.data);
-      expect(Reflect.get(f.service, 'cacheService')).toBeUndefined();
-    },
-  );
-  it('preserves invalid patch, rejected persistence and unknown target semantics', async () => {
-    const f = fixture();
-    await expect(f.service.patch('', {})).rejects.toThrow();
-    await expect(
-      f.service.patch('evaluation', null as never),
-    ).rejects.toThrow();
-    expect(f.prisma.evaluation.update).not.toHaveBeenCalled();
-    f.prisma.evaluation.update.mockRejectedValueOnce(new Error('missing row'));
-    await expect(f.service.patch('missing', {})).rejects.toThrow('missing row');
-    expect(f.cache.invalidateByTags).not.toHaveBeenCalled();
-    f.prisma.evaluation.update.mockResolvedValue({
-      ...f.evaluation,
-      contentType: 'unsupported',
-    });
-    await f.service.patch('evaluation', {});
-    expect(f.cache.invalidateByTags).not.toHaveBeenCalled();
-  });
-  it('invalidates review and performance writes without changing returned rows', async () => {
-    const f = fixture();
-    const reviewed = await f.service.recordReviewerFeedback(
-      'evaluation',
-      'org',
-      'user',
-      { comment: 'Saved reviewer observation' },
-    );
-    expect(reviewed).toBe(
-      await f.prisma.evaluation.update.mock.results[0]?.value,
-    );
-    const synced = await f.service.syncPostPublicationPerformance(
-      'evaluation',
-      'org',
-      { views: 100, likes: 5 },
-    );
-    expect(synced).toBe(
-      await f.prisma.evaluation.update.mock.results[1]?.value,
-    );
-    expect(f.cache.invalidateByTags).toHaveBeenCalledTimes(2);
+/** Lets the background evaluation of a post run to its event. */
+const settled = (world: ReturnType<typeof createWorld>) =>
+  vi.waitFor(() => expect(world.events).toHaveLength(1));
+
+/** The ledger rows written, leaving out the wallet's own seed. */
+const charges = (world: ReturnType<typeof createWorld>) =>
+  world.credits.rows('creditTransaction').map((row) => row.amount);
+
+const KINDS = [
+  ['image', ['images', 'ingredients']],
+  ['video', ['videos', 'ingredients']],
+  ['article', ['articles']],
+] as const;
+
+describe('Evaluations: cached content reads (#4616)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
   });
 
-  it('awaits the processing cache attempt before starting background evaluation', async () => {
-    const f = fixture();
-    let release: () => void = () => {};
-    f.cache.invalidateByTags.mockImplementationOnce(() => {
-      f.order.push('cache:pending');
-      return new Promise<void>((resolve) => {
-        release = resolve;
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each(KINDS)(
+    'drops the %s reads once the evaluation is stored, before billing it',
+    async (type, tags) => {
+      const world = createWorld();
+
+      const evaluation = await world.evaluate(type);
+
+      expect(world.dropped).toEqual([tags]);
+      expect(world.trace.slice(0, 3)).toEqual(['judge', 'write', 'cache']);
+      expect(world.trace[3]).toMatch(/^ledger:/);
+      expect(evaluation.data).toMatchObject({ status: Status.COMPLETED });
+      expect(world.evaluations()).toHaveLength(1);
+      expect(world.credits.wallet.balance).toBe(98);
+    },
+  );
+
+  it.each(KINDS)(
+    'completes and bills the %s evaluation once when the cache is down',
+    async (type) => {
+      const world = createWorld();
+      world.cache.answer = offline;
+
+      const evaluation = await world.evaluate(type);
+
+      expect(evaluation.data).toMatchObject({ status: Status.COMPLETED });
+      expect(world.judge.runs).toBe(1);
+      expect(world.credits.wallet).toMatchObject({
+        balance: 98,
+        heldAmount: 0,
       });
+      expect(world.credits.logged).toContainEqual([
+        'Failed to invalidate persisted evaluation content reads',
+        expect.objectContaining({
+          contentId: 'content-1',
+          evaluationId: evaluation.id,
+          organizationId: ORG,
+        }),
+      ]);
+    },
+  );
+
+  it('drops nothing and bills nothing when the evaluation cannot be stored', async () => {
+    const world = createWorld();
+    world.storage.createError = 'write failed';
+
+    await expect(world.evaluate('video')).rejects.toThrow('write failed');
+
+    expect(world.dropped).toEqual([]);
+    expect(charges(world)).toEqual([]);
+    expect(world.credits.wallet).toMatchObject({
+      balance: 100,
+      heldAmount: 0,
     });
-    const pending = f.service.evaluatePost(
-      'content',
-      EvaluationType.PRE_PUBLICATION,
-      'org',
-      'user',
-      'brand',
-    );
-    await vi.waitFor(() =>
-      expect(f.cache.invalidateByTags).toHaveBeenCalledTimes(1),
-    );
-    expect(f.order).toEqual(['write', 'cache:pending']);
-    expect(f.operations.evaluatePost).not.toHaveBeenCalled();
-    expect(f.websocket.emit).not.toHaveBeenCalled();
-    release();
-    await pending;
-    await vi.waitFor(() => expect(f.websocket.emit).toHaveBeenCalledTimes(1));
-    expect(f.order).toEqual([
-      'write',
-      'cache:pending',
-      'provider',
-      'settle',
-      'update:completed',
-      'cache',
-      'event:completed',
-    ]);
   });
-  it.each([Status.COMPLETED, Status.FAILED])(
-    'awaits the persisted %s cache attempt before its websocket event',
-    async (status) => {
-      const f = fixture();
-      if (status === Status.FAILED)
-        f.operations.evaluatePost.mockRejectedValueOnce(
-          new Error('genuine provider failure'),
-        );
-      let rejectPending: (error: Error) => void = () => {};
-      f.cache.invalidateByTags
-        .mockImplementationOnce(async () => {
-          f.order.push('cache:processing');
-        })
-        .mockImplementationOnce(() => {
-          f.order.push(`cache:${status}:pending`);
-          return new Promise<void>((_resolve, reject) => {
-            rejectPending = reject;
-          });
-        });
-      await f.service.evaluatePost(
-        'content',
-        EvaluationType.PRE_PUBLICATION,
-        'org',
-        'user',
-        'brand',
-      );
-      await vi.waitFor(() =>
-        expect(f.cache.invalidateByTags).toHaveBeenCalledTimes(2),
-      );
-      expect(f.websocket.emit).not.toHaveBeenCalled();
-      expect(f.prisma.evaluation.update).toHaveBeenCalledTimes(1);
-      expect(f.order.at(-2)).toBe(`update:${status}`);
-      expect(f.order.at(-1)).toBe(`cache:${status}:pending`);
-      rejectPending(new Error('cache offline'));
-      await vi.waitFor(() =>
-        expect(f.websocket.emit).toHaveBeenCalledWith(
-          expect.any(String),
-          expect.objectContaining({ status }),
-          { organizationId: 'org', startedBy: 'user' },
-        ),
-      );
-      expect(f.order.at(-1)).toBe(`event:${status}`);
-      expect(f.prisma.evaluation.update).toHaveBeenCalledTimes(1);
-      expect(f.operations.evaluatePost).toHaveBeenCalledTimes(1);
-      expect(f.credits.refundOrganizationCredits).not.toHaveBeenCalled();
-    },
-  );
-  it('keeps a successful inherited patch unchanged when its content cache rejects', async () => {
-    const f = fixture();
-    rejectCache(f);
-    const result = await f.service.patch('evaluation', { isDeleted: true }, [
-      'user',
-    ]);
-    expect(result).toBe(
-      await f.prisma.evaluation.update.mock.results[0]?.value,
-    );
-    expect(result.isDeleted).toBe(true);
-    expect(f.order).toEqual(['update:patch', 'cache']);
-    expect(f.prisma.evaluation.update).toHaveBeenCalledTimes(1);
-    expect(f.credits.refundOrganizationCredits).not.toHaveBeenCalled();
-    expect(f.operations.evaluateVideo).not.toHaveBeenCalled();
-    expect(f.websocket.emit).not.toHaveBeenCalled();
-  });
-  it.each(['review', 'performance'] as const)(
-    'keeps successful %s mutation unchanged when its cache rejects',
-    async (kind) => {
-      const f = fixture();
-      rejectCache(f);
-      const result =
-        kind === 'review'
-          ? await f.service.recordReviewerFeedback(
-              'evaluation',
-              'org',
-              'user',
-              { comment: 'Saved observation' },
-            )
-          : await f.service.syncPostPublicationPerformance(
-              'evaluation',
-              'org',
-              { views: 100, likes: 5 },
-            );
-      expect(result).toBe(
-        await f.prisma.evaluation.update.mock.results[0]?.value,
-      );
-      expect(f.order).toEqual(['update:completed', 'cache']);
-      expect(f.prisma.evaluation.update).toHaveBeenCalledTimes(1);
-      expect(f.cache.invalidateByTags).toHaveBeenCalledTimes(1);
-      expect(f.credits.refundOrganizationCredits).not.toHaveBeenCalled();
-      expect(f.credits.deductCreditsFromOrganization).not.toHaveBeenCalled();
-      expect(f.operations.evaluateVideo).not.toHaveBeenCalled();
-      expect(f.websocket.emit).not.toHaveBeenCalled();
-    },
-  );
-  it('retains legacy isolated construction without a cache dependency', async () => {
-    const f = fixture(false);
-    await expect(run(f.service, 'video')).resolves.toMatchObject({
+
+  it('works without a cache', async () => {
+    const world = createWorld({ withCache: false });
+
+    await expect(world.evaluate('video')).resolves.toMatchObject({
       data: { status: Status.COMPLETED },
     });
-    expect(f.cache.invalidateByTags).not.toHaveBeenCalled();
   });
-  it('resolves the real CacheModule service through the actual EvaluationsModule import', async () => {
-    const f = fixture();
+
+  describe('a post, evaluated in the background', () => {
+    it('drops the reads when processing starts and again when it completes, cache down or not', async () => {
+      const world = createWorld();
+      world.cache.answer = offline;
+
+      const evaluation = await world.evaluate('post');
+
+      expect(evaluation.data).toMatchObject({ status: Status.PROCESSING });
+      await settled(world);
+      expect(world.dropped).toEqual([['posts'], ['posts']]);
+      expect(world.events[0]).toMatchObject({ status: Status.COMPLETED });
+      expect(world.evaluations()[0]?.data).toMatchObject({
+        status: Status.COMPLETED,
+      });
+      expect(world.judge.runs).toBe(1);
+      expect(world.credits.wallet.balance).toBe(98);
+    });
+
+    it('refunds the charge once when the result cannot be stored', async () => {
+      const world = createWorld();
+      world.cache.answer = offline;
+      world.storage.updateError = 'completion write failed';
+
+      await world.evaluate('post');
+      await settled(world);
+
+      expect(world.events).toEqual([
+        { error: 'completion write failed', status: Status.FAILED },
+      ]);
+      expect(world.evaluations()[0]?.data).toMatchObject({
+        status: Status.FAILED,
+      });
+      expect(world.judge.runs).toBe(1);
+      // The charge of 2 and the one refund of it.
+      expect(
+        charges(world).reduce((sum, amount) => sum + Number(amount), 0),
+      ).toBe(4);
+      expect(world.credits.wallet).toMatchObject({
+        balance: 100,
+        heldAmount: 0,
+      });
+      expect(world.dropped).toHaveLength(2);
+    });
+
+    it('does not start judging until the processing reads are dropped', async () => {
+      const world = createWorld();
+      let release = () => {};
+      world.cache.answer = () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        });
+
+      const pending = world.evaluate('post');
+      await vi.waitFor(() => expect(world.dropped).toHaveLength(1));
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(world.judge.runs).toBe(0);
+      expect(world.events).toEqual([]);
+      world.cache.answer = async () => {};
+      release();
+      await pending;
+      await settled(world);
+      expect(world.judge.runs).toBe(1);
+    });
+
+    it.each([Status.COMPLETED, Status.FAILED])(
+      'announces %s only after the reads are dropped',
+      async (status) => {
+        const world = createWorld();
+        if (status === Status.FAILED)
+          world.judge.failure = new Error('provider failure');
+        let fail = () => {};
+        world.cache.answer = async () => {
+          if (world.dropped.length < 2) return;
+          await new Promise<void>((_resolve, reject) => {
+            fail = () => reject(new Error('cache offline'));
+          });
+        };
+
+        await world.evaluate('post');
+        await vi.waitFor(() => expect(world.dropped).toHaveLength(2));
+        await new Promise((resolve) => setImmediate(resolve));
+
+        expect(world.events).toEqual([]);
+        expect(world.evaluations()[0]?.data).toMatchObject({ status });
+        fail();
+        await settled(world);
+        expect(world.events[0]).toMatchObject({ status });
+        expect(world.judge.runs).toBe(1);
+        expect(world.credits.wallet.balance).toBe(
+          status === Status.COMPLETED ? 98 : 100,
+        );
+      },
+    );
+  });
+
+  describe('later changes to an evaluation', () => {
+    it.each([
+      ['post', ['posts']],
+      ['article', ['articles']],
+      [IngredientCategory.VIDEO, ['videos', 'ingredients']],
+      [IngredientCategory.IMAGE, ['images', 'ingredients']],
+    ] as const)('drops the %s reads on a patch', async (contentType, tags) => {
+      const world = createWorld();
+      world.seedEvaluation({ contentType });
+
+      await expect(
+        world.service.patch('evaluation-1', { isDeleted: true }),
+      ).resolves.toMatchObject({ isDeleted: true });
+
+      expect(world.dropped).toEqual([[...tags]]);
+      expect(world.evaluations()[0]).toMatchObject({ isDeleted: true });
+    });
+
+    it('drops nothing for an invalid or failed patch, or unknown content', async () => {
+      const world = createWorld();
+      world.seedEvaluation({ contentType: 'unsupported' });
+
+      await expect(world.service.patch('', {})).rejects.toThrow();
+      await expect(
+        world.service.patch('evaluation-1', null as never),
+      ).rejects.toThrow();
+      await expect(world.service.patch('missing', {})).rejects.toThrow();
+      await world.service.patch('evaluation-1', { isDeleted: true });
+
+      expect(world.dropped).toEqual([]);
+    });
+
+    const changes = [
+      [
+        'reviewer feedback',
+        (world: ReturnType<typeof createWorld>) =>
+          world.service.recordReviewerFeedback('evaluation-1', ORG, MEMBER, {
+            comment: 'Saved observation',
+          }),
+      ],
+      [
+        'publication performance',
+        (world: ReturnType<typeof createWorld>) =>
+          world.service.syncPostPublicationPerformance('evaluation-1', ORG, {
+            likes: 5,
+            views: 100,
+          }),
+      ],
+    ] as const;
+
+    it.each(changes)(
+      'drops the reads after storing %s, and keeps it when the cache is down',
+      async (_name, change) => {
+        const world = createWorld();
+        world.seedEvaluation();
+        world.cache.answer = offline;
+
+        const result = await change(world);
+
+        expect(result.id).toBe('evaluation-1');
+        expect(result.data).toEqual(world.evaluations()[0]?.data);
+        expect(world.trace).toEqual([`update:${Status.COMPLETED}`, 'cache']);
+        expect(world.dropped).toEqual([['posts']]);
+        expect(charges(world)).toEqual([]);
+      },
+    );
+  });
+
+  it('gets the real cache service through the evaluations module', async () => {
     const dependencies = [
-      { provide: PrismaService, useValue: f.prisma },
-      { provide: LoggerService, useValue: f.logger },
-      { provide: CreditsUtilsService, useValue: f.credits },
-      { provide: NotificationsPublisherService, useValue: f.websocket },
-      { provide: TextGenerationCreditsService, useValue: f.dispatch },
+      { provide: PrismaService, useValue: {} },
+      { provide: LoggerService, useValue: createMockLogger() },
+      { provide: CreditsUtilsService, useValue: {} },
+      { provide: NotificationsPublisherService, useValue: {} },
+      { provide: TextGenerationCreditsService, useValue: {} },
     ];
     @Global()
     @Module({
-      providers: dependencies,
       exports: dependencies.map((provider) => provider.provide),
+      providers: dependencies,
     })
     class IsolatedDependencies {}
     @Module({})
@@ -538,7 +446,7 @@ describe('Evaluation committed-content cache invalidation (#4616)', () => {
         builder = builder.overrideModule(imported).useModule(EmptyDependency);
     const module = await builder
       .overrideProvider(EvaluationsOperationsService)
-      .useValue(f.operations)
+      .useValue({})
       .overrideProvider(CacheClientService)
       .useValue({ instance: { status: 'wait' } })
       .overrideGuard(RolesGuard)
@@ -546,9 +454,9 @@ describe('Evaluation committed-content cache invalidation (#4616)', () => {
       .compile();
     try {
       const service = module.get(EvaluationsService);
-      const cache = module.get(CacheService);
-      expect(cache).toBeInstanceOf(CacheService);
-      expect(Reflect.get(service, 'evaluationReadCache')).toBe(cache);
+      expect(Reflect.get(service, 'evaluationReadCache')).toBe(
+        module.get(CacheService),
+      );
       expect(Reflect.get(service, 'cacheService')).toBeUndefined();
     } finally {
       await module.close();
