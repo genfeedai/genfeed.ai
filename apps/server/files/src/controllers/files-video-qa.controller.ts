@@ -108,50 +108,17 @@ export class FilesVideoQaController {
         },
       );
 
-      const shots = body.shots;
-      if (shots) {
-        for (const url of new Set(shots.urls)) {
-          const target = path.resolve(
-            tmpDir,
-            `shot_${timestamp}_${randomSuffix}_${shotTempPaths.size}.mp4`,
-          );
-          shotTempPaths.set(url, target);
-          await downloadPublicMediaToFile(
-            url,
-            target,
-            VIDEO_DOWNLOAD_LIMIT_BYTES,
-            this.configService,
-          );
-        }
-      }
-      const shotComparison =
-        shots && inspection.decodeOk
-          ? await this.ffmpegService.compareShots(
-              videoTempPath,
-              shots.urls.flatMap((url) => shotTempPaths.get(url) ?? []),
-              shots.transitionSeconds,
-            )
-          : undefined;
+      const shotComparison = await this.compareShots(
+        videoTempPath,
+        inspection.decodeOk ? body.shots : undefined,
+        shotTempPaths,
+        path.resolve(tmpDir, `shot_${timestamp}_${randomSuffix}`),
+      );
 
-      let contactSheetUrl: string | null = null;
-      if (contactSheetPath) {
-        const sheetSize = await fs.promises
-          .stat(contactSheetPath)
-          .then((stats) => stats.size)
-          .catch(() => 0);
-        if (sheetSize > 0) {
-          const sheetKey = `video-qa/${timestamp}_${randomSuffix}_contact.png`;
-          const uploaded = await this.uploadService.uploadToS3(
-            sheetKey,
-            'images',
-            {
-              path: contactSheetPath,
-              type: 'file',
-            },
-          );
-          contactSheetUrl = uploaded.publicUrl;
-        }
-      }
+      const contactSheetUrl = await this.uploadContactSheet(
+        contactSheetPath,
+        `video-qa/${timestamp}_${randomSuffix}_contact.png`,
+      );
 
       return {
         contactSheetUrl,
@@ -177,14 +144,64 @@ export class FilesVideoQaController {
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     } finally {
-      const filesToClean = [
+      await this.removeTempFiles([
         videoTempPath,
         contactSheetPath,
         endFrameTempPath,
         ...shotTempPaths.values(),
-      ].filter((file): file is string => Boolean(file));
-      await Promise.all(
-        filesToClean.map(async (file) => {
+      ]);
+    }
+  }
+
+  /** Fetches each planned clip once and looks for it in the joined video. */
+  private async compareShots(
+    videoPath: string,
+    shots: { transitionSeconds: number; urls: string[] } | undefined,
+    tempPaths: Map<string, string>,
+    tempPrefix: string,
+  ) {
+    if (!shots) return undefined;
+    for (const url of new Set(shots.urls)) {
+      const target = `${tempPrefix}_${tempPaths.size}.mp4`;
+      tempPaths.set(url, target);
+      await downloadPublicMediaToFile(
+        url,
+        target,
+        VIDEO_DOWNLOAD_LIMIT_BYTES,
+        this.configService,
+      );
+    }
+    return this.ffmpegService.compareShots(
+      videoPath,
+      shots.urls.flatMap((url) => tempPaths.get(url) ?? []),
+      shots.transitionSeconds,
+    );
+  }
+
+  private async uploadContactSheet(
+    sheetPath: string | undefined,
+    sheetKey: string,
+  ): Promise<string | null> {
+    if (!sheetPath) return null;
+    const size = await fs.promises
+      .stat(sheetPath)
+      .then((stats) => stats.size)
+      .catch(() => 0);
+    if (size === 0) return null;
+    const uploaded = await this.uploadService.uploadToS3(sheetKey, 'images', {
+      path: sheetPath,
+      type: 'file',
+    });
+    return uploaded.publicUrl;
+  }
+
+  private async removeTempFiles(
+    files: ReadonlyArray<string | undefined>,
+  ): Promise<void> {
+    await Promise.all(
+      files
+        .filter((file) => file !== undefined)
+        .map(async (file) => {
           try {
             await fs.promises.unlink(file);
           } catch (cleanupError: unknown) {
@@ -200,8 +217,7 @@ export class FilesVideoQaController {
             );
           }
         }),
-      );
-    }
+    );
   }
 
   /** Downloads the requested end frame; no URL means no end-frame check. */

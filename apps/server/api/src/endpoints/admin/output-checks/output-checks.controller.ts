@@ -1,8 +1,10 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
 import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
+import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { FileCheckService } from '@api/services/output-check/file-check.service';
 import { ScriptCheckService } from '@api/services/output-check/script-check.service';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
@@ -76,7 +78,7 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
  */
 @ApiTags('Admin / Output checks')
 @Controller('admin/organizations/:organizationId/output-checks')
-@UseGuards(IpWhitelistGuard, SuperAdminGuard)
+@UseGuards(IpWhitelistGuard, SuperAdminGuard, RolesGuard)
 export class OutputChecksController {
   constructor(
     private readonly scripts: ScriptCheckService,
@@ -85,6 +87,7 @@ export class OutputChecksController {
 
   @Post('script')
   @HttpCode(200)
+  @RolesDecorator('superadmin')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 10, scope: 'user', windowMs: 60_000 })
   @ApiOperation({
@@ -108,6 +111,7 @@ export class OutputChecksController {
 
   @Post('file')
   @HttpCode(200)
+  @RolesDecorator('superadmin')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 10, scope: 'user', windowMs: 60_000 })
   @ApiOperation({

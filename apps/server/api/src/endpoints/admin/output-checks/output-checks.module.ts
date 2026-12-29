@@ -1,3 +1,4 @@
+import { MembersModule } from '@api/collections/members/members.module';
 import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
 import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
 import { OutputChecksController } from '@api/endpoints/admin/output-checks/output-checks.controller';
@@ -21,6 +22,7 @@ import { Module } from '@nestjs/common';
     LlmDispatcherModule,
     LoggerModule,
     MediaVendorCostModule,
+    MembersModule,
     PrismaModule,
     WhisperModule,
   ],
