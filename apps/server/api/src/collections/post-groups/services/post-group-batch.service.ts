@@ -2,6 +2,7 @@ import { assertReleaseLinksNotRepeated } from '@api/collections/post-groups/serv
 import { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
 import { PostGroupReadinessService } from '@api/collections/post-groups/services/post-group-readiness.service';
+import { withMediaKinds } from '@api/collections/post-groups/services/post-group-release-media.util';
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import { readReleaseOutcome } from '@api/collections/posts/services/post-schedule-refusal.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -650,7 +651,7 @@ export class PostGroupBatchService {
     organizationId: string,
     release: unknown,
   ): Promise<CreateReleaseGroupInput> {
-    const input = await this.persistenceService.withMediaKinds(
+    const input = await withMediaKinds(
       this.prisma,
       organizationId,
       this.contractService.parseCreateInput(release),

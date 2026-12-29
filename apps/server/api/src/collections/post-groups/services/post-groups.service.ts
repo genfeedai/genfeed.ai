@@ -24,6 +24,7 @@ import {
   findBoundGroupId,
   ReleaseBindingLostError,
 } from '@api/collections/post-groups/services/post-group-release-binding.util';
+import { withMediaKinds } from '@api/collections/post-groups/services/post-group-release-media.util';
 import {
   assertTargetsAvailable,
   deriveReleaseTitle,
@@ -405,12 +406,7 @@ export class PostGroupsService {
         organizationId,
         groupId,
       );
-      input = await this.persistenceService.withMediaKinds(
-        tx,
-        organizationId,
-        input,
-        { groupId: existing.id },
-      );
+      input = await withMediaKinds(tx, organizationId, input, { groupId });
       const nextBrandId = input.brandId ?? existing.brandId;
       const nextCampaignId =
         input.campaignId === undefined ? existing.campaignId : input.campaignId;

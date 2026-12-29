@@ -301,7 +301,7 @@ describe('ToolRegistryService — scheduling review card (#13003)', () => {
   it.each([undefined, true])(
     'gives a release the API refuses the same answer with confirmed %s',
     async (confirmed) => {
-      const { approvals, client, registry } = build(null);
+      const { approvals, client, registry } = build();
       const reason = 'instagram requires at least 1 media item';
       client.scheduler.validateScheduledRelease.mockResolvedValue(reason);
       client.createScheduledRelease.mockRejectedValue(
