@@ -138,6 +138,8 @@ export const draftStoryboardPlanSchema = z
   .object({
     expectedRevision: z.number().int().positive(),
     instruction: z.string().trim().min(1).max(2_000).optional(),
+    /** Shot-by-shot videos: the exact number of shots the person asked for. */
+    shotCount: z.number().int().min(1).max(12).optional(),
   })
   .strict();
 export const updateStoryboardSourceSchema = z

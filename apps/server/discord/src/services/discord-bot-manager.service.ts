@@ -815,6 +815,9 @@ export class DiscordBotManager
       content: `Running **${session.workflowName}**...\nUse /status to check progress.`,
     });
 
+    // Bound, because discord.js reads the channel from `this`.
+    const send = interaction.channel?.send?.bind(interaction.channel);
+
     try {
       const inputPayload: Record<string, string> = {};
       for (const [key, value] of session.collectedInputs.entries()) {
@@ -837,7 +840,6 @@ export class DiscordBotManager
       session.executionId = executionId;
       this.setSession(sessionKey, session);
 
-      const send = interaction.channel?.send;
       if (send) {
         void this.monitorWorkflowExecution(orgId, sessionKey, send);
       }
@@ -846,7 +848,6 @@ export class DiscordBotManager
         'Failed to execute workflow:',
         this.sanitizeErrorForLog(error),
       );
-      const send = interaction.channel?.send;
       const message = error instanceof Error ? error.message : undefined;
       await send?.(formatAgentFailureMessage(message));
       this.deleteSession(sessionKey);

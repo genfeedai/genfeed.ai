@@ -4,7 +4,11 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
-import { OptionSelect, type OptionSelectOption } from './option-select';
+import {
+  OptionMultiSelect,
+  OptionSelect,
+  type OptionSelectOption,
+} from './option-select';
 
 const PLATFORMS: OptionSelectOption[] = [
   { icon: <svg data-testid="icon-x" />, label: 'X', value: 'x' },
@@ -198,5 +202,86 @@ describe('OptionSelect', () => {
     expect(
       screen.queryByRole('option', { name: 'Banner' }),
     ).not.toBeInTheDocument();
+  });
+});
+
+const BRANDS: OptionSelectOption[] = Array.from({ length: 6 }, (_, index) => ({
+  icon: <svg data-testid={`logo-${index}`} />,
+  isDisabled: index === 0,
+  isLiteral: true,
+  label: `brand ${index}`,
+  value: `b${index}`,
+}));
+
+function MultiHarness({
+  options = BRANDS,
+}: {
+  options?: OptionSelectOption[];
+}) {
+  const [value, setValue] = useState<string[]>(['b0']);
+  return (
+    <>
+      <OptionMultiSelect
+        ariaLabel="Brands"
+        isCompact
+        onValueChange={setValue}
+        options={options}
+        placeholder="Choose brands"
+        searchLabel="Search brands"
+        value={value}
+      />
+      <output aria-label="Chosen">{value.join(' ')}</output>
+    </>
+  );
+}
+
+describe('OptionMultiSelect', () => {
+  it('switches several options on and off while the list stays open', async () => {
+    const user = userEvent.setup();
+    render(<MultiHarness />);
+
+    await user.click(screen.getByRole('combobox', { name: 'Brands' }));
+    await user.click(screen.getByRole('option', { name: 'brand 1' }));
+    await user.click(screen.getByRole('option', { name: 'brand 2' }));
+    await user.click(screen.getByRole('option', { name: 'brand 1' }));
+
+    expect(screen.getByLabelText('Chosen')).toHaveTextContent('b0 b2');
+    const trigger = screen.getByRole('combobox', { name: 'Brands' });
+    expect(trigger).toHaveTextContent('brand 0, brand 2');
+    expect(trigger.querySelector('[data-testid="logo-2"]')).not.toBeNull();
+  });
+
+  it('keeps a disabled option that is chosen', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    render(<MultiHarness />);
+
+    await user.click(screen.getByRole('combobox', { name: 'Brands' }));
+    await user.click(screen.getByRole('option', { name: 'brand 0' }));
+
+    expect(screen.getByLabelText('Chosen')).toHaveTextContent('b0');
+  });
+
+  it('offers a search once a compact list has more than five options', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<MultiHarness />);
+    await user.click(screen.getByRole('combobox', { name: 'Brands' }));
+    expect(
+      screen.getByRole('combobox', { name: 'Search brands' }),
+    ).toBeInTheDocument();
+    unmount();
+
+    render(<MultiHarness options={BRANDS.slice(0, 5)} />);
+    await user.click(screen.getByRole('combobox', { name: 'Brands' }));
+    expect(
+      screen.queryByRole('combobox', { name: 'Search brands' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows the placeholder while nothing is chosen', () => {
+    render(<MultiHarness options={BRANDS.slice(1)} />);
+
+    expect(screen.getByRole('combobox', { name: 'Brands' })).toHaveTextContent(
+      'Choose brands',
+    );
   });
 });

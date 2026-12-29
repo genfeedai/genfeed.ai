@@ -445,6 +445,9 @@ genfeed admin seed articles --owner-email you@x.com --brand-slug genfeed --yes
 genfeed admin seed templates [--yes]                                      # platform (system) templates
 genfeed admin seed workflows --brand-id <id> [--yes]                      # --all-brands for every brand
 genfeed admin output-quality [--days 28] [--json]  # by week: results approved unedited, made again or failed, and credits per approved post
+genfeed admin check-file <org> <asset>        # quality check of one finished image, voice, clip or video; looking at the file is free
+genfeed admin check-file <org> <video> --clips <id> <id>   # also look for each clip of a joined video, in order
+genfeed admin check-script <org> <brand> --topic "<text>" --script-file script.txt   # quality check of one script
 genfeed admin brand show                          # system brand kit
 genfeed admin brand update <revision> --file draft.json --updated-at <iso>
 genfeed admin brand approve <revision> --updated-at <iso>

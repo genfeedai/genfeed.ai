@@ -89,7 +89,7 @@ export function useCharactersPage(
     [brandId, isOrganizationScope],
   );
   const brandOptions = useMemo(
-    () => brands.map((brand) => ({ id: brand.id, label: brand.label })),
+    () => brands.map(({ id, label, logoUrl }) => ({ id, label, logoUrl })),
     [brands],
   );
   const { subscribe } = useSocketManager();

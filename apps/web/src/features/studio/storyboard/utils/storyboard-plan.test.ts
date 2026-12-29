@@ -86,6 +86,14 @@ describe('saved plan editing', () => {
       'Shot 1: assign a speaker with a voice.',
     ]);
   });
+  it('lets a one-shot plan be approved, but not an empty one', () => {
+    expect(
+      storyboardApprovalProblems({ ...plan, shots: plan.shots.slice(0, 1) }),
+    ).toEqual([]);
+    expect(storyboardApprovalProblems({ ...plan, shots: [] })).toContain(
+      'Add at least one shot.',
+    );
+  });
   it('inserts a shot between two shots and renumbers without touching the others', () => {
     const inserted = insertStoryboardShot(plan, 1, {
       id: 'shot-new',

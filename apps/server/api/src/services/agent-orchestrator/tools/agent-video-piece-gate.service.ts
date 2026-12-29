@@ -16,7 +16,7 @@ const APPROVED_PLAN_WINDOW_MS = 24 * 60 * 60 * 1000;
 const CACHE_NAMESPACE = 'agent-video-piece';
 
 export const VIDEO_PIECE_REFUSAL =
-  'This is a further clip of a video made of more than one clip, and it has no approved shot plan. Plan it first: call generate_media(action=plan_video) to draft the shots, show the plan, and render it with generate_media(action=start_video) once the person approves it. A single continuous take is a plan with one shot. If this clip is a version of a brief, pass that brief id as briefId.';
+  'This is a further clip of a video made of more than one clip, and it has no approved shot plan. Plan it first: call generate_media(action=plan_video) to draft the shots, show the plan, and render it with generate_media(action=start_video) once the person approves it. A single continuous take is a plan with shotCount 1. If this clip is a version of a brief, pass that brief id as briefId. If the person asked for a separate video, unrelated to the earlier clips, pass isSeparateVideo true.';
 
 /**
  * Server gate for a multi-clip video (#12700). The agent and MCP `generate`
@@ -27,7 +27,8 @@ export const VIDEO_PIECE_REFUSAL =
  *
  * A piece is the clips one conversation (or, without a thread, one member and
  * brand) asks for within an hour. Edits of one source video count as their own
- * piece, per source. The count lives in the cache and the gate
+ * piece, per source. A video the caller declares separate passes, and is still
+ * counted: a further clip of it needs a plan like any other. The count lives in the cache and the gate
  * fails open when the cache is down: a missing counter never blocks a clip.
  */
 @Traced()
@@ -46,7 +47,7 @@ export class AgentVideoPieceGateService {
     ctx: ToolExecutionContext,
   ): Promise<AgentToolResult | null> {
     const key = this.pieceKey(params, ctx);
-    if (!key) return null;
+    if (!key || params.isSeparateVideo === true) return null;
     const clips = (await this.cacheService.get<number>(key)) ?? 0;
     if (clips < 1) return null;
     if (
