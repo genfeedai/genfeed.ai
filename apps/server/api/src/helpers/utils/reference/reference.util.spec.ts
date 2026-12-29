@@ -53,6 +53,7 @@ function createWorld({ isAuthorized = false } = {}) {
     isAuthorizedMediaDeliveryEnabled: isAuthorized,
     isCdnSigningEnabled: true,
     mediaUrlConfig: {
+      cdnUrl: CDN,
       signing: { keyPairId: 'key-pair', privateKey: 'unused', ttlSeconds: 900 },
     },
   });

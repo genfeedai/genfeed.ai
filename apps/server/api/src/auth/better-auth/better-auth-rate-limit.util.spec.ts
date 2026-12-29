@@ -6,6 +6,8 @@
  * matters, and it may never turn a Redis outage into a sign-in outage.
  */
 import type {
+  IBetterAuthRateLimitDegradedEvent,
+  IBetterAuthRateLimitRecoveredEvent,
   IBetterAuthRateLimitRedisCommands,
   IBuildRedisRateLimitStoreOptions,
 } from './better-auth.types';
@@ -25,7 +27,10 @@ const DOWN = {
 function createWorld(options: IBuildRedisRateLimitStoreOptions = {}) {
   const redis: { commands: IBetterAuthRateLimitRedisCommands; isUp: boolean } =
     { commands: createFakeRateLimitRedis(), isUp: true };
-  const signals: unknown[] = [];
+  const signals: Array<
+    | IBetterAuthRateLimitDegradedEvent
+    | { recovered: IBetterAuthRateLimitRecoveredEvent }
+  > = [];
   const store = buildRedisRateLimitStore(
     {
       get instance() {
