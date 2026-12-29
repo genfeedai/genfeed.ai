@@ -764,7 +764,6 @@
       "truncated": "Dieser Zeitraum enthält zu viele Läufe, um alle anzuzeigen. Die ältesten fehlen.",
       "schedulesFailed": "Einige Zeitpläne konnten nicht geladen werden. Anstehende Läufe können fehlen."
     },
-    "viewLabel": "Ansicht",
     "planned": {
       "title": "Geplant",
       "description": "Zeitpläne starten diese Läufe.",

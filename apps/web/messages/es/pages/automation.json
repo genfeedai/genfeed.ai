@@ -764,7 +764,6 @@
       "truncated": "Este período tiene demasiadas ejecuciones para mostrarlas todas. Faltan las más antiguas.",
       "schedulesFailed": "No se pudieron cargar algunos horarios, así que pueden faltar próximas ejecuciones."
     },
-    "viewLabel": "Vista",
     "planned": {
       "title": "Planificadas",
       "description": "Las programaciones inician estas ejecuciones.",

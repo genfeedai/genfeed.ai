@@ -133,29 +133,33 @@ describe('RunsPage', () => {
   it('drops the filters of the list it leaves when the view changes', async () => {
     renderPage('view=schedules&status=paused&page=2');
     const user = userEvent.setup();
-    await user.click(screen.getByRole('radio', { name: 'List' }));
+    await user.click(screen.getByRole('button', { name: 'View: Schedules' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'List' }));
 
     expect(mocks.replace.mock.calls).toEqual([
       ['/acme/moonrise/automation/runs?view=runs', { scroll: false }],
     ]);
   });
 
-  it('offers the list and the calendar in the open, and the ranges with the calendar', async () => {
+  it('opens on the list and offers the calendar, with its ranges once it is open', async () => {
     const { unmount } = renderPage();
-    const names = () =>
-      screen.getAllByRole('radio').map((option) => option.textContent);
-    expect(names()).toEqual(['List', 'Schedules', 'Calendar']);
-    expect(screen.getByRole('radio', { name: 'List' })).toBeChecked();
-    await userEvent.click(screen.getByRole('radio', { name: 'Calendar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'View: List' }));
+    expect(
+      screen.getAllByRole('menuitemradio').map((option) => option.textContent),
+    ).toEqual(['List', 'Schedules', 'Calendar']);
+    await userEvent.click(
+      screen.getByRole('menuitemradio', { name: 'Calendar' }),
+    );
     expect(mocks.replace.mock.calls).toEqual([
       ['/acme/moonrise/automation/runs?view=week', { scroll: false }],
     ]);
     unmount();
 
     renderPage('view=month');
-    expect(names()).toEqual(['List', 'Schedules', 'Calendar']);
-    expect(screen.getByRole('button', { name: /: Month$/ })).toBeVisible();
-    expect(screen.getByRole('radio', { name: 'Calendar' })).toBeChecked();
+    expect(
+      screen.getByRole('button', { name: 'View: Calendar' }),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'View: Month' })).toBeVisible();
   });
 
   it('opens a crowded day in the day view', async () => {

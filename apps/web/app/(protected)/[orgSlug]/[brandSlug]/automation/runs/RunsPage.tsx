@@ -18,7 +18,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu';
-import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { Bot, MessageSquarePlus, Plus, Workflow } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -130,24 +129,25 @@ export default function RunsPage() {
               trigger="label"
             />
           ) : null}
-          <SegmentedControl
-            ariaLabel={translate('viewLabel')}
-            onValueChange={handleViewChange}
+          <ViewMenu
+            activeView={view}
+            onChange={handleViewChange}
             options={(
               [
                 'runs',
                 'schedules',
                 calendarView ?? DEFAULT_CALENDAR_VIEW,
               ] as const
-            ).map((value) => ({
+            ).map((type) => ({
+              icon: null,
               label: translate(
-                value === 'runs' || value === 'schedules'
-                  ? `views.${value}`
+                type === 'runs' || type === 'schedules'
+                  ? `views.${type}`
                   : 'views.calendar',
               ),
-              value,
+              type,
             }))}
-            value={view}
+            trigger="label"
           />
         </div>
       }

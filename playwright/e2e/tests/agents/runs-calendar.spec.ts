@@ -140,17 +140,15 @@ test.describe('Runs calendar', () => {
     ).toBeVisible();
 
     for (const [name, view, current] of [
-      ['Calendar', 'week', null],
+      ['Calendar', 'week', 'List'],
       ['Month', 'month', 'Week'],
       ['Day', 'day', 'Month'],
     ]) {
-      if (current) {
-        await authenticatedPage
-          .getByRole('button', { name: new RegExp(`: ${current}$`) })
-          .click();
-      }
       await authenticatedPage
-        .getByRole(current ? 'menuitemradio' : 'radio', { exact: true, name })
+        .getByRole('button', { exact: true, name: `View: ${current}` })
+        .click();
+      await authenticatedPage
+        .getByRole('menuitemradio', { exact: true, name })
         .click();
       await expect(authenticatedPage).toHaveURL(new RegExp(`view=${view}$`));
       await expect(
@@ -159,7 +157,10 @@ test.describe('Runs calendar', () => {
     }
 
     await authenticatedPage
-      .getByRole('radio', { exact: true, name: 'List' })
+      .getByRole('button', { exact: true, name: 'View: Calendar' })
+      .click();
+    await authenticatedPage
+      .getByRole('menuitemradio', { exact: true, name: 'List' })
       .click();
     await expect(
       authenticatedPage.getByRole('table', {

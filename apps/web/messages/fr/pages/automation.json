@@ -764,7 +764,6 @@
       "truncated": "Cette période contient trop d’exécutions pour toutes les afficher. Les plus anciennes manquent.",
       "schedulesFailed": "Certaines planifications n’ont pas pu être chargées. Des exécutions à venir peuvent manquer."
     },
-    "viewLabel": "Vue",
     "planned": {
       "title": "Prévues",
       "description": "Les planifications lancent ces exécutions.",

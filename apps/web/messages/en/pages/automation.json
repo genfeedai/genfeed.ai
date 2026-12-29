@@ -764,7 +764,6 @@
       "truncated": "This period has too many runs to show them all. The oldest are missing.",
       "schedulesFailed": "Some schedules could not be loaded, so upcoming runs may be missing."
     },
-    "viewLabel": "View",
     "planned": {
       "title": "Planned",
       "description": "Schedules start these runs.",
