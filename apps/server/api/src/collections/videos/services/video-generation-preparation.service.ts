@@ -14,7 +14,7 @@ import {
 import { CreateVideoDto } from '@api/collections/videos/dto/create-video.dto';
 import {
   compileSubmittedAdPreset,
-  pendingAdDialogue,
+  uncheckedAdDialogue,
 } from '@api/collections/videos/services/ad-preset-submit.util';
 import { assertAudioReferencesSupported } from '@api/collections/videos/services/minimax-h3-reference.util';
 import {
@@ -920,7 +920,7 @@ function requestedHarnessFields({
   GenerationHarnessReceipt,
   'adDialogue' | 'autoModel' | 'requestedEndFrameId'
 > {
-  const adDialogue = pendingAdDialogue(dto);
+  const adDialogue = uncheckedAdDialogue(dto);
   return {
     ...(adDialogue ? { adDialogue } : {}),
     ...(autoModel ? { autoModel } : {}),

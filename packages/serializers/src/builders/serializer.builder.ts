@@ -3,6 +3,7 @@ import {
   type ISerializerConfig,
   type ISerializerRelationship,
 } from '@genfeedai/helpers';
+import { withoutPendingAdDialogue } from '@serializers/helpers/ad-dialogue-receipt.helper';
 import type { ISerializer } from '@serializers/interfaces';
 
 type SerializerBuilderConfig = ISerializerConfig & {
@@ -59,10 +60,6 @@ export function buildSerializer(
     .join('');
 
   const serializer = getSerializer(serializerConfig, 'default', { id: 'id' });
-  if (!attributeTransforms && !attributeDerivations) {
-    return { [`${typeCapitalized}Serializer`]: serializer };
-  }
-
   // Wrap serialize on the instance itself (as getSerializer does): callers set
   // `opts` (top-level pagination links) on the serializer they hold, and a
   // separate wrapper object would drop them.
@@ -70,7 +67,7 @@ export function buildSerializer(
   serializer.serialize = (payload: unknown) =>
     originalSerialize(
       transformSerializerPayload(
-        payload,
+        withoutPendingAdDialogue(payload, serializerConfig),
         attributeTransforms ?? {},
         attributeDerivations ?? {},
       ),
@@ -187,6 +184,11 @@ function transformSerializerPayload(
   transforms: Record<string, (record: Record<string, unknown>) => unknown>,
   derivations: Record<string, (record: Record<string, unknown>) => unknown>,
 ): unknown {
+  if (
+    Object.keys(transforms).length === 0 &&
+    Object.keys(derivations).length === 0
+  )
+    return payload;
   if (Array.isArray(payload)) {
     return payload.map((record) =>
       transformSerializerRecord(record, transforms, derivations),
