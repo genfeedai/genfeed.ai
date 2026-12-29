@@ -77,6 +77,8 @@ jobs:
           # The launcher runs the API in Cloud mode; the web app has to match, or
           # it hides billing and never asks a new person to pay.
           genfeed-cloud: 'true'
+          # What the Stripe twin sells credits at (default-catalog.ts).
+          stripe-price-payg: price_twinPayg
           api-endpoint: http://localhost:3010/v1
           better-auth-secret: ${{ env.BETTER_AUTH_SECRET }}
 
