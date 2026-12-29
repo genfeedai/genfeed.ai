@@ -1,17 +1,14 @@
 import { getAppSignUpUrl } from '@data/app-links';
 import { BOOKING_HREF } from '@data/booking.data';
+import type { ModelPrices } from '@data/model-prices';
 import { getStandaloneRelatedLinks } from '@data/related-links.data';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { PlanTier } from '@genfeedai/pricing';
 import {
-  AVATAR_CREDIT_COSTS,
   formatPrice,
   getLaunchPrice,
   getPlanByTier,
   getPlanLabel,
-  IMAGE_CREDIT_COSTS,
-  VIDEO_CREDIT_COSTS,
-  VOICE_CREDIT_COSTS,
   type websitePlans,
 } from '@genfeedai/pricing';
 import { cn } from '@helpers/formatting/cn/cn.util';
@@ -86,39 +83,34 @@ const ENGLISH_PLANS_COPY = getPricingCopy(DEFAULT_MARKETING_LOCALE).plans;
 const PRICING_PLAN_CLICK = 'pricing_plan_click';
 const FEATURED_TIER: PlanTier = 'pro';
 
-interface OutputCostRow {
-  /** Absent when the price depends on the length of the output. */
-  credits?: number;
-  /** Upper bound when the output's price depends on how it is rendered. */
-  maxCredits?: number;
-  /** Position of the row's label in `copy.outputs.labels`. */
-  labelIndex: 0 | 1 | 2 | 3 | 4 | 5;
-}
+/** The model prices of `copy.outputs.labels`, in order. */
+const OUTPUT_PRICES = [
+  'image1kTo2k',
+  'image4k',
+  'video8s',
+  'avatar4s',
+  'voice1kCharacters',
+] as const satisfies (keyof ModelPrices)[];
 
-const OUTPUT_COSTS: OutputCostRow[] = [
-  {
-    credits: IMAGE_CREDIT_COSTS.image1kTo2k.minCredits,
-    labelIndex: 0,
-    maxCredits: IMAGE_CREDIT_COSTS.image1kTo2k.maxCredits,
-  },
-  { credits: IMAGE_CREDIT_COSTS.image4k, labelIndex: 1 },
-  {
-    credits: VIDEO_CREDIT_COSTS.video8s.minCredits,
-    labelIndex: 2,
-    maxCredits: VIDEO_CREDIT_COSTS.video8s.maxCredits,
-  },
-  {
-    credits: AVATAR_CREDIT_COSTS.avatar4s.minCredits,
-    labelIndex: 3,
-    maxCredits: AVATAR_CREDIT_COSTS.avatar4s.maxCredits,
-  },
-  {
-    credits: VOICE_CREDIT_COSTS.voice1kCharacters.minCredits,
-    labelIndex: 4,
-    maxCredits: VOICE_CREDIT_COSTS.voice1kCharacters.maxCredits,
-  },
-  { labelIndex: 5 },
-];
+function getOutputCosts(
+  prices: ModelPrices,
+  copy: PricingPageCopy['outputs'],
+): string[] {
+  return [
+    ...OUTPUT_PRICES.map((output) => {
+      const price = prices[output];
+      return price === null
+        ? copy.priceInStudio
+        : copy.creditsRange(
+            price.minCredits,
+            price.maxCredits === price.minCredits
+              ? undefined
+              : price.maxCredits,
+          );
+    }),
+    copy.pricedByLength,
+  ];
+}
 
 /**
  * The single line under the price. It says one thing only: how many credits the
@@ -263,8 +255,10 @@ function SubscriptionCard({
 
 export default function PricingContent({
   locale = DEFAULT_MARKETING_LOCALE,
+  prices,
 }: {
   locale?: MarketingLocale;
+  prices: ModelPrices;
 }) {
   const paygSignUpHref = getAppSignUpUrl('?plan=payg');
   const copy = getPricingCopy(locale);
@@ -448,26 +442,24 @@ export default function PricingContent({
 
           <GridFrame>
             <GridFrameRow columns={3}>
-              {OUTPUT_COSTS.map((row) => (
+              {getOutputCosts(prices, copy.outputs).map((cost, index) => (
                 <GridFrameCell
-                  key={row.labelIndex}
+                  key={copy.outputs.labels[index]}
                   className="flex items-baseline justify-between gap-4 px-5 py-4"
                   padding="none"
                 >
                   <Text color="muted" size="sm">
-                    {copy.outputs.labels[row.labelIndex]}
+                    {copy.outputs.labels[index]}
                   </Text>
                   <Text className="tabular-nums" size="sm" weight="semibold">
-                    {row.credits === undefined
-                      ? copy.outputs.pricedByLength
-                      : copy.outputs.creditsRange(row.credits, row.maxCredits)}
+                    {cost}
                   </Text>
                 </GridFrameCell>
               ))}
             </GridFrameRow>
           </GridFrame>
           <Text as="p" className="mt-3" variant="meta">
-            {copy.outputs.note}
+            {copy.outputs.note(prices.markupPercent)}
           </Text>
         </WebSection>
 

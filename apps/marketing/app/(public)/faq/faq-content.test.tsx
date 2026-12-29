@@ -1,9 +1,12 @@
 import { getAppSignUpUrl } from '@data/app-links';
+import { NO_MODEL_PRICES } from '@data/model-prices';
+import { SAMPLE_MODEL_PRICES } from '@data/model-prices.fixture';
 import { EnvironmentService } from '@services/core/environment.service';
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import FAQContent from './faq-content';
+import { buildFaqJsonLd } from './faq-page-data';
 
 vi.mock('@web-hooks/ui/use-marketing-entrance', () => ({
   useMarketingEntrance: () => ({ current: null }),
@@ -20,7 +23,7 @@ vi.mock('@web-components/PageLayout', () => ({
 
 describe('FAQContent headings', () => {
   it('keeps the PageLayout title as the only H1', () => {
-    render(<FAQContent />);
+    render(<FAQContent prices={SAMPLE_MODEL_PRICES} />);
 
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(
@@ -34,7 +37,7 @@ describe('FAQContent headings', () => {
 
 describe('FAQContent jump links', () => {
   it('jumps with fragment links, so the page needs no client JavaScript', () => {
-    render(<FAQContent />);
+    render(<FAQContent prices={SAMPLE_MODEL_PRICES} />);
 
     const general = screen.getByRole('link', { name: /^General/ });
     expect(general).toHaveAttribute('href', '#general');
@@ -50,7 +53,7 @@ describe('FAQContent in another language', () => {
   });
 
   it('words the page in French and keeps the anchors', () => {
-    render(<FAQContent locale="fr" />);
+    render(<FAQContent locale="fr" prices={SAMPLE_MODEL_PRICES} />);
 
     expect(
       screen.getByRole('heading', { level: 2, name: 'Questions fréquentes' }),
@@ -63,7 +66,7 @@ describe('FAQContent in another language', () => {
   });
 
   it('keeps the page in German and links its neighbours', () => {
-    render(<FAQContent locale="de" />);
+    render(<FAQContent locale="de" prices={SAMPLE_MODEL_PRICES} />);
 
     expect(
       screen.getByRole('heading', {
@@ -91,13 +94,34 @@ describe('FAQContent in another language', () => {
         value: true,
       });
 
-      render(<FAQContent locale={locale} />);
+      render(<FAQContent locale={locale} prices={SAMPLE_MODEL_PRICES} />);
 
       const links = screen.getAllByRole('link', { name: label });
       expect(links).toHaveLength(2);
       for (const link of links) {
         expect(link).toHaveAttribute('href', getAppSignUpUrl());
       }
+    },
+  );
+
+  it.each([
+    ['en', 'A FLUX.3 image is 11 to 19 credits', 'plus 42%'],
+    ['de', 'Ein FLUX.3-Bild kostet 11 bis 19 Credits', 'plus 42 %'],
+    ['es', 'Una imagen FLUX.3 cuesta de 11 a 19 créditos', 'más un 42 %'],
+    ['fr', 'Une image FLUX.3 coûte de 11 à 19 crédits', 'plus 42 %'],
+  ] as const)(
+    'quotes the output price in %s only when it has one',
+    (locale, image, markup) => {
+      const { container, rerender } = render(
+        <FAQContent locale={locale} prices={SAMPLE_MODEL_PRICES} />,
+      );
+      expect(container).toHaveTextContent(image);
+      expect(container).toHaveTextContent(markup);
+      expect(buildFaqJsonLd(locale, SAMPLE_MODEL_PRICES)).toContain(image);
+
+      rerender(<FAQContent locale={locale} prices={NO_MODEL_PRICES} />);
+      expect(container).not.toHaveTextContent('FLUX.3');
+      expect(buildFaqJsonLd(locale, NO_MODEL_PRICES)).not.toContain('FLUX.3');
     },
   );
 });

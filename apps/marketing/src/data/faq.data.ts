@@ -1,10 +1,8 @@
 import { agentClients } from '@data/agent-clients.data';
 import { STARTER_PRICE } from '@data/app-links';
+import { formatCreditSpan, type ModelPrices } from '@data/model-prices';
 import {
-  DEFAULT_GENERATION_MARGIN_MULTIPLIER,
   FREE_API_RATE_LIMIT,
-  IMAGE_CREDIT_COSTS,
-  multiplierToMarkupPercent,
   PLAN_COPY,
   TEAM_SEAT_LIMIT,
 } from '@genfeedai/pricing';
@@ -78,10 +76,21 @@ export const FAQ_ITEMS_CORE: FAQItem[] = [
   },
 ];
 
+function answerOutputCost({ image1kTo2k, markupPercent }: ModelPrices): string {
+  const image = image1kTo2k
+    ? `A FLUX.3 image is ${formatCreditSpan(image1kTo2k, 'to')} credits at 1K to 2K. Video, avatar, voice and article prices`
+    : 'Image, video, avatar, voice and article prices';
+  const markup =
+    markupPercent === null ? 'a fixed margin' : `${markupPercent}%`;
+  return `${image} depend on the model and length: the provider's price plus ${markup}. Every job shows its price before you run it, and you can top up any amount from $10.`;
+}
+
 /**
  * Full FAQ data organized by category (for /faq page)
  */
-export const FAQ_CATEGORIES: Omit<FAQCategory, 'icon'>[] = [
+export const buildFaqCategories = (
+  prices: ModelPrices,
+): Omit<FAQCategory, 'icon'>[] => [
   {
     category: 'General',
     questions: FAQ_ITEMS_GENERAL,
@@ -106,7 +115,7 @@ export const FAQ_CATEGORIES: Omit<FAQCategory, 'icon'>[] = [
         question: 'Is there a free option?',
       },
       {
-        answer: `A FLUX.3 image is ${IMAGE_CREDIT_COSTS.image1kTo2k.minCredits} to ${IMAGE_CREDIT_COSTS.image1kTo2k.maxCredits} credits at 1K to 2K. Video, avatar, voice and article prices depend on the model and length: the provider's price plus ${multiplierToMarkupPercent(DEFAULT_GENERATION_MARGIN_MULTIPLIER)}%. Every job shows its price before you run it, and you can top up any amount from $10.`,
+        answer: answerOutputCost(prices),
         question: 'What does output cost?',
       },
       {

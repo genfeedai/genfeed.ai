@@ -1,7 +1,12 @@
+import { SAMPLE_MODEL_PRICES } from '@data/model-prices.fixture';
 import type { PublicModelCatalogItem } from '@public/models/models-loader';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getPublicModels = vi.fn<() => Promise<PublicModelCatalogItem[] | null>>();
+
+vi.mock('@data/model-prices-loader', () => ({
+  getModelPrices: async () => SAMPLE_MODEL_PRICES,
+}));
 
 vi.mock('@public/models/models-loader', () => ({
   getPublicModels: () => getPublicModels(),
@@ -18,6 +23,7 @@ function catalogModel(
     aspectRatios: [],
     capabilities: [],
     category,
+    creditRates: [],
     durations: [],
     id: key,
     isDefault: false,
@@ -63,7 +69,9 @@ describe('/llms-full.txt', () => {
     expect(response.headers.get('content-type')).toBe(
       'text/plain; charset=utf-8',
     );
-    expect(await response.text()).toContain('# Genfeed.ai');
+    const body = await response.text();
+    expect(body).toContain('# Genfeed.ai');
+    expect(body).toContain('A FLUX.3 image is 11 to 19 credits at 1K to 2K.');
   });
 
   it('lists exactly the models the live public catalog offers', async () => {

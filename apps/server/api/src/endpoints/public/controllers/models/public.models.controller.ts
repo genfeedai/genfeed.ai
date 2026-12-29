@@ -52,7 +52,7 @@ export class PublicModelsController {
   @Get()
   @Cache({
     keyGenerator: (req) =>
-      `public:models:${req.query.category ?? 'all'}:${req.query.provider ?? 'all'}:${req.query.page ?? 1}:${req.query.limit ?? 50}`,
+      `public:models:rates:${req.query.category ?? 'all'}:${req.query.provider ?? 'all'}:${req.query.page ?? 1}:${req.query.limit ?? 50}`,
     tags: ['models', 'public'],
     ttl: 3600, // 1 hour — the catalog changes on seed/approval, not per request
   })

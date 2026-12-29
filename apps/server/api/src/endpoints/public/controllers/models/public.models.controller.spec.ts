@@ -217,6 +217,7 @@ describe('PublicModelsController', () => {
           'category',
           'cost',
           'costTier',
+          'creditRates',
           'description',
           'isDefault',
           'isHighlighted',

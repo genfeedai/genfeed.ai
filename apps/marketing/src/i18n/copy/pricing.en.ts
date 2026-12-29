@@ -151,7 +151,9 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
         'Voiceover (1,000 characters)',
         'Article / SEO post',
       ],
-      note: `Image prices are for FLUX.3 and video prices for MiniMax H3 at 768P and 2K, without a reference video. Other models are priced per model at the provider's price plus ${t.generationMarkupPercent}%, and Studio shows the exact credits before you run.`,
+      note: (markupPercent) =>
+        `Image prices are for FLUX.3 and video prices for MiniMax H3 at 768P and 2K, without a reference video. Other models are priced per model at the provider's price plus ${markupPercent === null ? 'a fixed margin' : `${markupPercent}%`}, and Studio shows the exact credits before you run.`,
+      priceInStudio: 'In Studio',
       pricedByLength: 'Quoted by length',
       title: 'What output costs',
     },

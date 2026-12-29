@@ -15,6 +15,7 @@ function model(
     aspectRatios: [],
     capabilities: [],
     category: 'image',
+    creditRates: [],
     durations: [],
     id: key,
     isDefault: false,

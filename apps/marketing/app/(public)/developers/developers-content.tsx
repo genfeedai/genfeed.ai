@@ -9,13 +9,12 @@ import {
   DOCS_REFERENCE_URL,
   SELF_HOST_COMMAND,
 } from '@data/developers.data';
+import type { CreditRange, ModelPrices } from '@data/model-prices';
 import { ButtonSize, ButtonVariant, CardPadding } from '@genfeedai/contracts';
 import { GithubIcon } from '@genfeedai/helpers/ui/icons/brands';
 import {
   creditPackPrice,
   formatPrice,
-  IMAGE_CREDIT_COSTS,
-  VIDEO_CREDIT_COSTS,
   WEBSITE_CREDIT_PACKS,
 } from '@genfeedai/pricing';
 import { formatNumberWithCommas } from '@helpers/formatting/format/format.helper';
@@ -122,20 +121,27 @@ function FinishedOutput(): React.ReactElement | null {
   );
 }
 
-function Costs(): React.ReactElement {
+function formatCost(range: CreditRange | null): string {
+  if (range === null) return 'Shown before you run';
+  const { maxCredits, minCredits } = range;
+  return minCredits === maxCredits
+    ? `${formatNumberWithCommas(minCredits)} credits`
+    : `${formatNumberWithCommas(minCredits)}–${formatNumberWithCommas(maxCredits)} credits`;
+}
+
+function Costs({ prices }: { prices: ModelPrices }): React.ReactElement {
   const smallestPack = WEBSITE_CREDIT_PACKS[0];
-  const { maxCredits, minCredits } = IMAGE_CREDIT_COSTS.image1kTo2k;
   const rows = [
     {
-      cost: `${formatNumberWithCommas(minCredits)}–${formatNumberWithCommas(maxCredits)} credits`,
+      cost: formatCost(prices.image1kTo2k),
       label: 'Image, 1K to 2K',
     },
     {
-      cost: `${formatNumberWithCommas(IMAGE_CREDIT_COSTS.image4k)} credits`,
+      cost: formatCost(prices.image4k),
       label: 'Image, 4K',
     },
     {
-      cost: `${formatNumberWithCommas(VIDEO_CREDIT_COSTS.video8s.minCredits)}–${formatNumberWithCommas(VIDEO_CREDIT_COSTS.video8s.maxCredits)} credits`,
+      cost: formatCost(prices.video8s),
       label: 'MiniMax H3, 8 seconds (768P–2K)',
     },
   ];
@@ -189,7 +195,11 @@ function Costs(): React.ReactElement {
   );
 }
 
-export default function DevelopersContent(): React.ReactElement {
+export default function DevelopersContent({
+  prices,
+}: {
+  prices: ModelPrices;
+}): React.ReactElement {
   const channels = getAgentClientChannels();
 
   return (
@@ -392,7 +402,7 @@ export default function DevelopersContent(): React.ReactElement {
           </div>
         </section>
 
-        <Costs />
+        <Costs prices={prices} />
 
         <section className={SECTION}>
           <Card padding={CardPadding.LG}>

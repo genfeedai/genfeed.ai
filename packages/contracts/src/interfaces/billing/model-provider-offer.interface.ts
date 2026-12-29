@@ -78,6 +78,16 @@ export interface PublicModelSampleOutput {
   width: number | null;
 }
 
+/** What a customer pays for one unit of a model's output, for one variant. */
+export interface PublicModelCreditRate {
+  /** Not rounded: a job's total is rounded up once, after the quantity. */
+  creditsPerUnit: number;
+  /** `output`, `second`, `character` and so on. */
+  unit: string;
+  /** The settings this price applies to, such as `{ resolution: '1k' }`. */
+  when: Record<string, string | number | boolean>;
+}
+
 export interface PublicModelDetail {
   aspectRatios: string[];
   capabilities: string[];

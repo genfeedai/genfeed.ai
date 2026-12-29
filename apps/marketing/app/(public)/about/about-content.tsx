@@ -4,14 +4,10 @@ import {
   SIGN_UP_OFFER,
   STARTER_PRICE,
 } from '@data/app-links';
+import type { ModelPrices } from '@data/model-prices';
 import { getStandaloneRelatedLinks } from '@data/related-links.data';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import {
-  formatPrice,
-  IMAGE_CREDIT_COSTS,
-  PLAN_COPY,
-  TEAM_SEAT_LIMIT,
-} from '@genfeedai/pricing';
+import { formatPrice, PLAN_COPY, TEAM_SEAT_LIMIT } from '@genfeedai/pricing';
 import { metadata } from '@helpers/media/metadata/metadata.helper';
 import { EnvironmentService } from '@services/core/environment.service';
 import { Button } from '@ui/primitives/button';
@@ -93,67 +89,70 @@ const SERVICES = [
   },
 ] as const;
 
-const DIFFERENTIATORS = [
-  {
-    body: (
-      <>
-        The whole codebase, billing included, is public on{' '}
-        <ExternalLink href={EnvironmentService.github.core}>
-          GitHub
-        </ExternalLink>{' '}
-        under AGPL-3.0, and you can self-host it with Docker. Buffer, Jasper,
-        and Runway are closed-source services you can only rent.
-      </>
-    ),
-    title: 'Open source, including billing',
-  },
-  {
-    body: (
-      <>
-        <InternalLink href="/vs/buffer">Buffer</InternalLink> schedules posts
-        but does not generate video, images, or voice.{' '}
-        <InternalLink href="/vs/runway">Runway</InternalLink> is built around
-        generating video. Genfeed creates and publishes in one workspace.
-      </>
-    ),
-    title: 'Creation and publishing in one tool',
-  },
-  {
-    body: (
-      <>
-        Every plan includes unlimited brands and connected channels.{' '}
-        {PLAN_COPY.team.name} includes {TEAM_SEAT_LIMIT} seats and{' '}
-        {PLAN_COPY.scale.name} has no seat limit. Buffer charges per connected
-        channel, so its cost grows with every account you add.
-      </>
-    ),
-    title: 'No per-channel or per-seat fees',
-  },
-  {
-    body: (
-      <>
-        At the {PLAN_COPY.payg.name} rate one credit is one cent. A FLUX.3 image
-        costs {IMAGE_CREDIT_COSTS.image1kTo2k.minCredits} credits at 1K. Video,
-        voice and articles are priced by model and length, at the provider’s
-        price plus a fixed margin, and you see the price before you generate.
-      </>
-    ),
-    title: 'Published prices per output',
-  },
-  {
-    body: (
-      <>
-        Set up your brand free, then start with {STARTER_PRICE}.{' '}
-        {PLAN_COPY.payg.name} tops up from $10 and you pay only for what you
-        generate. Subscriptions are month to month, and{' '}
-        {PLAN_COPY.scale.nameWithPrice} includes{' '}
-        {PLAN_COPY.scale.includedCredits} at a{' '}
-        {PLAN_COPY.scale.creditRateAdvantage} better rate.
-      </>
-    ),
-    title: 'No subscription required',
-  },
-] as const;
+const getDifferentiators = ({ image1kTo2k }: ModelPrices) =>
+  [
+    {
+      body: (
+        <>
+          The whole codebase, billing included, is public on{' '}
+          <ExternalLink href={EnvironmentService.github.core}>
+            GitHub
+          </ExternalLink>{' '}
+          under AGPL-3.0, and you can self-host it with Docker. Buffer, Jasper,
+          and Runway are closed-source services you can only rent.
+        </>
+      ),
+      title: 'Open source, including billing',
+    },
+    {
+      body: (
+        <>
+          <InternalLink href="/vs/buffer">Buffer</InternalLink> schedules posts
+          but does not generate video, images, or voice.{' '}
+          <InternalLink href="/vs/runway">Runway</InternalLink> is built around
+          generating video. Genfeed creates and publishes in one workspace.
+        </>
+      ),
+      title: 'Creation and publishing in one tool',
+    },
+    {
+      body: (
+        <>
+          Every plan includes unlimited brands and connected channels.{' '}
+          {PLAN_COPY.team.name} includes {TEAM_SEAT_LIMIT} seats and{' '}
+          {PLAN_COPY.scale.name} has no seat limit. Buffer charges per connected
+          channel, so its cost grows with every account you add.
+        </>
+      ),
+      title: 'No per-channel or per-seat fees',
+    },
+    {
+      body: (
+        <>
+          At the {PLAN_COPY.payg.name} rate one credit is one cent.{' '}
+          {image1kTo2k
+            ? `A FLUX.3 image costs ${image1kTo2k.minCredits} credits at 1K. Video, voice and articles`
+            : 'Images, video, voice and articles'}{' '}
+          are priced by model and length, at the provider’s price plus a fixed
+          margin, and you see the price before you generate.
+        </>
+      ),
+      title: 'Published prices per output',
+    },
+    {
+      body: (
+        <>
+          Set up your brand free, then start with {STARTER_PRICE}.{' '}
+          {PLAN_COPY.payg.name} tops up from $10 and you pay only for what you
+          generate. Subscriptions are month to month, and{' '}
+          {PLAN_COPY.scale.nameWithPrice} includes{' '}
+          {PLAN_COPY.scale.includedCredits} at a{' '}
+          {PLAN_COPY.scale.creditRateAdvantage} better rate.
+        </>
+      ),
+      title: 'No subscription required',
+    },
+  ] as const;
 
 const AUDIENCES = [
   'Developer-founders and 1–10 person product teams who ship often but have no one on marketing.',
@@ -294,7 +293,7 @@ const FAQ_ITEMS = [
   },
 ] as const;
 
-export default function AboutContent() {
+export default function AboutContent({ prices }: { prices: ModelPrices }) {
   const signUpHref = getAppSignUpUrl('?plan=payg');
 
   return (
@@ -331,7 +330,7 @@ export default function AboutContent() {
           />
 
           <NeuralGrid columns={2}>
-            {DIFFERENTIATORS.map((item) => (
+            {getDifferentiators(prices).map((item) => (
               <NeuralGridItem key={item.title} title={item.title} padding="lg">
                 <Text
                   as="p"

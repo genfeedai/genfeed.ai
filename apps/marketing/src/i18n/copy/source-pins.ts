@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { ModelPrices } from '@data/model-prices';
 import {
   LOCALIZED_MARKETING_LOCALES,
   type LocalizedMarketingLocale,
@@ -80,6 +81,16 @@ function canonical(value: unknown): unknown {
   return value;
 }
 
+/** Any numbers: they are masked, and only show the answers that quote a price. */
+const PRICED: ModelPrices = {
+  avatar4s: { maxCredits: 2, minCredits: 1 },
+  image1kTo2k: { maxCredits: 2, minCredits: 1 },
+  image4k: { maxCredits: 2, minCredits: 1 },
+  markupPercent: 1,
+  video8s: { maxCredits: 2, minCredits: 1 },
+  voice1kCharacters: { maxCredits: 2, minCredits: 1 },
+};
+
 function englishSource(namespace: SourceNamespace): unknown {
   switch (namespace) {
     case 'agent':
@@ -91,7 +102,11 @@ function englishSource(namespace: SourceNamespace): unknown {
     case 'chrome':
       return getChromeCopy('en');
     case 'faq':
-      return [getFaqPageCopy('en'), getFaqCategories('en')];
+      return [
+        getFaqPageCopy('en'),
+        getFaqCategories('en'),
+        getFaqCategories('en', PRICED),
+      ];
     case 'features':
       return getFeaturesCopy('en');
     case 'home':

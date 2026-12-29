@@ -182,7 +182,9 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
         'Sprachaufnahme (1.000 Zeichen)',
         'Artikel / SEO-Beitrag',
       ],
-      note: `Die Bildpreise gelten für FLUX.3, die Videopreise für MiniMax H3 in 768P und 2K ohne Referenzvideo. Andere Modelle werden je Modell zum Preis des Anbieters plus ${t.generationMarkupPercent} % berechnet, und Studio zeigt vor dem Start die genauen Credits an.`,
+      note: (markupPercent) =>
+        `Die Bildpreise gelten für FLUX.3, die Videopreise für MiniMax H3 in 768P und 2K ohne Referenzvideo. Andere Modelle werden je Modell zum Preis des Anbieters plus ${markupPercent === null ? 'eine feste Marge' : `${markupPercent} %`} berechnet, und Studio zeigt vor dem Start die genauen Credits an.`,
+      priceInStudio: 'In Studio',
       pricedByLength: 'Nach Länge berechnet',
       title: 'Was Ergebnisse kosten',
     },

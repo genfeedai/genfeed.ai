@@ -123,7 +123,8 @@ const CUSTOMER_UNIT_PRICES = [
   },
 ] as const;
 
-function customerPricing(
+/** The rates a customer is charged from, before the margin. */
+export function customerPricing(
   model: ModelBillablePricingProfile,
   pricing: NonNullable<ModelBillablePricingProfile['reviewedPricing']>,
 ) {

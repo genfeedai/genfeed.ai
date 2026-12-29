@@ -3,10 +3,12 @@ import type {
   PublicModelCatalogDocument,
   PublicModelCatalogRow,
 } from '@api/collections/models/services/public-model-catalog.types';
+import type { PublicModelCreditRate } from '@genfeedai/contracts/interfaces';
 import { withLiveModelCreditPricing } from '@genfeedai/pricing';
 
 export function toPublicModelCatalogDocument(
   row: PublicModelCatalogRow,
+  creditRates: PublicModelCreditRate[],
 ): PublicModelCatalogDocument {
   const priced = withLiveModelCreditPricing(row);
 
@@ -20,6 +22,7 @@ export function toPublicModelCatalogDocument(
     category: priced.category,
     cost: priced.cost,
     costTier: priced.costTier,
+    creditRates,
     defaultAspectRatio: priced.defaultAspectRatio,
     defaultDuration: priced.defaultDuration,
     description: priced.description,

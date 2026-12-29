@@ -1,12 +1,14 @@
 import { agentClients } from '@data/agent-clients.data';
-import { FAQ_CATEGORIES } from '@data/faq.data';
+import { buildFaqCategories } from '@data/faq.data';
 import {
-  DEFAULT_GENERATION_MARGIN_MULTIPLIER,
+  formatCreditSpan,
+  type ModelPrices,
+  NO_MODEL_PRICES,
+} from '@data/model-prices';
+import {
   FREE_API_RATE_LIMIT,
   formatPlanCreditRateAdvantage,
   getPlanByTier,
-  IMAGE_CREDIT_COSTS,
-  multiplierToMarkupPercent,
   ONBOARDING_STARTER_PACK,
   PAYG_CREDITS_PER_USD,
   PAYG_MIN_PURCHASE_USD,
@@ -85,9 +87,14 @@ const CREDIT_WORDS = {
   fr: 'crédits',
 } as const;
 
+const RANGE_WORDS = { de: 'bis', es: 'a', fr: 'à' } as const;
+
 type TranslatedLocale = keyof typeof PAYG_NAMES;
 
-function buildTokens(locale: TranslatedLocale): FaqTokens {
+function buildTokens(
+  locale: TranslatedLocale,
+  { image1kTo2k, markupPercent }: ModelPrices,
+): FaqTokens {
   const number = new Intl.NumberFormat(locale, { useGrouping: 'always' });
   const credits = (count: number | null | undefined) =>
     `${number.format(count ?? 0)} ${CREDIT_WORDS[locale]}`;
@@ -102,9 +109,12 @@ function buildTokens(locale: TranslatedLocale): FaqTokens {
     creatorPrice: dollars(getPlanByTier('creator').price),
     creditAdvantage: formatPlanCreditRateAdvantage('scale'),
     enterprise: PLAN_COPY.enterprise.name,
-    generationMarkup: `${multiplierToMarkupPercent(DEFAULT_GENERATION_MARGIN_MULTIPLIER)}`,
-    imageMaxCredits: number.format(IMAGE_CREDIT_COSTS.image1kTo2k.maxCredits),
-    imageMinCredits: number.format(IMAGE_CREDIT_COSTS.image1kTo2k.minCredits),
+    generationMarkup:
+      markupPercent === null ? null : number.format(markupPercent),
+    imageCredits: image1kTo2k && {
+      isRange: image1kTo2k.minCredits !== image1kTo2k.maxCredits,
+      text: formatCreditSpan(image1kTo2k, RANGE_WORDS[locale], number.format),
+    },
     payg: PAYG_NAMES[locale],
     paygMinPurchase: dollars(PAYG_MIN_PURCHASE_USD),
     pro: PLAN_COPY.pro.name,
@@ -146,15 +156,21 @@ function englishSlug(name: string): FaqCategorySlug {
     .replace(WHITESPACE_RUNS_PATTERN, '-') as FaqCategorySlug;
 }
 
-/** The categories of /faq, in page order, for one language. */
-export function getFaqCategories(locale: MarketingLocale): FaqCategoryView[] {
+/**
+ * The categories of /faq, in page order, for one language. Without `prices`
+ * the answers quote no model price.
+ */
+export function getFaqCategories(
+  locale: MarketingLocale,
+  prices: ModelPrices = NO_MODEL_PRICES,
+): FaqCategoryView[] {
   if (locale === DEFAULT_MARKETING_LOCALE) {
-    return FAQ_CATEGORIES.map((category) => ({
+    return buildFaqCategories(prices).map((category) => ({
       name: category.category,
       questions: category.questions,
       slug: englishSlug(category.category),
     }));
   }
 
-  return toViews(BUILDERS[locale](buildTokens(locale)));
+  return toViews(BUILDERS[locale](buildTokens(locale, prices)));
 }
