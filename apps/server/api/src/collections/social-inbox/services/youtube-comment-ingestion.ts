@@ -88,7 +88,7 @@ export type OwnedYoutubeCommentIngestPorts = {
     input: InboundSocialMessageInput,
     knownMessage: SocialMessageDocument | undefined,
     knownConversation: SocialConversationDocument | undefined,
-  ) => Promise<string>;
+  ) => Promise<unknown>;
   listVideoComments: (
     organizationId: string,
     brandId: string,

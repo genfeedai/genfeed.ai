@@ -6,6 +6,7 @@ import type {
   SocialConversationPatch,
   SocialInboxScope,
 } from '@api/collections/social-inbox/services/social-inbox.types';
+import { SocialMessageOrigin } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 import { BadRequestException } from '@nestjs/common';
 
@@ -55,6 +56,15 @@ export function readOutboundState(
       'organizationId',
     ),
   } as SocialInboxOutboundWorkflowState;
+}
+
+/** Who asked for a send: a workflow, or a person in the inbox. */
+export function toOutboundOrigin(
+  workflowRunId: string | undefined,
+): SocialMessageOrigin {
+  return workflowRunId
+    ? SocialMessageOrigin.WORKFLOW
+    : SocialMessageOrigin.INBOX;
 }
 
 export function toOutboundScope(
