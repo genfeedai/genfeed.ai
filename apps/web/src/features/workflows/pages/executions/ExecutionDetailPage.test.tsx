@@ -715,6 +715,49 @@ describe('ExecutionDetailPage', () => {
       expect(screen.queryByRole('button', { name: 'Download' })).toBeNull();
     });
 
+    describe('when it made several things', () => {
+      const grid = (container: HTMLElement) =>
+        container.querySelector('.grid.items-start') as HTMLElement;
+      const add = (id: string, metadataLabel: string) =>
+        mocks.ingredients.set(id, {
+          ...video,
+          category: 'IMAGE',
+          id,
+          metadataLabel,
+        });
+
+      it('gives the final result the page and puts what led to it below', async () => {
+        add(referenceId, 'Opening frame');
+        mocks.listExecutionOutputs.mockResolvedValue([
+          output,
+          {
+            ...output,
+            category: 'IMAGE',
+            id: referenceId,
+            nodeIds: ['frame'],
+          },
+        ]);
+        const { container } = renderRun();
+        await screen.findByText('Lighthouse teaser');
+
+        expect(grid(container)).toHaveTextContent('Opening frame');
+        expect(grid(container)).not.toHaveTextContent('Lighthouse teaser');
+      });
+
+      it('shows the versions of one step side by side', async () => {
+        add(referenceId, 'Second version');
+        mocks.listExecutionOutputs.mockResolvedValue([
+          output,
+          { ...output, category: 'IMAGE', id: referenceId },
+        ]);
+        const { container } = renderRun();
+        await screen.findByText('Lighthouse teaser');
+
+        expect(grid(container)).toHaveTextContent('Lighthouse teaser');
+        expect(grid(container)).toHaveTextContent('Second version');
+      });
+    });
+
     it('does not count the wait for a late answer as time a step worked', async () => {
       mocks.getExecution.mockResolvedValue({
         ...videoRun,
@@ -747,5 +790,16 @@ describe('ExecutionDetailPage', () => {
     renderRun();
 
     expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+
+  it('does not promise steps for a run that ended without any', async () => {
+    mocks.getExecution.mockResolvedValue({
+      ...completedRun,
+      nodeResults: [],
+      status: 'CANCELLED',
+    });
+    renderRun();
+
+    expect(await screen.findByText('No step ran.')).toBeInTheDocument();
   });
 });

@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import RunHistoryList from './RunHistoryList';
 
 interface MockTableProps {
+  density?: string;
   hideHeader?: boolean;
   renderRowActions?: (item: IWorkflowExecution) => React.ReactNode;
   columns: Array<{
@@ -218,6 +219,9 @@ describe('RunHistoryList', () => {
 
     expect(table?.columns.map(({ key }) => key)).toEqual(['label', 'status']);
     expect(table?.hideHeader).toBe(true);
+    // The table's compact density is at least 56rem wide, so in a side panel it
+    // pushes the status out of sight.
+    expect(table?.density).not.toBe('compact');
     // Without a side panel the table makes the whole row the link.
     expect(table?.rowSidebar).toBeUndefined();
     expect(table?.getRowLink?.(running).href).toBe(
