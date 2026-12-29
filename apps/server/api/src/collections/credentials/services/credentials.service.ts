@@ -657,13 +657,19 @@ export class CredentialsService
         platform,
         userId: credentialUserId,
       });
-      if (existing && !existing.isConnected) {
+      // A connected row that names no account came from a sign-in that broke
+      // off. Signing in again finishes that row, so it never stays behind next
+      // to the account. An ads-only login has a name and is left alone.
+      const isUnfinished =
+        existing?.isConnected && !existing.externalId && !existing.externalName;
+      if (existing && (!existing.isConnected || isUnfinished)) {
         await this.patch(existing.id, {
           ...fields,
+          isConnected: false,
           oauthState: state,
         });
         return {
-          credential: { ...existing, oauthState: state },
+          credential: { ...existing, isConnected: false, oauthState: state },
           state,
         };
       }

@@ -6,10 +6,7 @@ import {
 } from '@api/collections/credentials/dto/create-credential.dto';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { oauthLogFlags } from '@api/collections/credentials/utils/oauth-callback-error.util';
-import {
-  claimOAuthVerifyCredential,
-  verifiedOAuthState,
-} from '@api/collections/credentials/utils/oauth-verify-claim.util';
+import { claimOAuthVerifyCredential } from '@api/collections/credentials/utils/oauth-verify-claim.util';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -134,6 +131,7 @@ export class ThreadsController {
         oauthToken: undefined,
         oauthTokenSecret: undefined,
       },
+      createCredentialDto.credentialId,
     );
 
     this.loggerService.log(`${url} - Generating OAuth URL`);
@@ -251,27 +249,19 @@ export class ThreadsController {
         });
       }
 
-      // Get account details to store username
-      const externalProfile = await this.resolveExternalProfile(access_token);
-
-      let credential = await this.credentialsService.patch(
+      // One write for the tokens and the account: a failure in between would
+      // leave a row that is connected to no account.
+      const credential = await this.credentialsService.connectAccount(
         existingCredential.id,
+        organizationId,
+        await this.resolveExternalProfile(access_token),
         {
           accessToken: access_token,
           accessTokenExpiry: expires_in
             ? new Date(Date.now() + expires_in * 1000)
             : undefined,
-          isConnected: true,
-          isDeleted: false,
-          oauthState: verifiedOAuthState(state),
           ...(await this.grantedScopesPatch(access_token)),
         },
-      );
-
-      credential = await this.credentialsService.updateExternalProfile(
-        credential.id,
-        organizationId,
-        externalProfile,
       );
 
       return serializeSingle(request, CredentialSerializer, credential);

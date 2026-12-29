@@ -1841,6 +1841,59 @@ describe('CredentialsService', () => {
       expect(result.state).toMatch(/^[A-Za-z0-9_-]{43}$/);
     });
 
+    it.each([
+      { externalId: null, externalName: null, isReused: true },
+      { externalId: 'account-1', externalName: null, isReused: false },
+      { externalId: null, externalName: 'Ads login', isReused: false },
+    ])(
+      'reuses a connected row only when it names no account ($externalId, $externalName)',
+      async ({ externalId, externalName, isReused }) => {
+        const row = {
+          brandId,
+          externalId,
+          externalName,
+          id: 'broken-1',
+          isConnected: true,
+          isDeleted: false,
+          organizationId: orgId,
+          platform: 'THREADS',
+          userId: 'u1',
+        };
+        prisma.credential.findMany.mockResolvedValue([row]);
+        prisma.credential.findFirst.mockImplementation(async ({ select }) =>
+          select
+            ? Object.fromEntries(
+                Object.keys(select).map((key) => [
+                  key,
+                  row[key as keyof typeof row],
+                ]),
+              )
+            : { ...row },
+        );
+        prisma.credential.update.mockResolvedValue({
+          ...row,
+          isConnected: false,
+        });
+
+        const result = await service.beginOAuthForBrand(
+          { id: brandId, organizationId: orgId },
+          'u1',
+          CredentialPlatform.THREADS,
+          { isConnected: false },
+          'broken-1',
+        );
+
+        expect(result.credential.id === 'broken-1').toBe(isReused);
+        if (isReused) {
+          expect(prisma.credential.create).not.toHaveBeenCalled();
+          expect(prisma.credential.update.mock.calls[0][0].data).toMatchObject({
+            isConnected: false,
+            oauthState: result.state,
+          });
+        }
+      },
+    );
+
     it('omits the intent entirely when no reconnect credential is given', async () => {
       await service.beginOAuthForBrand(
         { id: brandId, organizationId: orgId },

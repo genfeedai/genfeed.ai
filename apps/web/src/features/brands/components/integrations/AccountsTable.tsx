@@ -12,9 +12,11 @@ import type {
 import type { TableColumn } from '@props/ui/display/table.props';
 import AppTable from '@ui/display/table/Table';
 import { Button } from '@ui/primitives/button';
+import { usePageHeaderSlot } from '@ui/primitives/page-header-slot.context';
 import { ChevronDown, Link2, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import AccountCell from './AccountCell';
 import AccountRowDetail from './AccountRowDetail';
 import { getConnectionLabel } from './account-connection-status.util';
@@ -67,6 +69,7 @@ export default function AccountsTable({
   unavailablePlatforms,
 }: AccountsTableProps) {
   const translate = useTranslations('pages.brandSocialMedia');
+  const pageHeader = usePageHeaderSlot();
   const [openCredentialId, setOpenCredentialId] = useState<string | null>(null);
 
   const rows = useMemo<AccountRow[]>(
@@ -150,16 +153,23 @@ export default function AccountsTable({
     },
   ];
 
+  const summary =
+    rows.length > 0 ? (
+      <p className="text-sm text-muted-foreground">
+        {translate('readiness.summary', { count: rows.length })}
+        {attentionCount > 0
+          ? `, ${translate('readiness.needsAttention', { count: attentionCount })}`
+          : null}
+      </p>
+    ) : null;
+
   return (
     <div className="flex flex-col gap-3">
-      {rows.length > 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {translate('readiness.summary', { count: rows.length })}
-          {attentionCount > 0
-            ? `, ${translate('readiness.needsAttention', { count: attentionCount })}`
-            : null}
-        </p>
-      ) : null}
+      {/* Left of Connect account, on the page's own control row. */}
+      {pageHeader
+        ? pageHeader.toolsElement &&
+          createPortal(summary, pageHeader.toolsElement)
+        : summary}
       <AppTable<AccountRow>
         ariaLabel={translate('connectedAccounts')}
         columns={columns}
