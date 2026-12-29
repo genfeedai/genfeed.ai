@@ -21,7 +21,7 @@ export type StripeWebhookBillingErrorCode =
  * still fail, so Stripe retries once the holder has finished or its claim has
  * expired. Every other code is deterministic —
  * the same payload against the same rows fails the same way on every attempt —
- * so the controller acknowledges it with one structured warning instead of
+ * so the controller acknowledges it with one structured error instead of
  * letting Stripe retry it for up to 3 days.
  */
 const RETRYABLE_CODES: ReadonlySet<StripeWebhookBillingErrorCode> = new Set([
