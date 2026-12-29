@@ -56,6 +56,7 @@ import {
   WORKFLOW_RUN_CHILD_ACTION_ID,
 } from '@api/collections/workflows/system-workflow-for-each.util';
 import { ensureHiddenSystemWorkflowMirror } from '@api/collections/workflows/system-workflow-mirror.util';
+import { assertParametersAccepted } from '@api/collections/workflows/utils/action-input-violation.util';
 import { createSystemActionAdmission } from '@api/collections/workflows/utils/reserved-system-action-admission.util';
 import {
   findOrganizationOwner,
@@ -310,6 +311,7 @@ export class SystemWorkflowRunnerService
     if (!definition) {
       throw new Error(`Unknown system workflow: ${input.canonicalId}`);
     }
+    assertParametersAccepted(input);
     return this.executeDefinition<T>(definition, input);
   }
 
@@ -958,9 +960,7 @@ export class SystemWorkflowRunnerService
   private getEngineAdapter(): WorkflowEngineAdapterService {
     return this.moduleRef.get<WorkflowEngineAdapterService>(
       WORKFLOW_ENGINE_ADAPTER,
-      {
-        strict: false,
-      },
+      { strict: false },
     );
   }
 

@@ -96,6 +96,7 @@ import { AgentWorkObjectService } from '@api/services/agent-orchestrator/tools/a
 import { moveWorkflowFingerprintArgument } from '@api/services/agent-orchestrator/tools/agent-workflow-fingerprint-argument.util';
 import { AgentWorkflowToolHandler } from '@api/services/agent-orchestrator/tools/agent-workflow-tool-handler.service';
 import { AgentWorkspaceToolHandler } from '@api/services/agent-orchestrator/tools/agent-workspace-tool-handler.service';
+import { nameWritingRulesContentType } from '@api/services/agent-orchestrator/tools/agent-writing-rules-content-type.util';
 import { AgentXActionsToolHandler } from '@api/services/agent-orchestrator/tools/agent-x-actions-tool-handler.service';
 import {
   assertKnowledgeWorkflowScopeParameters,
@@ -506,6 +507,7 @@ export class AgentToolExecutorService implements OnModuleInit {
       context,
       parameters,
     }));
+    parameters = nameWritingRulesContentType(toolName, parameters);
     try {
       // The runner persists an execution before dispatching its tool node.
       // Reject inaccessible brands before that write, then recheck at dispatch.
@@ -525,6 +527,7 @@ export class AgentToolExecutorService implements OnModuleInit {
           const { result } =
             await this.requireWorkflowRunner().runWorkflow<AgentToolResult>({
               actionType: toolName,
+              areParametersCheckedFirst: true,
               canonicalId: definition.canonicalId,
               inputValues: {
                 parameters,

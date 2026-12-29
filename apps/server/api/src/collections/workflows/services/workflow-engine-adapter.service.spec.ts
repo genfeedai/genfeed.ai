@@ -28,6 +28,7 @@ import { MemberRole } from '@genfeedai/contracts';
 import type { ExecutableNode } from '@genfeedai/workflows/engine';
 import { getWorkflowActionIdForNodeType } from '@genfeedai/workflows/nodes';
 import { testId } from '@helpers/testing/test-id.helper';
+import { HttpException, HttpStatus } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const runtime = vi.hoisted(() => ({ cloud: false }));
@@ -509,6 +510,53 @@ describe('WorkflowEngineAdapterService', () => {
 
       expect(() => service.registerExecutor('customType', executor)).toThrow(
         'Cannot register unknown Genfeed action: customType',
+      );
+    });
+  });
+
+  describe('step failure reason', () => {
+    it('records the body of an HttpException, not its class name', async () => {
+      const socialAdapter = createAdapterWithSocialInbox({
+        postWorkflowReply: vi.fn().mockRejectedValue(
+          new HttpException(
+            {
+              detail: "Post with identifier 'post-1' not found",
+              title: 'Resource Not Found',
+            },
+            HttpStatus.NOT_FOUND,
+          ),
+        ),
+      });
+      const workflow = convertActionGraph(socialAdapter, {
+        id: 'wf-refused-step',
+        nodes: [
+          {
+            data: {
+              config: {
+                brandId: 'brand-1',
+                conversationId: 'conversation-1',
+                platform: 'youtube',
+                postId: 'comment-1',
+                text: 'Thanks for watching',
+              },
+              label: 'Post Reply',
+            },
+            id: 'reply-node',
+            type: 'postReply',
+          },
+        ],
+        organizationId: 'org-1',
+        userId: 'user-1',
+      });
+      const result = await socialAdapter.executeNode(
+        workflow.nodes[0] as ExecutableNode,
+        new Map(),
+        workflow,
+        { executionId: 'execution-1' },
+      );
+
+      expect(result.error).toBe(
+        "Resource Not Found: Post with identifier 'post-1' not found",
       );
     });
   });
