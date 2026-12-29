@@ -383,7 +383,19 @@ export class TurboProjectSchedulingService {
 
     const entries: ScheduleEntry[] = [];
     for (const item of due) {
-      entries.push(await this.bindEntry(run, item, destination));
+      // An item that cannot be prepared counts as failed. It must not stop the
+      // other items, nor the record of accounts that are already scheduled.
+      try {
+        entries.push(await this.bindEntry(run, item, destination));
+      } catch (error: unknown) {
+        this.logger.error('Turbo project item failed to prepare', error, {
+          turboProjectId: run.project.id,
+          context: this.context,
+          credentialId: destination.credentialId,
+          organizationId: run.scope.organizationId,
+          turboProjectItemId: item.id,
+        });
+      }
     }
 
     // A pending binding can be a publish that went out before its outcome was
@@ -433,7 +445,7 @@ export class TurboProjectSchedulingService {
         ),
       );
     }
-    return { failedCount: entries.length - scheduledCount, scheduledCount };
+    return { failedCount: due.length - scheduledCount, scheduledCount };
   }
 
   /** Schedule entries on one destination; returns the posts that went out. */
