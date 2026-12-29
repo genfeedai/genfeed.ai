@@ -1,884 +1,755 @@
-import { EMPTY_PAGE_TOTALS } from '@genfeedai/contracts/constants';
-import type { AutoPaginationProps } from '@props/ui/navigation/pagination.props';
-// @vitest-environment jsdom
-
-import { PageScope, VoiceProvider } from '@genfeedai/contracts';
-import type { IAsset, IIngredient } from '@genfeedai/contracts/interfaces';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import '@testing-library/jest-dom/vitest';
+import {
+  createTestQueryClient,
+  queryClientWrapper,
+} from '@app-tests/query-client.harness';
+import {
+  IngredientStatus,
+  PageScope,
+  VoiceProvider,
+} from '@genfeedai/contracts';
+import type { DefaultVoiceRef } from '@helpers/voice/default-voice-ref.helper';
 import type { Voice } from '@models/ingredients/voice.model';
-import type { ReactNode } from 'react';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { type ReactNode, useSyncExternalStore } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import LibraryVoicesPage from './library-voices-page';
 
-const mockFilters = {
-  provider: '',
-  search: '',
-  sort: '',
-  status: [] as string[],
-  type: '',
-};
-const mockQuery = {
-  brand: undefined as string | undefined,
-  sort: undefined as string | undefined,
-  provider: undefined as string | undefined,
-  search: undefined as string | undefined,
-  status: undefined as string | string[] | undefined,
-};
-const serviceMocks = vi.hoisted(() => ({
-  deleteClonedVoice: vi.fn(),
-  canManageOrganization: vi.fn(() => true),
-  shareImportedVoice: vi.fn(),
-  unlinkImportedVoice: vi.fn(),
-  loggerError: vi.fn(),
-  notificationError: vi.fn(),
-  notificationSuccess: vi.fn(),
-  patchSettings: vi.fn(),
-  refreshBrands: vi.fn(),
-  refreshSettings: vi.fn(),
-  updateAgentConfig: vi.fn(),
-  useBrand: vi.fn(),
-  useOrganization: vi.fn(),
+interface DefaultVoice {
+  defaultVoiceId?: string | null;
+  defaultVoiceProvider?: string | null;
+  defaultVoiceRef?: DefaultVoiceRef | null;
+}
+
+interface VoicesQuery {
+  brandId?: string;
+  limit: number;
+  page: number;
+  providers?: string[];
+  search?: string;
+  sort?: string;
+  status: string[];
+}
+
+interface Upload {
+  category: string;
+  isMultiple: boolean;
+  maxFiles: number;
+  onComplete: () => void;
+}
+
+const VOICES_PAGE = '/demo/brand-a/library/voices';
+
+/** What the page shows around the list, and the organization's stored data. */
+const world = vi.hoisted(() => ({
+  brandId: 'brand-a' as string | null,
+  /** Return an error to have the API refuse an operation. */
+  failures: {} as Record<string, Error | undefined>,
+  isManager: true,
+  listeners: new Set<() => void>(),
+  messages: [] as Array<[kind: string, text: string]>,
+  organizationId: 'org-1' as string | null,
+  refreshFromShell: null as (() => void) | null,
+  /** Defaults as the page last read them. */
+  shown: { brand: {} as object, organization: {} as object },
+  stored: {
+    brands: {} as Record<string, object>,
+    /** Voices held by the connected ElevenLabs account. */
+    elevenLabs: [] as string[],
+    organizations: {} as Record<string, object>,
+    voices: [] as object[],
+  },
+  upload: null as object | null,
 }));
-const mockUseVoiceCatalog = vi.fn();
-const mockRegisterRefresh = vi.fn();
-const mockOpenUpload = vi.fn();
-const mockCloseUpload = vi.fn();
-const mockRouterReplace = vi.fn();
-const mockSearchParamsGet = vi.fn((_key: string): string | null => null);
-const mockSearchParamsToString = vi.fn(() => '');
+
+const api = vi.hoisted(() => {
+  const perform = async (operation: string) => {
+    const failure = world.failures[operation];
+    if (failure) throw failure;
+  };
+  const voices = () => world.stored.voices as Voice[];
+  const remove = (id: string) => {
+    world.stored.voices = voices().filter((voice) => voice.id !== id);
+  };
+  const emit = () => {
+    for (const listener of world.listeners) listener();
+  };
+  return {
+    brands: {
+      updateAgentConfig: async (id: string, changes: object) => {
+        await perform('saveBrand');
+        world.stored.brands[id] = {
+          ...world.stored.brands[id],
+          ...changes,
+        };
+      },
+    },
+    clones: {
+      deleteClonedVoice: async (id: string) => {
+        await perform('delete');
+        const voice = voices().find((candidate) => candidate.id === id);
+        // Deleting a clone also deletes it from the account that owns it.
+        world.stored.elevenLabs = world.stored.elevenLabs.filter(
+          (externalId) => externalId !== voice?.externalVoiceId,
+        );
+        remove(id);
+      },
+    },
+    organizations: {
+      patchSettings: async (id: string, changes: object) => {
+        await perform('saveOrganization');
+        world.stored.organizations[id] = {
+          ...world.stored.organizations[id],
+          ...changes,
+        };
+      },
+    },
+    refreshBrands: async () => {
+      world.shown = {
+        ...world.shown,
+        brand: { ...world.stored.brands['brand-a'] },
+      };
+      emit();
+    },
+    refreshSettings: async () => {
+      world.shown = {
+        ...world.shown,
+        organization: { ...world.stored.organizations['org-1'] },
+      };
+      emit();
+    },
+    voices: {
+      findAllPage: async (query: VoicesQuery) => {
+        await perform('list');
+        const matches = voices()
+          .filter(
+            (voice) =>
+              (!query.brandId || voice.brandId === query.brandId) &&
+              (!query.providers ||
+                query.providers.includes(String(voice.provider))) &&
+              (!query.search ||
+                voice.metadataLabel
+                  ?.toLowerCase()
+                  .includes(query.search.toLowerCase())) &&
+              query.status.includes(String(voice.status)),
+          )
+          .sort((a, b) => {
+            const age = String(a.createdAt).localeCompare(String(b.createdAt));
+            return query.sort === 'createdAt: 1' ? age : -age;
+          });
+        const start = (query.page - 1) * query.limit;
+        return {
+          items: matches.slice(start, start + query.limit),
+          total: matches.length,
+          totalPages: Math.ceil(matches.length / query.limit),
+        };
+      },
+      shareImportedVoice: async (id: string) => {
+        await perform('share');
+        world.stored.voices = voices().map((voice) =>
+          voice.id === id ? { ...voice, brandId: undefined } : voice,
+        );
+      },
+      unlinkImportedVoice: async (id: string) => {
+        await perform('delete');
+        remove(id);
+      },
+    },
+  };
+});
+
+function useShownDefaults() {
+  return useSyncExternalStore(
+    (listener) => {
+      world.listeners.add(listener);
+      return () => world.listeners.delete(listener);
+    },
+    () => world.shown,
+  );
+}
+
+vi.mock('next/navigation', () => import('@app-tests/url-navigation.fake'));
+
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return {
+    useTranslations: (namespace: string) => translateFromCatalog(namespace),
+  };
+});
+
+// The Library layout keeps its filters in the address.
+vi.mock(
+  '@contexts/content/ingredients-context/ingredients-context',
+  async () => {
+    const { useSearchParams } = await import('@app-tests/url-navigation.fake');
+    const onRefresh = (refresh: () => void) => {
+      world.refreshFromShell = refresh;
+    };
+    return {
+      useIngredientsContext: () => {
+        const params = useSearchParams();
+        const read = (key: string) => params.get(key) ?? '';
+        const filters = {
+          brand: read('brand'),
+          provider: read('provider'),
+          search: read('search'),
+          sort: read('sort'),
+          status: params.getAll('status'),
+          type: read('type'),
+        };
+        return { filters, onRefresh, query: filters };
+      },
+    };
+  },
+);
+
+vi.mock('@contexts/user/brand-context/brand-context', () => ({
+  useBrand: () => ({
+    brandId: world.brandId,
+    isReady: true,
+    organizationId: world.organizationId,
+    refreshBrands: api.refreshBrands,
+    selectedBrand: { agentConfig: useShownDefaults().brand, label: 'Brand A' },
+  }),
+}));
+
+vi.mock('@/hooks/data/organization/use-organization/use-organization', () => ({
+  useOrganization: () => ({
+    refresh: api.refreshSettings,
+    settings: useShownDefaults().organization,
+  }),
+}));
+
+vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
+  useAuthIdentity: (await import('@app-tests/query-client.harness'))
+    .useTestViewer,
+}));
+
+vi.mock('@hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({
+    href: (path: string) => `/demo/brand-a${path}`,
+    orgHref: (path: string) => `/demo/~${path}`,
+  }),
+}));
 
 vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
   useSettingsModalHref: () => (pageId: string) =>
     `?settings=${encodeURIComponent(pageId)}`,
 }));
 
-vi.mock('next-intl', async () => {
-  const { translateFromCatalog } = await import(
-    '../../../../../../tests/next-intl.stub'
-  );
-
-  return {
-    useTranslations: (namespace: string) => translateFromCatalog(namespace),
-  };
-});
-
-vi.mock('@contexts/content/ingredients-context/ingredients-context', () => ({
-  useIngredientsContext: vi.fn(() => ({
-    filters: mockFilters,
-    onRefresh: mockRegisterRefresh,
-    query: mockQuery,
-  })),
-}));
-
-vi.mock('@contexts/user/brand-context/brand-context', () => ({
-  useBrand: () => serviceMocks.useBrand(),
-}));
-
-vi.mock('@/hooks/data/organization/use-organization/use-organization', () => ({
-  useOrganization: () => serviceMocks.useOrganization(),
-}));
-
-vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
-  useAuthedService: (factory: (token: string) => unknown) => async () =>
-    factory('token'),
-}));
-
-vi.mock('@hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({
-    href: (path: string) => `/demo/FUDNEWS${path}`,
-    orgHref: (path: string) => `/demo/~${path}`,
-  }),
-}));
-
-vi.mock('@/features/library/voices/hooks/use-voice-catalog', () => ({
-  useVoiceCatalog: (...args: unknown[]) => mockUseVoiceCatalog(...args),
-}));
-
 vi.mock('@/features/ingredients/layout/ingredients-layout', () => ({
   default: ({ children, scope }: { children: ReactNode; scope: PageScope }) => (
-    <div data-scope={scope} data-testid="ingredients-layout">
-      {children}
-    </div>
+    <section aria-label={`Library of the ${scope}`}>{children}</section>
   ),
 }));
 
 vi.mock(
   '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
   () => ({
-    useUploadModal: vi.fn(() => ({
-      closeUpload: mockCloseUpload,
-      openUpload: mockOpenUpload,
-    })),
+    useUploadModal: () => ({
+      closeUpload: () => {
+        world.upload = null;
+      },
+      openUpload: (upload: object) => {
+        world.upload = upload;
+      },
+    }),
   }),
 );
 
 vi.mock('@services/core/logger.service', () => ({
-  logger: {
-    error: serviceMocks.loggerError,
-  },
+  logger: { error: vi.fn() },
 }));
 
 vi.mock('@services/core/notifications.service', () => ({
   NotificationsService: {
-    getInstance: vi.fn(() => ({
-      error: serviceMocks.notificationError,
-      success: serviceMocks.notificationSuccess,
-      warning: vi.fn(),
-    })),
+    getInstance: () => ({
+      error: (text: string) => world.messages.push(['error', text]),
+      success: (text: string) => world.messages.push(['success', text]),
+    }),
   },
 }));
 
 vi.mock('@services/ingredients/voice-clone.service', () => ({
-  VoiceCloneService: {
-    getInstance: () => ({
-      deleteClonedVoice: serviceMocks.deleteClonedVoice,
-    }),
-  },
+  VoiceCloneService: { getInstance: () => api.clones },
 }));
-
 vi.mock('@services/ingredients/voices.service', () => ({
-  VoicesService: {
-    getInstance: () => ({
-      shareImportedVoice: serviceMocks.shareImportedVoice,
-      unlinkImportedVoice: serviceMocks.unlinkImportedVoice,
-    }),
-  },
+  VoicesService: { getInstance: () => api.voices },
+}));
+vi.mock('@services/organization/organizations.service', () => ({
+  OrganizationsService: { getInstance: () => api.organizations },
+}));
+vi.mock('@services/social/brands.service', () => ({
+  BrandsService: { getInstance: () => api.brands },
 }));
 
 vi.mock('@/features/settings/access/use-can-manage-organization', () => ({
-  useCanManageOrganization: () => serviceMocks.canManageOrganization(),
+  useCanManageOrganization: () => world.isManager,
 }));
-
-vi.mock('./elevenlabs-account-voices-dialog', () => ({
-  default: ({ connectHref }: { connectHref: string }) => (
-    <div data-connect-href={connectHref} data-testid="account-voices-dialog" />
-  ),
-}));
-
-// Its connection read is covered by voice-create-callout.test.tsx.
-vi.mock('./voice-create-callout', () => ({
-  default: () => null,
-}));
-
-vi.mock('@services/organization/organizations.service', () => ({
-  OrganizationsService: {
-    getInstance: () => ({
-      patchSettings: serviceMocks.patchSettings,
-    }),
-  },
-}));
-
-vi.mock('@services/social/brands.service', () => ({
-  BrandsService: {
-    getInstance: () => ({
-      updateAgentConfig: serviceMocks.updateAgentConfig,
-    }),
-  },
-}));
-
-vi.mock('next/link', () => ({
-  default: ({ children, href }: { children: ReactNode; href: string }) => (
-    <a href={href}>{children}</a>
-  ),
-}));
-
-vi.mock('next/navigation', () => ({
-  usePathname: vi.fn(() => '/library/voices'),
-  useRouter: vi.fn(() => ({
-    replace: mockRouterReplace,
-  })),
-  useSearchParams: vi.fn(() => ({
-    get: mockSearchParamsGet,
-    toString: mockSearchParamsToString,
-  })),
-}));
-
-vi.mock('@ui/media-player/MediaPlayer', () => ({
-  default: ({ label }: { label: string }) => (
-    <div data-testid="audio-preview-player">{label}</div>
-  ),
-}));
-
-vi.mock('@ui/card/Card', () => ({
-  default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-}));
-
-vi.mock('@ui/primitives/badge', () => ({
-  Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
-}));
-
-vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
-  default: ({ totalLabel, totals }: AutoPaginationProps) => (
-    <div data-testid="auto-pagination">
-      {totals?.totalDocs} {totalLabel} / {totals?.totalPages} pages
-    </div>
-  ),
-}));
-
-vi.mock('@ui/primitives/input', () => ({
-  Input: ({
-    onChange,
-    value,
-    ...props
-  }: {
-    onChange?: (event: { target: { value: string; files?: File[] } }) => void;
-    value?: string;
-  }) => (
-    <input
-      {...props}
-      onChange={(event) =>
-        onChange?.({
-          target: {
-            files: event.currentTarget.files
-              ? Array.from(event.currentTarget.files)
-              : undefined,
-            value: event.currentTarget.value,
-          },
-        })
-      }
-      value={value}
-    />
-  ),
-}));
-
-vi.mock('@ui/primitives/radio-group', () => ({
-  RadioGroup: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  RadioGroupItem: ({ value }: { value: string }) => (
-    <input readOnly type="radio" value={value} />
-  ),
-}));
-
-import LibraryVoicesPage from './library-voices-page';
-
-function createVoice(overrides: Partial<Voice> = {}): Voice {
-  return {
-    externalVoiceCatalogId: 'voice-catalog-1',
-    externalVoiceId: 'voice-ext-1',
-    id: 'voice-1',
-    isCloned: false,
-    isDefaultSelectable: true,
-    metadataLabel: 'Rachel',
-    provider: 'elevenlabs',
-    sampleAudioUrl: 'https://example.test/rachel.mp3',
-    voiceSource: 'catalog',
-    ...overrides,
-  } as Voice;
-}
 
 vi.mock('@/components/shell/use-available-rail-apps', () => ({
   useIsAppAvailable: () => true,
-  useIsHrefAvailable: () => () => true,
 }));
+
+// Covered by elevenlabs-account-voices-dialog.test.tsx.
+vi.mock('./elevenlabs-account-voices-dialog', () => ({
+  default: ({ connectHref }: { connectHref: string }) => (
+    <a href={connectHref}>Connect ElevenLabs</a>
+  ),
+}));
+// Its connection read is covered by voice-create-callout.test.tsx.
+vi.mock('./voice-create-callout', () => ({ default: () => null }));
+// jsdom plays no audio.
+vi.mock('@ui/media-player/MediaPlayer', () => ({ default: () => null }));
+
+function store(...voices: Array<Partial<Voice>>) {
+  world.stored.voices = voices.map((voice, index) => ({
+    brandId: 'brand-a',
+    createdAt: `2026-10-${String(28 - index).padStart(2, '0')}`,
+    externalVoiceId: `external-${index + 1}`,
+    id: `voice-${index + 1}`,
+    isCloned: false,
+    isDefaultSelectable: true,
+    metadataLabel: 'Rachel',
+    provider: VoiceProvider.ELEVENLABS,
+    status: IngredientStatus.UPLOADED,
+    voiceSource: 'catalog',
+    ...voice,
+  }));
+}
+
+const CATALOG_VOICE = { externalVoiceCatalogId: 'catalog-1' };
+const IMPORTED = { voiceSource: 'imported' } as const;
+const CLONE = {
+  id: 'clone-1',
+  isCloned: true,
+  metadataLabel: 'Clone One',
+  voiceSource: 'cloned',
+} as const;
+
+const button = (name: string | RegExp) => screen.findByRole('button', { name });
+/** The voices on screen, in order, by the name of their row. */
+const listed = () =>
+  (world.stored.voices as Voice[])
+    .map(({ metadataLabel }) => metadataLabel ?? '')
+    .map((name) => ({ name, row: screen.queryAllByText(name)[0] }))
+    .filter(({ row }) => row)
+    .sort((a, b) =>
+      a.row.compareDocumentPosition(b.row) & Node.DOCUMENT_POSITION_FOLLOWING
+        ? -1
+        : 1,
+    )
+    .map(({ name }) => name);
+const organizationDefault = () =>
+  world.stored.organizations['org-1'] as DefaultVoice | undefined;
+const brandDefault = () =>
+  world.stored.brands['brand-a'] as DefaultVoice | undefined;
+
+function openPage(
+  search = '',
+  scope?: PageScope.BRAND | PageScope.ORGANIZATION,
+) {
+  const isOrganization = scope === PageScope.ORGANIZATION;
+  window.history.replaceState(
+    null,
+    '',
+    `${isOrganization ? '/demo/~/library/voices' : VOICES_PAGE}${search}`,
+  );
+  const user = userEvent.setup();
+  const view = render(<LibraryVoicesPage scope={scope} />, {
+    wrapper: queryClientWrapper(createTestQueryClient()),
+  });
+  return { ...view, user };
+}
 
 describe('LibraryVoicesPage', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    serviceMocks.canManageOrganization.mockReturnValue(true);
-    mockFilters.provider = '';
-    mockFilters.search = '';
-    mockFilters.sort = '';
-    mockFilters.status = [];
-    mockFilters.type = '';
-    mockQuery.brand = undefined;
-    mockQuery.sort = undefined;
-    mockQuery.provider = undefined;
-    mockQuery.search = undefined;
-    mockQuery.status = undefined;
-    mockSearchParamsGet.mockReturnValue(null);
-    mockSearchParamsToString.mockReturnValue('');
-    serviceMocks.refreshBrands.mockResolvedValue(undefined);
-    serviceMocks.refreshSettings.mockResolvedValue(undefined);
-    serviceMocks.deleteClonedVoice.mockResolvedValue(undefined);
-    serviceMocks.patchSettings.mockResolvedValue({});
-    serviceMocks.updateAgentConfig.mockResolvedValue({});
-    serviceMocks.useBrand.mockReturnValue({
-      brandId: 'brand-123',
-      organizationId: 'org-123',
-      refreshBrands: serviceMocks.refreshBrands,
-      selectedBrand: {
-        agentConfig: {},
-        label: 'Brand A',
-      },
-    });
-    serviceMocks.useOrganization.mockReturnValue({
-      refresh: serviceMocks.refreshSettings,
-      settings: {},
+    Object.assign(world, {
+      brandId: 'brand-a',
+      failures: {},
+      isManager: true,
+      messages: [],
+      organizationId: 'org-1',
+      refreshFromShell: null,
+      shown: { brand: {}, organization: {} },
+      stored: { brands: {}, elevenLabs: [], organizations: {}, voices: [] },
+      upload: null,
     });
   });
 
-  it('renders the row loading state while voices are loading', () => {
-    mockUseVoiceCatalog.mockReturnValue({
-      pageTotals: EMPTY_PAGE_TOTALS,
-      isLoading: true,
-      refresh: vi.fn(),
-      voices: [],
+  describe('the list', () => {
+    it('shows placeholders until the voices arrive', async () => {
+      store({});
+      openPage();
+      expect(screen.getByTestId('voice-row-skeleton')).toBeInTheDocument();
+
+      expect(await screen.findByTestId('voice-catalog-list')).toBeVisible();
+      expect(screen.queryByTestId('voice-row-skeleton')).toBeNull();
+      expect(listed()).toEqual(['Rachel']);
     });
 
-    render(<LibraryVoicesPage />);
+    it('offers to generate or clone a voice when there is none', async () => {
+      openPage();
 
-    expect(screen.getByTestId('ingredients-layout')).toBeInTheDocument();
-    expect(screen.getByTestId('voice-row-skeleton')).toBeInTheDocument();
-  });
-
-  it('uses organization scope when the shared org route requests it', () => {
-    mockUseVoiceCatalog.mockReturnValue({
-      pageTotals: EMPTY_PAGE_TOTALS,
-      isLoading: true,
-      refresh: vi.fn(),
-      voices: [],
-    });
-
-    mockQuery.brand = 'brand-2';
-    mockQuery.sort = 'createdAt: 1';
-    render(<LibraryVoicesPage scope={PageScope.ORGANIZATION} />);
-    expect(mockUseVoiceCatalog).toHaveBeenLastCalledWith(
-      expect.objectContaining({ brandId: 'brand-2', sort: 'createdAt: 1' }),
-    );
-
-    expect(screen.getByTestId('ingredients-layout')).toHaveAttribute(
-      'data-scope',
-      PageScope.ORGANIZATION,
-    );
-  });
-
-  it('renders the row list when voices are available', () => {
-    mockUseVoiceCatalog.mockReturnValue({
-      pageTotals: EMPTY_PAGE_TOTALS,
-      isLoading: false,
-      refresh: vi.fn(),
-      voices: [createVoice()],
-    });
-
-    render(<LibraryVoicesPage />);
-
-    expect(screen.getByTestId('voice-catalog-list')).toBeInTheDocument();
-    // The header already counts the voices.
-    expect(screen.queryByText('1 voice on this page')).not.toBeInTheDocument();
-    expect(screen.getAllByText('Rachel').length).toBeGreaterThan(0);
-  });
-
-  it('renders the empty state when no voices are available', () => {
-    mockUseVoiceCatalog.mockReturnValue({
-      pageTotals: EMPTY_PAGE_TOTALS,
-      isLoading: false,
-      refresh: vi.fn(),
-      voices: [],
-    });
-
-    render(<LibraryVoicesPage />);
-
-    expect(screen.getByText('No voices available yet')).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        'Generate a voice with Agent or clone one from an uploaded or recorded sample.',
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'Generate Voice' }),
-    ).toHaveAttribute('href', '/demo/FUDNEWS/agent/new');
-    expect(
-      screen.getByRole('button', { name: 'Clone Voice' }),
-    ).toBeInTheDocument();
-  });
-
-  it('renders a recoverable query error and retries without showing an empty state', () => {
-    const refresh = vi.fn().mockResolvedValue(undefined);
-    mockUseVoiceCatalog.mockReturnValue({
-      pageTotals: EMPTY_PAGE_TOTALS,
-      error: 'Voices could not be loaded.',
-      isLoading: false,
-      refresh,
-      voices: [],
-    });
-
-    render(<LibraryVoicesPage />);
-
-    expect(screen.getByText('Voices could not be loaded.')).toBeInTheDocument();
-    expect(
-      screen.queryByText('No voices available yet'),
-    ).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-
-    expect(refresh).toHaveBeenCalledOnce();
-  });
-
-  it('clears active filters from the current route query', () => {
-    mockFilters.provider = 'elevenlabs';
-    mockFilters.search = 'rachel';
-    mockFilters.sort = 'recent';
-    mockFilters.status = ['generated'];
-    mockFilters.type = 'voices';
-    mockSearchParamsToString.mockReturnValue(
-      'brand=brand-1&provider=elevenlabs&search=rachel&sort=recent&status=generated&type=voices&page=3&keep=1',
-    );
-    mockUseVoiceCatalog.mockReturnValue({
-      pageTotals: EMPTY_PAGE_TOTALS,
-      isLoading: false,
-      refresh: vi.fn(),
-      voices: [],
-    });
-
-    render(<LibraryVoicesPage />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Clear Filters' }));
-
-    expect(mockRouterReplace).toHaveBeenCalledWith('/library/voices?keep=1', {
-      scroll: false,
-    });
-  });
-
-  it('opens the clone upload modal from the empty state', () => {
-    const refresh = vi.fn().mockResolvedValue(undefined);
-    mockUseVoiceCatalog.mockReturnValue({
-      pageTotals: EMPTY_PAGE_TOTALS,
-      isLoading: false,
-      refresh,
-      voices: [],
-    });
-
-    render(<LibraryVoicesPage />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Clone Voice' }));
-
-    expect(mockOpenUpload).toHaveBeenCalledWith(
-      expect.objectContaining({
-        category: 'voice',
-        isMultiple: false,
-        maxFiles: 1,
-        onComplete: expect.any(Function),
-      }),
-    );
-
-    const uploadOptions = mockOpenUpload.mock.calls[0]?.[0] as {
-      onComplete: (ingredients: (IAsset | IIngredient)[]) => void;
-    };
-    uploadOptions.onComplete([]);
-
-    expect(mockCloseUpload).toHaveBeenCalled();
-    expect(refresh).toHaveBeenCalled();
-  });
-
-  it('ignores a manually supplied organization facet on a brand page', () => {
-    mockQuery.brand = 'other-brand';
-    mockQuery.sort = 'createdAt: -1';
-    render(<LibraryVoicesPage scope={PageScope.BRAND} />);
-    expect(mockUseVoiceCatalog).toHaveBeenLastCalledWith(
-      expect.objectContaining({ brandId: undefined, sort: 'createdAt: -1' }),
-    );
-  });
-  it('maps route query filters to the voice catalog request and registers refresh', async () => {
-    const refresh = vi.fn().mockRejectedValueOnce(new Error('refresh failed'));
-    mockQuery.provider = 'elevenlabs';
-    mockQuery.search = 'rachel';
-    mockQuery.status = ['ready', 'pending'];
-    mockSearchParamsGet.mockImplementation((key: string) =>
-      key === 'page' ? '2' : null,
-    );
-    mockUseVoiceCatalog.mockReturnValue({
-      pageTotals: EMPTY_PAGE_TOTALS,
-      isLoading: false,
-      refresh,
-      voices: [createVoice()],
-    });
-
-    render(<LibraryVoicesPage />);
-
-    expect(mockUseVoiceCatalog).toHaveBeenCalledWith(
-      expect.objectContaining({
-        isActive: true,
-        isPaginated: true,
-        limit: 12,
-        page: 2,
-        providers: [VoiceProvider.ELEVENLABS],
-        search: 'rachel',
-        status: ['ready', 'pending'],
-      }),
-    );
-    expect(mockRegisterRefresh).toHaveBeenCalledWith(expect.any(Function));
-
-    const refreshCallback = mockRegisterRefresh.mock
-      .calls[0]?.[0] as () => void;
-    refreshCallback();
-
-    await waitFor(() => {
-      expect(serviceMocks.loggerError).toHaveBeenCalledWith(
-        'Failed to refresh voices',
-        expect.any(Error),
-      );
-    });
-  });
-
-  it('saves organization and brand default voices', async () => {
-    mockUseVoiceCatalog.mockReturnValue({
-      pageTotals: EMPTY_PAGE_TOTALS,
-      isLoading: false,
-      refresh: vi.fn(),
-      voices: [createVoice()],
-    });
-
-    render(<LibraryVoicesPage />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Set Org Default' }));
-    await waitFor(() => {
-      expect(serviceMocks.patchSettings).toHaveBeenCalledWith(
-        'org-123',
-        expect.objectContaining({
-          defaultVoiceId: 'voice-1',
-          defaultVoiceProvider: 'elevenlabs',
-          defaultVoiceRef: expect.objectContaining({
-            externalVoiceId: 'voice-ext-1',
-            provider: 'elevenlabs',
-            source: 'catalog',
-          }),
-        }),
-      );
-      expect(serviceMocks.refreshSettings).toHaveBeenCalled();
-      expect(serviceMocks.notificationSuccess).toHaveBeenCalledWith(
-        'Organization default voice updated',
-      );
-    });
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Set Brand A Default' }),
-    );
-    await waitFor(() => {
-      expect(serviceMocks.updateAgentConfig).toHaveBeenCalledWith(
-        'brand-123',
-        expect.objectContaining({
-          defaultVoiceId: 'voice-1',
-          defaultVoiceRef: expect.objectContaining({
-            externalVoiceId: 'voice-ext-1',
-            source: 'catalog',
-          }),
-        }),
-      );
-      expect(serviceMocks.refreshBrands).toHaveBeenCalled();
-      expect(serviceMocks.notificationSuccess).toHaveBeenCalledWith(
-        'Brand default voice updated',
-      );
-    });
-  });
-
-  it('deletes cloned voices and clears matching defaults', async () => {
-    const refresh = vi.fn().mockResolvedValue(undefined);
-    const clonedVoice = createVoice({
-      externalVoiceId: undefined,
-      id: 'voice-cloned-1',
-      isCloned: true,
-      metadataLabel: 'Clone One',
-      provider: 'genfeed-ai',
-      voiceSource: 'cloned',
-    });
-    serviceMocks.useOrganization.mockReturnValue({
-      refresh: serviceMocks.refreshSettings,
-      settings: {
-        defaultVoiceId: 'voice-cloned-1',
-        defaultVoiceRef: {
-          internalVoiceId: 'voice-cloned-1',
-          source: 'cloned',
-        },
-      },
-    });
-    serviceMocks.useBrand.mockReturnValue({
-      brandId: 'brand-123',
-      organizationId: 'org-123',
-      refreshBrands: serviceMocks.refreshBrands,
-      selectedBrand: {
-        agentConfig: {
-          defaultVoiceId: 'voice-cloned-1',
-          defaultVoiceRef: {
-            internalVoiceId: 'voice-cloned-1',
-            source: 'cloned',
-          },
-        },
-        label: 'Brand A',
-      },
-    });
-    mockUseVoiceCatalog.mockReturnValue({
-      pageTotals: EMPTY_PAGE_TOTALS,
-      isLoading: false,
-      refresh,
-      voices: [clonedVoice],
-    });
-
-    render(<LibraryVoicesPage />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Clone One' }));
-
-    await waitFor(() => {
-      expect(serviceMocks.deleteClonedVoice).toHaveBeenCalledWith(
-        'voice-cloned-1',
-      );
-      expect(serviceMocks.patchSettings).toHaveBeenCalledWith(
-        'org-123',
-        expect.objectContaining({
-          defaultVoiceId: null,
-          defaultVoiceProvider: null,
-          defaultVoiceRef: null,
-        }),
-      );
-      expect(serviceMocks.updateAgentConfig).toHaveBeenCalledWith(
-        'brand-123',
-        expect.objectContaining({
-          defaultVoiceId: null,
-          defaultVoiceRef: null,
-        }),
-      );
-      expect(serviceMocks.notificationSuccess).toHaveBeenCalledWith(
-        'Voice deleted',
-      );
-      expect(refresh).toHaveBeenCalled();
-    });
-  });
-
-  it('reports unavailable context and service failures', async () => {
-    serviceMocks.useBrand.mockReturnValue({
-      brandId: null,
-      organizationId: null,
-      refreshBrands: serviceMocks.refreshBrands,
-      selectedBrand: {
-        agentConfig: {},
-        label: 'Brand A',
-      },
-    });
-    mockUseVoiceCatalog.mockReturnValue({
-      pageTotals: EMPTY_PAGE_TOTALS,
-      isLoading: false,
-      refresh: vi.fn(),
-      voices: [createVoice()],
-    });
-    const { rerender } = render(<LibraryVoicesPage />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Set Org Default' }));
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Set Brand A Default' }),
-    );
-    expect(serviceMocks.notificationError).toHaveBeenCalledWith(
-      'Organization context is unavailable',
-    );
-    expect(serviceMocks.notificationError).toHaveBeenCalledWith(
-      'Brand context is unavailable',
-    );
-
-    serviceMocks.useBrand.mockReturnValue({
-      brandId: 'brand-123',
-      organizationId: 'org-123',
-      refreshBrands: serviceMocks.refreshBrands,
-      selectedBrand: {
-        agentConfig: {},
-        label: 'Brand A',
-      },
-    });
-    serviceMocks.patchSettings.mockRejectedValueOnce(new Error('org failed'));
-    serviceMocks.updateAgentConfig.mockRejectedValueOnce(
-      new Error('brand failed'),
-    );
-    rerender(<LibraryVoicesPage />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Set Org Default' }));
-    await waitFor(() => {
-      expect(serviceMocks.loggerError).toHaveBeenCalledWith(
-        'Failed to save organization default voice',
-        expect.any(Error),
-      );
-      expect(serviceMocks.notificationError).toHaveBeenCalledWith(
-        'Failed to save organization default voice',
-      );
-    });
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Set Brand A Default' }),
-    );
-    await waitFor(() => {
-      expect(serviceMocks.loggerError).toHaveBeenCalledWith(
-        'Failed to save brand default voice',
-        expect.any(Error),
-      );
-      expect(serviceMocks.notificationError).toHaveBeenCalledWith(
-        'Failed to save brand default voice',
-      );
-    });
-
-    serviceMocks.deleteClonedVoice.mockRejectedValueOnce(
-      new Error('delete failed'),
-    );
-    mockUseVoiceCatalog.mockReturnValue({
-      pageTotals: EMPTY_PAGE_TOTALS,
-      isLoading: false,
-      refresh: vi.fn(),
-      voices: [
-        createVoice({
-          id: 'voice-cloned-1',
-          isCloned: true,
-          metadataLabel: 'Clone One',
-          voiceSource: 'cloned',
-        }),
-      ],
-    });
-    rerender(<LibraryVoicesPage />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Clone One' }));
-    await waitFor(() => {
-      expect(serviceMocks.loggerError).toHaveBeenCalledWith(
-        'Failed to delete voice',
-        expect.any(Error),
-      );
-      expect(serviceMocks.notificationError).toHaveBeenCalledWith(
-        'Failed to delete voice',
-      );
-    });
-  });
-
-  it('unlinks an imported account voice without deleting it from ElevenLabs', async () => {
-    const refresh = vi.fn().mockResolvedValue(undefined);
-    serviceMocks.unlinkImportedVoice.mockResolvedValue(undefined);
-    mockUseVoiceCatalog.mockReturnValue({
-      pageTotals: EMPTY_PAGE_TOTALS,
-      isLoading: false,
-      refresh,
-      voices: [
-        createVoice({
-          externalVoiceCatalogId: undefined,
-          externalVoiceId: 'account-voice-1',
-          id: 'voice-imported-1',
-          metadataLabel: 'Account Voice',
-          voiceSource: 'imported',
-        }),
-      ],
-    });
-
-    render(<LibraryVoicesPage />);
-
-    expect(screen.getByText('Imported')).toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Delete Account Voice' }),
-    );
-
-    await waitFor(() => {
-      expect(serviceMocks.unlinkImportedVoice).toHaveBeenCalledWith(
-        'voice-imported-1',
-      );
-      expect(refresh).toHaveBeenCalled();
-    });
-    expect(serviceMocks.deleteClonedVoice).not.toHaveBeenCalled();
-  });
-
-  describe('sharing an imported voice', () => {
-    const refresh = vi.fn().mockResolvedValue(undefined);
-    const renderVoice = (overrides: Partial<Voice>) => {
-      mockUseVoiceCatalog.mockReturnValue({
-        pageTotals: EMPTY_PAGE_TOTALS,
-        isLoading: false,
-        refresh,
-        voices: [createVoice({ voiceSource: 'imported', ...overrides })],
-      });
-      render(<LibraryVoicesPage />);
-    };
-    const shareButton = () =>
-      screen.queryByRole('button', { name: 'Share with every brand' });
-
-    it('shares it and reads the list again', async () => {
-      serviceMocks.shareImportedVoice.mockResolvedValue({});
-      renderVoice({ brandId: 'brand-123' });
-
-      fireEvent.click(shareButton() as HTMLElement);
-
-      await waitFor(() =>
-        expect(serviceMocks.notificationSuccess).toHaveBeenCalledWith(
-          'Rachel is now available to every brand.',
-        ),
-      );
-      expect(serviceMocks.shareImportedVoice).toHaveBeenCalledWith('voice-1');
-      await waitFor(() => expect(refresh).toHaveBeenCalled());
-    });
-
-    it('says so when it fails', async () => {
-      serviceMocks.shareImportedVoice.mockRejectedValue(new Error('down'));
-      renderVoice({ brandId: 'brand-123' });
-
-      fireEvent.click(shareButton() as HTMLElement);
-
-      await waitFor(() =>
-        expect(serviceMocks.notificationError).toHaveBeenCalledWith(
-          'This voice could not be shared.',
-        ),
-      );
-    });
-
-    it('marks a shared voice, which only an owner or admin can delete', () => {
-      serviceMocks.canManageOrganization.mockReturnValue(false);
-      renderVoice({ brandId: undefined });
-
-      expect(screen.getByText('All brands')).toBeInTheDocument();
-      expect(shareButton()).toBeNull();
+      expect(await screen.findByText('No voices available yet')).toBeVisible();
       expect(
-        screen.queryByRole('button', { name: 'Delete Rachel' }),
-      ).toBeNull();
+        screen.getByRole('link', { name: 'Generate Voice' }),
+      ).toHaveAttribute('href', '/demo/brand-a/agent/new');
+      expect(await button('Clone Voice')).toBeVisible();
+    });
+
+    it('says when the voices could not be loaded, and loads them on Retry', async () => {
+      store({});
+      world.failures.list = new Error('down');
+      const { user } = openPage();
+
+      expect(
+        await screen.findByText('Voices could not be loaded.'),
+      ).toBeVisible();
+      expect(screen.queryByText('No voices available yet')).toBeNull();
+
+      world.failures = {};
+      await user.click(await button('Retry'));
+      await waitFor(() => expect(listed()).toEqual(['Rachel']));
+      expect(screen.queryByText('Voices could not be loaded.')).toBeNull();
+    });
+
+    it('shows twelve voices a page and counts them all', async () => {
+      store(
+        ...Array.from({ length: 61 }, (_, index) => ({
+          createdAt: String(200 - index),
+          metadataLabel: `Voice no. ${index + 1}.`,
+        })),
+      );
+      const { container } = openPage('?page=6');
+
+      await waitFor(() => expect(listed()).toEqual(['Voice no. 61.']));
+      expect(container).toHaveTextContent(/61 voices/);
+    });
+
+    it('counts a single voice in the singular', async () => {
+      store({});
+      const { container } = openPage();
+      await screen.findByTestId('voice-catalog-list');
+
+      expect(container).toHaveTextContent(/1 voice(?!s)/);
+    });
+
+    it('reads the list again when the shell asks for it', async () => {
+      store({});
+      openPage();
+      await screen.findByTestId('voice-catalog-list');
+
+      store({}, { metadataLabel: 'Domi' });
+      act(() => world.refreshFromShell?.());
+
+      await waitFor(() => expect(listed()).toEqual(['Rachel', 'Domi']));
+    });
+  });
+
+  describe('the filters in the address', () => {
+    const roster = () =>
+      store(
+        { metadataLabel: 'Rachel' },
+        { brandId: 'brand-b', metadataLabel: 'Rachel of B' },
+        { metadataLabel: 'Rachel at HeyGen', provider: VoiceProvider.HEYGEN },
+        { metadataLabel: 'Failed Rachel', status: IngredientStatus.FAILED },
+        { metadataLabel: 'Domi' },
+      );
+
+    it.each([
+      ['?provider=heygen', ['Rachel at HeyGen']],
+      ['?search=domi', ['Domi']],
+      ['?status=failed', ['Failed Rachel']],
+      [
+        '?sort=createdAt:%201',
+        ['Domi', 'Failed Rachel', 'Rachel at HeyGen', 'Rachel of B', 'Rachel'],
+      ],
+    ])('%s shows only what it asks for', async (search, names) => {
+      roster();
+      openPage(
+        search.replace('failed', encodeURIComponent(IngredientStatus.FAILED)),
+      );
+
+      await waitFor(() => expect(listed()).toEqual(names));
+    });
+
+    it('narrows to a brand on the organization page only', async () => {
+      roster();
+      const { unmount } = openPage('?brand=brand-b', PageScope.ORGANIZATION);
+      expect(
+        screen.getByRole('region', {
+          name: `Library of the ${PageScope.ORGANIZATION}`,
+        }),
+      ).toBeInTheDocument();
+      await waitFor(() => expect(listed()).toEqual(['Rachel of B']));
+      unmount();
+
+      openPage('?brand=brand-b');
+      await waitFor(() => expect(listed()).toHaveLength(5));
+    });
+
+    it('clears every filter and keeps the rest of the address', async () => {
+      roster();
+      const { user } = openPage(
+        '?brand=brand-1&provider=elevenlabs&search=nobody&sort=recent&status=generated&type=voices&page=3&keep=1',
+      );
+      expect(
+        await screen.findByText('No voices match the current filters'),
+      ).toBeVisible();
+
+      await user.click(await button('Clear Filters'));
+
+      await waitFor(() => expect(listed()).toHaveLength(5));
+      expect(window.location.pathname + window.location.search).toBe(
+        `${VOICES_PAGE}?keep=1`,
+      );
+    });
+  });
+
+  it('shows a cloned voice once its sample was uploaded', async () => {
+    const { user } = openPage();
+
+    await user.click(await button('Clone Voice'));
+    const upload = world.upload as Upload;
+    expect(upload).toMatchObject({
+      category: 'voice',
+      isMultiple: false,
+      maxFiles: 1,
+    });
+
+    store(CLONE);
+    act(() => upload.onComplete());
+    await waitFor(() => expect(listed()).toEqual(['Clone One']));
+    expect(world.upload).toBeNull();
+  });
+
+  it('opens the ElevenLabs account import with the Integrations link', async () => {
+    const { user } = openPage();
+    expect(screen.queryByText('Connect ElevenLabs')).toBeNull();
+
+    await user.click(await button('Import from ElevenLabs'));
+
+    expect(
+      screen.getByRole('link', { name: 'Connect ElevenLabs' }),
+    ).toHaveAttribute('href', '?settings=organization%2Fintegrations');
+  });
+
+  describe('default voices', () => {
+    it('makes a voice the default of the organization, then of the brand', async () => {
+      store(CATALOG_VOICE);
+      const { user } = openPage();
+      const reference = {
+        externalVoiceId: 'external-1',
+        provider: VoiceProvider.ELEVENLABS,
+        source: 'catalog',
+      };
+
+      await user.click(await button('Set Org Default'));
+      expect(await button('Organization Default')).toBeVisible();
+      expect(organizationDefault()).toMatchObject({
+        defaultVoiceId: 'voice-1',
+        defaultVoiceProvider: VoiceProvider.ELEVENLABS,
+        defaultVoiceRef: reference,
+      });
+      expect(brandDefault()).toBeUndefined();
+
+      await user.click(await button('Set Brand A Default'));
+      expect(await button('Brand A Default')).toBeVisible();
+      expect(brandDefault()).toMatchObject({
+        defaultVoiceId: 'voice-1',
+        defaultVoiceRef: reference,
+      });
+      expect(world.messages).toEqual([
+        ['success', 'Organization default voice updated'],
+        ['success', 'Brand default voice updated'],
+      ]);
     });
 
     it.each([
-      ['a member', false, 'imported' as const],
-      ['a voice that was not imported', true, 'cloned' as const],
-    ])('is not offered for %s', (_case, canManage, voiceSource) => {
-      serviceMocks.canManageOrganization.mockReturnValue(canManage);
-      renderVoice({ brandId: 'brand-123', voiceSource });
+      [
+        'Set Org Default',
+        'saveOrganization',
+        'Failed to save organization default voice',
+      ],
+      [
+        'Set Brand A Default',
+        'saveBrand',
+        'Failed to save brand default voice',
+      ],
+    ])('%s says so when it fails', async (name, operation, message) => {
+      store(CATALOG_VOICE);
+      world.failures[operation] = new Error('down');
+      const { user } = openPage();
 
-      expect(shareButton()).toBeNull();
-      expect(
-        screen.getByRole('button', { name: 'Delete Rachel' }),
-      ).toBeInTheDocument();
+      await user.click(await button(name));
+
+      await waitFor(() => expect(world.messages).toEqual([['error', message]]));
+      expect(await button(name)).toBeEnabled();
+    });
+
+    it('says which context is missing and saves nothing', async () => {
+      store(CATALOG_VOICE);
+      world.brandId = null;
+      world.organizationId = null;
+      const { user } = openPage();
+
+      await user.click(await button('Set Org Default'));
+      await user.click(await button('Set Brand A Default'));
+
+      expect(world.messages).toEqual([
+        ['error', 'Organization context is unavailable'],
+        ['error', 'Brand context is unavailable'],
+      ]);
+      expect(world.stored).toMatchObject({ brands: {}, organizations: {} });
     });
   });
 
-  it('opens the ElevenLabs account import with the Integrations link', () => {
-    mockUseVoiceCatalog.mockReturnValue({
-      pageTotals: EMPTY_PAGE_TOTALS,
-      isLoading: false,
-      refresh: vi.fn(),
-      voices: [createVoice()],
+  describe('deleting a voice', () => {
+    it('removes a clone everywhere and clears the defaults that used it', async () => {
+      store(CLONE, { metadataLabel: 'Rachel' });
+      world.stored.elevenLabs = ['external-1'];
+      const used = {
+        defaultVoiceId: 'clone-1',
+        defaultVoiceRef: { internalVoiceId: 'clone-1', source: 'cloned' },
+      };
+      world.stored.organizations['org-1'] = { ...used };
+      world.stored.brands['brand-a'] = { ...used };
+      world.shown = { brand: used, organization: used };
+      const { user } = openPage();
+
+      await user.click(await button('Delete Clone One'));
+
+      await waitFor(() =>
+        expect(screen.queryByText('Clone One')).not.toBeInTheDocument(),
+      );
+      expect(listed()).toEqual(['Rachel']);
+      expect(world.stored.elevenLabs).toEqual([]);
+      expect(organizationDefault()).toEqual({
+        defaultVoiceId: null,
+        defaultVoiceProvider: null,
+        defaultVoiceRef: null,
+      });
+      expect(brandDefault()).toEqual({
+        defaultVoiceId: null,
+        defaultVoiceRef: null,
+      });
+      expect(world.messages).toContainEqual(['success', 'Voice deleted']);
     });
 
-    render(<LibraryVoicesPage />);
+    it('leaves defaults that use another voice', async () => {
+      store(CLONE);
+      const other = { defaultVoiceId: 'voice-9' };
+      world.stored.organizations['org-1'] = { ...other };
+      world.shown = { brand: {}, organization: other };
+      const { user } = openPage();
 
-    expect(
-      screen.queryByTestId('account-voices-dialog'),
-    ).not.toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Import from ElevenLabs' }),
-    );
+      await user.click(await button('Delete Clone One'));
 
-    expect(screen.getByTestId('account-voices-dialog')).toHaveAttribute(
-      'data-connect-href',
-      '?settings=organization%2Fintegrations',
-    );
+      expect(await screen.findByText('No voices available yet')).toBeVisible();
+      expect(organizationDefault()).toEqual(other);
+      expect(brandDefault()).toBeUndefined();
+    });
+
+    it('unlinks an imported voice and leaves it in ElevenLabs', async () => {
+      store({ ...IMPORTED, metadataLabel: 'Account Voice' });
+      world.stored.elevenLabs = ['external-1'];
+      const { user } = openPage();
+      expect(await screen.findByText('Imported')).toBeVisible();
+
+      await user.click(await button('Delete Account Voice'));
+
+      expect(await screen.findByText('No voices available yet')).toBeVisible();
+      expect(world.stored.elevenLabs).toEqual(['external-1']);
+    });
+
+    it('says so when it fails and keeps the voice', async () => {
+      store(CLONE);
+      world.failures.delete = new Error('down');
+      const { user } = openPage();
+
+      await user.click(await button('Delete Clone One'));
+
+      await waitFor(() =>
+        expect(world.messages).toEqual([['error', 'Failed to delete voice']]),
+      );
+      expect(listed()).toEqual(['Clone One']);
+    });
+
+    it('is not offered for a voice of the catalog', async () => {
+      store(CATALOG_VOICE);
+      openPage();
+      await screen.findByTestId('voice-catalog-list');
+
+      expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull();
+    });
   });
-  it('renders the server total rather than the number of voices on this page', () => {
-    mockUseVoiceCatalog.mockReturnValue({
-      voices: [],
-      error: null,
-      isLoading: false,
-      refresh: vi.fn(),
-      pageTotals: { totalDocs: 61, totalPages: 5 },
-    });
-    render(<LibraryVoicesPage />);
-    expect(screen.getByTestId('auto-pagination')).toHaveTextContent(
-      '61 voices / 5 pages',
-    );
-  });
 
-  it('counts a single voice in the singular', () => {
-    mockUseVoiceCatalog.mockReturnValue({
-      voices: [],
-      error: null,
-      isLoading: false,
-      refresh: vi.fn(),
-      pageTotals: { totalDocs: 1, totalPages: 1 },
-    });
-    render(<LibraryVoicesPage />);
+  describe('sharing an imported voice', () => {
+    const share = () =>
+      screen.queryByRole('button', { name: 'Share with every brand' });
 
-    expect(screen.getByTestId('auto-pagination')).toHaveTextContent(
-      '1 voice / 1 pages',
+    it('makes it available to every brand and marks it', async () => {
+      store(IMPORTED);
+      const { user } = openPage();
+
+      await user.click(await button('Share with every brand'));
+
+      expect(await screen.findByText('All brands')).toBeVisible();
+      expect(share()).toBeNull();
+      expect(world.messages).toEqual([
+        ['success', 'Rachel is now available to every brand.'],
+      ]);
+    });
+
+    it('says so when it fails', async () => {
+      store(IMPORTED);
+      world.failures.share = new Error('down');
+      const { user } = openPage();
+
+      await user.click(await button('Share with every brand'));
+
+      await waitFor(() =>
+        expect(world.messages).toEqual([
+          ['error', 'This voice could not be shared.'],
+        ]),
+      );
+      expect(screen.queryByText('All brands')).toBeNull();
+      expect(share()).toBeEnabled();
+    });
+
+    it.each([
+      ['an owner', true, 1],
+      ['a member', false, 0],
+    ])(
+      '%s sees whether they can delete a shared voice',
+      async (_who, isManager, buttons) => {
+        world.isManager = isManager;
+        store({ ...IMPORTED, brandId: undefined });
+        openPage();
+
+        expect(await screen.findByText('All brands')).toBeVisible();
+        expect(share()).toBeNull();
+        expect(
+          screen.queryAllByRole('button', { name: 'Delete Rachel' }),
+        ).toHaveLength(buttons);
+      },
     );
+
+    it.each([
+      ['a member', false, IMPORTED],
+      [
+        'a voice that was not imported',
+        true,
+        { voiceSource: 'cloned' } as const,
+      ],
+    ])('is not offered for %s', async (_case, isManager, voice) => {
+      world.isManager = isManager;
+      store(voice);
+      openPage();
+
+      expect(await button('Delete Rachel')).toBeVisible();
+      expect(share()).toBeNull();
+    });
   });
 });

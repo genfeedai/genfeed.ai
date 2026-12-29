@@ -1,613 +1,341 @@
-import { paginatedResponse } from '@app-tests/paginated-response';
-import type { AutoPaginationProps } from '@props/ui/navigation/pagination.props';
-import { QueryClient, type QueryKey } from '@tanstack/react-query';
-import '@testing-library/jest-dom/vitest';
+import {
+  confirmDialog,
+  createAdminListWorld,
+  renderAdminList,
+  rowOf,
+  visibleLabels,
+} from '@app-tests/admin-list.harness';
 import { PageScope } from '@genfeedai/contracts';
 import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
-import type { ReactNode } from 'react';
+import type { IFiltersState } from '@genfeedai/contracts/interfaces/utils/filters.interface';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TagsList from './tags-list';
 
-const mocks = vi.hoisted(() => ({
-  searchParams: new URLSearchParams(),
-  deleteTag: vi.fn(),
-  findAllPage: vi.fn(),
-  findOrganizationTags: vi.fn(),
-  loggerError: vi.fn(),
-  loggerInfo: vi.fn(),
-  notificationsError: vi.fn(),
-  notificationsSuccess: vi.fn(),
-  openConfirm: vi.fn(),
-  patch: vi.fn(),
-  refetch: vi.fn(),
-  replace: vi.fn(),
-  setQueryData: vi.fn(),
-  useQuery: vi.fn(),
+let world: ReturnType<typeof createAdminListWorld>;
+
+vi.mock('next-intl', async () => ({
+  useTranslations: (await import('@app-tests/next-intl.stub'))
+    .translateFromCatalog,
 }));
-
-vi.mock('next-intl', async () => {
-  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
-});
-
+vi.mock('next/navigation', () => import('@app-tests/url-navigation.fake'));
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
-  useBrand: () => ({
-    brandId: 'brand-1',
-    organizationId: 'org-1',
-  }),
+  useBrand: () => ({ brandId: 'brand-1', organizationId: 'org-1' }),
 }));
-
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: (factory: (token: string) => unknown) => async () =>
-    factory('token-1'),
+    factory('token'),
 }));
-
 vi.mock(
   '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
   () => ({
     useConfirmModal: () => ({
-      openConfirm: mocks.openConfirm,
+      openConfirm: (dialog: (typeof world)['confirm']) => {
+        world.confirm = dialog;
+      },
     }),
   }),
 );
-
 vi.mock('@services/content/tags.service', () => ({
-  TagsService: {
-    getInstance: () => ({
-      delete: mocks.deleteTag,
-      findAllPage: mocks.findAllPage,
-      patch: mocks.patch,
-    }),
-  },
+  TagsService: { getInstance: () => world.service },
 }));
-
 vi.mock('@services/core/logger.service', () => ({
-  logger: {
-    error: mocks.loggerError,
-    info: mocks.loggerInfo,
-  },
+  logger: { error: vi.fn(), info: vi.fn() },
 }));
-
 vi.mock('@services/core/notifications.service', () => ({
   NotificationsService: {
-    getInstance: () => ({
-      error: mocks.notificationsError,
-      success: mocks.notificationsSuccess,
-    }),
+    getInstance: () => world.log.notificationsService,
   },
 }));
-
-vi.mock('@services/organization/organizations.service', () => ({
-  OrganizationsService: {
-    getInstance: () => ({
-      findOrganizationTags: mocks.findOrganizationTags,
-    }),
-  },
-}));
-
-vi.mock('@tanstack/react-query', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@tanstack/react-query')>();
-  return {
-    ...actual,
-    useQuery: (options: {
-      queryFn: (context: { signal: AbortSignal }) => Promise<unknown>;
-      queryKey: unknown[];
-    }) => mocks.useQuery(options),
-    useQueryClient: () => ({ setQueryData: mocks.setQueryData }),
-  };
-});
-
-vi.mock('@ui/navigation/pagination/auto-pagination/AutoPagination', () => ({
-  default: ({ totals }: AutoPaginationProps) => (
-    <nav aria-label="pagination">
-      {totals?.totalDocs} rows / {totals?.totalPages} pages
-    </nav>
-  ),
-}));
-
-vi.mock('@ui/primitives/badge', () => ({
-  Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
-}));
-
-vi.mock('@ui/display/table/Table', () => ({
-  default: ({
-    actions,
-    columns,
-    emptyLabel,
-    getRowKey,
-    isLoading,
-    items,
-    rowSidebar,
-  }: {
-    rowSidebar?: { render: (item: Record<string, unknown>) => ReactNode };
-    actions: Array<{
-      isVisible?: (item: Record<string, unknown>) => boolean;
-      onClick: (item: Record<string, unknown>) => void;
-      tooltip: string;
-    }>;
-    columns: Array<{
-      key: string;
-      render?: (item: Record<string, unknown>) => ReactNode;
-    }>;
-    emptyLabel: string;
-    getRowKey: (item: Record<string, unknown>) => string;
-    isLoading?: boolean;
-    items: Array<Record<string, unknown>>;
-  }) => {
-    if (isLoading) {
-      return <div>Loading tags</div>;
-    }
-
-    if (items.length === 0) {
-      return <div>{emptyLabel}</div>;
-    }
-
-    return (
-      <>
-        {rowSidebar ? (
-          <aside data-testid="row-sidebar">{rowSidebar.render(items[0])}</aside>
-        ) : null}
-        <table>
-          <tbody>
-            {items.map((item) => (
-              <tr key={getRowKey(item)}>
-                {columns.map((column) => (
-                  <td key={column.key}>
-                    {column.render
-                      ? column.render(item)
-                      : String(item[column.key])}
-                  </td>
-                ))}
-                <td>
-                  {actions
-                    .filter((action) => action.isVisible?.(item) ?? true)
-                    .map((action) => (
-                      <button
-                        key={`${getRowKey(item)}-${action.tooltip}`}
-                        type="button"
-                        onClick={() => action.onClick(item)}
-                      >
-                        {action.tooltip} {String(item.label)}
-                      </button>
-                    ))}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </>
-    );
-  },
-}));
-
 vi.mock('@/components/lazy/modal/LazyModal', () => ({
   LazyModalTag: ({ onConfirm }: { onConfirm: () => void }) => (
-    <div data-testid="tag-modal">
-      <button type="button" onClick={onConfirm}>
-        Confirm Modal
-      </button>
-    </div>
-  ),
-}));
-
-vi.mock('@ui/primitives/switch', () => ({
-  Switch: ({
-    isChecked,
-    onChange,
-  }: {
-    isChecked: boolean;
-    onChange: () => void;
-  }) => (
-    <button type="button" onClick={onChange}>
-      {isChecked ? 'Active' : 'Inactive'}
+    <button type="button" onClick={onConfirm}>
+      Save new tag
     </button>
   ),
 }));
 
-vi.mock('next/navigation', () => ({
-  usePathname: () => '/admin/content/tags/all',
-  useRouter: () => ({
-    replace: mocks.replace,
-  }),
-  useSearchParams: () => mocks.searchParams,
-}));
-
-function makeTag(overrides: Record<string, unknown> = {}) {
-  return {
-    backgroundColor: '#111111',
-    category: 'credential',
-    description: 'Tag description',
-    id: 'tag-1',
-    isActive: true,
-    key: 'tag_key',
-    label: 'Global Tag',
-    organization: null,
-    textColor: '#ffffff',
-    user: null,
-    ...overrides,
-  };
-}
-
-function mockTagsQuery(
-  data = [
-    makeTag(),
-    makeTag({
-      id: 'tag-2',
-      label: 'Org Tag',
-      organization: { id: 'org-1', label: 'Acme Org' },
-    }),
-    makeTag({
-      id: 'tag-3',
-      label: 'External Org Tag',
-      organization: { id: 'org-2', label: 'Other Org' },
-    }),
-    makeTag({
-      id: 'tag-4',
-      isActive: false,
-      label: 'Account Tag',
-      user: { email: 'user@example.test' },
-    }),
-  ],
-) {
-  mocks.useQuery.mockImplementation(
-    (options: {
-      queryFn: (context: { signal: AbortSignal }) => Promise<unknown>;
-    }) => {
-      void options.queryFn({ signal: new AbortController().signal });
-      return {
-        data: paginatedResponse(data, { totalDocs: 61, totalPages: 5 }),
-        error: null,
-        isFetching: false,
-        isLoading: false,
-        refetch: mocks.refetch,
-      };
-    },
-  );
-}
+const ADDRESS = '/admin/content/tags/all';
+const LABELS = ['Alpha', 'Beta', 'Gamma'];
+const ACME = { id: 'org-1', label: 'Acme' };
+const tag = (label: string, overrides: object = {}) => ({
+  brand: { id: 'brand-1' },
+  category: 'credential',
+  id: label.toLowerCase(),
+  isActive: true,
+  key: `${label.toLowerCase()}_key`,
+  label,
+  organization: null,
+  user: null,
+  ...overrides,
+});
+const stored = (id: string) => world.server.rows.find((row) => row.id === id);
+const toolbar = (overrides: Partial<IFiltersState> = {}): IFiltersState => ({
+  format: '',
+  model: '',
+  provider: '',
+  search: '',
+  sort: 'label',
+  status: '',
+  type: '',
+  ...overrides,
+});
+const allTags = (filters?: IFiltersState) => (
+  <TagsList
+    externalFilters={filters}
+    filter="all"
+    scope={PageScope.SUPERADMIN}
+  />
+);
 
 describe('TagsList', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    mocks.searchParams = new URLSearchParams(
-      'organization=org-1&brand=brand-1&page=2',
-    );
-    mocks.deleteTag.mockResolvedValue({ ok: true });
-    mocks.findAllPage.mockResolvedValue(paginatedResponse([]));
-    mocks.findOrganizationTags.mockResolvedValue([]);
-    mocks.patch.mockResolvedValue({});
-    mocks.refetch.mockResolvedValue(undefined);
-    mockTagsQuery();
+    world = createAdminListWorld();
+    world.server.rows = [
+      tag('Alpha', { createdAt: '2026-01-01', key: 'z_key' }),
+      tag('Beta', { createdAt: '2026-01-03', organization: ACME }),
+      tag('Gamma', {
+        createdAt: '2026-01-02',
+        isActive: false,
+        user: { email: 'member@example.test' },
+      }),
+    ];
   });
 
-  it('renders superadmin tags, filters by scope, and reads the admin filters from the URL', async () => {
-    render(<TagsList filter="all" scope={PageScope.SUPERADMIN} />);
+  it('shows an admin every tag, newest first, with its owner', async () => {
+    renderAdminList(allTags(), ADDRESS);
+    await screen.findByText('Alpha');
 
-    expect(screen.getAllByText('Global Tag').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Org Tag').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Account Tag').length).toBeGreaterThan(0);
-    await waitFor(() => {
-      expect(mocks.findAllPage).toHaveBeenCalledWith(
-        expect.objectContaining({
-          brand: 'brand-1',
-          limit: ITEMS_PER_PAGE,
-          organization: 'org-1',
-          page: 2,
-          sort: 'createdAt: -1',
-        }),
-        expect.any(AbortSignal),
-      );
-    });
+    expect(visibleLabels(LABELS)).toEqual(['Beta', 'Gamma', 'Alpha']);
+    expect(within(rowOf('Beta')).getByText('Acme')).toBeVisible();
     expect(
-      screen.getByRole('navigation', { name: 'pagination' }),
+      within(rowOf('Gamma')).getByText('member@example.test'),
     ).toBeVisible();
+    expect(within(rowOf('Gamma')).getByRole('switch')).not.toBeChecked();
+    expect(screen.getByText('3 tags')).toBeVisible();
   });
 
-  it('keys the query on the page and resets it when the search changes', async () => {
-    const filters = {
-      format: '',
-      model: '',
-      provider: '',
-      search: '',
-      sort: 'createdAt',
-      status: '',
-      type: '',
-    };
-    const { rerender } = render(
-      <TagsList
-        filter="all"
-        scope={PageScope.SUPERADMIN}
-        externalFilters={filters}
-      />,
-    );
-    expect(mocks.replace).not.toHaveBeenCalled();
-    expect(mocks.useQuery.mock.calls.at(-1)?.[0].queryKey).toContain(2);
-
-    rerender(
-      <TagsList
-        filter="all"
-        scope={PageScope.SUPERADMIN}
-        externalFilters={{ ...filters, search: 'launch' }}
-      />,
+  it('shows an admin only the organization and brand in the address', async () => {
+    world.server.rows.push(
+      tag('Other brand', { brand: { id: 'brand-2' }, organization: ACME }),
     );
 
-    await waitFor(() => {
-      expect(mocks.replace).toHaveBeenCalledWith(
-        '/admin/content/tags/all?organization=org-1&brand=brand-1',
-        { scroll: false },
-      );
-    });
+    renderAdminList(
+      allTags(),
+      `${ADDRESS}?organization=org-1&brand=brand-1&page=1`,
+    );
+    await screen.findByText('Beta');
+
+    expect(visibleLabels([...LABELS, 'Other brand'])).toEqual(['Beta']);
   });
 
-  it('uses tags collection queries and lets an organization edit its own tags in the sidebar', async () => {
-    render(
+  it.each([
+    ['default', 'Alpha'],
+    ['organization', 'Beta'],
+    ['account', 'Gamma'],
+  ] as const)('shows only the %s tags on that tab', async (filter, label) => {
+    renderAdminList(
+      <TagsList filter={filter} scope={PageScope.SUPERADMIN} />,
+      ADDRESS,
+    );
+    await screen.findByText(label);
+
+    expect(visibleLabels(LABELS)).toEqual([label]);
+  });
+
+  it('starts over at the first page when the search changes', async () => {
+    world.server.rows = [
+      ...Array.from({ length: ITEMS_PER_PAGE }, (_, index) =>
+        tag(`A tag ${index}`),
+      ),
+      tag('Beta'),
+    ];
+    const address = `${ADDRESS}?page=2`;
+    const { showPage } = renderAdminList(allTags(toolbar()), address);
+    await screen.findByText('Beta');
+    expect(screen.queryByText('A tag 0')).toBeNull();
+    expect(screen.getByText(`${ITEMS_PER_PAGE + 1} tags`)).toBeVisible();
+    expect(window.location.search).toBe('?page=2');
+
+    showPage(allTags(toolbar({ search: 'A tag 0' })));
+
+    expect(await screen.findByText('A tag 0')).toBeVisible();
+    expect(screen.queryByText('Beta')).toBeNull();
+    expect(window.location.search).toBe('');
+  });
+
+  it.each([
+    ['the toolbar', '', 'label: -1', ['Gamma', 'Beta', 'Alpha']],
+    ['a bare toolbar field', '', 'label', ['Alpha', 'Beta', 'Gamma']],
+    [
+      'a column header over the toolbar',
+      '?sort=key',
+      'label: -1',
+      ['Beta', 'Gamma', 'Alpha'],
+    ],
+    [
+      'a reversed column header',
+      '?sort=-key',
+      'label: 1',
+      ['Alpha', 'Gamma', 'Beta'],
+    ],
+  ])('orders by %s', async (_name, search, sort, order) => {
+    renderAdminList(allTags(toolbar({ sort })), `${ADDRESS}${search}`);
+    await screen.findByText('Alpha');
+
+    expect(visibleLabels(LABELS)).toEqual(order);
+  });
+
+  it('shows an organization its own matching tags', async () => {
+    world.server.rows = [
+      tag('Alpha launch', { organization: ACME }),
+      tag('Beta launch', { category: 'post', organization: ACME }),
+      tag('Gamma', { organization: ACME }),
+      tag('Delta launch', { organization: { id: 'org-2', label: 'Other' } }),
+    ];
+
+    renderAdminList(
       <TagsList
+        externalFilters={toolbar({ search: 'launch', type: 'credential' })}
         filter="organization"
         scope={PageScope.ORGANIZATION}
-        externalFilters={{
-          format: '',
-          model: '',
-          provider: '',
-          search: 'launch',
-          sort: 'label',
-          status: '',
-          type: 'credential',
-        }}
       />,
+      ADDRESS,
+    );
+    await screen.findByText('Alpha launch');
+
+    expect(
+      visibleLabels(['Alpha launch', 'Beta launch', 'Gamma', 'Delta launch']),
+    ).toEqual(['Alpha launch']);
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+
+  it('keeps what a refresh brought in while a switch was saving', async () => {
+    const user = userEvent.setup();
+    renderAdminList(allTags(), ADDRESS);
+    await screen.findByText('Alpha');
+    let finishSave: (value: null) => void = () => undefined;
+    world.server.refuse = (operation) =>
+      operation === 'patch'
+        ? new Promise((resolve) => {
+            finishSave = resolve;
+          })
+        : Promise.resolve(null);
+
+    await user.click(within(rowOf('Alpha')).getByRole('switch'));
+    world.server.rows.push(tag('Delta'));
+    await user.click(screen.getByRole('button', { name: 'Save new tag' }));
+    await screen.findByText('Delta');
+    expect(within(rowOf('Alpha')).getByRole('switch')).toBeChecked();
+    await act(async () => finishSave(null));
+
+    await waitFor(() =>
+      expect(within(rowOf('Alpha')).getByRole('switch')).not.toBeChecked(),
+    );
+    expect(within(rowOf('Delta')).getByRole('switch')).toBeChecked();
+    expect(stored('alpha')?.isActive).toBe(false);
+    expect(world.log.messages).toEqual([['success', 'Tag deactivated']]);
+  });
+
+  it('edits one field of a tag in the sidebar', async () => {
+    const user = userEvent.setup();
+    renderAdminList(allTags(), ADDRESS);
+    await user.click(await screen.findByText('Alpha'));
+
+    const record = within(screen.getByTestId('record'));
+    await user.click(record.getByRole('button', { name: 'Description' }));
+    await user.type(
+      record.getByRole('textbox', { name: 'Description' }),
+      'Used for launches{Control>}{Enter}{/Control}',
     );
 
-    expect(screen.queryByText('Global Tag')).not.toBeInTheDocument();
-    expect(screen.getAllByText('Org Tag').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('External Org Tag').length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: /^Edit / })).toBeNull();
-    expect(
-      within(screen.getByTestId('row-sidebar')).getByRole('button', {
-        name: 'Label',
-      }),
-    ).toHaveTextContent('Org Tag');
-
-    await waitFor(() => {
-      expect(mocks.findAllPage).toHaveBeenCalledWith(
-        expect.objectContaining({
-          brand: 'brand-1',
-          category: 'credential',
-          organization: 'org-1',
-          search: 'launch',
-          sort: 'label: 1',
-        }),
-        expect.any(AbortSignal),
-      );
+    await waitFor(() =>
+      expect(
+        within(rowOf('Alpha')).getByText('Used for launches'),
+      ).toBeVisible(),
+    );
+    expect(stored('alpha')).toEqual({
+      ...tag('Alpha', { createdAt: '2026-01-01', key: 'z_key' }),
+      description: 'Used for launches',
     });
   });
 
   it.each([
-    ['label', 'label: 1'],
-    ['-key', 'key: -1'],
-    ['-isActive', 'isActive: -1'],
+    ['its own', ACME, true],
+    ['a shared', null, false],
+    ["another organization's", { id: 'org-2', label: 'Other' }, false],
   ])(
-    'asks the API for the order named in the URL (sort=%s)',
-    async (urlSort, sort) => {
-      mocks.searchParams = new URLSearchParams(`page=2&sort=${urlSort}`);
-      render(<TagsList filter="all" scope={PageScope.SUPERADMIN} />);
+    'lets an organization edit %s tag',
+    async (_name, organization, isEditable) => {
+      const user = userEvent.setup();
+      // The API also answers with tags the organization does not own.
+      world.server.rows = [tag('Alpha', { organization })];
+      const { findAllPage } = world.service;
+      world.service.findAllPage = ({ organization: _any, ...query }) =>
+        findAllPage(query);
+      renderAdminList(
+        <TagsList filter="all" scope={PageScope.ORGANIZATION} />,
+        ADDRESS,
+      );
+      await user.click(await screen.findByText('Alpha'));
 
-      await waitFor(() => {
-        expect(mocks.findAllPage).toHaveBeenCalledWith(
-          expect.objectContaining({ page: 2, sort }),
-          expect.any(AbortSignal),
-        );
-      });
+      const record = within(screen.getByTestId('record'));
+      expect(record.queryByRole('button', { name: 'Label' }) !== null).toBe(
+        isEditable,
+      );
     },
   );
 
-  it('lets a clicked header win over the toolbar sort menu', async () => {
-    mocks.searchParams = new URLSearchParams('page=2&sort=-category');
-    render(
-      <TagsList
-        filter="all"
-        scope={PageScope.SUPERADMIN}
-        externalFilters={{
-          format: '',
-          model: '',
-          provider: '',
-          search: '',
-          sort: 'label: 1',
-          status: '',
-          type: '',
-        }}
-      />,
-    );
+  it('deletes the chosen tag once confirmed', async () => {
+    const user = userEvent.setup();
+    renderAdminList(allTags(), ADDRESS);
+    await screen.findByText('Beta');
 
-    await waitFor(() => {
-      expect(mocks.findAllPage).toHaveBeenCalledWith(
-        expect.objectContaining({ sort: 'category: -1' }),
-        expect.any(AbortSignal),
-      );
+    await user.click(
+      within(rowOf('Beta')).getByRole('button', { name: 'Delete' }),
+    );
+    expect(world.confirm).toMatchObject({
+      confirmLabel: 'Delete',
+      label: 'Delete Tag',
+      message: expect.stringContaining('Beta'),
     });
-  });
 
-  it('sends the toolbar sort menu value as the API order', async () => {
-    render(
-      <TagsList
-        filter="all"
-        scope={PageScope.SUPERADMIN}
-        externalFilters={{
-          format: '',
-          model: '',
-          provider: '',
-          search: '',
-          sort: 'label: -1',
-          status: '',
-          type: '',
-        }}
-      />,
-    );
+    world.server.refuse = async () => new Error('down');
+    await confirmDialog(world);
+    expect(world.log.messages).toEqual([['error', 'Failed to delete tag']]);
+    expect(stored('beta')).toBeDefined();
 
-    await waitFor(() => {
-      expect(mocks.findAllPage).toHaveBeenCalledWith(
-        expect.objectContaining({ sort: 'label: -1' }),
-        expect.any(AbortSignal),
-      );
-    });
-  });
-
-  it('patches the current cached page without overwriting a refetch during the save', async () => {
-    const client = new QueryClient();
-    mocks.setQueryData.mockImplementation(
-      (key: QueryKey, updater: Parameters<QueryClient['setQueryData']>[1]) =>
-        client.setQueryData(key, updater),
-    );
-    let resolvePatch: ((value: unknown) => void) | undefined;
-    mocks.patch.mockReturnValueOnce(
-      new Promise((resolve) => {
-        resolvePatch = resolve;
-      }),
-    );
-    render(<TagsList filter="all" scope={PageScope.SUPERADMIN} />);
-    const queryKey = mocks.useQuery.mock.calls[0]?.[0].queryKey;
-    client.setQueryData(
-      queryKey,
-      paginatedResponse([makeTag()], { totalDocs: 61, totalPages: 5 }),
-    );
-    fireEvent.click(screen.getAllByRole('button', { name: 'Active' })[0]);
-    await waitFor(() =>
-      expect(mocks.patch).toHaveBeenCalledWith('tag-1', { isActive: false }),
-    );
-
-    const refreshed = paginatedResponse(
-      [
-        makeTag({ label: 'Latest tag' }),
-        makeTag({ id: 'tag-new', label: 'Added during refetch' }),
-      ],
-      { totalDocs: 80, totalPages: 6 },
-    );
-    client.setQueryData(queryKey, refreshed);
-    await act(async () => {
-      resolvePatch?.({});
-    });
-    expect(client.getQueryData(queryKey)).toEqual({
-      ...refreshed,
-      items: [{ ...refreshed.items[0], isActive: false }, refreshed.items[1]],
-    });
-    expect(mocks.notificationsSuccess).toHaveBeenCalledWith('Tag deactivated');
-    client.clear();
-  });
-
-  it('edits a tag in the sidebar by patching only the changed field', async () => {
-    mockTagsQuery([makeTag({ description: null, key: null })]);
-    render(<TagsList filter="all" scope={PageScope.SUPERADMIN} />);
-
-    const sidebar = within(screen.getByTestId('row-sidebar'));
-    expect(sidebar.queryByRole('button', { name: 'Edit' })).toBeNull();
-
-    fireEvent.click(sidebar.getByRole('button', { name: 'Description' }));
-    const input = sidebar.getByRole('textbox', { name: 'Description' });
-    fireEvent.change(input, { target: { value: 'Used for launches' } });
-    fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true });
-
-    await waitFor(() => {
-      expect(mocks.patch).toHaveBeenCalledWith('tag-1', {
-        description: 'Used for launches',
-      });
-    });
-    await waitFor(() => {
-      expect(mocks.refetch).toHaveBeenCalled();
-    });
-  });
-
-  it('keeps a tag owned by another organization read-only', () => {
-    mockTagsQuery([
-      makeTag({
-        id: 'tag-3',
-        label: 'External Org Tag',
-        organization: { id: 'org-2', label: 'Other Org' },
-      }),
-    ]);
-    render(<TagsList filter="organization" scope={PageScope.ORGANIZATION} />);
-
-    const sidebar = within(screen.getByTestId('row-sidebar'));
-    expect(sidebar.getAllByText('External Org Tag').length).toBeGreaterThan(0);
-    expect(sidebar.queryByRole('button', { name: 'Label' })).toBeNull();
-  });
-
-  it('opens the delete flow with the selected tag', async () => {
-    render(<TagsList filter="all" scope={PageScope.SUPERADMIN} />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Org Tag' }));
-    expect(mocks.openConfirm).toHaveBeenCalledWith(
-      expect.objectContaining({
-        confirmLabel: 'Delete',
-        label: 'Delete Tag',
-        message: expect.stringContaining('Org Tag'),
-      }),
-    );
-
-    await mocks.openConfirm.mock.calls.at(-1)?.[0].onConfirm();
-
-    expect(mocks.deleteTag).toHaveBeenCalledWith('tag-2');
-    expect(mocks.notificationsSuccess).toHaveBeenCalledWith(
+    world.server.refuse = async () => null;
+    await confirmDialog(world);
+    await waitFor(() => expect(screen.queryByText('Beta')).toBeNull());
+    expect(visibleLabels(LABELS)).toEqual(['Gamma', 'Alpha']);
+    expect(world.log.messages.at(-1)).toEqual([
+      'success',
       'Tag deleted successfully',
+    ]);
+  });
+
+  it('says so when a switch or the list itself fails', async () => {
+    const user = userEvent.setup();
+    renderAdminList(allTags(), ADDRESS);
+    await screen.findByText('Alpha');
+    world.server.refuse = async () => new Error('down');
+
+    await user.click(within(rowOf('Alpha')).getByRole('switch'));
+    await waitFor(() =>
+      expect(world.log.messages).toEqual([
+        ['error', 'Failed to update tag status'],
+      ]),
     );
-    expect(mocks.refetch).toHaveBeenCalled();
-  });
+    expect(within(rowOf('Alpha')).getByRole('switch')).toBeChecked();
 
-  it('reports load, toggle, and delete failures', async () => {
-    mocks.useQuery.mockReturnValue({
-      data: paginatedResponse([makeTag()]),
-      error: new Error('load failed'),
-      isFetching: false,
-      isLoading: false,
-      refetch: mocks.refetch,
-    });
-    render(<TagsList filter="all" scope={PageScope.SUPERADMIN} />);
-
-    await waitFor(() => {
-      expect(mocks.loggerError).toHaveBeenCalledWith(
+    await user.click(screen.getByRole('button', { name: 'Save new tag' }));
+    await waitFor(() =>
+      expect(world.log.messages.at(-1)).toEqual([
+        'error',
         'Failed to load tags',
-        expect.any(Error),
-      );
-      expect(mocks.notificationsError).toHaveBeenCalledWith(
-        'Failed to load tags',
-      );
-    });
-
-    mocks.patch.mockRejectedValueOnce(new Error('patch failed'));
-    fireEvent.click(screen.getByRole('button', { name: 'Active' }));
-    await waitFor(() => {
-      expect(mocks.notificationsError).toHaveBeenCalledWith(
-        'Failed to update tag status',
-      );
-    });
-
-    mocks.deleteTag.mockRejectedValueOnce(new Error('delete failed'));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Global Tag' }));
-    await mocks.openConfirm.mock.calls.at(-1)?.[0].onConfirm();
-    expect(mocks.notificationsError).toHaveBeenCalledWith(
-      'Failed to delete tag',
+      ]),
     );
-  });
-  it('renders server totals instead of the number of visible rows', () => {
-    render(<TagsList filter="all" scope={PageScope.SUPERADMIN} />);
-    expect(
-      screen.getByRole('navigation', { name: 'pagination' }),
-    ).toHaveTextContent('61 rows / 5 pages');
-  });
-  it('renders empty totals before the response arrives', () => {
-    mocks.useQuery.mockReturnValue({
-      data: undefined,
-      isLoading: true,
-      isFetching: true,
-      refetch: mocks.refetch,
-    });
-    render(<TagsList filter="all" scope={PageScope.SUPERADMIN} />);
-    expect(
-      screen.getByRole('navigation', { name: 'pagination' }),
-    ).toHaveTextContent('0 rows / 1 pages');
   });
 });

@@ -188,6 +188,7 @@ describe.skipIf(!connectionString)('failed generations on PostgreSQL', () => {
       silent,
       silent,
       prisma,
+      silent,
     ).checkStuckProcessingIngredients();
 
   const failBeforeDispatch = (ingredientId: string, key: ActivityKey) =>

@@ -34,6 +34,7 @@ describe.skipIf(!connectionString)('who owns a voice request', () => {
     recover: async () => undefined,
     schedule: async () => undefined,
   };
+  const imageJobs = { getJob: async () => undefined };
   /** The workers' clean-up of stuck media, on the same tables. */
   const cleanUp = new CronIngredientsService(
     { findFailableGeneration: async () => null } as never,
@@ -52,6 +53,7 @@ describe.skipIf(!connectionString)('who owns a voice request', () => {
     queue as never,
     queue as never,
     db as never,
+    imageJobs as never,
   );
   const [organizationId, userId] = [randomUUID(), randomUUID()];
 
@@ -211,7 +213,11 @@ describe.skipIf(!connectionString)('who owns a voice request', () => {
         expect(world.charged).toEqual([]);
         const failed = await voiceOf(hung.id);
         expect(
-          await readIngredientDispatches(db as never, failed ? [failed] : []),
+          await readIngredientDispatches(
+            db as never,
+            imageJobs as never,
+            failed ? [failed] : [],
+          ),
         ).toEqual(new Map([[hung.id, { state: reported }]]));
 
         const repeated = await world.generate(request);
