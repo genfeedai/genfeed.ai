@@ -9,6 +9,8 @@ import { HttpException, HttpStatus } from '@nestjs/common';
  * - `new NotFoundException('Post', postId)` — builds
  *   `"Post with identifier 'postId' not found"` and sets `source.parameter`.
  * - `new NotFoundException('Persona')` — builds `"Persona not found"`.
+ * - `new NotFoundException('Post not found')` — a text that already says so is
+ *   used as it is.
  * - `new NotFoundException({ message })` — uses `message` verbatim as `detail`,
  *   for the handful of cases whose 404 text is a full sentence rather than a
  *   `<Resource> not found` phrase.
@@ -26,7 +28,9 @@ export class NotFoundException extends HttpException {
       ? resourceOrOptions.message
       : identifier
         ? `${resourceOrOptions} with identifier '${identifier}' not found`
-        : `${resourceOrOptions} not found`;
+        : /\bnot found\b/i.test(resourceOrOptions)
+          ? resourceOrOptions
+          : `${resourceOrOptions} not found`;
 
     super(
       {
