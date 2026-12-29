@@ -62,6 +62,8 @@ function asMock(fn: unknown) {
 describe('CampaignLifecycleService', () => {
   const prisma = asPrismaService({
     campaign: { findFirst: vi.fn(), update: vi.fn() },
+    member: { findFirst: vi.fn() },
+    organization: { findFirst: vi.fn() },
     post: { findFirst: vi.fn(), findMany: vi.fn() },
   });
   const postLifecycleService = {
@@ -139,6 +141,29 @@ describe('CampaignLifecycleService', () => {
         postId: 'cpost00000001',
       }),
     );
+  });
+
+  it('leaves a post paused when the person starting the campaign may not approve it', async () => {
+    const waiting = postRow({
+      reviewDecision: null,
+      reviewItemId: 'review-1',
+      targetExecutionState: TargetExecutionState.PAUSED,
+    });
+    asMock(prisma.post.findMany).mockResolvedValue([waiting]);
+    asMock(prisma.post.findFirst).mockResolvedValue(waiting);
+    asMock(prisma.member.findFirst).mockResolvedValue(null);
+    asMock(prisma.organization.findFirst).mockResolvedValue(null);
+
+    const result = await service.start(ORG_ID, USER_ID, CAMPAIGN_ID);
+
+    expect(result.items).toEqual([
+      expect.objectContaining({
+        executionState: TargetExecutionState.PAUSED,
+        reason: expect.stringContaining('Your role cannot approve posts'),
+        status: ContentCampaignItemOutcomeStatus.FAILED,
+      }),
+    ]);
+    expect(postLifecycleService.transition).not.toHaveBeenCalled();
   });
 
   it('repairs an approval failure when Start is retried on the paused post', async () => {

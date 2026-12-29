@@ -4,11 +4,13 @@ import {
   type PostBatchScheduleItem,
   type PostBatchScheduleTarget,
 } from '@api/collections/posts/services/post-batch-schedule.util';
+import { PostApproverRequiredException } from '@api/publish-approvals/publish-approval-permission';
 import { paidOrganization } from '@api/shared/testing/paid-organization.fixture';
 import {
   CredentialPlatform,
   IngredientCategory,
   PostCategory,
+  TargetExecutionState,
 } from '@genfeedai/contracts';
 
 describe('batchSchedulePosts channel target validation (#5193)', () => {
@@ -198,5 +200,51 @@ describe('batchSchedulePosts channel target validation (#5193)', () => {
     expect(updateCalls[0]?.data).toMatchObject({
       category: PostCategory.VIDEO,
     });
+  });
+
+  it('leaves a post the person may not approve and schedules the rest', async () => {
+    const draft = {
+      category: PostCategory.TEXT,
+      parentId: null,
+      policyViolations: [],
+      publishApprovalId: null,
+      reviewDecision: null,
+      reviewItemId: null,
+      reviewTurboRunId: null,
+      targetExecutionState: TargetExecutionState.DRAFT,
+      targetSettings: {},
+      userId: 'user-1',
+      visibility: null,
+    };
+    const { context, updateCalls } = makeContext([
+      { ...draft, id: 'post-waiting', reviewItemId: 'review-1' },
+      { ...draft, id: 'post-ordinary' },
+    ]);
+    Object.assign(context.prisma, {
+      member: { findFirst: vi.fn().mockResolvedValue(null) },
+      organization: {
+        ...paidOrganization,
+        findFirst: ({ where }: { where: { userId?: string } }) =>
+          where.userId ? null : paidOrganization.findFirst(),
+      },
+    });
+
+    await expect(
+      batchSchedulePosts(
+        context,
+        ['post-waiting', 'post-ordinary'].map((postId) => ({
+          ingredientIds: ['ingredient-1'],
+          postId,
+          scheduledDate: '2026-11-27T14:30:00Z',
+          text: 'Caption with an image',
+        })),
+        'org-1',
+        target,
+      ),
+    ).rejects.toThrow(PostApproverRequiredException);
+
+    expect(updateCalls.map(({ where }) => where)).toEqual([
+      expect.objectContaining({ id: 'post-ordinary' }),
+    ]);
   });
 });

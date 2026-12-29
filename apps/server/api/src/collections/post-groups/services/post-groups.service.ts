@@ -436,7 +436,8 @@ export class PostGroupsService {
       const edit = classifyReleaseEdit(input, currentStatus, currentTargets);
       isPublishedCaptionEdit = edit.isPublishedCaptionEdit;
       assertApiKeyPublishingScope(apiKeyContext ?? {}, edit.capability);
-      await assertNotAwaitingReview(tx, organizationId, input, currentTargets);
+      const actor = { actorUserId: userId, organizationId };
+      await assertNotAwaitingReview(tx, actor, input, currentTargets);
       const group = (await tx.postGroup.update({
         data: {
           ...(input.attachments !== undefined && {

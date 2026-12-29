@@ -1,10 +1,9 @@
 import { useOptionalUser } from '@genfeedai/contexts/user/user-context/user-context';
 import { canApprovePosts } from '@genfeedai/contracts';
 import {
-  isPostHeld,
-  needsPostApprover,
   type PostAwaitingReviewFields,
   type PostHoldFields,
+  takesPostApprover,
 } from '@genfeedai/helpers/content/post-review.helper';
 
 /**
@@ -21,9 +20,5 @@ export function useIsApproverMissing(
   post: (PostAwaitingReviewFields & PostHoldFields) | null,
 ): boolean {
   const canApprove = useCanApprovePosts();
-  return (
-    post !== null &&
-    !canApprove &&
-    (needsPostApprover(post) || isPostHeld(post))
-  );
+  return post !== null && !canApprove && takesPostApprover(post);
 }

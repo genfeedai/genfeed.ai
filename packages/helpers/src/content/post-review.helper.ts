@@ -54,10 +54,20 @@ export interface PostHoldFields {
   targetExecutionState?: string | null;
 }
 
+/** Where an approved post goes. Out of these states its hold counts again. */
+const APPROVED_STATES = new Set<string | null | undefined>([
+  TargetExecutionState.SCHEDULED,
+  TargetExecutionState.PUBLISHING,
+  TargetExecutionState.PUBLISHED,
+  TargetExecutionState.FAILED,
+  TargetExecutionState.SKIPPED,
+]);
+
 /**
  * A publishing rule stopped this post until a person approves it. The rules it
- * broke stay on the post afterwards, so they count only while it is paused or
- * has no approval. A tone note is advice and never holds a post.
+ * broke stay on the post afterwards, so they count until it is approved and on
+ * its way, and again once it is paused, cancelled or a draft. A tone note is
+ * advice and never holds a post.
  */
 export function isPostHeld(post: PostHoldFields): boolean {
   const broken: unknown[] = Array.isArray(post.policyViolations)
@@ -71,7 +81,13 @@ export function isPostHeld(post: PostHoldFields): boolean {
         'rule' in violation &&
         violation.rule !== 'guardrail',
     ) &&
-    (post.targetExecutionState === TargetExecutionState.PAUSED ||
-      !post.publishApprovalId)
+    !(post.publishApprovalId && APPROVED_STATES.has(post.targetExecutionState))
   );
+}
+
+/** Publishing or scheduling this post would approve it, so it takes an approver. */
+export function takesPostApprover(
+  post: PostAwaitingReviewFields & PostHoldFields,
+): boolean {
+  return needsPostApprover(post) || isPostHeld(post);
 }

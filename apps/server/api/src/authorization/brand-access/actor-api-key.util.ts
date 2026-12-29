@@ -42,7 +42,7 @@ function isSwitchableMcpSession(metadata: Prisma.JsonValue): boolean {
 export const findActorApiKey = traced(
   'findActorApiKey',
   async (
-    tx: Pick<Prisma.TransactionClient, 'organization'>,
+    tx: Prisma.TransactionClient,
     actor: ActorApiKeyLookup,
   ): Promise<ActorApiKey | null> => {
     if (!actor.apiKeyId?.trim()) {

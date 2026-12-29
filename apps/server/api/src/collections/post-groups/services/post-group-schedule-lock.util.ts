@@ -152,15 +152,34 @@ export const assertMayResume = traced(
 );
 
 /**
+ * Whether this person may schedule this post. It is asked before the post
+ * moves: a scheduled post no longer shows that a rule held it.
+ */
+export const assertMaySchedule = traced(
+  'assertMaySchedule',
+  async (
+    tx: SchedulerTx,
+    actor: { organizationId: string; userId: string },
+    target: Pick<SchedulerPostTarget, 'id'>,
+  ): Promise<void> =>
+    assertMayCloseOpenReview(tx, {
+      actorUserId: actor.userId,
+      organizationId: actor.organizationId,
+      posts: await readApprovalState(tx, actor.organizationId, [target]),
+    }),
+);
+
+/**
  * Scheduling a release records the caller's own approval. A post that still
  * waits for a review decision is refused, so nobody approves it by moving it:
- * the decision belongs to Approvals, which checks who may make it.
+ * the decision belongs to Approvals, which checks who may make it. A post a
+ * rule held takes someone who may approve posts.
  */
 export const assertNotAwaitingReview = traced(
   'assertNotAwaitingReview',
   async (
-    tx: Pick<SchedulerTx, 'post'>,
-    organizationId: string,
+    tx: SchedulerTx,
+    actor: { actorUserId: string; organizationId: string },
     input: UpdateReleaseGroupInput,
     targets: readonly Pick<
       SchedulerPostTarget,
@@ -176,12 +195,13 @@ export const assertNotAwaitingReview = traced(
         targetExecutionState === TargetExecutionState.PAUSED ||
         targetExecutionState === TargetExecutionState.FAILED,
     );
-    const posts = await readApprovalState(tx, organizationId, starting);
+    const posts = await readApprovalState(tx, actor.organizationId, starting);
     if (posts.some(isPostAwaitingReview)) {
       throw new ConflictException(
         'This post is waiting for approval. Approve it before you schedule it.',
       );
     }
+    await assertMayCloseOpenReview(tx, { ...actor, posts });
   },
 );
 

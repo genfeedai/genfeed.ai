@@ -55,6 +55,7 @@ const nameDates = (rows: readonly SeriesRow[]): string =>
 function describeStoppedResume(
   paused: readonly SeriesRow[],
   stoppedAt: number,
+  nextStep: string,
 ): string {
   const resumed = paused.slice(0, stoppedAt);
   return [
@@ -63,7 +64,7 @@ function describeStoppedResume(
       ? `Resumed: ${nameDates(resumed)}.`
       : 'Nothing was resumed.',
     `Still paused: ${nameDates(paused.slice(stoppedAt))}.`,
-    'Open that post and approve it, then resume again.',
+    nextStep,
   ].join(' ');
 }
 
@@ -119,11 +120,16 @@ export class PostGroupRecurrenceService {
       try {
         await this.postGroupsService.resume(organizationId, userId, row.id);
       } catch (error: unknown) {
-        const isWaiting =
-          error instanceof OpenApprovalConflictException ||
-          error instanceof PostApproverRequiredException;
-        if (!isWaiting) throw error;
-        throw new ConflictException(describeStoppedResume(paused, index));
+        const nextStep =
+          error instanceof OpenApprovalConflictException
+            ? 'Open that post and approve it, then resume again.'
+            : error instanceof PostApproverRequiredException
+              ? error.message
+              : null;
+        if (!nextStep) throw error;
+        throw new ConflictException(
+          describeStoppedResume(paused, index, nextStep),
+        );
       }
     }
 

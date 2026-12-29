@@ -53,17 +53,17 @@ const item: ITurboRunItem = {
   postId: 'post-1',
 };
 
-function renderLocalized(children: ReactNode) {
-  return render(
-    <NextIntlClientProvider
-      locale={PSEUDO_LOCALE}
-      messages={messages}
-      timeZone="UTC"
-    >
-      {children}
-    </NextIntlClientProvider>,
-  );
-}
+const localized = (children: ReactNode) => (
+  <NextIntlClientProvider
+    locale={PSEUDO_LOCALE}
+    messages={messages}
+    timeZone="UTC"
+  >
+    {children}
+  </NextIntlClientProvider>
+);
+
+const renderLocalized = (children: ReactNode) => render(localized(children));
 
 function renderBar(overrides: Partial<ReviewDecisionBarProps> = {}) {
   const props: ReviewDecisionBarProps = {
@@ -109,6 +109,39 @@ describe('Review messages through the real next-intl runtime', () => {
     expect(
       screen.getByRole('button', { name: translate('decision.reject') }),
     ).toBeEnabled();
+  });
+
+  it('blocks the new date step too once the viewer turns out not to approve', () => {
+    const props = {
+      canDecide: true,
+      hasFeedback: true,
+      isBusy: false,
+      onApprove: vi.fn(),
+      onRefuse: vi.fn(),
+      onRequestChanges: vi.fn(),
+      plannedDate: '2020-01-01T09:00:00.000Z',
+    };
+    const now = vi.spyOn(Date, 'now');
+    const { rerender } = renderLocalized(<ReviewDecisionBar {...props} />);
+    tap('decision.approve');
+    rerender(
+      localized(
+        <ReviewDecisionBar {...props} approveBlockedReason="Only an owner." />,
+      ),
+    );
+    now.mockReturnValue(Date.now() + 60_000);
+
+    expect(
+      screen.getByRole('button', { name: translate('decision.approve') }),
+    ).toBeDisabled();
+    expect(screen.getByText('Only an owner.')).toBeVisible();
+    fireEvent.keyDown(document.body, { key: 'a' });
+    expect(props.onApprove).not.toHaveBeenCalled();
+    tap('decision.cancel');
+    expect(
+      screen.getByRole('button', { name: translate('decision.reject') }),
+    ).toBeEnabled();
+    now.mockRestore();
   });
 
   it('localizes resolved decisions while keeping them non-actionable', () => {

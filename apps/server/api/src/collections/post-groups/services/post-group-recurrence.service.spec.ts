@@ -257,11 +257,19 @@ describe('PostGroupRecurrenceService', () => {
   });
 
   it.each([
-    ['waits for approval', new OpenApprovalConflictException()],
-    ['needs an approver', new PostApproverRequiredException()],
+    [
+      'waits for approval',
+      new OpenApprovalConflictException(),
+      'Open that post and approve it, then resume again.',
+    ],
+    [
+      'needs an approver',
+      new PostApproverRequiredException('Ask an owner to approve this one.'),
+      'Ask an owner to approve this one.',
+    ],
   ])(
     'says which dates resumed and which stay paused when one %s',
-    async (_why, error) => {
+    async (_why, error, nextStep) => {
       refusal = error;
       for (const [id, day] of [
         ['release-17', '17'],
@@ -279,7 +287,7 @@ describe('PostGroupRecurrenceService', () => {
         'The post for August 17, 2026 is waiting for approval. ' +
           'Resumed: August 10, 2026. ' +
           'Still paused: August 17, 2026; August 24, 2026. ' +
-          'Open that post and approve it, then resume again.',
+          nextStep,
       );
 
       expect([NEXT, 'release-17', 'release-24'].flatMap(statesOf)).toEqual([

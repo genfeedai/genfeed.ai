@@ -456,6 +456,60 @@ describe('PostGroupsService publishing now', () => {
         ],
       ] as const;
       const heldRow = () => world.rows('post')[0];
+      const NEW_DATE = '2031-01-01T09:00:00.000Z';
+      const schedules = [
+        ...lifts.slice(2),
+        [
+          'scheduling it',
+          (id: string, postId: string) =>
+            world.service.scheduleTarget(
+              ORG,
+              PLAIN_MEMBER,
+              id,
+              postId,
+              NEW_DATE,
+            ),
+        ],
+        [
+          'editing its state',
+          (id: string, postId: string) =>
+            world.service.updateTarget(ORG, PLAIN_MEMBER, id, postId, {
+              executionState: SCHEDULED,
+            }),
+        ],
+        [
+          'editing the state of its release',
+          (id: string) =>
+            world.service.update(ORG, PLAIN_MEMBER, id, { status: SCHEDULED }),
+        ],
+      ] as const;
+
+      it.each(
+        [TargetExecutionState.PAUSED, TargetExecutionState.DRAFT].flatMap(
+          (state) =>
+            schedules.map(([what, lift]) => [state, what, lift] as const),
+        ),
+      )(
+        'refuses a plain member to lift the hold of a %s post approved before by %s',
+        async (targetExecutionState, _what, lift) => {
+          const { id, postId } = await createHeld(MemberRole.USER);
+          Object.assign(heldRow(), {
+            publishApprovalId: 'approval-before',
+            scheduledDate: new Date(NEW_DATE),
+            targetExecutionState,
+          });
+
+          await expect(inApp(() => lift(id, postId))).rejects.toThrow(
+            'Your role cannot approve posts',
+          );
+
+          expect(heldRow()).toMatchObject({
+            publishApprovalId: 'approval-before',
+            targetExecutionState,
+          });
+          expect(queued()).toEqual([]);
+        },
+      );
 
       it.each(lifts)(
         'refuses a plain member to lift the hold by %s',

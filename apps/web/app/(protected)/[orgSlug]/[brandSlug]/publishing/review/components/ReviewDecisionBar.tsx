@@ -173,7 +173,9 @@ export default function ReviewDecisionBar({
         </div>
       ) : null}
 
-      {step === 'decide' && canDecide && approveBlockedReason ? (
+      {(step === 'decide' || step === 'date') &&
+      canDecide &&
+      approveBlockedReason ? (
         <InlineMessage className="mt-2 sm:text-right" size="xs" tone="muted">
           {approveBlockedReason}
         </InlineMessage>
@@ -182,6 +184,7 @@ export default function ReviewDecisionBar({
       {step === 'date' && plannedDate ? (
         <ReviewNewDate
           buttonClassName={TOUCH_CLASS}
+          isApproveBlocked={Boolean(approveBlockedReason)}
           isDisabled={isDisabled}
           onApprove={onApprove}
           onCancel={() => setStep('decide')}

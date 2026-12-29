@@ -182,6 +182,8 @@ export interface ReviewKeyHintProps {
 
 export interface ReviewNewDateProps {
   buttonClassName: string;
+  /** The viewer may not approve; leaving the step stays possible. */
+  isApproveBlocked: boolean;
   isDisabled: boolean;
   onApprove: (scheduledDate: string) => void;
   onCancel: () => void;

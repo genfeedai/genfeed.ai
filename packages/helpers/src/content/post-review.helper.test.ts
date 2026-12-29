@@ -1,8 +1,9 @@
-import { ReviewDecision } from '@genfeedai/contracts';
+import { canApprovePosts, ReviewDecision } from '@genfeedai/contracts';
 import {
   hasPostReviewLineage,
   isPostAwaitingReview,
   isPostHeld,
+  needsPostApprover,
 } from '@helpers/content/post-review.helper';
 import { describe, expect, it } from 'vitest';
 
@@ -55,6 +56,39 @@ describe('isPostAwaitingReview', () => {
   });
 });
 
+describe('needsPostApprover', () => {
+  it.each([
+    ['never sent to review', {}, false],
+    ['waiting', { reviewItemId: 'item-1' }, true],
+    ['refused', { reviewDecision: ReviewDecision.REJECTED }, true],
+    [
+      'sent back for changes',
+      { reviewDecision: ReviewDecision.REQUEST_CHANGES },
+      true,
+    ],
+    ['approved', { reviewDecision: ReviewDecision.APPROVED }, false],
+  ])('reads a post that is %s', (_what, fields, expected) => {
+    const post =
+      'reviewDecision' in fields
+        ? { ...fields, reviewItemId: 'item-1' }
+        : fields;
+    expect(needsPostApprover(post)).toBe(expected);
+  });
+});
+
+describe('canApprovePosts', () => {
+  it.each([
+    ['owner', true],
+    ['admin', true],
+    ['creator', true],
+    ['user', false],
+    [null, false],
+    [undefined, false],
+  ])('answers %s with %s', (role, expected) => {
+    expect(canApprovePosts(role)).toBe(expected);
+  });
+});
+
 describe('isPostHeld', () => {
   const broken = [{ detail: 'Reviewed first.', rule: 'video_always_reviewed' }];
 
@@ -86,6 +120,15 @@ describe('isPostHeld', () => {
         targetExecutionState: 'scheduled',
       },
       false,
+    ],
+    [
+      'approved once and back to draft',
+      {
+        policyViolations: broken,
+        publishApprovalId: 'approval-1',
+        targetExecutionState: 'draft',
+      },
+      true,
     ],
     [
       'paused by hand with only a tone note',
