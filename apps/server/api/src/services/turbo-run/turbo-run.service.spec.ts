@@ -1,735 +1,371 @@
-import { BrandsService } from '@api/collections/brands/services/brands.service';
-import { ContentGeneratorService } from '@api/collections/content-intelligence/services/content-generator.service';
-import { PostsService } from '@api/collections/posts/services/posts.service';
-import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
-  AgentArtifactReferenceService,
-  PostLifecycleService,
-} from '@api/index';
-import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import { AutonomousPublishPolicyService } from '@api/services/autonomous-publishing/autonomous-publish-policy.service';
-import { CacheService } from '@api/services/cache/cache.service';
-import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
-import { TurboRunCreationService } from '@api/services/turbo-run/turbo-run-creation.service';
-import { TurboRunProcessingService } from '@api/services/turbo-run/turbo-run-processing.service';
-import { TurboRunReviewService } from '@api/services/turbo-run/turbo-run-review.service';
-import { TurboRunReviewLockService } from '@api/services/turbo-run/turbo-run-review-lock';
-import { TurboRunSummaryService } from '@api/services/turbo-run/turbo-run-summary.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+  BRAND,
+  createTurboRunWorld,
+  LATER,
+  MEMBER,
+  ORG,
+  OTHER_ORG,
+  type TurboRunWorld,
+} from '@api/services/turbo-run/turbo-run.world.testing';
 import {
-  ContentFormat,
+  ReviewDecision,
+  TargetExecutionState,
   TurboRunItemStatus,
-  TurboRunStatus,
 } from '@genfeedai/contracts';
-import { LoggerService } from '@libs/logger/logger.service';
-import { Test, TestingModule } from '@nestjs/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-describe('TurboRunService approval version pins', () => {
-  let artifactReferenceService: {
-    createOrReuseVersionPin: ReturnType<typeof vi.fn>;
-  };
-  let turboRunDelegate: {
-    findFirst: ReturnType<typeof vi.fn>;
-    update: ReturnType<typeof vi.fn>;
-    updateMany: ReturnType<typeof vi.fn>;
-  };
-  let postDelegate: {
-    findFirst: ReturnType<typeof vi.fn>;
-    findMany: ReturnType<typeof vi.fn>;
-    updateMany: ReturnType<typeof vi.fn>;
-  };
-  let memberDelegate: {
-    findMany: ReturnType<typeof vi.fn>;
-  };
-  let postLifecycleService: { transition: ReturnType<typeof vi.fn> };
-  let service: TurboRunService;
-  let prisma: {
-    $transaction: ReturnType<typeof vi.fn>;
-    turboRun: typeof turboRunDelegate;
-    turboRunItem: { upsert: ReturnType<typeof vi.fn> };
-    member: typeof memberDelegate;
-    post: typeof postDelegate;
-    postAnalytics: { findMany: ReturnType<typeof vi.fn> };
-  };
-  let publishApprovalsService: {
-    createForCurrentPost: ReturnType<typeof vi.fn>;
-    invalidatePost: ReturnType<typeof vi.fn>;
-    toPublicInterface: ReturnType<typeof vi.fn>;
-  };
-  let reviewLocks: {
-    assertActive: ReturnType<typeof vi.fn>;
-    run: ReturnType<typeof vi.fn>;
-  };
+vi.unmock('@genfeedai/prisma');
 
-  const createTurboRunRecord = (items: unknown[]) => ({
-    brandId: 'brand-1',
-    config: {},
-    createdAt: new Date('2026-07-13T10:00:00.000Z'),
-    id: 'run-1',
-    isDeleted: false,
-    items,
-    organizationId: 'org-1',
-    status: TurboRunStatus.COMPLETED,
-    updatedAt: new Date('2026-07-13T10:00:00.000Z'),
-    userId: 'user-1',
+let world: TurboRunWorld;
+beforeEach(() => {
+  world = createTurboRunWorld();
+});
+
+const post = () => world.row('post', 'post-1');
+const item = () => world.reviewItem('item-1');
+/** Everything an approval or refusal could have changed. */
+const stored = () =>
+  structuredClone({
+    approvals: world.rows('publishApproval'),
+    items: world.row('turboRun', 'run-1').items,
+    pins: world.rows('contentVersionPin'),
+    post: post(),
+    row: item(),
   });
 
-  beforeEach(async () => {
-    const turboRunRecord = createTurboRunRecord([]);
-    turboRunDelegate = {
-      findFirst: vi.fn().mockResolvedValue(turboRunRecord),
-      update: vi.fn().mockImplementation(({ data }) =>
-        Promise.resolve({
-          ...turboRunRecord,
-          items: data.items,
-        }),
-      ),
-      updateMany: vi.fn().mockImplementation(({ data }) => {
-        turboRunDelegate.findFirst.mockResolvedValue({
-          ...turboRunRecord,
-          ...data,
-        });
-        return Promise.resolve({ count: 1 });
-      }),
-    };
-    postDelegate = {
-      findFirst: vi
-        .fn()
-        .mockResolvedValue({ id: 'post-1', targetExecutionState: 'draft' }),
-      findMany: vi.fn().mockResolvedValue([]),
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-    };
-    memberDelegate = {
-      findMany: vi.fn().mockResolvedValue([]),
-    };
-    artifactReferenceService = {
-      createOrReuseVersionPin: vi.fn().mockResolvedValue({ id: 'pin-1' }),
-    };
-    publishApprovalsService = {
-      createForCurrentPost: vi.fn().mockResolvedValue({
-        artifactVersionPinId: 'pin-1',
-        id: 'approval-1',
-      }),
-      invalidatePost: vi.fn().mockResolvedValue(undefined),
-      toPublicInterface: vi.fn((value) => value),
-    };
-    reviewLocks = {
-      assertActive: vi.fn(),
-      run: vi.fn(
-        async (
-          _turboRunIds: string[],
-          _organizationId: string,
-          operation: () => Promise<unknown>,
-        ) => operation(),
-      ),
-    };
-    postLifecycleService = {
-      transition: vi.fn().mockResolvedValue({
-        kind: 'transitioned',
-        target: { id: 'post-1' },
-      }),
-    };
-    prisma = {
-      $transaction: vi.fn((callback) =>
-        callback({
-          $queryRaw: vi.fn(),
-          turboRun: turboRunDelegate,
-          turboRunItem: { upsert: vi.fn().mockResolvedValue({}) },
-          post: postDelegate,
-        }),
-      ),
-      turboRun: turboRunDelegate,
-      turboRunItem: { upsert: vi.fn().mockResolvedValue({}) },
-      member: memberDelegate,
-      post: postDelegate,
-      postAnalytics: { findMany: vi.fn().mockResolvedValue([]) },
-    };
+const seedReview = (overrides: Record<string, unknown> = {}) => {
+  world.seedPost('post-1');
+  world.seedRun('run-1', [
+    world.item('item-1', { postId: 'post-1', ...overrides }),
+  ]);
+};
+const approve = () => world.runs.approveItems('run-1', ['item-1'], ORG, MEMBER);
 
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        TurboRunCreationService,
-        TurboRunProcessingService,
-        TurboRunReviewService,
-        {
-          provide: AutonomousPublishPolicyService,
-          useValue: {
-            assessPostMediaReasons: vi.fn().mockResolvedValue([]),
-            recordReviewDecision: vi.fn(),
-            resolveForPost: vi.fn(),
-          },
-        },
-        { provide: PostLifecycleService, useValue: postLifecycleService },
-        { provide: TurboRunReviewLockService, useValue: reviewLocks },
-        {
-          provide: ActivityRecorderService,
-          useValue: { afterCommit: vi.fn(), recordInTransaction: vi.fn() },
-        },
-        TurboRunService,
-        TurboRunSummaryService,
-        {
-          provide: AgentArtifactReferenceService,
-          useValue: artifactReferenceService,
-        },
-        { provide: BrandsService, useValue: {} },
-        { provide: CacheService, useValue: {} },
-        { provide: ContentGeneratorService, useValue: {} },
-        {
-          provide: LoggerService,
-          useValue: {
-            error: vi.fn(),
-            log: vi.fn(),
-          },
-        },
-        { provide: PostsService, useValue: {} },
-        {
-          provide: PublishApprovalsService,
-          useValue: publishApprovalsService,
-        },
-        {
-          provide: PrismaService,
-          useValue: prisma,
-        },
-      ],
-    }).compile();
-
-    service = module.get(TurboRunService);
-  });
-
-  it('links the news source and scheduled revision to the published receipt', async () => {
-    const item = {
-      opportunitySourceUrl: 'https://example.com/coffee',
+describe('approving a review item', () => {
+  it('schedules a dated draft under an approval and a pinned version', async () => {
+    seedReview({
       opportunitySourceType: 'event',
-      id: 'item-1',
-      format: ContentFormat.IMAGE,
-      postId: 'post-1',
-      scheduledDate: '2099-07-14T10:00:00.000Z',
-      status: TurboRunItemStatus.COMPLETED,
-    };
-    turboRunDelegate.findFirst.mockResolvedValue(createTurboRunRecord([item]));
-
-    const result = await service.approveItems(
-      'run-1',
-      ['item-1'],
-      'org-1',
-      'canonical-user-1',
-    );
-
-    expect(publishApprovalsService.createForCurrentPost).toHaveBeenCalledWith({
-      actorUserId: 'canonical-user-1',
-      mode: 'scheduled',
-      organizationId: 'org-1',
-      postId: 'post-1',
-      provenance: {
-        turboRunId: 'run-1',
-        reviewItemId: 'item-1',
-        surface: 'review-queue',
-      },
-      transaction: expect.objectContaining({
-        turboRun: turboRunDelegate,
-        post: postDelegate,
-      }),
+      opportunitySourceUrl: 'https://example.com/coffee',
+      scheduledDate: LATER,
     });
-    expect(postLifecycleService.transition).toHaveBeenCalledWith(
-      expect.objectContaining({
-        actorId: 'canonical-user-1',
-        mutation: expect.objectContaining({
-          reviewDecision: 'APPROVED',
-          reviewVersionPinId: 'pin-1',
-          reviewedAt: expect.any(Date),
+    post().scheduledDate = new Date(LATER);
+
+    const result = await approve();
+
+    const [approval] = world.rows('publishApproval');
+    const [pin] = world.rows('contentVersionPin');
+    expect(approval).toMatchObject({ organizationId: ORG, postId: 'post-1' });
+    expect(post()).toMatchObject({
+      publishApprovalId: approval?.id,
+      reviewDecision: 'APPROVED',
+      reviewVersionPinId: pin?.id,
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+    });
+    expect(post().reviewedAt).toBeInstanceOf(Date);
+    expect(item()).toMatchObject({
+      reviewDecision: ReviewDecision.APPROVED,
+      reviewEvents: [
+        expect.objectContaining({
+          decision: ReviewDecision.APPROVED,
+          reviewerId: MEMBER,
+          versionPinId: pin?.id,
         }),
-        nextState: 'scheduled',
-        organizationId: 'org-1',
-        postId: 'post-1',
-      }),
-      expect.objectContaining({
-        turboRun: turboRunDelegate,
-        post: postDelegate,
-      }),
-    );
+      ],
+      versionPinId: pin?.id,
+    });
+    expect(result.items[0]).toMatchObject({
+      publishApproval: expect.objectContaining({ id: approval?.id }),
+      versionPinId: pin?.id,
+    });
 
-    const persistedItems =
-      turboRunDelegate.updateMany.mock.calls[0]?.[0].data.items;
-    expect(persistedItems).toEqual([
-      expect.objectContaining({
-        reviewDecision: 'approved',
-        reviewEvents: [
-          expect.objectContaining({
-            decision: 'approved',
-            reviewerId: 'canonical-user-1',
-            versionPinId: 'pin-1',
-          }),
-        ],
-        versionPinId: 'pin-1',
-      }),
-    ]);
-    expect(result.items[0]).toEqual(
-      expect.objectContaining({ versionPinId: 'pin-1' }),
-    );
-    expect(
-      publishApprovalsService.createForCurrentPost.mock.invocationCallOrder[0],
-    ).toBeLessThan(
-      postLifecycleService.transition.mock.invocationCallOrder[0] ?? 0,
-    );
-    expect(reviewLocks.run).toHaveBeenCalledWith(
-      ['run-1'],
-      'org-1',
-      expect.any(Function),
-    );
-    expect(reviewLocks.run.mock.invocationCallOrder[0]).toBeLessThan(
-      prisma.$transaction.mock.invocationCallOrder[0] ?? 0,
-    );
-
-    turboRunDelegate.findFirst.mockResolvedValue(
-      createTurboRunRecord(persistedItems),
-    );
-    postDelegate.findMany.mockResolvedValue([
-      {
-        ...postLifecycleService.transition.mock.calls[0][0].mutation,
-        id: item.postId,
-        externalId: 'tweet-1',
-        publishedAt: new Date(item.scheduledDate),
-        publishApproval: {
-          ...persistedItems[0].publishApproval,
-          postId: item.postId,
-          status: 'published',
-        },
-        status: 'public',
-      },
-    ]);
-    const published = await service.getTurboRun('run-1', 'org-1');
+    // Publishing fills in the receipt the reviewer then reads.
+    Object.assign(post(), {
+      externalId: 'tweet-1',
+      publishedAt: new Date(LATER),
+      targetExecutionState: TargetExecutionState.PUBLISHED,
+    });
+    Object.assign(world.row('publishApproval', String(approval?.id)), {
+      status: 'published',
+    });
+    const published = await world.runs.getTurboRun('run-1', ORG);
     expect(published.items[0]).toMatchObject({
-      opportunitySourceUrl: item.opportunitySourceUrl,
-      scheduledDate: item.scheduledDate,
-      versionPinId: 'pin-1',
+      opportunitySourceUrl: 'https://example.com/coffee',
       postExternalId: 'tweet-1',
-      publishApproval: { id: 'approval-1', status: 'published' },
+      publishApproval: expect.objectContaining({ status: 'published' }),
+      scheduledDate: LATER,
+      versionPinId: pin?.id,
     });
   });
 
-  it('attributes request-changes decisions to the canonical reviewer', async () => {
-    turboRunDelegate.findFirst.mockResolvedValue(
-      createTurboRunRecord([
-        {
-          id: 'item-1',
-          format: ContentFormat.IMAGE,
-          postId: 'post-1',
-          status: TurboRunItemStatus.COMPLETED,
-        },
-      ]),
-    );
+  it('moves an overdue draft to the date the reviewer picks', async () => {
+    const overdue = '2020-01-01T09:00:00.000Z';
+    seedReview({ scheduledDate: overdue });
+    post().scheduledDate = new Date(overdue);
 
-    await service.requestChanges(
-      'run-1',
-      ['item-1'],
-      'org-1',
-      'Use a clearer opening line.',
-      'canonical-user-1',
-    );
+    await world.runs.approveItems('run-1', ['item-1'], ORG, MEMBER, LATER);
 
-    expect(turboRunDelegate.updateMany).toHaveBeenCalledWith({
-      data: {
-        items: [
-          expect.objectContaining({
-            reviewDecision: 'request_changes',
-            reviewEvents: [
-              expect.objectContaining({
-                decision: 'request_changes',
-                feedback: 'Use a clearer opening line.',
-                reviewerId: 'canonical-user-1',
-              }),
-            ],
-          }),
-        ],
-      },
-      where: {
-        id: 'run-1',
-        isDeleted: false,
-        organizationId: 'org-1',
-      },
+    expect(post()).toMatchObject({
+      scheduledDate: new Date(LATER),
+      targetExecutionState: TargetExecutionState.SCHEDULED,
     });
-    expect(postLifecycleService.transition).toHaveBeenCalledWith(
-      expect.objectContaining({
-        actorId: 'canonical-user-1',
-        nextState: 'draft',
-        organizationId: 'org-1',
-        postId: 'post-1',
-        reason: 'Use a clearer opening line.',
-      }),
-      expect.objectContaining({ post: postDelegate }),
-    );
   });
 
-  it('attributes reject decisions to the canonical reviewer', async () => {
-    turboRunDelegate.findFirst.mockResolvedValue(
-      createTurboRunRecord([
-        {
-          id: 'item-1',
-          format: ContentFormat.IMAGE,
-          postId: 'post-1',
-          status: TurboRunItemStatus.COMPLETED,
-        },
-      ]),
-    );
+  it('refuses a post that is no longer a draft', async () => {
+    seedReview();
+    post().targetExecutionState = TargetExecutionState.PUBLISHED;
+    const before = stored();
 
-    await service.rejectItems(
-      'run-1',
-      ['item-1'],
-      'org-1',
-      'This misses the brief.',
-      'canonical-user-1',
-    );
+    await expect(approve()).rejects.toThrow('Only a current draft');
 
-    expect(turboRunDelegate.updateMany).toHaveBeenCalledWith({
-      data: {
-        items: [
-          expect.objectContaining({
-            reviewDecision: 'rejected',
-            reviewEvents: [
-              expect.objectContaining({
-                decision: 'rejected',
-                feedback: 'This misses the brief.',
-                reviewerId: 'canonical-user-1',
-              }),
-            ],
-          }),
-        ],
-      },
-      where: {
-        id: 'run-1',
-        isDeleted: false,
-        organizationId: 'org-1',
-      },
-    });
-    expect(postLifecycleService.transition).toHaveBeenCalledWith(
-      expect.objectContaining({
-        actorId: 'canonical-user-1',
-        mutation: expect.objectContaining({ isDeleted: true }),
-        nextState: 'cancelled',
-        organizationId: 'org-1',
-        postId: 'post-1',
-        reason: 'This misses the brief.',
-      }),
-      expect.objectContaining({ post: postDelegate }),
-    );
+    expect(stored()).toEqual(before);
   });
 
-  it('fails before approval mutations when pin creation fails', async () => {
-    turboRunDelegate.findFirst.mockResolvedValue(
-      createTurboRunRecord([
-        {
-          id: 'item-1',
-          format: ContentFormat.IMAGE,
-          postId: 'post-1',
-          scheduledDate: '2099-07-14T10:00:00.000Z',
-          status: TurboRunItemStatus.COMPLETED,
-        },
-      ]),
-    );
-    publishApprovalsService.createForCurrentPost.mockRejectedValue(
-      new Error('Canonical Post changed.'),
-    );
+  it('keeps the approval of a draft its channel cannot take, as failed', async () => {
+    seedReview({ scheduledDate: LATER });
+    post().scheduledDate = new Date(LATER);
+    post().description = 'x'.repeat(100_000);
 
-    await expect(
-      service.approveItems('run-1', ['item-1'], 'org-1', 'canonical-user-1'),
-    ).rejects.toThrow('Canonical Post changed.');
+    await approve();
 
-    expect(postDelegate.updateMany).not.toHaveBeenCalled();
-    expect(turboRunDelegate.updateMany).not.toHaveBeenCalled();
+    expect(post()).toMatchObject({
+      reviewDecision: 'APPROVED',
+      targetExecutionState: TargetExecutionState.FAILED,
+    });
+    expect(item().reviewDecision).toBe(ReviewDecision.APPROVED);
   });
 
-  it('rolls back Post reference state when the run approval write fails', async () => {
-    const item = {
-      id: 'item-1',
-      format: ContentFormat.IMAGE,
-      postId: 'post-1',
-      status: TurboRunItemStatus.COMPLETED,
-    };
-    turboRunDelegate.findFirst.mockResolvedValue(createTurboRunRecord([item]));
+  it('pins an undated draft and leaves it unscheduled', async () => {
+    seedReview();
 
-    const durableState = {
-      turboRunItems: [item],
-      postReviewDecision: null as string | null,
-      postVersionPinId: null as string | null,
-    };
-    const transactionPost = {
-      findFirst: vi
-        .fn()
-        .mockResolvedValue({ id: 'post-1', targetExecutionState: 'draft' }),
-      updateMany: vi.fn().mockImplementation(({ data }) => {
-        durableState.postReviewDecision = data.reviewDecision;
-        durableState.postVersionPinId = data.reviewVersionPinId;
-        return Promise.resolve({ count: 1 });
-      }),
-    };
-    const transactionBatch = {
-      findFirst: vi.fn().mockResolvedValue(createTurboRunRecord([item])),
-      update: vi.fn().mockRejectedValue(new Error('run write failed')),
-      updateMany: vi.fn().mockRejectedValue(new Error('run write failed')),
-    };
-    const transaction = {
-      $queryRaw: vi.fn(),
-      turboRun: transactionBatch,
-      turboRunItem: { upsert: vi.fn().mockResolvedValue({}) },
-      post: transactionPost,
-    };
-    prisma.$transaction.mockImplementationOnce(async (callback) => {
-      const originalState = { ...durableState };
-      try {
-        return await callback(transaction);
-      } catch (error: unknown) {
-        Object.assign(durableState, originalState);
-        throw error;
-      }
+    await approve();
+
+    const [pin] = world.rows('contentVersionPin');
+    expect(post()).toMatchObject({
+      reviewDecision: 'APPROVED',
+      reviewVersionPinId: pin?.id,
+      targetExecutionState: TargetExecutionState.DRAFT,
     });
-
-    await expect(
-      service.approveItems('run-1', ['item-1'], 'org-1', 'canonical-user-1'),
-    ).rejects.toThrow('run write failed');
-
-    expect(durableState).toEqual({
-      turboRunItems: [item],
-      postReviewDecision: null,
-      postVersionPinId: null,
-    });
-    expect(
-      artifactReferenceService.createOrReuseVersionPin,
-    ).toHaveBeenCalledWith(
-      expect.objectContaining({
-        transaction: expect.objectContaining(transaction),
-      }),
-    );
-    expect(postDelegate.updateMany).not.toHaveBeenCalled();
-    expect(turboRunDelegate.updateMany).not.toHaveBeenCalled();
+    expect(world.rows('publishApproval')).toEqual([]);
   });
 
-  it('maps a missing canonical Post to the API NotFoundException convention', async () => {
-    turboRunDelegate.findFirst.mockResolvedValue(
-      createTurboRunRecord([
-        {
-          id: 'item-1',
-          format: ContentFormat.IMAGE,
-          postId: 'post-1',
-          status: TurboRunItemStatus.COMPLETED,
-        },
-      ]),
-    );
-    postDelegate.updateMany.mockResolvedValueOnce({ count: 0 });
+  it('takes the review lock before it reads anything', async () => {
+    seedReview();
+    let readBeforeLock: string[] = [];
+    world.world.onReviewLock = () => {
+      readBeforeLock = [...world.statements];
+    };
 
-    const error = await service
-      .approveItems('run-1', ['item-1'], 'org-1', 'canonical-user-1')
-      .catch((cause: unknown) => cause);
+    await approve();
+
+    expect(world.reviewLocks).toEqual([
+      { organizationId: ORG, turboRunIds: ['run-1'] },
+    ]);
+    expect(readBeforeLock).toEqual([]);
+  });
+
+  it('changes nothing when the draft cannot be approved', async () => {
+    seedReview({ scheduledDate: LATER });
+    post().scheduledDate = new Date(LATER);
+    const before = stored();
+    world.world.onQuery = (statement) => {
+      if (statement === 'publishApproval.create')
+        throw new Error('Canonical Post changed.');
+    };
+
+    await expect(approve()).rejects.toThrow('Canonical Post changed.');
+
+    expect(stored()).toEqual(before);
+  });
+
+  it('takes back the post and the pin when the run cannot be saved', async () => {
+    seedReview();
+    const before = stored();
+    world.world.onQuery = (statement) => {
+      if (statement === 'turboRun.updateMany')
+        throw new Error('run write failed');
+    };
+
+    await expect(approve()).rejects.toThrow('run write failed');
+
+    expect(stored()).toEqual(before);
+  });
+
+  it('reports a draft that disappeared before the approval finished', async () => {
+    seedReview();
+    world.world.onQuery = (statement) => {
+      if (statement === 'post.updateMany') post().isDeleted = true;
+    };
+
+    const error = await approve().catch((cause: unknown) => cause);
 
     expect(error).toBeInstanceOf(NotFoundException);
     expect((error as NotFoundException).getResponse()).toEqual({
       detail: 'A canonical Post disappeared before approval completed.',
       title: 'Resource Not Found',
     });
-    expect(turboRunDelegate.updateMany).not.toHaveBeenCalled();
+    expect(item().reviewDecision).toBeUndefined();
   });
 
-  it('preserves legacy approval behavior for items without a canonical Post', async () => {
-    turboRunDelegate.findFirst.mockResolvedValue(
-      createTurboRunRecord([
-        {
-          id: 'item-1',
-          format: ContentFormat.IMAGE,
-          status: TurboRunItemStatus.COMPLETED,
-        },
-      ]),
-    );
+  it('approves an older item that never had a post', async () => {
+    world.seedRun('run-1', [world.item('item-1')]);
 
-    await service.approveItems(
+    const result = await approve();
+
+    expect(item().reviewDecision).toBe(ReviewDecision.APPROVED);
+    expect(result.items[0]?.versionPinId).toBeUndefined();
+    expect(world.rows('contentVersionPin')).toEqual([]);
+  });
+
+  it('refuses an unattended approval the brand never allowed', async () => {
+    seedReview({ scheduledDate: LATER });
+    const before = stored();
+
+    await expect(
+      world.runs.approveAutonomousItems('run-1', ['item-1'], ORG, MEMBER),
+    ).rejects.toThrow('explicit policy');
+
+    expect(stored()).toEqual(before);
+  });
+
+  it('cannot reach a run of another organization', async () => {
+    seedReview();
+
+    await expect(
+      world.runs.approveItems('run-1', ['item-1'], OTHER_ORG, MEMBER),
+    ).rejects.toThrow(NotFoundException);
+    expect(item().reviewDecision).toBeUndefined();
+  });
+});
+
+describe('declining a review item', () => {
+  it('returns the post to draft when changes are requested', async () => {
+    seedReview();
+    post().targetExecutionState = TargetExecutionState.SCHEDULED;
+
+    await world.runs.requestChanges(
       'run-1',
       ['item-1'],
-      'org-1',
-      'canonical-user-1',
+      ORG,
+      'Use a clearer opening line.',
+      MEMBER,
     );
+
+    expect(post()).toMatchObject({
+      isDeleted: false,
+      reviewDecision: 'REQUEST_CHANGES',
+      reviewFeedback: 'Use a clearer opening line.',
+      targetExecutionState: TargetExecutionState.DRAFT,
+    });
+    expect(item()).toMatchObject({
+      reviewDecision: ReviewDecision.REQUEST_CHANGES,
+      reviewEvents: [
+        expect.objectContaining({
+          feedback: 'Use a clearer opening line.',
+          reviewerId: MEMBER,
+        }),
+      ],
+      status: TurboRunItemStatus.COMPLETED,
+    });
+  });
+
+  it('cancels the post when the item is rejected', async () => {
+    seedReview();
+
+    await world.runs.rejectItems(
+      'run-1',
+      ['item-1'],
+      ORG,
+      'This misses the brief.',
+      MEMBER,
+    );
+
+    expect(post()).toMatchObject({
+      isDeleted: true,
+      reviewDecision: 'REJECTED',
+      reviewFeedback: 'This misses the brief.',
+      targetExecutionState: TargetExecutionState.CANCELLED,
+    });
+    expect(item()).toMatchObject({
+      reviewDecision: ReviewDecision.REJECTED,
+      reviewEvents: [expect.objectContaining({ reviewerId: MEMBER })],
+      status: TurboRunItemStatus.SKIPPED,
+    });
+  });
+});
+
+describe('reading a reviewed run', () => {
+  it('takes the pin from the post for an item stored without one', async () => {
+    seedReview();
+    post().reviewVersionPinId = 'pin-from-post';
+
+    const result = await world.runs.getTurboRun('run-1', ORG);
+
+    expect(result.items[0]?.versionPinId).toBe('pin-from-post');
+  });
+
+  it('names reviewers only through a live membership of this organization', async () => {
+    const event = (reviewerId?: string) => ({
+      decision: ReviewDecision.APPROVED,
+      reviewedAt: '2026-07-20T08:00:00.000Z',
+      reviewerId,
+    });
+    world.seed('user', { firstName: 'Other', handle: 'o', id: 'outsider' });
+    world.seed('member', {
+      isActive: true,
+      organizationId: OTHER_ORG,
+      userId: 'outsider',
+    });
+    world.seed('user', { handle: 'gone', id: 'gone', isDeleted: true });
+    world.seed('member', {
+      isActive: true,
+      organizationId: ORG,
+      userId: 'gone',
+    });
+    seedReview({
+      reviewEvents: [event(MEMBER), event('outsider'), event('gone'), event()],
+    });
+
+    const result = await world.runs.getTurboRun('run-1', ORG);
 
     expect(
-      artifactReferenceService.createOrReuseVersionPin,
-    ).not.toHaveBeenCalled();
-    expect(postDelegate.updateMany).not.toHaveBeenCalled();
-    expect(turboRunDelegate.updateMany).toHaveBeenCalledWith({
-      data: {
-        items: [
-          expect.objectContaining({
-            reviewDecision: 'approved',
-          }),
-        ],
-      },
-      where: {
-        id: 'run-1',
-        isDeleted: false,
-        organizationId: 'org-1',
-      },
-    });
-    const persistedItems =
-      turboRunDelegate.updateMany.mock.calls[0]?.[0].data.items;
-    expect(persistedItems[0]).not.toHaveProperty('versionPinId');
-  });
-
-  it('hydrates an older run item with the durable Post review pin', async () => {
-    turboRunDelegate.findFirst.mockResolvedValue(
-      createTurboRunRecord([
-        {
-          id: 'item-1',
-          format: ContentFormat.IMAGE,
-          postId: 'post-1',
-          status: TurboRunItemStatus.COMPLETED,
-        },
-      ]),
-    );
-    postDelegate.findMany.mockResolvedValue([
-      {
-        id: 'post-1',
-        reviewVersionPinId: 'pin-from-post',
-      },
-    ]);
-
-    const result = await service.getTurboRun('run-1', 'org-1');
-
-    expect(result.items[0]).toEqual(
-      expect.objectContaining({ versionPinId: 'pin-from-post' }),
-    );
-    expect(postDelegate.findMany).toHaveBeenCalledWith(
+      result.items[0]?.reviewEvents?.map(({ reviewer }) => reviewer),
+    ).toEqual([
       expect.objectContaining({
-        select: expect.objectContaining({ reviewVersionPinId: true }),
+        displayName: 'Ada Lovelace',
+        handle: 'ada',
+        id: MEMBER,
       }),
-    );
-  });
-
-  it('hydrates reviewer identity only through an active organization membership', async () => {
-    turboRunDelegate.findFirst.mockResolvedValue(
-      createTurboRunRecord([
-        {
-          id: 'item-1',
-          format: ContentFormat.IMAGE,
-          reviewEvents: [
-            {
-              decision: 'approved',
-              reviewedAt: '2026-07-20T08:00:00.000Z',
-              reviewerId: 'reviewer-1',
-            },
-            {
-              decision: 'request_changes',
-              reviewedAt: '2026-07-20T08:01:00.000Z',
-              reviewerId: 'cross-org-reviewer',
-            },
-            {
-              decision: 'rejected',
-              reviewedAt: '2026-07-20T08:02:00.000Z',
-              reviewerId: 'deleted-reviewer',
-            },
-            {
-              decision: 'approved',
-              reviewedAt: '2026-07-20T08:03:00.000Z',
-            },
-          ],
-          status: TurboRunItemStatus.COMPLETED,
-        },
-      ]),
-    );
-    memberDelegate.findMany.mockResolvedValue([
-      {
-        organizationId: 'org-1',
-        user: {
-          avatar: 'https://cdn.example.com/reviewer.png',
-          firstName: 'Ada',
-          handle: 'ada',
-          id: 'reviewer-1',
-          isDeleted: false,
-          lastName: 'Lovelace',
-          name: null,
-        },
-      },
-      {
-        organizationId: 'org-2',
-        user: {
-          avatar: null,
-          firstName: 'Other',
-          handle: 'other',
-          id: 'cross-org-reviewer',
-          isDeleted: false,
-          lastName: 'Tenant',
-          name: null,
-        },
-      },
-      {
-        organizationId: 'org-1',
-        user: {
-          avatar: null,
-          firstName: 'Deleted',
-          handle: 'deleted',
-          id: 'deleted-reviewer',
-          isDeleted: true,
-          lastName: 'Reviewer',
-          name: null,
-        },
-      },
-    ]);
-
-    const result = await service.getTurboRun('run-1', 'org-1');
-
-    expect(memberDelegate.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          isActive: true,
-          isDeleted: false,
-          organizationId: { in: ['org-1'] },
-          userId: {
-            in: ['reviewer-1', 'cross-org-reviewer', 'deleted-reviewer'],
-          },
-        },
-      }),
-    );
-    expect(result.items[0]?.reviewEvents).toEqual([
-      expect.objectContaining({
-        reviewer: {
-          avatar: 'https://cdn.example.com/reviewer.png',
-          displayName: 'Ada Lovelace',
-          handle: 'ada',
-          id: 'reviewer-1',
-        },
-        reviewerId: 'reviewer-1',
-      }),
-      expect.objectContaining({
-        reviewer: undefined,
-        reviewerId: 'cross-org-reviewer',
-      }),
-      expect.objectContaining({
-        reviewer: undefined,
-        reviewerId: 'deleted-reviewer',
-      }),
-      expect.objectContaining({
-        reviewer: undefined,
-        reviewerId: undefined,
-      }),
+      undefined,
+      undefined,
+      undefined,
     ]);
   });
 });
 
-it('forwards internal strategy attribution after the idempotency key', async () => {
-  const creation = {
-    createTurboRun: vi.fn().mockResolvedValue({ id: 'turboRun' }),
-  };
-  const facade = new TurboRunService(
-    creation as never,
-    {} as never,
-    {} as never,
-  );
+describe('creating a run for an agent strategy', () => {
   const dto = {
-    brandId: 'brand',
+    brandId: BRAND,
     count: 1,
-    dateRange: { start: '2026-09-24', end: '2026-09-25' },
+    dateRange: { end: '2026-09-25', start: '2026-09-24' },
     platforms: ['instagram'],
   };
-  await facade.createTurboRun(dto, 'owner', 'org', 'idempotency', 'strategy');
-  expect(creation.createTurboRun).toHaveBeenCalledWith(
-    dto,
-    'owner',
-    'org',
-    'idempotency',
-    'strategy',
-  );
+
+  it('stores the strategy and answers a repeated request with the same run', async () => {
+    world.seed('agentStrategy', {
+      brandId: BRAND,
+      id: 'strategy-1',
+      organizationId: ORG,
+    });
+    const create = () =>
+      world.runs.createTurboRun(dto, MEMBER, ORG, 'request-1', 'strategy-1');
+
+    const first = await create();
+    const second = await create();
+
+    expect(second.id).toBe(first.id);
+    expect(world.rows('turboRun')).toEqual([
+      expect.objectContaining({ agentStrategyId: 'strategy-1' }),
+    ]);
+  });
 });

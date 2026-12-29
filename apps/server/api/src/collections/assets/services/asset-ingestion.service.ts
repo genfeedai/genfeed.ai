@@ -143,8 +143,6 @@ export class AssetIngestionService {
         },
       });
 
-      await this.replaceOrganizationLogo(uploadDto, entityData.parentId);
-
       const assetData = await this.assetsService.create(entityData);
 
       this.loggerService.log(`${url} - Asset created successfully`, {
@@ -206,34 +204,11 @@ export class AssetIngestionService {
     }
   }
 
-  /** One logo per organization: the new upload replaces the previous one. */
-  private async replaceOrganizationLogo(
-    uploadDto: CreateAssetDto,
-    parentId: string | undefined,
-  ): Promise<void> {
-    if (
-      uploadDto.category !== AssetCategory.LOGO ||
-      !parentId ||
-      uploadDto.parentType !== AssetParent.ORGANIZATION
-    ) {
-      return;
-    }
-    await this.assetsService.patchAll(
-      {
-        category: AssetCategory.LOGO,
-        parentOrgId: parentId,
-        parentType: AssetParent.ORGANIZATION,
-      },
-      { isDeleted: true },
-    );
-    await this.cacheService.invalidateByTags(['organizations']);
-  }
-
   /**
    * Store the uploaded file for a new asset. When the upload fails the new row
    * is removed, so the slot keeps its current image. Once stored, a brand logo
    * or banner replaces only the kit slot it fills: a brand keeps one live
-   * asset per logo variant or platform slot.
+   * asset per logo variant or platform slot. An organization keeps one logo.
    */
   private async storeUploadInSlot(
     assetId: string,
@@ -287,6 +262,21 @@ export class AssetIngestionService {
         },
         { isDeleted: true },
       );
+    } else if (
+      uploadDto.category === AssetCategory.LOGO &&
+      parentId &&
+      uploadDto.parentType === AssetParent.ORGANIZATION
+    ) {
+      await this.assetsService.patchAll(
+        {
+          category: AssetCategory.LOGO,
+          id: { not: assetId },
+          parentOrgId: parentId,
+          parentType: AssetParent.ORGANIZATION,
+        },
+        { isDeleted: true },
+      );
+      await this.cacheService.invalidateByTags(['organizations']);
     }
   }
 

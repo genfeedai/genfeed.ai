@@ -119,6 +119,15 @@ describe('gf schedule', () => {
     expect(JSON.parse(stdout)).toMatchObject({ id: 'release-1', scheduledAt: date });
   });
 
+  it('exits with the reason when the release to move does not exist', async () => {
+    const run = await runGf(
+      ...['schedule', 'reschedule', 'release-9', '--scheduled-at', '2026-09-01T10:00:00.000Z']
+    );
+
+    expect(run).toMatchObject({ exitCode: 1, stdout: '' });
+    expect(run.stderr).toContain('Not found');
+  });
+
   describe('optimal', () => {
     const optimal = ['schedule', 'optimal', '--platform', 'twitter'];
 

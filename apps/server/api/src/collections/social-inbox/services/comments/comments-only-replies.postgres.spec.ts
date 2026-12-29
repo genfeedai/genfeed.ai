@@ -75,6 +75,18 @@ describe.skipIf(!connectionString)('replies on PostgreSQL', () => {
   const collectedRows = (externalId: string) =>
     client.sourcePost.findMany({ where: { externalId, organizationId } });
 
+  /** The content of every table that holds rows of the organization. */
+  const organizationTables = async () => {
+    const tables = await client.$queryRaw<{ content: string; name: string }[]>`
+      SELECT c.table_name AS name, md5(query_to_xml(format(
+        'SELECT * FROM %I WHERE "organizationId" = %L ORDER BY 1',
+        c.table_name, ${organizationId}::text), true, false, '')::text) AS content
+      FROM information_schema.columns c
+      JOIN information_schema.tables t USING (table_schema, table_name)
+      WHERE c.table_schema = 'public' AND c.column_name = 'organizationId'
+        AND t.table_type = 'BASE TABLE'`;
+    return new Map(tables.map((table) => [table.name, table.content]));
+  };
   const collect = (externalId: string, raw: Record<string, unknown>) =>
     collector.upsertCollectedPosts(source, [
       {
@@ -246,6 +258,60 @@ describe.skipIf(!connectionString)('replies on PostgreSQL', () => {
     expect(await collectedRows(post)).toHaveLength(1);
     expect(await collectedRows(reply)).toEqual([]);
     expect(await commentsOf(reply)).toHaveLength(1);
+  });
+
+  it('sets nothing off: only comments and their threads change', async () => {
+    const [collected, captured, linked, followed] = [
+      nextId(),
+      nextId(),
+      nextId(),
+      nextId(),
+    ];
+    followingFeed = [];
+    await timeline.refresh(scope);
+    const before = await organizationTables();
+
+    await collect(collected, { inReplyToId: 'someone' });
+    await captureReply(captured);
+    await trackLink(linked, {
+      repliedToAuthorId: 'someone',
+      repliedToExternalId: nextId(),
+    });
+    followingFeed = [
+      {
+        authorHandle: 'followed',
+        authorId: 'followed-id',
+        contentType: 'tweet',
+        externalId: followed,
+        platform: 'twitter',
+        publishedAt: '2026-12-01T10:00:00Z',
+        raw: { authorId: 'followed-id', inReplyToId: 'someone' },
+        text: 'from the feed',
+      },
+    ];
+    await timeline.refresh(scope);
+
+    const after = await organizationTables();
+    expect(
+      [...after]
+        .filter(([name, content]) => before.get(name) !== content)
+        .map(([name]) => name)
+        .sort(),
+      // The feed's source keeps when it was last read.
+    ).toEqual(['social_conversations', 'social_messages', 'social_sources']);
+    const comments = await client.socialMessage.findMany({
+      include: { conversation: true },
+      where: {
+        externalMessageId: { in: [collected, captured, linked, followed] },
+        organizationId,
+      },
+    });
+    expect(comments).toHaveLength(4);
+    for (const comment of comments) {
+      expect(comment.conversation.unreadCount).toBe(0);
+      expect(comment.publishedAt).toEqual(new Date('2026-12-01T10:00:00Z'));
+      expect(comment.workflowTriggerStatus).toBeNull();
+    }
   });
 
   describe('captured', () => {

@@ -132,6 +132,31 @@ export class PostGroupsController {
     };
   }
 
+  /**
+   * Checks one release by the rules creation applies, without creating it.
+   * `error` says why it would be refused, or is null (#11425).
+   */
+  @AnyMemberWrite()
+  @Post('validate')
+  @RequiredScopes(ApiKeyScope.POSTS_DRAFT, ApiKeyScope.POSTS_SCHEDULE)
+  @LogMethod({ logEnd: false, logError: true, logStart: true })
+  async validateRelease(
+    @CurrentUser() user: User,
+    @Body() body: { release?: unknown }, // body-validation-audit: ignore - the release goes through parseCreateInput (zod) in the batch service
+  ) {
+    await this.postGroupBatchService.assertBrandAccess(
+      user.organizationId,
+      [body?.release],
+      user.allowedBrandIds,
+    );
+    return {
+      error: await this.postGroupBatchService.validateRelease(
+        user.organizationId,
+        body?.release,
+      ),
+    };
+  }
+
   /** The posts of a batch as a reviewer reads them (#10134). */
   @AnyMemberWrite()
   @Post('batch/preview')

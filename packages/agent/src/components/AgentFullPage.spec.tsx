@@ -366,7 +366,20 @@ describe('AgentFullPage', () => {
       );
     });
 
-    it('keeps the runtime and model of a local CLI thread across a reload', async () => {
+    it.each([
+      ['a thread already in the list', true],
+      ['a thread not listed yet', false],
+    ])('shows the stored runtime and model of %s', async (_, isListed) => {
+      if (isListed) {
+        store().upsertThread({
+          contextVersion: 1,
+          createdAt: AT,
+          id: 'thread-1',
+          status: AgentThreadStatus.ACTIVE,
+          title: 'Listed chat',
+          updatedAt: AT,
+        });
+      }
       server.store('thread-1', [], {
         requestedModel: 'opus',
         runtimeKey: 'local/claude-cli',

@@ -567,13 +567,24 @@ describe('PostFollowUpDeliveryService', () => {
   });
 
   it('holds an X follow-up when the wallet cannot pay for it', async () => {
-    const { followUp, publishFollowUp, service, xBilling } = setup({});
-    xBilling.checkCanPublish.mockResolvedValue({
-      code: 'x_posting_insufficient_credits',
-      isRetryable: false,
-      message: 'Add credits to post on X.',
-      platform: CredentialPlatform.TWITTER,
+    const { followUp, publishFollowUp, service, xBilling } = setup({
+      followUp: createFollowUp({
+        action: PostFollowUpAction.QUOTE,
+        commentary: 'More on this',
+      }),
     });
+    // The wallet covers a plain repost, not one with a comment.
+    xBilling.checkCanPublish.mockImplementation(
+      async ({ texts }: { texts: string[] }) =>
+        texts.includes('More on this')
+          ? {
+              code: 'x_posting_insufficient_credits',
+              isRetryable: false,
+              message: 'Add credits to post on X.',
+              platform: CredentialPlatform.TWITTER,
+            }
+          : null,
+    );
 
     await service.deliverDueFollowUps();
 

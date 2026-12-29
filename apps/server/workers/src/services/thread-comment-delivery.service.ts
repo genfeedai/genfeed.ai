@@ -317,6 +317,8 @@ export class ThreadCommentDeliveryService {
         return;
       }
 
+      if (await this.failUnpaidComment(platform, parent, child, url)) continue;
+
       try {
         const trackedChildren = await this.linkShortener.shortenThreadChildren(
           [child],
@@ -347,6 +349,25 @@ export class ThreadCommentDeliveryService {
         return;
       }
     }
+  }
+
+  /** Fails a comment the wallet cannot pay for, with the reason its owner reads. */
+  private async failUnpaidComment(
+    platform: string,
+    parent: ThreadCommentParent,
+    child: ThreadCommentChild,
+    url: string,
+  ): Promise<boolean> {
+    const refusal = await this.xBilling.checkCanPublish({
+      organizationId: parent.organizationId,
+      platform,
+      postId: child.id,
+      texts: [child.description],
+      url,
+    });
+    if (!refusal) return false;
+    await this.failChildren([child], refusal.message, url, refusal.code);
+    return true;
   }
 
   private async loadChannel(
@@ -459,6 +480,7 @@ export class ThreadCommentDeliveryService {
     children: ThreadCommentChild[],
     reason: string,
     url: string,
+    code = 'thread_comment_failed',
   ): Promise<void> {
     this.logger.error(`${url} failing comments`, {
       childCount: children.length,
@@ -469,7 +491,7 @@ export class ThreadCommentDeliveryService {
       await this.prisma.post.updateMany({
         data: {
           targetError: toPrismaJson(
-            createChannelTargetError('thread_comment_failed', reason, false),
+            createChannelTargetError(code, reason, false),
           ),
           targetExecutionState: TargetExecutionState.FAILED,
         },

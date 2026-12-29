@@ -122,7 +122,7 @@ notification, workflow or credit charge.
 2. **Copy.** Hosted: run the workflow "Seed hosted SaaS" with `legacy-replies-copy`, first
    without and then with `live`. Each reply commits its comment and its pointer together, so
    an interrupted run is finished by running it again. Repeat it until a dry run reports
-   `copied=0` and `failed=0`. Self-hosted: every start does this.
+   `nothing left`, or only replies it leaves where they are. Self-hosted: every start does this.
 3. **Hide.** `legacy-replies-hide`, first without and then with `live`. It soft-deletes only
    originals whose comment exists, and refuses while a reply is left to copy.
 

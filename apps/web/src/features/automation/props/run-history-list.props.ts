@@ -6,12 +6,17 @@ import type { TableSortDirection } from '@genfeedai/props/ui/display/table.props
 
 export interface RunHistoryListProps {
   executions: IWorkflowExecution[];
-  pageTotals: IPageTotals;
+  /** Needed with `isPaginated`. */
+  pageTotals?: IPageTotals;
   isLoading: boolean;
+  /** For a narrow place: name, when and status, and the whole row opens the run. */
+  isCompact?: boolean;
+  /** Runs that are going on now first, under their own heading. */
+  isGrouped?: boolean;
   /** Render URL-driven server pagination under the table. */
   isPaginated?: boolean;
-  /** Heading above the table. Leave it out when the section already has one. */
-  label?: string;
+  /** Offers to cancel a run that is going on. */
+  onCancel?: (id: string) => void;
   onClearFilter?: () => void;
   /** Server-side sort (paginated lists): only status, duration and started sort. */
   onSortChange?: (key: string, direction: TableSortDirection) => void;

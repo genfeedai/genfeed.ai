@@ -44,6 +44,10 @@ const TABLES = {
     emailClick: {
       message: { from: 'messageId', table: 'emailMessage', to: 'id' },
     },
+    ingredient: {
+      brand: { from: 'brandId', table: 'brand', to: 'id' },
+      organization: { from: 'organizationId', table: 'organization', to: 'id' },
+    },
     notificationDelivery: {
       emailMessage: { from: 'id', table: 'emailMessage', to: 'deliveryId' },
       event: { from: 'eventId', table: 'notificationEvent', to: 'id' },
@@ -65,6 +69,7 @@ const TABLES = {
       { columns: ['providerMessageId'] },
     ],
     emailProviderEvent: ['id'],
+    emailSignalCheckpoint: ['organizationId', 'stream'],
     emailSuppression: ['recipientHash'],
     notificationDelivery: ['idempotencyKey'],
     notificationEvent: ['deduplicationKey'],
@@ -217,6 +222,7 @@ export function createEmailWorld() {
     lifecycle: () => table('lifecycleEmailDelivery')[0],
     logger,
     message,
+    prisma,
     queue,
     queueEmail,
     /** Posts a provider receipt as the signed webhook does. */

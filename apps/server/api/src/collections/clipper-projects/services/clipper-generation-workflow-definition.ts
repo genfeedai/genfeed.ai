@@ -32,6 +32,10 @@ const HOOK_REVIEW_CONDITION_NODE_ID = 'hook-review-required';
  * The hook gate shared by the clip generation and clip factory workflows:
  * `generate-hook` feeds an optional review before `generate-remaining` runs.
  * The condition sits at `conditionY` and the review gate 160px below it.
+ *
+ * The review's only input is the condition's `true` branch. A second edge into
+ * it, such as one from `generate-hook`, keeps it reachable on `false` and
+ * parks a run without a hook on an empty review.
  */
 export function buildClipperHookGate(conditionY: number): {
   edges: WorkflowEdge[];
@@ -88,12 +92,6 @@ export function buildClipperHookGate(conditionY: number): {
       sourceHandle: 'true',
       target: reviewNode.id,
       targetHandle: 'condition',
-    },
-    {
-      id: 'hook-to-review',
-      source: 'generate-hook',
-      target: reviewNode.id,
-      targetHandle: 'media',
     },
     {
       id: 'condition-to-remaining',

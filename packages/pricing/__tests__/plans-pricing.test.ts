@@ -431,13 +431,13 @@ describe('pricing constants', () => {
   });
 
   it('prices the public FLUX.3 image from the reviewed rates, not a flat 50', () => {
-    // $0.024, $0.05 and $0.3035 per image at the 1.5 margin.
-    expect(flux3ImageCredits('1k')).toBe(4);
-    expect(flux3ImageCredits('2k')).toBe(8);
-    expect(flux3ImageCredits('4k')).toBe(46);
+    // $0.048, $0.10 and $0.607 per image at the 1.5 margin.
+    expect(flux3ImageCredits('1k')).toBe(8);
+    expect(flux3ImageCredits('2k')).toBe(15);
+    expect(flux3ImageCredits('4k')).toBe(92);
     expect(IMAGE_CREDIT_COSTS).toEqual({
-      image1kTo2k: { maxCredits: 8, minCredits: 4 },
-      image4k: 46,
+      image1kTo2k: { maxCredits: 15, minCredits: 8 },
+      image4k: 92,
     });
   });
 

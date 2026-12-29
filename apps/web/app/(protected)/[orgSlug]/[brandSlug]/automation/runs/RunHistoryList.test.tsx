@@ -3,10 +3,13 @@ import { EMPTY_PAGE_TOTALS } from '@genfeedai/contracts/constants';
 import type { IWorkflowExecution } from '@genfeedai/contracts/interfaces';
 import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import RunHistoryList from './RunHistoryList';
 
 interface MockTableProps {
+  hideHeader?: boolean;
+  renderRowActions?: (item: IWorkflowExecution) => React.ReactNode;
   columns: Array<{
     key: string;
     render?: (item: IWorkflowExecution) => React.ReactNode;
@@ -33,6 +36,10 @@ vi.mock('next-intl', async () => {
   );
   return { useTranslations: translateFromCatalog };
 });
+
+vi.mock('@/hooks/media/use-ingredients-by-id', () => ({
+  useIngredientsById: () => new Map(),
+}));
 
 vi.mock('@/features/workflows/components/run-inspector/RunInspector', () => ({
   default: ({ label, runId }: { label: string; runId: string }) => (
@@ -190,5 +197,35 @@ describe('RunHistoryList', () => {
 
     render(<div data-testid="status">{column?.render?.(asked)}</div>);
     expect(screen.getByTestId('status')).toHaveTextContent(label);
+  });
+
+  it('opens the run from anywhere on a compact row and cancels only a run in progress', async () => {
+    const onCancel = vi.fn();
+    const running = {
+      ...execution,
+      id: 'run-2',
+      status: WorkflowExecutionStatus.RUNNING,
+    };
+    render(
+      <RunHistoryList
+        executions={[running, execution]}
+        isCompact
+        isLoading={false}
+        onCancel={onCancel}
+      />,
+    );
+    const table = tableProps.current;
+
+    expect(table?.columns.map(({ key }) => key)).toEqual(['label', 'status']);
+    expect(table?.hideHeader).toBe(true);
+    // Without a side panel the table makes the whole row the link.
+    expect(table?.rowSidebar).toBeUndefined();
+    expect(table?.getRowLink?.(running).href).toBe(
+      '/acme/demo/automation/runs/run-2',
+    );
+    expect(table?.renderRowActions?.(execution)).toBeNull();
+    render(<div>{table?.renderRowActions?.(running)}</div>);
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel.mock.calls).toEqual([['run-2']]);
   });
 });
