@@ -211,7 +211,7 @@ describe('/models/[slug] page', () => {
     const prices = screen.getByRole('table', { name: 'Price in credits' });
     expect(
       [...prices.querySelectorAll('tbody tr')].map((row) => row.textContent),
-    ).toEqual(['720p12.5 credits/s', '1080p31 credits/s']);
+    ).toEqual(['720p12.5 credits/second', '1080p31 credits/second']);
     // No provider price, discount or margin next to the credit price.
     expect(container.textContent).not.toMatch(
       /\$\s?\d|\d\s?%|promo|margin|markup|provider (rate|spread)/i,

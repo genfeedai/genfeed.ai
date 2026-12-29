@@ -16,7 +16,7 @@ describe('creditRateLines', () => {
 
   it('keeps the fraction of a price per second, because the total is rounded', () => {
     expect(print(10.5, 'second', { audio: true, resolution: '720p' })).toBe(
-      'audio: true · resolution: 720p: 10.5 credits/s',
+      'audio: true · resolution: 720p: 10.5 credits/second',
     );
   });
 

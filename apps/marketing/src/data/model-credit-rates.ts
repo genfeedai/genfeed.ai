@@ -1,14 +1,6 @@
 import type { PublicModelCreditRate } from '@genfeedai/contracts/interfaces';
 import { creditsForUnits } from '@genfeedai/pricing';
 
-const UNIT_LABELS: Record<string, string> = {
-  frame: 'frame',
-  megapixel: 'MP',
-  output: 'output',
-  request: 'run',
-  second: 's',
-};
-
 /** A character costs a tiny part of a credit, so its price is per 1,000. */
 const CHARACTERS_QUOTED = 1_000;
 
@@ -24,8 +16,14 @@ export interface CreditRateLine {
   key: string;
   /** "1080p", "audio: true · resolution: 1080p", or "Standard". */
   setting: string;
-  /** "output", "s", "1,000 characters". */
+  /** "output", "second", "1,000 characters". */
   unit: string;
+}
+
+function unitLabel(unit: string): string {
+  if (unit === 'character')
+    return `${creditFormat.format(CHARACTERS_QUOTED)} characters`;
+  return unit === 'request' ? 'run' : unit;
 }
 
 function settingLabel(when: PublicModelCreditRate['when']): string {
@@ -59,10 +57,7 @@ export function creditRateLines(
       credits: `${creditFormat.format(amount)} credits`,
       key: `${rate.unit}|${setting}`,
       setting,
-      unit:
-        rate.unit === 'character'
-          ? `${creditFormat.format(CHARACTERS_QUOTED)} characters`
-          : (UNIT_LABELS[rate.unit] ?? rate.unit),
+      unit: unitLabel(rate.unit),
     };
   });
 }
