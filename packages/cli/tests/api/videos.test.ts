@@ -25,6 +25,35 @@ describe('api/videos', () => {
   });
 
   describe('createVideo', () => {
+    it.each([
+      [undefined, undefined, 5, '768P'],
+      [8, '2K', 8, '2K'],
+    ] as const)(
+      'uses the inexpensive H3 settings only for omitted values (%s, %s)',
+      async (duration, resolution, expectedDuration, expectedResolution) => {
+        mockFetch.mockResolvedValue({
+          data: { attributes: { model: 'minimax/h3' }, id: 'vid', type: 'videos' },
+        });
+        await createVideo({
+          brandId: 'brand',
+          duration,
+          model: 'minimax/h3',
+          resolution,
+          text: 'Sky',
+        });
+        expect(mockFetch).toHaveBeenCalledWith('/videos', {
+          body: {
+            brandId: 'brand',
+            duration: expectedDuration,
+            model: 'minimax/h3',
+            resolution: expectedResolution,
+            text: 'Sky',
+          },
+          method: 'POST',
+        });
+      }
+    );
+
     it('sends POST and flattens JSON:API response', async () => {
       mockFetch.mockResolvedValue({
         data: {

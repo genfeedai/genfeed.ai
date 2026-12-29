@@ -40,6 +40,7 @@ import {
   readOrganizationBrand,
   readOrganizationCreditLedger,
   readOrganizationsReport,
+  readOutputQuality,
   readPricingReport,
   readPublishPipeline,
   readSystemBrand,
@@ -509,6 +510,59 @@ async function runPublishPipeline(options: {
   print(formatLabel('With a schedule date', String(review.withScheduleDate)));
   print(formatLabel('Without a schedule date', String(review.withoutScheduleDate)));
   print(formatLabel('Overdue, not published', String(review.overdue)));
+}
+
+function formatShare(share: number | null): string {
+  return share === null ? 'n/a' : `${Math.round(share * 1000) / 10}%`;
+}
+
+async function runOutputQuality(options: { days: number; isJson: boolean }): Promise<void> {
+  const report = await readOutputQuality(options.days);
+  if (options.isJson) {
+    printJson(report);
+    return;
+  }
+
+  print(formatHeader(`Output quality by week, last ${report.windowDays} days\n`));
+  print(formatHeader('Text, approved without edits\n'));
+  for (const week of report.text) {
+    print(
+      formatLabel(
+        week.weekStart,
+        `${formatShare(week.approvedUneditedShare)} (${week.approvedUnedited} of ${
+          week.approvedComparable
+        }), ${week.approved} approved of ${week.reviewed} reviewed`
+      )
+    );
+  }
+  print(formatHeader('\nFiles\n'));
+  for (const week of report.media) {
+    print(
+      formatLabel(
+        `${week.weekStart} ${week.category}`,
+        `${week.generated} made, ${formatShare(week.remadeShare)} made again, ${formatShare(
+          week.failedShare
+        )} of ${week.checked} checked failed, ${formatShare(
+          week.failedThenApprovedShare
+        )} of those approved anyway`
+      )
+    );
+  }
+  print(formatHeader('\nFailed checks\n'));
+  for (const reason of report.failureReasons) {
+    print(formatLabel(`${reason.category} ${reason.check}`, String(reason.files)));
+  }
+  print(formatHeader('\nCredits per approved post\n'));
+  for (const week of report.credits) {
+    print(
+      formatLabel(
+        week.weekStart,
+        `${week.creditsPerApprovedPost ?? 'n/a'} (${week.creditsUsed} credits, ${
+          week.approvedPosts
+        } posts)`
+      )
+    );
+  }
 }
 
 async function runHarnessActivation(options: {
@@ -1177,6 +1231,25 @@ export const adminCommand = new Command('admin')
             isAnyDecision: options.anyDecision === true,
             isJson: wantsJson(command),
           });
+        } catch (error) {
+          handleError(error);
+        }
+      })
+  )
+  .addCommand(
+    new Command('output-quality')
+      .description(
+        'Show how often results are approved without edits, made again, or failed by the automatic check'
+      )
+      .option('--days <days>', 'How many days back to include (1-90)', '28')
+      .option('--json', 'Output as JSON')
+      .action(async (options: { days: string }, command: Command) => {
+        try {
+          const days = Number.parseInt(options.days, 10);
+          if (!Number.isInteger(days) || days < 1 || days > 90) {
+            throw new GenfeedError('--days must be a whole number from 1 to 90');
+          }
+          await runOutputQuality({ days, isJson: wantsJson(command) });
         } catch (error) {
           handleError(error);
         }
