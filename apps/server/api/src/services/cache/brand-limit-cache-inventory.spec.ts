@@ -38,6 +38,7 @@ const GUARDED = [
  * unless the call names the brand the value belongs to, or says it holds none.
  */
 const READ_THROUGH = [
+  'collections/ingredients/services/ingredient-performance.service.ts',
   'collections/personas/services/character-image-inspection.service.ts',
   'collections/posts/services/post-draft-generation.service.ts',
   'services/agent-context-assembly/agent-context-assembly.service.ts',

@@ -237,7 +237,7 @@ export class IngredientPerformanceService {
         }
         return [...assets.values()];
       },
-      { ttl: WINNING_ASSETS_TTL_SECONDS },
+      { brandId, ttl: WINNING_ASSETS_TTL_SECONDS },
     );
   }
 }
