@@ -254,7 +254,7 @@ export class AgentImportedSourceIngestService {
                     ? IngredientCategory.AUDIO
                     : IngredientCategory.VIDEO,
               origin: IngredientOrigin.IMPORTED,
-              scope: AssetScope.USER,
+              scope: AssetScope.BRAND,
               status: IngredientStatus.PROCESSING,
               version: 1,
               isDeleted: false,

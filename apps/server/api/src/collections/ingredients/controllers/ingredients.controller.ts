@@ -12,12 +12,14 @@ import { IngredientGenerationCancellationService } from '@api/collections/ingred
 import { IngredientReviewStateService } from '@api/collections/ingredients/services/ingredient-review-state.service';
 import { IngredientStackService } from '@api/collections/ingredients/services/ingredient-stack.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { toAssetManager } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import { patchIngredientWithStatusEdge } from '@api/collections/ingredients/utils/ingredient-status-transition.util';
 import {
   libraryBrandWhere,
   libraryCacheIdentity,
   resolveLibraryBrand,
 } from '@api/collections/ingredients/utils/library-brand-scope.util';
+import { buildVisibleMediaFilter } from '@api/collections/ingredients/utils/media-sharing.util';
 import { AssetAccessGuard } from '@api/guards/asset-access.guard';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
@@ -76,6 +78,9 @@ import { ApiOperation, ApiResponse } from '@nestjs/swagger';
 import type { Request } from 'express';
 
 const INGREDIENTS_PATH_SUFFIX_PATTERN = /\/ingredients\/?$/;
+
+/** Update fields that take an asset away from, or open it to, others. */
+const MANAGED_INGREDIENT_FIELDS = ['folderId', 'isDeleted', 'scope'] as const;
 
 @AutoSwagger()
 @Controller('ingredients')
@@ -210,6 +215,10 @@ export class IngredientsController {
             ? []
             : [{ organizationId: tenant.organizationId }]),
           libraryBrandWhere(brandId),
+          // A platform admin reading another tenant sees every tile.
+          isAllOrganizations || tenant.isOrganizationOverride
+            ? {}
+            : buildVisibleMediaFilter(user),
           categoryFilter,
           // A selected shelf owns the status axis outright.
           LibraryShelfUtil.buildShelfFilter(query.shelf),
@@ -317,7 +326,10 @@ export class IngredientsController {
 
     return this.ingredientsService.getLibrarySummary(tenant.organizationId, {
       ...brandFilter,
-      AND: [IngredientFilterUtil.buildStoryboardStillExclusion()],
+      AND: [
+        IngredientFilterUtil.buildStoryboardStillExclusion(),
+        tenant.isOrganizationOverride ? {} : buildVisibleMediaFilter(user),
+      ],
     });
   }
 
@@ -420,6 +432,28 @@ export class IngredientsController {
       (ingredient.brandId && ingredient.brandId.toString() !== user.brandId)
     ) {
       return returnNotFound(this.constructorName, ingredientId);
+    }
+
+    // Deleting, filing or re-sharing takes a shared asset away from the brand,
+    // so these stay with its creator or an admin; the rest is open to the team.
+    const isManaging = MANAGED_INGREDIENT_FIELDS.some(
+      (field) =>
+        processedDto[field] !== undefined &&
+        processedDto[field] !== ingredient[field],
+    );
+    if (
+      isManaging &&
+      !(
+        await this.ingredientsService.findManageableIds(
+          user.organizationId,
+          [ingredient],
+          toAssetManager(user),
+        )
+      ).has(ingredient.id)
+    ) {
+      throw new ForbiddenException(
+        'Only the person who added this asset or an admin can delete it, move it or change who can see it',
+      );
     }
 
     if (

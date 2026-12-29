@@ -19,16 +19,19 @@ import {
   preserveIngredientGenerationEntry,
   stampIngredientGenerationEntry,
 } from '@api/collections/ingredients/utils/ingredient-generation-entry.util';
+import {
+  type AssetManager,
+  findManageableAssetIds,
+} from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import { ingredientPopulationForContext } from '@api/collections/ingredients/utils/ingredient-population.util';
-import { canEditAssetTags } from '@api/collections/ingredients/utils/ingredient-tag-edit-access.util';
 import {
   buildLibraryAssetWhere,
   buildTrashStateWhere,
-  type LibraryAssetEditor,
   type LibraryAssetListParams,
-  partitionEditableAssetIds,
+  partitionAssetIds,
   type ScopedLibraryAssetIds,
 } from '@api/collections/ingredients/utils/library-asset-listing.util';
+import { resolveDefaultMediaScope } from '@api/collections/ingredients/utils/media-sharing.util';
 import { updateIngredientTarget } from '@api/collections/ingredients/utils/update-ingredient-target.util';
 import { AssetGateService } from '@api/collections/organization-settings/services/asset-gate.service';
 import { PersonaReferencesService } from '@api/collections/personas/services/persona-references.service';
@@ -48,6 +51,7 @@ import {
 } from '@api/shared/services/base/base.service';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import {
+  type AssetScope,
   FleetReviewStatus,
   type IngredientCategory,
   IngredientStatus,
@@ -187,6 +191,7 @@ export class IngredientsService extends BaseService<
     const result = await super.create(
       toIngredientCreateData({
         ...createDto,
+        scope: createDto.scope ?? (await this.resolveNewMediaScope(createDto)),
         providerData: stampIngredientGenerationEntry(
           createDto.origin,
           createDto.providerData,
@@ -208,6 +213,26 @@ export class IngredientsService extends BaseService<
     }
 
     return result;
+  }
+
+  /** The access of new media nobody chose one for; a version follows its parent. */
+  private async resolveNewMediaScope(
+    createDto: IngredientServerCreate,
+  ): Promise<AssetScope | undefined> {
+    const { brandId, category, organizationId, parentId } = createDto;
+    const scope = resolveDefaultMediaScope({ brandId, category });
+    if (!scope || !parentId || !organizationId) {
+      return scope;
+    }
+    const parent = await this.prisma.ingredient.findFirst({
+      select: { scope: true },
+      where: scopedWhere(organizationId, { id: parentId }),
+    });
+    return resolveDefaultMediaScope({
+      brandId,
+      category,
+      parentScope: parent?.scope,
+    });
   }
 
   /**
@@ -597,16 +622,17 @@ export class IngredientsService extends BaseService<
   }
 
   /**
-   * Soft-delete one live ingredient the caller may edit.
+   * Soft-delete one live ingredient the caller may manage: its creator, or an
+   * organization admin for media the brand shares.
    *
-   * Missing, already-deleted, other-organization, and non-editable rows return
+   * Missing, already-deleted, other-organization, and unmanageable rows return
    * null. The route maps that to 404 so those cases are not distinguishable.
    * The write repeats the organization and live-row predicates.
    */
   async softDeleteOneScoped(params: {
     id: string;
     organizationId: string;
-    editor: LibraryAssetEditor;
+    editor: AssetManager;
   }): Promise<IngredientDocument | null> {
     const { id, organizationId, editor } = params;
 
@@ -619,13 +645,13 @@ export class IngredientsService extends BaseService<
       where: scopedWhere(organizationId, { id }),
     });
 
-    if (
-      !existing ||
-      !canEditAssetTags(existing, {
-        brandId: editor.brandId,
-        userIds: [editor.userId],
-      })
-    ) {
+    const manageableIds = await findManageableAssetIds(
+      this.prisma,
+      organizationId,
+      existing ? [existing] : [],
+      editor,
+    );
+    if (!manageableIds.has(id)) {
       return null;
     }
 
@@ -639,11 +665,20 @@ export class IngredientsService extends BaseService<
     return deleted;
   }
 
+  /** Which of these assets of the organization the member may delete, move or re-share. */
+  findManageableIds(
+    organizationId: string,
+    assets: Parameters<typeof findManageableAssetIds>[2],
+    manager: AssetManager,
+  ): Promise<Set<string>> {
+    return findManageableAssetIds(this.prisma, organizationId, assets, manager);
+  }
+
   /**
    * Soft-delete a caller-supplied id list in two queries.
    *
-   * Both queries require the active organization and live rows. The existing
-   * asset edit rule selects owned, same-brand, or organization-shared rows;
+   * Both queries require the active organization and live rows. A member trashes
+   * their own assets, an admin also what the brand or organization shares;
    * inaccessible, missing, and already-deleted ids are reported as failed.
    */
   async bulkSoftDeleteScoped(
@@ -674,7 +709,7 @@ export class IngredientsService extends BaseService<
   /**
    * Bring trashed assets back, like {@link bulkSoftDeleteScoped}: only trashed
    * rows whose files the trash purge has not removed qualify, under the same
-   * edit rule. Live, purged, missing and inaccessible ids are reported failed.
+   * rule. Live, purged, missing and inaccessible ids are reported failed.
    */
   async bulkRestoreScoped(
     params: ScopedLibraryAssetIds,
@@ -702,11 +737,13 @@ export class IngredientsService extends BaseService<
       }),
     });
 
-    const { changed, failed, permittedIds } = partitionEditableAssetIds(
-      ids,
+    const permittedIds = await findManageableAssetIds(
+      this.prisma,
+      organizationId,
       permitted,
       editor,
     );
+    const { changed, failed } = partitionAssetIds(ids, permittedIds);
 
     if (permittedIds.size > 0) {
       // The scope predicate is repeated on the write, not just the read: it

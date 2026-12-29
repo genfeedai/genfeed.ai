@@ -374,7 +374,7 @@ describe('database-only character discovery', () => {
         organizationId: 'org',
         brandId: 'brand',
         isDeleted: false,
-        scope: 'USER',
+        scope: { in: ['USER', 'BRAND'] },
         id: { in: ['video-1', 'img-a'] },
         category: { in: ['IMAGE', 'VIDEO'] },
         status: { in: ['UPLOADED', 'GENERATED', 'VALIDATED'] },

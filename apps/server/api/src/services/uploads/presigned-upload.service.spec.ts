@@ -208,7 +208,6 @@ describe('PresignedUploadService', () => {
           extension: 'JPEG',
           label: body.filename,
           origin: IngredientOrigin.UPLOADED,
-          scope: AssetScope.USER,
           status: IngredientStatus.PROCESSING,
         },
       );

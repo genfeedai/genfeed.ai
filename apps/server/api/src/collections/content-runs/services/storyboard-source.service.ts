@@ -1,5 +1,6 @@
 import { BrandRemixRunPlanningService } from '@api/collections/content-runs/services/brand-remix-run-planning.service';
 import { BrandRemixSceneSourceService } from '@api/collections/content-runs/services/brand-remix-scene-source.service';
+import { BRAND_WORK_SCOPES } from '@api/collections/ingredients/utils/media-sharing.util';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
@@ -104,7 +105,7 @@ export class StoryboardSourceService {
         brandId,
         id: assetId,
         category: 'IMAGE' as const,
-        scope: 'USER' as const,
+        scope: { in: BRAND_WORK_SCOPES },
         status: {
           in: ['UPLOADED' as const, 'GENERATED' as const, 'VALIDATED' as const],
         },

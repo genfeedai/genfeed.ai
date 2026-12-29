@@ -11,7 +11,6 @@ import { FilesClientService } from '@api/services/files-microservice/client/file
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
-  AssetScope,
   categoryToPlural,
   FileInputType,
   IngredientCategory,
@@ -130,7 +129,6 @@ export class BrandRemixSourceMediaService {
           extension: category === IngredientCategory.VIDEO ? 'mp4' : 'jpg',
           label: remixTruncate(input.source.snapshot.title, 96),
           organizationId: input.organizationId,
-          scope: AssetScope.USER,
           sourceActionId,
           status: IngredientStatus.PROCESSING,
           userId: input.userId,

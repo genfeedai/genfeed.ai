@@ -17,6 +17,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { IngredientsOperationsController } from '@api/collections/ingredients/controllers/ingredients-operations.controller';
 import { BulkDeleteIngredientsDto } from '@api/collections/ingredients/dto/bulk-delete-ingredients.dto';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { toAssetManager } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -366,7 +367,7 @@ describe('IngredientsOperationsController', () => {
       expect(
         mockServices.ingredientsService.softDeleteOneScoped,
       ).toHaveBeenCalledWith({
-        editor: { brandId, userId },
+        editor: toAssetManager(mockUser),
         id: ingredientId,
         organizationId,
       });
@@ -412,7 +413,7 @@ describe('IngredientsOperationsController', () => {
       ).toHaveBeenCalledWith({
         ids: bulkDeleteDto.ids,
         organizationId,
-        editor: { brandId, userId },
+        editor: toAssetManager(mockUser),
       });
       expect(mockServices.ingredientsService.findOne).not.toHaveBeenCalled();
       expect(result.deleted).toEqual(bulkDeleteDto.ids);

@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { BulkRestoreIngredientsDto } from '@api/collections/ingredients/dto/bulk-restore-ingredients.dto';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { toAssetManager } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
@@ -45,7 +46,7 @@ export class IngredientsRestoreController {
       await this.ingredientsService.bulkRestoreScoped({
         ids: bulkRestoreDto.ids,
         organizationId: user.organizationId.toString(),
-        editor: { brandId: user.brandId, userId: user.userId },
+        editor: toAssetManager(user),
       });
 
     if (restored.length > 0) {

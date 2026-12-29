@@ -117,12 +117,12 @@ describe('BrandRemixSourceMediaService', () => {
       category: IngredientCategory.VIDEO,
       organizationId: 'org-1',
       origin: IngredientOrigin.IMPORTED,
-      scope: 'USER',
       sourceActionId: 'remix-source:brand-1:saved_ad:saved-ad-1',
       status: IngredientStatus.PROCESSING,
       userId: 'user-1',
     });
     expect(created).not.toHaveProperty('generationSource');
+    expect(created).not.toHaveProperty('scope');
     expect(files.uploadToS3).toHaveBeenCalledWith('ing-1', 'videos', {
       type: FileInputType.URL,
       url: 'https://cdn.example/ad.mp4?token=keep-me',

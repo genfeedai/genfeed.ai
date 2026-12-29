@@ -1,4 +1,5 @@
 import { BetterAuthGuard } from '@api/auth/better-auth/guards/better-auth.guard';
+import { toAssetManager } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import { CrunVideoGenerationService } from '@api/collections/videos/services/crun-video-generation.service';
@@ -1449,7 +1450,7 @@ describe('VideosController', () => {
       videosService.findOne.mockResolvedValue(
         mockVideo as unknown as IngredientDocument,
       );
-      videosService.remove.mockResolvedValue(
+      videosService.softDeleteOneScoped.mockResolvedValue(
         mockVideo as unknown as IngredientDocument,
       );
 
@@ -1465,7 +1466,11 @@ describe('VideosController', () => {
         category: 'VIDEO',
         isDeleted: false,
       });
-      expect(videosService.remove).toHaveBeenCalledWith(mockVideoId.toString());
+      expect(videosService.softDeleteOneScoped).toHaveBeenCalledWith({
+        editor: toAssetManager(mockUser),
+        id: mockVideoId.toString(),
+        organizationId: mockUser.organizationId,
+      });
       expect(metadataService.removeByIngredient).toHaveBeenCalledWith(
         mockVideoId.toString(),
         mockUser.organizationId,
@@ -1479,14 +1484,14 @@ describe('VideosController', () => {
       await expect(
         controller.remove(mockRequest, mockVideoId.toString(), mockUser),
       ).rejects.toThrow(HttpException);
-      expect(videosService.remove).not.toHaveBeenCalled();
+      expect(videosService.softDeleteOneScoped).not.toHaveBeenCalled();
     });
 
     it('should return 404 when remove returns null', async () => {
       videosService.findOne.mockResolvedValue(
         mockVideo as unknown as IngredientDocument,
       );
-      videosService.remove.mockResolvedValue(null);
+      videosService.softDeleteOneScoped.mockResolvedValue(null);
 
       await expect(
         controller.remove(mockRequest, mockVideoId.toString(), mockUser),
@@ -1497,7 +1502,7 @@ describe('VideosController', () => {
       videosService.findOne.mockResolvedValue(
         mockVideo as unknown as IngredientDocument,
       );
-      videosService.remove.mockResolvedValue(null);
+      videosService.softDeleteOneScoped.mockResolvedValue(null);
 
       await expect(
         controller.remove(mockRequest, mockVideoId.toString(), mockUser),

@@ -2129,5 +2129,15 @@
     "voices": "{count, plural, one {voice} other {voices}}",
     "winners": "{count, plural, one {winner} other {winners}}",
     "workflows": "{count, plural, one {workflow} other {workflows}}"
+  },
+  "mediaAccess": {
+    "failed": "Could not change who can see this. Try again.",
+    "label": "Who can see this",
+    "options": {
+      "BRAND": "Everyone on this brand",
+      "ORGANIZATION": "Everyone in the organization",
+      "PUBLIC": "Anyone",
+      "USER": "Only me"
+    }
   }
 }

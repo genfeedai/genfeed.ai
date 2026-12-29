@@ -2,6 +2,7 @@ import { UserSetupService } from '@api/collections/users/services/user-setup.ser
 import { equalsIgnoringCase } from '@api/helpers/utils/like-pattern/like-pattern.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  AssetScope,
   IngredientCategory,
   IngredientOrigin,
   IngredientStatus,
@@ -188,6 +189,7 @@ export class EventLibraryImportService {
                 organization: { connect: { id: organizationId } },
                 origin: IngredientOrigin.GENERATED,
                 s3Key: image.storageKey,
+                scope: AssetScope.BRAND,
                 status: IngredientStatus.GENERATED,
                 user: { connect: { id: userId } },
               },

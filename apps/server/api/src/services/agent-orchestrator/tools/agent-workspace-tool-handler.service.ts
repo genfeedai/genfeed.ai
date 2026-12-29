@@ -354,6 +354,7 @@ export class AgentWorkspaceToolHandler {
       ...(tagIds
         ? { tagFilter: IngredientFilterUtil.buildTagFilter(tagIds, tagMatch) }
         : {}),
+      viewerId: ctx.userId,
     });
 
     return {

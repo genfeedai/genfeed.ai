@@ -235,7 +235,18 @@ describe('typed asset Storyboard entry', () => {
     expect(mocks.notify).not.toHaveBeenCalled();
   });
 
-  it('refuses foreign, deleted, non-user, unfinished and non-media assets without creating', async () => {
+  it('opens a storyboard from a colleague’s shared asset', async () => {
+    const { result } = renderHook(useStoryboardEntry);
+    await act(async () =>
+      result.current.createFromAsset({
+        ...asset('shared'),
+        scope: AssetScope.BRAND,
+      }),
+    );
+    expect(mocks.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses foreign, deleted, public, unfinished and non-media assets without creating', async () => {
     const selected = asset('invalid');
     const { result } = renderHook(useStoryboardEntry);
     for (const patch of [

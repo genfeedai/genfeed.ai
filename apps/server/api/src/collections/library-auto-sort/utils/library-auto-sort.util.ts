@@ -1,4 +1,4 @@
-import type { TagEditor } from '@api/collections/ingredients/utils/ingredient-tag-edit-access.util';
+import type { AssetManager } from '@api/collections/ingredients/utils/ingredient-manage-access.util';
 import {
   LIBRARY_AUTO_SORT_FOLDER_LABELS,
   type LibraryAutoSortClassification,
@@ -146,7 +146,7 @@ export interface LibraryAutoSortActor {
   brandId: string;
   /** The member's user id, recorded as the owner of a folder the sort creates. */
   userId: string;
-  editor: TagEditor;
+  editor: AssetManager;
 }
 
 /** One unfiled image as auto-sort reads it. */
