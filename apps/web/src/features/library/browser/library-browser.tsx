@@ -21,6 +21,7 @@ import { useLibraryFolders } from '@/features/library/hooks/use-library-folders'
 import { useLibrarySummary } from '@/features/library/hooks/use-library-summary';
 import type { LibraryBrowserProps } from '@/features/library/props/library-browser.props';
 import {
+  ADMIN_LIBRARY_SORT_OPTIONS,
   LIBRARY_PLACE_COPY,
   LIBRARY_SORT_OPTIONS,
 } from './library-browser.config';
@@ -205,7 +206,11 @@ export default function LibraryBrowser({
               shelf={shelf}
               shelfCounts={summary?.byShelf}
               sort={sort}
-              sortOptions={[...LIBRARY_SORT_OPTIONS]}
+              sortOptions={[
+                ...(isAdminScope
+                  ? ADMIN_LIBRARY_SORT_OPTIONS
+                  : LIBRARY_SORT_OPTIONS),
+              ]}
               tagMatch={tagMatch}
               tagOptions={tagOptions}
               tags={tags}

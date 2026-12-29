@@ -852,5 +852,19 @@
     "badge": "Alle Marken",
     "success": "{name} ist jetzt für alle Marken verfügbar.",
     "error": "Diese Stimme konnte nicht freigegeben werden."
+  },
+  "performance": {
+    "badge": {
+      "views": "{multiple} Aufrufe",
+      "likes": "{multiple} Likes",
+      "comments": "{multiple} Kommentare",
+      "engagementRate": "{multiple} Interaktion"
+    },
+    "description": {
+      "views": "In einem Beitrag mit {multiple} der üblichen Aufrufe dieses Kontos verwendet",
+      "likes": "In einem Beitrag mit {multiple} der üblichen Likes dieses Kontos verwendet",
+      "comments": "In einem Beitrag mit {multiple} der üblichen Kommentare dieses Kontos verwendet",
+      "engagementRate": "In einem Beitrag mit {multiple} der üblichen Interaktionsrate dieses Kontos verwendet"
+    }
   }
 }

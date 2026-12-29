@@ -534,7 +534,13 @@
       "outlier": "Atípico"
     },
     "untitled": "Publicación sin título",
-    "winners": "Ganadores"
+    "winners": "Ganadores",
+    "format": {
+      "label": "Formato",
+      "all": "Todos los formatos",
+      "image": "Imágenes",
+      "video": "Vídeos"
+    }
   },
   "sourceFilter": {
     "all": "Todas las fuentes",

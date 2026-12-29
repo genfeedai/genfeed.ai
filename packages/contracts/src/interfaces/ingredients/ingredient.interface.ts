@@ -10,6 +10,7 @@ import type {
   QualityStatus,
   TransformationCategory,
 } from '../..';
+import type { WinnerSignal } from '../../types/winner-signal';
 import type { GenerationEntry } from '../content/generation-entry.interface';
 import type { GenerationHarnessReceipt } from '../content/generation-harness.interface';
 import type { MediaDeliveryGrant } from '../content/media-delivery.interface';
@@ -34,6 +35,17 @@ import type { ImageEditingRecipe } from '../studio/image-editing.interface';
 export interface IIngredientStack {
   postId: string;
   count: number;
+}
+
+/** The best winning post an asset was used in, by the shared winner rules. */
+export interface IIngredientPerformance {
+  postId: string;
+  platform: string;
+  /** The signal that beat the account's usual result by the most. */
+  signal: WinnerSignal;
+  /** How many times the account's usual result the post reached. */
+  ratio: number;
+  tier: 'outlier' | 'breakout';
 }
 
 export interface IIngredient extends IBaseEntity {
@@ -140,6 +152,8 @@ export interface IIngredient extends IBaseEntity {
    * (`stacks=true`): the post whose ordered media it covers and the slide count.
    */
   stack?: IIngredientStack | null;
+  /** Set when the asset was used in a winning post; null otherwise. */
+  performance?: IIngredientPerformance | null;
   /**
    * Generation ledger, serialized from the row that produced the asset. A
    * FAILED asset carries the provider's reason in `generationError`; the

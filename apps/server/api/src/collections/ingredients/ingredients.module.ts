@@ -26,6 +26,7 @@ import { IngredientCharacterFilterService } from '@api/collections/ingredients/s
 import { IngredientGenerationCancellationService } from '@api/collections/ingredients/services/ingredient-generation-cancellation.service';
 import { IngredientGenerationCostService } from '@api/collections/ingredients/services/ingredient-generation-cost.service';
 import { IngredientLineageService } from '@api/collections/ingredients/services/ingredient-lineage.service';
+import { IngredientPerformanceService } from '@api/collections/ingredients/services/ingredient-performance.service';
 import { IngredientReviewStateService } from '@api/collections/ingredients/services/ingredient-review-state.service';
 import { IngredientStackService } from '@api/collections/ingredients/services/ingredient-stack.service';
 import { IngredientTagsService } from '@api/collections/ingredients/services/ingredient-tags.service';
@@ -33,6 +34,7 @@ import { IngredientVersionsService } from '@api/collections/ingredients/services
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { MembersModule } from '@api/collections/members/members.module';
 import { MetadataModule } from '@api/collections/metadata/metadata.module';
+import { OutliersCoreModule } from '@api/collections/outliers/outliers-core.module';
 import { PersonasCoreModule } from '@api/collections/personas/personas-core.module';
 import { AssetAccessGuard } from '@api/guards/asset-access.guard';
 import { FalModule } from '@api/services/integrations/fal/fal.module';
@@ -72,6 +74,7 @@ import { Module } from '@nestjs/common';
     MetadataModule,
     MediaPerceptionModule,
     ModerationModule,
+    OutliersCoreModule,
     PersonasCoreModule,
     FalModule,
     ReplicateModule,
@@ -86,6 +89,7 @@ import { Module } from '@nestjs/common';
     IngredientGenerationCostService,
     IngredientLineageService,
     IngredientVersionsService,
+    IngredientPerformanceService,
     IngredientReviewStateService,
     IngredientStackService,
     IngredientTagsService,

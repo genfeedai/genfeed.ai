@@ -1,4 +1,5 @@
 import { useAnalyticsContext } from '@genfeedai/contexts/analytics/analytics-context';
+import type { WhatWorkedFormat } from '@genfeedai/contracts/constants';
 import type { IWinnerPost } from '@genfeedai/contracts/interfaces';
 import { AnalyticsService } from '@genfeedai/services/analytics/analytics.service';
 import { getDateRangeKeys } from '@helpers/utils/date-range.util';
@@ -8,6 +9,7 @@ import { useMemo } from 'react';
 
 export interface UseWinnerPostsOptions {
   brandId?: string;
+  format?: WhatWorkedFormat;
   isEnabled?: boolean;
   limit?: number;
   platform?: string;
@@ -18,7 +20,7 @@ export interface UseWinnerPostsOptions {
  * baseline on any signal (`GET /analytics/winners`), strongest first.
  */
 export function useWinnerPosts(options: UseWinnerPostsOptions = {}) {
-  const { brandId, isEnabled = true, limit = 50, platform } = options;
+  const { brandId, format, isEnabled = true, limit = 50, platform } = options;
   const { dateRange, refreshTrigger } = useAnalyticsContext();
   const getAnalyticsService = useAuthedService((token: string) =>
     AnalyticsService.getInstance(token),
@@ -38,6 +40,7 @@ export function useWinnerPosts(options: UseWinnerPostsOptions = {}) {
         limit,
         startDate: startDateKey,
         ...(brandId && { brandId }),
+        ...(format && { format }),
         ...(platform && { platform }),
       });
     },
@@ -47,6 +50,7 @@ export function useWinnerPosts(options: UseWinnerPostsOptions = {}) {
       endDateKey,
       limit,
       brandId,
+      format,
       platform,
       refreshTrigger,
     ],

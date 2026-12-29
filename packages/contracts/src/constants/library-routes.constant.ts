@@ -84,6 +84,12 @@ export interface LibraryBrowserRouteOptions {
 export const LIBRARY_RECENT_SORT_PARAM = 'recent';
 
 /**
+ * `?sort=` value that lists assets used in winning posts first, strongest
+ * result first, then every other asset newest first.
+ */
+export const LIBRARY_PERFORMANCE_SORT = 'performance: -1';
+
+/**
  * `?type=` values, one per type the Library type filter offers, and the
  * categories each covers. An edited image is still an image.
  */

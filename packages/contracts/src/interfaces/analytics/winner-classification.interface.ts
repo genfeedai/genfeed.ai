@@ -1,3 +1,4 @@
+import type { WhatWorkedFormat } from '../../constants/what-worked.constant';
 import type { WinnerSignal } from '../../types/winner-signal';
 import type {
   OutlierBaselineOptions,
@@ -58,6 +59,16 @@ export interface WinnerClassificationResult {
   posts: WinnerClassificationPostResult[];
 }
 
+/** The first picture or video of a winning post. */
+export interface WinnerPostMedia {
+  ingredientId: string;
+  isVideo: boolean;
+  /** Playable or viewable link of the asset itself. */
+  ingredientUrl: string | null;
+  /** Still preview; `null` for a video, which has none to sign. */
+  thumbnailUrl: string | null;
+}
+
 /** #5502 an own post that won, as `GET /analytics/winners` returns it. */
 export interface IWinnerPost {
   postId: string;
@@ -74,6 +85,8 @@ export interface IWinnerPost {
   engagementRate: number | null;
   /** Qualifying signals, strongest ratio first. */
   evidence: WinnerSignalEvidence[];
+  /** Absent for a post without a finished picture or video. */
+  media?: WinnerPostMedia;
 }
 
 export interface WinnerPostsQuery {
@@ -84,5 +97,7 @@ export interface WinnerPostsQuery {
   publishedFrom?: Date;
   publishedTo?: Date;
   platform?: string;
+  /** Only posts whose first media is of this format. */
+  format?: WhatWorkedFormat;
   limit?: number;
 }

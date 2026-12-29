@@ -47,6 +47,7 @@ export class AnalyticsWinnersController {
 
     const winners = await this.winnerClassificationService.findWinners({
       brandId: query.brandId,
+      format: query.format,
       limit: query.limit,
       organizationId,
       platform: query.platform,

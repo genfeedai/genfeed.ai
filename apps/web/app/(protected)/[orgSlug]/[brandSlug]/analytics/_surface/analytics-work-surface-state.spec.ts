@@ -92,6 +92,19 @@ describe('Analytics work surface state', () => {
     expect(elsewhere.canonicalSearchParams.get('show')).toBeNull();
   });
 
+  it('restores the winner format on Posts and drops unknown formats', () => {
+    const restore = (format: string) =>
+      restoreAnalyticsSurfaceState({
+        pathname: '/acme/moonrise/analytics/posts',
+        searchParams: new URLSearchParams(`show=winners&format=${format}`),
+      });
+
+    expect(restore('image').filters.format).toBe('image');
+    expect(restore('image').canonicalSearchParams.get('format')).toBe('image');
+    expect(restore('gif').filters.format).toBeUndefined();
+    expect(restore('gif').canonicalSearchParams.get('format')).toBeNull();
+  });
+
   it('restores the outlier tier on Outliers and Hooks and drops unknown tiers', () => {
     const outliers = restoreAnalyticsSurfaceState({
       pathname: '/acme/moonrise/analytics/outliers',

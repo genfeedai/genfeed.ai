@@ -319,6 +319,46 @@ describe('AnalyticsPostsList', () => {
     );
   });
 
+  it('shows the picture of a winner and narrows winners to images', () => {
+    useWinnerPostsMock.mockReturnValue({
+      error: null,
+      isLoading: false,
+      refetch: vi.fn(),
+      winners: [
+        {
+          brandId: 'brand-1',
+          brandName: 'Acme',
+          contentType: 'image',
+          description: null,
+          engagementRate: 2,
+          evidence: [],
+          label: 'Desk photo',
+          media: {
+            ingredientId: 'asset-1',
+            ingredientUrl: 'https://cdn.test/asset-1',
+            isVideo: false,
+            thumbnailUrl: 'https://cdn.test/asset-1-thumb',
+          },
+          platform: 'instagram',
+          postId: 'post-9',
+          publishedAt: '2026-10-01T00:00:00.000Z',
+          totalComments: 60,
+          totalLikes: 100,
+          totalViews: 1000,
+        },
+      ],
+    });
+
+    const { container } = renderPostsList({ format: 'image', show: 'winners' });
+
+    expect(useWinnerPostsMock).toHaveBeenCalledWith(
+      expect.objectContaining({ format: 'image' }),
+    );
+    expect(
+      container.querySelector('img[src="https://cdn.test/asset-1-thumb"]'),
+    ).toBeInTheDocument();
+  });
+
   it('offers a remix of each winner without opening its detail', () => {
     useWinnerPostsMock.mockReturnValue({
       error: null,

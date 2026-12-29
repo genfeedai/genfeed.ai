@@ -12,6 +12,7 @@ import {
   ButtonVariant,
   PageScope,
 } from '@genfeedai/contracts';
+import { WHAT_WORKED_FORMATS } from '@genfeedai/contracts/constants';
 import type { ExtensionPublicationCaptureResult } from '@genfeedai/contracts/interfaces/content/extension-publication.interface';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
@@ -54,6 +55,7 @@ const METRIC_OPTIONS: Array<{
 
 const SHOW_ALL = 'all';
 const SHOW_WINNERS = 'winners';
+const FORMAT_ALL = 'all';
 const SOURCE_ALL = 'all';
 const POSTS_PAGE_SIZE = 12;
 
@@ -94,6 +96,9 @@ export default function AnalyticsPostsList() {
     | AnalyticsMetric.LIKES;
   const platform = filters.platform ?? 'all';
   const isWinnersView = filters.show === SHOW_WINNERS && !filters.credentialId;
+  const winnerFormat = WHAT_WORKED_FORMATS.find(
+    (value) => value === filters.format,
+  );
   // Winners have no source scope, so the filter only applies to all posts.
   const source = isWinnersView ? undefined : parsePostsSource(filters.source);
   const translateWinners = useTranslations('pages.analytics.winners');
@@ -141,6 +146,7 @@ export default function AnalyticsPostsList() {
 
   const winnerPosts = useWinnerPosts({
     brandId,
+    format: winnerFormat,
     isEnabled: isWinnersView && !filters.credentialId,
     limit: 50,
     platform: platform === 'all' ? undefined : platform,
@@ -211,7 +217,24 @@ export default function AnalyticsPostsList() {
         value: isWinnersView ? SHOW_WINNERS : SHOW_ALL,
       },
       ...(isWinnersView
-        ? []
+        ? ([
+            {
+              defaultValue: FORMAT_ALL,
+              key: 'format',
+              label: translateWinners('format.label'),
+              onChange: (value) =>
+                setFilter('format', value === FORMAT_ALL ? undefined : value),
+              options: [
+                { label: translateWinners('format.all'), value: FORMAT_ALL },
+                ...WHAT_WORKED_FORMATS.map((value) => ({
+                  label: translateWinners(`format.${value}`),
+                  value,
+                })),
+              ],
+              selection: 'single',
+              value: winnerFormat ?? FORMAT_ALL,
+            },
+          ] satisfies FilterMenuFacet[])
         : ([
             {
               defaultValue: AnalyticsMetric.VIEWS,
@@ -255,6 +278,7 @@ export default function AnalyticsPostsList() {
         onClear={() => {
           setFilter('show', undefined);
           setFilter('metric', undefined);
+          setFilter('format', undefined);
           setFilter('source', undefined);
         }}
       />
@@ -269,6 +293,7 @@ export default function AnalyticsPostsList() {
     translate,
     translateSource,
     translateWinners,
+    winnerFormat,
   ]);
 
   const toolbar = useMemo(() => {

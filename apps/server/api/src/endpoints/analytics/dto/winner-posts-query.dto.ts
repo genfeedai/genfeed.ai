@@ -1,8 +1,19 @@
 import { AnalyticsDateRangeDto } from '@api/endpoints/analytics/dto/leaderboard-query.dto';
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
+import {
+  WHAT_WORKED_FORMATS,
+  type WhatWorkedFormat,
+} from '@genfeedai/contracts/constants';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  IsIn,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 
 /** #5502 `GET /analytics/winners`: winners published in the range, optionally for one brand. */
 export class WinnerPostsQueryDto extends AnalyticsDateRangeDto {
@@ -18,6 +29,15 @@ export class WinnerPostsQueryDto extends AnalyticsDateRangeDto {
   @IsOptional()
   @IsString()
   platform?: string;
+
+  @ApiProperty({
+    description: 'Only winners whose first media is of this format',
+    enum: WHAT_WORKED_FORMATS,
+    required: false,
+  })
+  @IsOptional()
+  @IsIn(WHAT_WORKED_FORMATS)
+  format?: WhatWorkedFormat;
 
   @ApiProperty({
     default: 50,

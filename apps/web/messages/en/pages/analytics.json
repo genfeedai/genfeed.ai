@@ -534,7 +534,13 @@
       "outlier": "Outlier"
     },
     "untitled": "Untitled post",
-    "winners": "Winners"
+    "winners": "Winners",
+    "format": {
+      "label": "Format",
+      "all": "All formats",
+      "image": "Images",
+      "video": "Videos"
+    }
   },
   "sourceFilter": {
     "all": "All sources",
