@@ -1,1088 +1,856 @@
-import { bindLearningPublicationV1 } from '@api/collections/content-learning/services/learning-artifact-binding.helper';
 import {
   SCHEDULED_POST_ACTION_IDS,
-  type ScheduledPostWorkflowInput,
+  SCHEDULED_POST_WORKFLOW_ID,
 } from '@api/collections/posts/services/scheduled-post-workflow-definition';
 import type { SystemWorkflowTerminalFailureHandler } from '@api/collections/workflows/system-workflow-runner.service';
 import { PUBLISH_DESTINATION_DISCONNECTED_MESSAGE } from '@api/publish-approvals/publish-destination-disconnected.constants';
-import {
-  BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE,
-  BRAND_POLICY_TEXT_TOO_LONG_DETAIL,
-} from '@api/services/brand-publish-policy/brand-policy-check.constants';
+import { BRAND_POLICY_TEXT_TOO_LONG_DETAIL } from '@api/services/brand-publish-policy/brand-policy-check.constants';
 import { BrandedPublishHoldException } from '@api/services/branded-text-generation/branded-publish-hold.service';
 import {
+  createInMemoryPrisma,
+  type Row,
+} from '@api/shared/testing/in-memory-tables';
+import { uniqueViolation } from '@api/shared/testing/unique-violation.fixture';
+import {
+  CredentialPlatform,
+  IngredientCategory,
   PublishApprovalStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { createFailedPublishResult } from '@workers/crons/posts/post-publish-error.util';
 import { PostRepeatSchedulerService } from '@workers/services/post-repeat-scheduler.service';
+import {
+  createApprovals,
+  createPostTables,
+} from '@workers/services/recurring-posts.testing';
+import { SCHEDULED_POST_UNSETTLED_APPROVAL_MESSAGE } from '@workers/services/scheduled-post.constants';
+import { ScheduledPostDiscoveryService } from '@workers/services/scheduled-post-discovery.service';
 import { ScheduledPostWorkflowService } from '@workers/services/scheduled-post-workflow.service';
 
+/** The approval's status at each moment learning was bound to a post. */
+const learning = vi.hoisted(() => ({
+  bind: async (_organizationId: string, _postId: string): Promise<void> => {},
+}));
 vi.mock(
   '@api/collections/content-learning/services/learning-artifact-binding.helper',
-  () => ({ bindLearningPublicationV1: vi.fn() }),
+  () => ({
+    bindLearningPublicationV1: (
+      _prisma: unknown,
+      organizationId: string,
+      postId: string,
+    ) => learning.bind(organizationId, postId),
+  }),
 );
-const bindLearningPublication = vi.mocked(bindLearningPublicationV1);
+vi.mock('@sentry/nestjs', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sentry/nestjs')>()),
+  captureException: () => {},
+}));
 
-type RegisteredActionRequest = {
-  input: Record<string, unknown>;
-  provenance?: { executionId: string };
+const ORG = 'org-1';
+const LEASE = '2026-08-31T10:00:00.000Z';
+const { FAILED, PUBLISHED, PUBLISHING, SCHEDULED } = TargetExecutionState;
+const { APPROVED, EXECUTING, QUEUED } = PublishApprovalStatus;
+const NOT_ELIGIBLE = { reason: 'not_eligible', skipped: true };
+const REQUEST = {
+  approvalId: 'approval-1',
+  operationId: 'operation-1',
+  organizationId: ORG,
+  postId: 'post-1',
+  source: 'scheduled_sweep',
+  userId: 'user-1',
+  versionPinId: 'pin-1',
 };
 
-type RegisteredAction = (request: RegisteredActionRequest) => Promise<unknown>;
+type Prisma = Record<string, Record<string, (args: Row) => Promise<Row[]>>>;
+type Action = (request: {
+  input: Row;
+  provenance: { executionId: string };
+}) => Promise<unknown>;
 
-function createHarness() {
-  const registeredActions = new Map<string, RegisteredAction>();
-  const activitiesService = {
-    dispatch: vi.fn().mockResolvedValue(undefined),
-    record: vi.fn().mockResolvedValue(undefined),
-    findOne: vi.fn().mockResolvedValue(null),
+/**
+ * The publish workflow on a stored post that repeats daily, with its approval.
+ * The provider delivery and the approval service are stand-ins that keep what
+ * they are told on the same rows; finding and repeating posts is real.
+ */
+function createWorld(post: Row = {}, approval: Row | null = {}) {
+  const tables = createPostTables();
+  const world = {
+    /** What the provider recorded for a post that never took its result. */
+    accepted: null as Row | null,
+    /** An earlier provider attempt keeps the post from being failed. */
+    isHeldByProvider: false,
+    onActivity: (): void => {},
+    onCard: (): void => {},
+    onPin: (): void => {},
+    onQuery: (_statement: string, _args: Row): void => {},
   };
-  const deliveryService = {
-    failTerminalValidation: vi
-      .fn()
-      .mockResolvedValue({ platform: '', success: false }),
-    persistRecordedAcceptedPublish: vi.fn().mockResolvedValue(null),
+  const prisma = createInMemoryPrisma(tables, {
+    onQuery: (statement, args) => world.onQuery(statement, args),
+  }) as Prisma;
+  const activities: Row[] = [];
+  const cards: Row[] = [];
+  const bound: unknown[] = [];
+  const approvals = createApprovals(tables);
+  const logger = createMockLogger();
+  const stored = tables.insert('post', {
+    brandId: 'brand-1',
+    campaignId: null,
+    credentialId: 'credential-1',
+    description: '<p>Studio &amp; day</p><p>Second line</p>',
+    externalId: null,
+    id: 'post-1',
+    isRepeat: true,
+    lastAttemptAt: null,
+    maxRepeats: 5,
+    organizationId: ORG,
+    parentId: null,
+    platform: CredentialPlatform.INSTAGRAM,
+    publishApprovalId: approval && 'approval-1',
+    repeatCount: 0,
+    repeatFrequency: 'daily',
+    repeatInterval: 1,
+    scheduledDate: new Date('2026-08-31T09:00:00.000Z'),
+    targetExecutionState: PUBLISHING,
+    timezone: 'UTC',
+    userId: 'user-1',
+    ...post,
+  });
+  const storedApproval = tables.insert('publishApproval', {
+    actorUserId: 'approver-1',
+    id: 'approval-1',
+    operationId: 'operation-1',
+    organizationId: ORG,
+    postId: 'post-1',
+    status: EXECUTING,
+    ...approval,
+  });
+  tables.insert('brand', {
+    id: 'brand-1',
+    label: 'Shayla',
+    organizationId: ORG,
+  });
+  tables.insert('organization', { id: ORG, label: 'Genfeed' });
+  tables.insert('credential', {
+    externalHandle: 'genfeedai',
+    id: 'credential-1',
+    organizationId: ORG,
+  });
+  learning.bind = async (organizationId, postId) => {
+    bound.push([organizationId, postId, storedApproval.status]);
   };
-  const discoveryService = {
-    findEligiblePost: vi.fn().mockResolvedValue(null),
-    findPost: vi.fn().mockResolvedValue({
-      brandId: 'brand-1',
-      credentialId: 'credential-1',
-      description: '<p>Studio &amp; day</p><p>Second line</p>',
-      id: 'post-1',
-      organizationId: 'org-1',
-      userId: 'user-1',
+
+  const discovery = new ScheduledPostDiscoveryService({
+    findAll: async (query: Row, { limit }: { limit: number }) => ({
+      docs: await prisma.post.findMany({ ...query, take: limit }),
     }),
-  };
-  const emailMediaUrls = {
-    previewUrl: vi.fn().mockReturnValue(null),
-  };
-  const executionGuard = {
-    assertAgentPublishingScope: vi.fn().mockResolvedValue(undefined),
-    assertPublishVersionPin: vi.fn().mockResolvedValue(undefined),
-  };
-  const publishApprovalsService = {
-    claimForExecution: vi.fn().mockResolvedValue({
-      executionStartedAt: '2026-10-03T10:00:00.000Z',
-      isAlreadyPublished: false,
-    }),
-    completeExecution: vi.fn().mockResolvedValue(undefined),
-  };
-  const postFailureService = {
-    keepScheduled: vi.fn().mockResolvedValue(true),
-    notifyPublishUnverified: vi.fn().mockResolvedValue(undefined),
-  };
-  const prisma = {
-    credential: {
-      findFirst: vi.fn().mockResolvedValue({
-        externalHandle: 'genfeedai',
-        username: null,
-      }),
-    },
-    brand: {
-      findFirst: vi.fn().mockResolvedValue({ label: 'Shayla' }),
-    },
-    organization: {
-      findFirst: vi.fn().mockResolvedValue({ label: 'Genfeed' }),
-    },
-    ingredient: {
-      findFirst: vi.fn().mockResolvedValue(null),
-      findMany: vi.fn().mockResolvedValue([]),
-    },
-    post: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
-    postIngredient: { findMany: vi.fn().mockResolvedValue([]) },
-    postProviderPublishReceipt: {
-      findFirst: vi.fn().mockResolvedValue(null),
-    },
-    postPublishFinalization: {
-      findUnique: vi.fn().mockResolvedValue(null),
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-    },
-  };
-  const repeatScheduler = {
-    materializeRecurrence: vi.fn().mockResolvedValue(undefined),
-    scheduleNextRepeat: vi.fn().mockResolvedValue(undefined),
-  };
-  const terminalFailures = new Map<
-    string,
-    SystemWorkflowTerminalFailureHandler
-  >();
-  const runner = {
-    registerAction: vi.fn((actionId: string, action: RegisteredAction) => {
-      registeredActions.set(actionId, action);
-    }),
-    terminalFailures: {
-      register: vi.fn(
-        (canonicalId: string, handler: SystemWorkflowTerminalFailureHandler) =>
-          terminalFailures.set(canonicalId, handler),
-      ),
-    },
-    registerWorkflow: vi.fn(),
-  };
-  const logger = { warn: vi.fn(), error: vi.fn() };
+  } as never);
+  const repeats = new PostRepeatSchedulerService(
+    logger,
+    {
+      create: async (row: Row) => tables.insert('post', row),
+      findOne: async (where: Row) =>
+        (await prisma.post.findMany({ where }))[0] ?? null,
+      patch: async (_id: string, changes: Row) =>
+        Object.assign(stored, changes),
+    } as never,
+    {
+      createForCurrentPost: approvals.approve,
+      readApproverId: approvals.readApprover,
+    } as never,
+    {} as never,
+    { shouldMaterialize: async () => false } as never,
+  );
+  const actions = new Map<string, Action>();
+  let failTerminally: SystemWorkflowTerminalFailureHandler | undefined;
   const service = new ScheduledPostWorkflowService(
-    activitiesService as never,
-    deliveryService as never,
-    discoveryService as never,
-    emailMediaUrls as never,
-    executionGuard as never,
-    logger as never,
-    postFailureService as never,
-    publishApprovalsService as never,
-    prisma as never,
-    repeatScheduler as never,
-    runner as never,
+    {
+      dispatch: async (card: Row) => {
+        world.onCard();
+        cards.push(card);
+      },
+      record: async (activity: Row) => {
+        world.onActivity();
+        if (activities.some(({ id }) => id === activity.id))
+          throw uniqueViolation();
+        activities.push(activity);
+      },
+    } as never,
+    {
+      failTerminalValidation: async (_post: Row, error: Error) => {
+        const failed = createFailedPublishResult('', error.message);
+        if (world.isHeldByProvider)
+          return { ...failed, executionState: PUBLISHING };
+        stored.targetExecutionState = FAILED;
+        stored.targetError = { message: error.message };
+        return failed;
+      },
+      persistRecordedAcceptedPublish: async (
+        _post: Row,
+        source: string,
+        executionId: string,
+      ) => {
+        if (!world.accepted) return null;
+        Object.assign(stored, {
+          externalId: world.accepted.externalId,
+          publishedBy: { executionId, source },
+        });
+        return world.accepted;
+      },
+    } as never,
+    discovery,
+    {
+      previewUrl: ({ id }: Row, organizationId: string) =>
+        `https://media.example/${organizationId}/${id}`,
+    } as never,
+    {
+      assertAgentPublishingScope: async () => {},
+      assertPublishVersionPin: async () => world.onPin(),
+    } as never,
+    logger,
+    {
+      keepScheduled: async (_post: Row, error: Row, lastAttemptAt: Date) => {
+        Object.assign(stored, { lastAttemptAt, targetError: error });
+        return true;
+      },
+      notifyPublishUnverified: async () => {},
+    } as never,
+    {
+      claimForExecution: async () => {
+        const isAlreadyPublished =
+          storedApproval.status === PublishApprovalStatus.PUBLISHED;
+        if (!isAlreadyPublished) storedApproval.status = EXECUTING;
+        return {
+          executionStartedAt: isAlreadyPublished ? null : LEASE,
+          isAlreadyPublished,
+        };
+      },
+      completeExecution: async ({
+        error,
+        executionStartedAt,
+        isSuccessful,
+      }: Row) => {
+        if (executionStartedAt !== LEASE) throw new Error('Not the lease');
+        storedApproval.status = isSuccessful
+          ? PublishApprovalStatus.PUBLISHED
+          : PublishApprovalStatus.FAILED;
+        storedApproval.error = error;
+      },
+      markQueued: async () => {
+        storedApproval.status = QUEUED;
+      },
+    } as never,
+    asPrismaService(prisma),
+    repeats,
+    {
+      registerAction: (id: string, action: Action) => actions.set(id, action),
+      registerWorkflow: () => {},
+      terminalFailures: {
+        register: (id: string, fail: SystemWorkflowTerminalFailureHandler) => {
+          if (id === SCHEDULED_POST_WORKFLOW_ID) failTerminally = fail;
+        },
+      },
+    } as never,
   );
   service.onModuleInit();
 
-  return {
-    activitiesService,
-    deliveryService,
-    discoveryService,
-    emailMediaUrls,
-    logger,
-    postFailureService,
-    prisma,
-    publishApprovalsService,
-    registeredActions,
-    repeatScheduler,
-    service,
-    terminalFailures,
+  const act = async (id: string, input: Row) => {
+    const action = actions.get(id);
+    if (!action) throw new Error(`No action ${id}`);
+    return action({
+      input: { request: REQUEST, ...input },
+      provenance: { executionId: 'execution-7' },
+    });
   };
+  return Object.assign(world, {
+    activities,
+    approval: storedApproval,
+    bound,
+    cards,
+    claim: () => act(SCHEDULED_POST_ACTION_IDS.CLAIM, {}),
+    fail: (workflowError = 'Nodes failed: claim-publish: Publish failed') =>
+      act(SCHEDULED_POST_ACTION_IDS.FAIL, { workflowError }),
+    failTerminally: async (organizationId: string) =>
+      failTerminally?.({
+        inputValues: { request: REQUEST },
+        organizationId,
+        workflowError: 'Action contract input validation failed',
+      }),
+    /** Ends a run that claimed the post and got this from the provider. */
+    finalize: (delivery: Row = {}, claim: Row = {}) =>
+      act(SCHEDULED_POST_ACTION_IDS.FINALIZE, {
+        claim: {
+          executionStartedAt: LEASE,
+          isAlreadyPublished: false,
+          ...claim,
+        },
+        delivery: {
+          executionState: PUBLISHED,
+          externalId: 'provider-1',
+          platform: 'instagram',
+          success: true,
+          url: 'https://www.instagram.com/p/abc/',
+          ...delivery,
+        },
+      }),
+    post: stored,
+    /** Finishes a publish that a status check confirmed later. */
+    processPending: () =>
+      service.processPendingPublishedFinalization(
+        structuredClone(stored) as never,
+      ),
+    repeats: () =>
+      tables
+        .table('post')
+        .filter(({ originalPostId }) => originalPostId === 'post-1'),
+    tables,
+  });
 }
 
-async function finalize(
-  registeredActions: Map<string, RegisteredAction>,
-  executionState: TargetExecutionState,
-  deliveryOverrides: Record<string, unknown> = {},
-) {
-  const action = registeredActions.get(SCHEDULED_POST_ACTION_IDS.FINALIZE);
-  if (!action) {
-    throw new Error('Scheduled post finalize action was not registered');
-  }
-  const request: ScheduledPostWorkflowInput = {
-    approvalId: 'approval-1',
-    operationId: 'operation-1',
-    organizationId: 'org-1',
+/** Adds the stored result of a publish that was confirmed later. */
+const addPending = (
+  { tables }: ReturnType<typeof createWorld>,
+  columns: Row = {},
+) =>
+  tables.insert('postPublishFinalization', {
+    activityCompletedAt: null,
+    attempts: 0,
+    completedAt: null,
+    organizationId: ORG,
     postId: 'post-1',
-    source: 'tiktok_app',
-    userId: 'user-1',
-    versionPinId: 'pin-1',
-  };
+    recurrenceCompletedAt: null,
+    result: {
+      executionState: PUBLISHED,
+      externalId: 'tiktok-post-1',
+      platform: 'tiktok',
+      success: true,
+      url: 'https://tiktok.example/post-1',
+    },
+    source: 'CronTiktokStatusService.applyStatusTransition',
+    ...columns,
+  });
 
-  return action({
-    input: {
-      claim: {
-        executionStartedAt: '2026-08-31T10:00:00.000Z',
-        isAlreadyPublished: false,
-        publishedResult: {},
+describe('ScheduledPostWorkflowService', () => {
+  describe('finalize', () => {
+    it('announces a public post, sends its card and stores the next repeat', async () => {
+      const world = createWorld();
+
+      await world.finalize();
+
+      expect(world.approval.status).toBe(PublishApprovalStatus.PUBLISHED);
+      expect(world.activities).toEqual([
+        expect.objectContaining({
+          brandId: 'brand-1',
+          entityId: 'post-1',
+          id: 'post-published:post-1',
+          organizationId: ORG,
+          userId: 'user-1',
+          value: 'Published to instagram: https://www.instagram.com/p/abc/',
+        }),
+      ]);
+      expect(world.cards).toEqual([
+        {
+          // Sends the card once, however often the publish is finalized.
+          deduplicationKey: 'message.post-published/post-1',
+          messages: [
+            {
+              destination: null,
+              message: {
+                action: 'post_published',
+                payload: {
+                  accountHandle: '@genfeedai',
+                  brandLabel: 'Shayla',
+                  caption: 'Studio & day\n\nSecond line',
+                  organizationLabel: 'Genfeed',
+                  platform: 'instagram',
+                  postId: 'post-1',
+                  url: 'https://www.instagram.com/p/abc/',
+                },
+                type: 'discord',
+              },
+            },
+          ],
+          organizationId: ORG,
+          source: { id: 'post-1', type: 'post' },
+          topic: 'operator.alerts',
+        },
+      ]);
+      expect(world.repeats()).toEqual([
+        expect.objectContaining({
+          repeatCount: 1,
+          scheduledDate: new Date('2026-09-01T09:00:00.000Z'),
+        }),
+      ]);
+    });
+
+    it.each([
+      ['is still with TikTok', { executionState: PUBLISHING }],
+      ['is only a draft at the provider', { isProviderDraft: true }],
+    ])('says nothing about a post that %s', async (_, delivery) => {
+      const world = createWorld();
+
+      await world.finalize(delivery);
+
+      expect(world.approval.status).toBe(PublishApprovalStatus.PUBLISHED);
+      expect(world.activities).toEqual([]);
+      expect(world.cards).toEqual([]);
+      expect(world.repeats()).toEqual([]);
+    });
+
+    it('stores why a delivery failed', async () => {
+      const world = createWorld();
+
+      await world.finalize({
+        error: 'provider failed',
+        executionState: FAILED,
+        success: false,
+      });
+
+      expect(world.approval).toMatchObject({
+        error: 'provider failed',
+        status: PublishApprovalStatus.FAILED,
+      });
+      expect(world.activities).toEqual([]);
+      expect(world.bound).toEqual([]);
+      expect(world.repeats()).toEqual([]);
+    });
+
+    it('binds learning once the approval says published', async () => {
+      const world = createWorld();
+
+      await world.finalize();
+
+      expect(world.bound).toEqual([
+        [ORG, 'post-1', PublishApprovalStatus.PUBLISHED],
+      ]);
+    });
+
+    it.each([
+      [
+        'the operator card',
+        (world: ReturnType<typeof createWorld>, fail: () => never) => {
+          world.onCard = fail;
+        },
+      ],
+      [
+        'learning',
+        (_world: ReturnType<typeof createWorld>, fail: () => never) => {
+          learning.bind = async () => fail();
+        },
+      ],
+    ])('finishes the publish when %s fails', async (_, breakPart) => {
+      const world = createWorld();
+      breakPart(world, () => {
+        throw new Error('database unavailable');
+      });
+
+      await world.finalize();
+
+      expect(world.activities).toHaveLength(1);
+      expect(world.repeats()).toHaveLength(1);
+    });
+  });
+
+  describe('the picture on the operator card', () => {
+    const imageUrl = async (world: ReturnType<typeof createWorld>) => {
+      await world.finalize();
+      const [card] = world.cards as Array<{
+        messages: Array<{ message: { payload: { imageUrl?: string } } }>;
+      }>;
+      return card.messages[0].message.payload.imageUrl;
+    };
+    const addMedia = (
+      { tables }: ReturnType<typeof createWorld>,
+      id: string,
+      columns: Row = {},
+    ) =>
+      tables.insert('ingredient', {
+        category: IngredientCategory.VIDEO,
+        id,
+        organizationId: ORG,
+        ...columns,
+      });
+
+    it('is the first image or video of the post that still exists', async () => {
+      const world = createWorld();
+      addMedia(world, 'song', { category: IngredientCategory.MUSIC });
+      addMedia(world, 'deleted', { isDeleted: true });
+      addMedia(world, 'foreign', { organizationId: 'org-2' });
+      addMedia(world, 'second');
+      addMedia(world, 'first');
+      for (const [position, ingredientId] of [
+        [4, 'second'],
+        [3, 'first'],
+        [2, 'foreign'],
+        [1, 'deleted'],
+        [0, 'song'],
+      ] as const)
+        world.tables.insert('postIngredient', {
+          ingredientId,
+          organizationId: ORG,
+          position,
+          postId: 'post-1',
+        });
+
+      expect(await imageUrl(world)).toBe('https://media.example/org-1/first');
+    });
+
+    it.each([
+      [ORG, 'https://media.example/org-1/main'],
+      ['org-2', undefined],
+    ])(
+      'is the main media of a post without a gallery, when %s owns it',
+      async (organizationId, expected) => {
+        const world = createWorld({ entityIngredientId: 'main' });
+        addMedia(world, 'main', { organizationId });
+
+        expect(await imageUrl(world)).toBe(expected);
       },
-      delivery: {
-        executionState,
-        externalId: 'tiktok-upload-1',
+    );
+
+    it('is left out for a text post and when the media cannot be read', async () => {
+      expect(await imageUrl(createWorld())).toBeUndefined();
+
+      const world = createWorld({ entityIngredientId: 'main' });
+      addMedia(world, 'main');
+      world.onQuery = (statement, { take }) => {
+        // The card's own lookup is the one with a limit.
+        if (statement === 'postIngredient.findMany' && take)
+          throw new Error('database unavailable');
+      };
+      expect(await imageUrl(world)).toBeUndefined();
+      expect(world.cards).toHaveLength(1);
+    });
+  });
+
+  describe('a publish that was confirmed later', () => {
+    it('is announced, repeated and closed once', async () => {
+      const world = createWorld();
+      const pending = addPending(world);
+
+      expect(await world.processPending()).toBe(true);
+      expect(pending).toMatchObject({
+        activityCompletedAt: expect.any(Date),
+        attempts: 0,
+        completedAt: expect.any(Date),
+        recurrenceCompletedAt: expect.any(Date),
+      });
+
+      expect(await world.processPending()).toBe(false);
+      expect(world.activities.map(({ value }) => value)).toEqual([
+        'Published to tiktok: https://tiktok.example/post-1',
+      ]);
+      expect(world.repeats()).toHaveLength(1);
+    });
+
+    it('is not announced again by the run that published it', async () => {
+      const world = createWorld();
+      addPending(world, { completedAt: new Date() });
+
+      await world.finalize();
+
+      expect(world.approval.status).toBe(PublishApprovalStatus.PUBLISHED);
+      expect(world.activities).toEqual([]);
+      expect(world.repeats()).toEqual([]);
+    });
+
+    it('goes on where it stopped', async () => {
+      const world = createWorld();
+      const pending = addPending(world);
+      world.onQuery = (statement) => {
+        // The first thing the repeat scheduler reads.
+        if (statement === 'post.findMany')
+          throw new Error('repeat unavailable');
+      };
+
+      await expect(world.processPending()).rejects.toThrow(
+        'repeat unavailable',
+      );
+      expect(pending).toMatchObject({
+        activityCompletedAt: expect.any(Date),
+        attempts: 1,
+        completedAt: null,
+        lastError: { message: 'repeat unavailable' },
+        recurrenceCompletedAt: null,
+      });
+
+      world.onQuery = () => {};
+      world.onActivity = () => {
+        throw new Error('announced twice');
+      };
+      expect(await world.processPending()).toBe(true);
+      expect(world.repeats()).toHaveLength(1);
+    });
+
+    it.each([false, true])(
+      'keeps the stored repeat when saving that step failed (repeat already published: %s)',
+      async (isPublished) => {
+        const world = createWorld();
+        addPending(world);
+        world.onQuery = (statement, { data }) => {
+          if (
+            statement === 'postPublishFinalization.updateMany' &&
+            (data as Row).recurrenceCompletedAt
+          )
+            throw new Error('acknowledgement unavailable');
+        };
+        await expect(world.processPending()).rejects.toThrow(
+          'acknowledgement unavailable',
+        );
+        world.onQuery = () => {};
+        const [repeat] = world.repeats();
+        if (isPublished)
+          Object.assign(repeat, {
+            repeatCount: 2,
+            targetExecutionState: PUBLISHED,
+          });
+
+        expect(await world.processPending()).toBe(true);
+
+        expect(world.repeats()).toEqual([repeat]);
+        expect(repeat).toMatchObject({
+          repeatCount: isPublished ? 2 : 1,
+          scheduledDate: new Date('2026-09-01T09:00:00.000Z'),
+        });
+        expect(world.post.repeatCount).toBe(1);
+      },
+    );
+  });
+
+  describe('fail', () => {
+    it.each([
+      [
+        'the reason without the internal step name',
+        'Nodes failed: claim-publish: The account needs a new login.',
+        'The account needs a new login.',
+      ],
+      [
+        'a plain message in place of database client text',
+        'Nodes failed: claim-publish: Invalid `prisma.post.findFirst()` invocation',
+        'Scheduled publish workflow failed before finalization.',
+      ],
+    ])('stores %s', async (_, workflowError, message) => {
+      const world = createWorld();
+
+      await world.fail(workflowError);
+
+      expect(world.post).toMatchObject({
+        targetError: { message },
+        targetExecutionState: FAILED,
+      });
+    });
+
+    it.each([
+      ['The Policy judge could not check this.', SCHEDULED],
+      // The check can never read such a draft.
+      [BRAND_POLICY_TEXT_TOO_LONG_DETAIL, FAILED],
+    ])('leaves a post held by "%s" %s', async (detail, state) => {
+      const world = createWorld(
+        {
+          scheduledDate: new Date(Date.now() - 60_000),
+          targetExecutionState: SCHEDULED,
+        },
+        { status: QUEUED },
+      );
+      const { message } = new BrandedPublishHoldException({
+        brandId: 'brand-1',
+        reason: 'policy_violation',
+        violations: [{ detail, rule: 'policy_judge_unavailable' }],
+      });
+
+      expect(
+        await world.fail(`Nodes failed: claim-publish: ${message}`),
+      ).toMatchObject({ executionState: state, success: false });
+      expect(world.post.targetExecutionState).toBe(state);
+      // Dated ahead, so the next sweep waits before it checks again.
+      expect(world.post.lastAttemptAt).toEqual(
+        state === SCHEDULED ? expect.any(Date) : null,
+      );
+    });
+
+    it('tells the owner to reconnect an account whose approval was cleared', async () => {
+      const world = createWorld({ targetExecutionState: SCHEDULED }, null);
+
+      await world.fail(
+        `Nodes failed: claim-publish: ${PUBLISH_DESTINATION_DISCONNECTED_MESSAGE}`,
+      );
+
+      expect(world.post).toMatchObject({
+        targetError: { message: PUBLISH_DESTINATION_DISCONNECTED_MESSAGE },
+        targetExecutionState: FAILED,
+      });
+    });
+
+    it.each([
+      ['a newer approval owns it', { id: 'approval-2' }],
+      [
+        'it was approved again',
+        { operationId: 'operation-2', status: APPROVED },
+      ],
+      [
+        'it was published meanwhile',
+        { status: PublishApprovalStatus.PUBLISHED },
+      ],
+      ['its approval was cleared for another reason', null],
+    ])('leaves a post alone when %s', async (_, approval) => {
+      const world = createWorld(
+        approval && 'id' in approval ? { publishApprovalId: approval.id } : {},
+        approval,
+      );
+
+      for (const reason of [
+        'Publish approval is not queued.',
+        ...(approval ? [PUBLISH_DESTINATION_DISCONNECTED_MESSAGE] : []),
+      ])
+        expect(
+          await world.fail(`Nodes failed: claim-publish: ${reason}`),
+        ).toEqual(NOT_ELIGIBLE);
+      expect(world.post.targetExecutionState).toBe(PUBLISHING);
+    });
+
+    it.each([
+      { isDeleted: true },
+      { targetExecutionState: PUBLISHED },
+      { organizationId: 'org-2' },
+    ])('never touches a post with %o', async (columns) => {
+      const world = createWorld(columns);
+
+      expect(await world.fail()).toEqual(NOT_ELIGIBLE);
+      expect(world.post).toMatchObject(columns);
+      expect(world.post.targetError).toBeUndefined();
+    });
+
+    it('is the last resort when the failure workflow failed too (#6655)', async () => {
+      const world = createWorld();
+
+      await expect(world.failTerminally('org-2')).rejects.toThrow(
+        'does not belong to its tenant',
+      );
+      expect(world.post.targetExecutionState).toBe(PUBLISHING);
+
+      await world.failTerminally(ORG);
+      expect(world.post).toMatchObject({
+        targetError: { message: 'Action contract input validation failed' },
+        targetExecutionState: FAILED,
+      });
+    });
+  });
+
+  describe('claim', () => {
+    it.each([APPROVED, QUEUED])(
+      'takes a post whose approval is %s and links it to the run',
+      async (status) => {
+        const world = createWorld(
+          { targetExecutionState: SCHEDULED },
+          { status },
+        );
+
+        expect(await world.claim()).toMatchObject({
+          executionStartedAt: LEASE,
+          isAlreadyPublished: false,
+        });
+        // Delivery stores PUBLISHED only for the run the post is linked to.
+        expect(world.post.workflowExecutionId).toBe('execution-7');
+        expect(world.approval.status).toBe(EXECUTING);
+      },
+    );
+
+    it('keeps the link of a post that is already published', async () => {
+      const world = createWorld(
+        { workflowExecutionId: 'execution-1' },
+        { status: PublishApprovalStatus.PUBLISHED },
+      );
+
+      expect(await world.claim()).toMatchObject({ isAlreadyPublished: true });
+      expect(world.post.workflowExecutionId).toBe('execution-1');
+    });
+
+    it('gives the claim back when the approved version changed', async () => {
+      const world = createWorld({}, { status: QUEUED });
+      world.onPin = () => {
+        throw new Error('version changed');
+      };
+
+      await expect(world.claim()).rejects.toThrow('version changed');
+      expect(world.approval).toMatchObject({
+        error: 'version changed',
+        status: PublishApprovalStatus.FAILED,
+      });
+      expect(world.post.workflowExecutionId).toBeUndefined();
+    });
+  });
+
+  describe('a due post whose approval is already published (#10385)', () => {
+    const settle = (world: ReturnType<typeof createWorld>) =>
+      world.finalize(
+        { externalId: null, url: '' },
+        { executionStartedAt: null, isAlreadyPublished: true },
+      );
+    const already = { status: PublishApprovalStatus.PUBLISHED };
+
+    it('is closed as failed when nothing proves it went out', async () => {
+      const world = createWorld({ targetExecutionState: SCHEDULED }, already);
+
+      expect(await settle(world)).toMatchObject({
+        error: SCHEDULED_POST_UNSETTLED_APPROVAL_MESSAGE,
+        executionState: FAILED,
+        success: false,
+      });
+      expect(world.post).toMatchObject({
+        lastAttemptAt: null,
+        targetExecutionState: FAILED,
+      });
+    });
+
+    it('takes the result the provider recorded', async () => {
+      const world = createWorld({}, already);
+      world.accepted = {
+        executionState: PUBLISHING,
+        externalId: 'publish-id-1',
         platform: 'tiktok',
         success: true,
         url: '',
-        ...deliveryOverrides,
-      },
-      request,
-    },
-  });
-}
-
-describe('ScheduledPostWorkflowService', () => {
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('does not announce or repeat a successful TikTok app handoff that is still publishing', async () => {
-    const harness = createHarness();
-
-    await finalize(harness.registeredActions, TargetExecutionState.PUBLISHING);
-
-    expect(
-      harness.publishApprovalsService.completeExecution,
-    ).toHaveBeenCalledWith(
-      expect.objectContaining({
-        approvalId: 'approval-1',
-        isSuccessful: true,
-      }),
-    );
-    expect(harness.activitiesService.record).not.toHaveBeenCalled();
-    expect(harness.repeatScheduler.scheduleNextRepeat).not.toHaveBeenCalled();
-  });
-
-  it('announces and repeats a successful public publish', async () => {
-    const harness = createHarness();
-
-    await finalize(harness.registeredActions, TargetExecutionState.PUBLISHED);
-
-    expect(harness.activitiesService.record).toHaveBeenCalledOnce();
-    expect(harness.repeatScheduler.scheduleNextRepeat).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'post-1' }),
-      'ScheduledPostWorkflowService.finalize',
-      { rethrowFailures: true },
-    );
-  });
-
-  it('sends the operator one card per confirmed publish, naming the account', async () => {
-    const harness = createHarness();
-
-    await finalize(harness.registeredActions, TargetExecutionState.PUBLISHED, {
-      platform: 'instagram',
-      url: 'https://www.instagram.com/p/abc/',
-    });
-
-    expect(harness.activitiesService.dispatch).toHaveBeenCalledOnce();
-    const [input] = harness.activitiesService.dispatch.mock.calls[0] ?? [];
-    expect(input).toMatchObject({
-      deduplicationKey: 'message.post-published/post-1',
-      organizationId: 'org-1',
-      topic: 'operator.alerts',
-    });
-    expect(input.messages).toEqual([
-      {
-        destination: null,
-        message: {
-          action: 'post_published',
-          payload: {
-            accountHandle: '@genfeedai',
-            brandLabel: 'Shayla',
-            caption: 'Studio & day\n\nSecond line',
-            organizationLabel: 'Genfeed',
-            platform: 'instagram',
-            postId: 'post-1',
-            url: 'https://www.instagram.com/p/abc/',
-          },
-          type: 'discord',
-        },
-      },
-    ]);
-  });
-
-  describe('operator card picture', () => {
-    const PREVIEW = 'https://api.genfeed.ai/v1/email-media/token';
-
-    async function publishedPayload(harness: ReturnType<typeof createHarness>) {
-      await finalize(
-        harness.registeredActions,
-        TargetExecutionState.PUBLISHED,
-        {
-          platform: 'instagram',
-          url: 'https://www.instagram.com/p/abc/',
-        },
-      );
-      const [input] = harness.activitiesService.dispatch.mock.calls[0] ?? [];
-      return input.messages[0].message.payload;
-    }
-
-    it('shows the first attached media, a video by its cover', async () => {
-      const harness = createHarness();
-      const ingredient = { category: 'VIDEO', id: 'vid-1' };
-      harness.prisma.postIngredient.findMany.mockResolvedValue([
-        { ingredientId: 'vid-0' },
-        { ingredientId: 'vid-1' },
-      ]);
-      // The first link is deleted or audio, so only the second comes back.
-      harness.prisma.ingredient.findMany.mockResolvedValue([ingredient]);
-      harness.emailMediaUrls.previewUrl.mockReturnValue(PREVIEW);
-
-      const payload = await publishedPayload(harness);
-
-      expect(payload.imageUrl).toBe(PREVIEW);
-      expect(harness.emailMediaUrls.previewUrl).toHaveBeenCalledWith(
-        ingredient,
-        'org-1',
-      );
-    });
-
-    it('falls back to the post entity media when no gallery is linked', async () => {
-      const harness = createHarness();
-      harness.discoveryService.findPost.mockResolvedValue({
-        brandId: 'brand-1',
-        credentialId: 'credential-1',
-        description: 'Hello',
-        entityIngredientId: 'img-9',
-        id: 'post-1',
-        organizationId: 'org-1',
-        userId: 'user-1',
-      });
-      harness.prisma.ingredient.findFirst.mockResolvedValue({
-        category: 'IMAGE',
-        id: 'img-9',
-      });
-      harness.emailMediaUrls.previewUrl.mockReturnValue(PREVIEW);
-
-      const payload = await publishedPayload(harness);
-
-      expect(payload.imageUrl).toBe(PREVIEW);
-      expect(harness.prisma.ingredient.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            id: 'img-9',
-            organizationId: 'org-1',
-          }),
-        }),
-      );
-    });
-
-    it('sends a text post without a picture', async () => {
-      const harness = createHarness();
-
-      const payload = await publishedPayload(harness);
-
-      expect(payload.imageUrl).toBeUndefined();
-      expect(harness.emailMediaUrls.previewUrl).not.toHaveBeenCalled();
-    });
-
-    it('still sends the card when the media lookup fails', async () => {
-      const harness = createHarness();
-      harness.prisma.postIngredient.findMany.mockRejectedValue(
-        new Error('db down'),
-      );
-
-      const payload = await publishedPayload(harness);
-
-      expect(payload.imageUrl).toBeUndefined();
-      expect(payload.platform).toBe('instagram');
-      expect(harness.logger.warn).toHaveBeenCalled();
-    });
-  });
-
-  it('still repeats the post when the operator card cannot be recorded', async () => {
-    const harness = createHarness();
-    harness.activitiesService.dispatch.mockRejectedValue(new Error('db down'));
-
-    await finalize(harness.registeredActions, TargetExecutionState.PUBLISHED);
-
-    expect(harness.logger.error).toHaveBeenCalled();
-    expect(harness.repeatScheduler.scheduleNextRepeat).toHaveBeenCalled();
-  });
-
-  it('sends no operator card while a TikTok handoff is still publishing or for a provider draft', async () => {
-    const harness = createHarness();
-
-    await finalize(harness.registeredActions, TargetExecutionState.PUBLISHING);
-    await finalize(harness.registeredActions, TargetExecutionState.PUBLISHED, {
-      isProviderDraft: true,
-    });
-
-    expect(harness.activitiesService.dispatch).not.toHaveBeenCalled();
-  });
-
-  it('does not announce or repeat a published provider draft', async () => {
-    const harness = createHarness();
-
-    await finalize(harness.registeredActions, TargetExecutionState.PUBLISHED, {
-      isProviderDraft: true,
-    });
-
-    expect(harness.activitiesService.record).not.toHaveBeenCalled();
-    expect(harness.repeatScheduler.scheduleNextRepeat).not.toHaveBeenCalled();
-  });
-
-  it('completes a persisted finalization stage by stage', async () => {
-    const harness = createHarness();
-    harness.prisma.postPublishFinalization.findUnique.mockResolvedValue({
-      activityCompletedAt: null,
-      completedAt: null,
-      id: 'finalization-1',
-      recurrenceCompletedAt: null,
-      result: {
-        executionState: TargetExecutionState.PUBLISHED,
-        externalId: 'tiktok-post-1',
-        isProviderDraft: false,
-        platform: 'tiktok',
-        success: true,
-        url: 'https://tiktok.example/post-1',
-      },
-      source: 'CronTiktokStatusService.applyStatusTransition',
-    });
-
-    await expect(
-      harness.service.processPendingPublishedFinalization({
-        brandId: 'brand-1',
-        id: 'post-1',
-        organizationId: 'org-1',
-        userId: 'user-1',
-      } as never),
-    ).resolves.toBe(true);
-
-    expect(harness.activitiesService.record).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'post-published:post-1' }),
-    );
-    expect(harness.repeatScheduler.scheduleNextRepeat).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'post-1' }),
-      'CronTiktokStatusService.applyStatusTransition',
-      { rethrowFailures: true },
-    );
-    expect(
-      harness.prisma.postPublishFinalization.updateMany,
-    ).toHaveBeenCalledTimes(3);
-  });
-
-  it.each([false, true])(
-    'reuses the repeat after finalization acknowledgement failed (successor published: %s)',
-    async (successorPublished) => {
-      const harness = createHarness();
-      const post = {
-        id: 'post-1',
-        organizationId: 'org-1',
-        userId: 'user-1',
-        brandId: 'brand-1',
-        credentialId: 'credential-1',
-        platform: 'tiktok',
-        isRepeat: true,
-        repeatFrequency: 'daily',
-        repeatInterval: 1,
-        repeatCount: 0,
-        maxRepeats: 5,
-        scheduledDate: new Date('2026-09-01T10:00:00.000Z'),
-        timezone: 'UTC',
       };
-      const occurrences: Array<Record<string, unknown>> = [];
-      const posts = {
-        findOne: vi.fn(
-          async (where: Record<string, unknown>) =>
-            occurrences.find((row) => {
-              const key = where.targetIdempotencyKey;
-              return typeof key === 'string'
-                ? row.targetIdempotencyKey === key
-                : typeof key === 'object' &&
-                    key !== null &&
-                    'startsWith' in key &&
-                    String(row.targetIdempotencyKey).startsWith(
-                      String(key.startsWith),
-                    );
-            }) ?? null,
-        ),
-        create: vi.fn(async (data: Record<string, unknown>) => {
-          const created = { ...data, id: `repeat-${occurrences.length + 1}` };
-          occurrences.push(created);
-          return created;
-        }),
-        patch: vi.fn(async (_id: string, data: { repeatCount: number }) => {
-          post.repeatCount = data.repeatCount;
-        }),
-      };
-      const scheduler = new PostRepeatSchedulerService(
-        { log: vi.fn(), warn: vi.fn(), error: vi.fn() } as never,
-        posts as never,
-        {
-          createForCurrentPost: vi
-            .fn()
-            .mockResolvedValue({ id: 'repeat-approval' }),
-          readApproverId: vi.fn().mockResolvedValue(null),
-        } as never,
-        {} as never,
-        { shouldMaterialize: vi.fn().mockResolvedValue(false) } as never,
-      );
-      harness.repeatScheduler.scheduleNextRepeat.mockImplementation(
-        (
-          ...args: Parameters<PostRepeatSchedulerService['scheduleNextRepeat']>
-        ) => scheduler.scheduleNextRepeat(...args),
-      );
-      harness.prisma.postPublishFinalization.findUnique.mockResolvedValue({
-        activityCompletedAt: new Date(),
-        completedAt: null,
-        id: 'finalization-1',
-        recurrenceCompletedAt: null,
-        result: {
-          executionState: TargetExecutionState.PUBLISHED,
-          success: true,
-          platform: 'tiktok',
-        },
-        source: 'TikTok finalization',
+
+      expect(await settle(world)).toEqual(world.accepted);
+      expect(world.post).toMatchObject({
+        externalId: 'publish-id-1',
+        publishedBy: { executionId: 'execution-7', source: 'scheduled_sweep' },
+        targetExecutionState: PUBLISHING,
       });
-      harness.prisma.postPublishFinalization.updateMany.mockRejectedValueOnce(
-        new Error('acknowledgement unavailable'),
-      );
+    });
 
-      await expect(
-        harness.service.processPendingPublishedFinalization({
-          ...post,
-        } as never),
-      ).rejects.toThrow('acknowledgement unavailable');
-      expect(post.repeatCount).toBe(1);
-      const [occurrence] = occurrences;
-      if (!occurrence) {
-        throw new Error('The first finalization did not create a repeat.');
-      }
-      if (successorPublished) {
-        occurrence.repeatCount = 2;
-        occurrence.targetExecutionState = TargetExecutionState.PUBLISHED;
-      }
-      await expect(
-        harness.service.processPendingPublishedFinalization({
-          ...post,
-        } as never),
-      ).resolves.toBe(true);
+    it.each([
+      ['has a provider id', { externalId: 'provider-id' }],
+      ['belongs to another approval', { publishApprovalId: 'approval-2' }],
+      ['is no longer due', { targetExecutionState: PUBLISHED }],
+    ])('stays as it is when it %s', async (_, columns) => {
+      const world = createWorld(columns, already);
+      world.tables.insert('publishApproval', { id: 'approval-2' });
+      const before = structuredClone(world.post);
 
-      expect(posts.create).toHaveBeenCalledOnce();
-      expect(post.repeatCount).toBe(1);
-      expect(occurrence).toEqual(
-        expect.objectContaining({
-          scheduledDate: new Date('2026-09-02T10:00:00.000Z'),
-          repeatCount: successorPublished ? 2 : 1,
-        }),
-      );
-    },
-  );
-
-  it('records retry metadata without repeating a completed activity stage', async () => {
-    const harness = createHarness();
-    harness.prisma.postPublishFinalization.findUnique.mockResolvedValue({
-      activityCompletedAt: new Date('2026-09-04T12:00:00.000Z'),
-      completedAt: null,
-      id: 'finalization-1',
-      recurrenceCompletedAt: null,
-      result: {
-        executionState: TargetExecutionState.PUBLISHED,
-        externalId: 'tiktok-post-1',
-        isProviderDraft: false,
-        platform: 'tiktok',
+      expect(await settle(world)).toMatchObject({
+        executionState: PUBLISHED,
         success: true,
-        url: 'https://tiktok.example/post-1',
-      },
-      source: 'CronTiktokStatusService.applyStatusTransition',
-    });
-    harness.repeatScheduler.scheduleNextRepeat.mockRejectedValueOnce(
-      new Error('repeat unavailable'),
-    );
-
-    await expect(
-      harness.service.processPendingPublishedFinalization({
-        id: 'post-1',
-        organizationId: 'org-1',
-      } as never),
-    ).rejects.toThrow('repeat unavailable');
-
-    expect(harness.activitiesService.record).not.toHaveBeenCalled();
-    expect(
-      harness.prisma.postPublishFinalization.updateMany,
-    ).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ attempts: { increment: 1 } }),
-      }),
-    );
-  });
-});
-
-describe('learning publication binding after approval completion', () => {
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-  it('binds after the approval completes as published', async () => {
-    const harness = createHarness();
-    await finalize(harness.registeredActions, TargetExecutionState.PUBLISHED);
-    expect(bindLearningPublication).toHaveBeenCalledExactlyOnceWith(
-      harness.prisma,
-      'org-1',
-      'post-1',
-    );
-    expect(bindLearningPublication.mock.invocationCallOrder[0]).toBeGreaterThan(
-      harness.publishApprovalsService.completeExecution.mock
-        .invocationCallOrder[0],
-    );
-  });
-  it('does not bind a failed delivery', async () => {
-    const harness = createHarness();
-    await finalize(harness.registeredActions, TargetExecutionState.FAILED, {
-      success: false,
-      error: 'provider failed',
-    });
-    expect(bindLearningPublication).not.toHaveBeenCalled();
-  });
-  it('keeps finalizing when learning binding rejects', async () => {
-    const harness = createHarness();
-    bindLearningPublication.mockRejectedValueOnce(new Error('learning down'));
-    await finalize(harness.registeredActions, TargetExecutionState.PUBLISHED);
-    expect(harness.logger.warn).toHaveBeenCalledWith(
-      'Learning publication binding skipped',
-      expect.objectContaining({ postId: 'post-1' }),
-    );
-    expect(harness.activitiesService.record).toHaveBeenCalledOnce();
-  });
-});
-
-describe('immutable outbox selection', () => {
-  it('treats an already-completed outbox as present without legacy side effects', async () => {
-    const h = createHarness();
-    h.prisma.postPublishFinalization.findUnique.mockResolvedValue({
-      id: 'final-1',
-      completedAt: new Date(),
-    });
-    await finalize(h.registeredActions, TargetExecutionState.PUBLISHED);
-    expect(h.publishApprovalsService.completeExecution).toHaveBeenCalledOnce();
-    expect(h.prisma.postPublishFinalization.findUnique).toHaveBeenCalledWith({
-      where: {
-        organizationId_postId: { organizationId: 'org-1', postId: 'post-1' },
-      },
-      select: { id: true },
-    });
-    expect(h.activitiesService.record).not.toHaveBeenCalled();
-    expect(h.repeatScheduler.scheduleNextRepeat).not.toHaveBeenCalled();
-  });
-});
-
-describe('failure compensation', () => {
-  const request: ScheduledPostWorkflowInput = {
-    approvalId: 'approval-1',
-    operationId: 'operation-1',
-    organizationId: 'org-1',
-    postId: 'post-1',
-    source: 'scheduled_sweep',
-    userId: 'user-1',
-    versionPinId: 'pin-1',
-  };
-
-  function fail(
-    registeredActions: Map<string, RegisteredAction>,
-    workflowError = 'Nodes failed: claim-publish: Publish failed',
-  ) {
-    const action = registeredActions.get(SCHEDULED_POST_ACTION_IDS.FAIL);
-    if (!action) {
-      throw new Error('Scheduled post fail action was not registered');
-    }
-    return action({ input: { request, workflowError } });
-  }
-
-  function eligiblePost(approval: {
-    id: string;
-    operationId?: string;
-    status: string;
-  }) {
-    return {
-      id: 'post-1',
-      organizationId: 'org-1',
-      publishApproval: { operationId: 'operation-1', ...approval },
-      targetExecutionState: TargetExecutionState.PUBLISHING,
-    };
-  }
-
-  it('fails the post when the failed run still owns its approval', async () => {
-    const h = createHarness();
-    const post = eligiblePost({
-      id: 'approval-1',
-      status: PublishApprovalStatus.EXECUTING,
-    });
-    h.discoveryService.findEligiblePost.mockResolvedValue(post);
-
-    await fail(h.registeredActions);
-
-    expect(h.deliveryService.failTerminalValidation).toHaveBeenCalledWith(
-      post,
-      expect.any(Error),
-    );
-  });
-
-  it.each([
-    {
-      name: 'the reason without the internal step name',
-      stored:
-        'This post is held because the brand Policy check is unavailable.',
-      workflowError:
-        'Nodes failed: claim-publish: This post is held because the brand Policy check is unavailable.',
-    },
-    {
-      name: 'a plain message in place of database client text',
-      stored: 'Scheduled publish workflow failed before finalization.',
-      workflowError:
-        'Nodes failed: claim-publish: Invalid `prisma.post.findFirst()` invocation',
-    },
-  ])('stores $name', async ({ stored, workflowError }) => {
-    const h = createHarness();
-    h.discoveryService.findEligiblePost.mockResolvedValue(
-      eligiblePost({
-        id: 'approval-1',
-        status: PublishApprovalStatus.EXECUTING,
-      }),
-    );
-
-    await fail(h.registeredActions, workflowError);
-
-    const [, error] = h.deliveryService.failTerminalValidation.mock.calls[0];
-    expect(error.message).toBe(stored);
-  });
-
-  it.each([
-    {
-      detail: 'The Policy judge could not check this.',
-      isKept: true,
-      name: 'keeps a post scheduled when its Policy check could not run',
-    },
-    {
-      detail: BRAND_POLICY_TEXT_TOO_LONG_DETAIL,
-      isKept: false,
-      name: 'fails a draft the Policy check can never read',
-    },
-  ])('$name', async ({ detail, isKept }) => {
-    const h = createHarness();
-    h.discoveryService.findEligiblePost.mockResolvedValue({
-      ...eligiblePost({
-        id: 'approval-1',
-        status: PublishApprovalStatus.QUEUED,
-      }),
-      scheduledDate: new Date(Date.now() - 60_000),
-      targetExecutionState: TargetExecutionState.SCHEDULED,
-    });
-    const { message } = new BrandedPublishHoldException({
-      brandId: 'brand-1',
-      reason: 'policy_violation',
-      violations: [{ detail, rule: 'policy_judge_unavailable' }],
+      });
+      expect(world.post).toEqual(before);
     });
 
-    const result = await fail(
-      h.registeredActions,
-      `Nodes failed: claim-publish: ${message}`,
-    );
+    it('waits when an earlier provider attempt is still open', async () => {
+      const world = createWorld({}, already);
+      world.isHeldByProvider = true;
+      const before = Date.now();
 
-    expect(h.postFailureService.keepScheduled).toHaveBeenCalledTimes(
-      isKept ? 1 : 0,
-    );
-    expect(h.deliveryService.failTerminalValidation).toHaveBeenCalledTimes(
-      isKept ? 0 : 1,
-    );
-    if (isKept)
-      expect(result).toMatchObject({
-        executionState: TargetExecutionState.SCHEDULED,
+      expect(await settle(world)).toMatchObject({
+        executionState: PUBLISHING,
         success: false,
       });
-  });
-
-  it('leaves a held post alone when another approval owns it', async () => {
-    const h = createHarness();
-    h.discoveryService.findEligiblePost.mockResolvedValue(
-      eligiblePost({
-        id: 'approval-2',
-        status: PublishApprovalStatus.APPROVED,
-      }),
-    );
-
-    await fail(
-      h.registeredActions,
-      `Nodes failed: claim-publish: ${BRAND_POLICY_CHECK_UNAVAILABLE_MESSAGE}`,
-    );
-
-    expect(h.postFailureService.keepScheduled).not.toHaveBeenCalled();
-    expect(h.deliveryService.failTerminalValidation).not.toHaveBeenCalled();
-  });
-
-  it('fails the owned post from the last resort when the failure graph also failed (#6655)', async () => {
-    const h = createHarness();
-    const post = eligiblePost({
-      id: 'approval-1',
-      status: PublishApprovalStatus.EXECUTING,
-    });
-    h.discoveryService.findEligiblePost.mockResolvedValue(post);
-
-    await h.terminalFailures.get('scheduled-post.publish')?.({
-      inputValues: { request },
-      organizationId: 'org-1',
-      workflowError: 'Action contract input validation failed',
-    });
-
-    expect(h.deliveryService.failTerminalValidation).toHaveBeenCalledWith(
-      post,
-      new Error('Action contract input validation failed'),
-    );
-    await expect(
-      h.terminalFailures.get('scheduled-post.publish')?.({
-        inputValues: { request },
-        organizationId: 'org-2',
-        workflowError: 'failed',
-      }),
-    ).rejects.toThrow('does not belong to its tenant');
-  });
-
-  it('leaves the post alone when Publish Now superseded the failed run', async () => {
-    const h = createHarness();
-    h.discoveryService.findEligiblePost.mockResolvedValue(
-      eligiblePost({
-        id: 'approval-2',
-        status: PublishApprovalStatus.PUBLISHED,
-      }),
-    );
-
-    const result = await fail(h.registeredActions);
-
-    expect(result).toEqual({ reason: 'not_eligible', skipped: true });
-    expect(h.deliveryService.failTerminalValidation).not.toHaveBeenCalled();
-  });
-
-  it('tells the owner to reconnect when the refused claim cleared the approval of a disconnected account', async () => {
-    const h = createHarness();
-    const post = {
-      ...eligiblePost({ id: 'approval-1', status: 'unused' }),
-      publishApproval: null,
-      targetExecutionState: TargetExecutionState.SCHEDULED,
-    };
-    h.discoveryService.findEligiblePost.mockResolvedValue(post);
-
-    await fail(
-      h.registeredActions,
-      `Nodes failed: claim-publish: ${PUBLISH_DESTINATION_DISCONNECTED_MESSAGE}`,
-    );
-
-    expect(h.deliveryService.failTerminalValidation).toHaveBeenCalledWith(
-      post,
-      new Error(PUBLISH_DESTINATION_DISCONNECTED_MESSAGE),
-    );
-  });
-
-  it.each([
-    {
-      approval: null,
-      name: 'its approval was cleared for another reason',
-      workflowError:
-        'Nodes failed: claim-publish: Publish approval is not queued.',
-    },
-    {
-      approval: { id: 'approval-2', status: PublishApprovalStatus.APPROVED },
-      name: 'a newer approval replaced the one of a disconnected account',
-      workflowError: `Nodes failed: claim-publish: ${PUBLISH_DESTINATION_DISCONNECTED_MESSAGE}`,
-    },
-  ])(
-    'leaves the post alone when $name',
-    async ({ approval, workflowError }) => {
-      const h = createHarness();
-      h.discoveryService.findEligiblePost.mockResolvedValue({
-        ...eligiblePost({ id: 'approval-1', status: 'unused' }),
-        publishApproval: approval,
+      const { lastAttemptAt, targetError } = world.post;
+      expect(Number(lastAttemptAt)).toBeGreaterThan(before);
+      expect(targetError).toMatchObject({
+        code: 'publish_outcome_unconfirmed',
       });
-
-      const result = await fail(h.registeredActions, workflowError);
-
-      expect(result).toEqual({ reason: 'not_eligible', skipped: true });
-      expect(h.deliveryService.failTerminalValidation).not.toHaveBeenCalled();
-    },
-  );
-
-  it('leaves the post alone when its approval was given again since', async () => {
-    const h = createHarness();
-    h.discoveryService.findEligiblePost.mockResolvedValue(
-      eligiblePost({
-        id: 'approval-1',
-        operationId: 'operation-2',
-        status: PublishApprovalStatus.APPROVED,
-      }),
-    );
-
-    const result = await fail(h.registeredActions);
-
-    expect(result).toEqual({ reason: 'not_eligible', skipped: true });
-    expect(h.deliveryService.failTerminalValidation).not.toHaveBeenCalled();
-  });
-
-  it('leaves the post alone when its approval already published', async () => {
-    const h = createHarness();
-    h.discoveryService.findEligiblePost.mockResolvedValue(
-      eligiblePost({
-        id: 'approval-1',
-        status: PublishApprovalStatus.PUBLISHED,
-      }),
-    );
-
-    const result = await fail(h.registeredActions);
-
-    expect(result).toEqual({ reason: 'not_eligible', skipped: true });
-    expect(h.deliveryService.failTerminalValidation).not.toHaveBeenCalled();
-  });
-});
-
-describe('claim', () => {
-  const request: ScheduledPostWorkflowInput = {
-    approvalId: 'approval-1',
-    operationId: 'operation-1',
-    organizationId: 'org-1',
-    postId: 'post-1',
-    source: 'publish_now',
-    userId: 'user-1',
-    versionPinId: 'pin-1',
-  };
-
-  function claim(registeredActions: Map<string, RegisteredAction>) {
-    const action = registeredActions.get(SCHEDULED_POST_ACTION_IDS.CLAIM);
-    if (!action) {
-      throw new Error('Scheduled post claim action was not registered');
-    }
-    return action({
-      input: { request },
-      provenance: { executionId: 'execution-7' },
     });
-  }
-
-  function claimablePost(h: ReturnType<typeof createHarness>) {
-    h.discoveryService.findEligiblePost.mockResolvedValue({
-      id: 'post-1',
-      organizationId: 'org-1',
-      publishApproval: {
-        id: 'approval-1',
-        status: PublishApprovalStatus.QUEUED,
-      },
-    });
-  }
-
-  it('links the post to the claiming execution so delivery can persist PUBLISHED', async () => {
-    const h = createHarness();
-    claimablePost(h);
-
-    await claim(h.registeredActions);
-
-    expect(h.prisma.post.updateMany).toHaveBeenCalledWith({
-      data: { workflowExecutionId: 'execution-7' },
-      where: { id: 'post-1', isDeleted: false, organizationId: 'org-1' },
-    });
-  });
-
-  it('does not relink a post whose approval already published', async () => {
-    const h = createHarness();
-    claimablePost(h);
-    h.publishApprovalsService.claimForExecution.mockResolvedValue({
-      executionStartedAt: null,
-      isAlreadyPublished: true,
-    });
-
-    await claim(h.registeredActions);
-
-    expect(h.prisma.post.updateMany).not.toHaveBeenCalled();
-  });
-});
-
-describe('finalize of a claim that found the approval already published (#10385)', () => {
-  const publishedResult = {
-    executionState: TargetExecutionState.PUBLISHED,
-    externalId: null,
-    platform: 'twitter',
-    success: true,
-    url: '',
-  };
-
-  function finalizeAlreadyPublished(h: ReturnType<typeof createHarness>) {
-    const action = h.registeredActions.get(SCHEDULED_POST_ACTION_IDS.FINALIZE);
-    if (!action) throw new Error('finalize was not registered');
-    return action({
-      input: {
-        claim: {
-          executionStartedAt: null,
-          isAlreadyPublished: true,
-          publishedResult,
-        },
-        delivery: publishedResult,
-        request: {
-          approvalId: 'approval-1',
-          operationId: 'operation-1',
-          organizationId: 'org-1',
-          postId: 'post-1',
-          source: 'scheduled_sweep',
-          userId: 'user-1',
-          versionPinId: 'pin-1',
-        },
-      },
-      provenance: { executionId: 'execution-2' },
-    });
-  }
-
-  function duePost(
-    h: ReturnType<typeof createHarness>,
-    overrides: Record<string, unknown> = {},
-  ) {
-    h.discoveryService.findPost.mockResolvedValue({
-      id: 'post-1',
-      organizationId: 'org-1',
-      publishApproval: { id: 'approval-1' },
-      targetExecutionState: TargetExecutionState.SCHEDULED,
-      ...overrides,
-    });
-  }
-
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('returns the failed result when it closes a post with no provider id', async () => {
-    const h = createHarness();
-    duePost(h);
-    const failed = {
-      error: 'not confirmed',
-      executionState: TargetExecutionState.FAILED,
-      platform: '',
-      success: false,
-      url: '',
-    };
-    h.deliveryService.failTerminalValidation.mockResolvedValue(failed);
-
-    expect(await finalizeAlreadyPublished(h)).toEqual(failed);
-  });
-
-  it('applies a provider result the post never took instead of failing it', async () => {
-    const h = createHarness();
-    duePost(h, { targetExecutionState: TargetExecutionState.PUBLISHING });
-    const accepted = {
-      executionState: TargetExecutionState.PUBLISHING,
-      externalId: 'publish-id-1',
-      platform: 'tiktok',
-      success: true,
-      url: '',
-    };
-    h.deliveryService.persistRecordedAcceptedPublish.mockResolvedValue(
-      accepted,
-    );
-
-    expect(await finalizeAlreadyPublished(h)).toEqual(accepted);
-    expect(
-      h.deliveryService.persistRecordedAcceptedPublish,
-    ).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'post-1' }),
-      'scheduled_sweep',
-      'execution-2',
-    );
-    expect(h.deliveryService.failTerminalValidation).not.toHaveBeenCalled();
-  });
-
-  it('keeps the published result for a post the provider accepted', async () => {
-    const h = createHarness();
-    duePost(h, {
-      externalId: 'provider-id',
-      targetExecutionState: TargetExecutionState.PUBLISHING,
-    });
-
-    expect(await finalizeAlreadyPublished(h)).toEqual(publishedResult);
-    expect(h.deliveryService.failTerminalValidation).not.toHaveBeenCalled();
-  });
-
-  it('leaves a post alone that was rescheduled under another approval', async () => {
-    const h = createHarness();
-    duePost(h, { publishApproval: { id: 'approval-2' } });
-
-    expect(await finalizeAlreadyPublished(h)).toEqual(publishedResult);
-    expect(h.deliveryService.failTerminalValidation).not.toHaveBeenCalled();
-  });
-
-  it('dates a post ahead when an earlier provider attempt keeps it publishing', async () => {
-    const h = createHarness();
-    duePost(h, { targetExecutionState: TargetExecutionState.PUBLISHING });
-    const kept = {
-      executionState: TargetExecutionState.PUBLISHING,
-      platform: '',
-      success: false,
-    };
-    h.deliveryService.failTerminalValidation.mockResolvedValue(kept);
-    const before = Date.now();
-
-    expect(await finalizeAlreadyPublished(h)).toEqual(kept);
-
-    const [update] = h.prisma.post.updateMany.mock.calls[0] ?? [];
-    expect(update.data.lastAttemptAt.getTime()).toBeGreaterThan(before);
-    expect(update.data.targetError.code).toBe('publish_outcome_unconfirmed');
-  });
-
-  it('leaves the post alone when the close failed it', async () => {
-    const h = createHarness();
-    duePost(h);
-
-    await finalizeAlreadyPublished(h);
-
-    expect(h.prisma.post.updateMany).not.toHaveBeenCalled();
   });
 });
