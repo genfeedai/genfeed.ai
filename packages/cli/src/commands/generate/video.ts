@@ -18,7 +18,10 @@ export const videoCommand = new Command('video')
   .argument('<prompt>', 'The prompt describing the video to generate')
   .option('-m, --model <model>', 'Model to use for generation')
   .option('-d, --duration <seconds>', 'Video duration in seconds', parsePositiveInteger)
-  .option('-r, --resolution <res>', 'Video resolution (720p, 1080p, 4k)')
+  .option(
+    '-r, --resolution <res>',
+    'Video resolution the model supports, for example 768P, 1080p or 2K'
+  )
   .option('-b, --brand <id>', 'Brand ID (overrides active brand)')
   .option(
     '--context <text>',

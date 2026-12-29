@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `genfeed admin output-quality` shows, week by week, how often results are approved without edits, made again, or failed by the automatic check, and the credits spent per approved post.
 - `genfeed admin models fetch <provider> <endpoint> --category <category>` lists a provider model now as a pending model, and `genfeed admin models approve <model>` approves it with its provider schema and rates.
 - `genfeed admin providers retire <provider>` retires a provider and its models (dry run unless `--yes`); `genfeed admin providers restore <provider>` undoes it.
 - The `gf` agent shell prints a card the agent returns (what worked, brief, versions) as a short readable block.
@@ -25,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- New profiles generate images with Nano Banana 2.1 and videos with MiniMax H3. The old defaults, Imagen 4 and Veo 3, are shut down. A profile that still holds an old default moves to the new one; any other saved model is kept.
+- `gf gen video` with MiniMax H3 makes a 5-second 768P video unless `--duration` or `--resolution` says otherwise.
 - `genfeed connect --help` no longer lists YouTube, which is available only in the Genfeed app.
 - Thread events are read in pages of at most 500, so a long thread no longer comes back as one large response.
 - Local Motion exports record the toolchain as `genfeed-visual-code@<renderer version>`, because the renderer now has its own version next to Remotion.
@@ -33,6 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The canonical concise namespaces are `gf gen`, `gf brand`, and `gf asset`; `generate`, `brands`,
   and `library` remain aliases for compatibility.
 - `gf workflow run` resolves a unique exact ID, key, or label before creating the execution.
+
+### Fixed
+
+- `genfeed admin logout` now ends the session on the server. Before, the server refused the request and the session stayed valid until it expired. If ending it fails, the command says why.
 
 ## [0.6.0] - 2026-08-09
 

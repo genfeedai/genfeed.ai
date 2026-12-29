@@ -173,18 +173,3 @@ export function adminDelete(path: string): Promise<void> {
 export function adminPatch<T>(path: string, body: unknown): Promise<T> {
   return adminRequest<T>('PATCH', path, body);
 }
-
-/** Best-effort server-side revoke of the stored session. */
-export async function revokeAdminSession(apiUrl: string, cookie: string): Promise<boolean> {
-  try {
-    const response = await fetch(`${apiUrl}/auth/sign-out`, {
-      body: '{}',
-      headers: { 'Content-Type': 'application/json', Cookie: cookie },
-      method: 'POST',
-      signal: AbortSignal.timeout(15_000),
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
-}

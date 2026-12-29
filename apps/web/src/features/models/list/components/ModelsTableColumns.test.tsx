@@ -204,12 +204,12 @@ describe('buildModelsTableColumns', () => {
   it('shows what the system pins to a model in the System use column', () => {
     renderColumn(
       'System use',
-      buildModel({ key: 'google/veo-3', provider: ModelProvider.GOOGLE }),
+      buildModel({ key: 'black-forest-labs/flux-schnell' }),
       true,
     );
 
     expect(screen.getByText('Upgrade')).toBeInTheDocument();
-    expect(screen.getByText('CLI defaults')).toBeInTheDocument();
+    expect(screen.getByText('Image skill fallback')).toBeInTheDocument();
   });
 
   it('shows what a model ran and cost the vendor in the admin once usage is loaded', () => {
