@@ -18,14 +18,42 @@ import { ApiRequestError } from '@/services/api/base-http.service';
 import { mobileSettingsService } from '@/services/api/settings.service';
 
 const pages = [
+  ['Library', '/library'],
   ['Notifications', '/notifications'],
+] as const;
+
+const legalPages = [
   ['Privacy Policy', '/legal/privacy'],
   ['Terms of Service', '/legal/terms'],
 ] as const;
 
-export default function Settings() {
+function PageLinks({ items }: { items: typeof pages | typeof legalPages }) {
   const router = useRouter();
   const { colors } = useMobileTheme();
+  const styles = useThemedStyles(createStyles);
+
+  return (
+    <View style={styles.section}>
+      {items.map(([label, path]) => (
+        <Pressable
+          key={path}
+          accessibilityRole="button"
+          onPress={() => router.push(path)}
+          style={styles.row}
+        >
+          <Text style={styles.label}>{label}</Text>
+          <SymbolView
+            name="chevron.right"
+            size={14}
+            tintColor={colors.textMuted}
+          />
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+export default function More() {
   const { user, signOut, getToken } = useMobileAuth();
   const styles = useThemedStyles(createStyles);
 
@@ -52,30 +80,12 @@ export default function Settings() {
 
   return (
     <ScrollView contentContainerStyle={styles.content} style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Account</Text>
-        <Text style={styles.subtitle}>{user?.email}</Text>
-      </View>
+      <Text style={styles.subtitle}>{user?.email}</Text>
+      <PageLinks items={pages} />
       <View style={styles.section}>
         <AppearanceSelector description="Sync appearance across your devices." />
       </View>
-      <View style={styles.section}>
-        {pages.map(([label, path]) => (
-          <Pressable
-            key={path}
-            accessibilityRole="button"
-            onPress={() => router.push(path)}
-            style={styles.row}
-          >
-            <Text style={styles.label}>{label}</Text>
-            <SymbolView
-              name="chevron.right"
-              size={14}
-              tintColor={colors.textMuted}
-            />
-          </Pressable>
-        ))}
-      </View>
+      <PageLinks items={legalPages} />
       <Pressable
         accessibilityRole="button"
         onPress={() => signOut()}
@@ -129,9 +139,6 @@ const createStyles = (colors: NativeThemeColors) =>
       padding: 24,
       paddingBottom: 48,
     },
-    header: {
-      gap: 8,
-    },
     section: {
       backgroundColor: colors.bgSecondary,
       borderRadius: borderRadius.xxxl,
@@ -141,10 +148,5 @@ const createStyles = (colors: NativeThemeColors) =>
       color: colors.textMuted,
       fontSize: 15,
       lineHeight: 22,
-    },
-    title: {
-      color: colors.textPrimary,
-      fontSize: 21,
-      fontWeight: '700',
     },
   });
