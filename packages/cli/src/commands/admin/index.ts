@@ -13,6 +13,7 @@ import {
   createOnboardingDraftsCommand,
   createOnboardingFunnelCommand,
 } from '@/commands/admin/onboarding';
+import { createCheckFileCommand, createCheckScriptCommand } from '@/commands/admin/quality-checks';
 import { createWarmupCommand } from '@/commands/admin/warmup';
 import { waitForAdminSession } from '@/commands/login';
 import { getAdminSession, getApiUrl, getLoginEndpoints, setAdminSession } from '@/config/store';
@@ -1255,6 +1256,8 @@ export const adminCommand = new Command('admin')
         }
       })
   )
+  .addCommand(createCheckFileCommand())
+  .addCommand(createCheckScriptCommand())
   .addCommand(
     new Command('harness')
       .description('Show the content harness packs the API process loaded, with versions')
