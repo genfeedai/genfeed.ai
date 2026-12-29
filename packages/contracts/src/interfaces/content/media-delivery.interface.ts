@@ -47,6 +47,16 @@ export interface MediaAssetProjection {
   url: string | null;
 }
 
+/** One still picture of a Clipper source, named by its project. */
+export interface ClipperFrameReference {
+  frameId: string;
+  projectId: string;
+}
+
+export interface ClipperFrameProjection extends ClipperFrameReference {
+  url: string;
+}
+
 export interface MediaPreviewState {
   sourceIdentity: string;
   grant: MediaDeliveryGrant | null;

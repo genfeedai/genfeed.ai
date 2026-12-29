@@ -1,5 +1,6 @@
 import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { ClipperFrameUrlService } from '@api/services/media-urls/clipper-frame-url.service';
 import { MediaDeliveryController } from '@api/services/media-urls/media-delivery.controller';
 import { MediaDeliveryResponseInterceptor } from '@api/services/media-urls/media-delivery-response.interceptor';
 import { MediaDerivativePreparationService } from '@api/services/media-urls/media-derivative-preparation.service';
@@ -28,6 +29,7 @@ import { Module } from '@nestjs/common';
   providers: [
     RateLimitGuard,
     AuthorizedMediaUrlService,
+    ClipperFrameUrlService,
     MediaDerivativePreparationService,
     MediaDeliveryResponseInterceptor,
     MediaKeyRepairService,
