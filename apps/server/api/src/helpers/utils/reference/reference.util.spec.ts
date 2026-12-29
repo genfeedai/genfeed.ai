@@ -52,7 +52,9 @@ function createWorld({ isAuthorized = false } = {}) {
     ingredientsEndpoint: `${CDN}/ingredients`,
     isAuthorizedMediaDeliveryEnabled: isAuthorized,
     isCdnSigningEnabled: true,
-    mediaUrlConfig: { signing: { ttlSeconds: 900 } },
+    mediaUrlConfig: {
+      signing: { keyPairId: 'key-pair', privateKey: 'unused', ttlSeconds: 900 },
+    },
   });
   const services = {
     assetsService: new AssetsService(prisma, logger),
