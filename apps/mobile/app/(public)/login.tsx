@@ -9,6 +9,7 @@ import {
   Image,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -104,7 +105,11 @@ export default function Login() {
           tintColor={colors.textPrimary}
         />
       </Pressable>
-      <View style={styles.content}>
+      <ScrollView
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.header}>
           <Image
             source={require('../../assets/images/icon.png')}
@@ -213,7 +218,7 @@ export default function Login() {
           </Pressable>
           <LegalLinks />
         </View>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -223,7 +228,7 @@ const createStyles = (colors: NativeThemeColors) =>
     logo: { width: 64, height: 64, borderRadius: 16, marginBottom: 16 },
     back: { alignSelf: 'flex-start', padding: 12 },
     container: { backgroundColor: colors.bgPrimary, flex: 1 },
-    content: { flex: 1, justifyContent: 'center', padding: 24 },
+    content: { flexGrow: 1, justifyContent: 'center', padding: 24 },
     form: {
       gap: 16,
     },
