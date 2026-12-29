@@ -236,7 +236,7 @@ describe('BotsLivestreamDeliveryService', () => {
   });
 
   it('lets a bot without a brand post from any account of its organization', async () => {
-    await deliver(twitchTarget, 'Hello', { ...bot, brandId: undefined });
+    await deliver(twitchTarget, 'Hello', { ...bot, brandId: null });
 
     expect(outside.posts).toHaveLength(1);
   });

@@ -7,6 +7,7 @@ import {
   SISTER_ORG,
 } from '@api/collections/credits/services/credits.world.testing';
 import { AgentBrandContentToolHandler } from '@api/services/agent-orchestrator/tools/agent-brand-content-tool-handler.service';
+import { DEFAULT_BRAND_VOICE_ANALYSIS } from '@api/services/knowledge-base/master-prompt-generator.service';
 import type { Row } from '@api/shared/testing/in-memory-tables';
 import { resolveSafeDestination } from '@libs/security/destination-guard';
 import { RequestTimeoutException } from '@nestjs/common';
@@ -187,19 +188,25 @@ describe('BrandFromUrlService', () => {
     expect(money(world)).toEqual(CHARGED);
   });
 
-  it('leaves the voice unset when the model only gave a placeholder', async () => {
-    const world = createBrandFromUrlWorld();
-    world.model.reply = () => 'no profile';
+  it.each([
+    ['no profile', 'no profile'],
+    ['the placeholder itself', JSON.stringify(DEFAULT_BRAND_VOICE_ANALYSIS)],
+  ])(
+    'leaves the voice unset when the model answers with %s',
+    async (_name, reply) => {
+      const world = createBrandFromUrlWorld();
+      world.model.reply = () => reply;
 
-    const result = await run(world);
+      const result = await run(world);
 
-    expect(result).toMatchObject({
-      scanStatus: 'succeeded',
-      voiceAnalysis: 'unavailable',
-    });
-    expect(made(world)?.agentConfig).not.toHaveProperty('voice');
-    expect(money(world)).toEqual(CHARGED);
-  });
+      expect(result).toMatchObject({
+        scanStatus: 'succeeded',
+        voiceAnalysis: 'unavailable',
+      });
+      expect(made(world)?.agentConfig).not.toHaveProperty('voice');
+      expect(money(world)).toEqual(CHARGED);
+    },
+  );
 
   it('keeps the brand and returns the credit when the website has nothing to read', async () => {
     const world = createBrandFromUrlWorld();

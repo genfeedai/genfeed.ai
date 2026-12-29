@@ -225,7 +225,7 @@ describe('BrandRemixSourceMediaService', () => {
     expect(h.uploads).toHaveLength(1);
   });
 
-  it.each([
+  it.each<[Partial<ResolvedSourceMedia>, string]>([
     [{ importPolicy: undefined }, 'import_not_permitted'],
     [{ importPolicy: 'unknown' }, 'import_not_permitted'],
     [{ importPolicy: 'embed_only' }, 'embed_only'],
@@ -241,7 +241,7 @@ describe('BrandRemixSourceMediaService', () => {
       { imageUrls: [], videoUrls: ['file:///private/video.mp4'] },
       'invalid_asset',
     ],
-  ] as const)(
+  ])(
     'hands out no copy, not even an earlier one, for %j',
     async (media, reason) => {
       h.seed({ id: 'earlier', sourceActionId: CACHED });

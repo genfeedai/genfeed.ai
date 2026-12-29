@@ -25,11 +25,11 @@ import type { CacheInvalidationService } from '@api/common/services/cache-invali
 import { BrandScraperService } from '@api/services/brand-scraper/brand-scraper.service';
 import type { BrandWebsiteParserService } from '@api/services/brand-scraper/brand-website-parser.service';
 import type { PublicXBrandSourceService } from '@api/services/brand-scraper/public-x-brand-source.service';
+import type { TextGenerationCreditsService } from '@api/services/byok/text-generation-credits.service';
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { HeyGenIdentityService } from '@api/services/integrations/heygen/services/heygen-identity.service';
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { MasterPromptGeneratorService } from '@api/services/knowledge-base/master-prompt-generator.service';
-import type { TextGenerationCreditsService } from '@api/services/text-generation-credits/text-generation-credits.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { Row } from '@api/shared/testing/in-memory-tables';
 import type { ConfigService } from '@libs/config/config.service';
