@@ -1,6 +1,6 @@
 type PostHogProperties = Record<string, unknown>;
 
-export interface FakePostHogEvent {
+interface FakePostHogEvent {
   app?: unknown;
   event: string;
   /** The organization group the event is counted under, if any. */
