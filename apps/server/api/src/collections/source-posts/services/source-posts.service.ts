@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   assertPlatformAvailable,
   hiddenYoutubeWhere,
@@ -29,6 +28,12 @@ import {
 import { toSourcePostColumns } from '@api/collections/source-posts/services/source-post-columns.util';
 import { formatCorpusPost } from '@api/collections/source-posts/services/source-post-corpus.util';
 import {
+  buildAttributionIdempotencyKey,
+  buildDraftDescription,
+  buildDraftLabel,
+  normalizeCredentialPlatform,
+} from '@api/collections/source-posts/services/source-post-draft.util';
+import {
   readPlaybackFields,
   type TrendPlaybackFields,
 } from '@api/collections/trends/services/modules/trend-playback.service';
@@ -38,7 +43,6 @@ import { scopedWhere } from '@api/index';
 import type { SourceCollectResult } from '@api/services/source-collector/source-collector.types';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
-  CredentialPlatform,
   isPlatform,
   type Platform,
   PostVisibility,
@@ -944,66 +948,4 @@ export class SourcePostsService {
 
     return where;
   }
-}
-
-function buildAttributionIdempotencyKey(
-  sourcePostId: string,
-  actionType: SourcePostDraftActionInput['actionType'],
-  attribution: ListeningPostAttributionInput,
-): string {
-  const digest = createHash('sha256')
-    .update(
-      [
-        sourcePostId,
-        actionType ?? SourcePostActionType.DRAFT,
-        attribution.listeningTopicId,
-        attribution.listeningThemeId,
-        ...attribution.listeningEvidenceIds,
-      ].join(':'),
-    )
-    .digest('hex');
-  return `listening-response:${digest}`;
-}
-
-function normalizeCredentialPlatform(platform: string): CredentialPlatform {
-  switch (platform) {
-    case SocialSourcePlatform.INSTAGRAM:
-      return CredentialPlatform.INSTAGRAM;
-    case SocialSourcePlatform.TIKTOK:
-      return CredentialPlatform.TIKTOK;
-    case SocialSourcePlatform.YOUTUBE:
-      return CredentialPlatform.YOUTUBE;
-    case SocialSourcePlatform.LINKEDIN:
-      return CredentialPlatform.LINKEDIN;
-    case SocialSourcePlatform.THREADS:
-      return CredentialPlatform.THREADS;
-    default:
-      return CredentialPlatform.TWITTER;
-  }
-}
-
-function buildDraftDescription(sourcePost: SourcePostDocument): string {
-  const sourceText = sourcePost.text?.trim() || 'this source post';
-  if (sourcePost.platform === SocialSourcePlatform.TWITTER) {
-    return `Draft a brand-fit response inspired by: ${sourceText}`;
-  }
-  return `Draft a brand-fit remix inspired by: ${sourceText}`;
-}
-
-function buildDraftLabel(
-  actionType: SourcePostDraftActionInput['actionType'],
-  sourcePost: SourcePostDocument,
-): string {
-  const prefix =
-    actionType === SourcePostActionType.REPLY
-      ? 'Reply'
-      : actionType === SourcePostActionType.QUOTE
-        ? 'Quote'
-        : actionType === SourcePostActionType.REPOST
-          ? 'Repost'
-          : 'Source draft';
-  const handle = sourcePost.authorHandle
-    ? `@${sourcePost.authorHandle}`
-    : sourcePost.platform;
-  return `${prefix}: ${handle}`.slice(0, 120);
 }

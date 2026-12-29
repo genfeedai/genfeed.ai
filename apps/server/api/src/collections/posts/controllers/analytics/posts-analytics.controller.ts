@@ -303,27 +303,8 @@ export class PostsAnalyticsController {
         'This captured publication is not eligible for analytics collection',
       );
 
-    // Check rate limiting - one refresh per hour per post
     const lastRefreshKey = `analytics_refresh:${postId}`;
-    const lastRefresh = await this.postsService.getCachedData(lastRefreshKey);
-
-    if (lastRefresh) {
-      const timeSinceRefresh = Date.now() - parseInt(lastRefresh, 10);
-      const oneHourInMs = 60 * 60 * 1000;
-
-      if (timeSinceRefresh < oneHourInMs) {
-        const remainingMinutes = Math.ceil(
-          (oneHourInMs - timeSinceRefresh) / 60000,
-        );
-        throw new HttpException(
-          {
-            detail: `Analytics can only be refreshed once per hour. Please try again in ${remainingMinutes} minutes.`,
-            title: 'Rate limit exceeded',
-          },
-          HttpStatus.TOO_MANY_REQUESTS,
-        );
-      }
-    }
+    await this.assertNotRefreshedThisHour(lastRefreshKey);
 
     // Get credential for the post.
     const credentialId = post.credentialId;
@@ -463,5 +444,24 @@ export class PostsAnalyticsController {
       this.loggerService.error(`${url} failed`, error);
       throw error;
     }
+  }
+
+  /** One refresh per hour per post. */
+  private async assertNotRefreshedThisHour(key: string): Promise<void> {
+    const lastRefresh = await this.postsService.getCachedData(key);
+    if (!lastRefresh) return;
+    const oneHourInMs = 60 * 60 * 1000;
+    const timeSinceRefresh = Date.now() - parseInt(lastRefresh, 10);
+    if (timeSinceRefresh >= oneHourInMs) return;
+    const remainingMinutes = Math.ceil(
+      (oneHourInMs - timeSinceRefresh) / 60000,
+    );
+    throw new HttpException(
+      {
+        detail: `Analytics can only be refreshed once per hour. Please try again in ${remainingMinutes} minutes.`,
+        title: 'Rate limit exceeded',
+      },
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
   }
 }

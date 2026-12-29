@@ -138,7 +138,7 @@ function createPrisma(
   const prisma = {
     // No reply is stored as a comment.
     $queryRaw: async () => [],
-    socialMessage: { findFirst: async () => null },
+    socialMessage: { findFirst: async () => null, findMany: async () => [] },
     credential: {
       findFirst: find(tables.credentials),
       findMany: async ({ where }: { where: Where }) =>
