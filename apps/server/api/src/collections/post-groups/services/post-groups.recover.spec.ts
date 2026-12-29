@@ -437,7 +437,7 @@ describe('PostGroupsService with paused, failed and published posts', () => {
         ORG,
         MEMBER,
         created.id,
-        created.post.id,
+        String(created.post.id),
         LATER,
         { source: 'post-desk' },
       );
