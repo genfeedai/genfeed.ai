@@ -3,10 +3,12 @@ import type {
   PublicModelCatalogDocument,
   PublicModelCatalogRow,
 } from '@api/collections/models/services/public-model-catalog.types';
+import { findPublicModelCreditRates } from '@api/collections/models/utils/public-credit-rates.util';
+import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { PublicModelCreditRate } from '@genfeedai/contracts/interfaces';
 import { withLiveModelCreditPricing } from '@genfeedai/pricing';
 
-export function toPublicModelCatalogDocument(
+function toPublicModelCatalogDocument(
   row: PublicModelCatalogRow,
   creditRates: PublicModelCreditRate[],
 ): PublicModelCatalogDocument {
@@ -40,4 +42,18 @@ export function toPublicModelCatalogDocument(
     speedTier: priced.speedTier,
     supportsFeatures: priced.supportsFeatures,
   };
+}
+
+/** The catalog rows as the public API serves them, with customer credit prices. */
+export async function toPublicModelCatalogDocuments(
+  prisma: PrismaService,
+  rows: readonly PublicModelCatalogRow[],
+): Promise<PublicModelCatalogDocument[]> {
+  const creditRates = await findPublicModelCreditRates(
+    prisma,
+    rows.map((row) => row.id),
+  );
+  return rows.map((row) =>
+    toPublicModelCatalogDocument(row, creditRates.get(row.id) ?? []),
+  );
 }

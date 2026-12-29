@@ -30,8 +30,10 @@ function profile(
     reviewedPricing: {
       currency: 'USD',
       rates,
+      reviewStatus: 'approved',
       sourceUrl: 'https://example.com/pricing',
       verifiedAt: '2026-12-01T00:00:00.000Z',
+      version: 'v1',
     },
     ...overrides,
   };

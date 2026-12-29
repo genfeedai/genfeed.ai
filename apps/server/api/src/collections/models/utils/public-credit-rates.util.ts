@@ -47,30 +47,37 @@ export async function findPublicModelCreditRates(
   modelIds: readonly string[],
 ): Promise<Map<string, PublicModelCreditRate[]>> {
   if (!modelIds.length) return new Map();
-  const [models, settings] = await Promise.all([
-    // tenant-scope-ignore: exact platform rows (organizationId:null) the public catalog already selected
-    prisma.model.findMany({
-      select: {
-        ...PRICED_MODEL_SELECT,
-        providerOffers: {
-          orderBy: [{ priority: 'asc' }, { id: 'asc' }],
-          select: {
-            executionModel: { select: PRICED_MODEL_SELECT },
-            isActive: true,
-          },
+  // tenant-scope-ignore: exact platform rows (organizationId:null) the public catalog already selected
+  const models = await prisma.model.findMany({
+    select: {
+      ...PRICED_MODEL_SELECT,
+      providerOffers: {
+        orderBy: [{ priority: 'asc' }, { id: 'asc' }],
+        select: {
+          executionModel: { select: PRICED_MODEL_SELECT },
+          isActive: true,
         },
       },
-      where: {
-        id: { in: [...modelIds] },
-        isDeleted: false,
-        organizationId: null,
+    },
+    take: modelIds.length,
+    where: {
+      id: { in: [...modelIds] },
+      isDeleted: false,
+      organizationId: null,
+    },
+  });
+  const settings = await prisma.providerRoutingSetting.findMany({
+    select: { provider: true },
+    where: {
+      isActive: false,
+      provider: {
+        in: models.flatMap((model) => [
+          model.provider,
+          ...model.providerOffers.map((offer) => offer.executionModel.provider),
+        ]),
       },
-    }),
-    prisma.providerRoutingSetting.findMany({
-      select: { provider: true },
-      where: { isActive: false },
-    }),
-  ]);
+    },
+  });
   const disabled = new Set(settings.map(({ provider }) => provider));
   const sourcesByModel = new Map(
     models.map((model) => [

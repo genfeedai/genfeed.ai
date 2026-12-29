@@ -28,8 +28,7 @@ import {
   projectRegistryModelDocument,
 } from '@api/collections/models/utils/model-reviewed-pricing.util';
 import { isOpenRouterTokenRateContract } from '@api/collections/models/utils/openrouter-token-rate.util';
-import { findPublicModelCreditRates } from '@api/collections/models/utils/public-credit-rates.util';
-import { toPublicModelCatalogDocument } from '@api/collections/models/utils/public-model-catalog-document.util';
+import { toPublicModelCatalogDocuments } from '@api/collections/models/utils/public-model-catalog-document.util';
 import {
   buildTrainedModelCreateInput,
   type RegistryCreateInput,
@@ -332,16 +331,10 @@ export class ModelsService extends BaseService<
       // tenant-scope-ignore: the anonymous catalog count reuses the same global-only organizationId:null and isDeleted:false filter as the projected rows
       this.prisma.model.count({ where }),
     ]);
-    const creditRates = await findPublicModelCreditRates(
-      this.prisma,
-      rows.map((row) => row.id),
-    );
     const totalPages = Math.ceil(totalDocs / limit);
 
     return {
-      docs: rows.map((row) =>
-        toPublicModelCatalogDocument(row, creditRates.get(row.id) ?? []),
-      ),
+      docs: await toPublicModelCatalogDocuments(this.prisma, rows),
       hasNextPage: page * limit < totalDocs,
       hasPrevPage: page > 1,
       limit,
