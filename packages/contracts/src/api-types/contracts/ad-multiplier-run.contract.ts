@@ -111,6 +111,14 @@ export const adMultiplierQuoteSchema = z
   })
   .strict();
 
+/**
+ * The supplier accounts versions can run on now. Languages need HeyGen; a new
+ * voice needs the supplier it was made with.
+ */
+export const adMultiplierAccountsSchema = z
+  .object({ hasElevenLabs: z.boolean(), hasHeyGen: z.boolean() })
+  .strict();
+
 export const startAdMultiplierSchema = z
   .object({
     clientRequestId: z.string().uuid(),
@@ -159,6 +167,7 @@ export const keepAdMultiplierVersionSchema = z
   .object({ isKept: z.boolean() })
   .strict();
 
+export type AdMultiplierAccounts = z.infer<typeof adMultiplierAccountsSchema>;
 export type AdMultiplierChange = z.infer<typeof adMultiplierChangeSchema>;
 export type AdMultiplierSelection = z.infer<typeof adMultiplierSelectionSchema>;
 export type AdMultiplierModel = z.infer<typeof adMultiplierModelSchema>;

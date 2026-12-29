@@ -1317,6 +1317,7 @@ const UI_TEST_MESSAGES = {
         modelUnavailable: 'This 3D model could not be loaded.',
         openPreview: 'Open full-size preview',
         origin: 'Origin',
+        originallyFrom: 'Which was made from',
         prompt: 'Prompt',
         provider: 'Provider',
         showFullPrompt: 'Show full prompt',

@@ -28,7 +28,13 @@ const voice = (id: string, overrides = {}) => ({
   ...overrides,
 });
 
-function setup({ isConnected = true } = {}) {
+function setup({
+  heyGenError,
+  isConnected = true,
+}: {
+  heyGenError?: Error;
+  isConnected?: boolean;
+} = {}) {
   const heyGenClone = {
     cloneStatus: 'READY',
     isCloned: true,
@@ -97,10 +103,17 @@ function setup({ isConnected = true } = {}) {
         stock.find((entry) => entry.id === id) ?? null,
     } as unknown as ExternalVoiceCatalogService,
     { changeVoice: changeWithElevenLabs } as unknown as ElevenLabsService,
-    { resolve: connect } as unknown as ElevenLabsConnectionService,
+    {
+      findPersonalConnection: async () =>
+        isConnected ? { apiKey: 'own-key' } : undefined,
+      resolve: connect,
+    } as unknown as ElevenLabsConnectionService,
     {
       changeVoice: changeWithHeyGen,
-      resolveOrganizationConnection: connect,
+      resolveOrganizationConnection: async () => {
+        if (heyGenError) throw heyGenError;
+        return connect();
+      },
     } as unknown as HeyGenService,
   );
   return { changeWithElevenLabs, changeWithHeyGen, service };
@@ -141,6 +154,26 @@ describe('VoiceChangeService', () => {
 
     await expect(service.resolve('org-1', 'brand-1', id)).rejects.toThrow(
       'Choose an ElevenLabs voice',
+    );
+  });
+
+  it.each([true, false])(
+    'reports the accounts when connected is %s',
+    async (isConnected) => {
+      const { service } = setup({ isConnected });
+
+      await expect(service.readAccounts('org-1')).resolves.toEqual({
+        hasElevenLabs: isConnected,
+        hasHeyGen: isConnected,
+      });
+    },
+  );
+
+  it('does not mistake an outage for a missing account', async () => {
+    const { service } = setup({ heyGenError: new Error('Settings are down') });
+
+    await expect(service.readAccounts('org-1')).rejects.toThrow(
+      'Settings are down',
     );
   });
 

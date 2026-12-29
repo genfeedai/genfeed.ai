@@ -12,6 +12,7 @@ import {
   VoiceCloneStatus,
   VoiceProvider,
 } from '@genfeedai/contracts';
+import type { AdMultiplierAccounts } from '@genfeedai/contracts/api-types/contracts/ad-multiplier-run.contract';
 import type { UploadSource } from '@genfeedai/contracts/interfaces';
 import { downloadBounded } from '@libs/security/bounded-download';
 import { Traced } from '@libs/tracing/traced';
@@ -51,6 +52,22 @@ export class VoiceChangeService {
       await this.elevenLabsConnection.resolve(organizationId);
     else await this.heyGen.resolveOrganizationConnection(organizationId);
     return voice;
+  }
+
+  /** Which supplier accounts this organization can use now. */
+  async readAccounts(organizationId: string): Promise<AdMultiplierAccounts> {
+    const [elevenLabs, hasHeyGen] = await Promise.all([
+      this.elevenLabsConnection.findPersonalConnection(organizationId),
+      this.heyGen.resolveOrganizationConnection(organizationId).then(
+        () => true,
+        (error: unknown) => {
+          // A refusal means there is no account; an outage must surface.
+          if (error instanceof BadRequestException) return false;
+          throw error;
+        },
+      ),
+    ]);
+    return { hasElevenLabs: Boolean(elevenLabs), hasHeyGen };
   }
 
   /** The recording in the new voice, ready to be stored. */

@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { AGENT_CONNECT_EVENT } from '@web-components/buttons/connect-agent/connect-agent.event';
 import * as Module from '@web-components/home/_footer';
 import HomeFooter, { WEBSITE_SECTIONS } from '@web-components/home/_footer';
 import type { ImgHTMLAttributes, ReactNode } from 'react';
@@ -128,6 +129,18 @@ describe('Footer Component', () => {
         );
       }
     }
+  });
+
+  it('opens the connect dialog in place from Connect Agent', () => {
+    const onConnect = vi.fn();
+    window.addEventListener(AGENT_CONNECT_EVENT, onConnect);
+    render(<HomeFooter />);
+
+    const link = screen.getByRole('link', { name: 'Connect Agent' });
+    expect(fireEvent.click(link)).toBe(false);
+    expect(onConnect).toHaveBeenCalledTimes(1);
+
+    window.removeEventListener(AGENT_CONNECT_EVENT, onConnect);
   });
 
   it('keeps the legal links in the bottom bar of the rendered footer', () => {

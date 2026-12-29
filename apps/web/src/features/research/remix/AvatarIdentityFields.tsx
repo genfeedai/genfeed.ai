@@ -3,6 +3,7 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { IngredientStatus } from '@genfeedai/contracts';
 import type { IAvatar } from '@genfeedai/contracts/interfaces';
+import { isVoiceOfBrand } from '@helpers/voice/voice-brand.helper';
 import { getVoiceName } from '@helpers/voice/voice-name.helper';
 import type { Voice } from '@models/ingredients/voice.model';
 import {
@@ -75,7 +76,8 @@ export default function AvatarIdentityFields({
   const readyVoices = useMemo(
     () =>
       voices.filter(
-        (voice) => isGenerationReadyVoice(voice) && voice.brandId === brandId,
+        (voice) =>
+          isGenerationReadyVoice(voice) && isVoiceOfBrand(voice, brandId),
       ),
     [brandId, voices],
   );

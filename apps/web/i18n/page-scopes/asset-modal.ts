@@ -1,4 +1,5 @@
 import accountHistoryImport from '../../messages/en/pages/accountHistoryImport.json';
+import adMultiplier from '../../messages/en/pages/adMultiplier.json';
 import brandDetailOverview from '../../messages/en/pages/brandDetailOverview.json';
 import brandLinks from '../../messages/en/pages/brandLinks.json';
 import brandSocialMedia from '../../messages/en/pages/brandSocialMedia.json';
@@ -9,6 +10,7 @@ import studioPlayground from '../../messages/en/pages/studioPlayground.json';
 
 const messages = {
   accountHistoryImport,
+  adMultiplier,
   brandDetailOverview,
   brandLinks,
   brandSocialMedia,

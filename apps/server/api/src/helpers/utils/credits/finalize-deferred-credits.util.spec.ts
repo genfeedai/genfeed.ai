@@ -5,6 +5,7 @@ import type { Request } from 'express';
 import {
   finalizeDeferredTextCredits,
   finalizeOutputCredits,
+  settleDeferredTextCredits,
   TEXT_MAX_OVERDRAFT_CREDITS,
 } from './finalize-deferred-credits.util';
 
@@ -97,5 +98,39 @@ describe('finalizeOutputCredits', () => {
       deferred: false,
       description: 'Source post variations',
     });
+  });
+});
+
+describe('settleDeferredTextCredits', () => {
+  const deferredRequest = () =>
+    ({
+      creditsConfig: { amount: 0, deferred: true, description: 'Text' },
+    }) as TestCreditsRequest;
+
+  it('charges the sum of what the generation reported', async () => {
+    const request = deferredRequest();
+
+    await expect(
+      settleDeferredTextCredits(request, async (onBilling) => {
+        onBilling(2);
+        onBilling(3);
+        return 'text';
+      }),
+    ).resolves.toBe('text');
+
+    expect(request.creditsConfig).toMatchObject({ amount: 5, deferred: false });
+  });
+
+  it('leaves the charge open when the generation fails', async () => {
+    const request = deferredRequest();
+
+    await expect(
+      settleDeferredTextCredits(request, async (onBilling) => {
+        onBilling(2);
+        throw new Error('model failed');
+      }),
+    ).rejects.toThrow('model failed');
+
+    expect(request.creditsConfig).toMatchObject({ amount: 0, deferred: true });
   });
 });

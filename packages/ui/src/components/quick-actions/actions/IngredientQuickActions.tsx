@@ -81,6 +81,7 @@ function pickActionHandlers(
     onMarkRejected: props.onMarkRejected,
     onMarkValidated: props.onMarkValidated,
     onMirror: props.onMirror,
+    onMultiply: props.onMultiply,
     onOpenInEditor: props.onOpenInEditor,
     onPortrait: props.onPortrait,
     onPublish: props.onPublish,
@@ -251,6 +252,10 @@ function IngredientQuickActionsContent(
       translate: {
         label: translate('translate'),
         tooltip: translate('translateTooltip'),
+      },
+      multiply: {
+        label: translate('multiply'),
+        tooltip: translate('multiplyTooltip'),
       },
     };
   }, [translate]);

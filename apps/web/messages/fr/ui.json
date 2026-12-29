@@ -537,6 +537,8 @@
     "repostVariantTooltip": "Créer une nouvelle version à republier",
     "translate": "Traduire",
     "translateTooltip": "Doubler cette vidéo dans d’autres langues",
+    "multiply": "Multiplier",
+    "multiplyTooltip": "Créer des versions avec d’autres avatars et langues, et les comparer",
     "resizeFormats": {
       "landscape": "Paysage",
       "portrait": "Portrait",
