@@ -11,7 +11,7 @@ const terms = {
   creator: { brands: 3, reviewers: 0, credits: 2_000 },
   pro: { brands: 10, reviewers: 3, credits: 5_500 },
   team: { brands: 100, reviewers: null, credits: 18_000 },
-  scale: { brands: null, reviewers: null, credits: 70_000 },
+  scale: { brands: null, reviewers: null, credits: 60_000 },
   enterprise: { brands: null, reviewers: null, credits: null },
 } satisfies Record<
   SubscriptionTier,

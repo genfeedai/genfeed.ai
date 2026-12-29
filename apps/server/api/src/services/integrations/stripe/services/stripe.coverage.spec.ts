@@ -169,7 +169,7 @@ describe('StripeService — coverage spec', () => {
           active: true,
           currency: 'usd',
           id: 'scale_id',
-          metadata: { included_monthly_credits: '70000' },
+          metadata: { included_monthly_credits: '60000' },
           recurring: { interval: 'month', interval_count: 1 },
           unit_amount: 49_900,
         } as unknown as Stripe.Response<Stripe.Price>);
@@ -260,7 +260,7 @@ describe('StripeService — coverage spec', () => {
         active: true,
         currency: 'usd',
         id: 'price_scale123',
-        metadata: { included_monthly_credits: '70000' },
+        metadata: { included_monthly_credits: '60000' },
         recurring: { interval: 'month', interval_count: 1 },
         unit_amount: 49_900,
       } as unknown as Stripe.Response<Stripe.Price>);
@@ -279,12 +279,16 @@ describe('StripeService — coverage spec', () => {
         'wrong credit grant',
         { metadata: { included_monthly_credits: '8000' } },
       ],
+      [
+        'the previous 70,000 credit grant',
+        { metadata: { included_monthly_credits: '70000' } },
+      ],
     ])('fails closed for a Scale price with %s', async (_label, override) => {
       vi.spyOn(service.stripe.prices, 'retrieve').mockResolvedValue({
         active: true,
         currency: 'usd',
         id: 'scale_id',
-        metadata: { included_monthly_credits: '70000' },
+        metadata: { included_monthly_credits: '60000' },
         recurring: { interval: 'month', interval_count: 1 },
         unit_amount: 49_900,
         ...override,
