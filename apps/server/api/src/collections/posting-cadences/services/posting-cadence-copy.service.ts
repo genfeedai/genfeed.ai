@@ -223,7 +223,7 @@ export class PostingCadenceCopyService {
       userId,
     });
     const harnessBrief = this.harnessGenerationService
-      .formatBrief(brief)
+      .formatBriefWithinBudget(brief, BRAND_CONTEXT_CHARACTER_BUDGET)
       .trim();
     if (
       !brief ||

@@ -111,6 +111,33 @@ describe('BotActivitiesService', () => {
     expect(result.docs[0]).not.toHaveProperty('user');
   });
 
+  it('links a posted reply to its stored comment', async () => {
+    const update = vi.fn().mockResolvedValue({ data: {}, id: 'activity-1' });
+    Object.assign(service.prisma, {
+      botActivity: {
+        findFirst: vi.fn().mockResolvedValue({
+          data: { status: 'processing' },
+          id: 'activity-1',
+          organizationId: 'org-1',
+        }),
+        update,
+      },
+    });
+
+    await service.updateStatus('activity-1', 'org-1', {
+      replyTweetId: 'reply-1',
+      socialMessageId: 'message-1',
+    });
+
+    expect(update).toHaveBeenCalledWith({
+      data: {
+        data: { replyTweetId: 'reply-1', status: 'processing' },
+        socialMessageId: 'message-1',
+      },
+      where: { id: 'activity-1', isDeleted: false, organizationId: 'org-1' },
+    });
+  });
+
   describe('findWithFilters pagination', () => {
     it('pages in SQL with skip/take, a scoped where and a count', async () => {
       findMany.mockResolvedValue([{ data: {}, id: 'a-3' }]);

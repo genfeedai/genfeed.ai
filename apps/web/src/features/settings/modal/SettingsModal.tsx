@@ -20,7 +20,6 @@ import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import { getDesktopCreditsVisibility } from '@genfeedai/services/core/desktop-runtime.service';
 import Loading from '@ui/loading/default/Loading';
 import { Breadcrumb, BreadcrumbList } from '@ui/primitives/breadcrumb';
-import { DialogInlineProvider } from '@ui/primitives/dialog';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, Suspense, useMemo, useState } from 'react';
@@ -336,20 +335,18 @@ function SettingsModalDialog({
             <div className="mx-auto w-full max-w-[1280px]">
               <ModalPageToolbar refs={refs} />
               <MultiOrgScopeBanner />
-              <DialogInlineProvider>
-                {context.isSwitching ? (
-                  <Loading isFullSize={false} />
-                ) : (
-                  <Suspense fallback={null}>
-                    <ScopePage
-                      id={activeItem.pageId}
-                      key={`${activeItem.pageId}@${scopeEntity ?? ''}`}
-                      scope={scope}
-                      subpage={subpage}
-                    />
-                  </Suspense>
-                )}
-              </DialogInlineProvider>
+              {context.isSwitching ? (
+                <Loading isFullSize={false} />
+              ) : (
+                <Suspense fallback={null}>
+                  <ScopePage
+                    id={activeItem.pageId}
+                    key={`${activeItem.pageId}@${scopeEntity ?? ''}`}
+                    scope={scope}
+                    subpage={subpage}
+                  />
+                </Suspense>
+              )}
             </div>
           </div>
         </SettingsModalFrame>

@@ -1,4 +1,13 @@
+import type { OnboardingDraftPlatform } from '@genfeedai/contracts/interfaces';
+import type {
+  FirstDraftsPhase,
+  FirstDraftsStepId,
+  FirstDraftsWorkingStep,
+  ResolveStepsOptions,
+} from '@/features/onboarding/props/first-drafts.props';
+
 const WHITESPACE_CHAR_PATTERN = /\s/;
+const WHITESPACE_PATTERN = /\s+/;
 const HTTP_PROTOCOL_PREFIX_PATTERN = /^https?:\/\//i;
 
 const HANDLE_PATTERN = /^@([A-Za-z0-9_]{1,15})$/;
@@ -29,4 +38,103 @@ export function isValidOnboardingLink(input: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Whether the text answers "tell me what you're building" instead of naming a
+ * page: several words, and not a web address split by a stray space.
+ */
+export function isBrandDescription(input: string): boolean {
+  const words = input.trim().split(WHITESPACE_PATTERN);
+  return words.length > 2 || (words.length === 2 && !words.some(hasLinkShape));
+}
+
+function hasLinkShape(word: string): boolean {
+  return word.startsWith('@') || isValidOnboardingLink(word);
+}
+
+export function toStepId(
+  phase: FirstDraftsPhase,
+  workingStep: FirstDraftsWorkingStep,
+): FirstDraftsStepId {
+  if (phase === 'url' || phase === 'context' || phase === 'interview')
+    return 'brand';
+  if (phase === 'working')
+    return workingStep === 'scanning' ? 'brand' : 'posts';
+  return phase === 'review' ? 'posts' : phase;
+}
+
+/**
+ * The steps this member sees, and the screen they are on. Genfeed Desktop is
+ * built for Apple silicon, so only a Mac browser is sent there. A step saved or
+ * linked to that this member does not see falls back to the channels, which
+ * every member has.
+ */
+export function resolveSteps({
+  hasDesktop,
+  hasTrial,
+  savedPhase,
+  workingStep,
+}: ResolveStepsOptions): {
+  phase: FirstDraftsPhase;
+  stepIds: FirstDraftsStepId[];
+} {
+  const stepIds: FirstDraftsStepId[] = [
+    'brand',
+    ...(hasTrial ? (['trial'] as const) : []),
+    'posts',
+    'channels',
+    ...(hasDesktop ? (['desktop'] as const) : []),
+  ];
+  return {
+    phase: stepIds.includes(toStepId(savedPhase, workingStep))
+      ? savedPhase
+      : 'channels',
+    stepIds,
+  };
+}
+
+export function waitFor(
+  milliseconds: number,
+  signal: AbortSignal,
+): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, milliseconds);
+    signal.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true },
+    );
+  });
+}
+
+const REWRITE_COMMAND_PATTERN =
+  /^rewrite(?:\s+(?:the\s+)?)?(x|twitter|instagram|ig|linkedin)(?:\s+post|\s+draft)?$/i;
+
+export function resolveRewritePlatform(
+  text: string,
+): OnboardingDraftPlatform | null {
+  const match = REWRITE_COMMAND_PATTERN.exec(text.trim());
+  if (!match) return null;
+  const raw = match[1]?.toLowerCase();
+  if (raw === 'x' || raw === 'twitter') return 'twitter';
+  if (raw === 'instagram' || raw === 'ig') return 'instagram';
+  if (raw === 'linkedin') return 'linkedin';
+  return null;
+}
+
+export function readOrganizationLabel(
+  organization: unknown,
+): string | undefined {
+  if (!organization || typeof organization !== 'object') return undefined;
+  if ('label' in organization && typeof organization.label === 'string') {
+    return organization.label.trim() || undefined;
+  }
+  if ('name' in organization && typeof organization.name === 'string') {
+    return organization.name.trim() || undefined;
+  }
+  return undefined;
 }

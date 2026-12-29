@@ -77,11 +77,11 @@ const TERMS: Readonly<Record<string, SeedanceTokenTerms>> = {
     resolutionRates: { '480p': 0.02568, '720p': 0.02568, '1080p': 0.02808 },
   },
   [SEEDANCE_2_6_FAMILY]: {
-    base: 0.0226,
+    base: 0.0234,
     denominator: 1000,
-    resolutionRates: { '720p': 0.0226, '1080p': 0.0248, '4k': 0.01 },
-    videoInputRates: { '720p': 0.0136, '1080p': 0.0148, '4k': 0.0062 },
-    verifiedAt: '2026-12-18T00:00:00.000Z',
+    resolutionRates: { '720p': 0.0234, '1080p': 0.0256, '4k': 0.0104 },
+    videoInputRates: { '720p': 0.014, '1080p': 0.0154, '4k': 0.0064 },
+    verifiedAt: '2026-12-28T00:00:00.000Z',
   },
   'fal-ai/bytedance/seedance/v1/pro': {
     base: 2.5,

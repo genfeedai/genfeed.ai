@@ -237,7 +237,8 @@ describe('PublishingContentLibrary', () => {
     };
     render(<PublishingContentLibrary />);
     const lane = within(screen.getByRole('region', { name: 'Scheduled' }));
-    expect(lane.getByRole('heading')).toHaveTextContent('18');
+    expect(lane.getByText('18')).toBeVisible();
+    expect(lane.getAllByRole('link')).toHaveLength(15);
     fireEvent.click(lane.getByRole('button', { name: 'Show more' }));
     expect(lane.getAllByRole('link')).toHaveLength(18);
     expect(lane.getAllByRole('link')[0]).toHaveTextContent('Queue 17');

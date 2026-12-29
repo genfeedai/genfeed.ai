@@ -142,7 +142,8 @@
       "confirmDescription": "Lo que ejecuta ahora se detiene y no podrá ejecutar nada más hasta que vuelvas a iniciar sesión en Genfeed Desktop en él. Tus conversaciones se conservan.",
       "cancel": "Cancelar",
       "error": "No funcionó. Inténtalo de nuevo."
-    }
+    },
+    "organizationEmailOff": "El correo está desactivado para esta organización. Tus preferencias volverán a aplicarse cuando un propietario o administrador lo active. El inicio de sesión, las invitaciones, los recibos y las alertas de créditos siguen llegando."
   },
   "members": {
     "allBrands": "Todas las marcas",
@@ -687,10 +688,6 @@
   "organizationAutomation": {
     "title": "Breakouts y comprobaciones de marca",
     "adminOnly": "Solo los propietarios y administradores pueden cambiar estos ajustes.",
-    "loading": "Cargando ajustes…",
-    "saving": "Guardando…",
-    "saved": "Ajuste guardado.",
-    "saveFailed": "No se pudo guardar el ajuste. Inténtalo de nuevo.",
     "breakoutResponses": {
       "label": "Respuestas a breakouts",
       "description": "Cuando una de tus publicaciones despega, redacta respuestas mientras sigue en auge. Gasta créditos dentro de los presupuestos de tu estrategia. Los borradores esperan revisión.",
@@ -720,11 +717,7 @@
     "switchDescription": "Activado: las solicitudes de MCP que gastan créditos (imagen, vídeo, etc.) esperan aprobación. Desactivado: los miembros que también lo desactiven para sí mismos las ejecutan de inmediato. Las comprobaciones de créditos y los presupuestos siguen aplicándose. Publicar y programar nunca esperan aquí: tu agente te pide confirmación en la conversación. El envío de mensajes y respuestas siempre espera.",
     "risk": "Los miembros que también desactiven esto para sí mismos pueden gastar los créditos de tu organización desde un cliente MCP sin que nadie apruebe antes.",
     "confirm": "Cambia si las solicitudes de MCP de los miembros que gastan créditos esperan aprobación",
-    "adminOnly": "Solo los propietarios y administradores pueden cambiar este ajuste.",
-    "loading": "Cargando ajustes…",
-    "saving": "Guardando…",
-    "saved": "Ajuste guardado.",
-    "saveFailed": "No se pudo guardar el ajuste. Inténtalo de nuevo."
+    "adminOnly": "Solo los propietarios y administradores pueden cambiar este ajuste."
   },
   "organizationCustomModels": {
     "title": "Modelos personalizados",
@@ -750,5 +743,51 @@
     "title": "Idioma",
     "label": "Idioma predeterminado",
     "placeholder": "Selecciona un idioma"
+  },
+  "organizationSwitches": {
+    "loading": "Cargando ajustes…",
+    "saving": "Guardando…",
+    "saved": "Ajuste guardado.",
+    "saveFailed": "No se pudo guardar el ajuste. Inténtalo de nuevo."
+  },
+  "organizationGeneration": {
+    "title": "Generación de contenido",
+    "description": "Lo que pueden generar los miembros, agentes y flujos de trabajo. Al desactivar un tipo se detiene el trabajo nuevo en todas partes; los archivos terminados siguen en la biblioteca.",
+    "adminOnly": "Solo los propietarios y administradores pueden cambiar estos ajustes.",
+    "video": {
+      "label": "Generación de vídeo",
+      "description": "Incluye vídeos con avatar, sincronización labial, traducción y aumento de resolución.",
+      "confirm": "Cambia si alguien de la organización puede generar vídeos"
+    },
+    "image": {
+      "label": "Generación de imágenes",
+      "description": "Incluye ediciones, reencuadre y aumento de resolución.",
+      "confirm": "Cambia si alguien de la organización puede generar imágenes"
+    },
+    "music": {
+      "label": "Generación de música",
+      "description": "Incluye canciones hechas para vídeos.",
+      "confirm": "Cambia si alguien de la organización puede generar música"
+    },
+    "article": {
+      "label": "Generación de artículos",
+      "description": "Incluye artículos escritos por agentes.",
+      "confirm": "Cambia si alguien de la organización puede generar artículos"
+    }
+  },
+  "organizationNotifications": {
+    "title": "Notificaciones del equipo",
+    "description": "Para todas las personas de la organización. Las preferencias personales siguen aplicándose mientras un canal esté activado; la campana y las notificaciones push no cambian.",
+    "adminOnly": "Solo los propietarios y administradores pueden cambiar estos ajustes.",
+    "email": {
+      "label": "Notificaciones por correo",
+      "description": "Al desactivarlas se detienen los resúmenes, recordatorios y correos de publicación, revisión y menciones. El inicio de sesión, las invitaciones, los recibos y las alertas de créditos siempre llegan.",
+      "confirm": "Cambia si todo el equipo recibe notificaciones por correo"
+    },
+    "telegram": {
+      "label": "Notificaciones de Telegram",
+      "description": "Al desactivarlas se detienen los resúmenes de tendencias y los informes de agentes. Publicar en Telegram, los pasos de los flujos de trabajo y el chat con el bot siguen funcionando.",
+      "confirm": "Cambia si todo el equipo recibe notificaciones de Telegram"
+    }
   }
 }

@@ -16,6 +16,7 @@ import type {
   BrandAgentConfig,
   BrandDocument,
 } from '@api/collections/brands/schemas/brand.schema';
+import { verifyBrandAdmission } from '@api/collections/brands/services/brand-admission';
 import { BrandGenerationService } from '@api/collections/brands/services/brand-generation.service';
 import { applyScannedBrandKitDraft } from '@api/collections/brands/services/brand-kit-apply-persistence';
 import { BrandKitAssetsService } from '@api/collections/brands/services/brand-kit-assets.service';
@@ -30,6 +31,7 @@ import {
   type BrandRelocationResult,
   BrandRelocationService,
 } from '@api/collections/brands/services/brand-relocation.service';
+import { insertWithFreeSlug } from '@api/collections/brands/services/brand-slug-allocation';
 import {
   findBrandSlugHolder,
   tenantScopedBrandWhere,
@@ -53,12 +55,6 @@ import { toBrandSlugBase } from '@api/collections/brands/utils/brand-slug.util';
 import { resolveCreateAgentConfig } from '@api/collections/brands/utils/expert-brand-defaults.util';
 import { createGenfeedProfileChannel } from '@api/collections/brands/utils/genfeed-profile-channel.util';
 import { withPersistedFontFamily } from '@api/collections/brands/utils/persisted-font-family';
-import {
-  isSlugUniqueConstraintError,
-  MAX_SLUG_ALLOCATION_ATTEMPTS,
-  nextSlugCandidate,
-  slugAllocationBase,
-} from '@api/collections/shared/slug-allocation.util';
 import { SkillsService } from '@api/collections/skills/services/skills.service';
 import type { GenerateTurboIdeasDto } from '@api/collections/turbo-projects/dto/generate-turbo-ideas.dto';
 import type { WorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
@@ -76,6 +72,7 @@ import { CacheService } from '@api/services/cache/cache.service';
 import { HeyGenIdentityService } from '@api/services/integrations/heygen/services/heygen-identity.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
+import { buildWriteCacheTags } from '@api/shared/services/base/base-cache-tags.util';
 import { paginatedQueryCacheTag } from '@api/shared/utils/query-cache/query-cache.util';
 import {
   BRAND_HANDLE_RESERVED_MESSAGE,
@@ -143,6 +140,20 @@ export class BrandsService extends BaseService<
   }
 
   async create(createBrandDto: BrandCreateInput): Promise<BrandDocument> {
+    return this.createBrand(createBrandDto, false);
+  }
+
+  /** For Genfeed staff, whom no brand limit stops. */
+  async createAsStaff(
+    createBrandDto: BrandCreateInput,
+  ): Promise<BrandDocument> {
+    return this.createBrand(createBrandDto, true);
+  }
+
+  private async createBrand(
+    createBrandDto: BrandCreateInput,
+    isLimitExempt: boolean,
+  ): Promise<BrandDocument> {
     const {
       agentConfig: initialAgentConfig,
       organizationId: resolvedOrganizationId,
@@ -183,7 +194,6 @@ export class BrandsService extends BaseService<
     }
     const preferredSlug =
       requestedSlug || (await this.generateUniqueSlug(label));
-    const allocationBase = slugAllocationBase(preferredSlug);
 
     this.logger.debug('Creating brand', {
       label,
@@ -192,61 +202,22 @@ export class BrandsService extends BaseService<
       slug: preferredSlug,
     });
 
-    let brand: BrandDocument | undefined;
-    let lastError: unknown;
-
-    for (let attempt = 0; attempt < MAX_SLUG_ALLOCATION_ATTEMPTS; attempt++) {
-      const candidate =
-        attempt === 0
-          ? preferredSlug
-          : nextSlugCandidate(preferredSlug, attempt);
-
-      try {
-        brand = await super.create(
+    const brand = await insertWithFreeSlug(
+      preferredSlug,
+      (slug) =>
+        this.insertBrand(
           omitUndefinedFields({
             ...sanitizedBrandFields,
             ...(agentConfig ? { agentConfig } : {}),
-            slug: candidate,
+            slug,
             organizationId: resolvedOrganizationId,
             ...(resolvedUserId ? { userId: resolvedUserId } : {}),
-          }) as unknown as CreateBrandDto,
-        );
-        if (attempt > 0) {
-          this.logger.warn('Brand slug race recovered with suffix', {
-            attempt,
-            operation: 'create',
-            service: this.constructorName,
-            slug: candidate,
-          });
-        }
-        break;
-      } catch (error) {
-        lastError = error;
-        if (!isSlugUniqueConstraintError(error)) {
-          throw error;
-        }
-        this.logger.warn('Brand slug unique constraint collision; retrying', {
-          attempt,
-          operation: 'create',
-          service: this.constructorName,
-          slug: candidate,
-        });
-      }
-    }
-
-    if (!brand) {
-      this.logger.error('Brand slug allocation exhausted', {
-        attempts: MAX_SLUG_ALLOCATION_ATTEMPTS,
-        base: allocationBase,
-        operation: 'create',
-        service: this.constructorName,
-      });
-      throw lastError instanceof Error
-        ? lastError
-        : new BadRequestException(
-            'Unable to allocate a unique brand slug after concurrent retries',
-          );
-    }
+          }),
+          resolvedOrganizationId,
+          isLimitExempt,
+        ),
+      this.logger,
+    );
 
     await createGenfeedProfileChannel(this.prisma, this.logger, brand);
     // Invalidate brand list cache so the new brand is immediately visible
@@ -264,6 +235,23 @@ export class BrandsService extends BaseService<
     await this.cacheInvalidationService.invalidateByTags([CACHE_TAGS.BRANDS]);
 
     return brand;
+  }
+
+  private async insertBrand(
+    data: Record<string, unknown>,
+    organizationId: string,
+    isLimitExempt: boolean,
+  ): Promise<BrandDocument> {
+    const brand = await this.prisma.$transaction(async (tx) => {
+      if (!isLimitExempt) await verifyBrandAdmission(tx, organizationId);
+      return tx.brand.create({
+        data: this.normalizeData(data) as Prisma.BrandUncheckedCreateInput,
+      });
+    });
+    await this.cacheService?.invalidateByTags(
+      buildWriteCacheTags(this.collectionName, organizationId),
+    );
+    return this.normalizeDocument(brand);
   }
 
   async findForOrganization(

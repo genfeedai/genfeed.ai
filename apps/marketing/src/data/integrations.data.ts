@@ -16,8 +16,8 @@ export interface Integration {
 }
 
 /**
- * One plain button label for every integration page. It opens the same sign-up
- * the other site buttons use.
+ * One plain button label for every channel an agent can reach. It opens the
+ * connect dialog.
  */
 export const INTEGRATION_CTA = 'Connect Agent';
 

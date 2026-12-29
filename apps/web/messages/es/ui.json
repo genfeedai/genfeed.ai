@@ -537,6 +537,8 @@
     "repostVariantTooltip": "Crear una versión nueva para republicar",
     "translate": "Traducir",
     "translateTooltip": "Doblar este vídeo a otros idiomas",
+    "multiply": "Multiplicar",
+    "multiplyTooltip": "Crear versiones con otros avatares e idiomas y compararlas",
     "resizeFormats": {
       "landscape": "Horizontal",
       "portrait": "Vertical",
@@ -1603,6 +1605,7 @@
     "showPrompt": "Mostrar el prompt"
   },
   "iconLabels": {
+    "back": "Volver",
     "clearReference": "Quitar la referencia",
     "close": "Cerrar",
     "removeEffect": "Quitar el efecto",

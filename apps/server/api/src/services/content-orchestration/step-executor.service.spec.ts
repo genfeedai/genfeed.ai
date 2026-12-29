@@ -10,11 +10,13 @@ import { createPipelineChargeLedger } from '@api/services/content-orchestration/
 import { StepExecutorService } from '@api/services/content-orchestration/step-executor.service';
 import { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
 import { ElevenLabsConnectionService } from '@api/services/integrations/elevenlabs/services/elevenlabs-connection.service';
+import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
 import { HiggsFieldService } from '@api/services/integrations/higgsfield/higgsfield.service';
 import { ManagedInferenceRuntimeService } from '@api/services/integrations/managed-inference-runtime/managed-inference-runtime.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import {
   ImageTaskModel,
   ModelCategory,
@@ -106,6 +108,7 @@ describe('StepExecutorService', () => {
     useLedger = (options) => {
       ledger = createPipelineChargeLedger(options);
       service = new StepExecutorService(
+        generationKindsWithOff(),
         mockLoggerService,
         mockByokService as unknown as ByokService,
         mockFalService as unknown as FalService,
@@ -125,8 +128,22 @@ describe('StepExecutorService', () => {
         } as unknown as AuthorizedMediaUrlService,
       );
     };
-    useLedger();
+    // The hosted product refuses a model without a price.
+    useLedger({ catalogCredits: { [MODEL_KEYS.FAL_LYRIA3_PRO]: 1 } });
   });
+
+  /** These video models have no price, so hosted runs need the organization's key. */
+  const useOwnVideoKey = (): void => {
+    mockByokService.resolveApiKey.mockResolvedValue({ apiKey: 'own-key' });
+  };
+
+  /** This FAL video model has no price: the hosted product refuses it (see the charges below). */
+  const useSelfHosted = (): void => {
+    vi.stubEnv('GENFEED_CLOUD', '');
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+  };
 
   describe('text-to-image', () => {
     it('should route FAL model to FalService.generateImage', async () => {
@@ -185,6 +202,8 @@ describe('StepExecutorService', () => {
   });
 
   describe('image-to-video', () => {
+    beforeEach(useOwnVideoKey);
+
     describe('with authorized media delivery', () => {
       beforeEach(() => {
         mockConfigService.isAuthorizedMediaDeliveryEnabled = true;
@@ -336,6 +355,7 @@ describe('StepExecutorService', () => {
     });
 
     it('should route FAL video model', async () => {
+      useSelfHosted();
       mockFalService.generateVideo.mockResolvedValue({
         url: 'https://fal.ai/video.mp4',
       });
@@ -761,6 +781,8 @@ describe('StepExecutorService', () => {
   });
 
   describe('image-to-video - configuration options', () => {
+    beforeEach(useOwnVideoKey);
+
     it('sends the DoP model key and ignores step sizing the endpoint cannot take', async () => {
       mockHiggsFieldService.generateImageToVideo.mockResolvedValue({
         requestId: 'req-1',
@@ -901,7 +923,10 @@ describe('StepExecutorService', () => {
   });
 
   describe('image-to-video - FAL with step prompt', () => {
+    beforeEach(useOwnVideoKey);
+
     it('should pass step prompt to FAL service', async () => {
+      useSelfHosted();
       mockFalService.generateVideo.mockResolvedValue({
         url: 'https://fal.ai/video.mp4',
       });
@@ -1067,6 +1092,42 @@ describe('StepExecutorService', () => {
         workloadId: 'execution-1:generate-2',
       });
       expect(ledger.charges).toHaveLength(2);
+    });
+
+    describe('when our fal account is out of credit', () => {
+      beforeEach(() => {
+        const refusal = new FalOutOfCreditError({ isCustomerKey: false });
+        mockFalService.generateImage.mockRejectedValue(refusal);
+        mockFalService.generateVideo.mockRejectedValue(refusal);
+        mockReplicateService.runModel.mockResolvedValue('prediction-1');
+        mockReplicateService.getPrediction.mockResolvedValue({
+          output: 'https://replicate.example/out',
+          status: 'succeeded',
+        });
+      });
+
+      it('makes the image on Replicate and charges the usual price once', async () => {
+        await expect(service.execute(imageStep, baseContext)).resolves.toEqual({
+          contentType: 'image/png',
+          url: 'https://replicate.example/out',
+        });
+        expect(ledger.charges).toEqual([8]);
+      });
+
+      it('makes the video on Replicate from the same first frame', async () => {
+        vi.stubEnv('GENFEED_CLOUD', '');
+
+        await expect(
+          service.execute(videoStep(VideoTaskModel.FAL), baseContext),
+        ).resolves.toEqual({
+          contentType: 'video/mp4',
+          url: 'https://replicate.example/out',
+        });
+        expect(mockReplicateService.runModel.mock.calls[0]?.[1]).toEqual({
+          first_frame_image: 'https://example.com/img.png',
+          prompt: 'a beautiful sunset',
+        });
+      });
     });
 
     it('charges nothing when the provider fails, and keeps nothing held', async () => {

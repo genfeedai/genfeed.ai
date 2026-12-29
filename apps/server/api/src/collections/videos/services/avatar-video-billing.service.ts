@@ -37,6 +37,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
+  ConflictException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -468,6 +469,21 @@ export class AvatarVideoBillingService {
     });
   }
 
+  /** The price of translating a video of this length, without holding it. */
+  async quoteVideoTranslation(
+    organizationId: string,
+    seconds: number,
+  ): Promise<{ billingMode: 'byok' | 'platform'; credits: number }> {
+    const { binding } =
+      await this.heygenService.resolveOrganizationConnection(organizationId);
+    if (binding.kind === 'byok') return { billingMode: 'byok', credits: 0 };
+    const { credits } = await this.quotePerSecond(
+      MODEL_KEYS.HEYGEN_VIDEO_TRANSLATION,
+      Math.ceil(seconds),
+    );
+    return { billingMode: 'platform', credits };
+  }
+
   /**
    * Funds one dubbed video. The source video's measured length is the meter,
    * and a source that cannot be measured is refused. On the organization's own
@@ -476,6 +492,7 @@ export class AvatarVideoBillingService {
    */
   async fundVideoTranslation(input: {
     brandId?: string | null;
+    maximumCredits?: number;
     organizationId: string;
     useCustomerKey: boolean;
     userId: string;
@@ -527,6 +544,7 @@ export class AvatarVideoBillingService {
   private async holdPerSecondRender(input: {
     brandId?: string | null;
     description: string;
+    maximumCredits?: number;
     modelKey: string;
     organizationId: string;
     seconds: number;
@@ -539,6 +557,13 @@ export class AvatarVideoBillingService {
       input.modelKey,
       Math.ceil(input.seconds),
     );
+    if (
+      input.maximumCredits !== undefined &&
+      quote.credits > input.maximumCredits
+    )
+      throw new ConflictException(
+        'The price went up after it was accepted. Review the new price.',
+      );
     const request = await this.generationBilling.holdForService({
       brandId: input.brandId,
       credits: quote.credits,

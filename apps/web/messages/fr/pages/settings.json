@@ -142,7 +142,8 @@
       "confirmDescription": "Ce qu’il exécute s’arrête, et il ne pourra plus rien exécuter tant que vous ne vous y reconnectez pas à Genfeed Desktop. Vos conversations restent.",
       "cancel": "Annuler",
       "error": "Cela n’a pas fonctionné. Réessayez."
-    }
+    },
+    "organizationEmailOff": "L'e-mail est désactivé pour cette organisation. Vos choix s'appliqueront de nouveau dès qu'un propriétaire ou un administrateur l'activera. La connexion, les invitations, les reçus et les alertes de crédits arrivent toujours."
   },
   "members": {
     "allBrands": "Toutes les marques",
@@ -687,10 +688,6 @@
   "organizationAutomation": {
     "title": "Breakouts et vérifications de marque",
     "adminOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ces paramètres.",
-    "loading": "Chargement des paramètres…",
-    "saving": "Enregistrement…",
-    "saved": "Paramètre enregistré.",
-    "saveFailed": "Impossible d'enregistrer le paramètre. Réessayez.",
     "breakoutResponses": {
       "label": "Réponses aux breakouts",
       "description": "Quand l'une de vos publications décolle, rédigez des réponses tant qu'elle est encore chaude. Dépense des crédits dans les limites des budgets de votre stratégie. Les brouillons attendent d'être examinés.",
@@ -720,11 +717,7 @@
     "switchDescription": "Activé : les requêtes MCP consommant des crédits (image, vidéo, etc.) attendent une approbation. Désactivé : les membres qui le désactivent aussi pour eux-mêmes les exécutent immédiatement. Les contrôles de crédits et les devis s'appliquent toujours. La publication et la planification n'attendent jamais ici : votre agent vous demande confirmation dans la conversation. L'envoi de messages et de réponses attend toujours.",
     "risk": "Les membres qui désactivent aussi cette option pour eux-mêmes peuvent dépenser les crédits de votre organisation depuis un client MCP sans approbation préalable.",
     "confirm": "Change si les requêtes MCP des membres qui consomment des crédits attendent une approbation",
-    "adminOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ce paramètre.",
-    "loading": "Chargement des paramètres…",
-    "saving": "Enregistrement…",
-    "saved": "Paramètre enregistré.",
-    "saveFailed": "Impossible d'enregistrer le paramètre. Réessayez."
+    "adminOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ce paramètre."
   },
   "organizationCustomModels": {
     "title": "Modèles personnalisés",
@@ -750,5 +743,51 @@
     "title": "Langue",
     "label": "Langue par défaut",
     "placeholder": "Sélectionner une langue"
+  },
+  "organizationSwitches": {
+    "loading": "Chargement des paramètres…",
+    "saving": "Enregistrement…",
+    "saved": "Paramètre enregistré.",
+    "saveFailed": "Impossible d'enregistrer le paramètre. Réessayez."
+  },
+  "organizationGeneration": {
+    "title": "Génération de contenu",
+    "description": "Ce que les membres, les agents et les workflows peuvent générer. Désactiver un type arrête tout nouveau travail partout ; les fichiers terminés restent dans la bibliothèque.",
+    "adminOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ces paramètres.",
+    "video": {
+      "label": "Génération de vidéos",
+      "description": "Comprend les vidéos avec avatar, la synchronisation labiale, la traduction et l’agrandissement.",
+      "confirm": "Change si l’organisation peut générer des vidéos"
+    },
+    "image": {
+      "label": "Génération d’images",
+      "description": "Comprend les retouches, le recadrage et l’agrandissement.",
+      "confirm": "Change si l’organisation peut générer des images"
+    },
+    "music": {
+      "label": "Génération de musique",
+      "description": "Comprend les chansons créées pour les vidéos.",
+      "confirm": "Change si l’organisation peut générer de la musique"
+    },
+    "article": {
+      "label": "Génération d’articles",
+      "description": "Comprend les articles écrits par les agents.",
+      "confirm": "Change si l’organisation peut générer des articles"
+    }
+  },
+  "organizationNotifications": {
+    "title": "Notifications de l'équipe",
+    "description": "Pour toute l'organisation. Les choix personnels s'appliquent toujours tant qu'un canal est activé ; la cloche et les notifications push ne changent pas.",
+    "adminOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ces paramètres.",
+    "email": {
+      "label": "Notifications par e-mail",
+      "description": "Désactivé : plus de récapitulatifs, de rappels ni d'e-mails de publication, de validation et de mention. La connexion, les invitations, les reçus et les alertes de crédits arrivent toujours.",
+      "confirm": "Change si toute l'équipe reçoit des notifications par e-mail"
+    },
+    "telegram": {
+      "label": "Notifications Telegram",
+      "description": "Désactivé : plus de résumés de tendances ni de rapports d'agents. La publication sur Telegram, les étapes de workflow et la discussion avec le bot fonctionnent toujours.",
+      "confirm": "Change si toute l'équipe reçoit des notifications Telegram"
+    }
   }
 }

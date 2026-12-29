@@ -62,6 +62,10 @@ export default defineConfig({
           extensionAppDir,
           '../../packages/ui/src/components/display',
         ),
+        '@ui/error': path.resolve(
+          extensionAppDir,
+          '../../packages/ui/src/components/error',
+        ),
         '@ui/layout': path.resolve(
           extensionAppDir,
           '../../packages/ui/src/components/layout',

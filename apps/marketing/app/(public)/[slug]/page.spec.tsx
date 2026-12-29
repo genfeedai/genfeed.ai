@@ -1,5 +1,6 @@
 import { getProductBySlug } from '@data/products.data';
 import * as PageModule from '@public/[slug]/page';
+import { buildProductPageJsonLd } from '@public/[slug]/product-json-ld';
 import { runPageModuleTests } from '@shared/pages/pageTestUtils';
 import { describe, expect, it } from 'vitest';
 
@@ -14,7 +15,7 @@ describe('product page structured data', () => {
         throw new Error(`Expected product fixture "${slug}" to exist`);
       }
 
-      const jsonLd = PageModule.buildProductPageJsonLd(
+      const jsonLd = buildProductPageJsonLd(
         product,
         `https://genfeed.ai/${slug}`,
       );

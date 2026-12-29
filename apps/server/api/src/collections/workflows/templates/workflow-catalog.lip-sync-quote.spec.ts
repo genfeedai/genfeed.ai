@@ -4,6 +4,7 @@ import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflo
 import { captureWorkflowGenerationAdmissionSource } from '@api/collections/workflows/utils/workflow-generation-admission-capture.util';
 import type { LipSyncEstimateBasis } from '@api/collections/workflows/utils/workflow-lip-sync-estimate.util';
 import { assertWorkflowRunAffordable } from '@api/helpers/utils/credits/workflow-generation-settlement.util';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import type { WorkflowGenerationNodeAllocation } from '@genfeedai/contracts/interfaces/billing';
 import type { Prisma } from '@genfeedai/prisma';
 import { describe, expect, it, vi } from 'vitest';
@@ -52,6 +53,7 @@ async function setup(
   const funded: string[] = [];
   const bases: LipSyncEstimateBasis[] = [];
   const service = new WorkflowGenerationAdmissionPlanService(
+    generationKindsWithOff(),
     {
       workflowExecution: {
         findFirst: async () => ({

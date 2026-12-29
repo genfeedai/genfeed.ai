@@ -16,6 +16,7 @@ import type {
   SkillRunContext,
 } from '@api/services/skill-executor/interfaces/skill-executor.interfaces';
 import { SkillChargeService } from '@api/services/skill-executor/skill-charge.service';
+import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import { ByokProvider, ImageTaskModel } from '@genfeedai/contracts';
 import {
   ASPECT_RATIOS,
@@ -76,6 +77,7 @@ function isProviderCapacityError(error: unknown): boolean {
 @Injectable()
 export class ImageGenerationHandler implements SkillHandler {
   constructor(
+    private readonly generationKinds: GenerationKindAccessService,
     private readonly leonardoAIService: LeonardoAIService,
     private readonly replicateService: ReplicateService,
     private readonly falService: FalService,
@@ -93,6 +95,10 @@ export class ImageGenerationHandler implements SkillHandler {
     if (!prompt) {
       throw new Error('image-generation requires a prompt');
     }
+    await this.generationKinds.assertGenerationKindAllowed(
+      context.organizationId,
+      'image',
+    );
 
     if (
       typeof params.model === 'string' &&

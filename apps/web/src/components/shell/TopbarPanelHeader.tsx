@@ -3,8 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 /**
  * The end of the top bar, over the side panel's own header row. It is as wide
  * as the open panel, so the page's controls end where the page does, and the
- * panel toggles keep the window's corner whether the panel is open or shut.
- * The width comes from whichever panel is open: the shell's or the page's.
+ * panel's controls keep the window's corner whether it is open or shut.
  */
 export default function TopbarPanelHeader({
   children,
@@ -13,7 +12,7 @@ export default function TopbarPanelHeader({
 }): ReactElement {
   return (
     <div
-      className="flex h-full shrink-0 items-center justify-end md:min-w-[max(var(--workspace-inspector-width,0px),var(--shell-page-panel-width,0px))] md:pl-1 md:pr-2"
+      className="flex h-full shrink-0 items-center justify-end md:min-w-[var(--workspace-inspector-width,0px)] md:pl-1 md:pr-2"
       data-testid="topbar-panel-header"
     >
       <div className="pointer-events-auto flex items-center gap-1">

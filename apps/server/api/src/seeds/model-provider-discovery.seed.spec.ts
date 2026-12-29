@@ -104,6 +104,44 @@ async function syncRate(key: string, row: Record<string, unknown>) {
   await seedReviewedProviderRates(seed, [entry]);
 }
 
+/** Catalog keys whose fal endpoint has another name. */
+const FAL_ENDPOINTS: Record<string, string> = {
+  'fal-ai/gpt-image-2.6-flare': 'openai/gpt-image-2.6/flare/text-to-image',
+  'fal/bytedance/seedance-2.6/text-to-video':
+    'bytedance/seedance-2.6/text-to-video',
+};
+
+/** What discovery stored for fal endpoints the rate sheet ships no schema for. */
+const OBSERVED_CONTRACTS: Record<string, object[]> = {
+  'bytedance/seedance-2.6/text-to-video': [
+    {
+      inputSchema: {
+        type: 'object',
+        properties: {
+          aspect_ratio: { type: 'string', enum: ['auto', '16:9', '9:16'] },
+          duration: { type: 'string', enum: ['auto', '4', '5', '10', '30'] },
+          generate_audio: { type: 'boolean' },
+          prompt: { type: 'string' },
+          resolution: { type: 'string', enum: ['720p', '1080p', '4k'] },
+        },
+        required: ['prompt'],
+      },
+      outputSchema: {
+        type: 'object',
+        properties: { video: { type: 'object' } },
+      },
+    },
+  ],
+};
+
+/** What the database returns: only the fields the query selected. */
+function selected(row: object | undefined, select?: Record<string, unknown>) {
+  if (!row || !select) return row;
+  return Object.fromEntries(
+    Object.entries(row).filter(([field]) => Boolean(select[field])),
+  );
+}
+
 function registrationFixture(
   primary: string,
   alternate: string,
@@ -113,7 +151,7 @@ function registrationFixture(
     ...draft,
     id: key,
     key,
-    endpoint: key,
+    endpoint: FAL_ENDPOINTS[key] ?? key,
     provider: key === primary ? 'fal' : 'replicate',
     category: key === primary ? 'music' : 'audio',
     isActive: key === primary,
@@ -145,19 +183,24 @@ function registrationFixture(
       findFirst: async ({
         where,
         include,
+        select,
       }: {
         where: { key?: string; provider?: string; id?: string };
         include?: unknown;
+        select?: Record<string, unknown>;
       }) =>
         include
           ? { ...rows[0], providerOffers: offers }
-          : where.id
-            ? rows[1]
-            : rows.find((row) =>
-                where.key
-                  ? row.key === where.key
-                  : row.provider === where.provider,
-              ),
+          : selected(
+              where.id
+                ? rows[1]
+                : rows.find((row) =>
+                    where.key
+                      ? row.key === where.key
+                      : row.provider === where.provider,
+                  ),
+              select,
+            ),
       update: async ({ data }: { data: object }) =>
         Object.assign(rows[1], data),
       updateMany: async ({
@@ -175,6 +218,8 @@ function registrationFixture(
       },
     },
     modelProviderContract: {
+      findMany: async ({ where }: { where: { endpoint: string } }) =>
+        OBSERVED_CONTRACTS[where.endpoint] ?? [],
       upsert: async ({ create }: { create: { modelId: string } }) => {
         const contracts = rows.find(
           (row) => row.id === create.modelId,
@@ -207,7 +252,11 @@ function registrationFixture(
   };
   const seed = asPrismaService(prisma);
   const rates = REVIEWED_RATE_SHEET_ENTRIES.filter((entry) =>
-    [primary, alternate].includes(entry.endpoint),
+    rows.some(
+      (row) =>
+        row.provider === entry.provider &&
+        [row.key, FAL_ENDPOINTS[row.key]].includes(entry.endpoint),
+    ),
   );
   const sync = async () => {
     await seedProviderOfferRegistrations(seed);
@@ -252,11 +301,13 @@ it.each([
   'missing',
   'discovered',
   'linked pending model with approved pricing',
+  'model approved by an earlier sync and left off',
   'disabled offer',
   'manual contract',
   'different price',
   'pending price change',
   'model switch',
+  'approved model switch',
   'registration switch',
 ])(
   'resolves Lyria offers after reference sync with a %s registration',
@@ -278,7 +329,10 @@ it.each([
       Object.assign(rows[1], {
         isDiscovered: true,
         isActive: false,
-        reviewStatus: 'pending',
+        // v0.3.38 approved the rates of the draft and left it off.
+        reviewStatus: initial.includes('approved by an earlier sync')
+          ? 'approved'
+          : 'pending',
       });
       const contract = rows[1].providerContracts[0] as {
         pricing: Record<string, unknown>;
@@ -315,11 +369,13 @@ it.each([
         Object.assign(rows[1], { pendingProviderContractVersion: 'next' });
       expect(offers).toHaveLength(2);
     }
-    if (initial === 'model switch' || initial === 'registration switch') {
+    if (initial.endsWith('switch')) {
+      if (initial === 'approved model switch')
+        rows[1].reviewStatus = 'approved';
       const models = new ModelsService(seed, createMockLogger());
       const offersService = new ModelProviderOffersService(seed);
       const setActive = (active: boolean) =>
-        initial === 'model switch'
+        initial !== 'registration switch'
           ? models.patch(alternate, { isActive: active })
           : offersService.update(alternate, { isModelActive: active });
       await setActive(true);
@@ -394,4 +450,87 @@ it.each([
   expect(row.isActive).toBe(false);
   if (override.reviewStatus === 'rejected')
     expect(row.reviewStatus).toBe('rejected');
+});
+
+it.each([
+  ['a new installation', true],
+  ['an untouched discovery draft', false],
+])(
+  'keeps GPT Image 2.6 on fal at its own price with Replicate standing by on %s',
+  async (_label, missing) => {
+    setRuntimeMarginMultiplier(1.5);
+    const primary = 'fal-ai/gpt-image-2.6-flare';
+    const alternate = 'openai/gpt-image-2.6-flare';
+    const { seed, rows, sync } = registrationFixture(
+      primary,
+      alternate,
+      missing,
+    );
+    Object.assign(rows[0], { category: 'image' });
+    const price = (quality: string) =>
+      findModelProviderOfferQuote(seed, primary, 'org', {
+        height: 1080,
+        outputs: 1,
+        providerInput: { quality },
+        requests: 1,
+        width: 1920,
+      });
+
+    await sync();
+
+    expect(await price('high')).toMatchObject({
+      provider: 'fal',
+      routedDispatch: {
+        provider: 'fal',
+        fallback: {
+          endpoint: alternate,
+          provider: 'replicate',
+          providerCostUsd: 0.128,
+        },
+      },
+    });
+    expect(rows[1]).toMatchObject({
+      category: 'image',
+      isActive: true,
+      isProviderVariant: true,
+      isPublic: false,
+    });
+  },
+);
+
+it('makes Seedance 2.6 on the cheaper Replicate, with fal behind it and alone at 1080p', async () => {
+  setRuntimeMarginMultiplier(1.5);
+  const primary = 'fal/bytedance/seedance-2.6/text-to-video';
+  const alternate = 'bytedance/seedance-2.6';
+  const { seed, rows, sync } = registrationFixture(primary, alternate, false);
+  Object.assign(rows[0], { category: 'video' });
+  Object.assign(rows[1], { category: 'video' });
+  const quote = (resolution: string) =>
+    findModelProviderOfferQuote(seed, primary, 'org', {
+      duration: 10,
+      outputs: 1,
+      providerInput: {
+        aspect_ratio: '16:9',
+        duration: '10',
+        generate_audio: true,
+        prompt: 'Make waves',
+        resolution,
+      },
+      requests: 1,
+      selectors: { resolution },
+    });
+
+  await sync();
+
+  for (const resolution of ['720p', '4k'])
+    expect(await quote(resolution)).toMatchObject({
+      provider: 'replicate',
+      routedDispatch: {
+        endpoint: alternate,
+        fallback: { executionModelKey: primary, provider: 'fal' },
+      },
+    });
+  const fullHd = await quote('1080p');
+  expect(fullHd?.provider).toBe('fal');
+  expect(fullHd?.routedDispatch?.fallback).toBeUndefined();
 });

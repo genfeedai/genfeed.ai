@@ -58,7 +58,10 @@ export class OpusProWebhookController {
     }
 
     try {
-      this.loggerService.log(`${url} received`, payload);
+      this.loggerService.log(`${url} received`, {
+        callbackId: payload.callback_id,
+        status: payload.status,
+      });
 
       const callbackId = payload.callback_id;
       if (callbackId) {

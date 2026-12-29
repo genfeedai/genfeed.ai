@@ -16,6 +16,7 @@ vi.mock('next-intl', async () => {
 });
 
 const mocks = vi.hoisted(() => ({
+  organizationSettings: {} as Record<string, unknown>,
   errorNotification: vi.fn(),
   mutateUser: vi.fn(),
   patchSettings: vi.fn(),
@@ -57,6 +58,10 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: vi.fn(() => mocks.getUsersService),
 }));
 
+vi.mock('@/hooks/data/organization/use-organization/use-organization', () => ({
+  useOrganization: () => ({ settings: mocks.organizationSettings }),
+}));
+
 vi.mock('@services/core/notifications.service', () => ({
   NotificationsService: {
     getInstance: vi.fn(() => ({
@@ -69,6 +74,7 @@ vi.mock('@services/core/notifications.service', () => ({
 describe('SettingsNotificationsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.organizationSettings = { isNotificationsEmailEnabled: true };
     mocks.patchSettings.mockResolvedValue(undefined);
     mocks.findProductPreference.mockImplementation(async (topic: string) => ({
       topic,
@@ -96,6 +102,19 @@ describe('SettingsNotificationsPage', () => {
     mocks.patchWorkflowEmailPreference.mockImplementation(
       async (isEnabled: boolean) => ({ isEnabled }),
     );
+  });
+
+  it('says when the organization has email turned off', async () => {
+    const notice = /Email is turned off for this organization\./;
+    const { rerender } = render(<SettingsNotificationsPage />, {
+      wrapper: queryClientWrapper(),
+    });
+    await screen.findByRole('switch', { name: 'Agent Emails' });
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+
+    mocks.organizationSettings = { isNotificationsEmailEnabled: false };
+    rerender(<SettingsNotificationsPage />);
+    expect(screen.getByText(notice)).toBeInTheDocument();
   });
 
   it('renders email notification preferences from the catalog', async () => {

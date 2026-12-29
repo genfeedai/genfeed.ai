@@ -499,7 +499,8 @@
       "confirmDescription": "What it runs now stops, and it can run nothing more until you sign in to Genfeed Desktop on it again. Your conversations stay.",
       "cancel": "Cancel",
       "error": "That did not work. Try again."
-    }
+    },
+    "organizationEmailOff": "Email is turned off for this organization. Your choices below apply again when an owner or admin turns it on. Sign-in, invitations, receipts and credit alerts still arrive."
   },
   "skills": {
     "versions": {
@@ -687,10 +688,6 @@
   "organizationAutomation": {
     "title": "Breakouts and brand checks",
     "adminOnly": "Only owners and admins can change these settings.",
-    "loading": "Loading settings…",
-    "saving": "Saving…",
-    "saved": "Setting saved.",
-    "saveFailed": "Could not save the setting. Try again.",
     "breakoutResponses": {
       "label": "Breakout responses",
       "description": "When one of your posts takes off, draft responses while it is still hot. Spends credits within your strategy budgets. Drafts wait for review.",
@@ -720,11 +717,7 @@
     "switchDescription": "On: image, video and other credit-spending MCP requests wait for approval. Off: members who also turn it off for themselves run them straight away. Credit checks and quotes still apply. Publishing and scheduling never wait here: your agent asks you to confirm in the conversation. Sending messages and replies always waits.",
     "risk": "Members who also turn this off for themselves can spend your organization's credits from an MCP client without anyone approving first.",
     "confirm": "Changes whether members' credit-spending MCP requests wait for approval",
-    "adminOnly": "Only owners and admins can change this setting.",
-    "loading": "Loading settings…",
-    "saving": "Saving…",
-    "saved": "Setting saved.",
-    "saveFailed": "Could not save the setting. Try again."
+    "adminOnly": "Only owners and admins can change this setting."
   },
   "organizationCustomModels": {
     "title": "Custom Models",
@@ -750,5 +743,51 @@
     "title": "Language",
     "label": "Default language",
     "placeholder": "Select a language"
+  },
+  "organizationSwitches": {
+    "loading": "Loading settings…",
+    "saving": "Saving…",
+    "saved": "Setting saved.",
+    "saveFailed": "Could not save the setting. Try again."
+  },
+  "organizationGeneration": {
+    "title": "Content generation",
+    "description": "What members, agents and workflows can generate. Turning a kind off stops new work everywhere; finished files stay in the Library.",
+    "adminOnly": "Only owners and admins can change these settings.",
+    "video": {
+      "label": "Video generation",
+      "description": "Includes avatar videos, lip sync, translation and upscaling.",
+      "confirm": "Changes whether anyone in the organization can generate videos"
+    },
+    "image": {
+      "label": "Image generation",
+      "description": "Includes edits, reframing and upscaling.",
+      "confirm": "Changes whether anyone in the organization can generate images"
+    },
+    "music": {
+      "label": "Music generation",
+      "description": "Includes songs made for videos.",
+      "confirm": "Changes whether anyone in the organization can generate music"
+    },
+    "article": {
+      "label": "Article generation",
+      "description": "Includes articles written by agents.",
+      "confirm": "Changes whether anyone in the organization can generate articles"
+    }
+  },
+  "organizationNotifications": {
+    "title": "Team notifications",
+    "description": "For everyone in the organization. Personal choices still apply while a channel is on; the bell and push notifications are not affected.",
+    "adminOnly": "Only owners and admins can change these settings.",
+    "email": {
+      "label": "Email notifications",
+      "description": "Off stops recaps, reminders, and publishing, review and mention emails. Sign-in, invitations, receipts and credit alerts always arrive.",
+      "confirm": "Changes whether the whole team gets notification emails"
+    },
+    "telegram": {
+      "label": "Telegram notifications",
+      "description": "Off stops trend summaries and agent reports. Publishing to Telegram, workflow steps and chatting with the bot still work.",
+      "confirm": "Changes whether the whole team gets Telegram notifications"
+    }
   }
 }

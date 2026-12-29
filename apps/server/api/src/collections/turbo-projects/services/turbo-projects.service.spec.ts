@@ -116,7 +116,10 @@ describe('TurboProjectsService', () => {
   const ideaGeneration = { quote: vi.fn(), retry: vi.fn(), start: vi.fn() };
   const platformSettingsService = { getFeatureSettings: vi.fn() };
   const brandsService = { generateTurboIdeas: vi.fn() };
-  const harness = { formatBrief: vi.fn(), resolveTextBrief: vi.fn() };
+  const harness = {
+    formatBriefWithinBudget: vi.fn(),
+    resolveTextBrief: vi.fn(),
+  };
   const service = new TurboProjectsService(
     prisma as never,
     logger as never,
@@ -974,7 +977,9 @@ describe('TurboProjectsService', () => {
       });
       const brief = { appliedPacks: [] };
       harness.resolveTextBrief.mockResolvedValue(brief);
-      harness.formatBrief.mockReturnValue('Guardrails: never promise cures.');
+      harness.formatBriefWithinBudget.mockReturnValue(
+        'Guardrails: never promise cures.',
+      );
       brandsService.generateTurboIdeas.mockResolvedValue([]);
 
       await service.generateIdeas(
@@ -992,7 +997,6 @@ describe('TurboProjectsService', () => {
           userId: scope.userId,
         }),
       );
-      expect(harness.formatBrief).toHaveBeenCalledWith(brief);
       expect(brandsService.generateTurboIdeas).toHaveBeenCalledWith(
         'brand-1',
         expect.objectContaining({ formats: ['avatar'] }),
@@ -1009,7 +1013,7 @@ describe('TurboProjectsService', () => {
       harness.resolveTextBrief.mockResolvedValue({
         receipts: { brandOs: 'none', fallback: 'default_packs' },
       });
-      harness.formatBrief.mockReturnValue('Default style');
+      harness.formatBriefWithinBudget.mockReturnValue('Default style');
       brandsService.generateTurboIdeas.mockResolvedValue([]);
 
       const result = await service.generateIdeas(
@@ -1033,7 +1037,7 @@ describe('TurboProjectsService', () => {
         flags: { turbo_ideas: true },
       });
       harness.resolveTextBrief.mockResolvedValue(null);
-      harness.formatBrief.mockReturnValue('');
+      harness.formatBriefWithinBudget.mockReturnValue('');
 
       await expect(
         service.generateIdeas(

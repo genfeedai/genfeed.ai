@@ -1032,18 +1032,11 @@ describe('workflow direct media input grants', () => {
   };
 
   async function createInputHarness(isAuthorizedDeliveryEnabled = true) {
-    vi.stubEnv('PORT', '3001');
-    vi.stubEnv('DATABASE_URL', 'postgresql://fixture@127.0.0.1:5432/unused');
-    onTestFinished(() => {
-      vi.unstubAllEnvs();
+    const config = asConfigService({
+      get: vi.fn(),
+      ingredientsEndpoint: 'https://cdn.example/ingredients',
+      isAuthorizedMediaDeliveryEnabled: isAuthorizedDeliveryEnabled,
     });
-    const config = new ConfigService();
-    vi.spyOn(config, 'isAuthorizedMediaDeliveryEnabled', 'get').mockReturnValue(
-      isAuthorizedDeliveryEnabled,
-    );
-    vi.spyOn(config, 'ingredientsEndpoint', 'get').mockReturnValue(
-      'https://cdn.example/ingredients',
-    );
     const helper = {
       readConfigString: (
         value: Record<string, unknown> | undefined,

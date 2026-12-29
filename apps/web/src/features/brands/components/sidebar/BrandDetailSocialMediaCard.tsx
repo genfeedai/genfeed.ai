@@ -241,7 +241,6 @@ export default function BrandDetailSocialMediaCard({
     }
 
     if (item.connectMethod === 'api_key') {
-      setIsConnectAccountModalOpen(false);
       setApiKeyConnectTarget({
         platform: item.platform,
         reconnectExternalId: credentialId
@@ -374,18 +373,6 @@ export default function BrandDetailSocialMediaCard({
     }
   };
 
-  const apiKeyConnectDialog = (
-    <ApiKeyConnectDialog
-      brandId={brandId}
-      onConnected={async () => {
-        await Promise.all([onRefresh?.(), refreshBrands()]);
-      }}
-      onOpenChange={setIsApiKeyConnectOpen}
-      open={isApiKeyConnectOpen}
-      target={apiKeyConnectTarget}
-    />
-  );
-
   // The account whose page is open: the one being
   // disconnected (its confirmation shows there) or the one whose settings
   // were opened from its row.
@@ -395,18 +382,10 @@ export default function BrandDetailSocialMediaCard({
   const modalTrail = (
     <SettingsModalTrail
       onBack={() => {
-        setIsApiKeyConnectOpen(false);
-        setIsConnectAccountModalOpen(false);
         setSettingsTarget(null);
         setDisconnectTarget(null);
       }}
-      trail={
-        isConnectAccountModalOpen || isApiKeyConnectOpen
-          ? [{ label: translate('connectAccount') }]
-          : pageAccount
-            ? [{ label: getConnectionLabel(pageAccount) }]
-            : []
-      }
+      trail={pageAccount ? [{ label: getConnectionLabel(pageAccount) }] : []}
     />
   );
 
@@ -416,63 +395,42 @@ export default function BrandDetailSocialMediaCard({
     </Suspense>
   );
 
+  // The key form comes from the list of platforms, which waits under it: Back
+  // returns there. Inside the Settings window both take the table's place.
+  const connectDialogs = (
+    <>
+      <ConnectAccountModal
+        connectingPlatform={connectingPlatform}
+        onConnect={(item) => void handleConnectPlatform(item)}
+        onOpenChange={setIsConnectAccountModalOpen}
+        open={isConnectAccountModalOpen && !isApiKeyConnectOpen}
+        platformConnections={platformConnections}
+        platformGroups={allPlatformGroups}
+      />
+      <ApiKeyConnectDialog
+        brandId={brandId}
+        onConnected={async (isFormCurrent) => {
+          if (isFormCurrent) {
+            setIsConnectAccountModalOpen(false);
+          }
+          await Promise.all([onRefresh?.(), refreshBrands()]);
+        }}
+        onOpenChange={setIsApiKeyConnectOpen}
+        open={isApiKeyConnectOpen}
+        target={apiKeyConnectTarget}
+      />
+    </>
+  );
+
   if (variant === 'dialog') {
-    return (
-      <>
-        <ConnectAccountModal
-          connectingPlatform={connectingPlatform}
-          onConnect={(item) => void handleConnectPlatform(item)}
-          onOpenChange={setIsConnectAccountModalOpen}
-          open={isConnectAccountModalOpen}
-          platformConnections={platformConnections}
-          platformGroups={allPlatformGroups}
-        />
-        {apiKeyConnectDialog}
-      </>
-    );
-  }
-
-  // A page inside the Settings modal: Connect account and one account's
-  // settings replace the table in place, never a dialog over the modal.
-  if (isApiKeyConnectOpen) {
-    return (
-      <>
-        {modalTrail}
-        <ApiKeyConnectDialog
-          brandId={brandId}
-          inline
-          onConnected={async () => {
-            await Promise.all([onRefresh?.(), refreshBrands()]);
-          }}
-          onOpenChange={setIsApiKeyConnectOpen}
-          open
-          target={apiKeyConnectTarget}
-        />
-      </>
-    );
-  }
-
-  if (isConnectAccountModalOpen) {
-    return (
-      <>
-        {modalTrail}
-        <ConnectAccountModal
-          connectingPlatform={connectingPlatform}
-          inline
-          onConnect={(item) => void handleConnectPlatform(item)}
-          onOpenChange={setIsConnectAccountModalOpen}
-          open
-          platformConnections={platformConnections}
-          platformGroups={allPlatformGroups}
-        />
-      </>
-    );
+    return connectDialogs;
   }
 
   if (pageAccount) {
     return (
       <>
         {modalTrail}
+        {connectDialogs}
         <AccountSettingsPage
           brandId={brandId}
           connection={pageAccount}
@@ -514,6 +472,7 @@ export default function BrandDetailSocialMediaCard({
         unavailablePlatforms={unavailablePlatforms}
       />
 
+      {connectDialogs}
       <FacebookLiveDialog
         connection={liveTarget}
         onOpenChange={setIsLiveOpen}

@@ -8,6 +8,7 @@ import type {
   SocialMessage,
   SocialMessageDocument,
 } from '@api/collections/social-inbox/schemas/social-inbox.schema';
+import { markOutboundMessageSent } from '@api/collections/social-inbox/services/mark-outbound-message-sent.util';
 import {
   clamp,
   readAvailability,
@@ -30,6 +31,7 @@ import {
   readOutboundState,
   requireOutboundString,
   type SocialInboxOutboundWorkflowState,
+  toOutboundOrigin,
   toOutboundScope,
   toSocialActionInput,
 } from '@api/collections/social-inbox/services/social-inbox-action-state.util';
@@ -60,7 +62,10 @@ import { scopedWhere } from '@api/index';
 import { CacheService } from '@api/services/cache/cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { findOrThrow } from '@api/shared/utils/find-or-throw/find-or-throw.util';
-import { WorkflowExecutionTrigger } from '@genfeedai/contracts';
+import {
+  type SocialMessageOrigin,
+  WorkflowExecutionTrigger,
+} from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 import { Traced } from '@libs/tracing/traced';
@@ -150,6 +155,7 @@ export class SocialInboxActionService implements OnModuleInit {
           direction: 'outbound',
           idempotencyKey: input.idempotencyKey,
           messageType: input.messageType === 'dm' ? 'dm' : 'reply',
+          origin: toOutboundOrigin(input.workflowRunId),
           metadata: {
             draftRecipientId: input.recipientId,
           } as Prisma.InputJsonValue,
@@ -554,6 +560,9 @@ export class SocialInboxActionService implements OnModuleInit {
         toOutboundScope(workflowState),
         toSocialActionInput(workflowState),
         workflowState.body,
+        // Every send runs in a system workflow of its own; only a run named by the
+        // caller makes it a workflow's reply.
+        toOutboundOrigin(state.workflowRunId),
       );
       return {
         ...workflowState,
@@ -678,33 +687,7 @@ export class SocialInboxActionService implements OnModuleInit {
     conversation: SocialConversationDocument,
   ): Promise<string> {
     const now = new Date();
-    const finalized = await this.prisma.socialMessage.updateMany({
-      data: {
-        actionProvenance: buildActionProvenance({
-          action: state.action,
-          conversation,
-          input: toSocialActionInput(state),
-          scope: toOutboundScope(state),
-          status: 'sent',
-        }) as Prisma.InputJsonValue,
-        externalMessageId: state.externalMessageId,
-        ...(state.externalParentMessageId === undefined
-          ? {}
-          : { externalParentMessageId: state.externalParentMessageId }),
-        failureReason: null,
-        sourceUrl: state.externalUrl,
-        status: 'sent',
-      },
-      where: scopedWhere(state.organizationId, {
-        conversationId: conversation.id,
-        id: state.outboundMessageId,
-        status: 'pending',
-      }),
-    });
-
-    if (finalized.count !== 1) {
-      throw new ConflictException('Social action reservation was lost');
-    }
+    await markOutboundMessageSent(this.prisma, state, conversation, now);
 
     await this.prisma.socialConversation.update({
       data: {
@@ -765,6 +748,7 @@ export class SocialInboxActionService implements OnModuleInit {
     scope: SocialInboxScope,
     input: SocialActionInput,
     body: string,
+    origin: SocialMessageOrigin,
   ): Promise<OutboundReservation> {
     if (input.idempotencyKey) {
       const existing = await this.prisma.socialMessage.findFirst({
@@ -805,8 +789,10 @@ export class SocialInboxActionService implements OnModuleInit {
           idempotencyKey: input.idempotencyKey,
           messageType,
           organizationId: conversation.organizationId,
+          origin,
           platform: conversation.platform,
           postId: conversation.postId,
+          sourcePostId: conversation.sourcePostId,
           status: 'pending',
           userId: scope.userId,
           workflowRunId: input.workflowRunId,

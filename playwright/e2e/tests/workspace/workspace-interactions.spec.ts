@@ -149,7 +149,7 @@ test.describe('Workspace — deep interactions', () => {
       .click({ position: { x: 4, y: 4 } });
     // The selected task opens the context sidebar; closing it deselects.
     const contextSidebar = authenticatedPage.getByRole('complementary', {
-      name: 'Side panel',
+      name: 'Side Panel',
     });
     await expect(contextSidebar).toBeVisible();
     await expect(
@@ -158,7 +158,7 @@ test.describe('Workspace — deep interactions', () => {
     await expect
       .poll(() => new URL(authenticatedPage.url()).searchParams.get('taskId'))
       .toBe('workspace-task-review-1');
-    await authenticatedPage.getByTestId('topbar-context-toggle').click();
+    await authenticatedPage.getByTestId('topbar-side-panel-toggle').click();
     await expect
       .poll(() => new URL(authenticatedPage.url()).searchParams.get('taskId'))
       .toBeNull();

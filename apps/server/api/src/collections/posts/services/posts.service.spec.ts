@@ -10,6 +10,7 @@ import type { PublishApprovalsService } from '@api/collections/publish-approvals
 import type { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
 import type { CacheService } from '@api/services/cache/cache.service';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
+import { paidOrganization } from '@api/shared/testing/paid-organization.fixture';
 import {
   CredentialPlatform,
   PostCategory,
@@ -133,6 +134,7 @@ describe('PostsService batchSchedule', () => {
               post,
               credential,
               ingredient,
+              organization: paidOrganization,
               persona,
               tag,
             })
@@ -170,6 +172,7 @@ describe('PostsService batchSchedule', () => {
           contentRun,
           credential,
           ingredient,
+          organization: paidOrganization,
           persona,
           post,
           tag,
@@ -1881,6 +1884,10 @@ describe('post owner learning mutation protocol', () => {
           )
         : current;
     };
+    const release: { id: string; statusTransitions: unknown[] } = {
+      id: 'release',
+      statusTransitions: [],
+    };
     const tx = {
       $queryRaw: vi.fn(async (sql) => {
         order.push(Array.isArray(sql) ? sql.join(' ') : sql.sql);
@@ -1901,6 +1908,15 @@ describe('post owner learning mutation protocol', () => {
           const selected = rows.filter((row) => matches(row, where));
           for (const row of selected) Object.assign(row, data);
           return { count: selected.length };
+        }),
+      },
+      postGroup: {
+        findFirst: vi.fn(async ({ where }) =>
+          where.id === release.id ? release : null,
+        ),
+        updateMany: vi.fn(async ({ data }) => {
+          Object.assign(release, data);
+          return { count: 1 };
         }),
       },
       publishApproval: {
@@ -2000,6 +2016,7 @@ describe('post owner learning mutation protocol', () => {
     };
     return {
       patchPostWithLearning,
+      release,
       removePostWithLearning,
       rows,
       tx,
@@ -2029,7 +2046,10 @@ describe('post owner learning mutation protocol', () => {
     'holds the scheduled root after a reply %s',
     async (action) => {
       const value = await fixture();
-      value.rows[0].targetExecutionState = TargetExecutionState.SCHEDULED;
+      Object.assign(value.rows[0], {
+        groupId: 'release',
+        targetExecutionState: TargetExecutionState.SCHEDULED,
+      });
       value.rows.push({
         ...value.rows[0],
         id: 'reply',
@@ -2056,6 +2076,14 @@ describe('post owner learning mutation protocol', () => {
         publishApprovalId: null,
         targetExecutionState: TargetExecutionState.PAUSED,
       });
+      expect(value.release.statusTransitions).toMatchObject([
+        {
+          reason:
+            'A comment or reply of this post changed, so it needs approval again',
+          targetId: 'post',
+          to: 'paused',
+        },
+      ]);
     },
   );
 
@@ -2063,13 +2091,19 @@ describe('post owner learning mutation protocol', () => {
     const value = await fixture();
     const scheduledDate = new Date('2099-01-01T10:00:00Z');
     Object.assign(value.rows[0], {
+      groupId: 'release',
       scheduledDate,
       targetExecutionState: TargetExecutionState.SCHEDULED,
     });
     const result = await value.patchPostWithLearning(
       value.tx as never,
       value.context as never,
-      { id: 'post', dto: { description: 'Edited X post' }, populate: [] },
+      {
+        actorUserId: 'editor',
+        id: 'post',
+        dto: { description: 'Edited X post' },
+        populate: [],
+      },
       'organization',
     );
     expect(result.updatedPost).toMatchObject({
@@ -2080,6 +2114,15 @@ describe('post owner learning mutation protocol', () => {
       targetError: { code: 'publish_reapproval_required', isRetryable: false },
     });
     expect(value.rows[0]).toMatchObject(result.updatedPost);
+    expect(value.release.statusTransitions).toMatchObject([
+      {
+        actorId: 'editor',
+        from: 'scheduled',
+        reason: 'The scheduled post was edited, so it needs approval again',
+        targetId: 'post',
+        to: 'paused',
+      },
+    ]);
   });
 
   it('same-count ingredient replacement invalidates already-published evidence and clears markers inside the one transaction', async () => {

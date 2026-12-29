@@ -127,7 +127,7 @@ describe.skipIf(!connectionString)(
       service = new PostThreadGenerationService(
         recorder,
         {
-          formatBrief: () => 'Dry, concrete, no hashtags.',
+          formatBriefWithinBudget: () => 'Dry, concrete, no hashtags.',
           resolveTextBrief: async () => brief,
         } as never,
         silentLogger,

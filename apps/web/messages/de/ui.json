@@ -537,6 +537,8 @@
     "repostVariantTooltip": "Eine neue Version zum erneuten Posten erstellen",
     "translate": "Übersetzen",
     "translateTooltip": "Dieses Video in andere Sprachen synchronisieren",
+    "multiply": "Vervielfältigen",
+    "multiplyTooltip": "Versionen mit anderen Avataren und Sprachen erstellen und vergleichen",
     "resizeFormats": {
       "landscape": "Querformat",
       "portrait": "Hochformat",
@@ -1603,6 +1605,7 @@
     "showPrompt": "Prompt anzeigen"
   },
   "iconLabels": {
+    "back": "Zurück",
     "clearReference": "Referenz entfernen",
     "close": "Schließen",
     "removeEffect": "Effekt entfernen",

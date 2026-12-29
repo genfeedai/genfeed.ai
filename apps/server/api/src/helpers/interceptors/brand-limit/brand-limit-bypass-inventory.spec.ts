@@ -187,6 +187,8 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
   'collections/referrals/services/referrals.service.ts': { 'across-brands': 1 },
   'collections/posts/handlers/post-create.handler.ts': { 'across-brands': 1 },
   'services/x-mention-agent/x-mention-agent.service.ts': { 'across-brands': 1 },
+  // The staff limit covers every brand; the caller learns only that it is reached.
+  'collections/brands/services/brand-admission.ts': { 'across-brands': 1 },
   // Whether any live post still uses a media file or a release before either is
   // deleted. Only the yes or no comes back.
   'collections/posts/services/post-removal.service.ts': { 'across-brands': 2 },
@@ -195,6 +197,14 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
   // file. The first two answer yes, no or a refusal that names nothing.
   'collections/personas/services/personas.service.ts': { 'across-brands': 2 },
   'collections/personas/services/persona-references.service.ts': {
+    'across-brands': 1,
+  },
+  // Which character a merged duplicate stands for now, so its old id and handle
+  // still work in a brand it was shared with. The kept one is read under the limit.
+  'collections/personas/utils/persona-merge.util.ts': { 'across-brands': 1 },
+  // Whether a brand the member cannot open uses a character as well, so the
+  // usage says so and a merge is left to an owner. Only the yes or no comes back.
+  'collections/personas/utils/character-other-brands.util.ts': {
     'across-brands': 1,
   },
   // What a request names from a brand the caller does not have. Only the kind of

@@ -12,6 +12,17 @@ export interface CoveredForeignIdFieldGroup {
 export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGroup[] =
   [
     {
+      // The original and every picture are looked up inside the caller's
+      // organization and brand: one from another organization has no price, so
+      // no run can start and nothing is stored.
+      fields: [
+        'AdMultiplierAvatarDto.imageId',
+        'AdMultiplierAvatarDto.voiceId',
+        'QuoteAdMultiplierDto.sourceVideoId',
+      ],
+      spec: 'collections/content-runs/services/ad-multiplier-quote.service.spec.ts',
+    },
+    {
       // Preview and confirmation require both the conversation and its brand
       // to belong to the organization. An empty audience cannot be stored.
       fields: [
@@ -76,6 +87,13 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
         'CharacterReferencesDto.brandId',
       ],
       spec: 'collections/personas/services/persona-references.service.spec.ts',
+    },
+    {
+      // Both characters and the brand are looked up inside the caller's
+      // organization: a duplicate or brand of another organization is not
+      // found and nothing merges.
+      fields: ['MergeCharacterDto.brandId', 'MergeCharacterDto.duplicateId'],
+      spec: 'collections/personas/controllers/character-lifecycle.http.postgres.spec.ts',
     },
     {
       // The brand is checked against the ones the caller can access in the

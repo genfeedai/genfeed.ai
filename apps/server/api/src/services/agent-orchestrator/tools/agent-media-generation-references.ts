@@ -3,17 +3,25 @@ import {
   isFlux3ImageModel,
   MODEL_OUTPUT_CAPABILITIES,
 } from '@genfeedai/contracts/constants';
-import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
+import type {
+  AgentToolResult,
+  CharacterHandlePictures,
+  CharacterHandleResolution,
+} from '@genfeedai/contracts/interfaces';
+import {
+  allocateCharacterPictures,
+  describeCutCharacterPictures,
+  MAX_GENERATION_REFERENCES,
+} from '@genfeedai/helpers/content/character-picture-allocation.util';
 
 type CharacterHandleLookup = {
   resolveCharacterHandles: (input: {
     brandId?: string | null;
     handles: readonly string[];
     organizationId: string;
-  }) => Promise<{
-    resolvedIngredientIds: readonly string[];
-    unresolvedHandles: readonly string[];
-  }>;
+  }) => Promise<
+    Pick<CharacterHandleResolution, 'characters' | 'unresolvedHandles'>
+  >;
 };
 
 export function readMediaReferenceStrings(
@@ -39,12 +47,8 @@ function maxMediaReferences(modelKey?: string): number {
         ].maxReferences
       : undefined;
   return typeof catalogLimit === 'number' && catalogLimit > 0
-    ? Math.min(modelKey && isFlux3ImageModel(modelKey) ? 10 : 8, catalogLimit)
+    ? Math.min(MAX_GENERATION_REFERENCES, catalogLimit)
     : 8;
-}
-
-function capMediaReferences(references: string[], modelKey?: string): string[] {
-  return references.slice(0, maxMediaReferences(modelKey));
 }
 
 export async function resolveGenerationReferences(params: {
@@ -54,7 +58,14 @@ export async function resolveGenerationReferences(params: {
   handles?: unknown;
   modelKey?: string;
   personasService?: CharacterHandleLookup;
-}): Promise<{ error?: AgentToolResult; references: string[] }> {
+  /** Opening image of a clip, sent next to the references. */
+  startFrame?: string;
+}): Promise<{
+  error?: AgentToolResult;
+  /** What did not fit the model, one sentence each; shown with the result. */
+  notices: string[];
+  references: string[];
+}> {
   const handles = readMediaReferenceStrings(params.handles, 4);
   const flux = params.modelKey && isFlux3ImageModel(params.modelKey);
   if (
@@ -71,14 +82,15 @@ export async function resolveGenerationReferences(params: {
         creditsUsed: 0,
         error: 'FLUX.3 accepts at most ten owned Library image IDs.',
       },
+      notices: [],
       references: [],
     };
   const explicit = readMediaReferenceStrings(
     params.explicitReferences,
-    flux ? 10 : 8,
+    Number.POSITIVE_INFINITY,
   );
   const unresolved: string[] = [];
-  const resolved: string[] = [];
+  const characters: CharacterHandlePictures[] = [];
 
   if (handles.length > 0) {
     if (!params.personasService) {
@@ -88,6 +100,7 @@ export async function resolveGenerationReferences(params: {
           error: `Unresolved character handles: ${handles.join(', ')}`,
           success: false,
         },
+        notices: [],
         references: [],
       };
     }
@@ -98,7 +111,7 @@ export async function resolveGenerationReferences(params: {
         organizationId: params.ctx.organizationId,
       });
     unresolved.push(...resolvedHandles.unresolvedHandles);
-    resolved.push(...resolvedHandles.resolvedIngredientIds);
+    characters.push(...resolvedHandles.characters);
   }
 
   if (unresolved.length > 0) {
@@ -109,29 +122,20 @@ export async function resolveGenerationReferences(params: {
         error: `Unresolved character handles: ${unresolved.join(', ')}`,
         success: false,
       },
+      notices: [],
       references: [],
     };
   }
 
-  // Character references first (handles in order, each handle's references
-  // in position order), then explicit ids, then the attachment; deduped,
-  // keeping the first occurrence.
-  const characterReferences = [...new Set(resolved)];
   const supplied = [
     ...new Set([
       ...explicit,
       ...(params.attachmentFallback ? [params.attachmentFallback] : []),
     ]),
-  ].filter((id) => !characterReferences.includes(id));
-
-  // A character can hold more references than the model accepts. The
-  // caller-supplied images and one reference per handle must fit; the extra
-  // character references fill the remaining slots, earlier handles first.
-  // With one reference per character this is the previous behaviour.
-  const requiredCharacterCount = Math.min(
-    characterReferences.length,
-    handles.length,
-  );
+  ];
+  const requiredCharacterCount = characters.filter(({ ingredientIds }) =>
+    ingredientIds.some((id) => !supplied.includes(id)),
+  ).length;
   if (flux && requiredCharacterCount + supplied.length > 10)
     return {
       error: {
@@ -139,16 +143,37 @@ export async function resolveGenerationReferences(params: {
         creditsUsed: 0,
         error: 'FLUX.3 accepts at most ten combined source images.',
       },
+      notices: [],
       references: [],
     };
-  const characterBudget = Math.max(
-    maxMediaReferences(params.modelKey) - supplied.length,
-    requiredCharacterCount,
-  );
-  return {
-    references: capMediaReferences(
-      [...characterReferences.slice(0, characterBudget), ...supplied],
-      params.modelKey,
+
+  // One picture of each character comes before the caller's own images; the
+  // characters' further pictures fill the slots those leave.
+  const modelLimit = maxMediaReferences(params.modelKey);
+  // A model with one image slot opens on the start frame; nothing else fits.
+  const maxReferences = params.startFrame && modelLimit === 1 ? 0 : modelLimit;
+  const { cut, referenceIds } = allocateCharacterPictures({
+    groups: characters.map(({ handle, ingredientIds }) => ({
+      label: `@${handle}`,
+      referenceIds: ingredientIds,
+    })),
+    sentReferenceIds: supplied,
+    slots: Math.min(
+      maxReferences,
+      Math.max(maxReferences - supplied.length, requiredCharacterCount),
     ),
+  });
+  const sentSupplied = supplied.slice(0, maxReferences - referenceIds.length);
+  const cutSupplied = supplied.length - sentSupplied.length;
+  return {
+    notices: [
+      ...describeCutCharacterPictures(cut, 'The model', maxReferences),
+      ...(cutSupplied > 0
+        ? [
+            `The model takes ${maxReferences} reference ${maxReferences === 1 ? 'image' : 'images'} here, so ${cutSupplied} of your other reference images ${cutSupplied === 1 ? 'was' : 'were'} not sent.`,
+          ]
+        : []),
+    ],
+    references: [...referenceIds, ...sentSupplied],
   };
 }

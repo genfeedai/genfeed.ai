@@ -18,9 +18,13 @@ import {
 } from '@api/collections/social-inbox/services/social-inbox.types';
 import { scopedWhere } from '@api/index';
 import type { LinkedInService } from '@api/services/integrations/linkedin/services/linkedin.service';
+import type { LinkedInInboxCommentPage } from '@api/services/integrations/linkedin/services/linkedin-inbox.types';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform, SocialConversationType } from '@genfeedai/contracts';
-import type { CredentialPlatform as PrismaCredentialPlatform } from '@genfeedai/prisma';
+import type {
+  Post,
+  CredentialPlatform as PrismaCredentialPlatform,
+} from '@genfeedai/prisma';
 import { traced } from '@libs/tracing/traced';
 
 interface LinkedInInboxCredential extends AccountIdentity {
@@ -34,7 +38,7 @@ interface LinkedInInboxCredential extends AccountIdentity {
 }
 
 interface LinkedInInboxIngestionPorts {
-  countExistingMessages: (query: {
+  countReceivedMessages: (query: {
     organizationId: string;
     platform: string;
     postId: string;
@@ -62,6 +66,102 @@ interface LinkedInInboxIngestionPorts {
   ) => Promise<T>;
   prisma: Pick<PrismaService, 'post'>;
   warn?: (message: string, context: Record<string, unknown>) => void;
+}
+
+interface CommentPageQuery {
+  credential: LinkedInInboxCredential & { brandId: string };
+  limit: number;
+  post: Pick<
+    Post,
+    'brandId' | 'description' | 'externalId' | 'id' | 'label' | 'url'
+  >;
+  scope: SocialInboxScope;
+  start: number;
+}
+
+/** One page, or null when this account may not read comments. */
+async function readCommentPage(
+  query: CommentPageQuery,
+  ports: LinkedInInboxIngestionPorts,
+): Promise<LinkedInInboxCommentPage | null> {
+  const { credential, limit, post, scope, start } = query;
+  try {
+    return await ports.pollProvider(Platform.LINKEDIN, String(start), () =>
+      ports.linkedInService.listPostComments(
+        scope.organizationId,
+        credential.brandId,
+        String(post.externalId),
+        { limit, start },
+        credential.id,
+      ),
+    );
+  } catch (error: unknown) {
+    if (
+      error instanceof SocialInboxProviderError &&
+      isProviderForbidden(error.cause)
+    ) {
+      ports.warn?.(
+        'Skipping LinkedIn comment sync after 403 Forbidden (token lacks comment read scope)',
+        { credentialId: credential.id, organizationId: scope.organizationId },
+      );
+      return null;
+    }
+    throw error;
+  }
+}
+
+/** Returns false when this account may not read comments. */
+async function ingestPostComments(
+  query: Omit<CommentPageQuery, 'start'>,
+  counts: { conversationsCreated: number; messagesCreated: number },
+  ports: LinkedInInboxIngestionPorts,
+): Promise<boolean> {
+  const { credential, post, scope } = query;
+  // Every comment received took a position in LinkedIn's list, so the next
+  // new one is at or after this count. The brand's own replies take
+  // positions too: read on until a page brings something new.
+  let start: number | undefined = await ports.countReceivedMessages({
+    organizationId: scope.organizationId,
+    platform: Platform.LINKEDIN,
+    postId: post.id,
+  });
+  const createdBefore = counts.messagesCreated;
+  while (start !== undefined && counts.messagesCreated === createdBefore) {
+    const page = await readCommentPage({ ...query, start }, ports);
+    if (!page) return false;
+    await ports.ingestBatch(
+      page.comments.map((comment) => ({
+        input: {
+          ...accountFieldsFromCredential(credential, scope.userId),
+          body: comment.text,
+          brandId: post.brandId,
+          conversationType: SocialConversationType.COMMENT,
+          createdAt: comment.createdAt,
+          credentialId: credential.id,
+          externalConversationId: comment.threadId,
+          externalMessageId: comment.commentId,
+          externalParentId: comment.replyToUrn,
+          externalThreadId: comment.threadId,
+          organizationId: scope.organizationId,
+          participantExternalId: comment.authorExternalId,
+          participantName: comment.authorName ?? comment.authorExternalId,
+          platform: Platform.LINKEDIN,
+          postId: post.id,
+          sourceContentId: String(post.externalId),
+          sourceContentTitle: post.label ?? post.description.slice(0, 120),
+          sourceContentType: 'post',
+          sourceContentUrl: post.url ?? undefined,
+        },
+        messageId: comment.commentId,
+        threadId: comment.threadId,
+      })),
+      scope.organizationId,
+      Platform.LINKEDIN,
+      counts,
+    );
+    start = page.nextStart;
+  }
+  return true;
 }
 
 export const ingestLinkedInInboxComments = traced(
@@ -116,72 +216,12 @@ export const ingestLinkedInInboxComments = traced(
       });
 
       for (const post of posts) {
-        const start = await ports.countExistingMessages({
-          organizationId: scope.organizationId,
-          platform: Platform.LINKEDIN,
-          postId: post.id,
-        });
-        let comments: Awaited<ReturnType<LinkedInService['listPostComments']>>;
-        try {
-          comments = await ports.pollProvider(
-            Platform.LINKEDIN,
-            String(start),
-            () =>
-              ports.linkedInService.listPostComments(
-                scope.organizationId,
-                brandId,
-                String(post.externalId),
-                { limit, start },
-                credential.id,
-              ),
-          );
-        } catch (error: unknown) {
-          if (
-            error instanceof SocialInboxProviderError &&
-            isProviderForbidden(error.cause)
-          ) {
-            ports.warn?.(
-              'Skipping LinkedIn comment sync after 403 Forbidden (token lacks comment read scope)',
-              {
-                credentialId: credential.id,
-                organizationId: scope.organizationId,
-              },
-            );
-            break;
-          }
-          throw error;
-        }
-
-        await ports.ingestBatch(
-          comments.map((comment) => ({
-            input: {
-              ...accountFieldsFromCredential(credential, scope.userId),
-              body: comment.text,
-              brandId: post.brandId,
-              conversationType: SocialConversationType.COMMENT,
-              createdAt: comment.createdAt,
-              credentialId: credential.id,
-              externalConversationId: comment.threadId,
-              externalMessageId: comment.commentId,
-              externalParentId: comment.replyToUrn,
-              externalThreadId: comment.threadId,
-              organizationId: scope.organizationId,
-              participantExternalId: comment.authorExternalId,
-              participantName: comment.authorName ?? comment.authorExternalId,
-              platform: Platform.LINKEDIN,
-              postId: post.id,
-              sourceContentId: String(post.externalId),
-              sourceContentTitle: post.label ?? post.description.slice(0, 120),
-              sourceContentType: 'post',
-              sourceContentUrl: post.url ?? undefined,
-            },
-            messageId: comment.commentId,
-            threadId: comment.threadId,
-          })),
-          scope.organizationId,
-          Platform.LINKEDIN,
+        const isReadable = await ingestPostComments(
+          { credential: { ...credential, brandId }, limit, post, scope },
           counts,
+          ports,
         );
+        if (!isReadable) break;
       }
     }
 

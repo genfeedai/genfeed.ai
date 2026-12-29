@@ -13,10 +13,13 @@ type BrandDefaultContext = {
 
 export type VoiceLibraryRowItemProps = {
   brandDefaultContext: BrandDefaultContext;
+  isSharing: boolean;
   isVoiceRemovable: (voice: Voice) => boolean;
   onDeleteVoice: (voice: Voice) => Promise<void>;
   onSaveBrandDefault?: ((voice: Voice) => Promise<void>) | null;
   onSaveOrganizationDefault: (voice: Voice) => Promise<void>;
+  /** Set for a viewer who may share voices with every brand. */
+  onShareVoice?: ((voice: Voice) => Promise<void>) | null;
   orgDefaultContext: OrgDefaultContext;
   savingDefault: 'brand' | 'org' | null;
   selectedBrandLabel?: string;

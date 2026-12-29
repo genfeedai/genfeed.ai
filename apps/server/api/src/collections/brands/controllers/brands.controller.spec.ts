@@ -2,6 +2,7 @@ import { BrandRelocationJobsService } from '@api/collections/brands/services/bra
 import { DefaultModelFieldsService } from '@api/collections/models/services/default-model-fields.service';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
+import { findStoredBrand } from '@api/shared/testing/brand-store.fixture';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import 'reflect-metadata';
 
@@ -110,6 +111,14 @@ describe('BrandsController', () => {
   } as Request;
 
   const relocationJobs = { enqueue: vi.fn(), get: vi.fn() };
+
+  /** Puts one brand of the caller's organization in the database. */
+  const storeBrand = (id: string): void => {
+    brandsService.findOne.mockImplementation(
+      async (where) =>
+        (await findStoredBrand([{ ...mockBrand, id }], where)) as never,
+    );
+  };
 
   beforeEach(async () => {
     relocationJobs.enqueue.mockResolvedValue({
@@ -1162,29 +1171,11 @@ describe('BrandsController', () => {
       organizationId: 'cmorganization000000000000002',
     };
 
-    /**
-     * Emulates the database `where`: top-level scalars must match, and an `OR`
-     * matches when any clause does. The old `userId`-or-org scope would match
-     * this brand; the session-org scope must not.
-     */
-    function matchesWhere(
-      row: Record<string, unknown>,
-      where: Record<string, unknown>,
-    ): boolean {
-      return Object.entries(where).every(([key, value]) =>
-        key === 'OR'
-          ? (value as Record<string, unknown>[]).some((clause) =>
-              matchesWhere(row, clause),
-            )
-          : row[key] === value,
-      );
-    }
-
+    // The old `userId`-or-org scope would find this brand; the session-org
+    // scope must not.
     beforeEach(() => {
-      const lookup = async (where: unknown) =>
-        matchesWhere(foreignBrand, where as Record<string, unknown>)
-          ? (foreignBrand as never)
-          : null;
+      const lookup = async (where: object) =>
+        (await findStoredBrand([foreignBrand], where)) as never;
       brandsService.findOne.mockImplementation(lookup);
       brandsService.findOneBySlug.mockImplementation(lookup);
     });
@@ -1200,11 +1191,6 @@ describe('BrandsController', () => {
       await expect(
         controller.findOneBySlug(mockRequest, mockUser, foreignBrand.slug),
       ).rejects.toMatchObject({ status: 404 });
-      expect(brandsService.findOneBySlug).toHaveBeenCalledWith({
-        isDeleted: false,
-        organizationId: mockUser.organizationId,
-        slug: foreignBrand.slug,
-      });
     });
 
     it('404s a default PATCH and never writes', async () => {
@@ -1291,9 +1277,7 @@ describe('BrandsController', () => {
         sourceType: 'website',
         status: 'ready',
       };
-      brandsService.findOne.mockResolvedValue(
-        mockBrand as unknown as BrandDocument,
-      );
+      storeBrand(brandId);
       brandsService.crawlWebsiteBrandKitDraft.mockResolvedValue(
         draft as Awaited<
           ReturnType<BrandsService['crawlWebsiteBrandKitDraft']>
@@ -1309,11 +1293,6 @@ describe('BrandsController', () => {
         },
       );
 
-      expect(brandsService.findOne).toHaveBeenCalledWith({
-        id: brandId,
-        isDeleted: false,
-        organizationId: 'cmorganization000000000000001',
-      });
       expect(brandsService.crawlWebsiteBrandKitDraft).toHaveBeenCalledWith(
         brandId,
         'cmorganization000000000000001',
@@ -1381,9 +1360,7 @@ describe('BrandsController', () => {
     };
 
     it('verifies access, tenant-binds, and serializes a one-time claim', async () => {
-      brandsService.findOne.mockResolvedValue(
-        mockBrand as unknown as BrandDocument,
-      );
+      storeBrand(brandId);
       brandsService.claimBrandOsPreview.mockResolvedValue(handoff);
 
       const result = await agentConfigController.claimBrandOsPreview(
@@ -1393,11 +1370,6 @@ describe('BrandsController', () => {
         { previewToken: 'a'.repeat(43) },
       );
 
-      expect(brandsService.findOne).toHaveBeenCalledWith({
-        id: brandId,
-        isDeleted: false,
-        organizationId: mockUser.organizationId,
-      });
       expect(brandsService.claimBrandOsPreview).toHaveBeenCalledWith(
         brandId,
         mockUser.organizationId,
@@ -1485,9 +1457,7 @@ describe('BrandsController', () => {
         preservedFields: [],
         status: 'accepted',
       };
-      brandsService.findOne.mockResolvedValue(
-        mockBrand as unknown as BrandDocument,
-      );
+      storeBrand(brandId);
       brandsService.applyBrandKitDraft.mockResolvedValue(
         applyResult as Awaited<ReturnType<BrandsService['applyBrandKitDraft']>>,
       );
@@ -1506,11 +1476,6 @@ describe('BrandsController', () => {
         },
       );
 
-      expect(brandsService.findOne).toHaveBeenCalledWith({
-        id: brandId,
-        isDeleted: false,
-        organizationId: mockUser.organizationId,
-      });
       expect(brandsService.applyBrandKitDraft).toHaveBeenCalledWith(
         brandId,
         mockUser.organizationId,
@@ -1588,9 +1553,7 @@ describe('BrandsController', () => {
         sourceType: 'manual',
         status: 'ready',
       };
-      brandsService.findOne.mockResolvedValue(
-        mockBrand as unknown as BrandDocument,
-      );
+      storeBrand(brandId);
       brandsService.buildManualBrandKitDraft.mockResolvedValue(
         draft as Awaited<ReturnType<BrandsService['buildManualBrandKitDraft']>>,
       );
@@ -1602,11 +1565,6 @@ describe('BrandsController', () => {
         dto,
       );
 
-      expect(brandsService.findOne).toHaveBeenCalledWith({
-        id: brandId,
-        isDeleted: false,
-        organizationId: mockUser.organizationId,
-      });
       expect(brandsService.buildManualBrandKitDraft).toHaveBeenCalledWith(
         brandId,
         mockUser.organizationId,

@@ -7,6 +7,7 @@ import {
   BrandedPublishHoldException,
   type BrandedPublishHoldService,
 } from '@api/services/branded-text-generation/branded-publish-hold.service';
+import { createMemberTables } from '@api/shared/testing/member-tables.fixture';
 import {
   ActionOrigin,
   CredentialPlatform,
@@ -118,6 +119,11 @@ function createService(hold: ReturnType<typeof makeHold>) {
     update: vi.fn().mockResolvedValue(makePost()),
   };
   const prisma = {
+    ...createMemberTables({
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      userId: 'user-1',
+    }).delegates,
     $transaction: vi.fn(async (callback) =>
       callback({ post, publishApproval }),
     ),
@@ -430,10 +436,11 @@ describe('PublishApprovalsService branded publish hold', () => {
           credential: {
             findFirst: vi.fn().mockResolvedValue({ id: 'credential-1' }),
           },
-          member: { findFirst: vi.fn().mockResolvedValue({ id: 'member-1' }) },
-          organization: {
-            findFirst: vi.fn().mockResolvedValue({ userId: 'user-1' }),
-          },
+          ...createMemberTables({
+            brandId: 'brand-1',
+            organizationId: 'org-1',
+            userId: 'user-1',
+          }).delegates,
           post: { findFirst: vi.fn().mockResolvedValue(makePost()) },
           publishApproval,
         } as never,

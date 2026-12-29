@@ -116,6 +116,12 @@ const passThroughScheduleAuthority = {
   withScheduleAuthority: async (ctx: ToolExecutionContext) => ctx,
 };
 
+/** The brand a tool asked for; the hosted product adds the caller's brands. */
+const askedBrand = (findOne: ReturnType<typeof vi.fn>): unknown => {
+  const [where] = findOne.mock.calls[0];
+  return where.AND?.[0] ?? where;
+};
+
 describe('AgentToolExecutorService', () => {
   const createWorkflowRunner = () => {
     const executors = new Map<string, SystemWorkflowActionExecutor>();
@@ -1031,6 +1037,9 @@ describe('AgentToolExecutorService', () => {
       { getUsageMetrics: vi.fn() } as never,
       { listLibraryAssets: vi.fn().mockResolvedValue([]) } as never,
     );
+    Object.assign(workspaceHandler, {
+      brandAccessService: brandAccessFixture(),
+    });
     const reviewHandler = new AgentReviewToolHandler(turboRunService as never);
     const adsResearchHandler = new AgentAdsResearchToolHandler(
       adsResearchService as never,
@@ -1077,6 +1086,10 @@ describe('AgentToolExecutorService', () => {
       postsService as never,
       twitterService as never,
       turboRunService as never,
+      undefined,
+      undefined,
+      undefined,
+      brandAccessFixture(),
     );
     const xActionsHandler = new AgentXActionsToolHandler(
       loggerService,
@@ -2331,12 +2344,12 @@ describe('AgentToolExecutorService', () => {
       {
         include: agentPostPreviewInclude(testId('org')),
         orderBy: { createdAt: -1 },
-        where: {
+        where: expect.objectContaining({
           AND: [postRollupExecutionStateFilter(TargetExecutionState.DRAFT)],
           isDeleted: false,
           organizationId: testId('org'),
           parentId: null,
-        },
+        }),
       },
       { limit: 10 },
     );
@@ -2373,11 +2386,11 @@ describe('AgentToolExecutorService', () => {
 
     expect(result.success).toBe(true);
     expect(postsService.findOne).toHaveBeenCalledWith(
-      {
+      expect.objectContaining({
         id: 'post-1',
         isDeleted: false,
         organizationId: testId('org'),
-      },
+      }),
       agentPostPreviewPopulate(testId('org')),
     );
     expect(result.data).toEqual({
@@ -2561,8 +2574,10 @@ describe('AgentToolExecutorService', () => {
   it('reserves a media upload in the brand the caller names', async () => {
     const { brandsService, presignedUploadService, service } = createService();
     brandsService.findOne.mockImplementation(
-      async (query: { id?: string }) => ({
-        id: query.id ?? testId('default-brand'),
+      async (query: { AND?: { id?: string }[]; id?: string }) => ({
+        id:
+          [query, ...(query.AND ?? [])].find(({ id }) => id)?.id ??
+          testId('default-brand'),
       }),
     );
     presignedUploadService.getPresignedUploadUrl.mockResolvedValue({
@@ -4302,6 +4317,11 @@ describe('AgentToolExecutorService', () => {
   });
 
   it('should return onboarding status for required setup milestones', async () => {
+    // Provider keys are part of the setup of a self-hosted install only.
+    vi.stubEnv('GENFEED_CLOUD', '');
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
     const { postsService, service } = createService();
 
     const result = await service.executeTool(
@@ -4948,7 +4968,7 @@ describe('AgentToolExecutorService', () => {
     );
     // #5219: no isSelected filter — resolved via the acting member's
     // currentBrandId (membersService.findOne, mocked to 'brand-1' by default).
-    expect(brandsService.findOne).toHaveBeenCalledWith({
+    expect(askedBrand(brandsService.findOne)).toEqual({
       id: 'brand-1',
       organizationId: testId('org'),
     });
@@ -4977,7 +4997,7 @@ describe('AgentToolExecutorService', () => {
     );
 
     expect(result.success).toBe(true);
-    expect(brandsService.findOne).toHaveBeenCalledWith({
+    expect(askedBrand(brandsService.findOne)).toEqual({
       id: testId('entitybb'),
       organizationId: testId('org'),
     });

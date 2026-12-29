@@ -77,6 +77,7 @@
     "modelUnavailable": "No se pudo cargar este modelo 3D.",
     "openPreview": "Abrir la vista previa a tamaño completo",
     "origin": "Origen",
+    "originallyFrom": "Que a su vez se creó a partir de",
     "prompt": "Prompt",
     "provider": "Proveedor",
     "renameFailed": "No se pudo cambiar el nombre de este recurso. Inténtalo de nuevo.",
@@ -850,5 +851,11 @@
     "thumbnails": "Miniaturas de vista previa",
     "showAsset": "Ver {name}",
     "navigation": "Vista previa. Usa las flechas izquierda y derecha para navegar."
+  },
+  "shareVoice": {
+    "action": "Compartir con todas las marcas",
+    "badge": "Todas las marcas",
+    "success": "{name} ya está disponible para todas las marcas.",
+    "error": "No se pudo compartir esta voz."
   }
 }

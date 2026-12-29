@@ -9,6 +9,8 @@ import { workflowAdmissionAvailableSourceSchema } from '@api/collections/workflo
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
+import type { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import type { Prisma } from '@genfeedai/prisma';
 import type { ExecutableWorkflow } from '@genfeedai/workflows';
 import { topologicalSort } from '@genfeedai/workflows/engine';
@@ -99,7 +101,11 @@ function available(
   });
 }
 
-function makeService(overrides?: { billing?: unknown; source?: unknown }) {
+function makeService(overrides?: {
+  billing?: unknown;
+  generationKinds?: GenerationKindAccessService;
+  source?: unknown;
+}) {
   const prisma = {
     workflowExecution: {
       findFirst: vi.fn().mockResolvedValue({
@@ -119,6 +125,7 @@ function makeService(overrides?: { billing?: unknown; source?: unknown }) {
     prepareFunding: vi.fn().mockResolvedValue({}),
   };
   const service = new WorkflowGenerationAdmissionPlanService(
+    overrides?.generationKinds ?? generationKindsWithOff(),
     prisma as never,
     billingPlan as never,
     generationBilling as never,
@@ -194,6 +201,7 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
         },
       }));
       const service = new WorkflowGenerationAdmissionPlanService(
+        generationKindsWithOff(),
         { ...prisma, workflowVersion } as never,
         billingPlan as never,
         generationBilling as never,
@@ -261,6 +269,7 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
       allocation: { actionId: 'imageGen', nodeId: node.id, ...terms[node.id] },
     }));
     const service = new WorkflowGenerationAdmissionPlanService(
+      generationKindsWithOff(),
       { ...prisma, workflowVersion } as never,
       billingPlan as never,
       generationBilling as never,
@@ -282,6 +291,37 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
         quote.breakdown.map(({ credits, nodeId }) => [nodeId, credits]),
       ),
     ).toEqual({ 'own-key': 0, quoted: 7, unknown: null });
+  });
+
+  it('refuses a run with a switched-off kind before it holds credits', async () => {
+    const lipSync = {
+      cachedOutput: undefined,
+      config: { actionId: 'lipSync' },
+      id: 'lip-sync',
+      inputs: [],
+      isLocked: false,
+      label: 'Lip sync',
+      type: 'genfeedAction',
+    };
+    const refusedRun = (kind: 'image' | 'music' | 'video') => {
+      const world = makeService({
+        generationKinds: generationKindsWithOff(kind),
+        source: available(lipSync),
+      });
+      return {
+        ...world,
+        funding: world.service.fundExecution('execution-1', 'org'),
+      };
+    };
+
+    for (const kind of ['image', 'video'] as const) {
+      const { funding, generationBilling } = refusedRun(kind);
+      await expect(funding).rejects.toMatchObject({ kind, status: 403 });
+      expect(generationBilling.prepareFunding).not.toHaveBeenCalled();
+    }
+    const { funding, generationBilling } = refusedRun('music');
+    await funding;
+    expect(generationBilling.prepareFunding).toHaveBeenCalledOnce();
   });
 
   it('recovers an existing funded execution instead of rewriting the source', async () => {

@@ -8,6 +8,8 @@
  * - Inferred form data types (e.g., CreatePostFormData)
  */
 
+export * from './ad-multiplier-run.contract';
+export * from './ad-multiplier-tool.contract';
 export * from './agent-auto-publish.contract';
 export * from './agent-publish-policy.contract';
 export * from './analytics-insights.contract';

@@ -4,6 +4,7 @@ import type { ClipperResultsService } from '@api/collections/clipper-results/cli
 import type { SystemWorkflowActionExecutor } from '@api/collections/workflows/system-workflow-runner.service';
 import type { AvatarVideoService } from '@api/services/avatar-video/avatar-video.service';
 import type { AvatarVideoProvider } from '@api/services/avatar-video/avatar-video-provider.interface';
+import { generationKindsWithOff } from '@api/shared/services/generation-kind-access/generation-kind-access.testing';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ModuleRef } from '@nestjs/core';
 import { describe, expect, it } from 'vitest';
@@ -100,6 +101,7 @@ function createHarness() {
   };
   const silent = () => undefined;
   const service = new ClipperGenerationService(
+    generationKindsWithOff(),
     clipperResults as unknown as ClipperResultsService,
     { getProvider: () => provider } as unknown as AvatarVideoService,
     { dispatchClip: silent } as unknown as RawCutClipService,

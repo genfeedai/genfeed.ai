@@ -3,6 +3,7 @@ import { ApiKeyHelperService } from '@api/services/api-key/api-key-helper.servic
 import { ByokService } from '@api/services/byok/byok.service';
 import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
+import { postHeyGenAudio } from '@api/services/integrations/heygen/helpers/heygen-audio-request';
 import {
   buildAvatar6Fields,
   buildHeyGenAvatarEngineFields,
@@ -21,14 +22,10 @@ import { getHeyGenLookUnusableReason } from '@api/services/integrations/heygen/h
 import {
   buildHeyGenSpeechBody,
   countHeyGenSpeechCharacters,
-  HEYGEN_SPEECH_MAX_ATTEMPTS,
-  HEYGEN_SPEECH_RETRY_BASE_DELAY_MS,
-  HEYGEN_SPEECH_RETRYABLE_STATUSES,
   HEYGEN_SPEECH_TIMEOUT_MS,
   HEYGEN_SPEECH_URL,
-  mapHeyGenSpeechFailure,
-  readHeyGenErrorEnvelope,
-  readHeyGenRetryAfter,
+  HEYGEN_VOICE_CHANGE_TIMEOUT_MS,
+  HEYGEN_VOICE_CHANGE_URL,
   readHeyGenSpeech,
 } from '@api/services/integrations/heygen/helpers/heygen-speech';
 import {
@@ -57,6 +54,7 @@ import {
   isHeyGenPlatformKeyEnabled,
 } from '@api/services/integrations/heygen/heygen-platform-access';
 import type {
+  HeyGenAudioRequest,
   HeyGenSpeechInput as HeyGenSpeechRequest,
   HeyGenSpeechResult,
 } from '@api/services/integrations/heygen/heygen-speech.types';
@@ -76,7 +74,6 @@ import type {
   HeyGenConnectionRef,
 } from '@genfeedai/contracts/interfaces';
 import type { VideoProviderRequestState } from '@genfeedai/contracts/queue';
-import { sleep } from '@genfeedai/helpers/async/sleep';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -378,51 +375,66 @@ export class HeyGenService {
       params.apiKeyOverride,
       params.organizationId,
     );
-    const characters = countHeyGenSpeechCharacters(body.text);
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    for (let attempt = 1; ; attempt += 1) {
-      let status: number;
-      let data: unknown;
-      let retryAfter: number | undefined;
-      try {
-        const response = await firstValueFrom(
-          this.httpService.post<unknown>(HEYGEN_SPEECH_URL, body, {
-            headers: this.getHeaders(apiKey),
-            timeout: HEYGEN_SPEECH_TIMEOUT_MS,
-          }),
-        );
-        this.recordSubmissionStatus(apiKey, response.status);
-        if (response.status >= 200 && response.status < 300)
-          return readHeyGenSpeech(response.data, characters);
-        status = response.status;
-        data = response.data;
-        retryAfter = readHeyGenRetryAfter(response.headers);
-      } catch (error: unknown) {
-        if (!isAxiosError(error) || !error.response) {
-          this.loggerService.error(`${caller} error`, {
-            errorType: error instanceof Error ? error.name : 'Unknown',
-          });
-          throw error;
-        }
-        status = error.response.status;
-        this.recordSubmissionStatus(apiKey, status);
-        data = error.response.data;
-        retryAfter = readHeyGenRetryAfter(error.response.headers);
-      }
-      if (
-        HEYGEN_SPEECH_RETRYABLE_STATUSES.has(status) &&
-        attempt < HEYGEN_SPEECH_MAX_ATTEMPTS
-      ) {
-        await sleep(HEYGEN_SPEECH_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1));
-        continue;
-      }
-      const { code, param } = readHeyGenErrorEnvelope(data);
-      this.loggerService.error(`${caller} error`, {
-        code: code ?? null,
-        status,
-      });
-      throw mapHeyGenSpeechFailure(status, code, param, retryAfter);
-    }
+    return readHeyGenSpeech(
+      await this.postAudioModel(
+        HEYGEN_SPEECH_URL,
+        body,
+        {
+          headers: this.getHeaders(apiKey),
+          timeout: HEYGEN_SPEECH_TIMEOUT_MS,
+        },
+        apiKey,
+      ),
+      countHeyGenSpeechCharacters(body.text),
+    );
+  }
+
+  /**
+   * `POST /v3/models/audio/sts`: the same words and timing in another voice.
+   * Only instant voices work. One key per call, so the retries inside it
+   * return the first result without a second charge.
+   */
+  public async changeVoice(params: {
+    apiKey: string;
+    speechUrl: string;
+    voiceId: string;
+  }): Promise<string> {
+    const { audioUrl } = readHeyGenSpeech(
+      await this.postAudioModel(
+        HEYGEN_VOICE_CHANGE_URL,
+        {
+          audio: { type: 'url', url: params.speechUrl },
+          voice_id: params.voiceId,
+        },
+        {
+          headers: {
+            ...this.getHeaders(params.apiKey),
+            'Idempotency-Key': randomUUID(),
+          },
+          timeout: HEYGEN_VOICE_CHANGE_TIMEOUT_MS,
+        },
+        params.apiKey,
+      ),
+      0,
+    );
+    return audioUrl;
+  }
+
+  private postAudioModel(
+    url: string,
+    body: unknown,
+    options: HeyGenAudioRequest['options'],
+    apiKey: string,
+  ): Promise<unknown> {
+    return postHeyGenAudio({
+      body,
+      caller: `${this.constructorName} ${CallerUtil.getCallerName()}`,
+      http: this.httpService,
+      logger: this.loggerService,
+      onStatus: (status) => this.recordSubmissionStatus(apiKey, status),
+      options,
+      url,
+    });
   }
 
   public async getVoices(

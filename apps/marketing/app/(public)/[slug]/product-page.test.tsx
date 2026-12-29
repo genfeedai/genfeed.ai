@@ -1,3 +1,4 @@
+import { getAppSignUpUrl } from '@data/app-links';
 import { getProductBySlug } from '@data/products.data';
 import ProductPage from '@public/[slug]/product-page';
 import { render, screen } from '@testing-library/react';
@@ -17,16 +18,19 @@ vi.mock('@web-components/PageLayout', () => ({
     children,
     title,
     description,
+    heroActions,
     heroVisual,
   }: {
     children: ReactNode;
     title: string;
     description: string;
+    heroActions: ReactNode;
     heroVisual: ReactNode;
   }) => (
     <div>
       <h1>{title}</h1>
       <p>{description}</p>
+      {heroActions}
       {heroVisual}
       {children}
     </div>
@@ -43,7 +47,11 @@ describe('ProductPage', () => {
     render(<ProductPage product={product} />);
 
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(screen.getByText('Open Agent Library')).toBeInTheDocument();
+    for (const link of screen.getAllByRole('link', {
+      name: /Open Agent Library/,
+    })) {
+      expect(link).toHaveAttribute('href', getAppSignUpUrl());
+    }
     expect(
       screen.getByText(/Operate Genfeed through a unified agent interface\./i),
     ).toBeInTheDocument();

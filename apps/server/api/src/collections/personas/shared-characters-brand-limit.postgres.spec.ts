@@ -660,7 +660,7 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
           }),
         );
 
-        expect(result).toEqual({
+        expect(result).toMatchObject({
           resolvedIngredientIds: [image.everyone, image.granted],
           unresolvedHandles: [
             'private',

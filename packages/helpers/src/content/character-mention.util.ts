@@ -1,3 +1,10 @@
+import {
+  allocateCharacterPictures,
+  type CharacterPictureGroup,
+  describeCutCharacterPictures,
+  MAX_GENERATION_REFERENCES,
+} from './character-picture-allocation.util';
+
 const TRAILING_HANDLE_PUNCTUATION_PATTERN = /[.-]+$/u;
 
 export const CHARACTERS_CHANGED_EVENT = 'genfeed:characters:changed';
@@ -14,6 +21,8 @@ export interface CharacterMentionCatalogEntry {
   hasReferenceImage: boolean;
   id: string;
   label: string;
+  /** Duplicates merged into this character; their mentions mean it. */
+  mergedFrom?: readonly { handle: string | null; id: string }[];
   /** Ordered reference images; sent to generation in this order. */
   referenceIngredientIds?: readonly string[];
 }
@@ -36,10 +45,17 @@ export interface ResolvedCharacterReference {
   referenceId?: string;
 }
 
+/** What the chosen model takes; unknown while Auto still has to choose one. */
+export interface CharacterMentionModelLimit {
+  label: string;
+  maxReferences: number;
+}
+
 export interface CharacterMentionSubmitInput {
   catalog: readonly CharacterMentionCatalogEntry[];
   document: unknown;
   existingReferenceIds: readonly string[];
+  modelLimit?: CharacterMentionModelLimit;
   text: string;
 }
 
@@ -112,18 +128,26 @@ export function findTypedCharacterMentions(
   catalog: readonly CharacterMentionCatalogEntry[],
   existing: readonly CharacterMentionToken[] = [],
 ): CharacterMentionToken[] {
+  // A live character's own handle wins over one that was merged away.
   const byHandle = new Map(
-    catalog
-      .filter((item) => item.handle)
-      .map((item) => [item.handle.toLowerCase(), item]),
+    [
+      ...catalog.flatMap((item) =>
+        (item.mergedFrom ?? []).map(({ handle }) => ({ handle, item })),
+      ),
+      ...catalog.map((item) => ({ handle: item.handle, item })),
+    ].flatMap(({ handle, item }) =>
+      handle ? [[handle.toLowerCase(), item] as const] : [],
+    ),
   );
-  const seen = new Set(existing.map((token) => token.id));
+  const seen = new Set<string>();
   const typed: CharacterMentionToken[] = [];
   for (const match of text.matchAll(TYPED_MENTION_PATTERN)) {
-    const item = byHandle.get(trimTypedHandle(match[1]).toLowerCase());
-    if (!item || seen.has(item.id)) continue;
-    seen.add(item.id);
-    typed.push({ handle: item.handle, id: item.id, label: item.label });
+    const handle = trimTypedHandle(match[1]).toLowerCase();
+    const item = byHandle.get(handle);
+    if (!item || seen.has(`${item.id}@${handle}`)) continue;
+    if (existing.some((token) => token.id === item.id)) continue;
+    seen.add(`${item.id}@${handle}`);
+    typed.push({ handle, id: item.id, label: item.label });
   }
   return typed;
 }
@@ -158,27 +182,50 @@ export function applyCharacterMentionsToSubmit(
   params: CharacterMentionSubmitInput,
 ): CharacterMentionSubmitResult {
   const chipTokens = extractCharacterMentionTokens(params.document);
+  const catalogById = new Map(
+    params.catalog.flatMap((item) =>
+      [item.id, ...(item.mergedFrom ?? []).map(({ id }) => id)].map(
+        (id) => [id, item] as const,
+      ),
+    ),
+  );
+  // A chip's own handle is the chip. Another handle of the same character, one
+  // of a merged duplicate, still has to become a name in the text. So does the
+  // chip's handle when somebody else has it now.
   const typedTokens = findTypedCharacterMentions(
     params.text,
     params.catalog,
-    chipTokens,
+  ).filter(
+    ({ handle, id }) =>
+      !chipTokens.some(
+        (chip) =>
+          chip.handle.toLowerCase() === handle &&
+          (catalogById.get(chip.id)?.id ?? chip.id) === id,
+      ),
   );
   const tokens = [...chipTokens, ...typedTokens];
-  const catalogById = new Map(params.catalog.map((item) => [item.id, item]));
-  const resolvedIds: string[] = [];
+  const seenCharacterIds = new Set<string>();
+  const groups: CharacterPictureGroup[] = [];
   const notices: string[] = [];
-  let text = params.text;
+  // Typed handles match whole words, so they go before a chip whose handle
+  // starts one of them: `@anna` and `@anna-2`.
+  let text = typedTokens.reduce(replaceTypedHandle, params.text);
+  for (const chip of chipTokens) {
+    if (chip.handle) {
+      text = text
+        .split(`@${chip.handle}`)
+        .join(serializeCharacterMentionDisplayName(chip));
+    }
+  }
 
   for (const token of tokens) {
     const displayName = serializeCharacterMentionDisplayName(token);
-    if (typedTokens.includes(token)) {
-      text = replaceTypedHandle(text, token);
-    } else if (token.handle) {
-      text = text.split(`@${token.handle}`).join(displayName);
-    }
     const catalogItem = catalogById.get(token.id);
-    // Every reference in priority order; the model's reference limit caps
-    // the merged list downstream. Older catalogs only carry the primary.
+    if (catalogItem && seenCharacterIds.has(catalogItem.id)) {
+      continue;
+    }
+    seenCharacterIds.add(catalogItem?.id ?? token.id);
+    // Every reference in priority order. Older catalogs only carry the primary.
     const referenceIds = catalogItem?.referenceIngredientIds?.length
       ? catalogItem.referenceIngredientIds
       : catalogItem?.avatarIngredientId
@@ -188,15 +235,31 @@ export function applyCharacterMentionsToSubmit(
       notices.push(characterMentionMissingReferenceNotice(token));
       continue;
     }
-    resolvedIds.push(...referenceIds);
+    groups.push({ label: displayName, referenceIds });
   }
+
+  const existingIds = dedupeCharacterReferenceIds(
+    params.existingReferenceIds,
+    [],
+  );
+  const maxReferences =
+    params.modelLimit?.maxReferences ?? MAX_GENERATION_REFERENCES;
+  const { cut, referenceIds } = allocateCharacterPictures({
+    groups,
+    sentReferenceIds: existingIds,
+    slots: maxReferences - existingIds.length,
+  });
+  notices.push(
+    ...describeCutCharacterPictures(
+      cut,
+      params.modelLimit?.label ?? 'A generation',
+      maxReferences,
+    ),
+  );
 
   return {
     notices,
-    referenceIds: dedupeCharacterReferenceIds(
-      params.existingReferenceIds,
-      resolvedIds,
-    ),
+    referenceIds: [...existingIds, ...referenceIds],
     text,
   };
 }

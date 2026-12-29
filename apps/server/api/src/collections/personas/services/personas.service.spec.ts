@@ -237,6 +237,7 @@ describe('PersonasService', () => {
         organizationId: 'org-1',
       }),
     ).resolves.toEqual({
+      characters: [{ handle: 'anna', ingredientIds: ['character-1'] }],
       resolvedIngredientIds: ['character-1'],
       unresolvedHandles: [],
     });
@@ -257,6 +258,7 @@ describe('PersonasService', () => {
       {
         avatarIngredientId: 'bob-1',
         handle: 'bob',
+        id: 'persona-bob',
         references: [
           {
             ingredient: { isDeleted: false },
@@ -273,6 +275,7 @@ describe('PersonasService', () => {
       {
         avatarIngredientId: 'anna-1',
         handle: 'anna',
+        id: 'persona-anna',
         references: [
           {
             ingredient: { isDeleted: false },
@@ -294,6 +297,7 @@ describe('PersonasService', () => {
       {
         avatarIngredientId: 'legacy',
         handle: 'cleo',
+        id: 'persona-cleo',
         references: [],
       },
     ]);
@@ -302,6 +306,7 @@ describe('PersonasService', () => {
         persona: {
           avatarIngredientId: 'dan-1',
           handle: 'dan',
+          id: 'persona-dan',
           references: [
             {
               ingredient: { isDeleted: false },
@@ -325,6 +330,12 @@ describe('PersonasService', () => {
         organizationId: 'org-1',
       }),
     ).resolves.toEqual({
+      characters: [
+        { handle: 'anna', ingredientIds: ['anna-1', 'shared'] },
+        { handle: 'bob', ingredientIds: ['bob-1', 'bob-2'] },
+        { handle: 'dan', ingredientIds: ['dan-1', 'shared'] },
+        { handle: 'cleo', ingredientIds: ['legacy'] },
+      ],
       resolvedIngredientIds: [
         'anna-1',
         'shared',
@@ -359,6 +370,7 @@ describe('PersonasService', () => {
         organizationId: 'org-1',
       }),
     ).resolves.toEqual({
+      characters: [],
       resolvedIngredientIds: [],
       unresolvedHandles: ['anna'],
     });
@@ -376,6 +388,7 @@ describe('PersonasService', () => {
         organizationId: 'org-1',
       }),
     ).resolves.toEqual({
+      characters: [],
       resolvedIngredientIds: [],
       unresolvedHandles: ['blank', 'ghost'],
     });
@@ -1271,6 +1284,7 @@ describe('PersonasService', () => {
             organizationId: orgId,
           }),
         ).resolves.toEqual({
+          characters: [],
           resolvedIngredientIds: [],
           unresolvedHandles: ['anna'],
         });
@@ -1426,7 +1440,13 @@ describe('PersonasService', () => {
       it('resolves a granted handle to its reference image', async () => {
         prisma.persona.findMany.mockResolvedValue([]);
         grantReads.findHandleGrants.mockResolvedValue([
-          { persona: { avatarIngredientId: 'avatar-g', handle: 'Anna' } },
+          {
+            persona: {
+              avatarIngredientId: 'avatar-g',
+              handle: 'Anna',
+              id: 'persona-g',
+            },
+          },
         ]);
 
         await expect(
@@ -1436,6 +1456,7 @@ describe('PersonasService', () => {
             organizationId: orgId,
           }),
         ).resolves.toEqual({
+          characters: [{ handle: 'anna', ingredientIds: ['avatar-g'] }],
           resolvedIngredientIds: ['avatar-g'],
           unresolvedHandles: [],
         });

@@ -14,10 +14,15 @@ import type { CustomerSettingsPageProps } from '@/features/admin/props/customer-
 import SavedInputRow from './SavedInputRow';
 
 const FEATURE_KEYS = [
+  'isGenerateVideosEnabled',
+  'isGenerateImagesEnabled',
+  'isGenerateMusicEnabled',
   'isGenerateArticlesEnabled',
   'isAutoEvaluateEnabled',
   'isVoiceControlEnabled',
   'isWatermarkEnabled',
+  'isNotificationsEmailEnabled',
+  'isNotificationsTelegramEnabled',
   'isNotificationsDiscordEnabled',
 ] as const;
 
@@ -71,9 +76,22 @@ export default function CustomerFeaturesPage({
             void onChange({ seatsLimit: Number(value) });
           }}
           validate={(value) =>
-            WHOLE_NUMBER.test(value) ? null : translate('seatsInvalid')
+            WHOLE_NUMBER.test(value) ? null : translate('wholeNumberInvalid')
           }
           value={String(settings.seatsLimit ?? '')}
+        />
+        <SavedInputRow
+          description={translate('brandLimitDescription')}
+          id="customer-brands"
+          inputMode="numeric"
+          label={translate('brandLimit')}
+          onSave={(value) => {
+            void onChange({ brandsLimit: Number(value) });
+          }}
+          validate={(value) =>
+            WHOLE_NUMBER.test(value) ? null : translate('wholeNumberInvalid')
+          }
+          value={String(settings.brandsLimit ?? 0)}
         />
         <SettingsRow htmlFor="customer-timezone" label={translate('timezone')}>
           <Select

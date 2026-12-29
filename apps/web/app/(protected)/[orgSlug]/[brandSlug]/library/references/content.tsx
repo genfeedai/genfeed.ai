@@ -18,9 +18,11 @@ import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagina
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Button } from '@ui/primitives/button';
 import { Plus } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useRef, useState } from 'react';
+import type { CharacterLifecycleSession } from '@/props/characters/characters-page.props';
 import type { ElementDialogSession } from '@/props/characters/library-elements.props';
 
 import CharacterAvailabilityDialog from './character-availability-dialog';
@@ -31,6 +33,14 @@ import ElementDialog from './element-dialog';
 import ElementsTable from './elements-table';
 import { useCharactersPage } from './use-characters-page';
 import { useLibraryElements } from './use-library-elements';
+
+const CharacterDeleteDialog = dynamic(
+  () => import('./character-delete-dialog'),
+  { ssr: false },
+);
+const CharacterMergeDialog = dynamic(() => import('./character-merge-dialog'), {
+  ssr: false,
+});
 
 const LEADING_AT = /^@/;
 
@@ -50,6 +60,7 @@ export default function LibraryCharactersPage({
   const [referencesCharacterId, setReferencesCharacterId] = useState<
     string | null
   >(null);
+  const [lifecycle, setLifecycle] = useState<CharacterLifecycleSession>();
   const [search, setSearch] = useState('');
   const [kinds, setKinds] = useState<LibraryElementKind[]>([]);
   const [elementDialog, setElementDialog] = useState<ElementDialogSession>();
@@ -79,6 +90,7 @@ export default function LibraryCharactersPage({
     isGenerating,
     isLoading,
     openCreateDialog,
+    refreshCharacters,
     setIsCreateDialogOpen,
     step,
   } = useCharactersPage(scope, appliedSearch);
@@ -120,6 +132,11 @@ export default function LibraryCharactersPage({
     setElementDialog((current) =>
       current?.id === sessionId ? undefined : current,
     );
+
+  const finishLifecycle = () => {
+    setLifecycle(undefined);
+    void refreshCharacters();
+  };
 
   const referencesCharacter = characters.find(
     (character) => character.id === referencesCharacterId,
@@ -207,6 +224,12 @@ export default function LibraryCharactersPage({
                 onManageReferences={(character) =>
                   setReferencesCharacterId(character.id)
                 }
+                onMerge={(character) =>
+                  setLifecycle({ action: 'merge', character })
+                }
+                onRemove={(character) =>
+                  setLifecycle({ action: 'remove', character })
+                }
               />
               {!isLoading && characters.length > 0 ? (
                 <AutoPagination
@@ -277,6 +300,29 @@ export default function LibraryCharactersPage({
             applyReferences(referencesCharacter.id, references)
           }
           onClose={() => setReferencesCharacterId(null)}
+        />
+      ) : null}
+
+      {lifecycle?.action === 'merge' ? (
+        <CharacterMergeDialog
+          canMergeInto={(target) =>
+            canManageCharacter(target) && (!target.isShared || canManageSharing)
+          }
+          character={lifecycle.character}
+          isOrganizationScope={isOrganizationScope}
+          onClose={() => setLifecycle(undefined)}
+          onMerged={finishLifecycle}
+        />
+      ) : null}
+
+      {lifecycle?.action === 'remove' ? (
+        <CharacterDeleteDialog
+          character={lifecycle.character}
+          onClose={() => setLifecycle(undefined)}
+          onDeleted={finishLifecycle}
+          onMergeInstead={() =>
+            setLifecycle({ action: 'merge', character: lifecycle.character })
+          }
         />
       ) : null}
 

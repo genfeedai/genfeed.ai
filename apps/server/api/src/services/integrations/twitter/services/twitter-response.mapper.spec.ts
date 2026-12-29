@@ -4,6 +4,57 @@ import { TwitterResponseMapper } from './twitter-response.mapper';
 describe('TwitterResponseMapper', () => {
   const mapper = new TwitterResponseMapper();
 
+  describe('mapConversationReplies', () => {
+    it('drops the root post and keeps who each reply answers', () => {
+      expect(
+        mapper.mapConversationReplies(
+          {
+            data: [
+              { id: 'root', text: 'The post' },
+              {
+                author_id: 'author-1',
+                created_at: '2026-01-01T00:00:00.000Z',
+                id: 'reply-1',
+                public_metrics: { like_count: 2, reply_count: 1 },
+                referenced_tweets: [{ id: 'reply-0', type: 'replied_to' }],
+                text: 'Nested reply',
+              },
+              { id: 'reply-2' },
+            ],
+            includes: {
+              users: [
+                {
+                  id: 'author-1',
+                  name: 'Alice',
+                  public_metrics: { followers_count: 7 },
+                  username: 'alice',
+                },
+              ],
+            },
+          },
+          'root',
+        ),
+      ).toEqual([
+        {
+          authorFollowersCount: 7,
+          authorId: 'author-1',
+          authorName: 'Alice',
+          authorUsername: 'alice',
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+          id: 'reply-1',
+          inReplyToId: 'reply-0',
+          metrics: { comments: 1, likes: 2, shares: 0 },
+          text: 'Nested reply',
+        },
+        { id: 'reply-2', inReplyToId: 'root', text: '' },
+      ]);
+    });
+
+    it('returns no replies when X finds none', () => {
+      expect(mapper.mapConversationReplies({}, 'root')).toEqual([]);
+    });
+  });
+
   describe('mapSearchResults', () => {
     it('projects authors and sorts tweets by engagement', () => {
       const result = mapper.mapSearchResults({

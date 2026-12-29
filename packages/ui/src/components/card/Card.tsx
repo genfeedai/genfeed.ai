@@ -20,6 +20,9 @@ const INTERACTIVE_VARIANT_CLASSES: Record<CardVariant, string> = {
   [CardVariant.DEFAULT]: 'hover:shadow-border-strong',
   [CardVariant.BORDERED]: 'hover:border-border-strong',
   [CardVariant.INSET]: 'hover:bg-muted',
+  // A raised card opens through its title link, so the card wears its focus.
+  [CardVariant.RAISED]:
+    'hover:border-border-strong has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring has-[a:focus-visible]:ring-offset-2 has-[a:focus-visible]:ring-offset-background',
 };
 
 const PADDING_CLASSES: Record<CardPadding, string> = {
@@ -97,7 +100,7 @@ const Card = memo(function Card({
 
   const cardClasses = cn(
     CARD_SURFACE_BASE_CLASS,
-    'text-start transition-[border-color,background-color,box-shadow] duration-150 ease-out',
+    'text-start transition-[border-color,background-color,box-shadow,opacity] duration-150 ease-out',
     // With the header above the surface the wrapper is the anchor target.
     id && !hasOuterHeader && 'scroll-mt-20',
     CARD_SURFACE_VARIANT_CLASSES[variant],

@@ -1,6 +1,5 @@
 import { getStandaloneRelatedLinks } from '@data/related-links.data';
 import { CardPadding } from '@genfeedai/contracts';
-import { EnvironmentService } from '@services/core/environment.service';
 import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
 import {
@@ -53,12 +52,8 @@ export default function FAQContent({
   const copy = getFaqPageCopy(locale);
   const faqs = getFaqCategories(locale);
   const isTranslated = locale !== DEFAULT_MARKETING_LOCALE;
-  // The English page keeps the button's own label, which follows the launch state.
-  const accessLabel = isTranslated
-    ? EnvironmentService.isPreLaunch
-      ? copy.bookCall
-      : copy.getStarted
-    : undefined;
+  // The English page keeps the button's own label.
+  const accessLabel = isTranslated ? copy.getStarted : undefined;
   const relatedLinks = isTranslated
     ? copy.related
     : getStandaloneRelatedLinks('/faq');

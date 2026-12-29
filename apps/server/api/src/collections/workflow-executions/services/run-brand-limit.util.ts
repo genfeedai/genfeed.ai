@@ -7,7 +7,11 @@ import { scopedWhere } from '@api/index';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isCloudDeployment } from '@genfeedai/config';
 import { WorkflowExecutionTrigger } from '@genfeedai/contracts';
-import { readApiKeyAllowedBrandIds } from '@genfeedai/contracts/constants';
+import {
+  hasAllBrandAccess,
+  readApiKeyAllowedBrandIds,
+} from '@genfeedai/contracts/constants';
+import { SYSTEM_WORKFLOW_PRINCIPAL_ID } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 import {
@@ -35,6 +39,9 @@ const STORED_SHARED_CHARACTERS_KEY = 'brandLimitSharedCharactersIn';
 
 /** And, on a run or a queued job, whose brands they are. */
 const STORED_LIMIT_HOLDER_KEY = 'brandLimitHeldByUserId';
+
+/** On a run without a limit: the member who started it with every brand. */
+const STORED_FULL_ACCESS_KEY = 'everyBrandHeldByUserId';
 
 /** Shown on the failed run of somebody who lost every brand it was held to. */
 export const LOST_RUN_BRANDS_MESSAGE =
@@ -92,6 +99,7 @@ export function withStoredBrandLimit<T extends object>(
     [STORED_BRAND_LIMIT_KEY]: _brandIds,
     [STORED_SHARED_CHARACTERS_KEY]: _sharedCharactersIn,
     [STORED_LIMIT_HOLDER_KEY]: _heldByUserId,
+    [STORED_FULL_ACCESS_KEY]: _everyBrandHeldByUserId,
     ...rest
   } = holder as Record<string, unknown>;
   if (!limit) return rest as T;
@@ -215,6 +223,106 @@ export const resolveRunBrandLimit = traced(
 );
 
 /**
+ * What a new run stores about its brands: its limit or, without one, the owner
+ * or admin who started it, so that their role can be read again at the start.
+ * A run nobody starts by hand, a platform superadmin without a membership and
+ * self-hosted, which has no member brands, record nobody.
+ */
+export const withRunBrandLimit = traced(
+  'withRunBrandLimit',
+  async <T extends object>(
+    prisma: PrismaService,
+    actor: { organizationId: string; userId: string },
+    run: RunSource,
+    metadata: T,
+  ): Promise<T> => {
+    const { organizationId, userId } = actor;
+    const limit = await resolveRunBrandLimit(prisma, organizationId, run);
+    const stored = withStoredBrandLimit(metadata, limit);
+    if (
+      limit ||
+      !isCloudDeployment() ||
+      userId === SYSTEM_WORKFLOW_PRINCIPAL_ID ||
+      unattendedWork.getStore() ||
+      isUnattendedRun(run)
+    ) {
+      return stored;
+    }
+    const member = await prisma.member.findFirst({
+      select: { role: { select: { key: true } } },
+      where: scopedWhere(organizationId, { isActive: true, userId }),
+    });
+    return hasAllBrandAccess(member?.role?.key)
+      ? { ...stored, [STORED_FULL_ACCESS_KEY]: userId }
+      : stored;
+  },
+);
+
+/** The brand a run works in: its own, or that of its workflow. */
+const readRunBrandId = traced(
+  'readRunBrandId',
+  async (
+    prisma: PrismaService,
+    organizationId: string,
+    run: { metadata?: unknown; workflowId: string },
+  ): Promise<string | undefined> => {
+    const { brandId } = readRecord(run.metadata);
+    if (typeof brandId === 'string') return brandId;
+    const workflow = await prisma.workflow.findFirst({
+      select: { brandId: true },
+      where: scopedWhere(organizationId, { id: run.workflowId }),
+    });
+    return workflow?.brandId ?? undefined;
+  },
+);
+
+/**
+ * The brands of a run that started without a limit: none to hold it to while
+ * its starter is still an owner or admin, otherwise those they have now. A run
+ * in a brand they do not have is refused.
+ */
+const readStarterBrandLimit = traced(
+  'readStarterBrandLimit',
+  async (
+    prisma: PrismaService,
+    organizationId: string,
+    run: { metadata?: unknown; workflowId: string },
+  ): Promise<BrandLimit | undefined> => {
+    const userId = readRecord(run.metadata)[STORED_FULL_ACCESS_KEY];
+    if (typeof userId !== 'string') return undefined;
+    const limit = await readMemberBrandLimit(prisma, organizationId, userId);
+    if (!limit) return undefined;
+    const brandId = await readRunBrandId(prisma, organizationId, run);
+    if (
+      limit.brandIds.length === 0 ||
+      (brandId && !limit.brandIds.includes(brandId))
+    ) {
+      throw new ForbiddenException(LOST_RUN_BRANDS_MESSAGE);
+    }
+    return limit;
+  },
+);
+
+/** The brands a member has now, none for somebody who left. */
+const readMemberBrandLimit = traced(
+  'readMemberBrandLimit',
+  (
+    prisma: PrismaService,
+    organizationId: string,
+    userId: string,
+  ): Promise<BrandLimit | undefined> =>
+    runAcrossBrands(() =>
+      new BrandAccessService(prisma).memberBrandLimit({
+        organizationId,
+        userId,
+      }),
+    ).catch((error: unknown) => {
+      if (error instanceof ForbiddenException) return { brandIds: [] };
+      throw error;
+    }),
+);
+
+/**
  * A stored limit without the brands its holder lost since. Work that has no
  * brand left is refused rather than run on nothing.
  */
@@ -228,15 +336,7 @@ const withoutLostBrands = traced(
     const { heldByUserId: userId } = stored;
     if (!userId) return stored;
     // The holder's own brands, not those of a key: `stored` has that limit.
-    const current = await runAcrossBrands(() =>
-      new BrandAccessService(prisma).memberBrandLimit({
-        organizationId,
-        userId,
-      }),
-    ).catch((error: unknown) => {
-      if (error instanceof ForbiddenException) return { brandIds: [] };
-      throw error;
-    });
+    const current = await readMemberBrandLimit(prisma, organizationId, userId);
     const limit = narrowestLimit([stored, current]);
     if (stored.brandIds.length > 0 && limit?.brandIds.length === 0) {
       throw new ForbiddenException(LOST_RUN_BRANDS_MESSAGE);
@@ -276,6 +376,13 @@ export const runUnderStoredBrandLimit = traced(
       executions && stored
         ? await withoutLostBrands(executions.prisma, run.organizationId, stored)
         : stored,
+      executions && execution && !stored
+        ? await readStarterBrandLimit(
+            executions.prisma,
+            run.organizationId,
+            execution,
+          )
+        : undefined,
     ]);
     const limited = () => runUnderBrandLimit(limit, work);
     return execution && isUnattendedRun(execution)

@@ -198,7 +198,7 @@ test.describe('Workflow templates & executions interactions', () => {
       .first()
       .click({ position: { x: 4, y: 4 } });
     await authenticatedPage
-      .getByRole('complementary', { name: 'Side panel' })
+      .getByRole('complementary', { name: 'Side Panel' })
       .getByRole('button', { name: 'More actions' })
       .click();
     const detailsLink = authenticatedPage.getByRole('menuitem', {

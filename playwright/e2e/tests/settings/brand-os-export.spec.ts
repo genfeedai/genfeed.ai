@@ -167,7 +167,7 @@ test('Brand OS settings downloads privately, publishes, explicitly updates a new
       .getByRole('button', { name: 'Brand Kit actions', exact: true })
       .click();
     await adminPage.getByRole('menuitem', { name, exact: true }).click();
-    return adminPage.getByRole('dialog');
+    return adminPage.getByRole('region', { exact: true, name });
   };
 
   // Export and publication live in the Share & export dialog.
@@ -204,7 +204,7 @@ test('Brand OS settings downloads privately, publishes, explicitly updates a new
     .getByRole('button', { name: 'Review changes', exact: true })
     .first()
     .click();
-  const approval = adminPage.getByRole('dialog');
+  const approval = adminPage.getByTestId('dialog-window-outlet');
   await expect(
     approval.getByRole('button', { name: 'Approve revision' }),
   ).toBeEnabled();

@@ -219,6 +219,16 @@ describe('in-memory tables', () => {
     expect(await createWorld().ids(page)).toEqual(['b']);
   });
 
+  it('starts at the row a cursor names, and returns none when it is not there', async () => {
+    const { ids } = createWorld();
+    const from = (id: string, others: Row = {}) =>
+      ids({ cursor: { id }, orderBy: { id: 'desc' }, ...others });
+    expect(await from('b')).toEqual(['b', 'a']);
+    expect(await from('c', { skip: 1, take: 1 })).toEqual(['b']);
+    expect(await from('gone')).toEqual([]);
+    expect(await from('b', { where: { id: { not: 'b' } } })).toEqual([]);
+  });
+
   it('returns the first row of each group', async () => {
     const tables = createInMemoryTables();
     const prisma = createInMemoryPrisma(tables) as Client;

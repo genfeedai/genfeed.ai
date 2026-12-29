@@ -11,14 +11,19 @@ import IngredientLineageStrip from './IngredientLineageStrip';
 
 const lineage = vi.hoisted(() => ({
   result: undefined as unknown as UseIngredientLineageResult,
+  byId: {} as Record<string, UseIngredientLineageResult>,
 }));
 
 vi.mock('./use-ingredient-lineage', () => ({
-  useIngredientLineage: () => lineage.result,
+  useIngredientLineage: (id: string) => lineage.byId[id] ?? lineage.result,
 }));
 
 vi.mock('@genfeedai/hooks/media/use-authorized-media-preview', () => ({
   useAuthorizedMediaPreview: () => null,
+}));
+
+vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
+  useOrgUrl: () => ({ href: (path: string) => `/acme/brand${path}` }),
 }));
 
 vi.mock('next-intl', async () => {
@@ -54,7 +59,65 @@ function setLineage(overrides: Partial<UseIngredientLineageResult> = {}) {
 
 describe('IngredientLineageStrip', () => {
   beforeEach(() => {
+    lineage.byId = {};
     setLineage();
+  });
+
+  it('leads from a version of a version back to the original', () => {
+    const madeFrom = (item: IIngredient): UseIngredientLineageResult => ({
+      hasError: false,
+      hasNext: false,
+      hiddenCount: 0,
+      isLoading: false,
+      items: [item],
+      loadMore: vi.fn(),
+    });
+    lineage.byId = {
+      spanish: madeFrom(
+        asset({
+          category: IngredientCategory.VIDEO,
+          id: 'maya',
+          metadataLabel: 'Maya',
+        }),
+      ),
+      maya: madeFrom(
+        asset({
+          category: IngredientCategory.VIDEO,
+          id: 'original',
+          metadataLabel: 'Morning routine',
+        }),
+      ),
+    };
+
+    render(
+      <IngredientLineageStrip
+        direction={IngredientLineageDirection.MADE_FROM}
+        ingredientId="spanish"
+      />,
+    );
+
+    expect(
+      screen.getByRole('region', { name: 'Which was made from' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('link').map((link) => link.getAttribute('href')),
+    ).toEqual([
+      expect.stringMatching(/^\/acme\/brand\/library.*asset=maya$/),
+      expect.stringMatching(/^\/acme\/brand\/library.*asset=original$/),
+    ]);
+  });
+
+  it('does not link to a reference in Trash', () => {
+    setLineage({ items: [asset({ id: 'gone', isDeleted: true })] });
+
+    render(
+      <IngredientLineageStrip
+        direction={IngredientLineageDirection.MADE_FROM}
+        ingredientId="output"
+      />,
+    );
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('lists each reference with its name, type and origin under "Made from"', () => {

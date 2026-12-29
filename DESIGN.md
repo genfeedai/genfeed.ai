@@ -547,7 +547,7 @@ lifted and Light values darkened so both sides clear AA:
 | role      | dark      | contrast | light     | contrast |
 |-----------|-----------|----------|-----------|----------|
 | `success` | `#10B981` | 7.80:1   | `#047857` | 5.48:1   |
-| `warning` | `#F59E0B` | 9.22:1   | `#B45309` | 5.02:1   |
+| `warning` | `#F59E0B` | 9.22:1   | `#A54C09` | 5.77:1   |
 | `destructive` | `#FF6166` | 6.74:1 | `#DC2626` | 4.83:1 |
 | `info`    | `#52A8FF` | 7.92:1   | `#0060DF` | 5.62:1   |
 
@@ -794,6 +794,14 @@ and switcher rows, use `focusRingInsetClassName` instead. Primitives already
 apply it, so a call site never hand-rolls `focus:ring-*` or an outline offset.
 `check:design-system` flags `off-contract-focus-ring`.
 
+## Screen rules
+
+- Build from the shared components in `packages/ui` and the blocks nearby screens already use. If one
+  is missing, add it there, not inside a feature.
+- One modal at a time. A further step replaces the modal's content and has a Back button.
+- No cards or boxes inside boxes, and no two tables of the same records on one page.
+- Compare the finished screen with a neighbouring one before opening the PR.
+
 ## Components
 
 Standalone MCP previews bundle the existing shared React components and shared
@@ -1010,27 +1018,38 @@ side), all level, with no line below:
   Search.
 - **Page:** the breadcrumb, then credits, apps and sync at the end. The breadcrumb is
   the way back from a detail page, so the page has no Back button of its own.
-- **Side panel:** the view's title and actions, then the Notifications, Chat and
-  Context toggles. The toggles keep the window's corner whether the panel is open
-  or shut. The toggle of the open view is pressed; pressing it again closes the
-  panel. A page's own right column (the Agent's) puts its toggle there too.
+- **Side panel:** its tabs and a plus button, then full width and the panel
+  toggle. Nothing else goes in this row: titles and actions belong to the tab's
+  body. The toggle keeps the window's corner whether the panel is open or shut;
+  shut, it carries the dot for unread notifications.
 
 On phones the one top bar holds the menu button, the switcher, the page's
-controls and the toggles. It has no breadcrumb, so a detail page links to its parent
+controls and the panel toggle. It has no breadcrumb, so a detail page links to its parent
 above its title, or first in the pane's header row. The page's buttons fill the
 title's row, and the tabs, Filters and the date range share the next one. The topbar element is a clear strip over the columns'
 header rows, so a control under it needs `pointer-events-auto`. A side panel's
-header uses `SHELL_PANEL_HEADER_CLASS`, which keeps room for the toggles.
+header uses `SHELL_PANEL_HEADER_CLASS`, which keeps room for the two buttons.
 
 The sidebar sits on `bg-menu`, one step off the page. It is 280px wide, resizes
 between 220px and 420px by drag or keyboard, and keeps its width per device.
 Closed, it takes no width and its divider goes with it.
 
 The side panel opens on the right behind a `border-l`, and the page keeps clear of
-it. It resizes too. The header row of Chat and its History holds the title,
-History (or Back to chat), New thread and Open full page. No view has tabs or a
-Close button: the toggles do both jobs. Switching views keeps the conversation,
-the draft and running work.
+it. It resizes too, and full width gives it the whole page area. It is one per
+window, on every page, Admin and the Agent included; a page never draws a right
+column of its own. On phones it is a drawer with the same tabs.
+
+- **Tabs** (`ClosableTabs`): only the tab in front shows its name and a close
+  button. The others are icons, named by a tooltip and to screen readers. It is
+  the one tab row in the app; views of the same thing stay a `SegmentedControl`.
+- **Details** comes first and is what the page has selected, under its name. A new
+  selection replaces it. A page registers it with `ContextSidebarPanel`.
+- **Chat, Assets, References, Post, Storyboard, Workflow Runs and Notifications**
+  open from the list behind the plus button, one of each. They stay open between
+  pages of the same organization and brand, and never show another brand's. A tab
+  that is not in front loads nothing, except Chat, which keeps its draft and
+  running work.
+- An entry of the list that cannot be used stays in it, disabled, with the reason.
 
 From `md` the page owns scrolling, so `sticky top-0` inside a page sticks right
 below the page's header row. Every route starts at the top of the page scroll.

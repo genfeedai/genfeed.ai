@@ -1,12 +1,18 @@
 import { AdCreativeMappingsModule } from '@api/collections/ad-creative-mappings/ad-creative-mappings.module';
 import { BrandsCoreModule } from '@api/collections/brands/brands-core.module';
 import { ContentIntelligenceModule } from '@api/collections/content-intelligence/content-intelligence.module';
+import { AdMultiplierRunsController } from '@api/collections/content-runs/controllers/ad-multiplier-runs.controller';
 import { BrandRemixGenerationController } from '@api/collections/content-runs/controllers/brand-remix-generation.controller';
 import { ContentRunsController } from '@api/collections/content-runs/controllers/content-runs.controller';
 import { StoryboardAssetBibleController } from '@api/collections/content-runs/controllers/storyboard-asset-bible.controller';
 import { StoryboardReverseController } from '@api/collections/content-runs/controllers/storyboard-reverse.controller';
 import { StoryboardRunsController } from '@api/collections/content-runs/controllers/storyboard-runs.controller';
 import { StoryboardShotRendersController } from '@api/collections/content-runs/controllers/storyboard-shot-renders.controller';
+import { AdMultiplierQuoteService } from '@api/collections/content-runs/services/ad-multiplier-quote.service';
+import { AdMultiplierRunStoreService } from '@api/collections/content-runs/services/ad-multiplier-run-store.service';
+import { AdMultiplierRunsService } from '@api/collections/content-runs/services/ad-multiplier-runs.service';
+import { AdMultiplierSoundService } from '@api/collections/content-runs/services/ad-multiplier-sound.service';
+import { AdMultiplierSweepService } from '@api/collections/content-runs/services/ad-multiplier-sweep.service';
 import { BrandRemixGenerationService } from '@api/collections/content-runs/services/brand-remix-generation.service';
 import { BrandRemixPersonaResolutionService } from '@api/collections/content-runs/services/brand-remix-persona-resolution.service';
 import { BrandRemixRunExecutionService } from '@api/collections/content-runs/services/brand-remix-run-execution.service';
@@ -60,6 +66,7 @@ import { StoryboardVideoAssemblyService } from '@api/collections/content-runs/se
 import { CreditsModule } from '@api/collections/credits/credits.module';
 import { EditorProjectsModule } from '@api/collections/editor-projects/editor-projects.module';
 import { ImagesModule } from '@api/collections/images/images.module';
+import { IngredientsModule } from '@api/collections/ingredients/ingredients.module';
 import { ModelsModule } from '@api/collections/models/models.module';
 import { OrganizationSettingsModule } from '@api/collections/organization-settings/organization-settings.module';
 import { PersonasCoreModule } from '@api/collections/personas/personas-core.module';
@@ -83,6 +90,7 @@ import { HiggsFieldModule } from '@api/services/integrations/higgsfield/higgsfie
 import { LlmDispatcherModule } from '@api/services/integrations/llm/llm-dispatcher.module';
 import { MetaAdsModule } from '@api/services/integrations/meta-ads/meta-ads.module';
 import { OpenRouterModule } from '@api/services/integrations/openrouter/openrouter.module';
+import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
 import { XAdsModule } from '@api/services/integrations/x-ads/x-ads.module';
 import { MediaPerceptionModule } from '@api/services/media-perception/media-perception.module';
 import { MediaUrlsModule } from '@api/services/media-urls/media-urls.module';
@@ -96,6 +104,7 @@ import { Module } from '@nestjs/common';
 
 @Module({
   controllers: [
+    AdMultiplierRunsController,
     StoryboardRunsController,
     StoryboardShotRendersController,
     StoryboardAssetBibleController,
@@ -104,6 +113,8 @@ import { Module } from '@nestjs/common';
     ContentRunsController,
   ],
   exports: [
+    AdMultiplierRunsService,
+    AdMultiplierSweepService,
     StoryboardRunsService,
     StoryboardStillsService,
     StoryboardShotRendersService,
@@ -131,6 +142,7 @@ import { Module } from '@nestjs/common';
     MediaPerceptionModule,
     MediaUrlsModule,
     LlmDispatcherModule,
+    ReplicateModule,
     RouterModule,
     OpenRouterModule,
     WhisperModule,
@@ -147,6 +159,7 @@ import { Module } from '@nestjs/common';
     FilesClientModule,
     HiggsFieldModule,
     ImagesModule,
+    IngredientsModule,
     MetaAdsModule,
     ModelsModule,
     OrganizationSettingsModule,
@@ -160,6 +173,11 @@ import { Module } from '@nestjs/common';
     XAdsModule,
   ],
   providers: [
+    AdMultiplierQuoteService,
+    AdMultiplierRunStoreService,
+    AdMultiplierRunsService,
+    AdMultiplierSoundService,
+    AdMultiplierSweepService,
     HeldVideoRenderService,
     StoryboardCharacterReplaceService,
     StoryboardPlanDraftService,
