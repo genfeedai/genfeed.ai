@@ -1,3 +1,4 @@
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { serializeCollection } from '@api/helpers/utils/response/response.util';
@@ -19,6 +20,7 @@ export class SkillRegistryController {
 
   @WithoutBrandLimit('shared-catalog')
   @Get('registry')
+  @ApiKeyReadAccess()
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get authenticated Skills Pro registry metadata' })
   async getRegistry(

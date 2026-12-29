@@ -17,6 +17,8 @@ import { TaskReviewAccessService } from '@api/collections/tasks/services/task-re
 import { applyTaskReviewTransition } from '@api/collections/tasks/services/task-review-transition.util';
 import { TasksService } from '@api/collections/tasks/services/tasks.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -64,6 +66,10 @@ import type { Request } from 'express';
 @ApiTags('Tasks')
 @AutoSwagger()
 @Controller('tasks')
+@InheritedRouteAccess({
+  findAll: ApiKeyReadAccess(),
+  remove: RequiredScopes(ApiKeyScope.ADMIN),
+})
 export class TasksController extends BaseCRUDController<
   TaskDocument,
   CreateTaskDto,
@@ -276,6 +282,7 @@ export class TasksController extends BaseCRUDController<
 
   @TenantReadPolicy('selected')
   @Get('by-identifier/:identifier')
+  @ApiKeyReadAccess()
   async findByIdentifier(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -294,6 +301,7 @@ export class TasksController extends BaseCRUDController<
 
   @TenantReadPolicy('selected')
   @Get(':id')
+  @ApiKeyReadAccess()
   override async findOne(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -313,6 +321,7 @@ export class TasksController extends BaseCRUDController<
 
   @TenantReadPolicy('selected')
   @Get(':id/children')
+  @ApiKeyReadAccess()
   async findChildren(
     @Req() request: Request,
     @CurrentUser() user: User,

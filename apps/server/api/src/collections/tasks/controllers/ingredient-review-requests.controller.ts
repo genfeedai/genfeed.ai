@@ -11,6 +11,7 @@ import { CreateTaskReviewRequestDto } from '@api/collections/tasks/dto/create-ta
 import { TaskReviewRequestsService } from '@api/collections/tasks/services/task-review-requests.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { API_KEY_MEDIA_WRITE_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
@@ -35,6 +36,7 @@ export class IngredientReviewRequestsController {
   ) {}
 
   @Get()
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'List the review requests on an asset' })
   async list(
     @Req() req: Request,
@@ -55,6 +57,7 @@ export class IngredientReviewRequestsController {
   }
 
   @Get('candidates')
+  @ApiKeyReadAccess()
   @ApiOperation({
     summary: 'The teammates who can be asked to review an asset',
   })

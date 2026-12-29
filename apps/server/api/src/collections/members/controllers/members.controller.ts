@@ -67,6 +67,7 @@ export class MembersController {
    * across every org they belong to, with no names).
    */
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findAll(
     @Query() query: SearchBaseQueryDto,
@@ -233,6 +234,7 @@ export class MembersController {
 
   @TenantReadPolicy('selected')
   @Get(':memberId')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findOne(
     @Req() request: Request,

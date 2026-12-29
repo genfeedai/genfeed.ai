@@ -27,6 +27,7 @@ import { AnalyticsAggregationService } from '@api/collections/posts/services/ana
 import { throwAnalyticsTenantForbidden } from '@api/endpoints/analytics/analytics-tenant-scope';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -185,6 +186,7 @@ export class OrganizationsRelationshipsController {
   }
 
   @Get(':organizationId/analytics')
+  @ApiKeyReadAccess()
   @SetMetadata('roles', [
     'superadmin',
     MemberRole.OWNER,
@@ -235,6 +237,7 @@ export class OrganizationsRelationshipsController {
   }
 
   @Get(':organizationId/analytics/timeseries')
+  @ApiKeyReadAccess()
   @SetMetadata('roles', [
     'superadmin',
     MemberRole.OWNER,
@@ -279,6 +282,7 @@ export class OrganizationsRelationshipsController {
   }
 
   @Get(':organizationId/analytics/platforms')
+  @ApiKeyReadAccess()
   @SetMetadata('roles', [
     'superadmin',
     MemberRole.OWNER,
@@ -321,6 +325,7 @@ export class OrganizationsRelationshipsController {
   }
 
   @Get(':organizationId/platforms/:platform/analytics')
+  @ApiKeyReadAccess()
   @SetMetadata('roles', [
     'superadmin',
     MemberRole.OWNER,
@@ -364,6 +369,7 @@ export class OrganizationsRelationshipsController {
   }
 
   @Get(':organizationId/analytics/top-content')
+  @ApiKeyReadAccess()
   @SetMetadata('roles', [
     'superadmin',
     MemberRole.OWNER,
@@ -410,6 +416,7 @@ export class OrganizationsRelationshipsController {
   }
 
   @Get(':organizationId/ingredients')
+  @ApiKeyReadAccess()
   @Cache({
     keyGenerator: (req) =>
       `organizations:ingredients:org:${req.params?.organizationId ?? 'missing'}:sessionOrg:${req.user?.organizationId ?? 'global'}:brand:${req.user?.brandId ?? 'global'}:user:${req.user?.userId ?? req.user?.id ?? 'anonymous'}:query:${JSON.stringify(req.query)}`,

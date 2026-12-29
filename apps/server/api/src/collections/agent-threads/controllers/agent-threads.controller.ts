@@ -28,6 +28,7 @@ import { TeammateMentionsService } from '@api/collections/mentions/services/team
 import { UsersService } from '@api/collections/users/services/users.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -89,6 +90,7 @@ export class AgentThreadsController {
 
   @TenantReadPolicy('owner')
   @Get()
+  @ApiKeyReadAccess()
   @ApiOperation({
     summary:
       'List user agent threads (optional brand scope for single-brand workspace chat)',
@@ -147,6 +149,7 @@ export class AgentThreadsController {
   }
 
   @Get(':threadId/messages')
+  @ApiKeyReadAccess()
   @DesktopKeyActsIn('thread')
   @ApiOperation({ summary: 'Get messages for a thread' })
   async getMessages(
@@ -191,6 +194,7 @@ export class AgentThreadsController {
 
   @TenantReadPolicy('selected')
   @Get(':threadId/messages/:messageId/artifact-references')
+  @ApiKeyReadAccess()
   @ApiOperation({
     summary: 'Resolve canonical artifact references for a thread message',
   })
@@ -231,6 +235,7 @@ export class AgentThreadsController {
 
   @TenantReadPolicy('selected')
   @Get(':threadId/messages/:messageId')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Get a single thread message' })
   async getMessage(
     @Req() req: Request,
@@ -265,6 +270,7 @@ export class AgentThreadsController {
 
   @TenantReadPolicy('selected')
   @Get(':threadId')
+  @ApiKeyReadAccess()
   @DesktopKeyActsIn('thread')
   @ApiOperation({ summary: 'Get thread by ID' })
   async getThread(

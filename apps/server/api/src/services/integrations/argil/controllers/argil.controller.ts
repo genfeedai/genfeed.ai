@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { serializeProviderCatalog } from '@api/services/integrations/_shared/serialize-provider-catalog';
@@ -11,6 +12,7 @@ export class ArgilController {
   constructor(private readonly argilService: ArgilService) {}
 
   @Get('avatars')
+  @ApiKeyReadAccess()
   async getAvatars(@CurrentUser() user: User) {
     const organizationId = user.organizationId ?? '';
     const avatars = await this.argilService.getAvatars(organizationId);
@@ -21,6 +23,7 @@ export class ArgilController {
   }
 
   @Get('voices')
+  @ApiKeyReadAccess()
   async getVoices(@CurrentUser() user: User) {
     const organizationId = user.organizationId ?? '';
     const voices = await this.argilService.getVoices(organizationId);
@@ -31,6 +34,7 @@ export class ArgilController {
   }
 
   @Get('status')
+  @ApiKeyReadAccess()
   async getStatus(@CurrentUser() user: User) {
     const organizationId = user.organizationId ?? '';
     await this.argilService.getAvatars(organizationId);

@@ -5,6 +5,7 @@ import { SourcePostLibraryService } from '@api/collections/source-posts/services
 import { SourcePostsService } from '@api/collections/source-posts/services/source-posts.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BrandScopeQueryDto } from '@api/helpers/dto/brand-scope-query.dto';
@@ -42,6 +43,7 @@ export class SourcePostsController {
   ) {}
 
   @Get()
+  @ApiKeyReadAccess()
   async findAll(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -57,6 +59,7 @@ export class SourcePostsController {
   }
 
   @Get(':id')
+  @ApiKeyReadAccess()
   async findOne(
     @Req() request: Request,
     @CurrentUser() user: User,

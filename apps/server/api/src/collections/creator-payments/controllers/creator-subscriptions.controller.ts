@@ -6,6 +6,7 @@ import {
 } from '@api/collections/creator-payments/dto/creator-subscription.dto';
 import { CreatorSubscriptionsService } from '@api/collections/creator-payments/services/creator-subscriptions.service';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -97,6 +98,7 @@ export class CreatorSubscriptionsController {
   /** What a creator offers the reader, and whether they already subscribe. */
   @WithoutBrandLimit('own-account')
   @Get('offers/:handle')
+  @ApiKeyReadAccess()
   async getOffer(
     @Param('handle') handle: string,
     @CurrentUser() user: User,

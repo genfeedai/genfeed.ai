@@ -14,12 +14,17 @@ import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.serv
 import { AssetsIngestionController } from '@api/collections/assets/controllers/operations/assets-ingestion.controller';
 import { AssetIngestionService } from '@api/collections/assets/services/asset-ingestion.service';
 import { RequestContextMiddleware } from '@api/common/middleware/request-context.middleware';
+import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { ApiKeyAuthGuard } from '@api/helpers/guards/api-key/api-key.guard';
 import { CombinedAuthGuard } from '@api/helpers/guards/combined-auth/combined-auth.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { ActionOrigin, ApiKeyCategory } from '@genfeedai/contracts';
+import {
+  ActionOrigin,
+  ApiKeyCategory,
+  ApiKeyScope,
+} from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -212,6 +217,7 @@ function toJson(body: unknown): string {
 }
 
 @Controller()
+@RequiredScopes(ApiKeyScope.BRANDS_READ)
 class BrandProbeController {
   @Get('brands/:brandId')
   readBrand(@Param('brandId') brandId: string) {

@@ -14,7 +14,7 @@ import { UNCLAIMED_AGENT_ACCESS_KEY } from '@api/helpers/guards/api-key/unclaime
 import {
   type ApiKeyRouteAccess,
   hasApiKeyBaselineAccess,
-  resolveApiKeyRouteAccess,
+  resolveApiKeyMethodAccess,
 } from '@api/helpers/utils/auth/api-key-baseline-scope.util';
 import type { BrandNamingRequest } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { assertRequestWithinKeyBrands } from '@api/helpers/utils/auth/assert-within-key-brands.util';
@@ -330,7 +330,7 @@ export class ApiKeyAuthGuard implements CanActivate {
     }
     if (
       isReadOnlyOperatorApiKey(apiKey.metadata) &&
-      resolveApiKeyRouteAccess(method, undefined) !== 'read'
+      resolveApiKeyMethodAccess(method) !== 'read'
     ) {
       throw new ForbiddenException('This operator key is read-only');
     }
@@ -422,17 +422,12 @@ export class ApiKeyAuthGuard implements CanActivate {
       // such as `images:create` would otherwise open every undecorated route.
       throw new UnauthorizedException('Insufficient permissions');
     } else {
-      // Deny by default: a route without `@RequiredScopes` still needs a
-      // read-capable scope to read and a write-capable scope to mutate, so a
-      // read-only key cannot change tenant data through an undecorated route.
-      const access = resolveApiKeyRouteAccess(
-        method,
-        this.reflector.getAllAndOverride<ApiKeyRouteAccess | undefined>(
-          API_KEY_ROUTE_ACCESS_KEY,
-          targets,
-        ),
-      );
-      if (!hasApiKeyBaselineAccess(apiKey.scopes, access)) {
+      // A route that declares nothing refuses every key, so a new route stays
+      // closed until someone decides which keys may use it.
+      const access = this.reflector.getAllAndOverride<
+        ApiKeyRouteAccess | undefined
+      >(API_KEY_ROUTE_ACCESS_KEY, targets);
+      if (!access || !hasApiKeyBaselineAccess(apiKey.scopes, access)) {
         throw new UnauthorizedException('Insufficient permissions');
       }
     }

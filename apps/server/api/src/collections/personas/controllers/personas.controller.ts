@@ -27,6 +27,7 @@ import { composeCharacterSheetPrompt } from '@api/endpoints/ai-actions/prompts/c
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -71,6 +72,10 @@ import type { Request } from 'express';
 @AutoSwagger()
 @Controller('personas')
 @UseGuards(RolesGuard)
+@InheritedRouteAccess({
+  create: RequiredScopes(ApiKeyScope.ADMIN),
+  findOne: ApiKeyReadAccess(),
+})
 export class PersonasController extends BaseCRUDController<
   PersonaDocument,
   CreatePersonaDto,
@@ -99,6 +104,7 @@ export class PersonasController extends BaseCRUDController<
 
   /** Binds the concrete query DTO so `?allBrands=true` is parsed, and narrows an organization-wide read to the caller's brands. */
   @Get()
+  @ApiKeyReadAccess()
   override async findAll(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -132,6 +138,7 @@ export class PersonasController extends BaseCRUDController<
 
   @TenantReadPolicy('selected')
   @Get('mentions')
+  @ApiKeyReadAccess()
   async getMentions(
     @CurrentUser() user: User,
     @Query('q') q?: string,

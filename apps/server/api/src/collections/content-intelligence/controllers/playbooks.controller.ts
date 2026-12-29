@@ -4,6 +4,7 @@ import {
   UpdatePlaybookDto,
 } from '@api/collections/content-intelligence/dto/create-playbook.dto';
 import { PlaybookBuilderService } from '@api/collections/content-intelligence/services/playbook-builder.service';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -45,6 +46,7 @@ export class PlaybooksController {
 
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   async findAll(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -72,6 +74,7 @@ export class PlaybooksController {
 
   @TenantReadPolicy('selected')
   @Get(':id')
+  @ApiKeyReadAccess()
   async findOne(
     @Req() request: Request,
     @CurrentUser() user: User,

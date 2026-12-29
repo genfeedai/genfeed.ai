@@ -14,6 +14,7 @@ import {
 } from '@api/endpoints/ads-research/dto/ads-research-action.dto';
 import { AdsResearchSearchDto } from '@api/endpoints/ads-research/dto/ads-research-search.dto';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -85,6 +86,7 @@ export class AdsResearchController {
    * empty list that reads like "no competitor is running ads".
    */
   @Get('discover')
+  @ApiKeyReadAccess()
   async discover(
     @CurrentUser() user: User,
     @Query('brandId') brandId?: string,
@@ -142,6 +144,7 @@ export class AdsResearchController {
   }
 
   @Get('watchlist-readiness')
+  @ApiKeyReadAccess()
   listWatchlistReadiness(
     @CurrentUser() user: User,
   ): Promise<PaidCreativePlatformReadiness[]> {
@@ -180,6 +183,7 @@ export class AdsResearchController {
    */
   @TenantReadPolicy('selected')
   @Get('industries')
+  @ApiKeyReadAccess()
   async listIndustries(
     @CurrentUser() user: User,
     @Query('brandId') brandId?: string,
@@ -193,6 +197,7 @@ export class AdsResearchController {
 
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   async listAds(
     @CurrentUser() user: User,
     @Query('brandId') brandId?: string,
@@ -236,6 +241,7 @@ export class AdsResearchController {
 
   @TenantReadPolicy('owner')
   @Get(':source/:id')
+  @ApiKeyReadAccess()
   async getAdDetail(
     @CurrentUser() user: User,
     @Param('source') source: Exclude<AdsResearchSource, 'all'>,

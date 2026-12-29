@@ -8,6 +8,7 @@ import { RssSourcesService } from '@api/collections/rss-sources/services/rss-sou
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -46,6 +47,7 @@ export class RssSourcesController {
   ) {}
 
   @Get()
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findAll(
     @Req() request: Request,
@@ -71,6 +73,7 @@ export class RssSourcesController {
   }
 
   @Get(':id')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findOne(
     @Req() request: Request,

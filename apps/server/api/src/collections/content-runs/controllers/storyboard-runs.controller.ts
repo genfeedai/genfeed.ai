@@ -26,6 +26,7 @@ import { StoryboardSlideshowPostService } from '@api/collections/content-runs/se
 import { StoryboardStillsService } from '@api/collections/content-runs/services/storyboard-stills.service';
 import type { RequestWithContext as Request } from '@api/common/middleware/request-context.middleware';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -86,6 +87,7 @@ export class StoryboardRunsController {
 
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   async list(
     @Req() request: Request,
     @Param('brandId') brandId: string,
@@ -103,6 +105,7 @@ export class StoryboardRunsController {
 
   @TenantReadPolicy('selected')
   @Get(':runId')
+  @ApiKeyReadAccess()
   async get(
     @Req() request: Request,
     @Param('brandId') brandId: string,
@@ -140,6 +143,7 @@ export class StoryboardRunsController {
 
   @TenantReadPolicy('selected')
   @Get(':runId/shots/:shotId/character-replacements')
+  @ApiKeyReadAccess()
   characterReplacements(
     @Param('brandId') brandId: string,
     @Param('runId') runId: string,
@@ -156,6 +160,7 @@ export class StoryboardRunsController {
 
   @TenantReadPolicy('mutating')
   @Get(':runId/shots/:shotId/character-replacements/:operationId')
+  @ApiKeyReadAccess()
   characterReplacementStatus(
     @Param('brandId') brandId: string,
     @Param('runId') runId: string,
@@ -402,6 +407,7 @@ export class StoryboardRunsController {
 
   @TenantReadPolicy('selected')
   @Get(':runId/capabilities')
+  @ApiKeyReadAccess()
   async getCapabilities(
     @Param('brandId') brandId: string,
     @Param('runId') runId: string,

@@ -230,6 +230,7 @@ export class FacebookController {
   /** The Pages a pending connection can still choose from. */
   @TenantReadPolicy('owner')
   @Get(':credentialId/pages')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   async listPendingPages(
     @CurrentUser() user: User,
     @Param('credentialId') credentialId: string,

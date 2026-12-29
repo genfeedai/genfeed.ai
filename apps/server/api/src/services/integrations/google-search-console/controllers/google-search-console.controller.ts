@@ -76,6 +76,7 @@ export class GoogleSearchConsoleController {
   ) {}
 
   @Get('connect-readiness')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   getConnectReadiness() {
     return {
       status: this.googleSearchConsoleOAuthService.isConfigured()
@@ -270,6 +271,7 @@ export class GoogleSearchConsoleController {
 
   @TenantReadPolicy('owner')
   @Get('report')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   async report(
     @CurrentUser() user: User,
     @Query('brandId') brandId: string,
@@ -296,6 +298,7 @@ export class GoogleSearchConsoleController {
 
   @TenantReadPolicy('owner')
   @Get('sites')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   async listSites(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -316,6 +319,7 @@ export class GoogleSearchConsoleController {
 
   @TenantReadPolicy('owner')
   @Get('search-analytics')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   async getSearchAnalytics(
     @Req() request: Request,
     @CurrentUser() user: User,

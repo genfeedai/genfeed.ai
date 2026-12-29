@@ -1,3 +1,4 @@
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
@@ -141,6 +142,7 @@ export class TrainingsOperationsController {
 
   @TenantReadPolicy('selected')
   @Get(':trainingId/images')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getTrainingImages(
     @Req() request: Request,
@@ -229,6 +231,7 @@ export class TrainingsOperationsController {
 
   @TenantReadPolicy('selected')
   @Get(':trainingId/sources')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getTrainingSources(
     @Req() request: Request,

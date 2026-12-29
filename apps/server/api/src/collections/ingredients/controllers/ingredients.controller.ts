@@ -21,6 +21,7 @@ import {
 import { AssetAccessGuard } from '@api/guards/asset-access.guard';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { LibraryReadScopes } from '@api/helpers/decorators/scopes/library-read-scopes.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -323,6 +324,7 @@ export class IngredientsController {
 
   @TenantReadPolicy('selected')
   @Get('batch')
+  @ApiKeyReadAccess()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get multiple ingredients by ID' })
   @ApiResponse({ description: 'Batch ingredients returned', status: 200 })

@@ -5,6 +5,8 @@ import {
 import { POST_LIST_INCLUDE } from '@api/collections/posts/constants/post-list-include.constant';
 import { orderedPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
+import { RefusePartnerKeys } from '@api/helpers/decorators/scopes/refuse-partner-keys.decorator';
 import { UnclaimedAgentAccess } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
 /**
  * PostsController - CRUD operations for posts
@@ -43,6 +45,7 @@ import { BrandScopeQueryDto } from '@api/helpers/dto/brand-scope-query.dto';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import {
+  API_KEY_POST_CREATION_SCOPES,
   API_KEY_POST_READ_SCOPES,
   assertApiKeyPublishingScope,
 } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
@@ -71,6 +74,7 @@ import type {
 import { PostListSerializer, PostSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
+  applyDecorators,
   Body,
   Controller,
   Get,
@@ -89,6 +93,16 @@ import type { Request } from 'express';
 @OrganizationModule('publishing')
 @Controller('posts')
 @UseGuards(RolesGuard)
+@InheritedRouteAccess({
+  patch: applyDecorators(
+    RequiredScopes(...API_KEY_POST_CREATION_SCOPES),
+    RefusePartnerKeys(),
+  ),
+  remove: applyDecorators(
+    RequiredScopes(ApiKeyScope.POSTS_SCHEDULE),
+    RefusePartnerKeys(),
+  ),
+})
 export class PostsController extends BaseCRUDController<
   PostDocument,
   CreatePostDto,

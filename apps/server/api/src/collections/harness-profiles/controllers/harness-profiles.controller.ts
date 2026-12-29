@@ -13,6 +13,7 @@ import { deriveBrandRuleProposals } from '@api/collections/harness-profiles/util
 import { AUTOMATION_WORKFLOW_IDS } from '@api/collections/workflows/services/automation-workflow-definitions';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -64,6 +65,7 @@ export class HarnessProfilesController {
 
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findForBrand(
     @Req() request: Request,
@@ -224,6 +226,7 @@ export class HarnessProfilesController {
   /** The profile's history, newest first. */
   @TenantReadPolicy('selected')
   @Get(':profileId/revisions')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async listRevisions(
     @Req() request: Request,

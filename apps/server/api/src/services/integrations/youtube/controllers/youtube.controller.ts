@@ -7,6 +7,7 @@ import {
 } from '@api/collections/credentials/dto/create-credential.dto';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { SocialSourceHistoryImportService } from '@api/collections/social-sources/services/social-source-history-import.service';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -224,6 +225,7 @@ export class YoutubeController {
    * error the picker shows; it is never answered as an empty list.
    */
   @Get('playlists')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   async playlists(
     @CurrentUser() user: User,
     @Req() request: Request,
@@ -281,6 +283,7 @@ export class YoutubeController {
   }
 
   @Get('trends')
+  @ApiKeyReadAccess()
   async getTrends() {
     assertYoutubeAvailable();
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
@@ -305,6 +308,7 @@ export class YoutubeController {
   }
 
   @Get('metadata/:videoId')
+  @ApiKeyReadAccess()
   async getVideoMetadata(@Param('videoId') videoId: string) {
     assertYoutubeAvailable();
     const metadata = await this.youtubeService.getVideoMetadata(videoId);

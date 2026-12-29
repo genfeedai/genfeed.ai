@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { PatternsQueryDto } from '@api/collections/content-intelligence/dto/patterns-query.dto';
 import { PatternStoreService } from '@api/collections/content-intelligence/services/pattern-store.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -36,6 +37,7 @@ export class PatternsController {
 
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   async findAll(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -106,6 +108,7 @@ export class PatternsController {
 
   @TenantReadPolicy('selected')
   @Get(':id')
+  @ApiKeyReadAccess()
   async findOne(
     @Req() request: Request,
     @CurrentUser() user: User,

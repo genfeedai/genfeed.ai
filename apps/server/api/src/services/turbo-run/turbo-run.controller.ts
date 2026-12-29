@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { resolveKnowledgeActor } from '@api/collections/contexts/utils/knowledge-actor.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -122,6 +123,7 @@ export class TurboRunController {
 
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'List runs for organization' })
   @ApiQuery({
     enum: TurboRunStatus,
@@ -178,6 +180,7 @@ export class TurboRunController {
 
   @TenantReadPolicy('selected')
   @Get(':id')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Get a specific run' })
   async getTurboRun(
     @Req() req: Request,
@@ -285,6 +288,7 @@ export class TurboRunController {
   }
 
   @Get(':id/rewrite-jobs/active')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Get the queued or running rewrite of a run' })
   async getActiveRewriteJob(
     @Param('id') id: string,
@@ -304,6 +308,7 @@ export class TurboRunController {
   }
 
   @Get(':id/rewrite-jobs/:jobId')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Get the progress of a Turbo rewrite' })
   async getRewriteJob(
     @Param('id') id: string,

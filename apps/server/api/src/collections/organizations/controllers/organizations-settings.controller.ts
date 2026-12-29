@@ -29,6 +29,7 @@ import {
   AllowTargetOrganizationMembership,
   SkipRoles,
 } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -121,6 +122,7 @@ export class OrganizationsSettingsController {
 
   @WithoutBrandLimit('app-shell')
   @Get(':organizationId/settings')
+  @ApiKeyReadAccess()
   // No @SetMetadata = available to all organization members (guard checks membership)
   @AllowTargetOrganizationMembership()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -294,6 +296,7 @@ export class OrganizationsSettingsController {
   }
 
   @Get(':organizationId/brands/:brandId/fleet-capabilities')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getFleetCapabilities(
     @Req() req: RequestWithContext,
@@ -324,6 +327,7 @@ export class OrganizationsSettingsController {
 
   @WithoutBrandLimit('app-shell')
   @Get(':organizationId/subscription')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findOneSubscription(
     @Req() req: RequestWithContext,

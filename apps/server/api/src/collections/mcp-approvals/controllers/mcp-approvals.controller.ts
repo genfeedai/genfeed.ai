@@ -11,6 +11,7 @@ import { readConfirmExclusions } from '@api/collections/mcp-approvals/utils/mcp-
 import { canRequesterAnswerOwnApproval } from '@api/collections/mcp-approvals/utils/mcp-approval-self-confirm.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -129,6 +130,7 @@ export class McpApprovalsController {
 
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
@@ -151,6 +153,7 @@ export class McpApprovalsController {
 
   @TenantReadPolicy('selected')
   @Get('policy')
+  @ApiKeyReadAccess()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
@@ -168,6 +171,7 @@ export class McpApprovalsController {
 
   @TenantReadPolicy('selected')
   @Get(':id/pricing')
+  @ApiKeyReadAccess()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Read the server-prepared approval quote for the connected actor',
@@ -184,6 +188,7 @@ export class McpApprovalsController {
 
   @TenantReadPolicy('selected')
   @Get(':id/status')
+  @ApiKeyReadAccess()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Read minimal approval job status for the connected actor',
@@ -200,6 +205,7 @@ export class McpApprovalsController {
 
   @TenantReadPolicy('selected')
   @Get(':id')
+  @ApiKeyReadAccess()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get a single MCP approval by ID' })
   @ApiResponse({ description: 'Approval returned', status: HttpStatus.OK })

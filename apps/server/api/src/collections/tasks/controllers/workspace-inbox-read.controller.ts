@@ -18,6 +18,7 @@ export class WorkspaceInboxReadController {
 
   @TenantReadPolicy('owner')
   @Get('read-state')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   async list(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,

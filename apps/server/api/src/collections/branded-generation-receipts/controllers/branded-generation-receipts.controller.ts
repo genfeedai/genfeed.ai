@@ -7,6 +7,7 @@ import {
   BrandIdentityPreviewQueryDto,
 } from '@api/collections/branded-generation-receipts/dto/branded-generation-receipt-query.dto';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -84,6 +85,7 @@ export class BrandedGenerationReceiptsController {
   }
   @TenantReadPolicy('owner')
   @Get()
+  @ApiKeyReadAccess()
   @Header('Cache-Control', 'private,no-store')
   @Header('Vary', 'Cookie,Authorization')
   async list(
@@ -102,6 +104,7 @@ export class BrandedGenerationReceiptsController {
   }
   @TenantReadPolicy('owner')
   @Get('identity-preview')
+  @ApiKeyReadAccess()
   @Header('Cache-Control', 'private,no-store')
   @Header('Vary', 'Cookie,Authorization')
   async identityPreview(
@@ -125,6 +128,7 @@ export class BrandedGenerationReceiptsController {
   }
   @TenantReadPolicy('owner')
   @Get(':receiptId')
+  @ApiKeyReadAccess()
   @Header('Cache-Control', 'private,no-store')
   @Header('Vary', 'Cookie,Authorization')
   async get(
@@ -142,6 +146,7 @@ export class BrandedGenerationReceiptsController {
   }
   @TenantReadPolicy('owner')
   @Get(':receiptId/history')
+  @ApiKeyReadAccess()
   @Header('Cache-Control', 'private,no-store')
   @Header('Vary', 'Cookie,Authorization')
   async history(
@@ -172,6 +177,7 @@ export class BrandedGenerationReceiptsController {
   }
   @TenantReadPolicy('owner')
   @Get(':receiptId/revisions/:revision')
+  @ApiKeyReadAccess()
   @Header('Cache-Control', 'private,no-store')
   @Header('Vary', 'Cookie,Authorization')
   async getRevision(
@@ -198,6 +204,7 @@ export class BrandedGenerationReceiptsController {
   }
   @TenantReadPolicy('owner')
   @Get(':receiptId/prompts/:stage')
+  @ApiKeyReadAccess()
   @Header('Cache-Control', 'private,no-store')
   @Header('Vary', 'Cookie,Authorization')
   async readPrompt(

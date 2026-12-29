@@ -4,6 +4,8 @@ import { ProjectQueryDto } from '@api/collections/projects/dto/project-query.dto
 import { UpdateProjectDto } from '@api/collections/projects/dto/update-project.dto';
 import type { ProjectDocument } from '@api/collections/projects/schemas/project.schema';
 import { ProjectsService } from '@api/collections/projects/services/projects.service';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -21,6 +23,11 @@ import type { Request } from 'express';
 @ApiTags('Projects')
 @AutoSwagger()
 @Controller('projects')
+@InheritedRouteAccess({
+  findAll: ApiKeyReadAccess(),
+  findOne: ApiKeyReadAccess(),
+  remove: RequiredScopes(ApiKeyScope.ADMIN),
+})
 export class ProjectsController extends BaseCRUDController<
   ProjectDocument,
   CreateProjectDto,

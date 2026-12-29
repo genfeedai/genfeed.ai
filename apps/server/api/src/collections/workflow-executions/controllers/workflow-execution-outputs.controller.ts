@@ -11,6 +11,7 @@ import {
 } from '@api/collections/workflows/utils/workflow-run-output-ingredient.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -43,6 +44,7 @@ export class WorkflowExecutionOutputsController {
 
   @TenantReadPolicy('selected')
   @Get(':id/outputs')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Get the library assets a run made' })
   @ApiParam({ description: 'Execution ID', name: 'id' })
   @ApiResponse({ description: 'Assets, final output first', status: 200 })

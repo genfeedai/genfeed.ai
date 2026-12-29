@@ -46,6 +46,7 @@ export class SchedulesController {
 
   @WithoutBrandLimit('shared-catalog')
   @Get('channel-capabilities')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   listChannelCapabilities(
     @Query('includeHidden') includeHidden?: string,
@@ -59,6 +60,7 @@ export class SchedulesController {
 
   @WithoutBrandLimit('shared-catalog')
   @Get('channel-capabilities/:platform')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   getChannelCapability(@Param('platform') platform: string) {
     return this.schedulesService.getChannelCapability(platform);

@@ -12,6 +12,8 @@ import type { BotDocument } from '@api/collections/bots/schemas/bot.schema';
 import { BotsService } from '@api/collections/bots/services/bots.service';
 import { BotsLivestreamService } from '@api/collections/bots/services/bots-livestream.service';
 import { BotsRestreamChatService } from '@api/collections/bots/services/bots-restream-chat.service';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -48,6 +50,13 @@ import type { Request } from 'express';
 
 @AutoSwagger()
 @Controller('bots')
+@InheritedRouteAccess({
+  create: RequiredScopes(ApiKeyScope.ADMIN),
+  findAll: ApiKeyReadAccess(),
+  findOne: ApiKeyReadAccess(),
+  patch: RequiredScopes(ApiKeyScope.ADMIN),
+  remove: RequiredScopes(ApiKeyScope.ADMIN),
+})
 export class BotsController extends BaseCRUDController<
   BotDocument,
   CreateBotDto,
@@ -190,6 +199,7 @@ export class BotsController extends BaseCRUDController<
   }
 
   @Get(':id/livestream-session')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   async getLivestreamSession(
     @Req() request: Request,
     @CurrentUser() user: User,

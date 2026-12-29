@@ -5,6 +5,7 @@ import { KnowledgeScopeDto } from '@api/collections/contexts/dto/knowledge-scope
 import { UpdateKnowledgeSpaceDto } from '@api/collections/contexts/dto/update-knowledge-space.dto';
 import { KnowledgeRecordsService } from '@api/collections/contexts/services/knowledge-records.service';
 import { resolveKnowledgeActor } from '@api/collections/contexts/utils/knowledge-actor.util';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -89,6 +90,7 @@ export class KnowledgeSpacesController {
 
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   @ApiQuery({
     name: 'brandId',
     required: false,
@@ -115,6 +117,7 @@ export class KnowledgeSpacesController {
 
   @TenantReadPolicy('selected')
   @Get(':spaceId')
+  @ApiKeyReadAccess()
   @ApiQuery({
     name: 'brandId',
     required: false,
@@ -189,6 +192,7 @@ export class KnowledgeSpacesController {
 
   @TenantReadPolicy('selected')
   @Get(':spaceId/memberships')
+  @ApiKeyReadAccess()
   @ApiQuery({
     name: 'brandId',
     required: false,

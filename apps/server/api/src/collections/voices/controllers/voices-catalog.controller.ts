@@ -10,6 +10,7 @@ import {
   toVoiceCatalogWireFormat,
 } from '@api/collections/voices/utils/voice-provider.util';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -51,6 +52,7 @@ export class VoicesCatalogController {
   ) {}
 
   @Get('catalog')
+  @ApiKeyReadAccess()
   @ApiOperation({
     operationId: 'VoicesController.findCatalog',
     summary: 'findCatalog',

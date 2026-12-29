@@ -1,5 +1,6 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -40,6 +41,7 @@ export class UsersNotificationInboxController {
   }
 
   @Get()
+  @ApiKeyReadAccess()
   async list(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -59,6 +61,7 @@ export class UsersNotificationInboxController {
   }
 
   @Get('unread-count')
+  @ApiKeyReadAccess()
   async count(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,

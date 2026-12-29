@@ -19,6 +19,7 @@ import { UsersService } from '@api/collections/users/services/users.service';
 import { UserAccessCacheService } from '@api/common/services/user-access-cache.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -81,6 +82,7 @@ export class UsersRelationshipsController {
   ) {}
 
   @Get('me/notification-preferences/workflow-status/email')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @ApiOperation({
     operationId: 'UsersController.findWorkflowEmailNotificationPreference',
@@ -117,6 +119,7 @@ export class UsersRelationshipsController {
   }
 
   @Get('me/notification-preferences/agent-status/email')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @ApiOperation({
     operationId: 'UsersController.findAgentEmailNotificationPreference',
@@ -155,6 +158,7 @@ export class UsersRelationshipsController {
   }
 
   @Get('me/notification-preferences/product/:topic/email')
+  @ApiKeyReadAccess()
   async findProductEmailPreference(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -185,6 +189,7 @@ export class UsersRelationshipsController {
   }
 
   @Get('me/brands')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @ApiOperation({
     operationId: 'UsersController.findMeBrands',
@@ -248,6 +253,7 @@ export class UsersRelationshipsController {
   }
 
   @Get('me/settings')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @ApiOperation({
     operationId: 'UsersController.findMeSettings',
@@ -305,6 +311,7 @@ export class UsersRelationshipsController {
   }
 
   @Get('me/organizations')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @ApiOperation({
     operationId: 'UsersController.findMeOrganizations',

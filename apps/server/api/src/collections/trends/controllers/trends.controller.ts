@@ -17,6 +17,7 @@ import {
   DeferCreditsUntilModelResolution,
 } from '@api/helpers/decorators/credits/credits.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -74,6 +75,7 @@ export class TrendsController {
 
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getTrends(
     @Req() req: Request,
@@ -102,6 +104,7 @@ export class TrendsController {
   }
 
   @Get('ideas')
+  @ApiKeyReadAccess()
   @UseGuards(CreditsGuard)
   @Credits({
     allowByokBypass: true,
@@ -242,6 +245,7 @@ export class TrendsController {
 
   @TenantReadPolicy('selected')
   @Get('preferences')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getPreferences(@CurrentUser() user: User) {
     const { organizationId, brandId } = resolveTenantReadScope(user);
@@ -307,6 +311,7 @@ export class TrendsController {
   }
 
   @Get('analyze')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async analyzeTrends(
     @CurrentUser() _user: User,
@@ -335,6 +340,7 @@ export class TrendsController {
 
   @TenantReadPolicy('selected')
   @Get(':id/sources')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getTrendSources(
     @CurrentUser() user: User,
@@ -359,6 +365,7 @@ export class TrendsController {
 
   @TenantReadPolicy('selected')
   @Get(':id')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getTrendById(
     @Req() req: Request,

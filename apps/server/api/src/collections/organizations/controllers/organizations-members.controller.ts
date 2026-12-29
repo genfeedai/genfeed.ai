@@ -84,6 +84,7 @@ export class OrganizationsMembersController {
   ) {}
 
   @Get(':organizationId/members')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findAllMembers(
     @Req() request: Request,

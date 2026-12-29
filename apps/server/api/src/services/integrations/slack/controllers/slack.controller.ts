@@ -151,6 +151,7 @@ export class SlackController {
    * credential lookup always matches the tenant context of the request.
    */
   @Get('channels')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   async channels(
     @CurrentUser() user: User,
     @Req() request: Request,

@@ -7,6 +7,8 @@ import { UpdateFontFamilyDto } from '@api/collections/font-families/dto/update-f
 import { type FontFamilyDocument } from '@api/collections/font-families/schemas/font-family.schema';
 import { FontFamiliesService } from '@api/collections/font-families/services/font-families.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -43,6 +45,9 @@ import type { Request } from 'express';
 @ApiBearerAuth()
 @AutoSwagger()
 @UseGuards(RolesGuard)
+@InheritedRouteAccess({
+  patch: RequiredScopes(ApiKeyScope.ADMIN),
+})
 export class FontFamiliesController extends BaseCRUDController<
   FontFamilyDocument,
   CreateFontFamilyDto,
@@ -63,6 +68,7 @@ export class FontFamiliesController extends BaseCRUDController<
 
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   override findAll(
     @Req() request: Request,

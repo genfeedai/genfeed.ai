@@ -23,6 +23,7 @@ import {
 } from '@api/endpoints/analytics/dto/leaderboard-query.dto';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -96,6 +97,7 @@ export class AnalyticsController {
   }
 
   @Get('export')
+  @ApiKeyReadAccess()
   async exportData(
     @CurrentUser() user: User,
     @Query() query: AnalyticsExportQueryDto,
@@ -173,6 +175,7 @@ export class AnalyticsController {
   }
 
   @Get('trends')
+  @ApiKeyReadAccess()
   @Cache({
     tags: ['analytics', 'trends'],
     ttl: 600, // Cache for 10 minutes (trends change slowly)
@@ -210,6 +213,7 @@ export class AnalyticsController {
   }
 
   @Get('timeseries')
+  @ApiKeyReadAccess()
   @Cache({
     keyGenerator: (req) =>
       buildAnalyticsCacheKey('timeseries', req, [
@@ -273,6 +277,7 @@ export class AnalyticsController {
   }
 
   @Get('overview')
+  @ApiKeyReadAccess()
   @Cache({
     keyGenerator: (req) =>
       buildAnalyticsCacheKey('overview', req, [
@@ -310,6 +315,7 @@ export class AnalyticsController {
   }
 
   @Get('top')
+  @ApiKeyReadAccess()
   @Cache({
     keyGenerator: buildTopContentAnalyticsCacheKey,
     tags: ['analytics', 'top-content'],
@@ -343,6 +349,7 @@ export class AnalyticsController {
   }
 
   @Get('platforms')
+  @ApiKeyReadAccess()
   @Cache({
     keyGenerator: (req) =>
       buildAnalyticsCacheKey('platforms', req, [
@@ -379,6 +386,7 @@ export class AnalyticsController {
   }
 
   @Get('growth')
+  @ApiKeyReadAccess()
   @Cache({
     keyGenerator: (req) =>
       buildAnalyticsCacheKey('growth', req, [
@@ -417,6 +425,7 @@ export class AnalyticsController {
   }
 
   @Get('engagement')
+  @ApiKeyReadAccess()
   @Cache({
     keyGenerator: (req) =>
       buildAnalyticsCacheKey('engagement', req, [
@@ -455,6 +464,7 @@ export class AnalyticsController {
   }
 
   @Get('hooks')
+  @ApiKeyReadAccess()
   @Cache({
     keyGenerator: (req) =>
       buildOwnedAnalyticsCacheKey('hooks-v2', req, [

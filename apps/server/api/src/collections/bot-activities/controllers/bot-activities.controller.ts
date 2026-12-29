@@ -56,6 +56,7 @@ export class BotActivitiesController {
    */
   @TenantReadPolicy('selected')
   @Get()
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'Get bot activities with pagination and filters' })
   @ApiResponse({
     description: 'Returns paginated bot activities',
@@ -82,6 +83,7 @@ export class BotActivitiesController {
    */
   @TenantReadPolicy('selected')
   @Get('reply-queue/usage')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'Get the X warm-up reply queue usage and cap' })
   @ApiResponse({ description: 'Returns queue usage', status: 200 })
   getReplyQueueUsage(@CurrentUser() user: User): Promise<IAssistedReplyUsage> {
@@ -97,6 +99,7 @@ export class BotActivitiesController {
    */
   @TenantReadPolicy('selected')
   @Get(':id')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'Get a single bot activity' })
   @ApiResponse({
     description: 'Returns the bot activity',
@@ -121,6 +124,7 @@ export class BotActivitiesController {
    */
   @TenantReadPolicy('selected')
   @Get('stats/summary')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'Get aggregated bot activity statistics' })
   @ApiResponse({
     description: 'Returns activity statistics',

@@ -1,5 +1,6 @@
 import { LocalhostOnlyGuard } from '@api/endpoints/system/guards/localhost-only.guard';
 import { ReleasesService } from '@api/endpoints/system/releases.service';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { ConfigService } from '@libs/config/config.service';
 import { Public } from '@libs/decorators/public.decorator';
@@ -16,6 +17,7 @@ export class SystemController {
 
   @WithoutBrandLimit('no-record')
   @Get('latest-release')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Check the latest stable Genfeed release' })
   getLatestRelease() {
     return this.releasesService.latest();

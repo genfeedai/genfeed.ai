@@ -18,6 +18,7 @@ import { withNextRunAt } from '@api/collections/workflows/utils/workflow-next-ru
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -67,6 +68,7 @@ export class WorkflowMarketplaceController {
 
   @WithoutBrandLimit('shared-catalog')
   @Get('templates')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getTemplates(): Promise<{ data: WorkflowTemplates }> {
     const templates = await this.workflowsService.getWorkflowTemplates();
@@ -81,6 +83,7 @@ export class WorkflowMarketplaceController {
   @WithoutBrandLimit('shared-catalog')
   @TenantReadPolicy('selected')
   @Get('template-summaries')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getTemplateSummaries(
     @CurrentUser() user: User,
@@ -98,6 +101,7 @@ export class WorkflowMarketplaceController {
   @WithoutBrandLimit('shared-catalog')
   @TenantReadPolicy('selected')
   @Get('template-summaries/:templateKey')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getTemplateSummary(
     @Param('templateKey') templateKey: string,
@@ -122,6 +126,7 @@ export class WorkflowMarketplaceController {
    */
   @WithoutBrandLimit('shared-catalog')
   @Get('featured')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getFeatured(): Promise<{ data: FeaturedWorkflowDocument[] }> {
     return { data: await this.featuredWorkflowsService.listFeatured() };
@@ -135,6 +140,7 @@ export class WorkflowMarketplaceController {
    */
   @TenantReadPolicy('selected')
   @Get('most-used')
+  @ApiKeyReadAccess()
   @UseGuards(RolesGuard)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getMostUsed(
@@ -154,6 +160,7 @@ export class WorkflowMarketplaceController {
 
   @WithoutBrandLimit('shared-catalog')
   @Get('marketplace')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getMarketplace(
     @Req() request: Request,

@@ -11,6 +11,7 @@ import {
 } from '@api/collections/activities/utils/folded-rows.util';
 import { resolveKnowledgeActor } from '@api/collections/contexts/utils/knowledge-actor.util';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -231,6 +232,7 @@ export class ActivitiesController {
   }
 
   @Get()
+  @ApiKeyReadAccess()
   // Members list activities scoped by brand/org (preferred over nested duals).
   // Superadmins without filters still see all non-deleted activities.
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -266,6 +268,7 @@ export class ActivitiesController {
    * the dot on the Activity menu item.
    */
   @Get('unread-count')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: false })
   async unreadCount(
     @Req() request: Request,

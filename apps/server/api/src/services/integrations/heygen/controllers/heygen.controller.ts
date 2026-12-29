@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import {
@@ -65,6 +66,7 @@ export class HeyGenController {
   ) {}
 
   @Get('voices')
+  @ApiKeyReadAccess()
   async getVoices(@CurrentUser() user: User): Promise<HeygenVoicesResponse> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url);
@@ -98,6 +100,7 @@ export class HeyGenController {
 
   /** HeyGen Voice (text-to-speech) voices; `voices` is the avatar video catalog. */
   @Get('speech-voices')
+  @ApiKeyReadAccess()
   async getSpeechVoices(
     @CurrentUser() user: User,
   ): Promise<HeygenSpeechVoicesResponse> {
@@ -132,6 +135,7 @@ export class HeyGenController {
   }
 
   @Get('avatars/page')
+  @ApiKeyReadAccess()
   async getAvatarPage(
     @CurrentUser() user: User,
     @Query() query: HeyGenAvatarPageDto,
@@ -169,6 +173,7 @@ export class HeyGenController {
   }
 
   @Get('status')
+  @ApiKeyReadAccess()
   async getStatus(@CurrentUser() user: User): Promise<HeygenStatusResponse> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url);

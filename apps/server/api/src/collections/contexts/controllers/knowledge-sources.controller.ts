@@ -14,6 +14,7 @@ import { KnowledgeRecordsService } from '@api/collections/contexts/services/know
 import { KnowledgeRefreshService } from '@api/collections/contexts/services/knowledge-refresh.service';
 import { resolveKnowledgeActor } from '@api/collections/contexts/utils/knowledge-actor.util';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -107,6 +108,7 @@ export class KnowledgeSourcesController {
 
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   @ApiQuery({
     name: 'brandId',
     required: false,
@@ -133,6 +135,7 @@ export class KnowledgeSourcesController {
 
   @TenantReadPolicy('selected')
   @Get('eligible-versions')
+  @ApiKeyReadAccess()
   @ApiQuery({
     name: 'brandId',
     required: false,
@@ -159,6 +162,7 @@ export class KnowledgeSourcesController {
 
   @TenantReadPolicy('selected')
   @Get(':sourceId')
+  @ApiKeyReadAccess()
   @ApiQuery({
     name: 'brandId',
     required: false,
@@ -353,6 +357,7 @@ export class KnowledgeSourcesController {
 
   @TenantReadPolicy('selected')
   @Get(':sourceId/versions')
+  @ApiKeyReadAccess()
   @ApiQuery({
     name: 'brandId',
     required: false,
@@ -381,6 +386,7 @@ export class KnowledgeSourcesController {
 
   @TenantReadPolicy('selected')
   @Get(':sourceId/versions/:versionId')
+  @ApiKeyReadAccess()
   @ApiQuery({
     name: 'brandId',
     required: false,

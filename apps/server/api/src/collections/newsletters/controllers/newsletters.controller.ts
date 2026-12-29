@@ -6,6 +6,7 @@ import { NewslettersQueryDto } from '@api/collections/newsletters/dto/newsletter
 import { UpdateNewsletterDto } from '@api/collections/newsletters/dto/update-newsletter.dto';
 import { NewslettersService } from '@api/collections/newsletters/services/newsletters.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -48,6 +49,7 @@ export class NewslettersController {
   ) {}
 
   @Get()
+  @ApiKeyReadAccess()
   async findAll(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -70,6 +72,7 @@ export class NewslettersController {
 
   @TenantReadPolicy('selected')
   @Get(':id')
+  @ApiKeyReadAccess()
   async findOne(
     @Req() request: Request,
     @CurrentUser() user: User,
@@ -153,6 +156,7 @@ export class NewslettersController {
 
   @TenantReadPolicy('selected')
   @Get(':id/context')
+  @ApiKeyReadAccess()
   async context(@CurrentUser() user: User, @Param('id') id: string) {
     const readScope = resolveTenantReadScope(user);
     const ctx = {

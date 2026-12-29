@@ -80,6 +80,7 @@ export class OutreachCampaignTargetsController {
 
   @TenantReadPolicy('selected')
   @Get(':id/targets')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({
     operationId: 'OutreachCampaignsController.getTargets',
     summary: 'Get targets for a campaign',

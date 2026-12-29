@@ -9,6 +9,7 @@ import { AttributionService } from '@api/collections/content-performance/service
 import { ContentPerformanceService } from '@api/collections/content-performance/services/content-performance.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -76,6 +77,7 @@ export class ContentPerformanceController {
    */
   @TenantReadPolicy('selected')
   @Get()
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async query(
     @Req() req: Request,
@@ -155,6 +157,7 @@ export class ContentPerformanceController {
    */
   @TenantReadPolicy('selected')
   @Get('attribution/ranking')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getStrategyRanking(
     @Query('brand') brandId: string,
@@ -175,6 +178,7 @@ export class ContentPerformanceController {
    */
   @TenantReadPolicy('selected')
   @Get('attribution/:generationId')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getAttribution(
     @Param('generationId') generationId: string,
@@ -199,6 +203,7 @@ export class ContentPerformanceController {
    */
   @TenantReadPolicy('selected')
   @Get('aggregate/:generationId')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getAggregated(
     @Param('generationId') generationId: string,
@@ -217,6 +222,7 @@ export class ContentPerformanceController {
    */
   @TenantReadPolicy('selected')
   @Get(':id')
+  @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findOne(
     @Req() req: Request,

@@ -16,6 +16,7 @@ import { LearningPilotEnrollmentService } from '@api/collections/content-learnin
 import { LearningReadService } from '@api/collections/content-learning/services/learning-read.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -89,6 +90,7 @@ export class ContentLearningController {
   }
   @TenantReadPolicy('owner')
   @Get('accounts')
+  @ApiKeyReadAccess()
   async accountsList(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -102,6 +104,7 @@ export class ContentLearningController {
   }
   @TenantReadPolicy('owner')
   @Get('accounts/:credentialId')
+  @ApiKeyReadAccess()
   async account(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -116,6 +119,7 @@ export class ContentLearningController {
   }
   @TenantReadPolicy('owner')
   @Get('accounts/:credentialId/evidence')
+  @ApiKeyReadAccess()
   async evidence(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -133,6 +137,7 @@ export class ContentLearningController {
   }
   @TenantReadPolicy('owner')
   @Get('decisions/:id')
+  @ApiKeyReadAccess()
   async decision(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -148,6 +153,7 @@ export class ContentLearningController {
   /** The learning decision that generated, or was bound to, a post. */
   @TenantReadPolicy('owner')
   @Get('posts/:postId/decision')
+  @ApiKeyReadAccess()
   async postDecision(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -162,6 +168,7 @@ export class ContentLearningController {
   }
   @TenantReadPolicy('owner')
   @Get('policies/:id')
+  @ApiKeyReadAccess()
   async policy(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,
@@ -177,6 +184,7 @@ export class ContentLearningController {
   /** The account's private pilots and its own enrollment in each. */
   @TenantReadPolicy('owner')
   @Get('accounts/:credentialId/experiments')
+  @ApiKeyReadAccess()
   async experiments(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,

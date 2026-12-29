@@ -8,6 +8,8 @@ import {
   isFolderInScope,
 } from '@api/collections/folders/utils/folder-scope.util';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { InheritedRouteAccess } from '@api/helpers/decorators/scopes/inherited-route-access.decorator';
 import { LibraryReadScopes } from '@api/helpers/decorators/scopes/library-read-scopes.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -54,6 +56,10 @@ const FOLDER_SORT_FIELDS: readonly string[] = [
 @ApiBearerAuth()
 @AutoSwagger()
 @UseGuards(RolesGuard)
+@InheritedRouteAccess({
+  findAll: ApiKeyReadAccess(),
+  patch: RequiredScopes(ApiKeyScope.ADMIN),
+})
 export class FoldersController extends BaseCRUDController<
   FolderDocument,
   CreateFolderDto,

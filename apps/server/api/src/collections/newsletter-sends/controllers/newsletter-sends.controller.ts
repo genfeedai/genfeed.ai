@@ -61,6 +61,7 @@ export class NewsletterSendsController {
 
   @TenantReadPolicy('owner')
   @Get('newsletters/:newsletterId/email-preview')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   async preview(
     @CurrentUser() user: AuthenticatedUser,
     @Param('newsletterId') newsletterId: string,
@@ -84,6 +85,7 @@ export class NewsletterSendsController {
 
   @TenantReadPolicy('owner')
   @Get('brands/:brandId/newsletter/sends')
+  @RequiredScopes(ApiKeyScope.ADMIN)
   async list(
     @Req() request: Request,
     @CurrentUser() user: AuthenticatedUser,

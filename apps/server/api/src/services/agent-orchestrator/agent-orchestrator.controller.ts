@@ -6,6 +6,7 @@ import { CreditsUtilsService } from '@api/collections/credits/services/credits.u
 import { SocialInboxService } from '@api/collections/social-inbox/services/social-inbox.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -289,6 +290,7 @@ export class AgentOrchestratorController {
   @WithoutBrandLimit('own-conversation')
   @TenantReadPolicy('selected')
   @Get('credits')
+  @ApiKeyReadAccess()
   @ApiOperation({
     summary:
       'Get credits balance, model access, and estimated credits per message',
@@ -313,6 +315,7 @@ export class AgentOrchestratorController {
 
   @TenantReadPolicy('selected')
   @Get('goals')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'List agent goals for the current organization' })
   async listGoals(
     @CurrentUser() user: User,
@@ -349,6 +352,7 @@ export class AgentOrchestratorController {
 
   @TenantReadPolicy('mutating')
   @Get('goals/:goalId')
+  @ApiKeyReadAccess()
   @ApiOperation({ summary: 'Get current agent goal progress' })
   async getGoal(@Param('goalId') goalId: string, @CurrentUser() user: User) {
     try {

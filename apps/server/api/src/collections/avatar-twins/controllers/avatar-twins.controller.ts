@@ -5,6 +5,7 @@ import {
   type AvatarTwinActor,
   AvatarTwinsService,
 } from '@api/collections/avatar-twins/services/avatar-twins.service';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -38,6 +39,7 @@ export class AvatarTwinsController {
   constructor(private readonly avatarTwinsService: AvatarTwinsService) {}
 
   @Get()
+  @ApiKeyReadAccess()
   @RateLimit({ limit: 60, scope: 'user', windowMs: 60_000 })
   async list(@Req() request: Request, @CurrentUser() user: User) {
     const docs = await this.avatarTwinsService.list(actor(user, request));
@@ -61,6 +63,7 @@ export class AvatarTwinsController {
 
   /** Reads training and consent at the provider, then returns the twin. */
   @Get(':id')
+  @ApiKeyReadAccess()
   @RateLimit({ limit: 120, scope: 'user', windowMs: 60_000 })
   async get(
     @Req() request: Request,
