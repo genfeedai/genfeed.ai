@@ -87,7 +87,7 @@ function briefText(column: Prisma.Sql): Prisma.Sql {
  * How often what Genfeed makes is used as it came, so a change to the output
  * checks can be judged by its effect. Everything is read from records that
  * already exist: review decisions, the generated text kept on the receipt, the
- * brief of each file and the automatic check's verdict. A file made again is
+ * brief of each file and the quality check's verdict. A file made again is
  * recognized by its brief, not by a stored link, which is why past weeks can be
  * measured too. Read-only.
  */
@@ -265,7 +265,7 @@ export class OutputQualityService {
     });
   }
 
-  /** Which automatic checks failed, most frequent first. */
+  /** Which quality checks failed, most frequent first. */
   private async readFailureReasons(
     since: Date,
     until: Date,
