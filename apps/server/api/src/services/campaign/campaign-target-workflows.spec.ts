@@ -21,7 +21,7 @@ import {
   WorkflowExecutionTrigger,
 } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import { asPrismaService, type PrismaMock } from '@libs/prisma/prisma.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 vi.unmock('@genfeedai/prisma');
 
@@ -122,16 +122,10 @@ function createWorld(
     ...rows.credential,
   });
 
-  const prisma = createInMemoryPrisma(tables) as PrismaMock;
+  const prisma = asPrismaService(createInMemoryPrisma(tables) as object);
   const logger = createMockLogger();
-  const campaignsService = new OutreachCampaignsService(
-    asPrismaService(prisma),
-    logger,
-  );
-  const targetsService = new CampaignTargetsService(
-    asPrismaService(prisma),
-    logger,
-  );
+  const campaignsService = new OutreachCampaignsService(prisma, logger);
+  const targetsService = new CampaignTargetsService(prisma, logger);
   const provider = {
     result: { success: true } as { error?: string; success: boolean },
     sent: [] as Row[],
