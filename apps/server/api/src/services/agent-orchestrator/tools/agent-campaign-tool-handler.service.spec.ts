@@ -311,6 +311,12 @@ describe('AgentCampaignToolHandler', () => {
       label: 'Launch',
       status: 'active',
     });
+    const principal = {
+      isApiKey: false,
+      organizationId: ctx.organizationId,
+      scopes: [],
+      userId: ctx.userId,
+    };
     const preparation = await handler.startCampaign(
       { campaignId: 'campaign-1' },
       ctx,
@@ -319,6 +325,7 @@ describe('AgentCampaignToolHandler', () => {
     const confirmedContext: ToolExecutionContext = {
       ...ctx,
       confirmationOrigin: 'thread-ui-action',
+      initiatingPrincipal: principal,
       sourceActionId,
     };
     const params = {
@@ -335,6 +342,7 @@ describe('AgentCampaignToolHandler', () => {
       'campaign-1',
       ctx.organizationId,
       ctx.brandId,
+      principal,
     );
     expect(cacheService.acquireLock).toHaveBeenCalledWith(
       expect.stringContaining(sourceActionId),

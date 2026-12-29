@@ -302,6 +302,21 @@ describe('ExecutionDetailPage', () => {
     expect(screen.queryByText('Run not found')).toBeNull();
   });
 
+  it.each([
+    ['CANCELLED', 'This run was cancelled by a person.'],
+    ['TIMEOUT', 'This run was cancelled because it did not start in time.'],
+    [null, 'This run was cancelled. The reason was not saved.'],
+  ])('says why a run was cancelled (%s)', async (failureReason, message) => {
+    mocks.getExecution.mockResolvedValue({
+      ...completedRun,
+      failureReason,
+      status: 'CANCELLED',
+    });
+    renderRun();
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+
   it('says the run waits for approval instead of running with time left', async () => {
     mocks.getExecution.mockResolvedValue(waitingRun);
     renderRun();

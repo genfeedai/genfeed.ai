@@ -257,6 +257,57 @@ describe('AgentGenerationCostToolHandler', () => {
       },
     );
 
+    describe('#14408: Kling 4.5 always returns sound', () => {
+      const soundRow = configuredProviderRow({
+        category: ModelCategory.VIDEO,
+        key: KLING_4_5,
+        providerCostUsd: null,
+        rateVersion: 'test-v1',
+        reviewedPricing: {
+          currency: 'USD',
+          rates: [
+            [true, 0.4],
+            [false, 0.1],
+          ].map(([isWithSound, unitPriceUsd]) => ({
+            component: 'generation',
+            isPerOutput: true,
+            unit: 'second',
+            unitPriceUsd,
+            when: { audio: isWithSound },
+          })),
+          reviewStatus: 'approved',
+          sourceUrl: 'https://example.test/fictional',
+          verifiedAt: new Date().toISOString(),
+          version: 'test-v1',
+        } as never,
+      });
+      const estimateWith = async (audio: object) =>
+        (
+          await setup({ row: soundRow }).handler.execute(
+            { duration: 5, modelKey: KLING_4_5, type: 'video', ...audio },
+            ctx,
+          )
+        ).data?.estimate;
+
+      it('prices the clip with sound when audio is left unset', async () => {
+        expect(await estimateWith({})).toEqual({
+          credits: applyMargin(0.4 * 5, 1),
+          status: 'estimated',
+        });
+      });
+
+      it('refuses audio off and says why', async () => {
+        expect(await estimateWith({ isAudioEnabled: false })).toEqual({
+          credits: null,
+          status: 'unavailable',
+          unavailableDetail:
+            'This model always generates sound. Choose a model with an audio switch to mute it.',
+          unavailableReason:
+            AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
+        });
+      });
+    });
+
     it('refuses 720p on Kling 4.5 and lists what it supports', async () => {
       expect((await quote(KLING_4_5, '720p')).data?.estimate).toEqual({
         credits: null,

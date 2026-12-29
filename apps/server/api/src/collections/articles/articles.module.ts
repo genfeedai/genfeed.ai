@@ -12,6 +12,7 @@ import { ArticlesOperationsController } from '@api/collections/articles/controll
 import { ArticlesTransformationsController } from '@api/collections/articles/controllers/transformations/articles-transformations.controller';
 import { ArticleAnalyticsService } from '@api/collections/articles/services/article-analytics.service';
 import { ArticleContentPersistenceService } from '@api/collections/articles/services/article-content-persistence.service';
+import { ArticleGenerationActivityService } from '@api/collections/articles/services/article-generation-activity.service';
 import { ArticleGenerationCreditsService } from '@api/collections/articles/services/article-generation-credits.service';
 import { ArticleInsightsService } from '@api/collections/articles/services/article-insights.service';
 import { ArticleRemixService } from '@api/collections/articles/services/article-remix.service';
@@ -64,6 +65,7 @@ import { Module } from '@nestjs/common';
   exports: [
     ArticleAnalyticsService,
     ArticleTrafficService,
+    ArticleGenerationActivityService,
     ArticleGenerationCreditsService,
     ArticlesContentService,
     ArticlesService,
@@ -102,6 +104,7 @@ import { Module } from '@nestjs/common';
     ArticleAnalyticsService,
     ArticleTrafficService,
     ArticleContentPersistenceService,
+    ArticleGenerationActivityService,
     ArticleGenerationCreditsService,
     ArticleInsightsService,
     ArticleRemixService,

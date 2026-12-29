@@ -1,3 +1,4 @@
+import { nativeSoundNote } from '@api/collections/models/utils/native-sound.util';
 import { RetiredModelException } from '@api/helpers/exceptions/retired-model/retired-model.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
@@ -41,6 +42,13 @@ function isCallableGenerationModelType(
 ): value is CallableGenerationModelType {
   return (CALLABLE_GENERATION_MODEL_TYPES as readonly string[]).includes(value);
 }
+
+type EnabledModelRow = {
+  category: string;
+  key: string;
+  label: string;
+  note?: string;
+};
 
 @Traced()
 @Injectable()
@@ -155,7 +163,14 @@ export class ModelRegistrationService {
     );
     return rows.flatMap((row) =>
       isCallableGenerationModelType(row.category)
-        ? [{ key: row.key, label: row.label, type: row.category }]
+        ? [
+            {
+              key: row.key,
+              label: row.label,
+              ...(row.note ? { note: row.note } : {}),
+              type: row.category,
+            },
+          ]
         : [],
     );
   }
@@ -241,7 +256,7 @@ export class ModelRegistrationService {
   private async listEnabledModelRows(
     organizationId: string,
     categories: readonly string[],
-  ): Promise<Array<{ category: string; key: string; label: string }>> {
+  ): Promise<EnabledModelRow[]> {
     const enabledModelIds =
       await this.orgSettingsService.resolveEnabledModelIds(organizationId);
     if (enabledModelIds.length === 0) {
@@ -258,9 +273,12 @@ export class ModelRegistrationService {
       select: {
         capabilities: true,
         category: true,
+        hasAudioToggle: true,
+        hasSpeech: true,
         id: true,
         key: true,
         label: true,
+        provider: true,
       },
       where: {
         ...platformOrTenantScope(organizationId),
@@ -278,7 +296,7 @@ export class ModelRegistrationService {
       },
     });
 
-    const models: Array<{ category: string; key: string; label: string }> = [];
+    const models: EnabledModelRow[] = [];
     for (const row of rows) {
       const key = row.key.trim();
       // Image readers share the text category and cannot write.
@@ -289,6 +307,10 @@ export class ModelRegistrationService {
         category: row.category,
         key,
         label: row.label.trim() || key,
+        note:
+          row.category === ModelCategory.VIDEO
+            ? nativeSoundNote(key, row)
+            : undefined,
       });
     }
     return models;

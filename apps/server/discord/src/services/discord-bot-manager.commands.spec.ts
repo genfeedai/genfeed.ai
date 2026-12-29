@@ -91,7 +91,9 @@ interface MessagePayload {
 }
 
 interface CommandInteraction {
-  channel?: { send?: ReturnType<typeof vi.fn> } | null;
+  channel?: {
+    send?: ReturnType<typeof vi.fn> | ((message: unknown) => Promise<unknown>);
+  } | null;
   channelId: string | null;
   customId?: string;
   deferReply?: ReturnType<typeof vi.fn>;
@@ -1073,6 +1075,56 @@ describe('DiscordBotManager command handlers', () => {
       });
       expect(send).toHaveBeenCalledWith('Workflow completed successfully.');
       expect(internals.sessions.has(SESSION_KEY)).toBe(false);
+    });
+
+    describe('in a channel that, like discord.js, needs its own `this`', () => {
+      class TextChannel {
+        readonly posted: unknown[] = [];
+
+        async send(message: unknown): Promise<void> {
+          this.posted.push(message);
+        }
+      }
+
+      async function run(): Promise<unknown[]> {
+        internals.sessions.set(
+          SESSION_KEY,
+          createSession({ state: 'confirming', workflowId: 'wf-1' }),
+        );
+        const channel = new TextChannel();
+        await internals.handleRun(
+          { ...createRunInteraction(), channel },
+          'org-1',
+        );
+        await new Promise((resolve) => setImmediate(resolve));
+        return channel.posted;
+      }
+
+      it('posts the finished result', async () => {
+        vi.spyOn(internals.workflowExecutionClient, 'create').mockResolvedValue(
+          'exec-1',
+        );
+        vi.spyOn(
+          internals.workflowExecutionClient,
+          'waitForTerminal',
+        ).mockResolvedValue({
+          nodeResults: [{ output: { imageUrl: 'https://cdn.test/panda.png' } }],
+          status: 'completed',
+        });
+
+        expect(await run()).toEqual([
+          'Generated image\nhttps://cdn.test/panda.png',
+        ]);
+      });
+
+      it('posts why the run could not start', async () => {
+        vi.spyOn(internals.workflowExecutionClient, 'create').mockRejectedValue(
+          new Error('no credits'),
+        );
+
+        expect(await run()).toEqual([expect.any(String)]);
+        expect(internals.sessions.has(SESSION_KEY)).toBe(false);
+      });
     });
 
     it('should omit metadata and monitoring when there are no settings or channel', async () => {

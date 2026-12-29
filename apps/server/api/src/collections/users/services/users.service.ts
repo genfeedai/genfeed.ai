@@ -8,7 +8,7 @@ import {
   type PrismaFindAllInput,
 } from '@api/shared/services/base/base.service';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
-import { PlatformRole } from '@genfeedai/contracts';
+import { MemberRole, PlatformRole } from '@genfeedai/contracts';
 import type {
   ISignupAttribution,
   IUserSignupNetwork,
@@ -40,6 +40,7 @@ const USER_FIND_ALL_SELECT = {
   banned: true,
   banReason: true,
   banExpires: true,
+  deletionRequestedAt: true,
   isOnboardingCompleted: true,
   onboardingStartedAt: true,
   onboardingCompletedAt: true,
@@ -60,6 +61,63 @@ export class UsersService extends BaseService<
     public readonly logger: LoggerService,
   ) {
     super(prisma, 'user', logger);
+  }
+
+  // Check all memberships, including workspaces other than the current one.
+  // This records intent only: the system event sweep alerts the operator, who
+  // rechecks ownership before deleting anything.
+  async requestAccountDeletion(userId: string) {
+    if (!userId) throw new ConflictException('Missing account');
+    const blocked = await this.prisma.organization.findFirst({
+      where: {
+        isDeleted: false,
+        OR: [
+          { userId },
+          {
+            members: {
+              some: {
+                userId,
+                isDeleted: false,
+                role: { key: MemberRole.OWNER },
+              },
+            },
+          },
+        ],
+        AND: [
+          {
+            members: {
+              some: {
+                userId: { not: userId },
+                isDeleted: false,
+                isActive: true,
+                user: { isDeleted: false },
+              },
+            },
+          },
+          {
+            members: {
+              none: {
+                userId: { not: userId },
+                isDeleted: false,
+                isActive: true,
+                role: { key: MemberRole.OWNER },
+                user: { isDeleted: false, deletionRequestedAt: null },
+              },
+            },
+          },
+        ],
+      },
+      select: { id: true },
+    });
+    if (blocked)
+      throw new ConflictException(
+        'Transfer ownership of shared workspaces before requesting deletion.',
+      );
+    await this.prisma.user.updateMany({
+      where: { id: userId, isDeleted: false, deletionRequestedAt: null },
+      data: { deletionRequestedAt: new Date() },
+    });
+    return { requested: true };
   }
 
   private withSafeFindAllSelect(input: PrismaFindAllInput): PrismaFindAllInput {

@@ -1,6 +1,8 @@
 import { CampaignPlatform, CampaignTargetType } from '@genfeedai/contracts';
 
 export interface ParsedCampaignTargetUrl {
+  /** When it was posted, if the address tells. */
+  contentCreatedAt?: Date;
   externalId: string;
   platform: CampaignPlatform;
   targetType: CampaignTargetType;
@@ -23,6 +25,18 @@ const TWITTER_STATUS_PATTERN = /\/(?:[\w]+)\/status\/(\d+)/;
 const REDDIT_POST_PATTERN = /\/r\/[\w]+\/comments\/([\w]+)/;
 const REDDIT_COMMENT_PATTERN = /\/r\/[\w]+\/comments\/[\w]+\/[\w]+\/([\w]+)/;
 
+/** When X started to count, as every post id does. */
+const X_POST_ID_EPOCH_MS = 1_288_834_974_657;
+
+const X_POST_ID_PATTERN = /^\d+$/;
+
+/** The id of an X post holds the time it was posted, in its upper bits. */
+export function readXPostDate(postId: string): Date | undefined {
+  if (!X_POST_ID_PATTERN.test(postId)) return undefined;
+  const date = new Date(Number(BigInt(postId) >> 22n) + X_POST_ID_EPOCH_MS);
+  return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
 /**
  * Parse a target URL into the platform, target type and external id the
  * campaign-target rows are keyed by. Returns `null` for anything unparseable
@@ -44,6 +58,7 @@ export function parseCampaignTargetUrl(
 
     if (match?.[1]) {
       return {
+        contentCreatedAt: readXPostDate(match[1]),
         externalId: match[1],
         platform: CampaignPlatform.TWITTER,
         targetType: CampaignTargetType.TWEET,

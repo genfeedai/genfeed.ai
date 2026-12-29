@@ -33,6 +33,8 @@ import {
   SELF_DECLARED_DEPS_METADATA,
 } from '@nestjs/common/constants';
 import { Test } from '@nestjs/testing';
+import { CronUnfinishedTextRunsModule } from '@workers/crons/activities/cron.unfinished-text-runs.module';
+import { CronUnfinishedTextRunsService } from '@workers/crons/activities/cron.unfinished-text-runs.service';
 import { CronCreditsModule } from '@workers/crons/credits/cron.credits.module';
 import { PlatformMediaSchedulesService } from '@workers/scheduling/platform-media-schedules.service';
 import { PlatformSchedulesModule } from '@workers/scheduling/platform-schedules.module';
@@ -139,6 +141,18 @@ describe('PlatformSchedulesModule', () => {
     );
     expect(read(MODULE_METADATA.PROVIDERS, WorkflowsModule)).toContain(sweep);
     expect(read(MODULE_METADATA.EXPORTS, WorkflowsModule)).toContain(sweep);
+  });
+
+  it('reaches the sweep over unfinished text runs through its own module', () => {
+    const read = (key: string, target: object): unknown[] =>
+      Reflect.getMetadata(key, target) ?? [];
+
+    expect(read(MODULE_METADATA.IMPORTS, PlatformSchedulesModule)).toContain(
+      CronUnfinishedTextRunsModule,
+    );
+    expect(
+      read(MODULE_METADATA.EXPORTS, CronUnfinishedTextRunsModule),
+    ).toContain(CronUnfinishedTextRunsService);
   });
 
   it('registers every BullMQ queue its providers inject', () => {

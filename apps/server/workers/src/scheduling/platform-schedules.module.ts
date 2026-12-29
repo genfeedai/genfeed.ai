@@ -12,7 +12,6 @@ import { WorkflowsModule } from '@api/collections/workflows/workflows.module';
 import { OrganizationModuleAccessModule } from '@api/common/organization-modules/organization-module-access.module';
 import { AccountAnalyticsSnapshotService } from '@api/endpoints/analytics/account-analytics-snapshot.service';
 import { WebhooksCoreModule } from '@api/endpoints/webhooks/webhooks-core.module';
-import { AdDialogueVerificationModule } from '@api/services/ad-dialogue-verification/ad-dialogue-verification.module';
 import { AdminRecapModule } from '@api/services/admin-recap/admin-recap.module';
 import { AgentThreadingCoreModule } from '@api/services/agent-threading/agent-threading-core.module';
 import { ByokModule } from '@api/services/byok/byok.module';
@@ -35,6 +34,7 @@ import { LoggerModule } from '@libs/logger/logger.module';
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@workers/config/config.module';
+import { CronUnfinishedTextRunsModule } from '@workers/crons/activities/cron.unfinished-text-runs.module';
 import { CronAgentSignupCleanupModule } from '@workers/crons/agent-signup-cleanup/cron.agent-signup-cleanup.module';
 import { CronAvatarTwinsModule } from '@workers/crons/avatar-twins/cron.avatar-twins.module';
 import { CronBrandedDispatchRecoveryModule } from '@workers/crons/branded-dispatch-recovery/cron.branded-dispatch-recovery.module';
@@ -112,7 +112,6 @@ import { DailyBriefScheduleService } from './daily-brief-schedule.service';
     AdminRecapModule,
     WorkspaceTaskRollupModule,
     AgentTransferRollupModule,
-    AdDialogueVerificationModule,
     GenerationJudgeModule,
     StillBrandLayerModule,
     BullModule.registerQueue(
@@ -147,6 +146,7 @@ import { DailyBriefScheduleService } from './daily-brief-schedule.service';
     CronHiggsfieldModelWatcherModule,
     CronProviderCatalogWatchersModule,
     CronIngredientsModule,
+    CronUnfinishedTextRunsModule,
     CronLifecycleEmailsModule,
     CronMediaDeliveryRecoveryModule,
     CronMediaPerceptionModule,

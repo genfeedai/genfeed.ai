@@ -13,8 +13,8 @@ export interface ReviewedOfferMapping {
       (value: unknown, native: Readonly<Record<string, unknown>>) => unknown
     >
   >;
-  /** What the native provider does when a field is left out. */
-  defaults?: Readonly<Record<string, string>>;
+  /** Endpoint values for what the native request leaves out. */
+  defaults?: Readonly<Record<string, unknown>>;
   /**
    * Native fields the endpoint has no input for because it always behaves as
    * the listed values say. Any other value refuses the offer.

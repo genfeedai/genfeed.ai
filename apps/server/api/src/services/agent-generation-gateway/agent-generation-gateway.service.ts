@@ -3,6 +3,7 @@ import {
   ArticleGenerationType,
   GenerateArticlesDto,
 } from '@api/collections/articles/dto/generate-articles.dto';
+import { ArticleGenerationActivityService } from '@api/collections/articles/services/article-generation-activity.service';
 import { ArticleGenerationCreditsService } from '@api/collections/articles/services/article-generation-credits.service';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
 import { CreateImageDto } from '@api/collections/images/dto/create-image.dto';
@@ -26,8 +27,6 @@ import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
-import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import type { ActivityRef } from '@api/services/activity-recording/activity-recording.types';
 import type { AgentEndpointRequest } from '@api/services/agent-generation-gateway/agent-endpoint.interface';
 import { AgentEndpointInvoker } from '@api/services/agent-generation-gateway/agent-endpoint-invoker.service';
 import type {
@@ -35,11 +34,8 @@ import type {
   AgentGenerationResourceInput,
   IAgentGenerationGateway,
 } from '@api/services/agent-orchestrator/gateway/agent-generation-gateway.interface';
-import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { GenerationKindAccessService } from '@api/shared/services/generation-kind-access/generation-kind-access.service';
 import {
-  ActivityEntityModel,
-  ActivityKey,
   ActivitySource,
   MemberRole,
   ModelCategory,
@@ -55,7 +51,6 @@ import {
   VoiceSerializer,
 } from '@genfeedai/serializers';
 import { Traced } from '@libs/tracing/traced';
-import { getUserRoomName } from '@libs/websockets/room-name.util';
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 
 /** `@SetMetadata('roles', [...])` shared by the media creation endpoints. */
@@ -79,7 +74,7 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
   private static readonly ARTICLE_TEXT_MAX_OVERDRAFT_CREDITS = 5;
 
   constructor(
-    private readonly activityRecorder: ActivityRecorderService,
+    private readonly articleActivity: ArticleGenerationActivityService,
     private readonly articlesService: ArticlesService,
     private readonly articleGenerationCreditsService: ArticleGenerationCreditsService,
     private readonly avatarVideoGenerationService: AvatarVideoGenerationService,
@@ -93,7 +88,6 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
     private readonly videoGenerationService: VideoGenerationService,
     private readonly videosService: VideosService,
     private readonly voiceGenerationService: VoiceGenerationService,
-    private readonly websocketService: NotificationsPublisherService,
   ) {}
 
   /** Mirrors `ArticlesOperationsController.generateArticles` — `POST /v1/articles/generations`. */
@@ -148,34 +142,9 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
       dto,
     );
 
-    const activity = await this.activityRecorder.record({
-      brandId,
-      key: ActivityKey.ARTICLE_PROCESSING,
-      organizationId: user.organizationId,
-      source: ActivitySource.ARTICLE_GENERATION,
-      userId: user.userId ?? user.id,
-      value: JSON.stringify({
-        count: dto.count || 1,
-        prompt: dto.prompt?.substring(0, 100),
-        type: generationType,
-      }),
-    });
+    const run = { brandId, type: generationType, user };
+    const activity = await this.articleActivity.start(run, dto);
 
-    await this.websocketService.publishBackgroundTaskUpdate({
-      activityId: activity.id.toString(),
-      label: isXArticle ? 'X Article Generation' : 'Article Generation',
-      progress: 0,
-      room: getUserRoomName(user.id),
-      status: 'processing',
-      taskId: activity.id.toString(),
-      userId: user.id,
-    });
-
-    // Once the first article's completion is written, the processing activity
-    // is resolved. A later throw — recording the remaining activities, the
-    // socket publish, serialization — must not rewrite it as a failure when
-    // the articles genuinely generated.
-    let isCompletionRecorded = false;
     try {
       const { articles, billedCredits } =
         await this.articlesService.generateArticles(
@@ -188,36 +157,7 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
 
       this.settleDeferredArticleCredits(request, billedCredits);
 
-      for (const [index, article] of articles.entries()) {
-        const completion = {
-          brandId,
-          entityId: article.id,
-          entityModel: ActivityEntityModel.ARTICLE,
-          key: ActivityKey.ARTICLE_GENERATED,
-          organizationId: user.organizationId,
-          source: ActivitySource.ARTICLE_GENERATION,
-          userId: user.userId ?? user.id,
-          value: article.id.toString(),
-          isRead: false,
-        };
-        if (index === 0) {
-          await this.activityRecorder.update(activity, completion);
-          isCompletionRecorded = true;
-        } else {
-          await this.activityRecorder.record(completion);
-        }
-
-        await this.websocketService.publishBackgroundTaskUpdate({
-          activityId: activity.id.toString(),
-          label: isXArticle ? 'X Article Generation' : 'Article Generation',
-          progress: 100,
-          resultId: article.id.toString(),
-          room: getUserRoomName(user.id),
-          status: 'completed',
-          taskId: article.id.toString(),
-          userId: user.id,
-        });
-      }
+      await this.articleActivity.complete(run, activity, articles);
 
       if (isXArticle && articles[0]) {
         return serializeSingle(request, ArticleSerializer, articles[0]);
@@ -227,14 +167,7 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
         docs: articles,
       });
     } catch (error: unknown) {
-      if (!isCompletionRecorded) {
-        await this.recordArticleGenerationFailure(
-          activity,
-          error,
-          isXArticle,
-          user.id,
-        );
-      }
+      await this.articleActivity.fail(run, activity, error);
 
       throw error;
     }
@@ -579,34 +512,6 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
       },
       HttpStatus.BAD_REQUEST,
     );
-  }
-
-  private async recordArticleGenerationFailure(
-    activity: ActivityRef,
-    error: unknown,
-    isXArticle: boolean,
-    userId: string,
-  ): Promise<void> {
-    const errorMessage =
-      (error as Error)?.message || 'Article generation failed';
-
-    const activityId = activity.id;
-    await this.activityRecorder.update(activity, {
-      key: ActivityKey.ARTICLE_FAILED,
-      value: JSON.stringify({
-        error: errorMessage,
-      }),
-    });
-
-    await this.websocketService.publishBackgroundTaskUpdate({
-      activityId,
-      error: errorMessage,
-      label: isXArticle ? 'X Article Generation' : 'Article Generation',
-      room: getUserRoomName(userId),
-      status: 'failed',
-      taskId: activityId,
-      userId,
-    });
   }
 
   /**

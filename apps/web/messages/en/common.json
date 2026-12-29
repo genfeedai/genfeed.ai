@@ -573,6 +573,7 @@
     "characters": {
       "availability": {
         "brandsLabel": "Brands that can use this character",
+        "brandsPlaceholder": "Choose brands",
         "cancel": "Cancel",
         "column": "Availability",
         "description": "Choose which brands in this organization can use {name}. Brands that lose access keep the assets they already generated.",
@@ -594,8 +595,10 @@
             "label": "Selected brands"
           }
         },
+        "noMatch": "No matches",
         "owner": "{brand} (owner)",
         "save": "Save availability",
+        "searchBrands": "Search brands",
         "sharedBadge": "Shared · {brand} · {count, plural, one {# brand} other {# brands}}",
         "sharedBadgeAllBrands": "Shared by {brand} with all brands",
         "sharedBadgeAllBrandsUnnamed": "Shared with all brands",
@@ -618,10 +621,12 @@
         "grantedByBadge": "Granted by {organization}",
         "grantedTo": "Granted to",
         "organization": "Organization",
+        "organizationPlaceholder": "Choose an organization",
         "revoke": "Revoke",
         "revokeError": "Could not revoke the grant.",
         "revokeFor": "Revoke the grant to {name}",
         "revoked": "Grant revoked.",
+        "searchOrganizations": "Search organizations",
         "selectedBrands": "Selected brands",
         "success": "Character granted.",
         "title": "Grant to another organization"
@@ -630,6 +635,7 @@
         "description": "{brand} owns this character. Move ownership to another brand that can use it, for example before deleting {brand}.",
         "error": "Could not move ownership. Check that the new owner has no character with the same @handle.",
         "move": "Move ownership",
+        "placeholder": "Choose a brand",
         "success": "Ownership moved.",
         "title": "Owning brand"
       },

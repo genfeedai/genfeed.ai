@@ -87,6 +87,8 @@ export class PlatformMediaTaskHandlers {
         this.ingredients.refreshMissingMetadataDimensions(),
       [PLATFORM_SCHEDULED_TASKS.INGREDIENT_PROCESSING_RECONCILE]: () =>
         this.ingredients.checkStuckProcessingIngredients(),
+      [PLATFORM_SCHEDULED_TASKS.UNFINISHED_TEXT_RUN_RECONCILE]: () =>
+        this.mediaSchedules.failUnfinishedTextRuns(),
       [PLATFORM_SCHEDULED_TASKS.MEDIA_PERCEPTION_SWEEP]: () =>
         this.mediaPerception.queueDuePerceptions(),
       [PLATFORM_SCHEDULED_TASKS.MODEL_DEPRECATION]: () =>
