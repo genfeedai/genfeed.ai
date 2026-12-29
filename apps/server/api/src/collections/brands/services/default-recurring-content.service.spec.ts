@@ -26,9 +26,9 @@ type StoredWorkflow = {
   isDeleted: boolean;
   metadata: Record<string, unknown>;
   organizationId: string;
+  schedule?: string;
+  scheduleInitiatingActor?: unknown;
 };
-
-type UpdateArgs = { data: Record<string, unknown>; where: { id: string } };
 
 function buildStoredWorkflow(contentType: string): StoredWorkflow {
   return {
@@ -41,8 +41,8 @@ function buildStoredWorkflow(contentType: string): StoredWorkflow {
   };
 }
 
+/** Keeps its rows, so a test reads back what the service saved. */
 function createPrisma(workflows: StoredWorkflow[]) {
-  const update = vi.fn(async (_args: UpdateArgs) => ({}));
   const prisma = asPrismaService({
     workflow: {
       findMany: async ({ where }: { where: Partial<StoredWorkflow> }) =>
@@ -51,10 +51,20 @@ function createPrisma(workflows: StoredWorkflow[]) {
             ([key, value]) => row[key as keyof StoredWorkflow] === value,
           ),
         ),
-      update,
+      update: async ({
+        data,
+        where,
+      }: {
+        data: Partial<StoredWorkflow>;
+        where: { id: string };
+      }) => {
+        const row = workflows.find(({ id }) => id === where.id);
+        if (!row) throw new Error(`No workflow ${where.id}`);
+        return Object.assign(row, data);
+      },
     },
   });
-  return { prisma, update };
+  return { prisma, workflows };
 }
 
 function createWorkflowScheduler(
@@ -277,7 +287,7 @@ describe('DefaultRecurringContentService', () => {
     });
 
     it('writes the rows directly and warns when the scheduler is unavailable', async () => {
-      const { prisma, update } = createPrisma([buildStoredWorkflow('post')]);
+      const { prisma, workflows } = createPrisma([buildStoredWorkflow('post')]);
       const warn = vi.fn();
 
       await createServiceWithoutScheduler(
@@ -287,21 +297,20 @@ describe('DefaultRecurringContentService', () => {
         isSchedulerRequired: false,
       });
 
-      expect(update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: {
-            isScheduleEnabled: true,
-            schedule: '0 12 * * *',
-            scheduleInitiatingActor: Prisma.DbNull,
-            timezone: 'UTC',
-          },
-        }),
-      );
+      expect(workflows).toEqual([
+        {
+          ...buildStoredWorkflow('post'),
+          isScheduleEnabled: true,
+          schedule: '0 12 * * *',
+          scheduleInitiatingActor: Prisma.DbNull,
+          timezone: 'UTC',
+        },
+      ]);
       expect(warn).toHaveBeenCalled();
     });
 
     it('writes the binding on the direct path', async () => {
-      const { prisma, update } = createPrisma([buildStoredWorkflow('post')]);
+      const { prisma, workflows } = createPrisma([buildStoredWorkflow('post')]);
 
       await createServiceWithoutScheduler(prisma).updateScheduleFromAgentConfig(
         ORGANIZATION_ID,
@@ -310,15 +319,11 @@ describe('DefaultRecurringContentService', () => {
         { isSchedulerRequired: false, principal },
       );
 
-      expect(update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({ scheduleInitiatingActor: principal }),
-        }),
-      );
+      expect(workflows[0]?.scheduleInitiatingActor).toEqual(principal);
     });
 
     it('refuses a caller from another organization on the direct path', async () => {
-      const { prisma, update } = createPrisma([buildStoredWorkflow('post')]);
+      const { prisma, workflows } = createPrisma([buildStoredWorkflow('post')]);
 
       await expect(
         createServiceWithoutScheduler(prisma).updateScheduleFromAgentConfig(
@@ -331,11 +336,11 @@ describe('DefaultRecurringContentService', () => {
           },
         ),
       ).rejects.toThrow();
-      expect(update).not.toHaveBeenCalled();
+      expect(workflows).toEqual([buildStoredWorkflow('post')]);
     });
 
     it('fails when the scheduler is required and unavailable', async () => {
-      const { prisma, update } = createPrisma([buildStoredWorkflow('post')]);
+      const { prisma, workflows } = createPrisma([buildStoredWorkflow('post')]);
 
       await expect(
         createServiceWithoutScheduler(prisma).updateScheduleFromAgentConfig(
@@ -344,7 +349,7 @@ describe('DefaultRecurringContentService', () => {
           config,
         ),
       ).rejects.toThrow('Workflow scheduler service is unavailable');
-      expect(update).not.toHaveBeenCalled();
+      expect(workflows).toEqual([buildStoredWorkflow('post')]);
     });
   });
 });
