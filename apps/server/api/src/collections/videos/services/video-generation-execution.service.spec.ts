@@ -7,6 +7,7 @@ import type { StoredMediaFinalizationObserver } from '@api/endpoints/webhooks/we
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
 import { HEYGEN_SCHEMA_FIXTURES } from '@api/seeds/fixtures/heygen-rate-schemas';
+import { MEDIA_OFFER_REGISTRATIONS } from '@api/seeds/model-provider-offers.seed';
 import {
   BeatApiConfirmedFailureError,
   BeatApiSubmissionUncertainError,
@@ -481,6 +482,102 @@ describe('VideoGenerationExecutionService', () => {
       expect(quote.credits).toBe(296);
     },
   );
+  it('gives Replicate the original H3 frames and hold when fal has no credit', async () => {
+    const state = createHarness();
+    const row = MEDIA_OFFER_REGISTRATIONS.find(
+      (entry) => entry.endpoint === 'minimax/h3/image-to-video',
+    );
+    if (!row) throw new Error('Missing H3 image route');
+    const key = 'minimax/h3';
+    state.metadataService.prisma.modelProviderOffer.findFirst.mockImplementation(
+      async ({ where }) => ({
+        model: { pinnedProvider: null },
+        executionModel: {
+          provider: where.id,
+          endpoint: where.id === 'fal' ? row.endpoint : key,
+          reviewedProviderContractVersion: 'v1',
+          providerInputSchema: row.schema,
+        },
+      }),
+    );
+    const options = {
+      prompt: 'From dawn to dusk',
+      duration: 10,
+      resolution: '768P',
+    };
+    const promptParams = {
+      ...options,
+      first_frame_image: 'https://example.org/a.jpg',
+      last_frame_image: 'https://example.org/b.jpg',
+      ratio: 'adaptive',
+      reference_audio_urls: [],
+      reference_image_urls: [],
+      reference_video_urls: [],
+    };
+    const context = buildContext({
+      model: key,
+      promptParams,
+      request: {
+        creditsConfig: {
+          amount: 120,
+          reservationId: 'hold-1',
+          settlement: 'completion',
+          modelQuote: {
+            credits: 120,
+            quantities: { duration: 10, selectors: { resolution: '768P' } },
+            rateVersion: 'v1',
+            routedDispatch: {
+              offerId: 'fal',
+              executionModelKey: row.key,
+              endpoint: row.endpoint,
+              provider: 'fal',
+              fallback: {
+                offerId: 'replicate',
+                executionModelKey: key,
+                endpoint: key,
+                provider: 'replicate',
+                providerCostUsd: 0.8,
+                rateVersion: 'v1',
+              },
+            },
+          },
+        },
+      } as never,
+    });
+    const sent: unknown[] = [];
+    state.providerDispatchService.dispatch.mockImplementation(
+      async (params) => {
+        await params.onProviderSubmissionStarted();
+        sent.push([params.modelProvider, params.promptParams]);
+        if (params.modelProvider === 'fal')
+          throw new FalOutOfCreditError({ isCustomerKey: false });
+        return {
+          completion: 'polling',
+          externalId: 'accepted',
+          provider: 'replicate',
+        };
+      },
+    );
+    await state.service.execute(context);
+    expect(sent).toEqual([
+      [
+        'fal',
+        {
+          ...options,
+          image_url: promptParams.first_frame_image,
+          end_image_url: promptParams.last_frame_image,
+        },
+      ],
+      ['replicate', promptParams],
+    ]);
+    expect(context.request).toMatchObject({
+      creditsConfig: {
+        amount: 120,
+        modelQuote: { credits: 120 },
+        reservationId: 'hold-1',
+      },
+    });
+  });
   it('never sends a refused own-key video to the fallback on the platform account', async () => {
     const state = createHarness();
     const offer = (provider: string) => ({
