@@ -70,6 +70,9 @@ function build(
       },
       resolveBrandId: async () => 'brand-1',
       resolveCredentials: async () => [],
+      resolveTargetCategory: async () => 'TEXT',
+      withMediaKinds: async (_tx: unknown, _org: string, input: unknown) =>
+        input,
     } as never,
     { resolveForCredentials: async () => new Map() } as never,
     postGroupsService as never,

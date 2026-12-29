@@ -33,7 +33,10 @@ import {
   withSavedFollowUps,
 } from '@api/collections/post-groups/services/post-group-source-draft.util';
 import { admitAgentPost } from '@api/collections/posts/services/agent-post-limit.util';
-import { postCategoryForIngredientCategories } from '@api/collections/posts/services/channel-target-schedule-validation.util';
+import {
+  mediaKindForIngredientCategory,
+  postCategoryForIngredientCategories,
+} from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import {
   attachableMediaWhere,
   flattenPostIngredients,
@@ -113,7 +116,14 @@ export class PostGroupPersistenceService {
     tx: SchedulerTx,
     request: CreatePostGroupParams,
   ): Promise<IReleaseGroup> {
-    let params = request;
+    let params = {
+      ...request,
+      input: await this.withMediaKinds(
+        tx,
+        request.organizationId,
+        request.input,
+      ),
+    };
     const credentials = await this.resolveCredentials(
       tx,
       params.organizationId,
@@ -369,6 +379,36 @@ export class PostGroupPersistenceService {
   }
 
   /**
+   * The input with the kind of every media item set. A caller may leave it out:
+   * the Library asset says whether it is a picture or a video. Channel rules
+   * count only media with a kind, so a missing one read as no media (#11425).
+   */
+  async withMediaKinds<
+    T extends { media?: CreatePostGroupParams['input']['media'] },
+  >(
+    tx: SchedulerTx,
+    organizationId: string,
+    input: T,
+    edited?: { groupId: string },
+  ): Promise<T> {
+    if (!input.media?.some((item) => !item.kind)) return input;
+    const categories = new Map(
+      (
+        await this.readReleaseMedia(tx, organizationId, input.media, edited)
+      ).map(({ category, id }) => [id, category]),
+    );
+    return {
+      ...input,
+      media: input.media.map((item) => {
+        const kind =
+          item.kind ||
+          mediaKindForIngredientCategory(categories.get(item.assetId));
+        return kind ? { ...item, kind } : item;
+      }),
+    };
+  }
+
+  /**
    * Targets share the release media, so their Post category comes from the
    * linked ingredients' own categories. Left at the column default (TEXT), a
    * video target reads as an image to channel validation and publishers.
@@ -380,10 +420,28 @@ export class PostGroupPersistenceService {
     media: CreatePostGroupParams['input']['media'],
     edited?: { groupId: string },
   ): Promise<PostCategory> {
-    const ingredientIds = (media ?? []).map((item) => item.assetId);
-    if (ingredientIds.length === 0) {
+    if (!media?.length) {
       return PostCategory.TEXT;
     }
+    const ingredients = await this.readReleaseMedia(
+      tx,
+      organizationId,
+      media,
+      edited,
+    );
+    return postCategoryForIngredientCategories(
+      ingredients.map((ingredient) => ingredient.category),
+    );
+  }
+
+  /** The Library assets a release names; one it may not use is refused. */
+  private async readReleaseMedia(
+    tx: SchedulerTx,
+    organizationId: string,
+    media: NonNullable<CreatePostGroupParams['input']['media']>,
+    edited?: { groupId: string },
+  ): Promise<{ category: string; id: string }[]> {
+    const ingredientIds = media.map((item) => item.assetId);
     // tenant-scope-ignore: filtered by organizationId below; only the edited release may keep media deleted from the Library since
     const ingredients = await tx.ingredient.findMany({
       select: { category: true, id: true },
@@ -402,9 +460,7 @@ export class PostGroupPersistenceService {
         `Media ${foreign} not found or does not belong to your organization`,
       );
     }
-    return postCategoryForIngredientCategories(
-      ingredients.map((ingredient) => ingredient.category),
-    );
+    return ingredients;
   }
 
   async findByIdempotencyKey(

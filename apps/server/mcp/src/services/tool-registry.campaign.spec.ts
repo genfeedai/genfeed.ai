@@ -15,6 +15,7 @@ async function setup() {
       approvePostFollowUp: vi
         .fn()
         .mockResolvedValue({ id: 'follow-1', status: 'scheduled' }),
+      validateScheduledRelease: async () => null,
     },
     manageCampaign: vi.fn().mockResolvedValue({
       id: 'campaign-1',

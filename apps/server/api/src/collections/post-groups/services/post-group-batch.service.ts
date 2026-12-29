@@ -10,6 +10,7 @@ import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-m
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { ReleaseStatus } from '@genfeedai/contracts';
+import type { CreateReleaseGroupInput } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import {
   type IScheduledReleaseBatchChannel,
   type IScheduledReleaseBatchItemError,
@@ -301,7 +302,14 @@ export class PostGroupBatchService {
     const errors: IScheduledReleaseBatchItemError[] = [];
     for (const [index, release] of releases.entries()) {
       try {
-        await this.validateOne(organizationId, release, now);
+        assertReviewable(release);
+        const input = await this.validateOne(organizationId, release);
+        assertFutureTimes(
+          input,
+          this.contractService.resolveCreateStatus(input) ===
+            ReleaseStatus.DRAFT,
+          now,
+        );
       } catch (error) {
         errors.push({
           index,
@@ -310,6 +318,23 @@ export class PostGroupBatchService {
       }
     }
     return errors;
+  }
+
+  /**
+   * Why a release sent on its own would be refused, or null when it can be
+   * created. Creates nothing, so a person is never asked to confirm a release
+   * that cannot be created (#11425).
+   */
+  async validateRelease(
+    organizationId: string,
+    release: unknown,
+  ): Promise<string | null> {
+    try {
+      await this.validateOne(organizationId, release);
+      return null;
+    } catch (error) {
+      return this.failureMessage(error, 'validating a release');
+    }
   }
 
   /**
@@ -620,13 +645,16 @@ export class PostGroupBatchService {
     );
   }
 
+  /** The checks creation makes, for one release. Returns the parsed release. */
   private async validateOne(
     organizationId: string,
     release: unknown,
-    now: Date,
-  ): Promise<void> {
-    assertReviewable(release);
-    const input = this.contractService.parseCreateInput(release);
+  ): Promise<CreateReleaseGroupInput> {
+    const input = await this.persistenceService.withMediaKinds(
+      this.prisma,
+      organizationId,
+      this.contractService.parseCreateInput(release),
+    );
     assertReleaseLinksNotRepeated(input);
     const status = this.contractService.resolveCreateStatus(input);
     const isDraft = status === ReleaseStatus.DRAFT;
@@ -672,7 +700,13 @@ export class PostGroupBatchService {
         );
       }
     }
-    assertFutureTimes(input, isDraft, now);
+    // Refuses media this organization may not attach.
+    await this.persistenceService.resolveTargetCategory(
+      this.prisma,
+      organizationId,
+      input.media,
+    );
+    return input;
   }
 
   private failureMessage(error: unknown, action: string): string {

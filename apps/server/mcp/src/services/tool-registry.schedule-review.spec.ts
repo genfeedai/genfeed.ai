@@ -233,6 +233,9 @@ function build(cardApprovalProofs?: CardApprovalProofs) {
       previewScheduledReleaseBatch: vi.fn(async (releases: unknown[]) =>
         previewPosts(releases),
       ),
+      validateScheduledRelease: vi
+        .fn<(release: unknown) => Promise<string | null>>()
+        .mockResolvedValue(null),
       validateScheduledReleaseBatch: vi.fn().mockResolvedValue([]),
     },
   };
@@ -294,6 +297,28 @@ describe('ToolRegistryService — scheduling review card (#13003)', () => {
     expect(client.createScheduledRelease).not.toHaveBeenCalled();
     expect(client.confirmApproval).not.toHaveBeenCalled();
   });
+
+  it.each([undefined, true])(
+    'gives a release the API refuses the same answer with confirmed %s',
+    async (confirmed) => {
+      const { approvals, client, registry } = build(null);
+      const reason = 'instagram requires at least 1 media item';
+      client.scheduler.validateScheduledRelease.mockResolvedValue(reason);
+      client.createScheduledRelease.mockRejectedValue(
+        new McpUpstreamError(reason, { status: 400 }),
+      );
+
+      const result = await schedule(registry, {
+        ...(confirmed ? { confirmed } : {}),
+        release: linkedinRelease,
+      });
+
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent?.code).not.toBe('confirmation_required');
+      expect(JSON.stringify(result.content)).toContain(reason);
+      if (!confirmed) expect(approvals.size).toBe(0);
+    },
+  );
 
   it('shows the mandatory video review hold on the card and holds the post until approved', async () => {
     const { client, registry } = build(proofs());
