@@ -68,10 +68,6 @@ describe('customer execution visibility', () => {
       AND: [
         { OR: [authored, expect.any(Object), batch] },
         {
-          // Batch parents record no brand anywhere (`StartBatchWorkflowExecutionInput`
-          // has no `brandId`, and neither `inputValues` nor `metadata.batchExecution`
-          // carries one) — a brand-filtered query has no batch alternative and
-          // correctly excludes them; see the behavioral tests below.
           OR: [
             {
               workflow: {
@@ -84,6 +80,10 @@ describe('customer execution visibility', () => {
               result: { path: ['metadata', 'brandId'], equals: 'brand-1' },
               source: 'proactive',
             }),
+            {
+              ...batch,
+              result: { path: ['metadata', 'brandId'], equals: 'brand-1' },
+            },
           ],
         },
         { strategyId: 'agent-1' },
@@ -503,15 +503,26 @@ describe('batch execution visibility (behavioral, #5398)', () => {
     expect(isVisible(execution, 'org-1')).toBe(true);
   });
 
-  it('excludes a batch parent from a brand-filtered query — it has no brand to match', () => {
-    const where = buildCustomerExecutionWhere('org-1', { brandId: 'brand-1' });
-    expect(
-      evaluateFilter(
-        batchParentExecution() as unknown as Record<string, unknown>,
-        where as unknown as Record<string, unknown>,
-      ),
-    ).toBe(false);
-  });
+  it.each([
+    ['its own brand', 'brand-1', true],
+    ['another brand', 'brand-2', false],
+    ['no brand', undefined, false],
+  ])(
+    'shows a brand a batch run that records %s: %s -> %s',
+    (_name, recorded, shown) => {
+      const where = buildCustomerExecutionWhere('org-1', {
+        brandId: 'brand-1',
+      });
+      expect(
+        evaluateFilter(
+          batchParentExecution({
+            result: { metadata: recorded ? { brandId: recorded } : {} },
+          }) as unknown as Record<string, unknown>,
+          where as unknown as Record<string, unknown>,
+        ),
+      ).toBe(shown);
+    },
+  );
 
   it('still includes a brand-matching authored tenant workflow execution under brand filtering (regression)', () => {
     const where = buildCustomerExecutionWhere('org-1', { brandId: 'brand-1' });
@@ -564,11 +575,11 @@ describe('customer execution visibility by workflow id', () => {
     ).not.toContain('"workflow":');
   });
 
-  it('keeps the brand and strategy filters and drops the batch arm for a brand view', () => {
+  it('keeps the brand and strategy filters on every arm for a brand view', () => {
     const where = buildCustomerExecutionWhere(
       'org-1',
       { brandId: 'brand-1', strategyId: 'agent-1', workflowId: 'wf-1' },
-      { ...ids, batch: [] },
+      ids,
     );
     expect(where).toMatchObject({
       organizationId: 'org-1',
@@ -582,6 +593,10 @@ describe('customer execution visibility by workflow id', () => {
               result: { path: ['metadata', 'brandId'], equals: 'brand-1' },
               workflowId: { in: ['wf-agent'] },
             }),
+            {
+              result: { path: ['metadata', 'brandId'], equals: 'brand-1' },
+              workflowId: { in: ['wf-batch'] },
+            },
           ],
         },
         { strategyId: 'agent-1' },
@@ -632,6 +647,10 @@ describe('customer execution visibility by workflow id', () => {
       },
     });
     const batchExecution = batchParentExecution({ workflowId: 'wf-batch' });
+    const brandBatchExecution = batchParentExecution({
+      result: { metadata: { brandId: 'brand-1' } },
+      workflowId: 'wf-batch',
+    });
     const hiddenSystem = batchParentExecution({
       workflowId: 'wf-other-system',
       canonicalId: 'some.other.system.workflow',
@@ -646,6 +665,7 @@ describe('customer execution visibility by workflow id', () => {
       agentTurn('agent-1'),
       agentTurn(null),
       batchExecution,
+      brandBatchExecution,
       hiddenSystem,
     ];
 
@@ -658,9 +678,8 @@ describe('customer execution visibility by workflow id', () => {
       const viaIds = buildCustomerExecutionWhere('org-1', query, {
         ...ids,
         // The resolver only returns this fixture's non-brand workflow for
-        // unfiltered views, and never resolves batch workflows for a brand.
+        // unfiltered views.
         authored: 'brandId' in query ? [] : ids.authored,
-        batch: 'brandId' in query ? [] : ids.batch,
       });
       expect(
         rows.filter((row) => evaluateFilter(row as never, viaIds as never)),
@@ -705,7 +724,7 @@ describe('resolveCustomerExecutionWorkflowIds', () => {
     );
   });
 
-  it('scopes a brand view to that brand and skips the batch workflows', async () => {
+  it('scopes a brand view to that brand and keeps the shared batch workflow', async () => {
     const { findMany, prisma } = setup();
 
     const resolved = await resolveCustomerExecutionWorkflowIds(
@@ -716,7 +735,7 @@ describe('resolveCustomerExecutionWorkflowIds', () => {
       },
     );
 
-    expect(resolved.batch).toEqual([]);
+    expect(resolved.batch).toEqual(['wf-system']);
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
@@ -725,6 +744,5 @@ describe('resolveCustomerExecutionWorkflowIds', () => {
         }),
       }),
     );
-    expect(findMany).toHaveBeenCalledTimes(2);
   });
 });
