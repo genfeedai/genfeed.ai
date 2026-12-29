@@ -4,10 +4,7 @@ import {
   PostCategory,
   type PostVisibility,
 } from '@genfeedai/contracts';
-import {
-  resolveChannelTargetSettings,
-  withInstagramPlacement,
-} from '@genfeedai/contracts/api-types/contracts';
+import { resolveChannelTargetSettings } from '@genfeedai/contracts/api-types/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
 
@@ -152,14 +149,13 @@ export function getComposerTargetSettings(
     return {};
   }
 
-  const isSingleVideo =
+  const isReel =
     media.length === 1 && getPostCategoryForMedia(media) === PostCategory.VIDEO;
   return {
     targetSettings: {
-      ...resolveChannelTargetSettings(
-        platform,
-        withInstagramPlacement({}, isSingleVideo),
-      ),
+      ...resolveChannelTargetSettings(platform, {
+        placement: isReel ? 'reel' : 'feed',
+      }),
     },
   };
 }
