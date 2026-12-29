@@ -92,7 +92,7 @@ export function ClosableTabs({
 
   return (
     <div
-      className={cn('flex min-w-0 items-center gap-0.5', className)}
+      className={cn('flex min-w-0 items-center gap-1', className)}
       ref={(node) => {
         rowRef.current = node;
         if (typeof ref === 'function') {
@@ -112,7 +112,7 @@ export function ClosableTabs({
         className="sr-only"
         role="tablist"
       />
-      <div className="flex min-w-0 items-center overflow-x-auto [scrollbar-width:none]">
+      <div className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
         {items.map((item, index) => {
           const isActive = item.id === activeId;
 
@@ -134,7 +134,7 @@ export function ClosableTabs({
                   FOCUS_CLASS,
                   isActive
                     ? 'flex-1 pl-2 text-foreground'
-                    : 'w-7 justify-center text-muted-foreground hover:bg-hover hover:text-foreground',
+                    : 'w-8 justify-center text-muted-foreground hover:bg-hover hover:text-foreground',
                 )}
                 id={getClosableTabId(idPrefix, item.id)}
                 onClick={() => onSelect(item.id)}

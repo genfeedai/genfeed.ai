@@ -274,6 +274,22 @@ describe('RemotionRenderJobService', () => {
     ]);
   });
 
+  it('leaves no unhandled rejection while it removes the files of a failed render', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    renderError = new Error('renderer failed');
+
+    try {
+      await expect(createService().process(createJob())).rejects.toThrow(
+        'renderer failed',
+      );
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
   it('ends a render cancelled half way at once, without a retry', async () => {
     renderError = new EditorRenderCancelledError();
 

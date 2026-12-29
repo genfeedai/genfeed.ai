@@ -10,6 +10,7 @@ import {
   TargetExecutionState,
   TargetValidationState,
 } from '@genfeedai/contracts';
+import { withInstagramPlacement } from '@genfeedai/contracts/api-types/contracts/instagram-publishing.contract';
 import {
   displayedYouTubeAudience,
   isProviderDraftDelivered,
@@ -61,10 +62,18 @@ export function buildPostMedia(post: IPost): IReleaseMediaReference[] {
 /**
  * The target settings the preview validates. YouTube's required privacy can
  * live on the post's visibility alone (the composer stores it there), so it
- * is resolved the same way the YouTube settings panel shows it.
+ * is resolved the same way the YouTube settings panel shows it. An Instagram
+ * draft with no placement shows the one publishing gives it.
  */
 function buildPreviewSettings(post: IPost): Record<string, unknown> {
   const settings = post.targetSettings ?? {};
+  if (post.platform === Platform.INSTAGRAM) {
+    const media = buildPostMedia(post);
+    return withInstagramPlacement(
+      settings,
+      media.length === 1 && media[0]?.kind === 'video',
+    );
+  }
   if (post.platform !== Platform.YOUTUBE) {
     return settings;
   }

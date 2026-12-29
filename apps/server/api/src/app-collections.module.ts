@@ -135,7 +135,6 @@ import { WorkflowsModule } from '@api/collections/workflows/workflows.module';
 import { HookRemixModule } from '@api/endpoints/v1/hook-remix/hook-remix.module';
 import { MarketplaceCreditPurchaseModule } from '@api/marketplace-integration/marketplace-credit-purchase.module';
 import { MarketplaceIntegrationModule } from '@api/marketplace-integration/marketplace-integration.module';
-import { AdDialogueVerificationModule } from '@api/services/ad-dialogue-verification/ad-dialogue-verification.module';
 import { AgentThreadingModule } from '@api/services/agent-threading/agent-threading.module';
 import { GenerationJudgeModule } from '@api/services/generation-judge/generation-judge.module';
 import { StillBrandLayerModule } from '@api/services/still-brand-layer/still-brand-layer.module';
@@ -154,7 +153,6 @@ import { Module } from '@nestjs/common';
     AgentThreadTurnsModule,
     AgentTransfersModule,
     AgentTransferRollupModule,
-    AdDialogueVerificationModule,
     GenerationJudgeModule,
     StillBrandLayerModule,
     AgentMemoriesModule,
