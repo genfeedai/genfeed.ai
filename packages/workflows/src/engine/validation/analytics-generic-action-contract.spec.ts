@@ -48,7 +48,7 @@ describe('analytics.generic.discover output contract', () => {
   ])('accepts an item for %s', (_label, item) => {
     expect(() =>
       compile('analytics.generic.discover').validateOutput(
-        { items: [item] },
+        { continuations: [], items: [item] },
         PROVENANCE,
       ),
     ).not.toThrow();
@@ -58,7 +58,7 @@ describe('analytics.generic.discover output contract', () => {
     const { views: _views, ...withoutViews } = ITEM;
     expect(() =>
       compile('analytics.generic.discover').validateOutput(
-        { items: [withoutViews] },
+        { continuations: [], items: [withoutViews] },
         PROVENANCE,
       ),
     ).toThrow(/views/);

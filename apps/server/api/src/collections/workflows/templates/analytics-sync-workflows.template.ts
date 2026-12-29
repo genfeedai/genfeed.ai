@@ -37,6 +37,7 @@ export const ANALYTICS_COLLECTION_CHILD_WORKFLOW_IDS = {
   YOUTUBE: 'analytics.youtube.collect-item',
 } as const;
 
+const ANALYTICS_GENERIC_SYNC_WORKFLOW_ID = 'analytics-sync';
 const ANALYTICS_GENERIC_SYNC_ITEM_WORKFLOW_ID = 'analytics.generic.sync-item';
 
 function actionNode(
@@ -131,7 +132,7 @@ function collectionTemplate(params: {
 const GENERIC_ANALYTICS_SYNC_TEMPLATE: AnalyticsSyncWorkflowTemplate = {
   category: 'analytics',
   changeSummary:
-    'Split incremental-window resolution from analytics synchronization into action-backed workflow nodes.',
+    'Read more than 500 waiting records page by page, and honour the brand and date of a manual sync.',
   description: 'Six-hour per-organization incremental analytics sync.',
   edges: [
     {
@@ -147,10 +148,29 @@ const GENERIC_ANALYTICS_SYNC_TEMPLATE: AnalyticsSyncWorkflowTemplate = {
       target: 'sync-each-item',
       targetHandle: 'items',
     },
+    {
+      id: 'discovery-to-next-page',
+      source: 'discover-analytics',
+      sourceHandle: 'continuations',
+      target: 'sync-next-page',
+      targetHandle: 'items',
+    },
+    {
+      id: 'fanout-to-next-page',
+      source: 'sync-each-item',
+      target: 'sync-next-page',
+      targetHandle: 'previous',
+    },
   ],
   icon: 'refresh-cw',
-  id: 'analytics-sync',
+  id: ANALYTICS_GENERIC_SYNC_WORKFLOW_ID,
   inputVariables: [
+    {
+      key: 'continuation',
+      label: 'Window of the next page',
+      required: false,
+      type: 'json',
+    },
     {
       key: 'brandId',
       label: 'Brand ID',
@@ -178,7 +198,7 @@ const GENERIC_ANALYTICS_SYNC_TEMPLATE: AnalyticsSyncWorkflowTemplate = {
       'Resolve analytics window',
       0,
       {},
-      ['isYoutubeExcluded'],
+      ['brandId', 'continuation', 'isYoutubeExcluded', 'since'],
     ),
     actionNode(
       ANALYTICS_SYNC_ACTION_IDS.GENERIC_DISCOVER,
@@ -199,9 +219,22 @@ const GENERIC_ANALYTICS_SYNC_TEMPLATE: AnalyticsSyncWorkflowTemplate = {
         mode: 'scheduled',
       },
     ),
+    actionNode(
+      'workflow.for-each',
+      'sync-next-page',
+      'Sync the next page of records in a run of its own',
+      720,
+      {
+        childWorkflowId: ANALYTICS_GENERIC_SYNC_WORKFLOW_ID,
+        // A full page takes this long to start its records.
+        initialDelayMs: 25_000,
+        itemInputKey: 'continuation',
+        mode: 'scheduled',
+      },
+    ),
   ],
   schedule: '0 */6 * * *',
-  version: 3,
+  version: 4,
 };
 
 export const ANALYTICS_SYNC_WORKFLOW_TEMPLATES = [
