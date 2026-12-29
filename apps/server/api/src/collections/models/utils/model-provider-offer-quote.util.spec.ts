@@ -612,7 +612,7 @@ describe('Seedream 5.5 routing to Fliq', () => {
 
     expect(quote?.routedDispatch).toMatchObject({
       endpoint: FLIQ,
-      fallback: { provider: 'fal', providerCostUsd: 0.0405 },
+      fallback: { provider: 'fal', providerCostUsd: 0.0525 },
       provider: 'fliq',
     });
     expect(quote?.preparedProviderInput).toEqual({

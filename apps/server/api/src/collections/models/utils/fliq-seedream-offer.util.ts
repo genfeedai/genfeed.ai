@@ -18,8 +18,8 @@ const RATIO_TOLERANCE = 0.02;
 
 /**
  * Fliq's size tiers and the largest request each one serves. Fliq charges $0.02
- * at 1K and 1.5K and $0.035 at 2K; fal charges $0.03 up to 2.61 megapixels and
- * $0.0405 above, so Fliq is cheaper in every tier.
+ * at 1K and 1.5K and $0.035 at 2K; fal charges $0.03 up to 2.60 megapixels and
+ * $0.0525 up to 4.62, so Fliq is cheaper in every tier.
  */
 const TIERS = [
   { resolution: '1K', side: 1024, maxPixels: 1_200_000 },

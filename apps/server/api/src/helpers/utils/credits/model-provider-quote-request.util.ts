@@ -15,6 +15,10 @@ import {
   seedanceFalExtraFrames,
 } from '@api/helpers/utils/credits/seedance-fal-quote.util';
 import {
+  isSeedream55FalUrl,
+  seedream55FalResolution,
+} from '@api/helpers/utils/credits/seedream-fal-quote.util';
+import {
   isFlux2KleinOutputMegapixels,
   MODEL_KEYS,
 } from '@genfeedai/contracts/constants';
@@ -109,6 +113,15 @@ export function normalizeModelProviderQuoteRequest(
         quantities[key] = number;
     }
   }
+  // The size sent sets the price, whatever resolution the caller named.
+  if (
+    selectorKeys.has('resolution') &&
+    isSeedream55FalUrl(profile.reviewedPricing?.sourceUrl)
+  )
+    quantities.selectors = {
+      ...quantities.selectors,
+      resolution: seedream55FalResolution({ ...quantities, providerInput }),
+    };
   // Replicate (MiniMax H3) and fal (Muse Video 2 continue/video-to-video) bill
   // input video seconds alongside output seconds. Dispatch supplies measured
   // seconds; a request without any video input bills none, and a request with
