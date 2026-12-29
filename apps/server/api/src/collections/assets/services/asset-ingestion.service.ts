@@ -161,11 +161,6 @@ export class AssetIngestionService {
         organizationId,
         isBrandSlotUpload,
       );
-      await this.replaceOrganizationLogo(
-        assetData.id,
-        uploadDto,
-        entityData.parentId,
-      );
 
       const brandParentId =
         uploadDto.parentType === AssetParent.BRAND &&
@@ -210,38 +205,10 @@ export class AssetIngestionService {
   }
 
   /**
-   * One logo per organization: the new upload replaces the previous one, once
-   * its file is stored, so a failed upload keeps the logo there was.
-   */
-  private async replaceOrganizationLogo(
-    assetId: string,
-    uploadDto: CreateAssetDto,
-    parentId: string | undefined,
-  ): Promise<void> {
-    if (
-      uploadDto.category !== AssetCategory.LOGO ||
-      !parentId ||
-      uploadDto.parentType !== AssetParent.ORGANIZATION
-    ) {
-      return;
-    }
-    await this.assetsService.patchAll(
-      {
-        category: AssetCategory.LOGO,
-        id: { not: assetId },
-        parentOrgId: parentId,
-        parentType: AssetParent.ORGANIZATION,
-      },
-      { isDeleted: true },
-    );
-    await this.cacheService.invalidateByTags(['organizations']);
-  }
-
-  /**
    * Store the uploaded file for a new asset. When the upload fails the new row
    * is removed, so the slot keeps its current image. Once stored, a brand logo
    * or banner replaces only the kit slot it fills: a brand keeps one live
-   * asset per logo variant or platform slot.
+   * asset per logo variant or platform slot. An organization keeps one logo.
    */
   private async storeUploadInSlot(
     assetId: string,
@@ -295,6 +262,21 @@ export class AssetIngestionService {
         },
         { isDeleted: true },
       );
+    } else if (
+      uploadDto.category === AssetCategory.LOGO &&
+      parentId &&
+      uploadDto.parentType === AssetParent.ORGANIZATION
+    ) {
+      await this.assetsService.patchAll(
+        {
+          category: AssetCategory.LOGO,
+          id: { not: assetId },
+          parentOrgId: parentId,
+          parentType: AssetParent.ORGANIZATION,
+        },
+        { isDeleted: true },
+      );
+      await this.cacheService.invalidateByTags(['organizations']);
     }
   }
 
