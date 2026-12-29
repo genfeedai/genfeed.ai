@@ -43,12 +43,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/bots/services/bots-livestream-delivery.service.spec.ts',
   'apps/server/api/src/collections/brands/services/brand-from-url.service.spec.ts',
   'apps/server/api/src/collections/brands/services/brand-relocation.service.spec.ts',
-  'apps/server/api/src/collections/clipper-projects/clipper-projects.service.spec.ts',
-  'apps/server/api/src/collections/clipper-projects/services/clipper-analysis-workflow.service.spec.ts',
-  'apps/server/api/src/collections/clipper-projects/services/clipper-continuity-workflow.service.spec.ts',
-  'apps/server/api/src/collections/clipper-projects/services/clipper-factory-workflow.service.spec.ts',
-  'apps/server/api/src/collections/clipper-projects/services/clipper-library-link.service.spec.ts',
-  'apps/server/api/src/collections/clipper-projects/services/clipper-project-ingestion.service.spec.ts',
   // keep: The effects are the behaviour: which media stage is queued next and what is persisted on the clip.
   'apps/server/api/src/collections/clipper-projects/services/raw-cut-clip-completion.service.spec.ts',
   'apps/server/api/src/collections/content-learning/services/learning-experiment-evidence.service.spec.ts',
