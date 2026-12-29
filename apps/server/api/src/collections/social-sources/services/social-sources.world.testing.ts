@@ -14,7 +14,10 @@ import {
   createInMemoryTables,
   type Row,
 } from '@api/shared/testing/in-memory-tables';
-import { SocialSourcePlatform } from '@genfeedai/contracts';
+import {
+  type SocialPostUrlReference,
+  SocialSourcePlatform,
+} from '@genfeedai/contracts';
 import type { SocialSourceHistoryImportWorkflowInput } from '@genfeedai/contracts/interfaces';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -35,9 +38,14 @@ type RunArgs = ConstructorParameters<
  */
 export function createSocialSourcesWorld() {
   const tables = createInMemoryTables({
-    defaults: { socialSource: { isActive: true, metadata: {} } },
+    defaults: {
+      socialSource: { isActive: true, metadata: {}, sourceType: 'account' },
+    },
     relations: {
       member: { user: { from: 'userId', table: 'user', to: 'id' } },
+      sourcePost: {
+        source: { from: 'sourceId', table: 'socialSource', to: 'id' },
+      },
     },
     unique: {
       socialSource: {
@@ -71,19 +79,32 @@ export function createSocialSourcesWorld() {
     username: null,
   });
   const world = {
-    /** What the platform answers the next timeline reads with. */
+    /** What the platform answers the next reads with; throw to refuse them. */
     collect: async (): Promise<Partial<CollectedSourcePost>[]> => [],
     jobs: new Map<string, Job>(),
     /** Runs before each query; throw to make it fail. */
     onQuery: (_statement: string): void => {},
-    /** Every timeline read a platform was asked for. */
+    /** The name X shows for a list, or null for a list it hides. */
+    listName: 'Founders' as string | null,
+    /** The collector that serves accounts and posts. */
+    provider: 'brand-oauth',
+    /** Every read a platform was asked for. */
     reads: [] as {
       context: SourceCollectContext;
       handle: string;
+      kind: 'list' | 'post' | 'search' | 'timeline';
       platform: string;
     }[],
   };
-  const logger = createMockLogger();
+  const faults = { error: [] as string[], warn: [] as string[] };
+  const logger = createMockLogger({
+    error: (message: string) => {
+      faults.error.push(message);
+    },
+    warn: (message: string) => {
+      faults.warn.push(message);
+    },
+  });
   const prisma = asPrismaService(
     createInMemoryPrisma(tables, {
       methods: { $executeRaw: async () => 0 },
@@ -125,25 +146,50 @@ export function createSocialSourcesWorld() {
     {} as unknown as QueueArgs[6],
   );
 
+  const read = async (
+    kind: (typeof world.reads)[number]['kind'],
+    platform: string,
+    handle: string,
+    context: SourceCollectContext,
+  ) => {
+    world.reads.push({ context, handle, kind, platform });
+    const posts = await world.collect();
+    return { handle, platform, posts, provider: world.provider };
+  };
   const platforms = {
     canCollect: async () => true,
-    collectTimeline: async (
+    collectPost: (
+      { platform, postId }: SocialPostUrlReference,
+      context: SourceCollectContext,
+    ) => read('post', platform, postId, context),
+    collectTimeline: (
       platform: string,
       handle: string,
       context: SourceCollectContext,
-    ) => {
-      world.reads.push({ context, handle, platform });
-      const posts = await world.collect();
-      return { handle, platform, posts, provider: 'brand-oauth' };
+    ) => read('timeline', platform, handle, context),
+    get name() {
+      return world.provider;
     },
-    name: 'brand-oauth',
     platforms: Object.values(SocialSourcePlatform),
+  };
+  const lists = {
+    canCollect: async () => true,
+    collectList: (listId: string, context: SourceCollectContext) =>
+      read('list', SocialSourcePlatform.TWITTER, listId, context),
+    name: 'app-bearer',
+    platforms: [],
+    resolveListName: async () => world.listName,
+  };
+  const searches = {
+    name: 'brand-oauth',
+    search: (phrase: string, context: SourceCollectContext) =>
+      read('search', SocialSourcePlatform.THREADS, phrase, context),
   };
   const noPlatform = { platforms: [] };
   const collector = new SourceCollectorService(
     logger,
     platforms as unknown as CollectorArgs[1],
-    noPlatform as unknown as CollectorArgs[2],
+    lists as unknown as CollectorArgs[2],
     noPlatform as unknown as CollectorArgs[3],
     noPlatform as unknown as CollectorArgs[4],
     noPlatform as unknown as CollectorArgs[5],
@@ -151,7 +197,7 @@ export function createSocialSourcesWorld() {
     noPlatform as unknown as CollectorArgs[7],
     noPlatform as unknown as CollectorArgs[8],
     noPlatform as unknown as CollectorArgs[9],
-    noPlatform as unknown as CollectorArgs[10],
+    searches as unknown as CollectorArgs[10],
   );
   const posts = new SourcePostsService(
     prisma,
@@ -186,6 +232,8 @@ export function createSocialSourcesWorld() {
 
   return Object.assign(world, {
     credential,
+    /** Messages logged as an error or a warning. */
+    faults,
     imports,
     /** Runs the queued import of a source, as a worker would. */
     runImport: async (sourceId: unknown) => {
@@ -201,6 +249,7 @@ export function createSocialSourcesWorld() {
         throw error;
       }
     },
+    sources,
     store: (table: string, row: Row) =>
       tables.insert(table, {
         brandId: 'brand-1',
