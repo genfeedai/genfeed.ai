@@ -807,9 +807,9 @@ export const CURATED_MEDIA_MODELS = [
     providerCostUsd: 0.09,
   },
   /**
-   * Seedream 5.5 text-to-image on fal — $0.03/img up to 2.61 MP, $0.0405/img
-   * above (fal llms.txt, read 2026-11-21). Seeded at the 2K rate, which is
-   * fal's default `auto_2K`, so 2K runs are never undercharged. Prompt only:
+   * Seedream 5.5 text-to-image on fal: $0.03 per image up to 2.60 MP, $0.0525
+   * up to 4.62 MP and $0.1185 up to 8.29 MP (fal, read 2026-12-29). The rate
+   * sheet prices each size; this row shows 2K, fal's default. Prompt only:
    * Seedream 5 Pro stays for reference-image work.
    */
   {
@@ -819,7 +819,7 @@ export const CURATED_MEDIA_MODELS = [
     qualityTier: QualityTier.HIGH,
     speedTier: SpeedTier.MEDIUM,
     description:
-      'ByteDance Seedream 5.5 via fal — text-to-image up to 4.6 MP, rates above Seedream 5 Pro at less than half the price. No reference images.',
+      'ByteDance Seedream 5.5 via fal — text-to-image up to 8.29 MP, rates above Seedream 5 Pro for less. No reference images.',
     endpoint: 'bytedance/seedream/v5.5/text-to-image',
     isDefault: false,
     isHighlighted: true,
@@ -830,7 +830,7 @@ export const CURATED_MEDIA_MODELS = [
       name: 'seedream/v5.5/text-to-image',
       owner: 'bytedance',
     },
-    providerCostUsd: 0.0405,
+    providerCostUsd: 0.0525,
   },
   {
     category: ModelCategory.IMAGE,

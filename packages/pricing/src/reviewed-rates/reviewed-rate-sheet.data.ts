@@ -1220,20 +1220,32 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-11-21T09:00:00.000Z',
   },
   {
-    // fal bills $0.03 per image up to 2,610,000 pixels and $0.0405 above. One
-    // rate at the upper band, so a 1K request is quoted slightly high, never low.
+    // Per image by size: up to 2,601,123, 4,624,220 and 8,294,400 pixels. The
+    // quote picks the step from the size it sends (seedream-fal-quote.util.ts).
     endpoint: 'bytedance/seedream/v5.5/text-to-image',
     provider: 'fal',
     rates: [
       {
         component: 'output',
         unit: 'output',
-        unitPriceUsd: 0.0405,
-        when: {},
+        unitPriceUsd: 0.03,
+        when: { resolution: '1.5K' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.0525,
+        when: { resolution: '2K' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.1185,
+        when: { resolution: '4K' },
       },
     ],
     sourceUrl: 'https://fal.ai/models/bytedance/seedream/v5.5/text-to-image',
-    verifiedAt: '2026-11-21T09:00:00.000Z',
+    verifiedAt: '2026-12-29T09:00:00.000Z',
   },
   {
     // Per image by size tier. The offer adapter picks the tier it sends.
