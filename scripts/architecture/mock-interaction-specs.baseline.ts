@@ -33,14 +33,10 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   // keep: The analytics event is the behaviour: which event is emitted, and when.
   'apps/web/src/lib/analytics/workflow-run-tracker.test.ts',
   'apps/web/src/lib/api/workflows.test.ts',
-  'apps/docs/tests/posthog-client.test.ts',
-  'apps/extension/tests/background-action-routing.test.ts',
-  'apps/extension/tests/content-publication-lifecycle.test.ts',
   // keep: The analytics event is the behaviour: which event is emitted, and when.
   'apps/extension/tests/error-tracking.service.test.ts',
   // keep: The logger's output is the behaviour: what reaches the console and Sentry, with which tags and fingerprint.
   'apps/extension/tests/logger.util.test.ts',
-  'apps/extension/tests/reply-media.test.ts',
   'apps/server/api/src/analytics/services/analytics-social-collection.service.spec.ts',
   'apps/server/api/src/analytics/services/analytics-twitter-collection.service.spec.ts',
   'apps/server/api/src/auth/better-auth/better-auth-rate-limit.util.spec.ts',
@@ -174,18 +170,12 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/workers/src/services/thread-comment-delivery.service.spec.ts',
   // keep: Initialization order is the behaviour: the SDK loads after idle and held errors are replayed to it.
   'apps/marketing/src/sentry/deferred-sentry.test.ts',
-  'packages/agent/src/components/AgentFullPage.spec.tsx',
-  'packages/agent/src/components/AgentWorkObjects.spec.tsx',
-  'packages/agent/src/components/agent-cli-terminal.desktop-transport.spec.ts',
-  'packages/agent/src/components/agent-cli-terminal.helpers.spec.ts',
-  'packages/agent/src/hooks/agent-chat-container.ui-actions.spec.ts',
   // keep: Each stream event's contract is the store action and timer it triggers; the handlers return nothing.
   'packages/agent/src/hooks/agent-chat-stream.completion.spec.ts',
   // keep: Each stream event's contract is the store action and timer it triggers; the handlers return nothing.
   'packages/agent/src/hooks/agent-chat-stream.restore.spec.ts',
   // keep: Each stream event's contract is the store action and timer it triggers; the handlers return nothing.
   'packages/agent/src/hooks/agent-chat-stream.subscriptions.spec.ts',
-  'packages/agent/src/hooks/use-agent-thread-status-push.spec.tsx',
   'packages/cli/tests/api/api-keys.test.ts',
   'packages/cli/tests/api/threads.test.ts',
   // keep: The CLI command's output is its calls: the API operation requested and what is printed.
@@ -208,14 +198,12 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/web/src/features/posts/hooks/use-post-detail/use-post-detail-media.test.ts',
   'apps/web/src/features/posts/hooks/use-post-detail/use-post-detail-thread.test.ts',
   'apps/web/src/hooks/prompt-bar/use-prompt-bar-sync/use-prompt-bar-sync.test.ts',
-  'packages/hooks/ui/ingredient/use-enhance-upscale/use-enhance-upscale.test.ts',
   // keep: The hook returns no data; each action's contract is the service call it issues (patch status, upscale, clone, extend admission).
   'packages/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions.test.ts',
   'apps/web/src/features/ingredients/hooks/use-ingredient-metadata/use-ingredient-metadata.test.ts',
   // keep: The update is the PATCH it sends through executeWithLoading (url, payload, messages).
   'apps/web/src/features/ingredients/hooks/use-ingredient-sharing/use-ingredient-sharing.test.ts',
   'apps/web/src/hooks/ui/use-crud-modal/use-crud-modal.test.ts',
-  'packages/hooks/ui/use-storyboard-entry/use-storyboard-entry.test.ts',
   // keep: The callback is the hook's output: when it runs is the whole behaviour.
   'packages/hooks/ui/use-visible-polling/use-visible-polling.test.ts',
   // keep: The callback is the hook's output: when it runs is the whole behaviour.
@@ -231,7 +219,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'packages/libs/websockets/websockets.gateway.spec.ts',
   // keep: Wire contract: the room and event payload published for each status.
   'packages/libs/websockets/websockets.service.spec.ts',
-  'packages/services/content/release-groups.service.test.ts',
   // keep: The logger's output is the behaviour: what reaches the console and Sentry, with which tags and fingerprint.
   'packages/services/core/logger.service.test.ts',
   'packages/storage/src/local-storage.provider.spec.ts',
