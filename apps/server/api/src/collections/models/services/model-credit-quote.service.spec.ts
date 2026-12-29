@@ -3,6 +3,7 @@ import { projectModelBillablePricingProfile } from '@api/collections/models/util
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { modelBillableQuoteSnapshotSchema } from '@api/helpers/utils/credits/model-billable-quote.schema';
 import { ReplicateVideoBuilder } from '@api/services/prompt-builder/builders/replicate/replicate-video.builder';
+import { createApprovedRates } from '@api/shared/testing/approved-rates.fixture';
 import { ModelCategory } from '@genfeedai/contracts';
 import {
   MODEL_KEYS,
@@ -12,7 +13,11 @@ import { ServiceUnavailableException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('ModelCreditQuoteService', () => {
-  const modelsService = { findBillablePricingProfile: vi.fn() };
+  const approvedRates: Parameters<typeof createApprovedRates>[0] = {};
+  const modelsService = {
+    findBillablePricingProfile: vi.fn(),
+    prisma: createApprovedRates(approvedRates),
+  };
   const service = new ModelCreditQuoteService(modelsService as never);
   beforeEach(() =>
     modelsService.findBillablePricingProfile.mockResolvedValue(
@@ -35,6 +40,7 @@ describe('ModelCreditQuoteService', () => {
       const service = new ModelCreditQuoteService(
         {
           prisma: {
+            ...createApprovedRates(),
             ingredient: { findFirst },
             asset: { findFirst: findAsset },
           },
@@ -523,10 +529,23 @@ describe('ModelCreditQuoteService', () => {
     });
   });
 
-  it('prices a model the platform dispatches from its reviewed rate, even when the catalog has it off', async () => {
-    modelsService.findBillablePricingProfile.mockResolvedValue(
-      billableProfile({ isActive: false, key: 'fal-ai/flux/dev' }),
-    );
+  it('prices a dispatched model from the rate approved in the registry, even when it is switched off there', async () => {
+    approvedRates['fal:fal-ai/flux/dev'] = { unitPriceUsd: 0.1 };
+    const quote = async () =>
+      (
+        await service.quoteDispatchedModel('fal', 'fal-ai/flux/dev', {
+          outputs: 1,
+          requests: 1,
+        })
+      ).credits;
+
+    await expect(quote()).resolves.toBe(15);
+    approvedRates['fal:fal-ai/flux/dev'] = { unitPriceUsd: 0.2 };
+    await expect(quote()).resolves.toBe(30);
+    delete approvedRates['fal:fal-ai/flux/dev'];
+  });
+
+  it('prices a dispatched model from the rate sheet while the registry has no approved rate', async () => {
     const size = { height: 1024, width: 1024 };
 
     const quote = await service.quoteDispatchedModel('fal', 'fal-ai/flux/dev', {

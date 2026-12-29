@@ -37,6 +37,7 @@ import type { LeonardoAIService } from '@api/services/integrations/leonardoai/se
 import type { ManagedInferenceRuntimeService } from '@api/services/integrations/managed-inference-runtime/managed-inference-runtime.service';
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
+import { createApprovedRates } from '@api/shared/testing/approved-rates.fixture';
 import { createStepChargeLedger } from '@api/shared/testing/step-charge-ledger.fixture';
 import { createMockLogger } from '@libs/logger/logger.mock';
 
@@ -55,6 +56,7 @@ const request = {
  * they reach a provider.
  */
 function setup({
+  approvedRates = {} as Parameters<typeof createApprovedRates>[0],
   balance = 100,
   dedicatedOrgs = ['org-1'],
   leonardoGenerationId = 'generation-1' as string | null,
@@ -119,6 +121,7 @@ function setup({
     new PollUntilService(logger),
     new ModelCreditQuoteService({
       findBillablePricingProfile: async () => null,
+      prisma: createApprovedRates(approvedRates),
     } as unknown as ModelsService),
     ledger.workCharge,
   );
@@ -213,6 +216,18 @@ describe('ManagedInferenceService', () => {
     expect(ledger.charges).toEqual([credits]);
     expect(ledger.balance()).toBe(100 - credits);
     expect(ledger.heldCredits()).toBe(0);
+  });
+
+  it('charges the new price once another rate is approved in the registry', async () => {
+    const approvedRates = { 'fal:fal-ai/flux/dev': { unitPriceUsd: 0.1 } };
+    const { ledger, service } = setup({ approvedRates });
+
+    await service.execute(falImage, request);
+    approvedRates['fal:fal-ai/flux/dev'] = { unitPriceUsd: 0.2 };
+    const { creditsDebited } = await service.execute(falImage, request);
+
+    expect(creditsDebited).toBe(30);
+    expect(ledger.charges).toEqual([15, 30]);
   });
 
   it('charges the model price, whatever amount the caller sends', async () => {
