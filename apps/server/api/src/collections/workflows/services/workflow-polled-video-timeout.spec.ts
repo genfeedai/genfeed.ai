@@ -24,9 +24,10 @@ const HOUR_MS = 60 * 60 * 1000;
 const PAST_WINDOW_MS = INGREDIENT_TIMEOUT_RECOVERY_WINDOW_MS + HOUR_MS;
 
 /** The sweep and the continuation store are real, over in-memory rows. */
-async function sweep(video: {
+function open(video: {
   ageMs: number;
   error: string | null;
+  isDeleted?: boolean;
   provider: string;
   status?: IngredientStatus;
 }) {
@@ -44,7 +45,7 @@ async function sweep(video: {
     createdAt: new Date(Date.now() - video.ageMs),
     generationError: video.error,
     id: 'output-1',
-    isDeleted: false,
+    isDeleted: video.isDeleted ?? false,
     organizationId: 'org-1',
     status: video.status ?? IngredientStatus.FAILED,
   });
@@ -60,18 +61,41 @@ async function sweep(video: {
     updatedAt: new Date(),
   });
   const logger = createMockLogger();
-  await new WorkflowFalOutputFinalizationService(
+  const finalization = new WorkflowFalOutputFinalizationService(
     prisma,
     new WorkflowNodeContinuationService(prisma, logger),
     {} as FilesClientService,
     {} as WebhooksService,
     {} as MetadataService,
     logger,
-  ).reconcile();
-  return prisma.workflowNodeContinuation.findFirst({
-    select: { error: true, status: true },
-    where: { id: 'continuation-1', organizationId: 'org-1' },
-  });
+  );
+  const step = () =>
+    prisma.workflowNodeContinuation.findFirst({
+      select: { error: true, status: true },
+      where: { id: 'continuation-1', organizationId: 'org-1' },
+    });
+  const setDeleted = (isDeleted: boolean) =>
+    prisma.ingredient.updateMany({
+      data: { isDeleted },
+      where: { id: 'output-1', organizationId: 'org-1' },
+    });
+  const output = () =>
+    prisma.ingredient.findFirst({
+      select: { generationError: true, isDeleted: true, status: true },
+      where: { id: 'output-1', organizationId: 'org-1' },
+    });
+  return {
+    output,
+    reconcile: () => finalization.reconcile(),
+    setDeleted,
+    step,
+  };
+}
+
+async function sweep(video: Parameters<typeof open>[0]) {
+  const run = open(video);
+  await run.reconcile();
+  return run.step();
 }
 
 describe.each(['beatapi', 'fal', 'fliq', 'heygen'])(
@@ -113,6 +137,64 @@ describe.each(['beatapi', 'fal', 'fliq', 'heygen'])(
       ).resolves.toEqual({
         error: GENERATION_CANCELLED_BY_USER,
         status: WorkflowNodeContinuationStatus.PROVIDER_FAILED,
+      });
+    });
+
+    it.each([
+      ['still processing', IngredientStatus.PROCESSING, null],
+      [
+        'timed out and still asked about',
+        IngredientStatus.FAILED,
+        INGREDIENT_PROCESSING_TIMEOUT_ERROR,
+      ],
+    ])(
+      'fails the step of a video deleted while %s',
+      async (_name, status, error) => {
+        await expect(
+          sweep({ ageMs: HOUR_MS, error, isDeleted: true, provider, status }),
+        ).resolves.toEqual({
+          error: GENERATION_CANCELLED_BY_USER,
+          status: WorkflowNodeContinuationStatus.PROVIDER_FAILED,
+        });
+      },
+    );
+
+    it('keeps a video cancelled when it is restored after its step ended', async () => {
+      const run = open({
+        ageMs: HOUR_MS,
+        error: null,
+        isDeleted: true,
+        provider,
+        status: IngredientStatus.PROCESSING,
+      });
+      await run.reconcile();
+      await run.setDeleted(false);
+      await run.reconcile();
+
+      await expect(run.output()).resolves.toEqual({
+        generationError: GENERATION_CANCELLED_BY_USER,
+        isDeleted: false,
+        status: IngredientStatus.FAILED,
+      });
+      await expect(run.step()).resolves.toMatchObject({
+        status: WorkflowNodeContinuationStatus.PROVIDER_FAILED,
+      });
+    });
+
+    it('keeps waiting for a video restored before its step was read', async () => {
+      const run = open({
+        ageMs: HOUR_MS,
+        error: null,
+        isDeleted: true,
+        provider,
+        status: IngredientStatus.PROCESSING,
+      });
+      await run.setDeleted(false);
+      await run.reconcile();
+
+      await expect(run.step()).resolves.toEqual({
+        error: null,
+        status: WorkflowNodeContinuationStatus.WAITING_PROVIDER,
       });
     });
 
