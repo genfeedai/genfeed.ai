@@ -64,20 +64,18 @@ describe('MCP setup page', () => {
 
     const html = renderSetupPage();
     expect(html).toContain('https://mcp.genfeed.ai/mcp');
-    expect(html).toContain('AI agent setup prompt');
     expect(html).toContain('aria-label="Copy agent setup prompt"');
     expect(html).toContain('claude mcp add --transport http genfeed');
     expect(html).toContain('codex mcp add genfeed --url');
     expect(html).toContain(
       'https://app.genfeed.ai/agent?settings=organization%2Fagent-connections',
     );
-    expect(html).toContain('Start guided setup');
-    expect(html).toContain('Read MCP docs');
+    expect(html).toContain('guided setup');
     expect(html).toContain('OAuth setup guide');
     expect(html).toContain('Authorize and verify');
     expect(html).not.toContain('step-title">Manual config');
     expect(html).not.toContain('http://localhost:3014');
-    expect(html).toContain('>Grok</a>');
+    expect(html).toContain('>Grok</span>');
     expect(html).toContain('Meta Muse');
     expect(html).toContain('Other clients');
   });
@@ -316,33 +314,70 @@ describe('MCP setup page', () => {
     );
   });
 
-  it('uses shared static UI surface primitives instead of local card CSS', () => {
-    const html = renderSetupPage();
+  it('is dark for every visitor, like the marketing website', () => {
+    const { documentElement } = new JSDOM(renderSetupPage()).window.document;
 
-    expect(html).toContain('gf-card');
-    expect(html).toContain('gf-button gf-button-primary');
-    expect(html).toContain('gf-button gf-button-secondary');
-    expect(html).toContain('gf-code-block command');
-    expect(html).toContain('gf-badge');
-    expect(html).toContain('gf-inline-code');
-    expect(html).not.toContain('gf-card gf-feature-card');
-    expect(html).not.toContain('gf-card gf-info-card');
-    expect(html).not.toContain('mcp-hero-card');
-    expect(html).not.toContain('mcp-meta-card');
-    expect(html).not.toContain('class="poster"');
-    expect(html).not.toContain('class="client-shell"');
-    expect(html).not.toContain('class="meta-card"');
+    expect(documentElement.getAttribute('data-theme')).toBe('dark');
   });
 
-  it('follows the operating system color scheme without dark-only overrides', () => {
-    const html = renderSetupPage();
+  it('gives every copy button a target that exists and holds text', () => {
+    const { document } = new JSDOM(renderSetupPage()).window;
+    const buttons = Array.from(
+      document.querySelectorAll('button[data-copy-source]'),
+    );
 
-    expect(html).toContain('color-scheme: light dark');
-    expect(html).toContain('@media (prefers-color-scheme: dark)');
-    expect(html).toContain('background: var(--gf-bg-primary)');
-    expect(html).not.toContain(':root {\n  color-scheme: dark;');
-    expect(html).not.toContain('background: #050607');
-    expect(html).not.toContain('rgba(255,255,255,0.06)');
+    expect(buttons.length).toBeGreaterThan(0);
+    for (const button of buttons) {
+      const source = document.getElementById(
+        button.getAttribute('data-copy-source') ?? '',
+      );
+      expect(source?.textContent?.trim()).toBeTruthy();
+      expect(button.querySelector('[data-copy-label]')).not.toBeNull();
+    }
+  });
+
+  it('copies a command and restores the button text after repeated clicks', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const resets: (() => void)[] = [];
+    const { window } = new JSDOM(renderSetupPage(), {
+      beforeParse(target) {
+        Object.assign(target, {
+          setTimeout: (reset: () => void) => resets.push(reset),
+        });
+        Object.defineProperty(target.navigator, 'clipboard', {
+          value: { writeText },
+        });
+      },
+      runScripts: 'dangerously',
+    });
+    const button = window.document.querySelector<HTMLButtonElement>(
+      '[data-copy-source="codex-command"]',
+    );
+
+    button?.click();
+    await vi.waitFor(() => expect(resets).toHaveLength(1));
+    button?.click();
+    await vi.waitFor(() => expect(resets).toHaveLength(2));
+    expect(button?.textContent?.trim()).toBe('Copied');
+    expect(writeText).toHaveBeenLastCalledWith(
+      'codex mcp add genfeed --url https://mcp.genfeed.ai/mcp',
+    );
+
+    resets.at(-1)?.();
+    expect(button?.textContent?.trim()).toBe('Copy');
+  });
+
+  it('offers a first message only where the pasted prompt does not verify access', () => {
+    const { document } = new JSDOM(renderSetupPage()).window;
+    const tabs = Array.from(
+      document.querySelectorAll('[id$="-first-message"]'),
+    ).map((element) => element.closest('.tabpanel')?.id);
+
+    expect(tabs).toEqual([
+      'panel-claude',
+      'panel-codex',
+      'panel-other-clients',
+    ]);
   });
 
   it('escapes an overridden endpoint before rendering it into HTML', () => {

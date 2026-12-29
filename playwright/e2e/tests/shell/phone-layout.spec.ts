@@ -42,13 +42,13 @@ test.describe('Shell — phone layout', () => {
   test('opens a page with its tab in view', async ({ adminPage: page }) => {
     await assertRouteRenders(
       page,
-      `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/org-1/settings`,
+      `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/org-1/community`,
     );
 
     const tab = page
       .getByTestId('page-header')
       .locator('a[aria-current="page"]');
-    await expect(tab).toHaveText('Settings');
+    await expect(tab).toHaveText('Community');
     await expect(tab).toBeInViewport({ ratio: 1 });
   });
 
