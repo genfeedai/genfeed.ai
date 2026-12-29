@@ -294,6 +294,8 @@ export class AgentSourceIngestService {
         generationError: null,
         generationStage: null,
         storagePurgedAt: null,
+        // The purge deletes the thumbnail with the other files.
+        thumbnailKey: null,
       },
     });
     return revived.count === 1;

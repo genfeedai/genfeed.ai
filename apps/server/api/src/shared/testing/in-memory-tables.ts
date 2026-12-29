@@ -466,10 +466,15 @@ export function createInMemoryTables({
     log: UndoLog,
   ): void => {
     const name = relation.table;
+    const change = (other: Row, data: Row): void => {
+      write(other, data, log);
+      writeComputed(name, other, log);
+      assertUnique(name, other);
+    };
     if (!relation.isMany && isRow(nested.update)) {
       const [known] = joined(relation, row);
       if (!known) throw recordNotFound(name);
-      write(known, nested.update, log);
+      change(known, nested.update);
       return;
     }
     const { createMany, deleteMany, updateMany, upsert, ...others } = nested;
@@ -488,10 +493,10 @@ export function createInMemoryTables({
       });
     }
     for (const { data, where } of [updateMany ?? []].flat() as Row[])
-      for (const other of related(where)) write(other, data as Row, log);
+      for (const other of related(where)) change(other, data as Row);
     for (const { create, update, where } of [upsert ?? []].flat() as Row[]) {
       const [known] = related(where);
-      if (known) write(known, update as Row, log);
+      if (known) change(known, update as Row);
       else
         insert(
           name,
@@ -635,7 +640,7 @@ export function createInMemoryTables({
       upsert: async (args: Row) => {
         const [known] = find({ where: args.where });
         if (known) update([known], args.update as Row);
-        const row = known ?? insert(name, args.create as Row, log);
+        const row = known ?? insertAll({ data: args.create })[0];
         return project(name, row, args);
       },
     };

@@ -601,6 +601,7 @@ describe('AgentSourceIngestService', () => {
           isDeleted: true,
           status,
           storagePurgedAt: new Date(Date.now() - 11 * MINUTE),
+          thumbnailKey: 'ingredients/thumbnails/cshared',
         });
         world.storage.clear();
         let duringDownload: Row = {};
@@ -620,6 +621,7 @@ describe('AgentSourceIngestService', () => {
           isDeleted: false,
           status: 'UPLOADED',
           storagePurgedAt: null,
+          thumbnailKey: null,
         });
         expect([...world.storage.keys()]).toEqual([world.only().s3Key]);
         expect(world.tables.table('metadata')).toHaveLength(1);
