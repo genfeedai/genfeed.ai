@@ -1,202 +1,147 @@
-import {
-  reconcilePlatformSeedMarker,
-  reconcileSeededWorkflowBeforeScheduledRun,
-} from '@api/collections/workflows/services/workflow-platform-seed-reconcile.util';
+import { reconcileSeededWorkflowBeforeScheduledRun } from '@api/collections/workflows/services/workflow-platform-seed-reconcile.util';
 import { ANALYTICS_SYNC_WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/analytics-sync-workflows.template';
 import { CONTENT_LEARNING_WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/content-learning-workflows.template';
 import {
   getPlatformSeedContentHash,
   isPlatformScheduledTemplate,
 } from '@api/collections/workflows/utils/workflow-platform-seed.util';
-import { Prisma } from '@genfeedai/prisma';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  createInMemoryPrisma,
+  createInMemoryTables,
+  type Row,
+} from '@api/shared/testing/in-memory-tables';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
+
+vi.unmock('@genfeedai/prisma');
+
+// What the cron path does with the outcome is in workflow-scheduler.service.spec.ts.
 
 const template = ANALYTICS_SYNC_WORKFLOW_TEMPLATES[0];
-const canonicalHash = getPlatformSeedContentHash(template) as string;
-const updatedAt = new Date('2026-10-01T00:00:00Z');
+const canonicalHash = getPlatformSeedContentHash(template);
 
-function row(overrides: Record<string, unknown> = {}) {
-  return {
+function createWorld(values: Row = {}) {
+  const tables = createInMemoryTables({
+    relations: {
+      workflow: {
+        currentVersion: {
+          from: 'currentVersionId',
+          table: 'workflowVersion',
+          to: 'id',
+        },
+      },
+    },
+    unique: { workflow: ['organizationId', 'platformSeedKey'] },
+  });
+  /** What another writer or the database does just before a query. */
+  const events = new Map<string, () => void>();
+  const prisma = asPrismaService(
+    createInMemoryPrisma(tables, {
+      onQuery: (statement) => events.get(statement)?.(),
+    }) as object,
+  );
+  const logger = createMockLogger();
+  const warnings: unknown[] = [];
+  logger.warn = vi.fn((message: unknown) => {
+    warnings.push(message);
+  });
+
+  const organization = tables.insert('organization', {
+    id: 'org-1',
+    userId: 'owner-1',
+  });
+  const member = tables.insert('member', {
+    isActive: true,
+    organizationId: 'org-1',
+    userId: 'owner-1',
+  });
+  const version = tables.insert('workflowVersion', {
+    contentHash: canonicalHash,
+    id: 'version-1',
+  });
+  const seeded = {
     brandId: null,
-    currentVersion: { contentHash: canonicalHash },
     currentVersionId: 'version-1',
-    id: 'wf-1',
     isScheduleEnabled: true,
     metadata: { sourceTemplateId: template.id, sourceType: 'seeded-template' },
-    platformSeedKey: null,
-    templateInstantiationKey: null,
-    updatedAt,
-    userId: 'seed-user',
-    ...overrides,
-  };
-}
-
-function createDeps() {
-  const prisma = {
-    member: { findFirst: vi.fn() },
-    organization: { findFirst: vi.fn() },
-    workflow: { findMany: vi.fn(), updateMany: vi.fn() },
-  };
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
-  return {
-    deps: { logger: logger as never, prisma: prisma as never },
-    logger,
-    prisma,
-  };
-}
-
-describe('reconcilePlatformSeedMarker scoped to one row', () => {
-  const input = {
     organizationId: 'org-1',
-    template,
-    userId: 'seed-user',
+    platformSeedKey: null,
+    scheduleInitiatingActor: null,
+    sourceTemplateId: template.id,
+    templateInstantiationKey: null,
+    userId: 'owner-1',
   };
-  const { deps, logger, prisma } = createDeps();
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    prisma.workflow.updateMany.mockResolvedValue({ count: 1 });
+  const workflow = tables.insert('workflow', {
+    ...seeded,
+    id: 'wf-1',
+    ...values,
   });
+  /** Reconciles the row as the scheduler read it. */
+  const reconcile = () =>
+    reconcileSeededWorkflowBeforeScheduledRun({ logger, prisma }, {
+      ...structuredClone(workflow),
+      currentVersion: { contentHash: version.contentHash },
+    } as unknown as Parameters<
+      typeof reconcileSeededWorkflowBeforeScheduledRun
+    >[1]);
 
-  it('marks the named row when it is the oldest eligible one', async () => {
-    prisma.workflow.findMany.mockResolvedValue([
-      row({ id: 'wf-old' }),
-      row({ id: 'wf-dup' }),
-    ]);
+  return {
+    events,
+    insert: tables.insert,
+    member,
+    organization,
+    reconcile,
+    seeded,
+    version,
+    warnings,
+    workflow,
+  };
+}
 
-    await expect(
-      reconcilePlatformSeedMarker(deps, { ...input, onlyWorkflowId: 'wf-old' }),
-    ).resolves.toBe('marked');
-  });
-
-  it('leaves a newer duplicate unmarked and never marks the older row on its behalf', async () => {
-    prisma.workflow.findMany.mockResolvedValue([
-      row({ id: 'wf-old' }),
-      row({ id: 'wf-dup' }),
-    ]);
-
-    await expect(
-      reconcilePlatformSeedMarker(deps, { ...input, onlyWorkflowId: 'wf-dup' }),
-    ).resolves.toBe('no-canonical-row');
-    expect(prisma.workflow.updateMany).not.toHaveBeenCalled();
-  });
-
-  it('stays quiet for a row it does not mark', async () => {
-    prisma.workflow.findMany.mockResolvedValue([
-      row({ currentVersion: { contentHash: 'sha256:v1:edited' } }),
-    ]);
-
-    await reconcilePlatformSeedMarker(deps, {
-      ...input,
-      onlyWorkflowId: 'wf-1',
-    });
-
-    expect(logger.warn).not.toHaveBeenCalled();
-  });
-});
+const ownerActor = {
+  isApiKey: false,
+  organizationId: 'org-1',
+  scopes: [],
+  userId: 'owner-1',
+};
 
 describe('reconcileSeededWorkflowBeforeScheduledRun', () => {
-  const { deps, logger, prisma } = createDeps();
-  const ownerActor = {
-    isApiKey: false,
-    organizationId: 'org-1',
-    scopes: [],
-    userId: 'seed-user',
-  };
+  it.each([
+    ['tied to nobody', null],
+    ['tied to its owner', ownerActor],
+  ])(
+    'marks the seeded row of the owner and leaves the schedule switch alone, %s',
+    async (_how, scheduleInitiatingActor) => {
+      const world = createWorld({ scheduleInitiatingActor });
 
-  function scheduled(overrides: Record<string, unknown> = {}) {
-    return {
-      brandId: null,
-      currentVersion: { contentHash: canonicalHash },
-      id: 'wf-1',
-      metadata: {
-        sourceTemplateId: template.id,
-        sourceType: 'seeded-template',
-      },
-      organizationId: 'org-1',
-      platformSeedKey: null,
-      scheduleInitiatingActor: null,
-      templateInstantiationKey: null,
-      userId: 'seed-user',
-      ...overrides,
-    } as Parameters<typeof reconcileSeededWorkflowBeforeScheduledRun>[1];
-  }
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    prisma.organization.findFirst.mockResolvedValue({ id: 'org-1' });
-    prisma.member.findFirst.mockResolvedValue({ id: 'member-row-1' });
-    prisma.workflow.findMany.mockResolvedValue([row()]);
-    prisma.workflow.updateMany.mockResolvedValue({ count: 1 });
-  });
-
-  it('marks an unmarked canonical row owned by the active organization owner', async () => {
-    await expect(
-      reconcileSeededWorkflowBeforeScheduledRun(deps, scheduled()),
-    ).resolves.toEqual({ platformSeedKey: template.id, status: 'marked' });
-
-    // The owner is proven from the organization, never from the row.
-    expect(prisma.organization.findFirst).toHaveBeenCalledWith({
-      select: { id: true },
-      where: { id: 'org-1', isDeleted: false, userId: 'seed-user' },
-    });
-    expect(prisma.member.findFirst).toHaveBeenCalledWith({
-      select: { id: true },
-      where: {
-        isActive: true,
-        isDeleted: false,
-        organizationId: 'org-1',
-        userId: 'seed-user',
-      },
-    });
-    expect(prisma.workflow.updateMany).toHaveBeenCalledWith({
-      data: {
+      await expect(world.reconcile()).resolves.toEqual({
         platformSeedKey: template.id,
-        scheduleInitiatingActor: Prisma.DbNull,
-      },
-      where: expect.objectContaining({ id: 'wf-1', platformSeedKey: null }),
-    });
-  });
+        status: 'marked',
+      });
 
-  it('never sets or touches the schedule switch, so a paused row cannot be re-enabled', async () => {
-    await reconcileSeededWorkflowBeforeScheduledRun(deps, scheduled());
+      expect(world.workflow).toMatchObject({
+        isScheduleEnabled: true,
+        platformSeedKey: template.id,
+      });
+      expect(world.workflow.scheduleInitiatingActor).toBeNull();
+    },
+  );
 
-    const [args] = prisma.workflow.updateMany.mock.calls[0] as [
-      { data: Record<string, unknown> },
-    ];
-    expect(Object.keys(args.data).sort()).toEqual([
-      'platformSeedKey',
-      'scheduleInitiatingActor',
-    ]);
-  });
-
-  it('replaces the owner actor the grandfather migration bound with the platform marker', async () => {
-    await expect(
-      reconcileSeededWorkflowBeforeScheduledRun(
-        deps,
-        scheduled({ scheduleInitiatingActor: ownerActor }),
-      ),
-    ).resolves.toEqual({ platformSeedKey: template.id, status: 'marked' });
-  });
-
-  it('never reads or writes for a row that is not provably the seeded canonical one', async () => {
-    const cases: Array<Record<string, unknown>> = [
-      { platformSeedKey: template.id },
-      { brandId: 'brand-1' },
-      { currentVersion: { contentHash: 'sha256:v1:edited' } },
-      { currentVersion: null },
-      { metadata: { sourceTemplateId: template.id } },
+  it.each<[string, Row]>([
+    ['already marked', { platformSeedKey: template.id }],
+    ['moved to a brand', { brandId: 'brand-1' }],
+    ['without seeded metadata', { metadata: {} }],
+    [
+      'naming a template the catalog lacks',
       {
         metadata: {
           sourceTemplateId: 'forged-template',
           sourceType: 'seeded-template',
         },
       },
+    ],
+    [
+      'installed by hand',
       {
         metadata: {
           createdFrom: 'templates',
@@ -204,104 +149,154 @@ describe('reconcileSeededWorkflowBeforeScheduledRun', () => {
           sourceType: 'seeded-template',
         },
       },
-      { templateInstantiationKey: 'attempt-1' },
-      // Another member's or an API key's explicit schedule choice stays theirs.
+    ],
+    ['installed by an attempt', { templateInstantiationKey: 'attempt-1' }],
+    [
+      'scheduled by another member',
       { scheduleInitiatingActor: { ...ownerActor, userId: 'member-2' } },
-      {
-        scheduleInitiatingActor: {
-          ...ownerActor,
-          apiKeyId: 'key-1',
-          isApiKey: true,
-        },
-      },
-    ];
+    ],
+    [
+      'scheduled by an API key',
+      { scheduleInitiatingActor: { ...ownerActor, isApiKey: true } },
+    ],
+  ])('leaves a row %s as it is', async (_why, values) => {
+    const world = createWorld(values);
+    const before = structuredClone(world.workflow);
 
-    for (const overrides of cases) {
-      await expect(
-        reconcileSeededWorkflowBeforeScheduledRun(deps, scheduled(overrides)),
-      ).resolves.toEqual({ status: 'not-candidate' });
-    }
-    expect(prisma.organization.findFirst).not.toHaveBeenCalled();
-    expect(prisma.member.findFirst).not.toHaveBeenCalled();
-    expect(prisma.workflow.findMany).not.toHaveBeenCalled();
-    expect(prisma.workflow.updateMany).not.toHaveBeenCalled();
+    await expect(world.reconcile()).resolves.toEqual({
+      status: 'not-candidate',
+    });
+
+    expect(world.workflow).toEqual(before);
   });
 
-  it('does not mark a row owned by a member who is not the organization owner', async () => {
-    prisma.organization.findFirst.mockResolvedValue(null);
+  it('leaves a row whose graph was edited', async () => {
+    const world = createWorld();
+    world.version.contentHash = 'sha256:v1:edited';
 
-    await expect(
-      reconcileSeededWorkflowBeforeScheduledRun(
-        deps,
-        scheduled({ userId: 'member-2' }),
-      ),
-    ).resolves.toEqual({ status: 'unmarked' });
-    expect(prisma.member.findFirst).not.toHaveBeenCalled();
-    expect(prisma.workflow.findMany).not.toHaveBeenCalled();
-    expect(prisma.workflow.updateMany).not.toHaveBeenCalled();
+    await expect(world.reconcile()).resolves.toEqual({
+      status: 'not-candidate',
+    });
+    expect(world.workflow.platformSeedKey).toBeNull();
   });
 
-  it('does not mark a row whose owner is no longer an active member', async () => {
-    prisma.member.findFirst.mockResolvedValue(null);
-
-    await expect(
-      reconcileSeededWorkflowBeforeScheduledRun(deps, scheduled()),
-    ).resolves.toEqual({ status: 'unmarked' });
-    expect(prisma.workflow.findMany).not.toHaveBeenCalled();
-    expect(prisma.workflow.updateMany).not.toHaveBeenCalled();
-  });
-
-  it('does not mark a manual-run template', async () => {
+  it('never marks a template that only runs by hand', async () => {
     const manual = CONTENT_LEARNING_WORKFLOW_TEMPLATES.find(
       (candidate) => !isPlatformScheduledTemplate(candidate),
     ) as typeof template;
+    const world = createWorld({
+      metadata: { sourceTemplateId: manual.id, sourceType: 'seeded-template' },
+      sourceTemplateId: manual.id,
+    });
+    world.version.contentHash = getPlatformSeedContentHash(manual);
 
-    await expect(
-      reconcileSeededWorkflowBeforeScheduledRun(
-        deps,
-        scheduled({
-          currentVersion: { contentHash: getPlatformSeedContentHash(manual) },
-          metadata: {
-            sourceTemplateId: manual.id,
-            sourceType: 'seeded-template',
-          },
-        }),
-      ),
-    ).resolves.toEqual({ status: 'not-candidate' });
-    expect(prisma.workflow.updateMany).not.toHaveBeenCalled();
+    await expect(world.reconcile()).resolves.toEqual({
+      status: 'not-candidate',
+    });
+    expect(world.workflow.platformSeedKey).toBeNull();
   });
 
-  it('is a no-op when it loses the compare-and-set to a concurrent edit', async () => {
-    prisma.workflow.updateMany.mockResolvedValue({ count: 0 });
+  it.each<[string, (world: ReturnType<typeof createWorld>) => void]>([
+    [
+      'the row is not the organization owner’s',
+      (world) => {
+        world.organization.userId = 'someone-else';
+      },
+    ],
+    [
+      'the organization is deleted',
+      (world) => {
+        world.organization.isDeleted = true;
+      },
+    ],
+    [
+      'the owner is no longer an active member',
+      (world) => {
+        world.member.isActive = false;
+      },
+    ],
+    [
+      'the owner is a member of another organization only',
+      (world) => {
+        world.member.organizationId = 'org-2';
+      },
+    ],
+  ])('does not mark while %s', async (_why, arrange) => {
+    const world = createWorld();
+    arrange(world);
 
-    await expect(
-      reconcileSeededWorkflowBeforeScheduledRun(deps, scheduled()),
-    ).resolves.toEqual({ status: 'unmarked' });
+    await expect(world.reconcile()).resolves.toEqual({ status: 'unmarked' });
+
+    expect(world.workflow.platformSeedKey).toBeNull();
   });
 
-  it('is a no-op when a concurrent reconcile marked a row first', async () => {
-    prisma.workflow.updateMany.mockRejectedValue(
-      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
-        clientVersion: 'test',
-        code: 'P2002',
-      }),
-    );
+  it.each<[string, (world: ReturnType<typeof createWorld>) => void]>([
+    [
+      'moved to a brand',
+      (world) => {
+        world.workflow.brandId = 'brand-1';
+      },
+    ],
+    [
+      'had its graph edited',
+      (world) => {
+        world.version.contentHash = 'sha256:v1:edited';
+      },
+    ],
+  ])(
+    'does not mark a row that %s since the scheduler read it',
+    async (_why, change) => {
+      const world = createWorld();
+      world.events.set('workflow.findMany', () => change(world));
 
-    await expect(
-      reconcileSeededWorkflowBeforeScheduledRun(deps, scheduled()),
-    ).resolves.toEqual({ status: 'unmarked' });
-    expect(logger.warn).not.toHaveBeenCalled();
+      await expect(world.reconcile()).resolves.toEqual({ status: 'unmarked' });
+
+      expect(world.workflow.platformSeedKey).toBeNull();
+    },
+  );
+
+  it('marks neither copy when an older one should be marked first, and says nothing', async () => {
+    const world = createWorld();
+    const older = world.insert('workflow', {
+      ...world.seeded,
+      createdAt: new Date('2020-01-01T00:00:00.000Z'),
+      id: 'older',
+    });
+
+    await expect(world.reconcile()).resolves.toEqual({ status: 'unmarked' });
+
+    expect(older.platformSeedKey).toBeNull();
+    expect(world.workflow.platformSeedKey).toBeNull();
+    expect(world.warnings).toEqual([]);
   });
 
-  it('keeps the existing authority rules when the database fails', async () => {
-    prisma.workflow.findMany.mockRejectedValue(new Error('connection lost'));
+  it('gives way when another row takes the marker first', async () => {
+    const world = createWorld();
+    world.events.set('workflow.updateMany', () => {
+      world.insert('workflow', {
+        ...world.seeded,
+        id: 'winner',
+        platformSeedKey: template.id,
+      });
+    });
 
-    await expect(
-      reconcileSeededWorkflowBeforeScheduledRun(deps, scheduled()),
-    ).resolves.toEqual({ status: 'unmarked' });
-    expect(logger.warn).toHaveBeenCalledWith(
+    await expect(world.reconcile()).resolves.toEqual({ status: 'unmarked' });
+
+    expect(world.workflow.platformSeedKey).toBeNull();
+    expect(world.warnings).toEqual([]);
+  });
+
+  it('keeps the row unmarked and logs it when the database fails', async () => {
+    const world = createWorld();
+    world.events.set('workflow.findMany', () => {
+      throw new Error('connection lost');
+    });
+
+    await expect(world.reconcile()).resolves.toEqual({ status: 'unmarked' });
+
+    expect(world.workflow.platformSeedKey).toBeNull();
+    expect(world.warnings).toEqual([
       expect.stringContaining('Could not reconcile'),
-      expect.objectContaining({ workflowId: 'wf-1' }),
-    );
+    ]);
   });
 });

@@ -118,6 +118,10 @@ async function authFetch<T>(
   const { cookieHeader, headers, ...requestOptions } = options;
   const response = await fetch(`${AUTH_BASE_URL}${path}`, {
     ...requestOptions,
+    // This service sends the session cookie itself. With the default, iOS also
+    // stores the cookie and Expo's fetch sends both in one header, which the
+    // API refuses.
+    credentials: 'omit',
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',

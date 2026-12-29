@@ -16,8 +16,6 @@ import {
   PLAN_POSTS_PER_DAY_RANGE,
   PRO_LAUNCH_PROMOTION,
   RESEARCH_SCAN_LIMITS,
-  SCALE_API_RATE_LIMIT,
-  TEAM_API_RATE_LIMIT,
   TEAM_CLIENT_WORKSPACE_LIMIT,
   TEAM_SEAT_LIMIT,
 } from '@genfeedai/pricing';
@@ -63,8 +61,6 @@ export function getPricingTokens(locale: MarketingLocale): PricingTokens {
   return {
     apiRateCreator: CREATOR_API_RATE_LIMIT,
     apiRateFree: FREE_API_RATE_LIMIT,
-    apiRateScale: SCALE_API_RATE_LIMIT,
-    apiRateTeam: TEAM_API_RATE_LIMIT,
     creatorCredits: getPlanByTier('creator').includedCredits ?? 0,
     creatorName: PLAN_COPY.creator.name,
     creatorPrice: getPlanByTier('creator').price ?? 0,

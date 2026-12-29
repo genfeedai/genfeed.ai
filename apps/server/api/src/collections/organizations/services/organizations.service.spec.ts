@@ -1,359 +1,333 @@
-// Real, complete OrganizationCategory (the BaseService query normalizer reads
-// enum value sets from this namespace directly — the hand-rolled version here
-// was missing AGENCY) plus real getModelMeta/PRISMA_MODEL_METADATA.Organization
-// via the light @genfeedai/prisma/testing subpath.
-vi.mock('@genfeedai/prisma', async () => {
-  const { canonicalPrismaMock } = await import(
-    '@api/shared/testing/prisma-mock'
-  );
-  return canonicalPrismaMock();
-});
-
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
+import {
+  type AccessBootstrapCachePayload,
+  AccessBootstrapCacheService,
+} from '@api/common/services/access-bootstrap-cache.service';
+import { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
+import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import {
+  createInMemoryPrisma,
+  createInMemoryTables,
+  type Row,
+} from '@api/shared/testing/in-memory-tables';
 import { OrganizationCategory } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   getTenantContext,
   runWithTenantContext,
 } from '@libs/prisma/tenant-context';
+import type { RedisService } from '@libs/redis/redis.service';
 import { BadRequestException } from '@nestjs/common';
 
-describe('OrganizationsService', () => {
-  const organizationDelegate = {
-    count: vi.fn(),
-    create: vi.fn(),
-    findFirst: vi.fn(),
-    update: vi.fn(),
-  };
-  const brandDelegate = {
-    findMany: vi.fn(),
-    update: vi.fn(),
-  };
-  const cacheInvalidationService = { invalidate: vi.fn() };
-  const accessBootstrapCacheService = {
-    invalidateForOrganization: vi.fn().mockResolvedValue(undefined),
-  };
-  const prisma = asPrismaService({
-    brand: brandDelegate,
-    organization: organizationDelegate,
-  });
-  const logger = createMockLogger();
+vi.unmock('@genfeedai/prisma');
 
-  let service: OrganizationsService;
+type RawSql = TemplateStringsArray | { sql: string; values: unknown[] };
+
+const bootstrap = { brands: [] } as unknown as AccessBootstrapCachePayload;
+
+function createRedis() {
+  const values = new Map<string, string>();
+  const sets = new Map<string, Set<string>>();
+  return {
+    expire: async () => 1,
+    get: async (key: string) => values.get(key) ?? null,
+    sadd: async (key: string, member: string) => {
+      sets.set(key, (sets.get(key) ?? new Set()).add(member));
+      return 1;
+    },
+    setex: async (key: string, _ttl: number, value: string) => {
+      values.set(key, value);
+      return 'OK';
+    },
+    smembers: async (key: string) => [...(sets.get(key) ?? [])],
+    unlink: async (keys: string | string[]) => {
+      for (const key of [keys].flat()) {
+        values.delete(key);
+        sets.delete(key);
+      }
+      return 1;
+    },
+  };
+}
+
+function createWorld() {
+  const tables = createInMemoryTables({
+    relations: {
+      organization: {
+        settings: {
+          from: 'id',
+          table: 'organizationSetting',
+          to: 'organizationId',
+        },
+      },
+    },
+    unique: {
+      organization: { columns: ['slug'], index: 'organizations_slug_key' },
+    },
+  });
+  const world = {
+    /** Runs before each query, as `organization.create`. */
+    onQuery: (_statement: string, _args: Row): void => {},
+  };
+  /** The row locks taken, in order. */
+  const locks: string[] = [];
+  const prisma = createInMemoryPrisma(tables, {
+    methods: {
+      $queryRaw: async (query: RawSql, ...bound: unknown[]) => {
+        const sql = 'sql' in query ? query.sql : query.join('?');
+        const values = 'sql' in query ? query.values : bound;
+        locks.push(sql);
+        if (sql.includes('content_learning_accounts'))
+          return tables
+            .table('contentLearningAccount')
+            .filter((row) => row.id === values[0] && !row.isDeleted);
+        if (sql.includes('"organizations"'))
+          return tables
+            .table('organization')
+            .filter(
+              (row) => row.id === values[0] && row.isDeleted === values[1],
+            );
+        return [];
+      },
+    },
+    onQuery: (statement, args) => world.onQuery(statement, args),
+  }) as PrismaService;
+  const logger = createMockLogger();
+  const redis = createRedis();
+  const accessCache = new AccessBootstrapCacheService(
+    { getPublisher: () => redis } as unknown as RedisService,
+    logger,
+  );
+  const service = new OrganizationsService(
+    prisma,
+    logger,
+    new CacheInvalidationService(
+      { isReady: false } as never,
+      { invalidateByTags: async () => 0 } as never,
+      logger,
+    ),
+    accessCache,
+  );
+  const rows = (name: string): readonly Row[] => tables.table(name);
+  return {
+    accessCache,
+    locks,
+    organization: (id: string) =>
+      rows('organization').find((row) => row.id === id) as Row,
+    rows,
+    seed: tables.insert,
+    service,
+    world,
+  };
+}
+
+describe('OrganizationsService', () => {
+  let t: ReturnType<typeof createWorld>;
 
   beforeEach(() => {
-    vi.clearAllMocks();
-    brandDelegate.findMany.mockResolvedValue([]);
-    service = new OrganizationsService(
-      prisma,
-      logger,
-      cacheInvalidationService as never,
-      accessBootstrapCacheService as never,
-    );
+    t = createWorld();
+    t.seed('organization', {
+      accountType: 'CREATOR',
+      id: 'org_1',
+      label: 'Acme',
+      prefix: null,
+      slug: 'acme',
+    });
+    t.seed('organization', {
+      id: 'org_2',
+      label: 'Other',
+      prefix: 'OTH',
+      slug: 'taken',
+    });
   });
 
   it('does not load the webhook secret with an organization', async () => {
-    organizationDelegate.findFirst.mockResolvedValue({ id: 'org_1' });
-
-    await service.findOne({ _id: 'org_1' });
-
-    const [{ include }] = organizationDelegate.findFirst.mock.calls[0];
-    expect(include.settings.select).toHaveProperty('webhookEndpoint', true);
-    expect(include.settings.select).not.toHaveProperty('webhookSecret');
-  });
-
-  it('normalizes app organization category values before create', async () => {
-    organizationDelegate.create.mockResolvedValue({
-      category: 'BUSINESS',
-      id: 'org_1',
+    t.seed('organizationSetting', {
+      organizationId: 'org_1',
+      webhookEndpoint: 'https://hooks.test/a',
+      webhookSecret: 'signing-secret',
     });
 
-    await service.create({
+    const found = (await t.service.findOne({ id: 'org_1' })) as unknown as {
+      settings: Row;
+    };
+
+    expect(found.settings.webhookEndpoint).toBe('https://hooks.test/a');
+    expect(found.settings).not.toHaveProperty('webhookSecret');
+  });
+
+  it('stores the database form of the category on create and on change', async () => {
+    const created = await t.service.create({
       category: OrganizationCategory.BUSINESS,
       label: 'Default Organization',
-      slug: 'default-organization',
       userId: 'user_1',
-    } as never);
-
-    expect(organizationDelegate.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          category: 'BUSINESS',
-        }),
-      }),
-    );
-  });
-
-  it('normalizes app organization category values before patch', async () => {
-    organizationDelegate.update.mockResolvedValue({
-      accountType: 'CREATOR',
-      category: 'CREATOR',
-      id: 'org_1',
+    } as unknown as Parameters<OrganizationsService['create']>[0]);
+    await t.service.patch('org_1', {
+      accountType: OrganizationCategory.AGENCY,
+      category: OrganizationCategory.AGENCY,
     });
 
-    await service.patch('org_1', {
-      accountType: OrganizationCategory.CREATOR,
-      category: OrganizationCategory.CREATOR,
+    expect(t.organization(created.id)).toMatchObject({
+      category: 'BUSINESS',
+      slug: 'default-organization',
     });
-
-    expect(organizationDelegate.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          accountType: 'CREATOR',
-          category: 'CREATOR',
-        }),
-      }),
-    );
+    expect(t.organization('org_1')).toMatchObject({
+      accountType: 'AGENCY',
+      category: 'AGENCY',
+    });
   });
 
-  /**
-   * REST audit #1354 — route collapse: PATCH /organizations/:id/slug was
-   * removed in favor of the generic PATCH /organizations/:id. The slug
-   * uniqueness guard formerly in the controller now lives in patch().
-   */
-  describe('patch() identity bootstrap invalidation', () => {
-    it.each([{ label: 'Renamed' }, { slug: 'new-handle' }])(
-      'invalidates organization bootstrap after saving %o',
-      async (patch) => {
-        organizationDelegate.findFirst.mockResolvedValue(null);
-        organizationDelegate.update.mockResolvedValue({
-          id: 'org_1',
-          ...patch,
-        });
-        await service.patch('org_1', patch);
-        expect(
-          accessBootstrapCacheService.invalidateForOrganization,
-        ).toHaveBeenCalledExactlyOnceWith('org_1');
+  it('rejects a category the database does not know', async () => {
+    expect(() =>
+      t.service.create({
+        category: 'nonsense',
+        label: 'Studio',
+        userId: 'user_1',
+      } as unknown as Parameters<OrganizationsService['create']>[0]),
+    ).toThrow('Unknown OrganizationCategory');
+    await expect(
+      t.service.patch('org_1', {
+        accountType: 'nonsense' as OrganizationCategory,
+      }),
+    ).rejects.toThrow('Unknown OrganizationCategory');
+  });
+
+  it('takes the next slug when another sign-up claims it first', async () => {
+    t.world.onQuery = (statement) => {
+      if (statement !== 'organization.create') return;
+      t.world.onQuery = () => {};
+      t.seed('organization', { slug: 'studio' });
+    };
+
+    const created = await t.service.create({
+      label: 'Studio',
+      userId: 'user_1',
+    } as unknown as Parameters<OrganizationsService['create']>[0]);
+
+    expect(t.organization(created.id).slug).not.toBe('studio');
+    expect(t.organization(created.id).slug).toContain('studio');
+  });
+
+  describe('identity changes and the cached bootstrap', () => {
+    beforeEach(async () => {
+      await t.accessCache.set('user_1', 'org_1', bootstrap);
+      await t.accessCache.set('user_2', 'org_2', bootstrap);
+    });
+
+    it.each([
+      { label: 'Renamed' },
+      { slug: 'new-handle' },
+      { accountType: OrganizationCategory.BUSINESS },
+    ])('drops only the changed organization after saving %o', async (patch) => {
+      await t.service.patch('org_1', patch);
+
+      await expect(t.accessCache.get('user_1', 'org_1')).resolves.toBeNull();
+      await expect(t.accessCache.get('user_2', 'org_2')).resolves.toEqual(
+        bootstrap,
+      );
+    });
+
+    it('keeps the cache after a change that is rejected', async () => {
+      await expect(
+        t.service.patch('org_1', { label: 'Renamed', slug: 'taken' }),
+      ).rejects.toThrow('Slug "taken" is already taken');
+
+      expect(t.organization('org_1')).toMatchObject({
+        label: 'Acme',
+        slug: 'acme',
+      });
+      await expect(t.accessCache.get('user_1', 'org_1')).resolves.toEqual(
+        bootstrap,
+      );
+    });
+  });
+
+  describe('slug changes', () => {
+    it.each(['acme', 'fresh'])(
+      'saves %s, the current slug or a free one',
+      async (slug) => {
+        await t.service.patch('org_1', { slug });
+
+        expect(t.organization('org_1').slug).toBe(slug);
       },
     );
 
-    it('does not invalidate after a rejected identity update', async () => {
-      organizationDelegate.findFirst.mockResolvedValue({
-        id: 'org_other',
-        slug: 'taken',
-      });
-      await expect(service.patch('org_1', { slug: 'taken' })).rejects.toThrow();
-      expect(
-        accessBootstrapCacheService.invalidateForOrganization,
-      ).not.toHaveBeenCalled();
+    it('rejects a slug another organization holds', async () => {
+      await expect(t.service.patch('org_1', { slug: 'taken' })).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(t.organization('org_1').slug).toBe('acme');
     });
   });
 
-  describe('patch() slug uniqueness guard', () => {
-    it('throws BadRequestException when the slug is taken by a different org', async () => {
-      organizationDelegate.findFirst.mockResolvedValue({
-        id: 'org_other',
-        slug: 'taken-slug',
-      });
+  describe('the prefix', () => {
+    it('is stored uppercased when unused', async () => {
+      await t.service.patch('org_1', { prefix: 'gen' });
 
-      await expect(
-        service.patch('org_1', { slug: 'taken-slug' }),
-      ).rejects.toThrow('Slug "taken-slug" is already taken');
-
-      expect(organizationDelegate.update).not.toHaveBeenCalled();
+      expect(t.organization('org_1').prefix).toBe('GEN');
     });
 
-    it('allows patching when the slug belongs to the same org', async () => {
-      organizationDelegate.findFirst.mockResolvedValue({
-        id: 'org_1',
-        slug: 'my-slug',
-      });
-      organizationDelegate.update.mockResolvedValue({
-        id: 'org_1',
-        slug: 'my-slug',
-      });
-
-      await service.patch('org_1', { slug: 'my-slug' });
-
-      expect(organizationDelegate.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({ slug: 'my-slug' }),
-        }),
+    it('cannot be changed once set', async () => {
+      await expect(t.service.patch('org_2', { prefix: 'NEW' })).rejects.toThrow(
+        'Organization already has prefix "OTH". Prefix is immutable once set.',
       );
+      expect(t.organization('org_2').prefix).toBe('OTH');
     });
 
-    it('allows patching when the slug is unused', async () => {
-      organizationDelegate.findFirst.mockResolvedValue(null);
-      organizationDelegate.update.mockResolvedValue({
-        id: 'org_1',
-        slug: 'new-slug',
-      });
-
-      await service.patch('org_1', { slug: 'new-slug' });
-
-      expect(organizationDelegate.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({ slug: 'new-slug' }),
-        }),
+    it('cannot be one another organization holds', async () => {
+      await expect(t.service.patch('org_1', { prefix: 'oth' })).rejects.toThrow(
+        'Prefix "OTH" is already taken',
       );
+      expect(t.organization('org_1').prefix).toBeNull();
     });
 
-    it('skips the uniqueness check when slug is not part of the patch', async () => {
-      organizationDelegate.update.mockResolvedValue({
-        id: 'org_1',
-        label: 'Renamed',
-      });
-
-      await service.patch('org_1', { label: 'Renamed' });
-
-      expect(organizationDelegate.findFirst).not.toHaveBeenCalled();
-      expect(organizationDelegate.update).toHaveBeenCalled();
-    });
-  });
-
-  /**
-   * REST audit #1354 — route collapse: POST /onboarding/prefix was removed
-   * in favor of the generic PATCH /organizations/:id. The prefix
-   * immutability + uniqueness guards formerly in OnboardingService.setPrefix()
-   * now live in OrganizationsService.patch().
-   */
-  describe('patch() prefix immutability + uniqueness guard', () => {
-    it('throws 404 when the organization does not exist', async () => {
-      organizationDelegate.findFirst.mockResolvedValue(null);
-
+    it('is refused for an organization that does not exist', async () => {
       await expect(
-        service.patch('org_missing', { prefix: 'GEN' }),
+        t.service.patch('org_missing', { prefix: 'GEN' }),
       ).rejects.toThrow('Organization not found');
-
-      expect(organizationDelegate.update).not.toHaveBeenCalled();
-    });
-
-    it('throws 409 Conflict when the org already has a prefix', async () => {
-      organizationDelegate.findFirst.mockResolvedValue({
-        id: 'org_1',
-        prefix: 'OLD',
-      });
-
-      await expect(service.patch('org_1', { prefix: 'NEW' })).rejects.toThrow(
-        'Organization already has prefix "OLD". Prefix is immutable once set.',
-      );
-
-      expect(organizationDelegate.update).not.toHaveBeenCalled();
-    });
-
-    it('throws 409 Conflict when the prefix is already taken by another org', async () => {
-      organizationDelegate.findFirst.mockResolvedValue({
-        id: 'org_1',
-        prefix: null,
-      });
-      organizationDelegate.count.mockResolvedValue(1);
-
-      await expect(service.patch('org_1', { prefix: 'GEN' })).rejects.toThrow(
-        'Prefix "GEN" is already taken',
-      );
-
-      expect(organizationDelegate.update).not.toHaveBeenCalled();
-    });
-
-    it('sets an uppercased prefix when the org has none and the prefix is unique', async () => {
-      organizationDelegate.findFirst.mockResolvedValue({
-        id: 'org_1',
-        prefix: null,
-      });
-      organizationDelegate.count.mockResolvedValue(0);
-      organizationDelegate.update.mockResolvedValue({
-        id: 'org_1',
-        prefix: 'GEN',
-      });
-
-      await service.patch('org_1', { prefix: 'gen' });
-
-      expect(organizationDelegate.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({ prefix: 'GEN' }),
-        }),
-      );
-    });
-
-    it('skips the prefix guard when prefix is not part of the patch', async () => {
-      organizationDelegate.update.mockResolvedValue({
-        id: 'org_1',
-        label: 'Renamed',
-      });
-
-      await service.patch('org_1', { label: 'Renamed' });
-
-      expect(organizationDelegate.findFirst).not.toHaveBeenCalled();
-      expect(organizationDelegate.count).not.toHaveBeenCalled();
-      expect(organizationDelegate.update).toHaveBeenCalled();
     });
   });
 
-  /**
-   * Regression tests for the onboarding /brand-setup 500: generateUniqueSlug()
-   * was called without excludeOrgId, so an org's own current slug looked taken
-   * by its own findFirst check (TOCTOU self-collision).
-   */
   describe('generateUniqueSlug', () => {
+    const occupy = (...slugs: string[]) => {
+      for (const slug of slugs) t.seed('organization', { id: slug, slug });
+    };
+
     it('returns the base slug when unused', async () => {
-      organizationDelegate.findFirst.mockResolvedValue(null);
-
-      const slug = await service.generateUniqueSlug('Genfeed.ai');
-
-      expect(slug).toBe('genfeed-ai');
-      expect(organizationDelegate.findFirst).toHaveBeenCalledTimes(1);
-    });
-
-    it('appends an incrementing counter on collision', async () => {
-      organizationDelegate.findFirst
-        .mockResolvedValueOnce({ id: 'org_other' })
-        .mockResolvedValueOnce({ id: 'org_other' })
-        .mockResolvedValueOnce(null);
-
-      const slug = await service.generateUniqueSlug('Genfeed.ai');
-
-      expect(slug).toBe('genfeed-ai-3');
-      expect(organizationDelegate.findFirst).toHaveBeenCalledTimes(3);
-    });
-
-    it('does not self-collide when excludeOrgId matches the org holding the slug', async () => {
-      organizationDelegate.findFirst.mockImplementation(({ where }) => {
-        // Simulate the org's own current slug excluded via `id: { not: excludeOrgId }`.
-        if (where.id?.not === 'org_1') {
-          return Promise.resolve(null);
-        }
-        return Promise.resolve({ id: 'org_1' });
-      });
-
-      const slug = await service.generateUniqueSlug('Genfeed.ai', 'org_1');
-
-      expect(slug).toBe('genfeed-ai');
-      expect(organizationDelegate.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            id: { not: 'org_1' },
-          }),
-        }),
+      await expect(t.service.generateUniqueSlug('Genfeed.ai')).resolves.toBe(
+        'genfeed-ai',
       );
     });
 
-    it('still detects a real collision with a different org when excludeOrgId is set', async () => {
-      organizationDelegate.findFirst
-        .mockResolvedValueOnce({ id: 'org_other' })
-        .mockResolvedValueOnce(null);
+    it('counts up past every collision', async () => {
+      occupy('genfeed-ai', 'genfeed-ai-2');
 
-      const slug = await service.generateUniqueSlug('Genfeed.ai', 'org_1');
-
-      expect(slug).toBe('genfeed-ai-2');
+      await expect(t.service.generateUniqueSlug('Genfeed.ai')).resolves.toBe(
+        'genfeed-ai-3',
+      );
     });
 
-    it('treats a soft-deleted organization slug as reserved by the global unique constraint', async () => {
-      organizationDelegate.findFirst
-        .mockResolvedValueOnce({ id: 'org_deleted', isDeleted: true })
-        .mockResolvedValueOnce(null);
+    it('does not collide with the organization being renamed', async () => {
+      occupy('genfeed-ai');
 
-      const slug = await service.generateUniqueSlug('Genfeed.ai');
-
-      expect(slug).toBe('genfeed-ai-2');
-      expect(organizationDelegate.findFirst).toHaveBeenNthCalledWith(1, {
-        where: { slug: 'genfeed-ai' },
-        select: { id: true },
-      });
+      await expect(
+        t.service.generateUniqueSlug('Genfeed.ai', 'genfeed-ai'),
+      ).resolves.toBe('genfeed-ai');
+      await expect(
+        t.service.generateUniqueSlug('Genfeed.ai', 'org_1'),
+      ).resolves.toBe('genfeed-ai-2');
     });
 
-    it('throws BadRequestException when the generated slug is too short', async () => {
-      await expect(service.generateUniqueSlug('!!')).rejects.toThrow(
+    it('keeps the slug of a deleted organization reserved', async () => {
+      t.seed('organization', { isDeleted: true, slug: 'genfeed-ai' });
+
+      await expect(t.service.generateUniqueSlug('Genfeed.ai')).resolves.toBe(
+        'genfeed-ai-2',
+      );
+    });
+
+    it('rejects a label too short for a slug', async () => {
+      await expect(t.service.generateUniqueSlug('!!')).rejects.toThrow(
         'Label too short to generate a valid slug',
       );
     });
@@ -366,21 +340,14 @@ describe('OrganizationsService', () => {
       'playground',
       'storyboard',
       'agent',
-    ])('never hands out the reserved app route name "%s"', async (name) => {
-      organizationDelegate.findFirst.mockResolvedValue(null);
-
-      const slug = await service.generateUniqueSlug(name);
-
-      expect(slug).toBe(`${name}-2`);
-      expect(organizationDelegate.findFirst).toHaveBeenCalledTimes(1);
-      expect(organizationDelegate.findFirst).toHaveBeenCalledWith({
-        where: { slug: `${name}-2` },
-        select: { id: true },
-      });
+    ])('never hands out the app route name "%s"', async (name) => {
+      await expect(t.service.generateUniqueSlug(name)).resolves.toBe(
+        `${name}-2`,
+      );
     });
   });
 
-  describe('reserved app route names', () => {
+  describe('app route names as an explicit slug', () => {
     it.each([
       'turbo',
       'Clipper',
@@ -388,189 +355,183 @@ describe('OrganizationsService', () => {
       'motion',
       'playground',
       'storyboard',
-    ])('rejects "%s" as an explicit slug on create', async (slug) => {
+    ])('rejects "%s" on create', async (slug) => {
       await expect(
-        service.create({ label: 'Acme', slug, userId: 'user_1' } as never),
+        t.service.create({
+          label: 'Acme',
+          slug,
+          userId: 'user_1',
+        } as unknown as Parameters<OrganizationsService['create']>[0]),
       ).rejects.toThrow(BadRequestException);
-
-      expect(organizationDelegate.create).not.toHaveBeenCalled();
+      expect(t.rows('organization')).toHaveLength(2);
     });
 
-    it('rejects a reserved slug on patch before looking it up', async () => {
-      await expect(service.patch('org_1', { slug: 'turbo' })).rejects.toThrow(
+    it('rejects a reserved slug on change', async () => {
+      await expect(t.service.patch('org_1', { slug: 'turbo' })).rejects.toThrow(
         'Slug "turbo" is reserved',
       );
-
-      expect(organizationDelegate.findFirst).not.toHaveBeenCalled();
-      expect(organizationDelegate.update).not.toHaveBeenCalled();
+      expect(t.organization('org_1').slug).toBe('acme');
     });
   });
 
-  describe('Expert Path defaults', () => {
-    const expertOrganization = {
-      accountType: 'EXPERT',
-      id: 'org_1',
-      label: 'Expert org',
-    };
+  describe('becoming an expert organization', () => {
+    let tenants: unknown[];
 
-    it('turns publish approval on for every brand when the org becomes EXPERT', async () => {
-      organizationDelegate.findFirst.mockResolvedValue(expertOrganization);
-      organizationDelegate.update.mockResolvedValue(expertOrganization);
-      brandDelegate.findMany.mockResolvedValue([
-        { agentConfig: { voice: { tone: 'Direct' } }, id: 'brand_1' },
-        {
-          agentConfig: { autoPublish: { enabled: true } },
-          id: 'brand_already_auto',
-        },
-      ]);
-
-      await service.patch('org_1', { accountType: 'EXPERT' } as never);
-
-      expect(brandDelegate.update).toHaveBeenCalledTimes(1);
-      expect(brandDelegate.update).toHaveBeenCalledWith({
-        data: {
-          agentConfig: {
-            autoPublish: { enabled: false, isApprovalRequired: true },
-            voice: { tone: 'Direct' },
-          },
-        },
-        where: { id: 'brand_1', isDeleted: false, organizationId: 'org_1' },
+    beforeEach(() => {
+      t.seed('brand', {
+        agentConfig: { voice: { tone: 'Direct' } },
+        id: 'manual',
+        organizationId: 'org_1',
       });
-      expect(
-        accessBootstrapCacheService.invalidateForOrganization,
-      ).toHaveBeenCalledWith('org_1');
+      t.seed('brand', {
+        agentConfig: { autoPublish: { enabled: true } },
+        id: 'auto',
+        organizationId: 'org_1',
+      });
+      t.seed('brand', {
+        agentConfig: {},
+        id: 'foreign',
+        organizationId: 'org_2',
+      });
+      tenants = [];
+      t.world.onQuery = (statement) => {
+        if (statement.startsWith('brand.'))
+          tenants.push(getTenantContext()?.organizationId);
+      };
     });
 
-    it('applies the Expert brand defaults under the patched organization, not the superadmin tenant (CLOUD guard)', async () => {
-      organizationDelegate.findFirst.mockResolvedValue(expertOrganization);
-      organizationDelegate.update.mockResolvedValue(expertOrganization);
-      brandDelegate.findMany.mockImplementation(async () => {
-        expect(getTenantContext()?.organizationId).toBe('org_1');
-        return [{ agentConfig: {}, id: 'brand_1' }];
-      });
+    const configs = () => t.rows('brand').map((brand) => brand.agentConfig);
 
+    it('turns publish approval on for its brands, unless auto-publish is on', async () => {
+      await t.service.patch('org_1', { accountType: 'EXPERT' } as never);
+
+      expect(configs()).toEqual([
+        {
+          autoPublish: { enabled: false, isApprovalRequired: true },
+          voice: { tone: 'Direct' },
+        },
+        { autoPublish: { enabled: true } },
+        {},
+      ]);
+    });
+
+    it('writes the brands under the patched organization, not the request tenant', async () => {
       await runWithTenantContext({ organizationId: 'org_admin' }, () =>
-        service.patch('org_1', { accountType: 'EXPERT' } as never),
+        t.service.patch('org_1', { accountType: 'EXPERT' } as never),
       );
 
-      expect(brandDelegate.update).toHaveBeenCalledTimes(1);
+      expect(new Set(tenants)).toEqual(new Set(['org_1']));
     });
 
-    it('leaves brands alone for other account types', async () => {
-      organizationDelegate.findFirst.mockResolvedValue({
-        accountType: 'CREATOR',
-        id: 'org_1',
-      });
-      organizationDelegate.update.mockResolvedValue({ id: 'org_1' });
+    it.each([{ accountType: 'CREATOR' }, { label: 'Renamed' }])(
+      'leaves brands alone when saving %o',
+      async (patch) => {
+        const before = structuredClone(configs());
 
-      await service.patch('org_1', { accountType: 'CREATOR' } as never);
+        await t.service.patch('org_1', patch as never);
 
-      expect(brandDelegate.findMany).not.toHaveBeenCalled();
-      expect(brandDelegate.update).not.toHaveBeenCalled();
-      expect(
-        accessBootstrapCacheService.invalidateForOrganization,
-      ).toHaveBeenCalledWith('org_1');
-    });
-
-    it('leaves brands unchanged but refreshes cached identity when only the label changes', async () => {
-      organizationDelegate.findFirst.mockResolvedValue({ id: 'org_1' });
-      organizationDelegate.update.mockResolvedValue({ id: 'org_1' });
-
-      await service.patch('org_1', { label: 'Renamed' } as never);
-
-      expect(brandDelegate.update).not.toHaveBeenCalled();
-      expect(
-        accessBootstrapCacheService.invalidateForOrganization,
-      ).toHaveBeenCalledExactlyOnceWith('org_1');
-    });
+        expect(configs()).toEqual(before);
+      },
+    );
   });
-});
 
-describe('organization learning withdrawal', () => {
-  function fixture() {
-    let row = { id: 'org', isDeleted: false };
-    const accounts = [
-      {
-        id: 'a',
-        organizationId: 'org',
+  describe('deleting an organization that fed content learning', () => {
+    beforeEach(() => {
+      t.seed('contentLearningAccount', {
         brandId: 'brand',
         credentialId: 'credential',
-      },
-    ];
-    const order: string[] = [];
-    const tx = {
-      $queryRaw: vi.fn(async (sql) => {
-        order.push(Array.isArray(sql) ? sql.join(' ') : sql.sql);
-        return [{ id: 'locked' }];
-      }),
-      organization: {
-        findFirst: vi.fn(async () => ({ ...row })),
-        update: vi.fn(async ({ data }) => {
-          row = { ...row, ...data };
-          return { ...row };
-        }),
-      },
-      contentLearningAccount: {
-        findMany: vi.fn().mockResolvedValue(accounts),
-        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-      },
-      contentLearningDependency: { findMany: vi.fn().mockResolvedValue([]) },
-    };
-    const transaction = vi.fn(async (callback) => {
-      const before = { ...row };
-      try {
-        return await callback(tx);
-      } catch (error) {
-        row = before;
-        throw error;
-      }
-    });
-    const service = new OrganizationsService(
-      { ...tx, $transaction: transaction } as never,
-      { debug: vi.fn(), error: vi.fn() } as never,
-    );
-    return { service, tx, order, row: () => row };
-  }
-  it('withdraws through the actor with F before disabled/shadow accounts and organization source locks', async () => {
-    const { service, tx, order } = fixture();
-    await service.patch('org', { isDeleted: true });
-    expect(order[0]).toContain('pg_advisory_xact_lock');
-    expect(order[1]).toContain('content_learning_accounts');
-    expect(order[2]).toContain('organizations');
-    expect(tx.contentLearningAccount.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { organizationId: 'org', isDeleted: false },
-      }),
-    );
-    expect(tx.contentLearningDependency.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
+        evidenceRevision: 0,
+        id: 'account',
+        organizationId: 'org_1',
+      });
+      t.seed('contentLearningAccount', {
+        brandId: 'brand-2',
+        credentialId: 'credential-2',
+        evidenceRevision: 0,
+        id: 'foreign-account',
+        organizationId: 'org_2',
+      });
+      for (const organizationId of ['org_1', 'org_2'])
+        t.seed('contentLearningDependency', {
+          derivedId: `derived-${organizationId}`,
+          derivedKind: 'account',
+          derivedOrganizationId: organizationId,
+          sourceId: 'org_1',
           sourceKind: 'organization',
-          sourceId: 'org',
-          sourceOrganizationId: 'org',
-          isDeleted: false,
-        },
-      }),
-    );
-    expect(tx.contentLearningAccount.updateMany).toHaveBeenCalledTimes(1);
-    await service.patch('org', { isDeleted: true });
-    expect(tx.contentLearningAccount.updateMany).toHaveBeenCalledTimes(1);
-  });
-  it('internal remove shares the actor protocol and rolls back on dependency/revision failure', async () => {
-    const first = fixture();
-    first.tx.contentLearningDependency.findMany.mockRejectedValue(
-      new Error('dependency failure'),
-    );
-    await expect(first.service.remove('org')).rejects.toThrow(
-      'dependency failure',
-    );
-    expect(first.row().isDeleted).toBe(false);
-    expect(first.tx.contentLearningAccount.updateMany).not.toHaveBeenCalled();
-    const second = fixture();
-    second.tx.contentLearningAccount.updateMany.mockResolvedValue({ count: 0 });
-    await expect(second.service.remove('org')).rejects.toThrow(
-      /account changed during organization invalidation/,
-    );
-    expect(second.row().isDeleted).toBe(false);
+          sourceOrganizationId: organizationId,
+          valid: true,
+        });
+    });
+
+    const revisions = () =>
+      t.rows('contentLearningAccount').map((row) => row.evidenceRevision);
+    const validity = () =>
+      t.rows('contentLearningDependency').map((row) => row.valid);
+
+    it('takes the fence, the accounts and the organization in that order', async () => {
+      await t.service.patch('org_1', { isDeleted: true });
+
+      expect(t.locks[0]).toContain('pg_advisory_xact_lock');
+      expect(t.locks[1]).toContain('content_learning_accounts');
+      expect(t.locks[2]).toContain('"organizations"');
+    });
+
+    it('withdraws only its own evidence, and only once', async () => {
+      await t.service.patch('org_1', { isDeleted: true });
+      await t.service.patch('org_1', { isDeleted: true });
+
+      expect(t.organization('org_1').isDeleted).toBe(true);
+      expect(revisions()).toEqual([1, 0]);
+      expect(validity()).toEqual([false, true]);
+    });
+
+    it('keeps the organization when its dependencies cannot be read', async () => {
+      t.world.onQuery = (statement) => {
+        if (statement === 'contentLearningDependency.findMany')
+          throw new Error('dependency failure');
+      };
+
+      await expect(t.service.remove('org_1')).rejects.toThrow(
+        'dependency failure',
+      );
+      expect(t.organization('org_1').isDeleted).toBe(false);
+      expect(revisions()).toEqual([0, 0]);
+    });
+
+    it('rolls back when an account changes before its revision is bumped', async () => {
+      t.world.onQuery = (statement) => {
+        if (statement === 'contentLearningAccount.updateMany')
+          Object.assign(t.rows('contentLearningAccount')[0], {
+            isDeleted: true,
+          });
+      };
+
+      await expect(t.service.remove('org_1')).rejects.toThrow(
+        'account changed during organization invalidation',
+      );
+      expect(t.organization('org_1').isDeleted).toBe(false);
+      expect(validity()).toEqual([true, true]);
+    });
+
+    it('rolls back when an account appears while the rows are locked', async () => {
+      t.world.onQuery = (statement) => {
+        if (statement !== 'organization.findFirst') return;
+        t.world.onQuery = (next) => {
+          if (next !== 'contentLearningAccount.findMany') return;
+          t.world.onQuery = () => {
+            t.world.onQuery = () => {};
+            t.seed('contentLearningAccount', {
+              id: 'late',
+              organizationId: 'org_1',
+            });
+          };
+        };
+      };
+
+      await expect(t.service.remove('org_1')).rejects.toThrow(
+        'discovery changed during mutation',
+      );
+      expect(t.organization('org_1').isDeleted).toBe(false);
+    });
   });
 });

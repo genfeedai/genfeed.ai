@@ -673,6 +673,54 @@ describe('ModalPost', () => {
         ).toBeInTheDocument();
       });
 
+      it('says YouTube image posts are off when an image is attached', async () => {
+        const user = userEvent.setup();
+        const notifyError = vi.spyOn(
+          NotificationsService.getInstance(),
+          'error',
+        );
+        const reason =
+          'YouTube image posts are off until Google opens them to Genfeed. Attach a video instead.';
+        mocks.openUpload.mockImplementationOnce(
+          ({ onComplete }: { onComplete: (items: unknown[]) => void }) =>
+            onComplete([
+              {
+                category: IngredientCategory.IMAGE,
+                id: 'image-1',
+                ingredientUrl: 'https://cdn.example/image-1.png',
+                metadataLabel: 'Launch poster',
+              },
+            ]),
+        );
+        render(
+          <ModalPost
+            isComposer
+            credentials={[youtubeAccount]}
+            modalId={ModalEnum.POST_COMPOSE}
+          />,
+        );
+        await user.click(
+          screen.getByRole('button', { name: 'Acme on YouTube, YouTube' }),
+        );
+        await goToContent(user);
+        await user.click(screen.getByRole('button', { name: 'Upload image' }));
+
+        expect(screen.getByText(reason)).toBeInTheDocument();
+        expect(
+          screen.queryByText(/YouTube needs a video/),
+        ).not.toBeInTheDocument();
+
+        await user.type(
+          screen.getByRole('textbox', { name: 'Title' }),
+          'Poster',
+        );
+        await writeCaption(user, 'Look at this');
+        await user.click(screen.getByRole('button', { name: 'Publish now' }));
+
+        await waitFor(() => expect(notifyError).toHaveBeenCalledWith(reason));
+        expect(mocks.post).not.toHaveBeenCalled();
+      });
+
       it('keeps the YouTube audience and says why publishing was refused', async () => {
         const user = userEvent.setup();
         const notifyError = vi.spyOn(
